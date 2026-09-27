@@ -53,7 +53,7 @@
 
 ### 实测记录
 
-`cargo test --workspace` 为 **652 passed / 0 failed**，`cargo clippy --workspace --all-targets -- -D warnings` 干净。
+`cargo test --workspace` 为 **666 passed / 0 failed**，`cargo clippy --workspace --all-targets -- -D warnings` 干净。
 
 **端到端验收**（均真实进程内跑真 Hub + 真节点，无桩）：
 
@@ -89,33 +89,52 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
 
 | ID | 现状 | 依据 / 缺什么 |
 | --- | --- | --- |
-| T01 | 覆盖 | `wsnet-crypto` 方向密钥/AAD 单测 + `wsnet-hub` 断言派生的会话密钥能开 AuthOk 之后的记录 |
-| T02 | 覆盖 | `PacketNo` 不可复用且禁止回绕、旧 epoch 会话失效都有单测 |
+| T01 | 部分 | `wsnet-crypto` 方向密钥/AAD 单测 + `wsnet-hub` 断言派生的会话密钥能开 AuthOk 之后的记录；**没有独立固定的握手期望向量**，也没有换 epoch 的失败断言 |
+| T02 | 覆盖 | `PacketNo` 不可复用且禁止回绕、旧 epoch 会话失效都有单测；stream_id 分配改 CAS 后不会再回绕复用（新增边界回归） |
 | T03 | 覆盖 | `nonce.rs`：并发仅一次登记、满载不驱逐有效记录、窗口内重放始终被拒、未来 timestamp 覆盖整个可接受区间 |
-| T04 | **部分** | 重启拒重放已覆盖（本轮新增持久日志 + 两条 Hub 测试）；**多实例共享同一登记未实现**，跨 Hub 不共享 `hub_id` 的行为也没有测试 |
-| T05 | **部分** | 同 `request_id` 同内容只拨号一次、异内容 `conflict`、`QueryResult` 从表里回答已有测试（本轮）；**跨载体重试、跨 Hub 结果未知不自动补做**没有测试；节点侧"超时→查询"状态机未实现 |
+| T04 | **部分** | 重启拒重放已覆盖（持久日志 + 两条 Hub 测试）；**多实例共享同一登记未实现**，跨 Hub 不共享 `hub_id` 的行为也没有测试 |
+| T05 | **部分** | 同 `request_id` 同内容只拨号一次、异内容 `conflict`、`QueryResult` 从表里回答已有测试；**跨载体重试、跨 Hub 结果未知不自动补做**没有测试；节点侧"超时→查询"状态机未实现 |
 | T06 | 部分 | 候选 `attempt_id`/`CancelCandidate` 与预算常量已实现；候选竞争与落选释放有单测，端到端未专门测 |
-| T07 | **部分** | 三种 profile 模板可逆、业务 `no-store`、WS 载体的字节往返有测试；**WS 黑洞时关闭背景请求 + 退回 POST+SSE 真实字节往返**没有测试（本轮的实机 `ws` 回归只证明"只用 ws 时可用"） |
-| T08 | 覆盖 | `wsnet-stream` 的错序/重复/越界块 + `end_to_end` 的 TCP 字节流逐字节一致 |
-| T09 | **未验证** | "同会话换载体不增加目标 socket"没有测试；**恢复超 10 秒/3 次重传必须断流未实现**（`send_resume` 无测试、无回退）——第 3 阶段的工作 |
-| T10 | 覆盖 | `wsnet-stream` 的 credit/`consumed_offset`、重复与迟到 `Progress`、控制队列预留 |
-| T11 | 覆盖 | `wsnet-socks` 的 FRAG/来源/端口漂移/超长丢弃 + `udp_associate` 端到端（含真实来源地址） |
+| T07 | **未验证** | 三种 profile 模板可逆、业务 `no-store`、WS 载体的字节往返有测试；**WS 黑洞时关闭背景请求 + 退回 POST+SSE 真实字节往返**没有测试，且载体是启动时二选一 |
+| T08 | **部分** | 错序/重复/越界块、字节流逐字节一致、半关闭不提前 Fin、补洞块不被误拒都已覆盖；**Hub/Node 对冲突重叠或超限仍只记日志、不显式 Reset** |
+| T09 | **未验证** | "同会话换载体不增加目标 socket"没有测试；**恢复超 10 秒/3 次重传必须断流未实现**（`send_resume` 无调用方、无测试） |
+| T10 | **部分** | `wsnet-stream` 的 credit/`consumed_offset`、重复与迟到 `Progress` 有单测，引擎现在也校验 `consumed<=received<=sent_end` 与窗口上限；**事件/出站通道仍无界**，没有每会话 8 MiB 预留与独立 64 KiB 控制队列 |
+| T11 | 部分 | FRAG/来源/端口漂移/超长丢弃、**声明的来源端口现在被强制**、`udp_associate` 端到端含真实来源地址；**多 association/多目标交错**没有端到端覆盖 |
 | T12 | **未验证** | 没有故障注入（HOL/排队/迟到/丢包统计），按 §12 的措辞这一条本来就只能"记录结果" |
 | T13 | 部分 | `multihop.rs` 覆盖单跳/两跳/两条负例；自环/重复/超 4 跳/目标在链中由 `validate_chain` 单测覆盖；**"目标 banner 不早于 Ready"没有专门断言** |
 | T14 | 部分 | `supervisor.rs` 覆盖三次失败判定与"新连接转到备用 Hub"；**旧 lease 回调不删新注册**没有测试 |
 | T15 | 覆盖 | `bind_proofs_cannot_be_replayed_expired_or_moved_between_paths` + 会话隔离测试 |
 | T16 | 部分 | 默认拒绝、出口二次检查、非 loopback 共享监听拒绝都有测试；**DNS 重绑定/特殊地址**只在出口地址分类里有单测，没有端到端对照 |
-| T17 | 部分 | 连接/body/nonce/失败外观预算有测试（含 `oversized_bodies_and_failures_stay_inside_their_limits`）；伪造来源头绕过限速、站点响应不无限保持没有专门测试 |
+| T17 | 部分 | 连接/body/nonce/失败外观预算有测试；伪造来源头绕过限速、站点响应不无限保持没有专门测试 |
 | T18 | **未验证** | 本环境没有 nginx，只有字节级 TLS 终止代理的等价验证（`tls_front.rs`）。H1/H2 复用不混 sid 未测 |
-| T19 | **部分** | 证书错误必须失败、默认信任库下部署必须失败：已测（`tls_front.rs`）；**profile/UA/ALPN 统计分布与性能只记录结果**这部分没有做 |
+| T19 | **部分** | 证书错误必须失败、默认信任库下部署必须失败：已测；**profile/UA/ALPN 统计分布与性能只记录结果**这部分没有做 |
 | T20 | **未验证** | 没有 fuzzing。parser 的限长/重复键/非法 base64/未知版本由单测覆盖，但不是 fuzz |
-| T21 | 部分 | `wsnet-forward` 生命周期测试覆盖重复 name/listen 原子拒绝、`:0` 返回实际端口、动态项只存内存；**CLI 与静态配置生成相同 ServiceTarget 的对照没有测试** |
-| T22 | 覆盖 | `peer_directory.rs`：注册后目录立即到达、退租后服务消失且 revision 单调递增 |
+| T21 | 部分 | `wsnet-forward` 生命周期测试覆盖重复 name/listen 原子拒绝、`:0` 返回实际端口；**CLI 根本没有 `forward add/remove` 子命令**，IPC 也固定返回 `Unavailable`，所以"CLI 与静态配置等价"目前不可执行 |
+| T22 | **部分** | `peer_directory.rs` 覆盖注册、退租与 revision 单调；**服务重注册后同一 forward 不会恢复**——一次 `OFFLINE`/`DENIED` 后新连接一直 fast-fail，没有从目录/lease 变化重算状态的路径 |
 | T23 | 覆盖 | `a_node_address_target_needs_its_own_rule`（无规则拒绝 + 专属规则放行） |
-| T24 | **未验证** | 虚拟域名（USAGE §10）在 SOCKS 层按 `ATYP=DOMAIN` 透传；**非法 slug/本地 DNS/raw address 编码拒绝与 HTTPS 证书诊断没有测试** |
-| T25 | 部分 | UDP forward 的 listener 侧队列/TTL/来源隔离由 `wsnet-forward` 测试覆盖，节点侧 opener 本轮才接上（只有"能启动并接通 tunnel"的断言）；多 Hub 仅新连接切换由 `supervisor.rs` 覆盖；非 loopback 无 allowlist 拒绝启动已测 |
+| T24 | **未实现** | `[socks_service_namespace]` 会被解析校验，但**节点从不读取它**：`socks.rs` 把所有 `ATYP=DOMAIN` 一律当作地址，`svc.<node>.<service>.wsnet.invalid` 永远不是 `ServiceTarget` |
+| T25 | **部分** | **非 loopback UDP forward 的来源白名单现在真的生效**（收包前校验）；多 Hub 仅新连接切换由 `supervisor.rs` 覆盖；**UDP 命名服务/节点侧 UDP 出口未实现**（发布节点仍用 `TcpStream::connect`，Hub relay 不转发 `Datagram`），UDP 的 `direct` 也未实现 |
 
-**结论（不给"验收通过"的结论）**：§15.6 把 T01–T05/T16 定为进入发布评审的前置条件，其中 **T04（多实例共享登记）与 T05（跨载体重试、节点侧查询状态机）仍是部分**，T07/T09（载体退化与恢复）未验证，T18/T19/T20 缺少环境或工作量。因此当前**不具备**声明"§12 验收通过"的条件；上表就是我能给出的最接近签字的陈述。
+**结论（不给"验收通过"的结论）**：§15.6 把 T01–T05/T16 定为进入发布评审的前置条件，其中 **T04（多实例共享登记）与 T05（跨载体重试、节点侧查询状态机）仍是部分**，T16 仍是部分，T07/T09 未验证，T18/T19/T20 缺少环境或工作量，T24 未实现。当前**不具备**声明"§12 验收通过"的条件。
+
+### 独立审查发现的处置
+
+一轮独立的只读审查（三个 subagent）对 `ed9d311` 提出的问题，已修复的与其回归测试：
+
+| 问题 | 处置 |
+| --- | --- |
+| UDP Local Forward 不执行 `allow_from`（非 loopback 等于开放中继） | 收包前校验来源，回归：白名单外不触达 opener、白名单内触达 |
+| 半关闭跳过已写入但仍在缓冲的字节（`final_offset` 少算） | `poll_shutdown` 先排空缓冲，回归：写满 4 KiB 窗口再写 4 字节，Fin 必须覆盖 4100 |
+| 健康检查 POST 丢弃响应体（Hub 已把下行从队列取走） | `health` 返回随应答到达的记录并交给 driver，回归：带记录/空应答两条 |
+| 已 `fsync` 的 nonce 只丢一个换行就被当"未确认半行"丢弃 | 校验通过的尾记录保留并补回换行；无法证明的尾部按损坏处理（`2W+margin` fail closed，保留已验证前缀） |
+| POST `pending` 记录被卡住或被新记录插队 | 下一批从保留记录开始且不等待新上行，回归：顺序与不阻塞 |
+| `stream_id` 分配回绕后复用旧 id | 改 CAS 循环，耗尽后保持拒绝，回归：`u64::MAX` 边界连续两次拒绝 |
+| `Progress` 不校验就抬高发送窗口 | 校验 `consumed<=received<=sent_end` 与窗口上限，越界即 `Reset`，回归两条 |
+| 未收到 `Fin` 的断流被报成正常 EOF | 只有覆盖已交付字节的 `Fin` 才算 EOF，否则 `ConnectionReset`，回归两条 |
+| 乱序缓冲满时拒绝"补洞"块 | 乱序预算只作用于真正驻留的块，回归：填满字节预算后补洞应全部交付 |
+| SOCKS5 UDP 忽略请求声明的来源端口 | 声明端口固定，回归：冒充端口被拒且不锁端点、声明端口可用 |
+
+**仍未修复**（本轮未做，已在上表和下节记录）：同会话载体恢复（T07/T09）、会话与控制队列有界化（T10）、UDP 命名服务与节点侧 UDP 出口及 relay 的 `Datagram` 转发（T25）、`[socks_service_namespace]` 接线（T24）、动态 forward CLI（T21）、服务重注册后 forward 状态恢复（T22）、旧 epoch 重复 `Hello` 可抢回 lease、慢消费者下行 `broadcast` 溢出被静默跳过、多实例共享 nonce 登记（T04）、节点侧 `QueryResult` 状态机（T05）。
 
 ### 本轮修掉的真实缺陷（都由新增测试暴露）
 
