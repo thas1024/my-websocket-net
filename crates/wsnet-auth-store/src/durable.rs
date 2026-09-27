@@ -159,21 +159,40 @@ fn decode_record(line: &[u8]) -> Result<(NonceKey, i64), String> {
     ))
 }
 
-/// The result of replaying a log.
-struct Replay {
-    /// Records recovered from the valid prefix of the log.
-    records: Vec<(NonceKey, i64)>,
-    /// The length the file should be truncated to: everything after this is a
-    /// torn tail that was never acknowledged.
-    valid_bytes: u64,
-    /// Whether a torn tail was found.
-    torn_tail: bool,
+/// What the end of the log looked like.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Tail {
+    /// The log ended on a record boundary.
+    Clean,
+    /// The final line was a complete, checksum-valid record whose terminating
+    /// newline was lost. The record was written and acknowledged, so it is kept
+    /// and the newline is restored.
+    MissingNewline,
+    /// The final line did not decode.
+    ///
+    /// That is either an unacknowledged torn write or a damaged acknowledged
+    /// record, and the two cannot be told apart from the bytes alone. §5.1 says
+    /// a store whose contents cannot be trusted must not go on claiming
+    /// anti-replay, so this is treated as damage rather than assumed to be the
+    /// harmless case.
+    Unprovable,
 }
 
-/// Replays a log, distinguishing a torn tail from real damage.
+/// The result of replaying a log.
+struct Replay {
+    /// Records recovered from the log.
+    records: Vec<(NonceKey, i64)>,
+    /// The length the file should be truncated to when the tail is unprovable:
+    /// everything after this was not a complete line.
+    valid_bytes: u64,
+    /// What the end of the log looked like.
+    tail: Tail,
+}
+
+/// Replays a log, distinguishing its three possible endings.
 ///
 /// Returns `Err(diagnosis)` when a *complete* line fails to decode, which is
-/// damage rather than a crash artefact.
+/// damage rather than an artefact of where the file happens to end.
 fn replay(path: &Path, max_records: usize) -> Result<Replay, String> {
     let file = File::open(path).map_err(|error| format!("cannot open: {error}"))?;
     let mut reader = BufReader::new(file);
@@ -183,7 +202,7 @@ fn replay(path: &Path, max_records: usize) -> Result<Replay, String> {
     let mut replay = Replay {
         records: Vec::new(),
         valid_bytes: 0,
-        torn_tail: false,
+        tail: Tail::Clean,
     };
     let mut header_seen = false;
 
@@ -200,9 +219,18 @@ fn replay(path: &Path, max_records: usize) -> Result<Replay, String> {
         consumed += read as u64;
 
         if !line.ends_with(b"\n") {
-            // A crash between `write` and `fsync` leaves a partial line, which
-            // the writer never acknowledged: drop it.
-            replay.torn_tail = true;
+            // The file ends mid-line. A checksum-valid record here is one that
+            // was written and `fsync`ed, so losing only its newline must not
+            // resurrect it as a replayable nonce: keep the record and restore
+            // the terminator. Anything that does not decode cannot be proven
+            // either way, and is handled as damage.
+            replay.tail = match decode_record(&line) {
+                Ok(record) => {
+                    replay.records.push(record);
+                    Tail::MissingNewline
+                }
+                Err(_) => Tail::Unprovable,
+            };
             break;
         }
         let text = &line[..line.len() - 1];
@@ -353,7 +381,7 @@ impl DurableNonceStore {
         if path.exists() {
             match replay(&path, max_records) {
                 Ok(replayed) => {
-                    let torn = replayed.torn_tail;
+                    let tail = replayed.tail;
                     store.store =
                         NonceStore::restore(config, replayed.records, now).map_err(|error| {
                             AuthStoreError::Storage {
@@ -362,16 +390,25 @@ impl DurableNonceStore {
                             }
                         })?;
                     store.records_on_disk = store.store.len();
-                    // Drop a torn tail so the next append starts a clean line.
-                    if torn {
-                        let file = OpenOptions::new()
-                            .write(true)
-                            .open(&path)
-                            .map_err(|error| storage_error(&path, "cannot reopen", error))?;
-                        file.set_len(replayed.valid_bytes)
-                            .map_err(|error| storage_error(&path, "cannot truncate", error))?;
-                        file.sync_all()
-                            .map_err(|error| storage_error(&path, "cannot flush", error))?;
+                    match tail {
+                        Tail::Clean => {}
+                        Tail::MissingNewline => {
+                            // The record is already in the restored set; putting
+                            // the terminator back is what keeps the next append
+                            // from being concatenated onto it.
+                            restore_newline(&path)?;
+                        }
+                        Tail::Unprovable => {
+                            // Drop the unreadable tail so the next append starts a
+                            // clean line, and stop claiming anti-replay until the
+                            // hold expires: the bytes cannot prove they were never
+                            // acknowledged.
+                            truncate_to(&path, replayed.valid_bytes)?;
+                            store.suspend_keeping_records(
+                                now,
+                                "the nonce log ended with an undecodable record".to_string(),
+                            );
+                        }
                     }
                 }
                 Err(diagnosis) => {
@@ -535,6 +572,12 @@ impl DurableNonceStore {
         self.loss_reason = Some(reason);
     }
 
+    /// Suspends the claim without discarding the records that verified.
+    fn suspend_keeping_records(&mut self, now: Now, reason: String) {
+        self.store.pause_authentication(now);
+        self.loss_reason = Some(reason);
+    }
+
     /// Checks and durably registers one authentication nonce.
     ///
     /// Returns `Ok` only once the record is on stable storage, which is what
@@ -643,6 +686,29 @@ fn storage_error(
     }
 }
 
+/// Puts back the terminator of a final record that lost it.
+fn restore_newline(path: &Path) -> Result<(), AuthStoreError> {
+    let mut file = OpenOptions::new()
+        .append(true)
+        .open(path)
+        .map_err(|error| storage_error(path, "cannot reopen", error))?;
+    file.write_all(b"\n")
+        .and_then(|()| file.sync_data())
+        .map_err(|error| storage_error(path, "cannot restore the final newline", error))
+}
+
+/// Truncates the log to the last complete line.
+fn truncate_to(path: &Path, bytes: u64) -> Result<(), AuthStoreError> {
+    let file = OpenOptions::new()
+        .write(true)
+        .open(path)
+        .map_err(|error| storage_error(path, "cannot reopen", error))?;
+    file.set_len(bytes)
+        .map_err(|error| storage_error(path, "cannot truncate", error))?;
+    file.sync_all()
+        .map_err(|error| storage_error(path, "cannot flush", error))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -735,9 +801,10 @@ mod tests {
     }
 
     /// A crash between `write` and `fsync` leaves a partial line. It was never
-    /// acknowledged, so it must be dropped without discarding the valid prefix.
+    /// acknowledged, so it is dropped without discarding the valid prefix — but
+    /// the bytes cannot prove that, so §5.1's fail-closed hold applies.
     #[test]
-    fn a_torn_tail_is_discarded_and_the_valid_prefix_is_kept() {
+    fn an_unprovable_tail_drops_the_partial_line_and_holds_authentication() {
         let scratch = Scratch::new();
         let path = scratch.path();
 
@@ -754,19 +821,68 @@ mod tests {
         fs::write(&path, &damaged).unwrap();
 
         let mut reopened = DurableNonceStore::open(&path, config(), at(1_000)).unwrap();
-        assert_eq!(reopened.loss_reason(), None, "a torn tail is not damage");
+        assert!(
+            reopened.loss_reason().is_some(),
+            "an undecodable tail cannot be proven unacknowledged, so the claim is suspended"
+        );
+        assert_eq!(
+            reopened.register(key(9), 1_000, at(1_000)).unwrap_err(),
+            AuthStoreError::StorageUnavailable {
+                resume_at_ms: 1_000_000 + (2 * 120 + 10) * 1_000
+            }
+        );
+        // The valid prefix is kept, so the records before the tear still reject.
         assert_eq!(reopened.len(), 2);
+        assert!(reopened.contains(&key(1)));
+        assert!(reopened.contains(&key(2)));
+        // The verified prefix is still in the set, so it keeps rejecting even
+        // while the hold is in force.
+        assert!(reopened.contains(&key(1)));
+        assert!(reopened.contains(&key(2)));
+        // Once the hold expires, authentication resumes for a fresh nonce, and
+        // the old timestamp is refused — by then it is outside the window on its
+        // own, which is what makes the hold a sufficient answer.
+        let after = Now::new(1_000 + 2 * 120 + 10, 1_000_000 + (2 * 120 + 10) * 1_000);
+        assert!(reopened.register(key(9), 1_000 + 250, after).is_ok());
+        assert!(reopened.register(key(1), 1_000, after).is_err());
+    }
+
+    /// §5.1: a record that was written and `fsync`ed must stay a replay even if
+    /// the log later loses only its terminating newline.
+    ///
+    /// The old reader treated every unterminated final line as an unacknowledged
+    /// torn write and dropped it, which turned one damaged byte into a replay
+    /// window for a nonce the Hub had already accepted.
+    #[test]
+    fn a_checksum_valid_tail_without_a_newline_is_recovered() {
+        let scratch = Scratch::new();
+        let path = scratch.path();
+
+        let mut store = DurableNonceStore::open(&path, config(), at(1_000)).unwrap();
+        store.register(key(1), 1_000, at(1_000)).unwrap();
+        drop(store);
+
+        // Lose exactly the final newline; every other byte is intact.
+        let bytes = fs::read(&path).unwrap();
+        assert_eq!(bytes.last(), Some(&b'\n'), "the writer ends a record with \\n");
+        fs::write(&path, &bytes[..bytes.len() - 1]).unwrap();
+
+        let mut reopened = DurableNonceStore::open(&path, config(), at(1_000)).unwrap();
         assert_eq!(
             reopened.register(key(1), 1_000, at(1_000)).unwrap_err(),
-            AuthStoreError::Duplicate
+            AuthStoreError::Duplicate,
+            "a written and fsynced record must not become replayable again"
         );
-        // The truncation must have removed the partial line, so the next append
-        // produces a parseable file.
-        reopened.register(key(3), 1_000, at(1_000)).unwrap();
+        // The terminator is restored, so the next append is a new line rather
+        // than a concatenation onto this one.
+        assert!(reopened.register(key(2), 1_000, at(1_000)).is_ok());
         drop(reopened);
+
         let reopened = DurableNonceStore::open(&path, config(), at(1_000)).unwrap();
         assert_eq!(reopened.loss_reason(), None);
-        assert_eq!(reopened.len(), 3);
+        assert_eq!(reopened.len(), 2);
+        assert!(reopened.contains(&key(1)));
+        assert!(reopened.contains(&key(2)));
     }
 
     /// §5.1: a damaged log suspends the anti-replay claim for `2W + margin`.

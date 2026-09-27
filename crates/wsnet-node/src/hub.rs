@@ -57,6 +57,13 @@ enum Command {
         request_id: [u8; 16],
         reply: oneshot::Sender<Result<SessionStream, NodeError>>,
     },
+    /// Feed sealed records that arrived outside a carrier.
+    ///
+    /// An authenticated health probe is an ordinary bound POST, so the Hub may
+    /// answer it with the session's queued downlink and remove those records
+    /// from its own queue. They are real bytes and have to enter the session
+    /// like any other carrier delivery.
+    Deliver(Vec<Vec<u8>>),
     /// Stop the driver and release every carrier.
     Close,
 }
@@ -305,8 +312,25 @@ impl HubSession {
                     detail: "the health check timed out".to_string(),
                 })
                 .and_then(|result| result);
-        self.record_health(outcome.is_ok());
-        outcome
+        match outcome {
+            Ok(envelopes) => {
+                // The probe is an authenticated request, so it may have received
+                // records the Hub had queued for this session's downlink. They
+                // are handed to the driver instead of being dropped with the
+                // response.
+                if !envelopes.is_empty()
+                    && self.commands.send(Command::Deliver(envelopes)).is_err()
+                {
+                    debug!(hub = %self.endpoint.hub_id, "the driver is gone; discarding probe records");
+                }
+                self.record_health(true);
+                Ok(())
+            }
+            Err(error) => {
+                self.record_health(false);
+                Err(error)
+            }
+        }
     }
 
     /// Closes the session locally (DESIGN.md section 5.5).
@@ -483,18 +507,16 @@ impl Driver {
                     request_id,
                     reply,
                 })) => self.begin_open(destination, proto, via, request_id, reply),
+                Wake::Command(Some(Command::Deliver(envelopes))) => {
+                    for envelope in envelopes {
+                        self.feed_envelope(&envelope);
+                    }
+                }
                 Wake::Inbound(None) => {
                     debug!(hub = %self.handle.config().hub_id, "every carrier ended");
                     break;
                 }
-                Wake::Inbound(Some(envelope)) => {
-                    if !self.handle.feed_lossy(&envelope) {
-                        // A forged or malformed envelope is counted, not ignored:
-                        // the session stays up, because a lossy carrier is
-                        // allowed to deliver a duplicate but never a forgery.
-                        warn!(hub = %self.handle.config().hub_id, "discarded an envelope that did not authenticate");
-                    }
-                }
+                Wake::Inbound(Some(envelope)) => self.feed_envelope(&envelope),
                 Wake::Outbound(None) => break,
                 Wake::Outbound(Some(envelope)) => self.send_uplink(envelope),
                 Wake::Event(None) => break,
@@ -504,6 +526,24 @@ impl Driver {
         self.handle.set_state(SessionState::Closed);
         self.closed.store(true, Ordering::SeqCst);
         self.gone.notify_waiters();
+    }
+
+    /// Folds one sealed envelope into the session engine.
+    ///
+    /// This is the single point where carrier deliveries and out-of-band
+    /// deliveries (a health probe that came back carrying queued downlink)
+    /// enter the session, so both are replay-checked and authenticated the same
+    /// way.
+    fn feed_envelope(&self, envelope: &[u8]) {
+        if !self.handle.feed_lossy(envelope) {
+            // A forged or malformed envelope is counted, not ignored: the
+            // session stays up, because a lossy carrier is allowed to deliver a
+            // duplicate but never a forgery.
+            warn!(
+                hub = %self.handle.config().hub_id,
+                "discarded an envelope that did not authenticate"
+            );
+        }
     }
 
     /// Moves everything the engine has queued to the uplink carrier.

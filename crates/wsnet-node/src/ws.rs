@@ -304,7 +304,7 @@ impl HubTransport for WsTransport {
         })
     }
 
-    fn health(&self, session: BoundSession) -> BoxFuture<'static, Result<(), NodeError>> {
+    fn health(&self, session: BoundSession) -> BoxFuture<'static, Result<Vec<Vec<u8>>, NodeError>> {
         let live = lock(&self.probe).as_ref().cloned();
         let request = self.bound_request(&session);
         let timeout = self.request_timeout;
@@ -315,9 +315,13 @@ impl HubTransport for WsTransport {
             // the binding key still works. It is non-destructive because only the
             // socket that authenticated the session owns it
             // (crates/wsnet-hub/src/server.rs), so the probe can come and go.
+            //
+            // The probe's socket is a *new* upgrade, so it owns no session queue
+            // and has no downlink to return: unlike the POST probe it cannot
+            // consume records that were waiting for the bound carrier.
             let probe_error = match request {
                 Ok(request) => match upgrade_probe(request, timeout).await {
-                    Ok(()) => return Ok(()),
+                    Ok(()) => return Ok(Vec::new()),
                     Err(error) => Some(error),
                 },
                 Err(error) => Some(error),
@@ -341,7 +345,8 @@ impl HubTransport for WsTransport {
                     .is_ok()
                 {
                     match tokio::time::timeout(timeout, reply_rx).await {
-                        Ok(Ok(result)) => return result,
+                        Ok(Ok(Ok(()))) => return Ok(Vec::new()),
+                        Ok(Ok(Err(error))) => return Err(error),
                         Ok(Err(_)) => {
                             return Err(NodeError::Transport(
                                 "the bound websocket ended during the health check".to_string(),

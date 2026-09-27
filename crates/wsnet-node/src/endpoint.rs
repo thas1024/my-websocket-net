@@ -88,7 +88,17 @@ pub trait HubTransport: Send + Sync + 'static {
     /// DESIGN.md section 5.5 requires a health check that proves the *proxy*
     /// works ("不把静态网页 HTTP 200 当代理可用"), so this must be an
     /// authenticated exchange and not a plain page fetch.
-    fn health(&self, session: BoundSession) -> BoxFuture<'static, Result<(), NodeError>>;
+    ///
+    /// Returns every sealed record the exchange carried back. That is not
+    /// optional politeness: an authenticated POST is also the response-only
+    /// downlink, so the Hub hands queued records to whichever request arrives
+    /// first and removes them from the session queue. A probe that read only the
+    /// status code would therefore destroy real bytes. A transport with no
+    /// downlink to offer returns an empty list.
+    fn health(
+        &self,
+        session: BoundSession,
+    ) -> BoxFuture<'static, Result<Vec<Vec<u8>>, NodeError>>;
 }
 
 /// Builds the [`HubTransport`] that reaches one Hub.

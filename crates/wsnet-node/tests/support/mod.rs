@@ -474,11 +474,12 @@ impl HubTransport for StubCarrier {
         })
     }
 
-    fn health(&self, _session: BoundSession) -> BoxFuture<'static, Result<(), NodeError>> {
+    fn health(&self, _session: BoundSession) -> BoxFuture<'static, Result<Vec<Vec<u8>>, NodeError>> {
         // The stub's liveness is the connection itself, so a health round trip
         // succeeds until the connection is gone; the node's thresholds are
-        // covered by the `HealthTracker` unit tests.
-        Box::pin(async move { Ok(()) })
+        // covered by the `HealthTracker` unit tests. Its probe owns no session
+        // queue, so it never comes back carrying downlink records.
+        Box::pin(async move { Ok(Vec::new()) })
     }
 }
 

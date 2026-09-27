@@ -387,6 +387,16 @@ impl NonceStore {
     pub fn mark_storage_lost(&mut self, now: Now) {
         self.entries.clear();
         self.per_node.clear();
+        self.pause_authentication(now);
+    }
+
+    /// Closes authentication for `2W + margin` while keeping the records.
+    ///
+    /// This is for damage that is confined to the *back* of a store: the records
+    /// that were verified are still trustworthy, so they stay, and the hold
+    /// covers whatever the damaged part might have held. §5.1 only requires the
+    /// claim to be suspended, not the verified records to be forgotten.
+    pub fn pause_authentication(&mut self, now: Now) {
         let hold_secs = self.config.window_secs.saturating_mul(2) + STORAGE_RECOVERY_MARGIN_SECS;
         self.paused_until_ms = Some(now.monotonic_ms.saturating_add(hold_secs * 1_000));
     }

@@ -392,10 +392,27 @@ impl AsyncWrite for SessionStream {
         Poll::Pending
     }
 
-    fn poll_shutdown(mut self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         let this = self.as_mut().get_mut();
         if this.fin_sent {
             return Poll::Ready(Ok(()));
+        }
+        if let Err(error) = this.pump(cx) {
+            return Poll::Ready(Err(error));
+        }
+        if !this.write_buf.is_empty() {
+            if this.write_closed {
+                // The session ended with bytes still unsent, and no `Progress`
+                // can release them, so waiting would hang the writer forever.
+                return Poll::Ready(Err(broken_pipe("the session ended with unsent data")));
+            }
+            // Section 7.2: `Fin` carries `final_offset`, and section 7.5 only
+            // counts bytes as sent once the peer's credit covered them. Sending
+            // the half-close now would declare an offset that excludes bytes the
+            // application already handed over, and the peer would treat them as
+            // post-`Fin` data and drop them. `pump` registered the waker, so a
+            // `Progress` message re-runs this poll.
+            return Poll::Pending;
         }
         match this.handle.send_fin(this.stream_id) {
             Ok(_) => {
@@ -422,21 +439,36 @@ mod tests {
     /// Builds a paired node/hub session plus a stream on the node side, with the
     /// envelope pump running between them.
     fn pair() -> (SessionHandle, SessionStream) {
-        let node: Session = Session::new(
-            SessionConfig::new("hub-a", "client-a", [1u8; 16], [2u8; 16], Side::Node),
-            keys(),
-        );
-        let hub: Session = Session::new(
-            SessionConfig::new("hub-a", "client-a", [1u8; 16], [2u8; 16], Side::Hub),
-            keys(),
-        );
+        pair_with_window(wsnet_limits::FLOW_WINDOW_BYTES)
+    }
+
+    /// The same pair with an explicit per-stream window.
+    ///
+    /// A test that has to fill the window exactly does not need the production
+    /// 256 KiB for that: a small window reaches the same code with far fewer
+    /// bytes and without landing on the reorder budget's edge.
+    fn pair_with_window(window: u64) -> (SessionHandle, SessionStream) {
+        let mut node_config =
+            SessionConfig::new("hub-a", "client-a", [1u8; 16], [2u8; 16], Side::Node);
+        node_config.flow_window = window;
+        let mut hub_config =
+            SessionConfig::new("hub-a", "client-a", [1u8; 16], [2u8; 16], Side::Hub);
+        hub_config.flow_window = window;
+        let node: Session = Session::new(node_config, keys());
+        let hub: Session = Session::new(hub_config, keys());
         let node_handle = node.handle.clone();
         let hub_handle = hub.handle.clone();
         let node_for_task = hub_handle.clone();
         let hub_for_task = node_handle.clone();
         let mut node_session = node;
         let mut hub_session = hub;
+        // The driver channel stays open for as long as the pump task runs, which
+        // is what a real carrier driver does. Dropping it here would latch the
+        // stream's `write_closed` on the first poll and make every later write
+        // fail with a broken pipe.
+        let (driver, rx) = mpsc::unbounded_channel();
         tokio::spawn(async move {
+            let _driver = driver;
             loop {
                 tokio::select! {
                     Some(envelope) = node_session.outbound.recv() => {
@@ -459,7 +491,6 @@ mod tests {
                 [9u8; 16],
             )
             .unwrap();
-        let (_tx, rx) = mpsc::unbounded_channel();
         let stream = SessionStream::new(node_handle, stream_id, rx);
         (hub_handle, stream)
     }
@@ -562,6 +593,49 @@ mod tests {
         // idempotent.
         assert_eq!(stream.handle.offsets(stream.stream_id()).unwrap().0, 3);
         assert_eq!(stream.handle.send_fin(stream.stream_id()).unwrap(), 3);
+    }
+
+    /// Section 7.2: the half-close may not declare a `final_offset` that skips
+    /// bytes the application already wrote.
+    ///
+    /// `poll_write` legitimately accepts bytes it can only buffer when the
+    /// peer's window is full, so `poll_shutdown` has to wait for those bytes to
+    /// be sent. Sending `Fin` immediately would name an offset that excludes
+    /// them, and the receiver would drop them as post-`Fin` data — a silent
+    /// truncation the application never sees.
+    #[tokio::test]
+    async fn shutdown_waits_for_bytes_buffered_by_a_full_window() {
+        let window = 4096_u64;
+        let (hub, mut stream) = pair_with_window(window);
+
+        // Fill the window exactly, then hand over four more bytes. The engine has
+        // no credit for them, so the stream buffers them and the write still
+        // succeeds — that is the `AsyncWrite` contract.
+        stream.write_all(&vec![0x61_u8; window as usize]).await.unwrap();
+        stream.write_all(b"LOST").await.unwrap();
+        wait_for(|| hub.offsets(stream.stream_id()).map(|o| o.2) == Some(window)).await;
+
+        // While those four bytes are buffered, the half-close must not complete.
+        let early = tokio::time::timeout(std::time::Duration::from_millis(150), stream.shutdown()).await;
+        assert!(
+            early.is_err(),
+            "shutdown completed while four written bytes were still unsent"
+        );
+
+        // Once the peer consumes what it has, the window reopens, the buffered
+        // bytes go out, and only then is the `Fin` sent.
+        hub.consume(stream.stream_id(), window).unwrap();
+        tokio::time::timeout(std::time::Duration::from_secs(5), stream.shutdown())
+            .await
+            .expect("shutdown must finish once the buffered bytes were sent")
+            .unwrap();
+        wait_for(|| hub.offsets(stream.stream_id()).map(|o| o.2) == Some(window + 4)).await;
+        // The declared final offset covers every byte the application wrote.
+        assert_eq!(
+            stream.handle.offsets(stream.stream_id()).unwrap().0,
+            window + 4,
+            "the Fin must not skip the bytes that were buffered"
+        );
     }
 
     /// The driver channel closing is a clean end-of-file for the reader.

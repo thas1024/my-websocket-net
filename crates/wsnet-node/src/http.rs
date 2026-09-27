@@ -278,7 +278,7 @@ impl HubTransport for HttpTransport {
         })
     }
 
-    fn health(&self, session: BoundSession) -> BoxFuture<'static, Result<(), NodeError>> {
+    fn health(&self, session: BoundSession) -> BoxFuture<'static, Result<Vec<Vec<u8>>, NodeError>> {
         let client = self.client.clone();
         let url = self.message_url();
         let timeout = self.request_timeout;
@@ -295,14 +295,25 @@ impl HubTransport for HttpTransport {
                 .send()
                 .await
                 .map_err(|error| NodeError::Transport(error.to_string()))?;
-            if response.status().is_success() {
-                Ok(())
-            } else {
-                Err(NodeError::Transport(format!(
-                    "the hub answered the health check with {}",
-                    response.status()
-                )))
+            let status = response.status();
+            if !status.is_success() {
+                return Err(NodeError::Transport(format!(
+                    "the hub answered the health check with {status}"
+                )));
             }
+            let body = response
+                .bytes()
+                .await
+                .map_err(|error| NodeError::Transport(error.to_string()))?;
+            if body.is_empty() {
+                return Ok(Vec::new());
+            }
+            // This response is an ordinary POST answer, so the Hub may have put
+            // the session's queued downlink in it and removed it from the queue.
+            // The records must reach the session driver; dropping them here
+            // would lose exactly the bytes a response-only session depends on.
+            wsnet_transport::post::decode(&body)
+                .map_err(|error| NodeError::Transport(error.to_string()))
         })
     }
 }
@@ -616,5 +627,90 @@ mod tests {
         assert!(post::encode(&batch).is_ok());
         assert!(post::encode(&[extra]).is_ok());
         assert!(rx.try_recv().is_err());
+    }
+
+    fn session() -> BoundSession {
+        BoundSession {
+            hub_id: "hub-a".to_string(),
+            node_id: "node-a".to_string(),
+            session_id: [1u8; 16],
+            session_epoch: [2u8; 16],
+            bind_key: [3u8; 32],
+        }
+    }
+
+    /// Answers one HTTP/1.1 request with `body`, then returns.
+    async fn answer_one_request(listener: tokio::net::TcpListener, body: Vec<u8>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let (mut socket, _) = listener.accept().await.expect("a connection");
+        // Reading exactly the request head is enough: the probe's body is empty.
+        let mut head = Vec::new();
+        let mut byte = [0u8; 1];
+        while !head.ends_with(b"\r\n\r\n") {
+            match socket.read(&mut byte).await {
+                Ok(0) | Err(_) => return,
+                Ok(_) => head.push(byte[0]),
+            }
+        }
+        let response = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n\
+             Content-Length: {}\r\nConnection: close\r\n\r\n",
+            body.len()
+        );
+        let _ = socket.write_all(response.as_bytes()).await;
+        let _ = socket.write_all(&body).await;
+        let _ = socket.flush().await;
+    }
+
+    /// DESIGN.md section 5.5 with section 6.2: the authenticated health probe is
+    /// an ordinary bound `POST /m`, so the Hub may answer it with the session's
+    /// queued downlink and remove those records from its own queue. A probe that
+    /// looked only at the status code would therefore destroy real bytes, so the
+    /// records it received must come back to the caller.
+    #[tokio::test]
+    async fn the_health_probe_returns_the_records_its_answer_carried() {
+        let envelope = vec![0x42_u8; 24];
+        let body = post::encode(std::slice::from_ref(&envelope)).expect("a carrier batch");
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("a listener");
+        let addr = listener.local_addr().expect("a bound address");
+        let serving = tokio::spawn(answer_one_request(listener, body));
+
+        let transport = HttpTransport {
+            client: HttpTransportFactory::new().client().expect("a client"),
+            base: format!("http://{addr}"),
+            request_timeout: Duration::from_secs(5),
+        };
+        let records = transport
+            .health(session())
+            .await
+            .expect("the probe must succeed");
+        assert_eq!(
+            records,
+            vec![envelope],
+            "records the answer carried must reach the session, not be dropped"
+        );
+        serving.await.expect("the test server finished");
+    }
+
+    /// An answer with no records is still a healthy probe, and yields nothing.
+    #[tokio::test]
+    async fn a_health_probe_with_an_empty_answer_returns_no_records() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("a listener");
+        let addr = listener.local_addr().expect("a bound address");
+        let serving = tokio::spawn(answer_one_request(listener, Vec::new()));
+
+        let transport = HttpTransport {
+            client: HttpTransportFactory::new().client().expect("a client"),
+            base: format!("http://{addr}"),
+            request_timeout: Duration::from_secs(5),
+        };
+        assert!(transport.health(session()).await.unwrap().is_empty());
+        serving.await.expect("the test server finished");
     }
 }

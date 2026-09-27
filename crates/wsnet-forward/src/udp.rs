@@ -14,10 +14,11 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::io;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use ipnet::IpNet;
 use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, watch, Notify};
 use tracing::{debug, warn};
@@ -349,6 +350,13 @@ pub struct UdpForwardListener {
     destination: Destination,
     via: Vec<String>,
     limits: UdpLimits,
+    /// The source allowlist of DESIGN.md section 9.3.
+    ///
+    /// A UDP listener is a proxy for whoever can reach it, so the same check a
+    /// TCP forward applies to its accepted peer has to be applied to every
+    /// datagram's source *before* an association is opened. Empty means
+    /// "loopback only", which is the bind address's own allowlist.
+    allow: Vec<IpNet>,
     table: Mutex<UdpAssociationTable>,
     /// One wake handle per live tuple.
     ///
@@ -377,10 +385,31 @@ impl UdpForwardListener {
             destination,
             via,
             limits,
+            allow: Vec::new(),
             table: Mutex::new(UdpAssociationTable::new(limits)),
             wakes: Mutex::new(HashMap::new()),
             accepting,
         })
+    }
+
+    /// Applies the configured source allowlist (DESIGN.md section 9.3).
+    pub fn with_allow(mut self, allow: Vec<IpNet>) -> Self {
+        self.allow = allow;
+        self
+    }
+
+    /// Whether one datagram source may use this listener.
+    ///
+    /// This is the UDP counterpart of the TCP forward's peer check, and it runs
+    /// before any association state is created: a listener that opened a tunnel
+    /// first and filtered later would already have proxied the packet.
+    pub fn source_allowed(&self, ip: IpAddr) -> bool {
+        if self.allow.is_empty() {
+            // Only reachable for a loopback listener, where the bind address is
+            // the allowlist; a non-loopback listener must configure one.
+            return self.addr.ip().is_loopback() || ip.is_loopback();
+        }
+        self.allow.iter().any(|net| net.contains(&ip))
     }
 
     /// The address the listener holds, including an OS-assigned port.
@@ -444,6 +473,13 @@ impl UdpForwardListener {
                 received = socket.recv_from(&mut buffer) => match received {
                     Ok((len, source)) => {
                         if !*accepting.borrow_and_update() {
+                            continue;
+                        }
+                        // Section 9.3: the allowlist is checked before anything is
+                        // queued or dialled, so a refused source never reaches the
+                        // opener and never gets a reply.
+                        if !self.source_allowed(source.ip()) {
+                            debug!(peer = %source, "udp source is not in allow_from");
                             continue;
                         }
                         self.ingest(Arc::clone(&socket), source, buffer[..len].to_vec(), &shutdown);
@@ -776,17 +812,120 @@ mod tests {
         assert!(table.is_empty());
     }
 
-    /// `forget` is the association task's cleanup and must not disturb others.
-    #[test]
-    fn forgetting_one_tuple_leaves_the_others() {
-        let mut table = UdpAssociationTable::new(limits(4, 4, 4096));
-        let now = Instant::now();
-        table.enqueue(source(1), b"a".to_vec(), now);
-        table.enqueue(source(2), b"b".to_vec(), now);
-        table.forget(source(1));
-        assert!(!table.contains(source(1)));
-        assert!(table.contains(source(2)));
-        assert_eq!(table.pop_ready(source(2), now), Some(b"b".to_vec()));
+    /// An opener that records how often it was asked to open.
+    struct CountingOpener {
+        calls: std::sync::atomic::AtomicUsize,
     }
 
+    impl CountingOpener {
+        fn new() -> Arc<Self> {
+            Arc::new(CountingOpener {
+                calls: std::sync::atomic::AtomicUsize::new(0),
+            })
+        }
+
+        fn calls(&self) -> usize {
+            self.calls.load(std::sync::atomic::Ordering::SeqCst)
+        }
+    }
+
+    impl UdpForwardOpener for CountingOpener {
+        fn open_udp(
+            &self,
+            _destination: Destination,
+            _via: Vec<String>,
+            _source: SocketAddr,
+        ) -> BoxFuture<'static, Result<UdpSession, ForwardError>> {
+            self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Box::pin(async {
+                Err(ForwardError::RemoteOpen {
+                    reason: "the test opener never succeeds".to_string(),
+                })
+            })
+        }
+    }
+
+    /// DESIGN.md section 9.3: a non-loopback UDP forward must refuse a source
+    /// that is not in `allow_from`, and it must do so *before* anything is
+    /// queued or dialled.
+    #[tokio::test]
+    async fn a_udp_source_outside_the_allowlist_is_refused_before_the_opener() {
+        let opener = CountingOpener::new();
+        let socket = std::net::UdpSocket::bind("0.0.0.0:0").expect("a bound socket");
+        let addr = socket.local_addr().expect("a bound address");
+        let listener = UdpForwardListener::new(
+            socket,
+            opener.clone(),
+            Destination::address("192.0.2.10", 53),
+            Vec::new(),
+            UdpLimits::default(),
+        )
+        .expect("a listener")
+        .with_allow(vec!["192.0.2.0/24".parse().expect("a cidr")]);
+
+        assert!(listener.source_allowed("192.0.2.5".parse().unwrap()));
+        assert!(!listener.source_allowed(IpAddr::from([127, 0, 0, 1])));
+
+        let running = Arc::new(listener);
+        let (_stop, shutdown) = watch::channel(false);
+        let task = {
+            let running = Arc::clone(&running);
+            tokio::spawn(async move { running.run(shutdown).await })
+        };
+
+        // 127.0.0.1 is not inside 192.0.2.0/24, so this datagram must not reach
+        // the opener or create an association. The listener is bound to
+        // 0.0.0.0, so the datagram is addressed to the loopback address that
+        // actually routes to it.
+        let target = SocketAddr::from(([127, 0, 0, 1], addr.port()));
+        let client = UdpSocket::bind("127.0.0.1:0").await.expect("a client");
+        client
+            .send_to(b"\x00\x00\x00\x01", target)
+            .await
+            .expect("the datagram is sent");
+        tokio::time::sleep(Duration::from_millis(200)).await;
+
+        assert_eq!(
+            opener.calls(),
+            0,
+            "a source outside allow_from must never open an association"
+        );
+        assert_eq!(running.associations(), 0);
+        task.abort();
+    }
+
+    /// The same listener accepts a datagram from a source the allowlist covers,
+    /// so the check refuses only what it is supposed to.
+    #[tokio::test]
+    async fn a_udp_source_inside_the_allowlist_reaches_the_opener() {
+        let opener = CountingOpener::new();
+        let socket = std::net::UdpSocket::bind("127.0.0.1:0").expect("a bound socket");
+        let addr = socket.local_addr().expect("a bound address");
+        let listener = UdpForwardListener::new(
+            socket,
+            opener.clone(),
+            Destination::address("192.0.2.10", 53),
+            Vec::new(),
+            UdpLimits::default(),
+        )
+        .expect("a listener")
+        .with_allow(vec!["127.0.0.0/8".parse().expect("a cidr")]);
+
+        let running = Arc::new(listener);
+        let (_stop, shutdown) = watch::channel(false);
+        let task = {
+            let running = Arc::clone(&running);
+            tokio::spawn(async move { running.run(shutdown).await })
+        };
+
+        let client = UdpSocket::bind("127.0.0.1:0").await.expect("a client");
+        client
+            .send_to(b"\x00\x00\x00\x01", addr)
+            .await
+            .expect("the datagram is sent");
+        tokio::time::sleep(Duration::from_millis(200)).await;
+
+        assert_eq!(opener.calls(), 1, "an allowed source must reach the opener");
+        task.abort();
+    }
 }

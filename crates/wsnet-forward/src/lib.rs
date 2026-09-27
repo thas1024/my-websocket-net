@@ -558,7 +558,11 @@ impl ForwardManager {
                 .map_err(|source| ForwardError::Bind {
                     listen: listen_addr.to_string(),
                     source,
-                })?;
+                })?
+                // The same allowlist the TCP half enforces on an accepted peer
+                // has to gate every datagram's source; a UDP listener without it
+                // is an open relay for anyone who can reach the socket.
+                .with_allow(allow.clone());
                 Arc::new(ForwardEntry::udp(spec, listen_addr, Arc::new(listener), allow))
             }
         };
