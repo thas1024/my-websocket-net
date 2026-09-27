@@ -16,7 +16,23 @@
 ### 1.1 队列有界化
 
 - **现状**：会话引擎的事件/出站通道与节点的载体合并队列没有按 §7.5 的预算设界，
-  慢消费者下的行为没有断言。
+  慢消费者下的行为没有断言。具体位置（写这一节时逐个查过）：
+
+  | 位置 | 通道 |
+  | --- | --- |
+  | `crates/wsnet-session/src/engine.rs:303-304` | 引擎内部的 `outbound`（封好的信封）与 `events`（`SessionEvent`），经 `:249` / `:251` 暴露给驱动方；持有者是 `crates/wsnet-hub/src/session.rs` 的 `Pump` |
+  | `crates/wsnet-node/src/http.rs:253-257` | 节点的载体合并队列：`uplink` / `post` / `sse` 三条，`:276` 还给 SSE 造了一个只留 sender 的通道 |
+  | `crates/wsnet-node/src/http.rs:575`、`:604` | 载体侧的一次性请求/事件队列 |
+  | `crates/wsnet-node/src/hub.rs:198`、`:427`、`:569`、`:630` | 命令队列、stream slot、单次 `Open` 的应答、入站流 |
+  | `crates/wsnet-hub/src/dataplane.rs:115`、`:533`、`crates/wsnet-hub/src/relay.rs:185`、`:319` | 每条出口/中继流的 `SessionEvent` 汇聚通道 |
+
+- **一个必须先知道的约束**：`SessionHandle` 的发送侧 API 是**同步**的
+  （`fn send_data(&self, ...) -> Result<usize, SessionError>` 等，不返回 `Future`），
+  所以不能简单把 `mpsc::unbounded_channel` 换成 `mpsc::channel` 再 `await`——
+  那样会波及每一个调用方（Hub 的 HTTP handler、数据面与中继任务里都有同步发送）。
+  可行方向只有两个：**(a)** 保留无界通道，但在**生产者侧**按字节/条数预算检查并拒绝
+  （与 §7.5 已有的 credit 记账配合），或 **(b)** 把引擎的发送 API 改成 async，
+  接受跨 crate 的接口改动。先决定走哪条路，再动手。
 - **要做**：给每条通道定界（`wsnet-limits` 里已有 `CONTROL_QUEUE_BYTES`、
   `MAX_IN_FLIGHT_RECORDS`、`SESSION_WINDOW_BYTES` 等预算），并决定并记录**满了怎么办**
   （丢弃并计数、还是切断）；控制帧必须始终有出路（§7.3 要求控制队列在数据拥塞时仍可发 Reset/Resume）。
