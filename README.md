@@ -37,6 +37,11 @@
   - 三条回归在 `crates/wsnet-hub/src/dataplane.rs`：重试只让目标看到**一次**连接、换内容的重试既冲突又**不拨号**、`QueryResult` 从表里回答且未知操作**不予回答**（不编造状态）。
   - 仍未做的部分：节点在 `Open` 超时后**不会**真的发 `QueryResult`。发送能力已经补进 `wsnet-session`（`send_query_result`），但 SOCKS5 路径上"超时 → 查询 → 等有效结果 → 才回 success"的客户端状态机还没接，所以 §5.2 的恢复流程目前只由 Hub 侧测试覆盖。操作表按会话隔离（§5.2 的 `request_id` 本来就是同一 Hub 同一 epoch 内的标识），不做跨会话/跨进程共享。
   - 顺带修掉测试夹具的一个失真：`crates/wsnet-hub/tests/hub.rs` 的 `open` 辅助函数对每次 `Open` 都用同一个 `request_id`（这正是真实客户端**不会**做的事），因此在新仲裁下多条测试会正确地被判成冲突。现在夹具每次分配新的 `request_id`/`stream_id`，与真实节点一致（节点的 `open` 本来就每次取新的随机 id）。
+- **还有四处"配置被接受、运行时却没生效"，本轮只把事实钉在这里，没有实现**（都属于 §7.6/§10 的接线，不是协议缺失）：
+  - **`[router]` 完全没有被节点读取**：`ClientConfig.router` 会被解析并校验（非法 pattern 在 `check` 阶段就报错），但 `crates/wsnet-node` 里没有任何代码引用它，`SocksBridge::connect` 固定用 `HubChoice::Auto` + 空 `via`。也就是说 `final = "direct"` 与 `[[router.rules]]` 现在**只是文档**：配了 `direct` 的域名一样会走隧道，配了 `via` 的域名也不会走那条链。这是一个偏离，不是遗漏项。
+  - **UDP Local Forward 起不来**：`ForwardManager::new` 没有接 `with_udp_opener`（`crates/wsnet-node/src/node.rs`），工作区里也没有任何 `UdpForwardOpener` 的实现，于是 `[[forwards]]` 里任何 `proto = "udp"` 都会在 `add` 时返回 `ForwardError::UdpOpenerMissing`，节点**启动失败**。TCP local forward、以及 SOCKS5 的 UDP ASSOCIATE 都是好的（后者走的是另一条路径）；坏的是"UDP local forward"这一条配置路径。`wsnet-forward` 的 UDP listener 本身有测试覆盖，缺的是节点侧的 opener。
+  - **`ForwardBridge` 的 hub 选择按 destination 做键**（`destination.canonical_bytes()`）：两条 `[[forwards]]` 指向同一目标、但 `hub` 不同时会互相覆盖，实际选中的是最后写入的那条。
+  - **控制面的三处固定值**：`wsnet status` 的 `streams_open` 恒为 0（`bins/wsnet` 里硬编码），`services list --hub/--node` 的过滤参数被忽略（直接把完整目录返回），动态 `forward add/remove` 一律返回 `Unavailable` 并在消息里说明"改配置后重启"。前者是数字不真，后两者是有意的暂不支持，但 CLI 仍接受这些参数。
 - **外层 TLS 已用等价实现验证，未用 nginx 实机验证**：本环境没有 nginx，`crates/wsnet-node/tests/tls_front.rs` 用同一个 TLS 库起一个字节级终止代理（不解析 HTTP，因此对 Hub 完全透明），断言整条载体在 TLS 后可用，并断言**默认信任库下同一个部署必须失败**——后者保证证书校验真的在跑，而不是被静默放过。运营商自建 CA 通过 `HttpTransportFactory::with_root_certificate` 接入。`wss://` 的自定义根尚未接线（WebSocket 载体只走公开根）。
 - **WebSocket 载体的健康检查是"载体级"的**：§5.5 要的是一次认证往返。节点的探测顺序是先用 `BindProof` 做一次真实 upgrade（Hub 校验 MAC、nonce、会话存在），只有在它失败时才退回在现役 socket 上做控制帧往返。Hub 侧只有"认证出该会话的那个 socket"结束时才释放租约，所以探测可以来去而不打断会话——这一点由 `tests/ws_carrier.rs` 断言。
 - `services list` 报告的是**Hub 按调用方 ACL 过滤后**广播的 `PeerList`，加上本节点自己发布、而 Hub 尚未回显的条目（后者按 Hub 是否已发过快照标 `Ready`/`Offline`）。节点不会伪造它看不到的远端目录。
@@ -66,13 +71,13 @@
 - `_net/live_ws.ps1`：把节点配成 `carrier = "ws"` + `url = "http://…"`（**明文 `ws://`，路径上没有任何 TLS**），再跑两条真实流量——SOCKS5 CONNECT 的 TCP 回显，以及 SOCKS5 UDP ASSOCIATE 的数据报回显——并断言节点只绑定了 `ws` 一个载体：`carrier bindings seen: ws=1 post=0 sse=0`。这条断言就是"确实走了 `GET /w`、没有悄悄退回 POST+SSE"的证据。结果 `LIVE WS RESULT: PASS`（连跑两轮）。
   - 这同时说明：明文 `ws://` 不需要任何证书配置即可部署（TLS 由外层 nginx/等价终止），而 `wss://` 目前只信任公开根。
 
-**Linux 实机回归**（root@192.168.100.71：Ubuntu 22.04.5 / x86_64 / 2 核 4 GB，Proxmox 容器；`rustc 1.98.1`；源码用 `git archive` 按提交号送过去，非本地工作树拷贝）：
+**Linux 实机回归**（root@192.168.100.71：Ubuntu 22.04.5 / x86_64 / 2 核 4 GB，Proxmox 容器；`rustc 1.98.1`；源码用 `git archive` 按提交号送过去，非本地工作树拷贝。最近一次是 `ea5daa5`，即包含 §5.1 持久 nonce 日志与 §5.2 服务端幂等的那一版）：
 
-- `cargo test --workspace --no-fail-fast` → **624 passed / 0 failed**（该提交时 Windows 同为 624；之后新增 15 条 nonce 持久化测试与 4 条 §5.2 幂等测试，Windows 现为 646，Linux 待下一次回归确认）。
-- `cargo clippy --workspace --all-targets -- -D warnings` → 干净。
-- `cargo build --release`（工作区自带的 `lto = "thin"`、`codegen-units = 1`）→ 成功，`wsnet` 9,700,784 B、`wsnetd` 5,715,456 B。
-- 用 release 二进制跑明文 `ws` 回归，连跑两轮均 PASS：SOCKS5 CONNECT 与 SOCKS5 UDP ASSOCIATE 都经 `ws://…/w` 往返，且 `carrier bindings seen: ws=1 post=0 sse=0`。
-- 该机器上的 harness 在 `_net/remote_*.sh`、`_net/remote_live_ws.py`（工作区根目录，不在仓库内）。两处环境问题值得记下来：该机 `/root/.gitconfig` 里写着一个**没有监听的** SOCKS5 代理（`socks5://192.168.100.71:7890`），cargo 会继承 git 的代理设置，因此所有 registry 请求都失败——用把 `HOME` 指向空目录的方式绕过，没有改动对方的 git 配置；另外该容器可用内存只有约 1.2 GB 且 swap 被其他租户占用，第一次 release 构建把 SSH 会话打断，改为 `nohup` 后台跑才成功。
+- `cargo test --workspace --no-fail-fast` → **646 passed / 0 failed**，与 Windows 逐条一致（`passed=646 failed=0`，无失败 target）。上一条记录（`1560e2b`）为 624，两轮之间新增的 22 条测试——13 条 nonce 日志单元测试、2 条 Hub 认证跨重启测试、4 条 §5.2 仲裁测试、3 条其它——在这台机器上同样通过。
+- `cargo clippy --workspace --all-targets -- -D warnings` → 干净（1m17s）。
+- `cargo build --release`（工作区自带的 `lto = "thin"`、`codegen-units = 1`）→ 成功，`wsnet` 9,705,072 B、`wsnetd` 5,821,616 B。
+- 用 release 二进制跑明文 `ws` 回归 → PASS：SOCKS5 CONNECT 与 SOCKS5 UDP ASSOCIATE 都经 `ws://…/w` 往返，且 `carrier bindings seen: ws=1 post=0 sse=0`（这条断言是"确实走了 `GET /w`、没有悄悄退回 POST+SSE"的证据）。
+- 该机器上的 harness 在 `_net/remote_*.sh`、`_net/remote_live_ws.py`（工作区根目录，不在仓库内）。两处环境问题值得记下来：该机 `/root/.gitconfig` 里写着一个**没有监听的** SOCKS5 代理（`socks5://192.168.100.71:7890`），cargo 会继承 git 的代理设置，因此所有 registry 请求都失败——用把 `HOME` 指向空目录的方式绕过，没有改动对方的 git 配置；另外该容器可用内存只有约 1.2 GB 且 swap 被其他租户占用，release 构建必须 `nohup`/`setsid` 后台跑，否则会打断交互式 SSH 会话。
 
 ### 本轮修掉的真实缺陷（都由新增测试暴露）
 
