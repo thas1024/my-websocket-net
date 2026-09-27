@@ -275,18 +275,19 @@ impl ReorderBuffer {
             }
         }
 
-        // A block that starts at the next expected offset is delivered at once and
-        // never buffered, so the block budget applies only to the out-of-order
-        // part; checking it unconditionally would refuse a legal in-order block
-        // once the buffer happened to be full.
-        let would_hold = self.buffered + data.len();
-        if would_hold > self.limit_bytes {
-            return Err(StreamError::ReorderOverflow {
-                would_hold,
-                limit: self.limit_bytes,
-            });
-        }
+        // A block that starts at the next expected offset is released at once,
+        // together with every contiguous block behind it, so it never adds to
+        // what stays buffered. Applying the out-of-order budgets unconditionally
+        // would refuse exactly the block that repairs a gap — the case the buffer
+        // exists for — once the out-of-order part happened to be full.
         if offset != self.next {
+            let would_hold = self.buffered + data.len();
+            if would_hold > self.limit_bytes {
+                return Err(StreamError::ReorderOverflow {
+                    would_hold,
+                    limit: self.limit_bytes,
+                });
+            }
             let blocks = self.pending.len() + 1;
             if blocks > self.limit_blocks {
                 return Err(StreamError::TooManyBlocks {
@@ -647,6 +648,53 @@ mod tests {
         );
         assert_eq!(buffer.buffered_blocks(), 1);
         assert_eq!(buffer.buffered(), 1);
+    }
+
+    /// The same rule applies to the byte budget: the block that closes a gap is
+    /// released immediately, so a full out-of-order buffer must still accept it.
+    ///
+    /// Refusing it loses the only block that can repair the gap and forces the
+    /// stream into a Reset even though nothing was actually over budget.
+    #[test]
+    fn the_byte_budget_never_refuses_the_block_that_closes_the_gap() {
+        let chunk = 16 * 1024;
+        let mut buffer = ReorderBuffer::with_limit(0, 8 * chunk);
+
+        // Eight out-of-order chunks fill the byte budget exactly.
+        for index in 1..=8u64 {
+            assert!(buffer
+                .insert(index * chunk as u64, &vec![index as u8; chunk])
+                .unwrap()
+                .is_empty());
+        }
+        assert_eq!(buffer.buffered(), 8 * chunk, "the budget is exactly full");
+
+        // The missing first chunk arrives: it is released at once, together with
+        // every contiguous chunk behind it.
+        let delivered = buffer
+            .insert(0, &vec![0u8; chunk])
+            .expect("closing a gap may not be refused as an overflow");
+        assert_eq!(delivered.len(), 9, "the whole contiguous chain is delivered");
+        assert_eq!(delivered[0], vec![0u8; chunk], "the gap filler is delivered first");
+        assert_eq!(delivered[8], vec![8u8; chunk], "and the last buffered chunk follows in order");
+        assert_eq!(
+            delivered.iter().map(Vec::len).sum::<usize>(),
+            9 * chunk,
+            "every byte is delivered exactly once"
+        );
+        assert_eq!(buffer.buffered(), 0);
+        assert_eq!(buffer.buffered_blocks(), 0);
+
+        // A genuinely out-of-order block past the budget is still refused.
+        let mut buffer = ReorderBuffer::with_limit(0, chunk);
+        assert!(buffer
+            .insert(chunk as u64, &vec![1u8; chunk])
+            .unwrap()
+            .is_empty());
+        assert!(matches!(
+            buffer.insert(2 * chunk as u64, &vec![2u8; chunk]).unwrap_err(),
+            StreamError::ReorderOverflow { .. }
+        ));
     }
 
     // ------------------------------------------------------------------ credit

@@ -325,7 +325,24 @@ impl AsyncRead for SessionStream {
             }
             match this.rx.poll_recv(cx) {
                 Poll::Ready(Some(message)) => this.absorb(message),
-                Poll::Ready(None) => return Poll::Ready(Ok(())),
+                Poll::Ready(None) => {
+                    // The driver is gone: every carrier ended, or the session was
+                    // torn down. Section 5.3 makes that an explicit failure for
+                    // streams that are still open, and section 7.2 makes the `Fin`
+                    // offset — not the arrival order — the thing that ends a
+                    // stream cleanly. Reporting end-of-file here would tell the
+                    // application a truncated transfer completed.
+                    if this
+                        .fin_at
+                        .is_some_and(|final_offset| this.delivered >= final_offset)
+                    {
+                        return Poll::Ready(Ok(()));
+                    }
+                    return Poll::Ready(Err(io::Error::new(
+                        io::ErrorKind::ConnectionReset,
+                        "the session ended before the peer finished the stream",
+                    )));
+                }
                 Poll::Pending => return Poll::Pending,
             }
         }
@@ -638,18 +655,45 @@ mod tests {
         );
     }
 
-    /// The driver channel closing is a clean end-of-file for the reader.
+    /// The driver channel closing without a `Fin` is an abnormal end, not a
+    /// clean one: the application must not read a truncated transfer as success.
     #[tokio::test]
-    async fn a_closed_driver_ends_the_read_half() {
+    async fn a_closed_driver_without_a_fin_is_an_error() {
         let session: Session = Session::new(
             SessionConfig::new("hub-a", "client-a", [1u8; 16], [2u8; 16], Side::Node),
             keys(),
         );
         let (tx, rx) = mpsc::unbounded_channel();
-        drop(tx);
         let mut stream = SessionStream::new(session.handle, 1, rx);
-        let mut buf = [0u8; 4];
-        assert_eq!(stream.read(&mut buf).await.unwrap(), 0);
+
+        // Some bytes arrived, then the carrier died before the peer's `Fin`.
+        tx.send(StreamMsg::Data(b"part".to_vec())).unwrap();
+        drop(tx);
+
+        let mut buf = [0u8; 8];
+        assert_eq!(stream.read(&mut buf).await.unwrap(), 4);
+        let error = stream.read(&mut buf).await.unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::ConnectionReset);
+    }
+
+    /// A `Fin` that covers everything delivered still ends the stream cleanly,
+    /// so the check above refuses only the truncation case.
+    #[tokio::test]
+    async fn a_fin_before_the_driver_closes_is_a_clean_end() {
+        let session: Session = Session::new(
+            SessionConfig::new("hub-a", "client-a", [1u8; 16], [2u8; 16], Side::Node),
+            keys(),
+        );
+        let (tx, rx) = mpsc::unbounded_channel();
+        let mut stream = SessionStream::new(session.handle, 1, rx);
+
+        tx.send(StreamMsg::Data(b"part".to_vec())).unwrap();
+        tx.send(StreamMsg::Fin(4)).unwrap();
+        drop(tx);
+
+        let mut got = Vec::new();
+        stream.read_to_end(&mut got).await.unwrap();
+        assert_eq!(got, b"part");
     }
 
     // ------------------------------------------------------------- section 7.4
