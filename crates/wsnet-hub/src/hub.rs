@@ -384,6 +384,13 @@ pub struct Hub {
     nonces: Mutex<DurableNonceStore>,
     binds: Mutex<BindProofRegistry>,
     registry: Mutex<Registry>,
+    /// The newest authenticated session per node (§5.5).
+    ///
+    /// A reconnect is a new session, and §5.5 makes it replace the earlier one
+    /// rather than coexist with it. Recording the session of record when it
+    /// authenticates — before it has said `Hello` — is what makes the *older*
+    /// session's later `Hello` refusable.
+    active_sessions: Mutex<BTreeMap<String, [u8; 16]>>,
     sessions: Sessions,
     guards: Arc<DosGuards>,
     clock: Clock,
@@ -472,6 +479,7 @@ impl Hub {
             nonces: Mutex::new(nonces),
             binds: Mutex::new(BindProofRegistry::new()),
             registry: Mutex::new(Registry::new(config.server.hub_id.clone())),
+            active_sessions: Mutex::new(BTreeMap::new()),
             sessions: Sessions::new(),
             guards: Arc::new(DosGuards::new()),
             clock,
@@ -765,6 +773,13 @@ impl Hub {
 
         let session_id = fresh_session_id();
         let session_epoch = fresh_epoch();
+        // §5.5: this is now the node's session of record. Recording it here,
+        // rather than when `Hello` arrives, is what lets a session that a newer
+        // authentication has already replaced be refused its `Hello`.
+        self.active_sessions
+            .lock()
+            .expect("active session mutex")
+            .insert(fields.node_id.clone(), session_id);
         let authok = AuthOkFields {
             session_id,
             session_epoch,
@@ -1111,9 +1126,41 @@ impl Hub {
         entry.flush_outbound();
     }
 
+    /// Whether this session is still the newest one for its node (§5.5).
+    ///
+    /// A session that has been replaced answers `false`, which is what stops it
+    /// from re-registering after a reconnect superseded it.
+    fn is_active_session(&self, node_id: &str, session_id: &[u8; 16]) -> bool {
+        self.active_sessions
+            .lock()
+            .expect("active session mutex")
+            .get(node_id)
+            .is_some_and(|current| current == session_id)
+    }
+
     /// Section 5.3: `Hello` registers the node, and only `HelloOk` lifts the
     /// business barrier.
     fn on_hello(&self, entry: &SharedSession, fields: HelloFields) {
+        // Section 5.5: a node has one active lease, and a reconnect replaces the
+        // session that came before it. `register_ready` alone could not express
+        // that: it unconditionally overwrote the lease, so a *superseded* session
+        // that was still connected could resend `Hello` and take the lease back
+        // — resurrecting the services it had registered and contradicting the
+        // rule that a late callback must never overturn a newer registration.
+        //
+        // The newest authenticated session for this node is therefore the only
+        // one allowed to register, and it is the one that just authenticated.
+        if !self.is_active_session(&entry.node_id, &entry.session_id) {
+            tracing::warn!(
+                node = %entry.node_id,
+                session = %hex::encode(entry.session_id),
+                "refusing a Hello from a session that a newer one replaced"
+            );
+            let _ = entry.handle.send_bye("a newer session replaced this one");
+            self.close_session(&entry.session_id, &entry.epoch, "superseded session");
+            return;
+        }
+
         let accepted = match negotiate_capabilities(&fields.capabilities) {
             Ok(capabilities) => capabilities,
             Err(error) => {

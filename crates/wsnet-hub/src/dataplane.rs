@@ -1814,6 +1814,56 @@ pub(crate) mod tests {    use std::future::Future;
         .await;
     }
 
+    /// §5.5: one active lease per node, and a session that a newer one replaced
+    /// must not be able to take it back.
+    ///
+    /// `register_ready` overwrote the lease unconditionally, so an old session
+    /// that was still connected could resend `Hello` and become the registered
+    /// session again — resurrecting the services it had published and leaving
+    /// the newer session's directory disagreeing with the Hub's.
+    #[tokio::test]
+    async fn a_superseded_session_cannot_take_its_lease_back() {
+        within(async {
+            let hub = hub_for_nodes(vec![loopback_rule()], &[(NODE_ID, KEY_ID)]);
+            let first = connect_node(&hub, NODE_ID, KEY_ID, 0x11).await;
+            first.hello(Vec::new(), 0x31).await;
+            assert_eq!(first.node.state(), SessionState::Ready);
+            assert!(hub.is_node_registered(NODE_ID));
+
+            // A reconnect: a second, newer session for the same node.
+            let second = connect_node(&hub, NODE_ID, KEY_ID, 0x22).await;
+            second.hello(Vec::new(), 0x32).await;
+            assert_eq!(second.node.state(), SessionState::Ready);
+
+            // The superseded session resends `Hello`.
+            first
+                .node
+                .send_control(
+                    MessageKind::Hello,
+                    HelloFields {
+                        request_id: [0x33; 16],
+                        services: Vec::new(),
+                        capabilities: vec!["flow.credit".to_string()],
+                    }
+                    .to_canonical(),
+                )
+                .expect("the Hello must queue");
+
+            // It is refused and closed instead of being re-registered.
+            soon("the superseded session to close", async {
+                while first.node.state() != SessionState::Closed {
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+            })
+            .await;
+
+            // The newer session still holds the lease.
+            assert!(hub.is_node_registered(NODE_ID));
+            assert_eq!(second.node.state(), SessionState::Ready);
+        })
+        .await;
+    }
+
     /// §5.2: a retried `Open` must not dial the target a second time.
     ///
     /// This is the bug the operation table exists for. A node whose `OpenResult`
