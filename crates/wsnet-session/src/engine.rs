@@ -733,13 +733,29 @@ impl SessionHandle {
     }
 
     fn allocate_stream_id(&self) -> Result<u64, SessionError> {
-        let id = self.inner.next_stream_id.fetch_add(2, Ordering::AcqRel);
-        // `fetch_add` wraps, so refuse once the next id would overflow instead of
-        // silently reusing an id (section 4.2 forbids stream id reuse).
-        if id.checked_add(2).is_none() {
-            return Err(SessionError::StreamIdsExhausted);
+        // A compare-exchange loop rather than `fetch_add`, because `fetch_add`
+        // wraps: it would hand out the wrapped value on the call *after* it
+        // discovered the overflow, reusing ids this session already used —
+        // which section 4.2 forbids, and which the peer's stream table would
+        // treat as a new stream on top of an old one.
+        let mut current = self.inner.next_stream_id.load(Ordering::Acquire);
+        loop {
+            // The space is split by parity from 1 or 2, so reaching a value
+            // whose successor does not exist means the side is exhausted. The
+            // counter is left where it is, so every later call refuses too.
+            if current.checked_add(2).is_none() {
+                return Err(SessionError::StreamIdsExhausted);
+            }
+            match self.inner.next_stream_id.compare_exchange_weak(
+                current,
+                current + 2,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
+                Ok(_) => return Ok(current),
+                Err(observed) => current = observed,
+            }
         }
-        Ok(id)
     }
 
     fn dispatch(&self, record: Record) -> Result<(), SessionError> {
@@ -819,13 +835,46 @@ impl SessionHandle {
             }
             Progress => {
                 let fields = ProgressFields::from_canonical(&record.metadata)?;
-                {
+                let violation = {
                     let mut streams = self.inner.streams.lock().expect("streams mutex");
-                    if let Some(entry) = streams.get_mut(&fields.stream_id) {
-                        // Section 7.5: the granted limit never goes backwards,
-                        // so a duplicated or late Progress cannot shrink it.
-                        entry.send_limit = entry.send_limit.max(fields.limit_offset);
+                    match streams.get_mut(&fields.stream_id) {
+                        Some(entry) => {
+                            // Section 7.5 fixes the relationship between the
+                            // three offsets: `consumed <= received <= sent_end`,
+                            // and the grant may not exceed the negotiated
+                            // window. Only the receiver can check this, because
+                            // only it knows `sent_end`.
+                            //
+                            // An oversized or inconsistent acknowledgement used
+                            // to be taken at face value and simply raised the
+                            // send limit, which let a peer grant itself an
+                            // unbounded window with one valid record.
+                            let window = self.inner.config.flow_window;
+                            let inconsistent = fields.consumed_offset > fields.received_offset
+                                || fields.received_offset > entry.send_offset
+                                || fields.limit_offset
+                                    > fields.consumed_offset.saturating_add(window);
+                            if inconsistent {
+                                true
+                            } else {
+                                // The granted limit never goes backwards, so a
+                                // duplicated or late Progress cannot shrink it.
+                                entry.send_limit = entry.send_limit.max(fields.limit_offset);
+                                false
+                            }
+                        }
+                        // An unknown stream is refused by the caller, which
+                        // answers with a Reset rather than inventing state.
+                        None => false,
                     }
+                };
+                if violation {
+                    // Section 7.5: overspending is a protocol error. The limit is
+                    // deliberately left where it was; the stream is reset so the
+                    // application sees the failure instead of a silent window it
+                    // was never granted.
+                    let _ = self.send_reset(fields.stream_id, ResetReason::ProtocolError);
+                    return Ok(());
                 }
                 let _ = self.inner.events.send(SessionEvent::Progress(fields));
             }
@@ -950,6 +999,120 @@ mod tests {
             tokio::time::sleep(std::time::Duration::from_millis(5)).await;
         }
         panic!("condition never became true");
+    }
+
+    /// Section 4.2: a stream id is never reused, including at the end of the
+    /// space.
+    ///
+    /// `fetch_add` wraps, so the old allocator both handed out the wrapped value
+    /// and let the *next* call restart from the first id — reusing ids the
+    /// session had already used.
+    #[tokio::test]
+    async fn stream_ids_do_not_wrap_at_the_end_of_the_space() {
+        let node = Session::new(node_config(), keys());
+        let handle = node.handle.clone();
+        // `u64::MAX` is odd, so it is a legal node-side id whose successor does
+        // not exist. The allocator refuses rather than wrapping past it.
+        handle
+            .inner
+            .next_stream_id
+            .store(u64::MAX, Ordering::SeqCst);
+
+        let first = handle.open(
+            Destination::service("client-a", "web"),
+            Vec::new(),
+            Proto::Tcp,
+            [1u8; 16],
+        );
+        assert!(
+            matches!(first, Err(SessionError::StreamIdsExhausted)),
+            "{first:?}"
+        );
+
+        // The counter did not move, so the session stays exhausted instead of
+        // restarting from id 1 and handing out an id that was already used.
+        let second = handle.open(
+            Destination::service("client-a", "web"),
+            Vec::new(),
+            Proto::Tcp,
+            [2u8; 16],
+        );
+        assert!(
+            matches!(second, Err(SessionError::StreamIdsExhausted)),
+            "{second:?}"
+        );
+        assert_eq!(handle.inner.next_stream_id.load(Ordering::SeqCst), u64::MAX);
+    }
+
+    /// Section 7.5: an acknowledgement that does not satisfy
+    /// `consumed <= received <= sent_end`, or that grants more than the
+    /// negotiated window, is a protocol error — not a bigger window.
+    #[tokio::test]
+    async fn an_inconsistent_progress_does_not_grant_credit() {
+        let (node, hub, _pump) = pair();
+        node.set_state(SessionState::Ready);
+        hub.set_state(SessionState::Ready);
+        let (stream_id, _) = node
+            .open(
+                Destination::service("client-a", "web"),
+                Vec::new(),
+                Proto::Tcp,
+                [1u8; 16],
+            )
+            .unwrap();
+        wait_for(|| node.offsets(stream_id).is_some() && hub.offsets(stream_id).is_some()).await;
+
+        let granted = node.offsets(stream_id).unwrap().1;
+        // A peer that grants itself an unbounded window by claiming a limit far
+        // beyond anything it has consumed.
+        let bogus = ProgressFields {
+            stream_id,
+            received_offset: 0,
+            consumed_offset: 0,
+            limit_offset: u64::MAX,
+        };
+        hub.send_control(MessageKind::Progress, bogus.to_canonical())
+            .unwrap();
+
+        // The stream is reset rather than silently widened. `send_reset` also
+        // forgets the stream locally, so the state disappears at once.
+        wait_for(|| node.offsets(stream_id).is_none()).await;
+        assert!(
+            node.offsets(stream_id).is_none(),
+            "an inconsistent Progress must reset the stream, leaving grant {granted} untouched"
+        );
+    }
+
+    /// Section 7.5: a `Progress` that claims to have received more than was ever
+    /// sent is refused too, so a peer cannot acknowledge bytes into existence.
+    #[tokio::test]
+    async fn a_progress_beyond_the_sent_end_is_refused() {
+        let (node, hub, _pump) = pair();
+        node.set_state(SessionState::Ready);
+        hub.set_state(SessionState::Ready);
+        let (stream_id, _) = node
+            .open(
+                Destination::service("client-a", "web"),
+                Vec::new(),
+                Proto::Tcp,
+                [1u8; 16],
+            )
+            .unwrap();
+        wait_for(|| hub.offsets(stream_id).is_some()).await;
+
+        // Nothing has been sent on this stream, so any non-zero `received_offset`
+        // is a claim the bytes exist.
+        let bogus = ProgressFields {
+            stream_id,
+            received_offset: 4096,
+            consumed_offset: 4096,
+            limit_offset: 4096,
+        };
+        hub.send_control(MessageKind::Progress, bogus.to_canonical())
+            .unwrap();
+
+        wait_for(|| node.offsets(stream_id).is_none()).await;
+        assert!(node.offsets(stream_id).is_none());
     }
 
     #[tokio::test]

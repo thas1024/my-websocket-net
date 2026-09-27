@@ -364,6 +364,35 @@ fn fill_post_batch(
     }
 }
 
+/// Builds a request from a record the previous batch could not fit.
+///
+/// Returns `None` when there is no retained record, so the caller can wait for
+/// new work instead of sending an empty request. `Some(Err(..))` means the
+/// retained record cannot fit a batch at all, which ends the carrier.
+///
+/// Two properties matter here, and both were wrong when the retained record was
+/// folded into the blocking path instead:
+///
+/// * it is the *oldest* record, so it goes first. Appending it after a newly
+///   arrived envelope reordered the uplink stream;
+/// * it must not wait for a new uplink item. While SSE is healthy the response
+///   poll is disabled, so a retained record could sit unsent forever if nothing
+///   else was ever written — even though the bytes were already accepted from
+///   the application.
+fn retained_post_batch(
+    pending: &mut Option<Vec<u8>>,
+    uplink: &mut mpsc::UnboundedReceiver<Vec<u8>>,
+) -> Option<Result<Vec<Vec<u8>>, Vec<u8>>> {
+    let first = pending.take()?;
+    let mut batch = Vec::new();
+    let mut wire_bytes = 0usize;
+    if let Err(envelope) = append_post_envelope(&mut batch, &mut wire_bytes, first) {
+        return Some(Err(envelope));
+    }
+    fill_post_batch(&mut batch, &mut wire_bytes, pending, uplink);
+    Some(Ok(batch))
+}
+
 /// The response-only POST fallback's idle poll interval (DESIGN.md section 6.2).
 const POST_RESPONSE_POLL_INTERVAL: Duration = Duration::from_millis(250);
 
@@ -398,30 +427,44 @@ fn spawn_post_carrier(
         );
         polls.set_missed_tick_behavior(MissedTickBehavior::Delay);
         loop {
-            let first = tokio::select! {
-                biased;
-                item = uplink.recv() => match item {
-                    Some(envelope) => Some(envelope),
-                    None => return,
-                },
-                _ = polls.tick(), if !sse_active.load(Ordering::Acquire) => None,
-                _ = inbound.closed() => return,
-            };
-            let mut batch = Vec::new();
-            let mut wire_bytes = 0usize;
-            if let Some(first) = first {
-                if let Err(envelope) = append_post_envelope(&mut batch, &mut wire_bytes, first) {
+            let batch = match retained_post_batch(&mut pending, &mut uplink) {
+                // A retained record is the oldest work: send it now rather than
+                // waiting for an uplink item that may never arrive.
+                Some(Ok(batch)) => batch,
+                Some(Err(envelope)) => {
                     warn!(bytes = envelope.len(), "a single envelope exceeds the POST batch cap");
                     return;
                 }
-                fill_post_batch(&mut batch, &mut wire_bytes, &mut pending, &mut uplink);
-            } else if let Some(first) = pending.take() {
-                if let Err(envelope) = append_post_envelope(&mut batch, &mut wire_bytes, first) {
-                    pending = Some(envelope);
-                    continue;
+                None => {
+                    let first = tokio::select! {
+                        biased;
+                        item = uplink.recv() => match item {
+                            Some(envelope) => Some(envelope),
+                            None => return,
+                        },
+                        _ = polls.tick(), if !sse_active.load(Ordering::Acquire) => None,
+                        _ = inbound.closed() => return,
+                    };
+                    let mut batch = Vec::new();
+                    let mut wire_bytes = 0usize;
+                    // `None` is the bounded empty poll of the response-only
+                    // fallback: a request with no records, which still carries
+                    // downlink back.
+                    if let Some(first) = first {
+                        if let Err(envelope) =
+                            append_post_envelope(&mut batch, &mut wire_bytes, first)
+                        {
+                            warn!(
+                                bytes = envelope.len(),
+                                "a single envelope exceeds the POST batch cap"
+                            );
+                            return;
+                        }
+                        fill_post_batch(&mut batch, &mut wire_bytes, &mut pending, &mut uplink);
+                    }
+                    batch
                 }
-                fill_post_batch(&mut batch, &mut wire_bytes, &mut pending, &mut uplink);
-            }
+            };
 
             let body = match post::encode(&batch) {
                 Ok(body) => body,
@@ -627,6 +670,45 @@ mod tests {
         assert!(post::encode(&batch).is_ok());
         assert!(post::encode(&[extra]).is_ok());
         assert!(rx.try_recv().is_err());
+    }
+
+    /// A record the previous batch could not fit is older than anything that
+    /// arrived afterwards, so it must lead the next request — and it must not
+    /// wait for a new uplink item, which may never come while SSE is healthy.
+    #[test]
+    fn a_retained_record_leads_the_next_batch_without_waiting() {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        tx.send(vec![2]).unwrap();
+        tx.send(vec![3]).unwrap();
+        let mut pending = Some(vec![1]);
+
+        let batch = retained_post_batch(&mut pending, &mut rx)
+            .expect("there is a retained record")
+            .expect("it fits a batch");
+        assert_eq!(
+            batch,
+            vec![vec![1], vec![2], vec![3]],
+            "the retained record is the oldest and must go first"
+        );
+        assert!(pending.is_none());
+
+        // With no retained record the carrier waits for new work instead of
+        // building an empty batch, so it cannot block on a record it never sent.
+        assert!(retained_post_batch(&mut pending, &mut rx).is_none());
+    }
+
+    /// A retained record that cannot fit any batch ends the carrier rather than
+    /// being retried forever.
+    #[test]
+    fn an_unfittable_retained_record_is_reported() {
+        let (_tx, mut rx) = mpsc::unbounded_channel();
+        let mut pending = Some(vec![0u8; MAX_POST_BATCH_BYTES + 1]);
+        let outcome = retained_post_batch(&mut pending, &mut rx).expect("a retained record");
+        assert!(outcome.is_err(), "an unfittable record must be reported");
+        assert!(
+            pending.is_none(),
+            "the carrier is ending, so the record is not left for a retry"
+        );
     }
 
     fn session() -> BoundSession {
