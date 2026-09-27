@@ -82,7 +82,42 @@
 - 用 release 二进制跑明文 `ws` 回归 → PASS：SOCKS5 CONNECT 与 SOCKS5 UDP ASSOCIATE 都经 `ws://…/w` 往返，且 `carrier bindings seen: ws=1 post=0 sse=0`（这条断言是"确实走了 `GET /w`、没有悄悄退回 POST+SSE"的证据）。
 - 该机器上的 harness 在 `_net/remote_*.sh`、`_net/remote_live_ws.py`（工作区根目录，不在仓库内）。两处环境问题值得记下来：该机 `/root/.gitconfig` 里写着一个**没有监听的** SOCKS5 代理（`socks5://192.168.100.71:7890`），cargo 会继承 git 的代理设置，因此所有 registry 请求都失败——用把 `HOME` 指向空目录的方式绕过，没有改动对方的 git 配置；另外该容器可用内存只有约 1.2 GB 且 swap 被其他租户占用，release 构建必须 `nohup`/`setsid` 后台跑，否则会打断交互式 SSH 会话。
 
+### §12 验收清单（T01–T25）现状
+
+DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不是测试通过声明"。下表是本仓库**当前**的对照结果，判据是"仓库里存在且在本轮跑过的测试"，不是形式签字。三档含义：**覆盖**＝有直接断言该场景的测试；**部分**＝主路径有测试、列出的子项没有；**未验证**＝没有测试或有明确未实现的部分。
+
+| ID | 现状 | 依据 / 缺什么 |
+| --- | --- | --- |
+| T01 | 覆盖 | `wsnet-crypto` 方向密钥/AAD 单测 + `wsnet-hub` 断言派生的会话密钥能开 AuthOk 之后的记录 |
+| T02 | 覆盖 | `PacketNo` 不可复用且禁止回绕、旧 epoch 会话失效都有单测 |
+| T03 | 覆盖 | `nonce.rs`：并发仅一次登记、满载不驱逐有效记录、窗口内重放始终被拒、未来 timestamp 覆盖整个可接受区间 |
+| T04 | **部分** | 重启拒重放已覆盖（本轮新增持久日志 + 两条 Hub 测试）；**多实例共享同一登记未实现**，跨 Hub 不共享 `hub_id` 的行为也没有测试 |
+| T05 | **部分** | 同 `request_id` 同内容只拨号一次、异内容 `conflict`、`QueryResult` 从表里回答已有测试（本轮）；**跨载体重试、跨 Hub 结果未知不自动补做**没有测试；节点侧"超时→查询"状态机未实现 |
+| T06 | 部分 | 候选 `attempt_id`/`CancelCandidate` 与预算常量已实现；候选竞争与落选释放有单测，端到端未专门测 |
+| T07 | **部分** | 三种 profile 模板可逆、业务 `no-store`、WS 载体的字节往返有测试；**WS 黑洞时关闭背景请求 + 退回 POST+SSE 真实字节往返**没有测试（本轮的实机 `ws` 回归只证明"只用 ws 时可用"） |
+| T08 | 覆盖 | `wsnet-stream` 的错序/重复/越界块 + `end_to_end` 的 TCP 字节流逐字节一致 |
+| T09 | **未验证** | "同会话换载体不增加目标 socket"没有测试；**恢复超 10 秒/3 次重传必须断流未实现**（`send_resume` 无测试、无回退）——第 3 阶段的工作 |
+| T10 | 覆盖 | `wsnet-stream` 的 credit/`consumed_offset`、重复与迟到 `Progress`、控制队列预留 |
+| T11 | 覆盖 | `wsnet-socks` 的 FRAG/来源/端口漂移/超长丢弃 + `udp_associate` 端到端（含真实来源地址） |
+| T12 | **未验证** | 没有故障注入（HOL/排队/迟到/丢包统计），按 §12 的措辞这一条本来就只能"记录结果" |
+| T13 | 部分 | `multihop.rs` 覆盖单跳/两跳/两条负例；自环/重复/超 4 跳/目标在链中由 `validate_chain` 单测覆盖；**"目标 banner 不早于 Ready"没有专门断言** |
+| T14 | 部分 | `supervisor.rs` 覆盖三次失败判定与"新连接转到备用 Hub"；**旧 lease 回调不删新注册**没有测试 |
+| T15 | 覆盖 | `bind_proofs_cannot_be_replayed_expired_or_moved_between_paths` + 会话隔离测试 |
+| T16 | 部分 | 默认拒绝、出口二次检查、非 loopback 共享监听拒绝都有测试；**DNS 重绑定/特殊地址**只在出口地址分类里有单测，没有端到端对照 |
+| T17 | 部分 | 连接/body/nonce/失败外观预算有测试（含 `oversized_bodies_and_failures_stay_inside_their_limits`）；伪造来源头绕过限速、站点响应不无限保持没有专门测试 |
+| T18 | **未验证** | 本环境没有 nginx，只有字节级 TLS 终止代理的等价验证（`tls_front.rs`）。H1/H2 复用不混 sid 未测 |
+| T19 | **部分** | 证书错误必须失败、默认信任库下部署必须失败：已测（`tls_front.rs`）；**profile/UA/ALPN 统计分布与性能只记录结果**这部分没有做 |
+| T20 | **未验证** | 没有 fuzzing。parser 的限长/重复键/非法 base64/未知版本由单测覆盖，但不是 fuzz |
+| T21 | 部分 | `wsnet-forward` 生命周期测试覆盖重复 name/listen 原子拒绝、`:0` 返回实际端口、动态项只存内存；**CLI 与静态配置生成相同 ServiceTarget 的对照没有测试** |
+| T22 | 覆盖 | `peer_directory.rs`：注册后目录立即到达、退租后服务消失且 revision 单调递增 |
+| T23 | 覆盖 | `a_node_address_target_needs_its_own_rule`（无规则拒绝 + 专属规则放行） |
+| T24 | **未验证** | 虚拟域名（USAGE §10）在 SOCKS 层按 `ATYP=DOMAIN` 透传；**非法 slug/本地 DNS/raw address 编码拒绝与 HTTPS 证书诊断没有测试** |
+| T25 | 部分 | UDP forward 的 listener 侧队列/TTL/来源隔离由 `wsnet-forward` 测试覆盖，节点侧 opener 本轮才接上（只有"能启动并接通 tunnel"的断言）；多 Hub 仅新连接切换由 `supervisor.rs` 覆盖；非 loopback 无 allowlist 拒绝启动已测 |
+
+**结论（不给"验收通过"的结论）**：§15.6 把 T01–T05/T16 定为进入发布评审的前置条件，其中 **T04（多实例共享登记）与 T05（跨载体重试、节点侧查询状态机）仍是部分**，T07/T09（载体退化与恢复）未验证，T18/T19/T20 缺少环境或工作量。因此当前**不具备**声明"§12 验收通过"的条件；上表就是我能给出的最接近签字的陈述。
+
 ### 本轮修掉的真实缺陷（都由新增测试暴露）
+
 
 1. **本地关闭 Hub 会话时从不发 `Bye`**：驱动收到 `Command::Close` 直接跳出循环，于是 Hub 一直保留该节点的 lease 与服务注册，直到会话 TTL 到期——期间它还会把调用方的 `Open` 桥到一条没人读的会话上。现在关闭是"宣告式"的：先发 `Bye` 并把记录刷进上行载体，再退出。
 2. **§7.3 的三个重排预算只有声明没有实现**：`REORDER_MAX_BLOCKS`（128 块）与 `REORDER_MAX_OUT_OF_ORDER_BYTES`（128 KiB）在整个工作区没有任何代码引用，`ReorderBuffer` 只按总字节（256 KiB）设限，且对 offset 前视**完全没有**约束——对端可以在 offset 2^40 放一个 4 字节块，或塞进 129 个带洞的小块。现在三个预算都强制，并且 `with_limit` 被夹在 §7.3 的每方向总量之下。
