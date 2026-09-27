@@ -1,0 +1,118 @@
+# 剩余工作与交接（repair plan 未完成部分）
+
+本文件只讲**还没做的**，并且按优先级排序。仓库当前状态的权威出处是
+[README](../README.md) 的两处：状态表、"已知缺口"，以及 **§12 验收清单（T01–T25）现状**。
+本文件不重复它们，只补三样东西：剩余工作的范围、验收判据、以及复现验证的命令。
+
+写于 `1350ddb`。当时的基线：Windows 与 Linux 均 **652 passed / 0 failed**，
+`cargo clippy --workspace --all-targets -- -D warnings` 干净。
+
+---
+
+## 1. 优先级最高：载体降级与恢复（DESIGN §6.3、§7.3；验收 T07 / T09）
+
+这是整个计划里唯一剩下的**协议行为**工作，也是 T07/T09 被判"部分/未验证"的原因。
+
+### 1.1 队列有界化
+
+- **现状**：会话引擎的事件/出站通道与节点的载体合并队列没有按 §7.5 的预算设界，
+  慢消费者下的行为没有断言。
+- **要做**：给每条通道定界（`wsnet-limits` 里已有 `CONTROL_QUEUE_BYTES`、
+  `MAX_IN_FLIGHT_RECORDS`、`SESSION_WINDOW_BYTES` 等预算），并决定并记录**满了怎么办**
+  （丢弃并计数、还是切断）；控制帧必须始终有出路（§7.3 要求控制队列在数据拥塞时仍可发 Reset/Resume）。
+- **验收**：一个"消费者故意不读"的测试，断言数据被按预算丢弃/限速、控制帧仍能通过、
+  内存不随时长增长。
+
+### 1.2 同会话载体恢复
+
+- **现状**：`wsnet_session::SessionHandle::send_resume` **没有任何调用方、没有任何测试**。
+  WS 与 POST/SSE 之间切换时，"流从哪个 offset 继续、超过多久必须放弃"没有实现。
+- **要做**：载体失效后在同一会话上重建载体，用 `Resume{stream_id, received_offset}`
+  续传；恢复超过 `RECONNECT_BACKOFF_MAX_SECS`／重传超过 `RETRANSMIT_MAX_ATTEMPTS`
+  必须断流而不是无限等待（T09 的原话："恢复超 10 秒/3 次重传/进程重启必须断流"）。
+- **验收**：一个"载体中途断开、另一条载体接管、字节流仍然逐字节一致"的测试；
+  一个"恢复超时必须 Reset 并释放"的负例；以及 T07 的"WS 黑洞时关闭背景请求、
+  真实字节仍经 POST+SSE 往返"。
+
+---
+
+## 2. 配置/数据面收尾（DESIGN §7.6、§10）
+
+按规模从小到大：
+
+1. **`streams_open` 恒为 0**（`bins/wsnet` 的 `status_report`）。
+   已核实的范围：`wsnet-node` 里**不存在**任何存活流计数
+   （`stream_count` / `live_streams` / `active_streams` 一个都没有），
+   所以这不是"接上已有数字"，而是要在流 open/close 全路径**新增计数**，
+   并保证 Reset、Fin、对端消失、载体断开等**每条退出路径都减**——漏一条就会报出
+   一个比 0 更糟的错数。
+2. **动态 `forward add/remove`**：目前有意返回 `ErrorCode::Unavailable`，
+   但 CLI 仍然接受这些参数。要么实现（见 `bins/wsnet` 的 handler 与
+   `ForwardManager::add/remove`），要么在 CLI 层就明确拒绝并给出可操作的提示。
+3. **UDP 的 `direct`**：路由把某个 UDP 目标判为 `direct` 时，当前是
+   **拒绝并记 `warn`、丢弃数据报**（`crates/wsnet-node/src/udp.rs` 的 `open_route`）。
+   静默走隧道是唯一要排除的结果，所以这个拒绝是对的，但功能没实现。
+   要做需要一条本地 UDP 直连 route（沿用 `serve_route` 的形状即可）。
+4. **`ForwardOpener` 带上 forward 身份**：`ForwardOpener::open` 只拿到 destination，
+   拿不到"这是哪条 forward"，所以"两条 `[[forwards]]` 指向同一目标但 `hub` 不同"
+   无法表达，现在由 `ForwardError::AmbiguousHub` 在启动时**拒绝**。
+   真正的修法是给 `open` 传 `ForwardSpec`（或至少 forward 名），
+   涉及 `wsnet-forward` 与 `wsnet-node` 两侧接口。
+
+---
+
+## 3. 验收清单里"部分/未验证"的条目
+
+不要重新抄一遍——看 README 的 §12 表。两条与发布门槛直接相关：
+
+- **T04 部分**：多实例共享同一份 nonce 登记未实现（单进程持久日志已实现并测试）。
+- **T05 部分**：跨载体重试、跨 Hub"结果未知不自动补做"没有测试；
+  节点侧"`Open` 超时 → `QueryResult` → 等有效结果才回 SOCKS5 success"的状态机未实现
+  （Hub 侧已能从操作表回答，`SessionHandle::send_query_result` 已存在但无人调用）。
+
+**T18 / T19 / T20 需要外部条件**，在拿到之前只能如实标注为未验证：
+nginx 实机（H1/H2 复用、SSE flush、WS 升级）、TLS/UA/ALPN 组合的统计采集、
+真 fuzz 工具链（现在只有 parser 单测）。
+
+§15.6 规定的发布前置条件是 **T01–T05 / T16 全部通过**；按 §12 表，**当前不满足**。
+
+---
+
+## 4. 复现验证的命令
+
+本地（Windows，工作区根 `.tools` 提供工具链，先 `. _net/env.ps1`）：
+
+```bash
+cargo test --workspace --no-fail-fast
+cargo clippy --workspace --all-targets -- -D warnings
+cargo build --release --bin wsnet --bin wsnetd
+```
+
+Linux 实机（`root@192.168.100.71`，harness 在 `_net/remote_*.sh`，不进仓库）：
+
+```bash
+# 打包必须按提交号，不要拷工作树
+git archive --format=tar.gz -o _net/wsnet_src.tar.gz <commit>
+scp _net/wsnet_src.tar.gz root@192.168.100.71:/root/
+ssh root@192.168.100.71 'rm -rf /root/wsnet && mkdir -p /root/wsnet && \
+  tar xzf /root/wsnet_src.tar.gz -C /root/wsnet && cd /root && \
+  setsid nohup bash /root/remote_test.sh > /root/test-run.log 2>&1 < /dev/null &'
+```
+
+两个已知环境坑（`_net/remote_*.sh` 里已处理）：该机 `/root/.gitconfig` 里的 SOCKS5 代理
+指向一个**没有监听**的端口，cargo 会继承它，必须 `HOME=/root/nohome`；
+容器内存约 1.2 GB 且 swap 被邻居占用，release 构建必须 `nohup`/`setsid` 后台跑。
+
+---
+
+## 5. 这套流程里踩过、值得保留的规则
+
+- **绝不用 PowerShell 管道改写文件**（`Get-Content | Set-Content`）。它会按系统 ANSI
+  代码页重新编码，把中文文档写成无效 UTF-8；症状是 diff 里 68 行同时增删。
+  改文件用行级替换工具，改完用**严格** UTF-8 解码器复查
+  （`new UTF8Encoding($false, $true)`）——宽容解码（`ReadAllText`）**检测不到**这个问题。
+- 每个阶段都要 `cargo test --workspace --no-fail-fast` 与 clippy `-D warnings` 全绿再提交。
+- 测试夹具不得复用同一个 `request_id` 表示不同操作（真实客户端不会这么做），
+  也不能共用同一份临时目录/密钥文件名（并发测试会互相踩）。
+- 新增 `#[cfg(test)] mod` 只能放在文件**最后**：clippy 的 `items_after_test_module`
+  会拒绝其后还有条目。放不下时用自由 `#[test] fn`。
