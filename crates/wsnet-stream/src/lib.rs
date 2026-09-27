@@ -170,6 +170,17 @@ impl ReorderBuffer {
         self.pending.len()
     }
 
+    /// Whether a gap is holding back buffered data.
+    ///
+    /// The drain inside `insert` always removes the block at `next`, so anything
+    /// still buffered afterwards starts beyond it: a non-empty buffer *is* a
+    /// gap. Recovery has a deadline (DESIGN.md §7.3: "乱序缺口超过 10 秒或缓冲
+    /// 上限无法恢复则 Reset"), and a receiver needs this to notice the gap that
+    /// is never going to close.
+    pub fn has_gap(&self) -> bool {
+        !self.pending.is_empty()
+    }
+
     /// The out-of-order byte budget in force.
     pub fn byte_limit(&self) -> usize {
         self.limit_bytes

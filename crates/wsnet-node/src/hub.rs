@@ -47,6 +47,16 @@ use crate::{lock, now_ms, unix_seconds};
 /// How long one bounded health round trip may take (DESIGN.md section 5.5).
 const HEALTH_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// How often the driver looks for receive gaps that outlived their deadline.
+///
+/// Well under the deadline itself, so the reset happens close to §7.3's ten
+/// seconds rather than up to an interval late.
+const STALL_CHECK_INTERVAL: Duration = Duration::from_millis(500);
+
+/// §7.3's recovery window for an out-of-order gap: "乱序缺口超过 10 秒或缓冲上限
+/// 无法恢复则 Reset".
+const REORDER_GAP_TIMEOUT: Duration = Duration::from_secs(10);
+
 /// Everything the hub session asks its driver to do.
 enum Command {
     /// Establish one stream.
@@ -432,6 +442,8 @@ enum Wake {
     Inbound(Option<Vec<u8>>),
     Outbound(Option<Vec<u8>>),
     Event(Option<SessionEvent>),
+    /// The periodic check for receive gaps that outlived their deadline.
+    StallCheck,
 }
 
 impl Driver {
@@ -474,14 +486,22 @@ impl Driver {
     }
 
     async fn run(mut self) {
+        // §7.3 gives gap recovery a deadline, and the receiver is the only side
+        // that can tell a gap is not closing. The check is a timer because the
+        // failing case produces no further events: a record lost by a carrier
+        // means nothing ever arrives to trigger an event-driven check.
+        let mut stall_check = tokio::time::interval(STALL_CHECK_INTERVAL);
+        stall_check.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
             let wake = tokio::select! {
                 command = self.commands.recv() => Wake::Command(command),
                 envelope = self.inbound.recv() => Wake::Inbound(envelope),
                 envelope = self.outbound.recv() => Wake::Outbound(envelope),
                 event = self.events.recv() => Wake::Event(event),
+                _ = stall_check.tick() => Wake::StallCheck,
             };
             match wake {
+                Wake::StallCheck => self.reset_stalled_streams(),
                 Wake::Command(None) => break,
                 Wake::Command(Some(Command::Close)) => {
                     // Section 5.5: a deliberate local close is *announced*. If the
@@ -831,6 +851,31 @@ impl Driver {
             return;
         };
         if slot.tx.send(message).is_err() {
+            self.streams.remove(&stream_id);
+        }
+    }
+
+    /// Fails every stream whose receive gap outlived §7.3's recovery deadline.
+    ///
+    /// The design never retransmits on demand, so a gap that has not closed
+    /// inside the window is not going to close: waiting would hang the
+    /// application rather than tell it the transfer was truncated. Both ends
+    /// are told — the peer gets a `Reset` so it releases its leg, and the local
+    /// reader gets the same verdict through its channel.
+    fn reset_stalled_streams(&mut self) {
+        let stalled = self
+            .handle
+            .stalled_streams(std::time::Instant::now(), REORDER_GAP_TIMEOUT);
+        for stream_id in stalled {
+            debug!(
+                hub = %self.handle.config().hub_id,
+                stream_id,
+                "resetting a stream whose receive gap outlived its recovery window"
+            );
+            let _ = self
+                .handle
+                .send_reset(stream_id, ResetReason::ProtocolError);
+            self.deliver(stream_id, StreamMsg::Reset(ResetReason::ProtocolError));
             self.streams.remove(&stream_id);
         }
     }

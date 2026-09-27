@@ -277,6 +277,11 @@ struct StreamEntry {
     send_limit: u64,
     fin_sent: bool,
     fin_received: Option<u64>,
+    /// When the receive buffer first held a gap it still holds.
+    ///
+    /// §7.3 gives recovery a deadline, so the receiver has to know how long the
+    /// buffer has been waiting rather than only which blocks are in it.
+    gap_since: Option<std::time::Instant>,
 }
 
 impl StreamEntry {
@@ -289,6 +294,7 @@ impl StreamEntry {
             send_limit: initial,
             fin_sent: false,
             fin_received: None,
+            gap_since: None,
         }
     }
 }
@@ -732,6 +738,29 @@ impl SessionHandle {
             .remove(&stream_id);
     }
 
+    /// Streams whose receive gap has outlived `timeout`.
+    ///
+    /// §7.3 gives recovery a deadline: "乱序缺口超过 10 秒或缓冲上限无法恢复则
+    /// Reset". Without this the receiver simply waits, and because the design
+    /// never retransmits on demand, a record lost by a carrier leaves the
+    /// application hanging instead of failing.
+    pub fn stalled_streams(
+        &self,
+        now: std::time::Instant,
+        timeout: std::time::Duration,
+    ) -> Vec<u64> {
+        let streams = self.inner.streams.lock().expect("streams mutex");
+        streams
+            .iter()
+            .filter(|(_, entry)| {
+                entry
+                    .gap_since
+                    .is_some_and(|since| now.saturating_duration_since(since) >= timeout)
+            })
+            .map(|(stream_id, _)| *stream_id)
+            .collect()
+    }
+
     fn allocate_stream_id(&self) -> Result<u64, SessionError> {
         // A compare-exchange loop rather than `fetch_add`, because `fetch_add`
         // wraps: it would hand out the wrapped value on the call *after* it
@@ -920,6 +949,14 @@ impl SessionHandle {
             for (offset, bytes) in &delivered {
                 entry.credit.record_received(*offset, bytes.len())?;
             }
+            // §7.3's recovery deadline starts when the gap appears and is
+            // cleared when it closes, so a stream that is merely slow is not
+            // reset and one that lost a record is not left hanging forever.
+            entry.gap_since = if entry.recv.has_gap() {
+                entry.gap_since.or_else(|| Some(std::time::Instant::now()))
+            } else {
+                None
+            };
             delivered
         };
         for (offset, bytes) in delivered {
@@ -1113,6 +1150,91 @@ mod tests {
 
         wait_for(|| node.offsets(stream_id).is_none()).await;
         assert!(node.offsets(stream_id).is_none());
+    }
+
+    /// §7.3: a receive gap has a deadline, and the receiver is the side that has
+    /// to notice it — nothing arrives to trigger an event-driven check when the
+    /// missing record is gone for good.
+    #[tokio::test]
+    async fn a_receive_gap_that_outlives_its_window_is_reported() {
+        let timeout = std::time::Duration::from_secs(10);
+        let node = Session::new(node_config(), keys());
+        let hub = Session::new(hub_config(), keys());
+        let node_handle = node.handle.clone();
+        let hub_handle = hub.handle.clone();
+        let mut node_session = node;
+        let mut hub_session = hub;
+        node_handle.set_state(SessionState::Ready);
+        hub_handle.set_state(SessionState::Ready);
+
+        let (stream_id, _) = node_handle
+            .open(
+                Destination::service("client-a", "web"),
+                Vec::new(),
+                Proto::Tcp,
+                [1u8; 16],
+            )
+            .unwrap();
+        // The handshake is moved by hand so this test can choose which records
+        // reach the node.
+        while let Ok(envelope) = node_session.outbound.try_recv() {
+            let _ = hub_handle.feed_lossy(&envelope);
+        }
+        while let Ok(envelope) = hub_session.outbound.try_recv() {
+            let _ = node_handle.feed_lossy(&envelope);
+        }
+        assert!(hub_handle.offsets(stream_id).is_some());
+
+        let now = std::time::Instant::now();
+        // A block with no gap is never stalled, however long it stays quiet.
+        hub_handle.send_data(stream_id, b"ok").unwrap();
+        let first: Vec<Vec<u8>> =
+            std::iter::from_fn(|| hub_session.outbound.try_recv().ok()).collect();
+        assert_eq!(first.len(), 1);
+        assert!(
+            node_handle.feed_lossy(&first[0]),
+            "the in-order record must be accepted"
+        );
+        assert_eq!(node_handle.offsets(stream_id).map(|o| o.2), Some(2));
+        assert!(
+            node_handle
+                .stalled_streams(now + timeout, timeout)
+                .is_empty(),
+            "a stream whose bytes are all contiguous is never stalled"
+        );
+
+        // Two more records, and the carrier loses the first of them: the second
+        // arrives with a hole in front of it, which is exactly the state a lost
+        // downlink record produces.
+        hub_handle.send_data(stream_id, b"head").unwrap();
+        hub_handle.send_data(stream_id, b"tail").unwrap();
+        let both: Vec<Vec<u8>> =
+            std::iter::from_fn(|| hub_session.outbound.try_recv().ok()).collect();
+        assert_eq!(both.len(), 2, "two records were offered");
+        assert!(
+            node_handle.feed_lossy(&both[1]),
+            "the later record must be accepted even though the earlier one is missing"
+        );
+        assert_eq!(
+            node_handle.offsets(stream_id).map(|o| o.2),
+            Some(2),
+            "the hole means nothing new is contiguous"
+        );
+
+        // Inside §7.3's window it is only a gap; past it the stream is reported
+        // so the driver resets it instead of letting the reader wait forever.
+        // The reference instant is read now, after the gap exists, because the
+        // window is measured from when the gap appeared.
+        let gapped = std::time::Instant::now();
+        assert!(
+            node_handle.stalled_streams(gapped, timeout).is_empty(),
+            "the gap is still inside its recovery window"
+        );
+        assert_eq!(
+            node_handle.stalled_streams(gapped + timeout, timeout),
+            vec![stream_id],
+            "past the window the stream must be reported for reset"
+        );
     }
 
     #[tokio::test]

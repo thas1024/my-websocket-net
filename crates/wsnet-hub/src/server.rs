@@ -292,7 +292,20 @@ fn sse_body(entry: SharedSession, generation: u64) -> Body {
                                 continue;
                             }
                         },
-                        Err(RecvError::Lagged(_)) => continue,
+                        Err(RecvError::Lagged(missed)) => {
+                            // The fan-out is bounded, so a carrier that falls far
+                            // enough behind loses records that nothing will
+                            // retransmit: §7.3 never resends on demand. Skipping
+                            // them silently left the peer waiting on a gap it
+                            // could not see, so the carrier is ended instead and
+                            // the stream fails explicitly on the gap deadline.
+                            tracing::warn!(
+                                session = %hex::encode(entry.session_id),
+                                missed,
+                                "the SSE carrier fell behind the downlink; ending it"
+                            );
+                            return None;
+                        }
                         Err(RecvError::Closed) => return None,
                     },
                     () = tokio::time::sleep(Duration::from_secs(KEEPALIVE_INTERVAL_SECS)) => {
@@ -414,7 +427,19 @@ async fn run_socket(
                         break;
                     }
                 }
-                Err(RecvError::Lagged(_)) => continue,
+                Err(RecvError::Lagged(missed)) => {
+                    // Same rule as the SSE carrier: the fan-out is bounded, the
+                    // design never retransmits on demand, and a gap the peer
+                    // cannot see is worse than an explicit failure. Ending the
+                    // socket ends the session when it is the owner, which is
+                    // §5.3's "存量流 Reset" path.
+                    tracing::warn!(
+                        session = %hex::encode(entry.session_id),
+                        missed,
+                        "the websocket carrier fell behind the downlink; ending it"
+                    );
+                    break;
+                }
                 Err(RecvError::Closed) => break,
             },
         }
