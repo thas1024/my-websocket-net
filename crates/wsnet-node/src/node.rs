@@ -749,9 +749,12 @@ impl Node {
     async fn start_socks(self: &Arc<Self>) -> Result<(), NodeError> {
         let listener = TcpListener::bind(self.socks_listen).await?;
         let opener: Arc<dyn FlowOpener> = self.runtime.clone();
+        // Section 9.3's rules are compiled once here rather than per connection,
+        // and a bad pattern was already refused by `ClientConfig::validate`.
+        let router = Arc::new(self.config.router_table().map_err(ConfigError::Router)?);
         let server = Socks5Server::new(
             listener,
-            SocksBridge::new(opener),
+            SocksBridge::new(opener).with_router(router),
             self.socks_config.clone(),
         )?;
         let local = server.local_addr()?;

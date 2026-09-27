@@ -66,6 +66,9 @@ pub enum SocksError {
     /// A handler refused the target.
     #[error("target refused the connection")]
     ConnectRefused,
+    /// A direct (untunnelled) dial could not reach the target (section 9.3).
+    #[error("the target is unreachable")]
+    HostUnreachable,
     /// A handler failed for a reason it wants kept local (section 9.1).
     #[error("handler failed: {0}")]
     Handler(String),
@@ -84,6 +87,7 @@ impl SocksError {
                 ReplyCode::CommandNotSupported
             }
             SocksError::ConnectRefused => ReplyCode::ConnectionRefused,
+            SocksError::HostUnreachable => ReplyCode::HostUnreachable,
             SocksError::Io(_)
             | SocksError::BadVersion(_)
             | SocksError::Malformed(_)

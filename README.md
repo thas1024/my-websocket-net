@@ -21,7 +21,7 @@
 | `wsnet-socks` | §7.4 §7.6 SOCKS5 TCP CONNECT 与 UDP ASSOCIATE 服务端 | 完成：TCP CONNECT、UDP ASSOCIATE 的 association 生命周期、来源校验、TTL 与队列预算、RFC 1928 的分片/端口规则 |
 | `wsnet-forward` | §7.6 Local Forward TCP/UDP 与生命周期 | 完成 |
 | `wsnet-control` | USAGE §1–§2 本地管理 IPC | 完成 |
-| `wsnet-node` | §5.3 §5.5 §6 节点客户端：SOCKS5（TCP + UDP ASSOCIATE）、Local Forward、多 Hub 转移、多跳中间节点 | 完成：POST+SSE 与 WebSocket 载体、断线重连退避、`via` 链中转、UDP association 到隧道 route 的映射 |
+| `wsnet-node` | §5.3 §5.5 §6 节点客户端：SOCKS5（TCP + UDP ASSOCIATE）、Local Forward、多 Hub 转移、多跳中间节点 | 完成：POST+SSE 与 WebSocket 载体、断线重连退避、`via` 链中转、UDP association 到隧道 route 的映射；§9.3 的 `[router]` 已生效（TCP 含 `direct` 本地拨号，UDP 的 `direct` 未实现） |
 | `wsnet-hub` | §4.3 §4.4 §5 §8 §9 §11 Hub 服务端 | 完成：认证、BindProof、lease、ACL、载体端点、TCP/UDP 出口数据面、反向访问、§8 `PeerList`、多跳 chain；§5.2 的**服务端幂等**已落地（每会话操作表，重试不再二次拨号） |
 | `wsnetd` / `wsnet` 二进制 | USAGE §2 | 完成：`wsnetd check/serve` 与 `wsnet check/run/status/services/forward/keygen` |
 
@@ -37,8 +37,10 @@
   - 三条回归在 `crates/wsnet-hub/src/dataplane.rs`：重试只让目标看到**一次**连接、换内容的重试既冲突又**不拨号**、`QueryResult` 从表里回答且未知操作**不予回答**（不编造状态）。
   - 仍未做的部分：节点在 `Open` 超时后**不会**真的发 `QueryResult`。发送能力已经补进 `wsnet-session`（`send_query_result`），但 SOCKS5 路径上"超时 → 查询 → 等有效结果 → 才回 success"的客户端状态机还没接，所以 §5.2 的恢复流程目前只由 Hub 侧测试覆盖。操作表按会话隔离（§5.2 的 `request_id` 本来就是同一 Hub 同一 epoch 内的标识），不做跨会话/跨进程共享。
   - 顺带修掉测试夹具的一个失真：`crates/wsnet-hub/tests/hub.rs` 的 `open` 辅助函数对每次 `Open` 都用同一个 `request_id`（这正是真实客户端**不会**做的事），因此在新仲裁下多条测试会正确地被判成冲突。现在夹具每次分配新的 `request_id`/`stream_id`，与真实节点一致（节点的 `open` 本来就每次取新的随机 id）。
-- **还有四处"配置被接受、运行时却没生效"，本轮只把事实钉在这里，没有实现**（都属于 §7.6/§10 的接线，不是协议缺失）：
-  - **`[router]` 完全没有被节点读取**：`ClientConfig.router` 会被解析并校验（非法 pattern 在 `check` 阶段就报错），但 `crates/wsnet-node` 里没有任何代码引用它，`SocksBridge::connect` 固定用 `HubChoice::Auto` + 空 `via`。也就是说 `final = "direct"` 与 `[[router.rules]]` 现在**只是文档**：配了 `direct` 的域名一样会走隧道，配了 `via` 的域名也不会走那条链。这是一个偏离，不是遗漏项。
+- **§9.3 的 `[router]` 现在真的被节点执行了（TCP），UDP 只有一半**：此前 `ClientConfig.router` 会被解析校验，但 `wsnet-node` 里没有任何代码引用它——配了 `final = "direct"` 的流量照样走隧道，配了 `via` 的域名也不会走那条链，即配置**只是文档**。现在 `SocksBridge` 与 `UdpAssociation` 都带一张编译好的 `RouterTable`：`SocksBridge::connect` 按 `decide()` 的结果选择 `via` 链，或在 `FinalRoute::Direct` 时**由节点自己拨号**（新 `dial_direct`，域名由本机解析——这正是 direct 的含义，也是它必须是逐目标显式规则而不是失败回退的原因）；被 ACL 拒绝的请求仍然拒绝，绝不因为"路由说不通"就退回 direct（§9.3 明确禁止）。`RouterTable::decide` 同时被修正：**匹配到的规则一律以 Hub 为出口**，`final` 只对"未匹配"生效（§9.3 原文"未匹配用 final"），否则 `final = "direct"` 会让 `[[router.rules]]` 完全失效。
+  - 回归在 `crates/wsnet-node/src/socks.rs`：`final = "direct"` 的配置在**完全没有 Hub** 的情况下也能完成一次本地回显往返（opener 是一个必然失败的桩，跑到它就是走了隧道）；匹配到规则时 `direct` 为假、`via` 就是规则里的链；未匹配时回退到 `final`。`crates/wsnet-routing/src/router.rs` 另有一条测试钉住"匹配规则优先于 direct 的 final"。
+  - **UDP 的 `direct` 没有实现**：路由选出的 `via` 会照常传给 UDP route，但一个被判为 `direct` 的 UDP 目标会被**拒绝并记 `warn` 日志**（数据报丢弃），而不是悄悄走隧道——静默走隧道正是 `final = "direct"` 唯一要排除的结果。要真正支持它需要一条本地 UDP 直连 route，属于未完成项。
+- **还有三处"配置被接受、运行时却没生效"**（都属于 §7.6/§10 的接线，不是协议缺失）：
   - **UDP Local Forward 起不来**：`ForwardManager::new` 没有接 `with_udp_opener`（`crates/wsnet-node/src/node.rs`），工作区里也没有任何 `UdpForwardOpener` 的实现，于是 `[[forwards]]` 里任何 `proto = "udp"` 都会在 `add` 时返回 `ForwardError::UdpOpenerMissing`，节点**启动失败**。TCP local forward、以及 SOCKS5 的 UDP ASSOCIATE 都是好的（后者走的是另一条路径）；坏的是"UDP local forward"这一条配置路径。`wsnet-forward` 的 UDP listener 本身有测试覆盖，缺的是节点侧的 opener。
   - **`ForwardBridge` 的 hub 选择按 destination 做键**（`destination.canonical_bytes()`）：两条 `[[forwards]]` 指向同一目标、但 `hub` 不同时会互相覆盖，实际选中的是最后写入的那条。
   - **控制面的三处固定值**：`wsnet status` 的 `streams_open` 恒为 0（`bins/wsnet` 里硬编码），`services list --hub/--node` 的过滤参数被忽略（直接把完整目录返回），动态 `forward add/remove` 一律返回 `Unavailable` 并在消息里说明"改配置后重启"。前者是数字不真，后两者是有意的暂不支持，但 CLI 仍接受这些参数。
@@ -49,7 +51,7 @@
 
 ### 实测记录
 
-`cargo test --workspace` 为 **646 passed / 0 failed**，`cargo clippy --workspace --all-targets -- -D warnings` 干净。
+`cargo test --workspace` 为 **649 passed / 0 failed**，`cargo clippy --workspace --all-targets -- -D warnings` 干净。
 
 **端到端验收**（均真实进程内跑真 Hub + 真节点，无桩）：
 

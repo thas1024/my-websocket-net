@@ -24,10 +24,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc;
-use tracing::{debug, trace};
+use tracing::{debug, trace, warn};
 
 use wsnet_limits::MAX_UDP_TARGETS_PER_ASSOCIATION;
-use wsnet_routing::Proto;
+use wsnet_routing::{FinalRoute, Proto, Router, RouterTable};
 use wsnet_session::DatagramFields;
 use wsnet_socks::{
     Counter, SocksRequest, SocksTarget, UdpControl, UdpDatagram, UdpReply, UdpReplySender,
@@ -54,6 +54,8 @@ pub struct UdpAssociation {
     replies: UdpReplySender,
     /// How long a route may go unused before it is reclaimed (section 7.4).
     idle_timeout: Duration,
+    /// Section 9.3's rules. The default has no rules and `final = "server"`.
+    router: Arc<RouterTable>,
     routes: BTreeMap<(String, u16), Route>,
 }
 
@@ -75,8 +77,18 @@ impl UdpAssociation {
             opener,
             replies: control.reply_sender(),
             idle_timeout,
+            router: Arc::new(
+                RouterTable::new(&Router::default())
+                    .expect("the default router has no patterns to reject"),
+            ),
             routes: BTreeMap::new(),
         }
+    }
+
+    /// Applies the configured router to every route this association opens.
+    pub fn with_router(mut self, router: Arc<RouterTable>) -> Self {
+        self.router = router;
+        self
     }
 
     /// Number of live routes, for tests and diagnostics.
@@ -158,11 +170,26 @@ impl UdpAssociation {
             target: target.clone(),
             port,
         });
+        // Section 9.3 applies to datagrams as well, and `via` is honoured here.
+        // A `direct` decision is not: there is no direct datagram path yet, and
+        // tunnelling traffic the operator routed `direct` would defeat the rule,
+        // so the route is refused and logged instead (README's known gaps).
+        let decision = self.router.decide(&destination);
+        if decision.exit == FinalRoute::Direct {
+            self.replies.count(Counter::UdpTargetLimitDropped);
+            warn!(
+                association = association_id,
+                %target,
+                port,
+                "socks5: the router selects `direct` for this udp target, which is not \
+                 implemented; the datagram is dropped instead of being tunnelled"
+            );
+            return None;
+        }
+        let via = decision.via;
 
         tokio::spawn(async move {
-            let mut stream = match opener
-                .open_flow(destination, Proto::Udp, Vec::new(), HubChoice::Auto)
-                .await
+            let mut stream = match opener.open_flow(destination, Proto::Udp, via, HubChoice::Auto).await
             {
                 Ok(stream) => stream,
                 Err(error) => {

@@ -166,12 +166,12 @@ impl Pattern {
     }
 }
 
-/// The chosen route for one destination.
+/// The route one destination resolves to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RouteDecision {
     /// Intermediate nodes, in order. Empty means "exit at the current end".
     pub via: Vec<String>,
-    /// Where the flow exits if the chain is empty.
+    /// Where the flow exits when the chain is empty.
     pub exit: FinalRoute,
 }
 
@@ -205,12 +205,18 @@ impl RouterTable {
     }
 
     /// Picks a route for `destination`, first match wins.
+    ///
+    /// §9.3 fixes the two cases exactly: "规则按顺序首匹配，**未匹配**用 final". A
+    /// rule that matched therefore always exits at the Hub — `final` is the
+    /// fallback, not an override — which is also the only reading under which
+    /// `final = "direct"` plus a rule for `domain:*.internal.example` means
+    /// anything: the listed domain is handled, everything else is dialled.
     pub fn decide(&self, destination: &Destination) -> RouteDecision {
         for (patterns, rule) in &self.rules {
             if patterns.iter().any(|pattern| pattern.matches(destination)) {
                 return RouteDecision {
                     via: rule.via.clone(),
-                    exit: self.final_route,
+                    exit: FinalRoute::Server,
                 };
             }
         }
@@ -268,8 +274,12 @@ mod tests {
     use super::*;
 
     fn router_with(rules: Vec<RouteRule>) -> RouterTable {
+        router_with_final(FinalRoute::Server, rules)
+    }
+
+    fn router_with_final(final_route: FinalRoute, rules: Vec<RouteRule>) -> RouterTable {
         RouterTable::new(&Router {
-            final_route: FinalRoute::Server,
+            final_route,
             rules,
         })
         .unwrap()
@@ -431,6 +441,37 @@ mod tests {
         .unwrap();
         assert_eq!(
             table.decide(&Destination::address("h", 1)).exit,
+            FinalRoute::Direct
+        );
+    }
+
+    /// §9.3: `final` is the fallback for what no rule matched, not an override.
+    ///
+    /// This is the difference between "the listed domain is routed through `via`
+    /// and everything else goes direct" and "every destination goes direct",
+    /// and it is the reason a matched rule never reports `Direct`: the client
+    /// applies the router by dialling locally exactly when the decision says so.
+    #[test]
+    fn a_matched_rule_wins_over_a_direct_final_route() {
+        let table = router_with_final(
+            FinalRoute::Direct,
+            vec![rule(&["domain:internal.example", "domain:*.corp.example"], &[])],
+        );
+        let matched = table.decide(&Destination::address("internal.example", 5432));
+        assert_eq!(matched.exit, FinalRoute::Server);
+        assert!(matched.via.is_empty());
+
+        let chained = router_with_final(
+            FinalRoute::Direct,
+            vec![rule(&["domain:*.corp.example"], &["client-b"])],
+        );
+        let matched = chained.decide(&Destination::address("a.corp.example", 443));
+        assert_eq!(matched.exit, FinalRoute::Server);
+        assert_eq!(matched.via, vec!["client-b"]);
+
+        // And the unmatched case is the one the fallback describes.
+        assert_eq!(
+            chained.decide(&Destination::address("elsewhere.example", 443)).exit,
             FinalRoute::Direct
         );
     }
