@@ -45,8 +45,19 @@ pub struct ForwardBridge {
     ///
     /// The `hub` field of a `[[forwards]]` entry is validated by the forward
     /// manager but never handed to the opener, so the node records the mapping
-    /// when it builds the listeners.
-    hubs: Mutex<HashMap<Vec<u8>, HubChoice>>,
+    /// when it builds the listeners. That key is the whole reason a second
+    /// forward pinning the same destination to a *different* Hub is refused: the
+    /// map cannot hold both, and silently keeping one would send the other
+    /// forward's traffic to a Hub its operator did not choose.
+    hubs: Mutex<HashMap<Vec<u8>, (String, HubChoice)>>,
+}
+
+impl core::fmt::Debug for ForwardBridge {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("ForwardBridge")
+            .field("pinned_destinations", &lock(&self.hubs).len())
+            .finish()
+    }
 }
 
 impl ForwardBridge {
@@ -58,17 +69,42 @@ impl ForwardBridge {
         }
     }
 
-    /// Pins `destination` to `hub`.
-    pub fn with_hub(self, destination: &Destination, hub: HubChoice) -> Self {
-        lock(&self.hubs).insert(destination.canonical_bytes(), hub);
-        self
+    /// Pins `destination` to `hub` on behalf of the forward named `name`.
+    ///
+    /// Refuses a second forward that wants a different Hub for the same
+    /// destination, because the opener is given a destination and cannot tell
+    /// the two apart (see [`ForwardError::AmbiguousHub`]).
+    pub fn with_hub(
+        self,
+        name: &str,
+        destination: &Destination,
+        hub: HubChoice,
+    ) -> Result<Self, ForwardError> {
+        let key = destination.canonical_bytes();
+        let mut hubs = lock(&self.hubs);
+        match hubs.get(&key) {
+            // The same Hub is the same configuration, so the first forward keeps
+            // ownership of the pin and the second is a no-op.
+            Some((_, existing)) if *existing == hub => {}
+            Some((first, _)) => {
+                return Err(ForwardError::AmbiguousHub {
+                    first: first.clone(),
+                    second: name.to_string(),
+                })
+            }
+            None => {
+                hubs.insert(key, (name.to_string(), hub));
+            }
+        }
+        drop(hubs);
+        Ok(self)
     }
 
     /// The configured Hub choice for a destination.
     pub fn hub_for(&self, destination: &Destination) -> HubChoice {
         lock(&self.hubs)
             .get(&destination.canonical_bytes())
-            .cloned()
+            .map(|(_, hub)| hub.clone())
             .unwrap_or_default()
     }
 }
@@ -287,14 +323,42 @@ mod tests {
         }
     }
 
+    /// Two forwards cannot pin one destination to different Hubs: the opener is
+    /// handed a destination, so one of them would silently use the other's Hub.
+    #[tokio::test]
+    async fn two_forwards_pinning_one_destination_to_different_hubs_are_refused() {
+        let recorder = Recorder::new();
+        let target = Destination::service("client-a", "web");
+        let bridge = ForwardBridge::new(recorder)
+            .with_hub("a-web", &target, HubChoice::Hub("hub-b".to_string()))
+            .expect("the first pin is fine");
+        // The same Hub again is the same configuration, not a conflict.
+        let bridge = bridge
+            .with_hub("b-web", &target, HubChoice::Hub("hub-b".to_string()))
+            .expect("the same hub is not ambiguous");
+        assert_eq!(bridge.hub_for(&target), HubChoice::Hub("hub-b".to_string()));
+
+        let error = bridge
+            .with_hub("c-web", &target, HubChoice::Hub("hub-c".to_string()))
+            .expect_err("a different hub for one destination must be refused");
+        assert!(
+            matches!(&error, ForwardError::AmbiguousHub { first, second }
+                if first == "a-web" && second == "c-web"),
+            "{error:?}"
+        );
+    }
+
     /// Section 7.6: the configured `hub` and `via` reach the opener unchanged.
     #[tokio::test]
     async fn the_pinned_hub_reaches_the_opener() {
         let recorder = Recorder::new();
-        let bridge = ForwardBridge::new(recorder.clone()).with_hub(
-            &Destination::service("client-a", "web"),
-            HubChoice::Hub("hub-b".to_string()),
-        );
+        let bridge = ForwardBridge::new(recorder.clone())
+            .with_hub(
+                "a-web",
+                &Destination::service("client-a", "web"),
+                HubChoice::Hub("hub-b".to_string()),
+            )
+            .expect("one forward may pin its own hub");
         let result = bridge
             .open(
                 Destination::service("client-a", "web"),

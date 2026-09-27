@@ -782,7 +782,7 @@ impl Node {
                     field: format!("forwards.{}.destination", forward.name),
                 })
             })?;
-            bridge = bridge.with_hub(&spec.destination, choice_of(&forward.hub));
+            bridge = bridge.with_hub(&forward.name, &spec.destination, choice_of(&forward.hub))?;
             specs.push(spec);
         }
         // One bridge serves both halves: the TCP opener and the UDP opener share

@@ -151,6 +151,21 @@ pub enum ForwardError {
         /// The rejected text.
         hub: String,
     },
+    /// Two forwards name the same destination but different Hubs.
+    ///
+    /// The opener is handed a destination, not a forward, so a per-destination
+    /// Hub pin cannot distinguish the two. Refusing the configuration is what
+    /// keeps one of them from silently using the other's Hub.
+    #[error(
+        "forwards `{first}` and `{second}` both target the same destination but name different \
+         hubs; the opener selects a Hub by destination, so this configuration cannot be honoured"
+    )]
+    AmbiguousHub {
+        /// The forward that already pinned this destination.
+        first: String,
+        /// The forward being added.
+        second: String,
+    },
     /// No forward with this name is known.
     #[error("no forward named `{name}`")]
     UnknownForward {
