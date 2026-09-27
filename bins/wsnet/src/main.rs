@@ -526,6 +526,41 @@ fn filter_services(
         .collect()
 }
 
+/// `services list --hub/--node` must actually narrow the listing.
+///
+/// This is a free test function rather than a `mod tests` on purpose: clippy's
+/// `items_after_test_module` lint rejects anything placed after a test module,
+/// and this filter's neighbours cannot all move to the end of the file. A test
+/// function has no such constraint, so the filter does not have to go untested.
+#[test]
+fn the_services_list_filter_is_applied() {
+    fn descriptor(hub: &str, node: &str, name: &str) -> ServiceDescriptor {
+        ServiceDescriptor {
+            hub: hub.to_string(),
+            node: node.to_string(),
+            name: name.to_string(),
+            proto: Proto::Tcp,
+            revision: 1,
+            state: ServiceState::Ready,
+        }
+    }
+
+    let all = vec![
+        descriptor("hub-a", "client-a", "web"),
+        descriptor("hub-a", "client-b", "db"),
+        descriptor("hub-b", "client-a", "web"),
+    ];
+    assert_eq!(filter_services(all.clone(), None, None).len(), 3);
+    assert_eq!(filter_services(all.clone(), Some("hub-b"), None).len(), 1);
+    assert_eq!(filter_services(all.clone(), None, Some("client-b")).len(), 1);
+
+    let both = filter_services(all.clone(), Some("hub-a"), Some("client-a"));
+    assert_eq!(both.len(), 1);
+    assert_eq!(both[0].name, "web");
+    // A filter that matches nothing is an empty listing, not the full one.
+    assert!(filter_services(all, Some("hub-z"), None).is_empty());
+}
+
 impl ControlHandler for Handler {
     fn handle(
         &self,
