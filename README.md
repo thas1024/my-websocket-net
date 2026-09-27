@@ -53,7 +53,7 @@
 
 ### 实测记录
 
-`cargo test --workspace` 为 **666 passed / 0 failed**，`cargo clippy --workspace --all-targets -- -D warnings` 干净。
+`cargo test --workspace` 为 **672 passed / 0 failed**，`cargo clippy --workspace --all-targets -- -D warnings` 干净。
 
 **端到端验收**（均真实进程内跑真 Hub + 真节点，无桩）：
 
@@ -75,9 +75,9 @@
 - `_net/live_ws.ps1`：把节点配成 `carrier = "ws"` + `url = "http://…"`（**明文 `ws://`，路径上没有任何 TLS**），再跑两条真实流量——SOCKS5 CONNECT 的 TCP 回显，以及 SOCKS5 UDP ASSOCIATE 的数据报回显——并断言节点只绑定了 `ws` 一个载体：`carrier bindings seen: ws=1 post=0 sse=0`。这条断言就是"确实走了 `GET /w`、没有悄悄退回 POST+SSE"的证据。结果 `LIVE WS RESULT: PASS`（连跑两轮）。
   - 这同时说明：明文 `ws://` 不需要任何证书配置即可部署（TLS 由外层 nginx/等价终止），而 `wss://` 目前只信任公开根。
 
-**Linux 实机回归**（root@192.168.100.71：Ubuntu 22.04.5 / x86_64 / 2 核 4 GB，Proxmox 容器；`rustc 1.98.1`；源码用 `git archive` 按提交号送过去，非本地工作树拷贝。最近一次是 `417d579`，即包含独立审查后那十项修复的那一版）；要点是这条流水线里每次提交都在两端跑同一套测试：
+**Linux 实机回归**（root@192.168.100.71：Ubuntu 22.04.5 / x86_64 / 2 核 4 GB，Proxmox 容器；`rustc 1.98.1`；源码用 `git archive` 按提交号送过去，非本地工作树拷贝。最近一次是 `36f1631`，即包含修复计划全部八批改动的那一版）；要点是这条流水线里每次提交都在两端跑同一套测试：
 
-- `cargo test --workspace --no-fail-fast` → **666 passed / 0 failed**，与 Windows 逐条一致（`passed=666 failed=0`，无失败 target）。这台机器上的记录点：`1560e2b` = 624、`ea5daa5` = 646、`aaf2317` = 649、`1619a34` = 651、`0009e66` = 652、`417d579` = 666，六个点都没有失败。
+- `cargo test --workspace --no-fail-fast` → **672 passed / 0 failed**，与 Windows 逐条一致（`passed=672 failed=0`，无失败 target）。这台机器上的记录点：`1560e2b` = 624、`ea5daa5` = 646、`aaf2317` = 649、`1619a34` = 651、`0009e66` = 652、`417d579` = 666、`36f1631` = 672，七个点都没有失败。
 - `cargo clippy --workspace --all-targets -- -D warnings` → 干净（1m17s）。
 - `cargo build --release`（工作区自带的 `lto = "thin"`、`codegen-units = 1`）→ 成功。最近一次是在 `8d2f0c7` 上重建：`wsnet` 9,769,096 B、`wsnetd` 5,821,624 B（此前 `aaf2317` 上是 9,705,072 / 5,821,616 B）。
 - 用 release 二进制跑明文 `ws` 回归 → PASS：SOCKS5 CONNECT 与 SOCKS5 UDP ASSOCIATE 都经 `ws://…/w` 往返，且 `carrier bindings seen: ws=1 post=0 sse=0`（这条断言是"确实走了 `GET /w`、没有悄悄退回 POST+SSE"的证据）。
@@ -97,25 +97,25 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
 | T06 | 部分 | 候选 `attempt_id`/`CancelCandidate` 与预算常量已实现；候选竞争与落选释放有单测，端到端未专门测 |
 | T07 | **未验证** | 三种 profile 模板可逆、业务 `no-store`、WS 载体的字节往返有测试；**WS 黑洞时关闭背景请求 + 退回 POST+SSE 真实字节往返**没有测试，且载体是启动时二选一 |
 | T08 | **部分** | 错序/重复/越界块、字节流逐字节一致、半关闭不提前 Fin、补洞块不被误拒都已覆盖；**Hub/Node 对冲突重叠或超限仍只记日志、不显式 Reset** |
-| T09 | **未验证** | "同会话换载体不增加目标 socket"没有测试；**恢复超 10 秒/3 次重传必须断流未实现**（`send_resume` 无调用方、无测试） |
+| T09 | **部分** | §7.3 的恢复期限已实现：接收缺口超过 10 秒由驱动发 `Reset` 并告知本地读者，下行 `broadcast` 溢出也不再静默跳过；**主动恢复（`Resume` 续传）仍未实现**——`send_resume` 没有调用方，"同会话换载体不增加目标 socket"也没有测试 |
 | T10 | **部分** | `wsnet-stream` 的 credit/`consumed_offset`、重复与迟到 `Progress` 有单测，引擎现在也校验 `consumed<=received<=sent_end` 与窗口上限；**事件/出站通道仍无界**，没有每会话 8 MiB 预留与独立 64 KiB 控制队列 |
 | T11 | 部分 | FRAG/来源/端口漂移/超长丢弃、**声明的来源端口现在被强制**、`udp_associate` 端到端含真实来源地址；**多 association/多目标交错**没有端到端覆盖 |
 | T12 | **未验证** | 没有故障注入（HOL/排队/迟到/丢包统计），按 §12 的措辞这一条本来就只能"记录结果" |
 | T13 | 部分 | `multihop.rs` 覆盖单跳/两跳/两条负例；自环/重复/超 4 跳/目标在链中由 `validate_chain` 单测覆盖；**"目标 banner 不早于 Ready"没有专门断言** |
-| T14 | 部分 | `supervisor.rs` 覆盖三次失败判定与"新连接转到备用 Hub"；**旧 lease 回调不删新注册**没有测试 |
+| T14 | 部分 | `supervisor.rs` 覆盖三次失败判定与"新连接转到备用 Hub"；**被取代的会话现在无法再注册**（§5.5 单一 lease，新增回归），但"旧 lease 回调不删新注册"仍只有实现、没有专门测试 |
 | T15 | 覆盖 | `bind_proofs_cannot_be_replayed_expired_or_moved_between_paths` + 会话隔离测试 |
 | T16 | 部分 | 默认拒绝、出口二次检查、非 loopback 共享监听拒绝都有测试；**DNS 重绑定/特殊地址**只在出口地址分类里有单测，没有端到端对照 |
 | T17 | 部分 | 连接/body/nonce/失败外观预算有测试；伪造来源头绕过限速、站点响应不无限保持没有专门测试 |
 | T18 | **未验证** | 本环境没有 nginx，只有字节级 TLS 终止代理的等价验证（`tls_front.rs`）。H1/H2 复用不混 sid 未测 |
 | T19 | **部分** | 证书错误必须失败、默认信任库下部署必须失败：已测；**profile/UA/ALPN 统计分布与性能只记录结果**这部分没有做 |
 | T20 | **未验证** | 没有 fuzzing。parser 的限长/重复键/非法 base64/未知版本由单测覆盖，但不是 fuzz |
-| T21 | 部分 | `wsnet-forward` 生命周期测试覆盖重复 name/listen 原子拒绝、`:0` 返回实际端口；**CLI 根本没有 `forward add/remove` 子命令**，IPC 也固定返回 `Unavailable`，所以"CLI 与静态配置等价"目前不可执行 |
-| T22 | **部分** | `peer_directory.rs` 覆盖注册、退租与 revision 单调；**服务重注册后同一 forward 不会恢复**——一次 `OFFLINE`/`DENIED` 后新连接一直 fast-fail，没有从目录/lease 变化重算状态的路径 |
+| T21 | 部分 | `wsnet-forward` 生命周期测试覆盖重复 name/listen 原子拒绝、`:0` 返回实际端口；**CLI 仍没有 `forward add/remove` 子命令**，IPC 也固定返回 `Unavailable`。动态项还缺一块基础能力：`ForwardManager::run` 只为启动时已存在的条目起 listener，因此"运行中 add"即使接上也只会绑定而不服务 |
+| T22 | **部分** | 目录驱动的状态恢复已实现并测试（服务重新广播后 forward 从 `OFFLINE` 回到 `BOUND`，撤销则回到 `OFFLINE`）；**"旧连接不复活"与"新连接按新 revision 的 target"没有专门断言** |
 | T23 | 覆盖 | `a_node_address_target_needs_its_own_rule`（无规则拒绝 + 专属规则放行） |
-| T24 | **未实现** | `[socks_service_namespace]` 会被解析校验，但**节点从不读取它**：`socks.rs` 把所有 `ATYP=DOMAIN` 一律当作地址，`svc.<node>.<service>.wsnet.invalid` 永远不是 `ServiceTarget` |
+| T24 | **部分** | `[socks_service_namespace]` 现在真的生效：`svc.<node>.<service>.<suffix>` 映射为 `ServiceTarget`，形状非法或 slug 非法一律拒绝（不是退回地址），后缀必须有标签边界，关闭时完全不解释；**UDP 数据报的目标名仍是普通域名**，且"HTTPS 证书限制的明确诊断"没有做 |
 | T25 | **部分** | **非 loopback UDP forward 的来源白名单现在真的生效**（收包前校验）；多 Hub 仅新连接切换由 `supervisor.rs` 覆盖；**UDP 命名服务/节点侧 UDP 出口未实现**（发布节点仍用 `TcpStream::connect`，Hub relay 不转发 `Datagram`），UDP 的 `direct` 也未实现 |
 
-**结论（不给"验收通过"的结论）**：§15.6 把 T01–T05/T16 定为进入发布评审的前置条件，其中 **T04（多实例共享登记）与 T05（跨载体重试、节点侧查询状态机）仍是部分**，T16 仍是部分，T07/T09 未验证，T18/T19/T20 缺少环境或工作量，T24 未实现。当前**不具备**声明"§12 验收通过"的条件。
+**结论（不给"验收通过"的结论）**：§15.6 把 T01–T05/T16 定为进入发布评审的前置条件，其中 **T04（多实例共享登记）与 T05（跨载体重试、节点侧查询状态机）仍是部分**，T16 仍是部分，T07/T18/T20 未验证，T24/T21/T25 仍有未实现的部分。当前**不具备**声明"§12 验收通过"的条件。
 
 ### 独立审查发现的处置
 
@@ -133,8 +133,13 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
 | 未收到 `Fin` 的断流被报成正常 EOF | 只有覆盖已交付字节的 `Fin` 才算 EOF，否则 `ConnectionReset`，回归两条 |
 | 乱序缓冲满时拒绝"补洞"块 | 乱序预算只作用于真正驻留的块，回归：填满字节预算后补洞应全部交付 |
 | SOCKS5 UDP 忽略请求声明的来源端口 | 声明端口固定，回归：冒充端口被拒且不锁端点、声明端口可用 |
+| 接收缺口没有任何期限（记录丢了就永久挂起） | §7.3 的 10 秒期限：驱动定时检查并 `Reset`，同时告知本地读者；回归用真实丢包构造缺口 |
+| 慢消费者下行 `broadcast` 溢出被静默跳过 | 载体落后即结束该载体并记录丢失条数，不再假装送达 |
+| 服务重新注册后 forward 永远 `OFFLINE` | 目录变化即重算状态（`PeerList` 唤醒，不再等 20 秒 tick）；回归：先无服务再发布，forward 必须回到 `BOUND` |
+| 被取代的会话可重发 `Hello` 抢回 lease | 每个节点记录最新认证会话，其他会话的 `Hello` 一律 `Bye`；回归：旧会话被关闭、新会话保持 `Ready` |
+| `[socks_service_namespace]` 被解析但从不读取 | 现在真的映射 `svc.<node>.<service>.<suffix>`；形状/ slug 非法一律拒绝，后缀必须有标签边界，关闭时不解释；回归四条 |
 
-**仍未修复**（本轮未做，已在上表和下节记录）：同会话载体恢复（T07/T09）、会话与控制队列有界化（T10）、UDP 命名服务与节点侧 UDP 出口及 relay 的 `Datagram` 转发（T25）、`[socks_service_namespace]` 接线（T24）、动态 forward CLI（T21）、服务重注册后 forward 状态恢复（T22）、旧 epoch 重复 `Hello` 可抢回 lease、慢消费者下行 `broadcast` 溢出被静默跳过、多实例共享 nonce 登记（T04）、节点侧 `QueryResult` 状态机（T05）。
+**仍未修复**（本轮未做，已在上表与 `docs/NEXT-STEPS.md` 记录）：同会话载体**主动恢复**（`Resume` 续传，T09 的另一半，也是 T07 的载体退化切换）、会话与控制队列有界化（T10）、UDP 命名服务与节点侧 UDP 出口及 relay 的 `Datagram` 转发（T25）、动态 forward CLI 及其前置的 `ForwardManager` 运行中启动 listener（T21）、多实例共享 nonce 登记（T04）、节点侧 `QueryResult` 状态机（T05）。
 
 ### 本轮修掉的真实缺陷（都由新增测试暴露）
 
