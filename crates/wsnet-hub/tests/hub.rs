@@ -1320,6 +1320,46 @@ async fn sse_emits_a_well_formed_event_for_a_downlink_record() {
     .await;
 }
 
+/// Section 6.2/6.7: a downlink record produced while no carrier is subscribed must
+/// be retained for the next authenticated POST, not dropped with the fan-out.
+///
+/// This is the response-only fallback: with SSE unavailable there is nobody
+/// subscribed between POST requests, and a broadcast `send` with no receivers used
+/// to discard the record outright.
+#[tokio::test]
+async fn a_downlink_record_produced_with_no_carrier_is_retained_for_the_next_post() {
+    within(async {
+        let server = start_with(Vec::new(), Vec::new()).await;
+        let node = authenticate(&server).await;
+        node.register(&server, Vec::new(), 1).await;
+
+        // No POST request is in flight and no SSE is subscribed, so this snapshot
+        // is asynchronous downlink with no receiver.
+        server.hub.broadcast_peer_lists();
+
+        // A later bound POST must carry it, oldest first, rather than answering
+        // with an empty batch.
+        let ping = node.seal(MessageKind::Ping, Canonical::empty_object(), Vec::new());
+        let response = node.post_sealed(&server, "/m", vec![ping], 0x07).await;
+        assert_eq!(response.status, 200);
+        let records = node.reply_records(&response);
+        assert!(
+            records.iter().any(|record| record.kind == MessageKind::PeerList),
+            "the retained record must be delivered: {records:?}"
+        );
+
+        // It is delivered once: the next request has nothing retained left.
+        let ping = node.seal(MessageKind::Ping, Canonical::empty_object(), Vec::new());
+        let response = node.post_sealed(&server, "/m", vec![ping], 0x08).await;
+        let records = node.reply_records(&response);
+        assert!(
+            !records.iter().any(|record| record.kind == MessageKind::PeerList),
+            "a retained record must not be delivered twice: {records:?}"
+        );
+    })
+    .await;
+}
+
 /// Section 9.1: an unbound SSE subscription is refused before any headers.
 #[tokio::test]
 async fn an_unbound_sse_subscription_is_refused_with_the_site_failure() {

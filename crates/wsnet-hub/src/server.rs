@@ -120,7 +120,28 @@ async fn post_carrier(
             // in the fan-out when the response is assembled.
             let mut downlink = entry.downlink.subscribe();
             hub.feed_records(&entry, &envelopes);
-            carrier_response(carrier, drain_downlink(&mut downlink))
+            if entry.retained_post_overflowed() {
+                // Section 7.5 treats the budget as a limit: an overflowing
+                // response-only queue fails the session explicitly instead of
+                // pretending the discarded records were delivered.
+                tracing::warn!(
+                    session = %hex::encode(entry.session_id),
+                    "response-only downlink exceeded its budget; closing the session"
+                );
+                hub.close_session(
+                    &entry.session_id,
+                    &entry.epoch,
+                    "response-only downlink overflow",
+                );
+                return http_failure(&hub, "POST");
+            }
+            // Records retained while no carrier was subscribed are older than
+            // anything this batch produced, so they go out first.
+            let mut batch = Vec::new();
+            let mut wire_bytes = 0usize;
+            entry.take_retained_post(&mut batch, &mut wire_bytes);
+            drain_downlink(&entry, &mut downlink, &mut batch, &mut wire_bytes);
+            carrier_response(carrier, batch)
         }
         None => {
             // Section 9.2's per-source budget covers unauthenticated connections.
@@ -153,22 +174,29 @@ async fn post_carrier(
     }
 }
 
-/// Collects at most one carrier batch of queued downlink records.
-fn drain_downlink(downlink: &mut Receiver<Vec<u8>>) -> Vec<Vec<u8>> {
-    let mut out = Vec::new();
-    let mut total = 0usize;
+/// Appends at most one carrier batch of queued downlink records to `batch`.
+///
+/// A record that does not fit the remaining batch budget is handed back to the
+/// session's retained queue rather than dropped: consuming it and then breaking
+/// would lose exactly the record that overflowed, and delivery is not confirmation
+/// anyway (section 7.3).
+fn drain_downlink(
+    entry: &SharedSession,
+    downlink: &mut Receiver<Vec<u8>>,
+    batch: &mut Vec<Vec<u8>>,
+    wire_bytes: &mut usize,
+) {
     while let Ok(envelope) = downlink.try_recv() {
-        if out.len() >= MAX_POST_BATCH_RECORDS || total + envelope.len() + 4 > MAX_POST_BATCH_BYTES
+        let framed = envelope.len() + 4;
+        if batch.len() >= MAX_POST_BATCH_RECORDS
+            || wire_bytes.saturating_add(framed) > MAX_POST_BATCH_BYTES
         {
-            // Section 4.3 bounds a batch by count *and* bytes; the rest stays
-            // queued for the next request rather than being sent in an oversized
-            // batch. Delivery is not confirmation anyway (section 7.3).
-            break;
+            entry.retain_post(envelope);
+            return;
         }
-        total += envelope.len() + 4;
-        out.push(envelope);
+        *wire_bytes += framed;
+        batch.push(envelope);
     }
-    out
 }
 
 fn carrier_response(carrier: Carrier, envelopes: Vec<Vec<u8>>) -> Response {

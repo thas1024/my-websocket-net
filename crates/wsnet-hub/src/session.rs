@@ -14,12 +14,15 @@
 //! one carrier is not *lost* for the others; delivery is not confirmation anyway
 //! (section 7.3), and the receiver's replay window (section 4.2) drops duplicates.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use tokio::sync::{broadcast, mpsc};
 use wsnet_crypto::SessionKeys;
+use wsnet_limits::{
+    MAX_IN_FLIGHT_RECORDS, MAX_POST_BATCH_BYTES, MAX_POST_BATCH_RECORDS, SESSION_WINDOW_BYTES,
+};
 use wsnet_session::{SessionEvent, SessionHandle, SessionState};
 
 /// Capacity of one session's downlink fan-out.
@@ -79,6 +82,34 @@ struct Pump {
     /// must be able to come and go without ending the session it is checking. Only
     /// the owner's end closes the session, exactly as the SSE owner's does.
     ws_owner: Option<u64>,
+    /// Envelopes produced while no carrier was subscribed, retained for the next
+    /// authenticated POST poll. Broadcast is fan-out, not storage: `send` returns
+    /// the value if there are no receivers, and discarding it here made the
+    /// response-only fallback lose asynchronous target data.
+    post_pending: VecDeque<Vec<u8>>,
+    /// Wire bytes held in `post_pending`, including each four-byte POST prefix.
+    post_pending_bytes: usize,
+    /// Set when the bounded fallback queue cannot retain another record. The Hub
+    /// closes this session on its next request instead of silently claiming that
+    /// an unbounded amount of data was delivered.
+    post_overflowed: bool,
+}
+
+impl Pump {
+    /// Retains one sealed record for a later POST response, within the session
+    /// budget. Returns whether it was retained.
+    fn retain_post(&mut self, envelope: Vec<u8>) -> bool {
+        let framed = envelope.len() + 4;
+        if self.post_pending.len() >= MAX_IN_FLIGHT_RECORDS as usize
+            || self.post_pending_bytes.saturating_add(framed) > SESSION_WINDOW_BYTES as usize
+        {
+            self.post_overflowed = true;
+            return false;
+        }
+        self.post_pending_bytes += framed;
+        self.post_pending.push_back(envelope);
+        true
+    }
 }
 
 impl SessionEntry {
@@ -111,6 +142,9 @@ impl SessionEntry {
                 sse_owner: None,
                 next_ws_generation: 0,
                 ws_owner: None,
+                post_pending: VecDeque::new(),
+                post_pending_bytes: 0,
+                post_overflowed: false,
             }),
         }
     }
@@ -247,9 +281,52 @@ impl SessionEntry {
 
     fn flush_locked(downlink: &broadcast::Sender<Vec<u8>>, pump: &mut Pump) {
         while let Ok(envelope) = pump.outbound.try_recv() {
-            // A send error only means no carrier is subscribed just now.
-            let _ = downlink.send(envelope);
+            match downlink.send(envelope) {
+                Ok(_) => {}
+                // No carrier is subscribed at this instant. A broadcast send is
+                // fan-out, not storage: dropping the value here is exactly how the
+                // response-only fallback used to lose asynchronous target data, so
+                // the record is retained for the next authenticated POST poll.
+                Err(broadcast::error::SendError(envelope)) => {
+                    pump.retain_post(envelope);
+                }
+            }
         }
+    }
+
+    /// Retains one already-sealed record for the next authenticated POST poll.
+    ///
+    /// Returns whether it was retained. Section 7.5's session budget is a limit
+    /// rather than a hint, so exceeding it is recorded as an explicit overflow:
+    /// the next carrier request fails the session instead of quietly discarding
+    /// records and letting the peer believe they were delivered.
+    pub(crate) fn retain_post(&self, envelope: Vec<u8>) -> bool {
+        self.pump.lock().expect("pump mutex").retain_post(envelope)
+    }
+
+    /// Takes up to one bounded POST batch of retained records, oldest first.
+    pub(crate) fn take_retained_post(&self, batch: &mut Vec<Vec<u8>>, wire_bytes: &mut usize) {
+        let mut pump = self.pump.lock().expect("pump mutex");
+        while batch.len() < MAX_POST_BATCH_RECORDS {
+            let Some(front) = pump.post_pending.front() else {
+                return;
+            };
+            let framed = front.len() + 4;
+            if wire_bytes.saturating_add(framed) > MAX_POST_BATCH_BYTES {
+                return;
+            }
+            let Some(envelope) = pump.post_pending.pop_front() else {
+                return;
+            };
+            pump.post_pending_bytes -= framed;
+            *wire_bytes += framed;
+            batch.push(envelope);
+        }
+    }
+
+    /// Whether the retained-POST budget was exceeded.
+    pub(crate) fn retained_post_overflowed(&self) -> bool {
+        self.pump.lock().expect("pump mutex").post_overflowed
     }
 
     /// Whether the engine still needs arbitrating after a drain.

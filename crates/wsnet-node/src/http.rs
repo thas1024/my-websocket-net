@@ -16,6 +16,7 @@
 //! transport. That limitation is deliberate and is reported rather than papered
 //! over by silently downgrading to a direct connection.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -23,6 +24,7 @@ use futures_util::StreamExt;
 use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, CONTENT_TYPE};
 use reqwest::Client;
 use tokio::sync::mpsc;
+use tokio::time::{interval_at, Instant, MissedTickBehavior};
 use tracing::{debug, warn};
 
 use wsnet_limits::{
@@ -249,11 +251,11 @@ impl HubTransport for HttpTransport {
         let timeout = self.request_timeout;
         Box::pin(async move {
             let (uplink_tx, uplink_rx) = mpsc::unbounded_channel();
-            // The POST responses and the SSE subscription are reported as
-            // separate carriers, so the session only ends once *both* have
-            // ended, exactly as a broken carrier should be observed.
+            // The POST response is the bounded fallback when SSE is unavailable;
+            // polling while SSE is healthy would be needless background traffic.
             let (post_tx, post_rx) = mpsc::unbounded_channel();
             let (sse_tx, sse_rx) = mpsc::unbounded_channel();
+            let sse_active = Arc::new(AtomicBool::new(false));
 
             spawn_post_carrier(
                 client.clone(),
@@ -262,8 +264,9 @@ impl HubTransport for HttpTransport {
                 session.clone(),
                 uplink_rx,
                 post_tx,
+                Arc::clone(&sse_active),
             );
-            spawn_sse_carrier(client, events_url, session, sse_tx);
+            spawn_sse_carrier(client, events_url, session, sse_tx, sse_active);
 
             Ok(vec![
                 CarrierIo::new(CarrierKind::Post, post_rx, uplink_tx),
@@ -304,11 +307,69 @@ impl HubTransport for HttpTransport {
     }
 }
 
-/// Batches uplink envelopes into `POST /m`, and feeds the response bodies back.
+/// Adds one envelope if its complete POST framing fits the §4.3 byte and count caps.
 ///
-/// Each request gets a fresh `BindProof` over the body it actually sends, because
-/// the proof commits to the body hash: a cached header map would be rejected as
-/// soon as the batch changed.
+/// The four-byte length prefix is part of the wire budget. On refusal the envelope
+/// is returned intact, so the caller can preserve it as the first record of the
+/// next request instead of silently consuming it from the uplink.
+fn append_post_envelope(
+    batch: &mut Vec<Vec<u8>>,
+    wire_bytes: &mut usize,
+    envelope: Vec<u8>,
+) -> Result<(), Vec<u8>> {
+    let framed = envelope.len().saturating_add(4);
+    if batch.len() >= MAX_POST_BATCH_RECORDS
+        || wire_bytes.saturating_add(framed) > MAX_POST_BATCH_BYTES
+    {
+        return Err(envelope);
+    }
+    *wire_bytes += framed;
+    batch.push(envelope);
+    Ok(())
+}
+
+/// Fills the current batch, leaving the first non-fitting record pending.
+fn fill_post_batch(
+    batch: &mut Vec<Vec<u8>>,
+    wire_bytes: &mut usize,
+    pending: &mut Option<Vec<u8>>,
+    uplink: &mut mpsc::UnboundedReceiver<Vec<u8>>,
+) {
+    while batch.len() < MAX_POST_BATCH_RECORDS {
+        let envelope = match pending.take() {
+            Some(envelope) => envelope,
+            None => match uplink.try_recv() {
+                Ok(envelope) => envelope,
+                Err(_) => return,
+            },
+        };
+        match append_post_envelope(batch, wire_bytes, envelope) {
+            Ok(()) => {}
+            Err(envelope) => {
+                *pending = Some(envelope);
+                return;
+            }
+        }
+    }
+}
+
+/// The response-only POST fallback's idle poll interval (DESIGN.md section 6.2).
+const POST_RESPONSE_POLL_INTERVAL: Duration = Duration::from_millis(250);
+
+/// Clears the shared liveness flag whenever the SSE task exits.
+struct SseActiveGuard(Arc<AtomicBool>);
+
+impl Drop for SseActiveGuard {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+/// Batches uplink envelopes into `POST /m`, and feeds bounded response polls back.
+///
+/// Each request gets a fresh `BindProof` over the body it actually sends. While
+/// SSE is healthy, requests are uplink-driven; when SSE fails, bounded empty POSTs
+/// keep a response-only downlink available without an unbounded busy poll.
 fn spawn_post_carrier(
     client: Client,
     url: String,
@@ -316,63 +377,116 @@ fn spawn_post_carrier(
     session: BoundSession,
     mut uplink: mpsc::UnboundedReceiver<Vec<u8>>,
     inbound: mpsc::UnboundedSender<Vec<u8>>,
+    sse_active: Arc<AtomicBool>,
 ) {
     tokio::spawn(async move {
-        while let Some(first) = uplink.recv().await {
-            let mut batch = vec![first];
-            let mut bytes: usize = batch[0].len();
-            // Section 4.3 bounds a POST batch by records *and* bytes; both caps
-            // are applied here so a burst cannot build an illegal body.
-            while batch.len() < MAX_POST_BATCH_RECORDS && bytes < MAX_POST_BATCH_BYTES {
-                match uplink.try_recv() {
-                    Ok(envelope) => {
-                        bytes += envelope.len();
-                        batch.push(envelope);
-                    }
-                    Err(_) => break,
+        let mut pending = None;
+        let mut polls = interval_at(
+            Instant::now() + POST_RESPONSE_POLL_INTERVAL,
+            POST_RESPONSE_POLL_INTERVAL,
+        );
+        polls.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        loop {
+            let first = tokio::select! {
+                biased;
+                item = uplink.recv() => match item {
+                    Some(envelope) => Some(envelope),
+                    None => return,
+                },
+                _ = polls.tick(), if !sse_active.load(Ordering::Acquire) => None,
+                _ = inbound.closed() => return,
+            };
+            let mut batch = Vec::new();
+            let mut wire_bytes = 0usize;
+            if let Some(first) = first {
+                if let Err(envelope) = append_post_envelope(&mut batch, &mut wire_bytes, first) {
+                    warn!(bytes = envelope.len(), "a single envelope exceeds the POST batch cap");
+                    return;
                 }
+                fill_post_batch(&mut batch, &mut wire_bytes, &mut pending, &mut uplink);
+            } else if let Some(first) = pending.take() {
+                if let Err(envelope) = append_post_envelope(&mut batch, &mut wire_bytes, first) {
+                    pending = Some(envelope);
+                    continue;
+                }
+                fill_post_batch(&mut batch, &mut wire_bytes, &mut pending, &mut uplink);
             }
+
             let body = match post::encode(&batch) {
                 Ok(body) => body,
                 Err(error) => {
-                    warn!(%error, "post carrier refused a batch");
-                    continue;
+                    // Admission and encoding share the same bounds; if they ever
+                    // drift, fail the carrier rather than consume and silently drop
+                    // subsequent uplink records.
+                    warn!(%error, "admitted post batch failed encoding; ending carrier");
+                    return;
                 }
             };
-            let headers = HttpTransport::bind_headers(&session, "POST", "/m", &body);
-            let response = client
-                .post(&url)
-                .headers(headers)
-                .timeout(timeout)
-                .body(body)
-                .send()
-                .await;
-            let response = match response {
-                Ok(response) => response,
-                Err(error) => {
-                    debug!(%error, "post carrier request failed");
-                    continue;
+            let mut retry_delay = Duration::from_millis(100);
+            loop {
+                // Bind nonces are one-shot, so every network retry signs a fresh
+                // proof over the exact same retained body.
+                let headers = HttpTransport::bind_headers(&session, "POST", "/m", &body);
+                let response = client
+                    .post(&url)
+                    .headers(headers)
+                    .timeout(timeout)
+                    .body(body.clone())
+                    .send()
+                    .await;
+                let response = match response {
+                    Ok(response) if response.status().is_success() => response,
+                    Ok(response) => {
+                        debug!(status = %response.status(), "post carrier was refused; retaining batch");
+                        tokio::select! {
+                            _ = tokio::time::sleep(retry_delay) => {},
+                            _ = inbound.closed() => return,
+                        }
+                        retry_delay = retry_delay.saturating_mul(2).min(Duration::from_secs(2));
+                        continue;
+                    }
+                    Err(error) => {
+                        debug!(%error, "post carrier request failed; retaining batch");
+                        tokio::select! {
+                            _ = tokio::time::sleep(retry_delay) => {},
+                            _ = inbound.closed() => return,
+                        }
+                        retry_delay = retry_delay.saturating_mul(2).min(Duration::from_secs(2));
+                        continue;
+                    }
+                };
+                let response_body = match response.bytes().await {
+                    Ok(body) => body,
+                    Err(error) => {
+                        debug!(%error, "post response read failed; retaining batch");
+                        tokio::time::sleep(retry_delay).await;
+                        retry_delay = retry_delay.saturating_mul(2).min(Duration::from_secs(2));
+                        continue;
+                    }
+                };
+                if response_body.is_empty() {
+                    break;
                 }
-            };
-            if !response.status().is_success() {
-                debug!(status = %response.status(), "post carrier was refused");
-                continue;
-            }
-            let Ok(body) = response.bytes().await else {
-                continue;
-            };
-            if body.is_empty() {
-                continue;
-            }
-            match post::decode(&body) {
-                Ok(envelopes) => {
-                    for envelope in envelopes {
-                        if inbound.send(envelope).is_err() {
+                match post::decode(&response_body) {
+                    Ok(envelopes) => {
+                        let mut delivered = true;
+                        for envelope in envelopes {
+                            if inbound.send(envelope).is_err() {
+                                delivered = false;
+                                break;
+                            }
+                        }
+                        if !delivered {
                             return;
                         }
+                        break;
+                    }
+                    Err(error) => {
+                        debug!(%error, "post response was malformed; retaining batch");
+                        tokio::time::sleep(retry_delay).await;
+                        retry_delay = retry_delay.saturating_mul(2).min(Duration::from_secs(2));
                     }
                 }
-                Err(error) => debug!(%error, "post carrier response was not a batch"),
             }
         }
     });
@@ -389,6 +503,7 @@ fn spawn_sse_carrier(
     url: String,
     session: BoundSession,
     inbound: mpsc::UnboundedSender<Vec<u8>>,
+    sse_active: Arc<AtomicBool>,
 ) {
     tokio::spawn(async move {
         // A `GET` carries no body, so the proof commits to the hash of an empty
@@ -411,6 +526,10 @@ fn spawn_sse_carrier(
             debug!(status = %response.status(), "sse carrier was refused");
             return;
         }
+        // While this subscription is live the POST carrier does not poll: SSE is
+        // the downlink and an idle 250 ms POST would be needless traffic.
+        sse_active.store(true, Ordering::Release);
+        let _guard = SseActiveGuard(Arc::clone(&sse_active));
         let mut decoder = SseDecoder::new();
         let mut stream = response.bytes_stream();
         while let Some(chunk) = stream.next().await {
@@ -434,4 +553,68 @@ fn spawn_sse_carrier(
         }
         debug!("sse carrier ended");
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// When the next individually legal record crosses the remaining batch budget,
+    /// it must begin the next batch rather than being consumed and lost.
+    #[test]
+    fn a_record_that_crosses_the_post_byte_cap_is_preserved_for_the_next_batch() {
+        let first = vec![1; 85_000];
+        let second = vec![2; 85_000];
+        // The three envelopes individually fit `MAX_CARRIER_RECORD`; their framed
+        // total is exactly one byte past `MAX_POST_BATCH_BYTES`.
+        let third_len = MAX_POST_BATCH_BYTES - (first.len() + 4) - (second.len() + 4) - 4 + 1;
+        assert!(third_len <= wsnet_limits::MAX_CARRIER_RECORD);
+        let third = vec![3; third_len];
+        let expected_third = third.clone();
+
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        tx.send(second.clone()).unwrap();
+        tx.send(third).unwrap();
+
+        let mut batch = vec![first.clone()];
+        let mut bytes = first.len() + 4;
+        let mut pending = None;
+        fill_post_batch(&mut batch, &mut bytes, &mut pending, &mut rx);
+
+        assert_eq!(batch, vec![first, second]);
+        assert!(bytes <= MAX_POST_BATCH_BYTES);
+        assert!(post::encode(&batch).is_ok(), "the admitted batch must encode");
+        assert_eq!(pending, Some(expected_third.clone()));
+
+        // The non-fitting record is the first record of the next batch, not a
+        // record lost to the failed encoding of the previous one.
+        let mut next = vec![pending.take().unwrap()];
+        let mut next_bytes = next[0].len() + 4;
+        fill_post_batch(&mut next, &mut next_bytes, &mut pending, &mut rx);
+        assert_eq!(next, vec![expected_third]);
+        assert!(next_bytes <= MAX_POST_BATCH_BYTES);
+        assert!(post::encode(&next).is_ok());
+        assert!(pending.is_none());
+        assert!(rx.try_recv().is_err());
+    }
+
+    /// The count cap also leaves the first excess record for the next request.
+    #[test]
+    fn a_record_past_the_post_count_cap_is_preserved() {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        for id in 0..=MAX_POST_BATCH_RECORDS {
+            tx.send(vec![id as u8]).unwrap();
+        }
+        let mut batch = vec![rx.try_recv().unwrap()];
+        let mut bytes = batch[0].len() + 4;
+        let mut pending = None;
+        fill_post_batch(&mut batch, &mut bytes, &mut pending, &mut rx);
+        assert_eq!(batch.len(), MAX_POST_BATCH_RECORDS);
+        assert!(bytes <= MAX_POST_BATCH_BYTES);
+        let extra = rx.try_recv().expect("the excess record must remain queued");
+        assert_eq!(extra, vec![MAX_POST_BATCH_RECORDS as u8]);
+        assert!(post::encode(&batch).is_ok());
+        assert!(post::encode(&[extra]).is_ok());
+        assert!(rx.try_recv().is_err());
+    }
 }
