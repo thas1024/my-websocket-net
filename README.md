@@ -138,8 +138,9 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
 | 服务重新注册后 forward 永远 `OFFLINE` | 目录变化即重算状态（`PeerList` 唤醒，不再等 20 秒 tick）；回归：先无服务再发布，forward 必须回到 `BOUND` |
 | 被取代的会话可重发 `Hello` 抢回 lease | 每个节点记录最新认证会话，其他会话的 `Hello` 一律 `Bye`；回归：旧会话被关闭、新会话保持 `Ready` |
 | `[socks_service_namespace]` 被解析但从不读取 | 现在真的映射 `svc.<node>.<service>.<suffix>`；形状/ slug 非法一律拒绝，后缀必须有标签边界，关闭时不解释；回归四条 |
+| 丢失的 `OpenResult` 让客户端直接放弃 | §5.2 的两段式：期限到就 `QueryResult`，答案仍走同一个 slot；再拿不到才报 `OpenUnknown`；回归用"故意不答"的 stub Hub |
 
-**仍未修复**（本轮未做，已在上表与 `docs/NEXT-STEPS.md` 记录）：同会话载体**主动恢复**（`Resume` 续传，T09 的另一半，也是 T07 的载体退化切换）、会话与控制队列有界化（T10）、UDP 命名服务与节点侧 UDP 出口及 relay 的 `Datagram` 转发（T25）、动态 forward CLI 及其前置的 `ForwardManager` 运行中启动 listener（T21）、多实例共享 nonce 登记（T04）、节点侧 `QueryResult` 状态机（T05）。
+**仍未修复**（这五项都是独立的功能/重构，各自需要一次完整的闭环，范围与判据已写进 `docs/NEXT-STEPS.md`）：同会话载体**主动恢复**（`Resume` 续传，T09 的另一半，也是 T07 的载体退化切换）、会话与控制队列有界化（T10，含 8 MiB 会话预留与独立 64 KiB 控制队列）、UDP 命名服务与节点侧 UDP 出口及 relay 的 `Datagram` 转发（T25）、动态 forward CLI 及其前置的 `ForwardManager` 运行中启动 listener（T21）、多实例共享 nonce 登记（T04，DESIGN §5.1 的 v1 建议是单实例）。
 
 ### 本轮修掉的真实缺陷（都由新增测试暴露）
 
