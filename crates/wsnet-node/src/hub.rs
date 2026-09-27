@@ -92,6 +92,9 @@ pub struct HubSession {
     handle: SessionHandle,
     commands: mpsc::UnboundedSender<Command>,
     directory: Arc<Mutex<ServiceDirectory>>,
+    /// Woken whenever a `PeerList` is applied, so the node can re-evaluate the
+    /// Local Forwards that depend on the directory.
+    directory_changed: Arc<Notify>,
     operations: Arc<Mutex<OperationTable>>,
     health: Arc<Mutex<HealthTracker>>,
     gone: Arc<Notify>,
@@ -208,6 +211,7 @@ impl HubSession {
         handle.set_state(SessionState::HelloPending);
 
         let directory = Arc::new(Mutex::new(ServiceDirectory::unknown()));
+        let directory_changed = Arc::new(Notify::new());
         let operations = Arc::new(Mutex::new(OperationTable::new(OperationConfig::default())));
         let health = Arc::new(Mutex::new(HealthTracker::new()));
         let gone = Arc::new(Notify::new());
@@ -226,6 +230,7 @@ impl HubSession {
             services: services.clone(),
             policy: inbound_policy,
             directory: Arc::clone(&directory),
+            directory_changed: Arc::clone(&directory_changed),
             operations: Arc::clone(&operations),
             gone: Arc::clone(&gone),
             closed: Arc::clone(&closed),
@@ -244,6 +249,7 @@ impl HubSession {
             handle,
             commands,
             directory,
+            directory_changed,
             operations,
             health,
             gone,
@@ -296,6 +302,14 @@ impl HubSession {
     /// The services the Hub last advertised to this node.
     pub fn directory(&self) -> ServiceDirectory {
         lock(&self.directory).clone()
+    }
+
+    /// Woken whenever the Hub's directory snapshot changes.
+    ///
+    /// A withdrawn service can only come back through a new snapshot, so the
+    /// node's Local Forward reconciler waits on this rather than polling.
+    pub fn directory_changed(&self) -> Arc<Notify> {
+        Arc::clone(&self.directory_changed)
     }
 
     /// The current section 5.5 health verdict for this Hub.
@@ -431,6 +445,12 @@ struct Driver {
     /// What an inbound `Open` may reach beyond those services.
     policy: InboundPolicy,
     directory: Arc<Mutex<ServiceDirectory>>,
+    /// Woken whenever a `PeerList` is applied.
+    ///
+    /// A directory change is the only event that can restore a withdrawn
+    /// service, so it is also what tells the node to re-evaluate the forwards
+    /// that depend on it.
+    directory_changed: Arc<Notify>,
     operations: Arc<Mutex<OperationTable>>,
     gone: Arc<Notify>,
     closed: Arc<AtomicBool>,
@@ -822,6 +842,12 @@ impl Driver {
                     services = directory.len(),
                     "hub peer list received"
                 );
+                drop(directory);
+                // The directory changed, which is the only event that can bring
+                // a withdrawn service back. Waking the node's reconciler here is
+                // what makes a re-registered service reachable again instead of
+                // leaving every Local Forward fast-failing until a restart.
+                self.directory_changed.notify_waiters();
             }
             SessionEvent::Ping => {
                 let _ = self.handle.send_pong();

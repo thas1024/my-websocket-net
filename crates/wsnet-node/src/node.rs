@@ -24,7 +24,7 @@ use tracing::{debug, info, warn};
 
 use wsnet_config::{ClientConfig, ConfigError, ForwardConfig};
 use wsnet_crypto::Psk;
-use wsnet_forward::{ForwardError, ForwardManager};
+use wsnet_forward::{ForwardError, ForwardManager, ForwardState};
 use wsnet_limits::{
     KEEPALIVE_INTERVAL_SECS, PSK_LEN, RECONNECT_BACKOFF_MAX_SECS, RECONNECT_BACKOFF_MIN_SECS,
 };
@@ -371,8 +371,24 @@ impl NodeRuntime {
             loop {
                 // Supervise the live session until it ends or we are stopped.
                 if let Some(session) = current.take() {
+                    let directory_changed = session.directory_changed();
                     loop {
+                        // A Local Forward that reported OFFLINE fast-fails every
+                        // new connection from then on, and nothing used to clear
+                        // that verdict: a service that came back stayed
+                        // unreachable until the node was restarted.
+                        //
+                        // The wait is on the directory rather than only on a
+                        // timer, because a `PeerList` is the event that decides
+                        // the question: reacting to it makes a re-registered
+                        // service reachable immediately, which is what USAGE.md
+                        // §7's "服务重新注册后仅恢复新连接" is about.
+                        runtime.reconcile_forwards(&hub_id);
                         tokio::select! {
+                            _ = directory_changed.notified() => {
+                                runtime.reconcile_forwards(&hub_id);
+                                continue;
+                            }
                             _ = tokio::time::sleep(Duration::from_secs(KEEPALIVE_INTERVAL_SECS)) => {}
                             changed = shutdown.changed() => {
                                 if changed.is_err() || *shutdown.borrow() {
@@ -524,6 +540,57 @@ impl NodeRuntime {
     /// The services a Hub has advertised to this node.
     pub fn directory(&self, hub_id: &str) -> Option<crate::ServiceDirectory> {
         self.hub(hub_id).map(|hub| hub.directory())
+    }
+
+    /// Re-evaluates every Local Forward against one Hub's directory.
+    ///
+    /// Only a service destination has anything to re-evaluate: an address
+    /// destination does not depend on what the Hub advertises. Two verdicts are
+    /// deliberately left alone — `DENIED` is an ACL decision and `ERROR` is a
+    /// local fault, and USAGE.md §7 forbids turning either into a connection the
+    /// node cannot back. `OFFLINE` becomes `BOUND` again as soon as the service
+    /// is advertised, and goes back to `OFFLINE` when it disappears, so a
+    /// re-registered service is reachable through the same listener instead of
+    /// fast-failing until the node restarts.
+    fn reconcile_forwards(&self, hub_id: &str) {
+        let Some(manager) = self.forwards() else {
+            return;
+        };
+        let Some(directory) = self.directory(hub_id) else {
+            return;
+        };
+        if !directory.is_known() {
+            // "No snapshot yet" is not "the service is gone": acting on it would
+            // take every forward down at startup.
+            return;
+        }
+        for (name, _listen, state, destination) in manager.list() {
+            let Destination::Service {
+                node,
+                name: service,
+                ..
+            } = destination
+            else {
+                continue;
+            };
+            let advertised = directory.contains(&node, &service);
+            let wanted = match (advertised, state) {
+                (true, ForwardState::Offline) => Some(ForwardState::Bound),
+                (false, ForwardState::Bound | ForwardState::Ready) => Some(ForwardState::Offline),
+                _ => None,
+            };
+            if let Some(wanted) = wanted {
+                if manager.set_state(&name, wanted).is_ok() {
+                    info!(
+                        forward = %name,
+                        node = %node,
+                        service = %service,
+                        state = wanted.as_str(),
+                        "the advertised service changed; the forward followed it"
+                    );
+                }
+            }
+        }
     }
 }
 
