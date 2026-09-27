@@ -821,7 +821,9 @@ impl Node {
         let router = Arc::new(self.config.router_table().map_err(ConfigError::Router)?);
         let server = Socks5Server::new(
             listener,
-            SocksBridge::new(opener).with_router(router),
+            SocksBridge::new(opener)
+                .with_router(router)
+                .with_service_namespace(&self.config.socks_service_namespace),
             self.socks_config.clone(),
         )?;
         let local = server.local_addr()?;

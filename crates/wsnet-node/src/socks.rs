@@ -17,7 +17,8 @@ use std::time::Duration;
 use tokio::net::TcpStream;
 use tracing::debug;
 
-use wsnet_routing::{Destination, FinalRoute, Proto, RouterTable};
+use wsnet_config::SocksNamespace;
+use wsnet_routing::{is_slug, Destination, FinalRoute, Proto, RouterTable};
 use wsnet_socks::{
     BoxDuplex, BoxFuture as HandlerFuture, SocksError, SocksHandler, SocksRequest, SocksTarget,
     UdpControl,
@@ -40,6 +41,64 @@ pub fn destination_for(request: &SocksRequest) -> Destination {
     Destination::address(host, request.port)
 }
 
+/// The optional virtual-domain layer (DESIGN.md §7.6, USAGE.md §10).
+///
+/// `svc.<node>.<service>.<suffix>` is the one name shape that is interpreted
+/// instead of forwarded. It is off by default, it never maps a raw address, and
+/// a name that is *inside* the namespace but does not have that shape is refused
+/// rather than forwarded: sending `svc..evil.<suffix>` to an exit would turn the
+/// namespace into a resolver for internal-looking names, which is the leak the
+/// suffix exists to make controllable.
+#[derive(Debug, Clone)]
+pub(crate) struct ServiceNamespace {
+    suffix: String,
+}
+
+/// Why a name inside the namespace was not usable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NamespaceError {
+    /// The name is not `svc.<node>.<service>`.
+    Shape,
+    /// A node or service label is not a normalised ASCII slug.
+    Slug,
+}
+
+impl ServiceNamespace {
+    /// Builds the layer from configuration, or `None` when it is disabled.
+    pub(crate) fn from_config(config: &SocksNamespace) -> Option<Self> {
+        if !config.enabled {
+            return None;
+        }
+        let suffix = config.suffix.trim().trim_matches('.').to_ascii_lowercase();
+        if suffix.is_empty() {
+            return None;
+        }
+        Some(ServiceNamespace { suffix })
+    }
+
+    /// Resolves a domain that is inside the namespace.
+    ///
+    /// `None` means the name is outside it and must be forwarded unchanged.
+    pub(crate) fn resolve(&self, domain: &str) -> Option<Result<Destination, NamespaceError>> {
+        let name = domain.trim_end_matches('.').to_ascii_lowercase();
+        let head = name.strip_suffix(&self.suffix)?;
+        // The separator is part of the namespace: `notwsnet.invalid` ends with
+        // `wsnet.invalid` as a string but is a different domain, and the bare
+        // suffix is not a service name either.
+        let head = head.strip_suffix('.')?;
+        let mut labels = head.split('.');
+        let (Some("svc"), Some(node), Some(service), None) =
+            (labels.next(), labels.next(), labels.next(), labels.next())
+        else {
+            return Some(Err(NamespaceError::Shape));
+        };
+        if !is_slug(node) || !is_slug(service) {
+            return Some(Err(NamespaceError::Slug));
+        }
+        Some(Ok(Destination::service(node, service)))
+    }
+}
+
 /// What the router says to do with one destination (DESIGN.md section 9.3).
 pub(crate) struct Route {
     /// Intermediate nodes; empty means the Hub is the exit.
@@ -55,6 +114,8 @@ pub struct SocksBridge {
     /// has no rules and `final = "server"`, which is the behaviour this bridge
     /// had before the router was wired in.
     router: Arc<RouterTable>,
+    /// The optional virtual-domain layer; `None` when it is disabled.
+    namespace: Option<ServiceNamespace>,
     /// How long one UDP route may go unused before it is reclaimed (section 7.4).
     udp_idle_timeout: Duration,
 }
@@ -68,7 +129,35 @@ impl SocksBridge {
                 RouterTable::new(&wsnet_routing::Router::default())
                     .expect("the default router has no patterns to reject"),
             ),
+            namespace: None,
             udp_idle_timeout: Duration::from_secs(wsnet_limits::UDP_ASSOCIATION_IDLE_SECS),
+        }
+    }
+
+    /// Applies `[socks_service_namespace]` (USAGE.md section 10).
+    pub fn with_service_namespace(mut self, config: &SocksNamespace) -> Self {
+        self.namespace = ServiceNamespace::from_config(config);
+        self
+    }
+
+    /// The `Open` destination for one CONNECT, including the namespace layer.
+    ///
+    /// A name the namespace owns but cannot use is an error rather than a
+    /// fallback to a plain address: §7.6 makes the virtual domain a *mapping* of
+    /// service names, not a second way to reach a host.
+    fn destination_of(&self, request: &SocksRequest) -> Result<Destination, SocksError> {
+        let SocksTarget::Domain(name) = &request.target else {
+            return Ok(destination_for(request));
+        };
+        let Some(resolved) = self.namespace.as_ref().and_then(|ns| ns.resolve(name)) else {
+            return Ok(destination_for(request));
+        };
+        match resolved {
+            Ok(destination) => Ok(destination),
+            Err(reason) => {
+                debug!(name = %name, ?reason, "refusing a malformed virtual-domain name");
+                Err(SocksError::NamespaceRefused)
+            }
         }
     }
 
@@ -110,9 +199,13 @@ impl SocksHandler for SocksBridge {
         request: SocksRequest,
     ) -> HandlerFuture<'static, Result<BoxDuplex, SocksError>> {
         let opener = Arc::clone(&self.opener);
-        let route = self.route_for(&destination_for(&request));
+        // The destination is decided once, here, so the namespace refusal and the
+        // router decision are made about the same target.
+        let resolved = self.destination_of(&request);
+        let route = resolved.as_ref().ok().map(|destination| self.route_for(destination));
         Box::pin(async move {
-            let destination = destination_for(&request);
+            let destination = resolved?;
+            let route = route.expect("a resolved destination has a route");
             if route.direct {
                 return dial_direct(&destination).await;
             }
@@ -227,6 +320,156 @@ mod tests {
             })
             .unwrap(),
         )
+    }
+
+    /// An opener that records what it was asked to open.
+    #[derive(Default)]
+    struct Recorder {
+        opened: std::sync::Mutex<Vec<Destination>>,
+    }
+
+    impl Recorder {
+        fn new() -> Arc<Self> {
+            Arc::new(Recorder::default())
+        }
+
+        fn opened(&self) -> Vec<Destination> {
+            self.opened.lock().expect("recorder mutex").clone()
+        }
+    }
+
+    impl FlowOpener for Recorder {
+        fn open_flow(
+            &self,
+            destination: Destination,
+            _proto: Proto,
+            _via: Vec<String>,
+            _choice: HubChoice,
+        ) -> wsnet_socks::BoxFuture<'static, Result<crate::stream::SessionStream, NodeError>> {
+            self.opened
+                .lock()
+                .expect("recorder mutex")
+                .push(destination);
+            Box::pin(async { Err(NodeError::NoHub) })
+        }
+    }
+
+    fn namespace(enabled: bool, suffix: &str) -> SocksNamespace {
+        SocksNamespace {
+            enabled,
+            suffix: suffix.to_string(),
+        }
+    }
+
+    fn connect_request(name: &str, port: u16) -> SocksRequest {
+        SocksRequest {
+            target: SocksTarget::Domain(name.to_string()),
+            port,
+        }
+    }
+
+    /// USAGE.md §10: `svc.<node>.<service>.<suffix>` becomes a `ServiceTarget`,
+    /// which is the whole point of the layer — before this it was forwarded as an
+    /// ordinary domain and the exit tried to resolve it.
+    #[tokio::test]
+    async fn the_virtual_domain_namespace_maps_a_service_name() {
+        let recorder = Recorder::new();
+        let bridge = SocksBridge::new(recorder.clone())
+            .with_service_namespace(&namespace(true, "wsnet.invalid"));
+
+        let outcome = bridge
+            .connect(connect_request("svc.publisher.web.wsnet.invalid", 80))
+            .await;
+        assert!(outcome.is_err(), "the stub opener always fails");
+        assert_eq!(
+            recorder.opened(),
+            vec![Destination::service("publisher", "web")],
+            "the name must reach the opener as a service target"
+        );
+
+        // Case is not significant in a hostname, and a trailing root dot is the
+        // same name.
+        let outcome = bridge
+            .connect(connect_request("SVC.Publisher.Web.WSNET.INVALID.", 80))
+            .await;
+        assert!(outcome.is_err());
+        assert_eq!(
+            recorder.opened().last(),
+            Some(&Destination::service("publisher", "web"))
+        );
+    }
+
+    /// A name outside the namespace is forwarded unchanged, and one inside it
+    /// that is not a service name is refused — never quietly forwarded, because
+    /// that would make the namespace a resolver for internal-looking names.
+    #[tokio::test]
+    async fn the_namespace_only_maps_its_own_service_shape() {
+        let recorder = Recorder::new();
+        let bridge = SocksBridge::new(recorder.clone())
+            .with_service_namespace(&namespace(true, "wsnet.invalid"));
+
+        // Outside the namespace: an ordinary domain.
+        let outcome = bridge.connect(connect_request("example.com", 80)).await;
+        assert!(outcome.is_err());
+        assert_eq!(
+            recorder.opened(),
+            vec![Destination::address("example.com", 80)]
+        );
+
+        // Inside it, but not the service shape.
+        for bad in [
+            "svc.publisher.wsnet.invalid",
+            "svc.publisher.web.extra.wsnet.invalid",
+            "publisher.web.wsnet.invalid",
+            "svc..web.wsnet.invalid",
+            "svc.publisher.we/b.wsnet.invalid",
+        ] {
+            let error = bridge
+                .connect(connect_request(bad, 80))
+                .await
+                .err()
+                .unwrap_or_else(|| panic!("{bad} must be refused"));
+            assert!(
+                matches!(error, SocksError::NamespaceRefused),
+                "{bad} gave {error:?}"
+            );
+        }
+        assert_eq!(
+            recorder.opened(),
+            vec![Destination::address("example.com", 80)],
+            "no refused name may reach the opener"
+        );
+
+        // A lookalike suffix is not the namespace.
+        let outcome = bridge
+            .connect(connect_request("svc.publisher.web.notwsnet.invalid", 80))
+            .await;
+        assert!(outcome.is_err());
+        assert_eq!(
+            recorder.opened().last(),
+            Some(&Destination::address(
+                "svc.publisher.web.notwsnet.invalid",
+                80
+            ))
+        );
+    }
+
+    /// The layer is off by default, and a disabled namespace must not interpret
+    /// anything at all.
+    #[tokio::test]
+    async fn a_disabled_namespace_forwards_every_name() {
+        let recorder = Recorder::new();
+        let bridge = SocksBridge::new(recorder.clone())
+            .with_service_namespace(&namespace(false, "wsnet.invalid"));
+
+        let outcome = bridge
+            .connect(connect_request("svc.publisher.web.wsnet.invalid", 80))
+            .await;
+        assert!(outcome.is_err());
+        assert_eq!(
+            recorder.opened(),
+            vec![Destination::address("svc.publisher.web.wsnet.invalid", 80)]
+        );
     }
 
     /// §9.3: a `direct` destination is dialled by the node, with no Hub in the

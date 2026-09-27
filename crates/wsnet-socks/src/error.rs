@@ -69,6 +69,13 @@ pub enum SocksError {
     /// A direct (untunnelled) dial could not reach the target (section 9.3).
     #[error("the target is unreachable")]
     HostUnreachable,
+    /// A name in the virtual-domain namespace that the node will not map.
+    ///
+    /// DESIGN.md §7.6 makes the namespace a mapping of *service names* and
+    /// nothing else, so a name inside it that is not a valid service name is
+    /// refused instead of being forwarded to an exit as an ordinary domain.
+    #[error("the virtual-domain name is not a usable service name")]
+    NamespaceRefused,
     /// A handler failed for a reason it wants kept local (section 9.1).
     #[error("handler failed: {0}")]
     Handler(String),
@@ -88,13 +95,17 @@ impl SocksError {
             }
             SocksError::ConnectRefused => ReplyCode::ConnectionRefused,
             SocksError::HostUnreachable => ReplyCode::HostUnreachable,
+            // RFC 1928's "connection not allowed by ruleset": the request was
+            // understood and deliberately not served.
+            SocksError::NamespaceRefused | SocksError::SourceDenied(_) => {
+                ReplyCode::ConnectionNotAllowed
+            }
             SocksError::Io(_)
             | SocksError::BadVersion(_)
             | SocksError::Malformed(_)
             | SocksError::PortZero
             | SocksError::AuthRejected
             | SocksError::AuthFailed
-            | SocksError::SourceDenied(_)
             | SocksError::NonLoopbackListen(_)
             | SocksError::UnsafeListenAddress(_)
             | SocksError::Config(_)
