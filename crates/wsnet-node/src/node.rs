@@ -124,6 +124,14 @@ pub enum NodeError {
     /// No `OpenResult` arrived inside the deadline.
     #[error("no OpenResult arrived inside the deadline")]
     OpenTimeout,
+    /// Neither a result nor an answer to the follow-up query arrived.
+    ///
+    /// DESIGN.md §5.2: when the client cannot tell whether an operation ran —
+    /// a disconnected or restarted session, or a lost answer to `QueryResult` —
+    /// it reports "结果未知" instead of guessing, and never re-executes an
+    /// application write on its own.
+    #[error("the open result is unknown: neither an OpenResult nor a query answer arrived")]
+    OpenUnknown,
     /// The Hub refused the `Open`.
     #[error("the open was refused ({})", .status.as_str())]
     OpenFailed {

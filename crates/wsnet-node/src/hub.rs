@@ -57,6 +57,18 @@ const STALL_CHECK_INTERVAL: Duration = Duration::from_millis(500);
 /// 无法恢复则 Reset".
 const REORDER_GAP_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// How long an `Open` may stay unanswered before the client asks about it.
+///
+/// DESIGN.md §5.2 fixes the `Open` deadline at ten seconds and says the client
+/// "可 QueryResult；收到有效结果才返回 SOCKS5 success".
+const OPEN_QUERY_AFTER: Duration = Duration::from_secs(OPERATION_OPEN_TIMEOUT_SECS);
+
+/// How long the client waits for the answer to that query before giving up.
+///
+/// §5.2's "结果未知" is the honest verdict once this expires: the operation may
+/// have executed, and the client must not pretend it did not.
+const OPEN_QUERY_GRACE: Duration = Duration::from_secs(5);
+
 /// Everything the hub session asks its driver to do.
 enum Command {
     /// Establish one stream.
@@ -84,6 +96,10 @@ struct StreamSlot {
     stream: Option<SessionStream>,
     reply: Option<oneshot::Sender<Result<SessionStream, NodeError>>>,
     request_id: [u8; 16],
+    /// When the `Open` was sent, for §5.2's deadline.
+    opened_at: std::time::Instant,
+    /// When the follow-up `QueryResult` was sent, if it was.
+    queried_at: Option<std::time::Instant>,
 }
 
 /// One live client session with a Hub.
@@ -412,7 +428,12 @@ impl HubSession {
                 reply,
             })
             .map_err(|_| NodeError::CarrierClosed)?;
-        match tokio::time::timeout(Duration::from_secs(OPERATION_OPEN_TIMEOUT_SECS), answer).await {
+        // §5.2's sequence: the `Open` deadline, then the driver's follow-up
+        // `QueryResult`, then its grace. Waiting exactly the `Open` deadline here
+        // would abandon the answer the driver is still waiting for, so the
+        // caller waits for the whole sequence and only then reports the timeout.
+        let patient = OPEN_QUERY_AFTER + OPEN_QUERY_GRACE + Duration::from_secs(1);
+        match tokio::time::timeout(patient, answer).await {
             Ok(Ok(result)) => result,
             Ok(Err(_)) => Err(NodeError::CarrierClosed),
             Err(_) => Err(NodeError::OpenTimeout),
@@ -521,7 +542,10 @@ impl Driver {
                 _ = stall_check.tick() => Wake::StallCheck,
             };
             match wake {
-                Wake::StallCheck => self.reset_stalled_streams(),
+                Wake::StallCheck => {
+                    self.reset_stalled_streams();
+                    self.query_unanswered_opens();
+                }
                 Wake::Command(None) => break,
                 Wake::Command(Some(Command::Close)) => {
                     // Section 5.5: a deliberate local close is *announced*. If the
@@ -655,12 +679,78 @@ impl Driver {
                         stream: Some(stream),
                         reply: Some(reply),
                         request_id,
+                        opened_at: std::time::Instant::now(),
+                        queried_at: None,
                     },
                 );
             }
             Err(error) => {
                 self.settle(request_id, Outcome::Failed(error.to_string().into_bytes()));
                 let _ = reply.send(Err(NodeError::Session(error)));
+            }
+        }
+    }
+
+    /// Asks about, then gives up on, an `Open` that stayed unanswered.
+    ///
+    /// §5.2: a client whose `Open` answer did not arrive "可 QueryResult；收到有效
+    /// 结果才返回 SOCKS5 success". The answer to that query is an ordinary
+    /// `OpenResult`, which `on_open_result` already routes to this slot, so the
+    /// caller is waiting throughout and does not have to be told anything new
+    /// when it arrives.
+    ///
+    /// If the query is answered with nothing, the verdict is §5.2's "结果未知":
+    /// the operation may have executed, so the client reports that it cannot
+    /// tell rather than re-running an application write on its own.
+    fn query_unanswered_opens(&mut self) {
+        let now = std::time::Instant::now();
+        let mut give_up = Vec::new();
+        for (stream_id, slot) in &mut self.streams {
+            if slot.reply.is_none() {
+                // The caller already has its answer (or its stream); nothing to
+                // ask about.
+                continue;
+            }
+            match slot.queried_at {
+                None if now.saturating_duration_since(slot.opened_at) >= OPEN_QUERY_AFTER => {
+                    let query = wsnet_session::OpenResultFields {
+                        request_id: slot.request_id,
+                        stream_id: *stream_id,
+                        status: OpenStatus::Timeout,
+                        detail: String::new(),
+                    };
+                    if self.handle.send_query_result(&query).is_err() {
+                        give_up.push(*stream_id);
+                        continue;
+                    }
+                    debug!(
+                        hub = %self.handle.config().hub_id,
+                        stream_id,
+                        "the open deadline passed; asking the hub for the result"
+                    );
+                    slot.queried_at = Some(now);
+                }
+                Some(queried) if now.saturating_duration_since(queried) >= OPEN_QUERY_GRACE => {
+                    give_up.push(*stream_id);
+                }
+                _ => {}
+            }
+        }
+        for stream_id in give_up {
+            let Some(mut slot) = self.streams.remove(&stream_id) else {
+                continue;
+            };
+            warn!(
+                hub = %self.handle.config().hub_id,
+                stream_id,
+                "no open result and no answer to the query; reporting an unknown outcome"
+            );
+            self.settle(
+                slot.request_id,
+                Outcome::Failed(b"result unknown".to_vec()),
+            );
+            if let Some(reply) = slot.reply.take() {
+                let _ = reply.send(Err(NodeError::OpenUnknown));
             }
         }
     }
@@ -715,6 +805,10 @@ impl Driver {
                 stream: None,
                 reply: None,
                 request_id: fields.request_id,
+                // This slot is an inbound stream the Hub opened, so no client is
+                // waiting for a result and the §5.2 deadline does not apply.
+                opened_at: std::time::Instant::now(),
+                queried_at: None,
             },
         );
 

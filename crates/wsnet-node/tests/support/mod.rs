@@ -53,6 +53,14 @@ pub struct StubConfig {
     pub services: Vec<(String, String)>,
     /// Whether the stub echoes every `Data` record back.
     pub echo: bool,
+    /// Whether the stub withholds `OpenResult` until the node asks for it.
+    ///
+    /// DESIGN.md §5.2's recovery path starts with a lost `OpenResult`, so the
+    /// stub has to be able to lose one on purpose: it records the `Open`, says
+    /// nothing, and answers only when the node's `QueryResult` arrives.
+    pub hold_open: bool,
+    /// How many `QueryResult` records the stub received.
+    pub queries: Arc<AtomicUsize>,
 }
 
 impl Default for StubConfig {
@@ -66,11 +74,20 @@ impl Default for StubConfig {
             peer_list: false,
             services: Vec::new(),
             echo: true,
+            hold_open: false,
+            queries: Arc::new(AtomicUsize::new(0)),
         }
     }
 }
 
 impl StubConfig {
+    /// A stub that loses every `OpenResult` until the node queries it.
+    pub fn losing_open_results() -> Self {
+        StubConfig {
+            hold_open: true,
+            ..StubConfig::default()
+        }
+    }
     /// A stub that advertises exactly the named services.
     pub fn advertising(services: &[(&str, &str)]) -> Self {
         StubConfig {
@@ -347,11 +364,27 @@ async fn serve_connection(
             }
             SessionEvent::Open(fields) => {
                 observed.opens.lock().unwrap().push(fields.clone());
+                if config.hold_open {
+                    // The answer is "lost": the stub stays silent until the node
+                    // asks what happened, which is §5.2's recovery sequence.
+                    continue;
+                }
                 let _ = handle.send_open_result(&OpenResultFields {
                     request_id: fields.request_id,
                     stream_id: fields.stream_id,
                     status: OpenStatus::Ok,
                     detail: "stub hub accepted the open".to_string(),
+                });
+            }
+            SessionEvent::QueryResult(fields) => {
+                config.queries.fetch_add(1, Ordering::SeqCst);
+                // The answer to a query is an ordinary `OpenResult` for the
+                // stream the query named.
+                let _ = handle.send_open_result(&OpenResultFields {
+                    request_id: fields.request_id,
+                    stream_id: fields.stream_id,
+                    status: OpenStatus::Ok,
+                    detail: "stub hub answered the query".to_string(),
                 });
             }
             SessionEvent::Data {

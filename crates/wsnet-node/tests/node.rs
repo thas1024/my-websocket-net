@@ -272,6 +272,54 @@ async fn a_retried_open_is_answered_from_the_cache() {
     node.shutdown();
 }
 
+/// §5.2: when the `OpenResult` is lost, the client asks for it and only treats a
+/// valid answer as success.
+///
+/// The stub records the `Open` and stays silent, which is what a lost answer
+/// looks like from the node. After the `Open` deadline the driver must send a
+/// `QueryResult`; the stub answers it with an ordinary `OpenResult`, and the
+/// caller — who is still waiting — receives the stream. Before this, the caller
+/// simply timed out and the stream stayed stranded in the driver's table.
+#[tokio::test]
+async fn a_lost_open_result_is_recovered_by_querying_for_it() {
+    let config = StubConfig::losing_open_results();
+    let queries = Arc::clone(&config.queries);
+    let hub = within(StubHub::start(config)).await;
+    let client = client_config(&[("hub-a", &hub.url())], &socks_listen());
+    let node = Node::build(client, single_hub_options(&hub)).unwrap();
+    within(node.start()).await.unwrap();
+
+    let session = node.session("hub-a").expect("a live session");
+    // The whole §5.2 sequence takes the `Open` deadline plus the query grace, so
+    // it needs a deadline of its own rather than the suite's 10 s helper.
+    let opened = tokio::time::timeout(
+        Duration::from_secs(25),
+        session.open(
+            Destination::service("client-a", "web"),
+            Proto::Tcp,
+            Vec::new(),
+        ),
+    )
+    .await
+    .expect("the query sequence must finish inside its deadline")
+    .expect("the query must recover the lost answer");
+
+    assert_eq!(
+        queries.load(Ordering::SeqCst),
+        1,
+        "the node must ask exactly once about the unanswered open"
+    );
+    assert_eq!(
+        hub.observed.opens.lock().unwrap().len(),
+        1,
+        "the open must be sent exactly once, and the retry must not dial again"
+    );
+    assert_eq!(opened.stream_id() % 2, 1, "the node side uses odd stream ids");
+
+    drop(opened);
+    node.shutdown();
+}
+
 /// Sections 7.6 and 5.5: a Local Forward reaches its service target, and once the
 /// Hub fails new connections fail explicitly instead of falling back.
 #[tokio::test]
