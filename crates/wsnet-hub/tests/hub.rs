@@ -13,6 +13,8 @@
 
 use std::future::Future;
 use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -71,13 +73,27 @@ struct TestServer {
 }
 
 async fn start_with(acl: Vec<AclRule>, relay_allow: Vec<&str>) -> TestServer {
-    start_with_profiles(acl, relay_allow, None).await
+    start_hub(acl, relay_allow, None, None).await
 }
 
-async fn start_with_profiles(
+/// A directory that no other test shares, for a test that needs real files.
+fn scratch_dir(name: &str) -> PathBuf {
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let unique = NEXT.fetch_add(1, Ordering::SeqCst);
+    let dir = std::env::temp_dir().join(format!(
+        "wsnet-hub-{name}-{}-{unique}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("scratch directory");
+    dir
+}
+
+async fn start_hub(
     acl: Vec<AclRule>,
     relay_allow: Vec<&str>,
     profiles: Option<ProfilePaths>,
+    nonce_store: Option<PathBuf>,
 ) -> TestServer {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -89,6 +105,7 @@ async fn start_with_profiles(
                 .into_iter()
                 .map(|node| node.to_string())
                 .collect(),
+            auth_nonce_store: nonce_store,
             ..ServerSection::default()
         },
         nodes: Vec::new(),
@@ -685,6 +702,100 @@ async fn a_replay_an_unknown_node_and_a_bad_mac_are_byte_identical() {
         // Nothing was registered by any of the three failures.
         assert!(!server.hub.is_node_registered(NODE_ID));
         assert!(!server.hub.is_node_registered("ghost-node"));
+    })
+    .await;
+}
+
+/// §5.1: when the operator names a nonce store, a restart must not reopen the
+/// replay window — an `Auth` accepted before it is still a replay after it.
+///
+/// Without a store the same bytes are accepted again, which is the behaviour
+/// the design tolerates for a single-process deployment; the point of this test
+/// is that configuring a store actually changes it.
+#[tokio::test]
+async fn a_durable_nonce_store_rejects_an_auth_replayed_across_a_restart() {
+    within(async {
+        let dir = scratch_dir("durable-nonces");
+        let path = dir.join("auth-nonces.log");
+
+        let fields = auth_fields(NODE_ID, [0x5a; 32]);
+        let mac = auth_mac(&psk(), &fields);
+        let record = Record::new(MessageKind::Auth, fields.to_canonical(&mac));
+        let body = encode_for_path("/m", &[record.encode().unwrap()]);
+
+        let before = start_hub(Vec::new(), Vec::new(), None, Some(path.clone())).await;
+        let accepted = http_request(before.addr, "POST", "/m", &[], &body).await;
+        assert_eq!(
+            accepted.status, 200,
+            "the first authentication must succeed: {accepted:?}"
+        );
+        assert!(
+            path.exists(),
+            "the configured store must have been created at {}",
+            path.display()
+        );
+        drop(before);
+
+        // Same identity, same PSK, a new process: only the log remembers.
+        let after = start_hub(Vec::new(), Vec::new(), None, Some(path.clone())).await;
+        let replayed = http_request(after.addr, "POST", "/m", &[], &body).await;
+        assert_eq!(
+            replayed.status, 404,
+            "a reloaded nonce must stay a replay: {replayed:?}"
+        );
+        assert!(!after.hub.is_node_registered(NODE_ID));
+
+        // A nonce that was never registered still authenticates.
+        let fresh_fields = auth_fields(NODE_ID, [0x5b; 32]);
+        let fresh_mac = auth_mac(&psk(), &fresh_fields);
+        let fresh = Record::new(MessageKind::Auth, fresh_fields.to_canonical(&fresh_mac));
+        let fresh_body = encode_for_path("/m", &[fresh.encode().unwrap()]);
+        let ok = http_request(after.addr, "POST", "/m", &[], &fresh_body).await;
+        assert_eq!(
+            ok.status, 200,
+            "a fresh authentication must still be accepted: {ok:?}"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    })
+    .await;
+}
+
+/// §5.1: a damaged store closes authentication for `2W + margin` without
+/// taking the Hub down, so an operator can still see the decoy site.
+#[tokio::test]
+async fn a_damaged_nonce_store_refuses_authentication_without_failing_the_hub() {
+    within(async {
+        let dir = scratch_dir("damaged-nonces");
+        let path = dir.join("auth-nonces.log");
+        std::fs::write(&path, b"this is not a nonce log\n").unwrap();
+
+        let server = start_hub(Vec::new(), Vec::new(), None, Some(path.clone())).await;
+
+        let fields = auth_fields(NODE_ID, [0x5c; 32]);
+        let mac = auth_mac(&psk(), &fields);
+        let record = Record::new(MessageKind::Auth, fields.to_canonical(&mac));
+        let body = encode_for_path("/m", &[record.encode().unwrap()]);
+        let refused = http_request(server.addr, "POST", "/m", &[], &body).await;
+        assert_eq!(refused.status, 404);
+        assert!(
+            !server.hub.is_node_registered(NODE_ID),
+            "no session may be created while the store is suspended"
+        );
+
+        // The site is still served, which is what the design asks of a Hub that
+        // cannot currently authenticate anyone.
+        let page = http_request(server.addr, "GET", "/", &[], &[]).await;
+        assert_eq!(page.status, 200, "the decoy site must still answer: {page:?}");
+
+        // The damaged file is kept for the operator to inspect.
+        let kept = std::fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(Result::ok)
+            .any(|entry| entry.file_name().to_string_lossy().contains(".corrupt"));
+        assert!(kept, "the damaged log must be preserved next to the new one");
+
+        let _ = std::fs::remove_dir_all(&dir);
     })
     .await;
 }

@@ -7,15 +7,18 @@
 //!   verification. §4.2: "传输重放不是业务幂等".
 //! * **Authentication replay** ([`nonce::NonceStore`]) — the same `Auth`
 //!   bootstrap replayed, possibly on a different carrier. Caught by an exact,
-//!   capacity-bounded nonce set with monotonic retention.
+//!   capacity-bounded nonce set with monotonic retention, optionally made
+//!   durable across a restart by [`durable::DurableNonceStore`].
 //!
 //! Neither one is business idempotency; that lives in `wsnet-operation`.
 
 #![forbid(unsafe_code)]
 
+pub mod durable;
 pub mod nonce;
 pub mod replay;
 
+pub use durable::{DurableNonceStore, LOG_HEADER};
 pub use nonce::{
     AuthStoreError, CapacityScope, NonceKey, NonceStore, NonceStoreConfig, Now,
     STORAGE_RECOVERY_MARGIN_SECS,

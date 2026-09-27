@@ -127,6 +127,18 @@ pub enum AuthStoreError {
         /// Monotonic time before which authentication stays closed.
         resume_at_ms: u64,
     },
+    /// The durable log could not be read or written.
+    ///
+    /// Returned by [`crate::durable::DurableNonceStore`]. The store also moves
+    /// itself into the [`AuthStoreError::StorageUnavailable`] state, because an
+    /// authentication that cannot be persisted must not be answered.
+    #[error("nonce storage {path}: {message}")]
+    Storage {
+        /// The configured log path.
+        path: String,
+        /// A human-readable description of the failure.
+        message: String,
+    },
 }
 
 /// Nonce-store configuration.
@@ -239,6 +251,25 @@ impl NonceStore {
     ///
     /// A concurrent duplicate loses here: exactly one caller observes `Ok`.
     pub fn register(&mut self, key: NonceKey, ts: i64, now: Now) -> Result<(), AuthStoreError> {
+        self.admit(&key, ts, now)?;
+        self.commit(key, ts, now);
+        Ok(())
+    }
+
+    /// Validates one authentication attempt without recording it.
+    ///
+    /// This is [`NonceStore::register`] minus the insertion, split out so a
+    /// durable caller can reach the backing store *before* the nonce becomes
+    /// visible to the in-memory set. §5.1 requires the record to be persisted
+    /// before the authentication is answered, which means the order has to be
+    /// `admit` → durable write → [`NonceStore::commit`]; inserting first would
+    /// leave a window in which an acknowledged authentication is not yet
+    /// durable.
+    ///
+    /// Everything `register` refuses is refused here, so a caller that persists
+    /// between the two steps never writes a record that would have been
+    /// rejected in memory.
+    pub fn admit(&mut self, key: &NonceKey, ts: i64, now: Now) -> Result<(), AuthStoreError> {
         if !self.timestamp_acceptable(ts, now.wall_secs) {
             return Err(AuthStoreError::TimestampOutOfWindow {
                 ts,
@@ -272,7 +303,7 @@ impl NonceStore {
         // Only ever drop records whose entire acceptable interval has passed.
         self.purge_expired(now);
 
-        if self.entries.contains_key(&key) {
+        if self.entries.contains_key(key) {
             return Err(AuthStoreError::Duplicate);
         }
 
@@ -285,14 +316,23 @@ impl NonceStore {
             return Err(AuthStoreError::CapacityExceeded(CapacityScope::PerNode));
         }
 
+        Ok(())
+    }
+
+    /// Records a key that [`NonceStore::admit`] has already accepted.
+    ///
+    /// Crate-internal because calling it without a preceding `admit` would
+    /// bypass the capacity and duplicate checks and corrupt the per-node counts.
+    pub(crate) fn commit(&mut self, key: NonceKey, ts: i64, now: Now) {
         // Retain until one second past the last wall moment at which this
         // timestamp would still be acceptable, measured monotonically.
-        let last_acceptable_wall = ts.saturating_add(self.config.window_secs as i64);
+        let last_acceptable_wall = self.retention_deadline_wall(ts);
         let delta_secs = (last_acceptable_wall + 1 - now.wall_secs).max(0) as u64;
         let retain_until_ms = now
             .monotonic_ms
             .saturating_add(delta_secs.saturating_mul(1_000));
 
+        let node_key = (key.hub_id.clone(), key.node_id.clone());
         self.entries.insert(
             key,
             Entry {
@@ -301,7 +341,15 @@ impl NonceStore {
             },
         );
         *self.per_node.entry(node_key).or_insert(0) += 1;
-        Ok(())
+    }
+
+    /// The last wall-clock second at which `ts` is still acceptable.
+    ///
+    /// A durable caller persists this instead of the raw timestamp, because it
+    /// is what survives a restart: `retain until` is expressed in wall time so
+    /// the monotonic deadline can be recomputed on the next boot.
+    pub fn retention_deadline_wall(&self, ts: i64) -> i64 {
+        ts.saturating_add(self.config.window_secs as i64)
     }
 
     /// Drops records whose acceptable interval has fully passed.

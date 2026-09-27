@@ -2094,6 +2094,7 @@ dependencies = [
 name = "wsnet-auth-store"
 version = "0.1.0"
 dependencies = [
+ "hex",
  "thiserror 1.0.69",
  "wsnet-limits",
 ]

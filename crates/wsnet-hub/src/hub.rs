@@ -33,7 +33,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use axum::Router;
 use tokio::net::TcpListener;
-use wsnet_auth_store::{AuthStoreError, NonceKey, NonceStore, NonceStoreConfig, Now};
+use wsnet_auth_store::{AuthStoreError, DurableNonceStore, NonceKey, NonceStoreConfig, Now};
 use wsnet_config::{ServerConfig, ServerSection};
 use wsnet_crypto::Psk;
 use wsnet_limits::BIND_PROOF_TTL_SECS;
@@ -379,7 +379,7 @@ pub struct Hub {
     relay: RelayAllow,
     /// Section 9.3's egress guard, derived from the same ACL rules.
     egress: EgressPolicy,
-    nonces: Mutex<NonceStore>,
+    nonces: Mutex<DurableNonceStore>,
     binds: Mutex<BindProofRegistry>,
     registry: Mutex<Registry>,
     sessions: Sessions,
@@ -439,6 +439,24 @@ impl Hub {
             per_node_max: config.server.auth_nonce_max_per_node,
             ..NonceStoreConfig::default()
         };
+        // §5.1: when the operator names a store, an authentication is only
+        // answered once its nonce is durably on disk. Without a path the Hub
+        // keeps the same behaviour it always had, and a restart reopens the
+        // replay window the design accepts for a single-process deployment.
+        let clock = Clock::new();
+        let nonces = match &config.server.auth_nonce_store {
+            Some(path) => DurableNonceStore::open(path, nonce_config, clock.now())?,
+            None => DurableNonceStore::in_memory(nonce_config)?,
+        };
+        if let Some(reason) = nonces.loss_reason() {
+            // Authentication is closed for 2W + margin and reopens by itself;
+            // the operator still needs to know the log was damaged.
+            tracing::warn!(
+                path = %nonces.path().unwrap_or_else(|| std::path::Path::new("")).display(),
+                "authentication nonce log is unusable: {reason}; refusing new \
+                 authentications until the hold expires (§5.1)"
+            );
+        }
 
         Ok(Hub {
             hub_id: config.server.hub_id.clone(),
@@ -449,12 +467,12 @@ impl Hub {
             acl,
             relay,
             egress,
-            nonces: Mutex::new(NonceStore::new(nonce_config)?),
+            nonces: Mutex::new(nonces),
             binds: Mutex::new(BindProofRegistry::new()),
             registry: Mutex::new(Registry::new(config.server.hub_id.clone())),
             sessions: Sessions::new(),
             guards: Arc::new(DosGuards::new()),
-            clock: Clock::new(),
+            clock,
             session_ttl_secs: DEFAULT_SESSION_TTL_SECS,
             config,
         })
