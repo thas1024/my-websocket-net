@@ -79,7 +79,7 @@
 
 - `cargo test --workspace --no-fail-fast` → **652 passed / 0 failed**，与 Windows 逐条一致（`passed=652 failed=0`，无失败 target）。这台机器上的记录点：`1560e2b` = 624、`ea5daa5` = 646、`aaf2317` = 649、`1619a34` = 651、`0009e66` = 652，五个点都没有失败。
 - `cargo clippy --workspace --all-targets -- -D warnings` → 干净（1m17s）。
-- `cargo build --release`（工作区自带的 `lto = "thin"`、`codegen-units = 1`）→ 成功，`wsnet` 9,705,072 B、`wsnetd` 5,821,616 B。
+- `cargo build --release`（工作区自带的 `lto = "thin"`、`codegen-units = 1`）→ 成功。最近一次是在 `8d2f0c7` 上重建：`wsnet` 9,769,096 B、`wsnetd` 5,821,624 B（此前 `aaf2317` 上是 9,705,072 / 5,821,616 B）。
 - 用 release 二进制跑明文 `ws` 回归 → PASS：SOCKS5 CONNECT 与 SOCKS5 UDP ASSOCIATE 都经 `ws://…/w` 往返，且 `carrier bindings seen: ws=1 post=0 sse=0`（这条断言是"确实走了 `GET /w`、没有悄悄退回 POST+SSE"的证据）。
 - 该机器上的 harness 在 `_net/remote_*.sh`、`_net/remote_live_ws.py`（工作区根目录，不在仓库内）。两处环境问题值得记下来：该机 `/root/.gitconfig` 里写着一个**没有监听的** SOCKS5 代理（`socks5://192.168.100.71:7890`），cargo 会继承 git 的代理设置，因此所有 registry 请求都失败——用把 `HOME` 指向空目录的方式绕过，没有改动对方的 git 配置；另外该容器可用内存只有约 1.2 GB 且 swap 被其他租户占用，release 构建必须 `nohup`/`setsid` 后台跑，否则会打断交互式 SSH 会话。
 
