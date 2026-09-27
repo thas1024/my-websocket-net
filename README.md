@@ -40,8 +40,9 @@
 - **§9.3 的 `[router]` 现在真的被节点执行了（TCP），UDP 只有一半**：此前 `ClientConfig.router` 会被解析校验，但 `wsnet-node` 里没有任何代码引用它——配了 `final = "direct"` 的流量照样走隧道，配了 `via` 的域名也不会走那条链，即配置**只是文档**。现在 `SocksBridge` 与 `UdpAssociation` 都带一张编译好的 `RouterTable`：`SocksBridge::connect` 按 `decide()` 的结果选择 `via` 链，或在 `FinalRoute::Direct` 时**由节点自己拨号**（新 `dial_direct`，域名由本机解析——这正是 direct 的含义，也是它必须是逐目标显式规则而不是失败回退的原因）；被 ACL 拒绝的请求仍然拒绝，绝不因为"路由说不通"就退回 direct（§9.3 明确禁止）。`RouterTable::decide` 同时被修正：**匹配到的规则一律以 Hub 为出口**，`final` 只对"未匹配"生效（§9.3 原文"未匹配用 final"），否则 `final = "direct"` 会让 `[[router.rules]]` 完全失效。
   - 回归在 `crates/wsnet-node/src/socks.rs`：`final = "direct"` 的配置在**完全没有 Hub** 的情况下也能完成一次本地回显往返（opener 是一个必然失败的桩，跑到它就是走了隧道）；匹配到规则时 `direct` 为假、`via` 就是规则里的链；未匹配时回退到 `final`。`crates/wsnet-routing/src/router.rs` 另有一条测试钉住"匹配规则优先于 direct 的 final"。
   - **UDP 的 `direct` 没有实现**：路由选出的 `via` 会照常传给 UDP route，但一个被判为 `direct` 的 UDP 目标会被**拒绝并记 `warn` 日志**（数据报丢弃），而不是悄悄走隧道——静默走隧道正是 `final = "direct"` 唯一要排除的结果。要真正支持它需要一条本地 UDP 直连 route，属于未完成项。
-- **还有三处"配置被接受、运行时却没生效"**（都属于 §7.6/§10 的接线，不是协议缺失）：
-  - **UDP Local Forward 起不来**：`ForwardManager::new` 没有接 `with_udp_opener`（`crates/wsnet-node/src/node.rs`），工作区里也没有任何 `UdpForwardOpener` 的实现，于是 `[[forwards]]` 里任何 `proto = "udp"` 都会在 `add` 时返回 `ForwardError::UdpOpenerMissing`，节点**启动失败**。TCP local forward、以及 SOCKS5 的 UDP ASSOCIATE 都是好的（后者走的是另一条路径）；坏的是"UDP local forward"这一条配置路径。`wsnet-forward` 的 UDP listener 本身有测试覆盖，缺的是节点侧的 opener。
+- **UDP Local Forward 现在能起来了（本轮修掉的最后一个功能性缺口）**：此前 `ForwardManager::new` 没有接 `with_udp_opener`，工作区里也没有任何 `UdpForwardOpener` 实现，于是 `[[forwards]]` 里任何 `proto = "udp"` 都会在 `add` 时返回 `ForwardError::UdpOpenerMissing`，**节点启动失败**——而 README 与 `wsnet-forward` 的测试都说这条路径是支持的。现在 `ForwardUdpOpener` 把本地 listener 的固定目标映射成一条 `Proto::Udp` route：listener 的载荷作为 `Datagram` 送进隧道，目标的应答回灌给 listener；`association_id` 是常量（一条 forward 只有一个固定目标，Hub 也只认第一个 association），TTL 用 `DATAGRAM_DEFAULT_TTL_MS`，目标地址取自 `destination.host_port()`。`ForwardManager::add` 现在真的会成功，由 `crates/wsnet-node/src/forward.rs` 的测试断言（含 listener 端口已绑定）。
+  - 两点如实说明：**目标必须是地址**（`host_port()` 可解析），服务名目标会返回明确的 `RemoteOpen` 错误而不是猜地址；`pump_forward_route` 回灌 listener 用的是 `try_send`，队列满就丢并记日志——阻塞等待会让这条 route 停止读取**所有**来源的应答。
+- **还有两处"配置被接受、运行时却没生效"**（都属于 §7.6/§10 的接线，不是协议缺失）：
   - **`ForwardBridge` 的 hub 选择按 destination 做键**（`destination.canonical_bytes()`）：两条 `[[forwards]]` 指向同一目标、但 `hub` 不同时会互相覆盖，实际选中的是最后写入的那条。
   - **控制面的三处固定值**：`wsnet status` 的 `streams_open` 恒为 0（`bins/wsnet` 里硬编码），`services list --hub/--node` 的过滤参数被忽略（直接把完整目录返回），动态 `forward add/remove` 一律返回 `Unavailable` 并在消息里说明"改配置后重启"。前者是数字不真，后两者是有意的暂不支持，但 CLI 仍接受这些参数。
 - **外层 TLS 已用等价实现验证，未用 nginx 实机验证**：本环境没有 nginx，`crates/wsnet-node/tests/tls_front.rs` 用同一个 TLS 库起一个字节级终止代理（不解析 HTTP，因此对 Hub 完全透明），断言整条载体在 TLS 后可用，并断言**默认信任库下同一个部署必须失败**——后者保证证书校验真的在跑，而不是被静默放过。运营商自建 CA 通过 `HttpTransportFactory::with_root_certificate` 接入。`wss://` 的自定义根尚未接线（WebSocket 载体只走公开根）。
@@ -51,7 +52,7 @@
 
 ### 实测记录
 
-`cargo test --workspace` 为 **649 passed / 0 failed**，`cargo clippy --workspace --all-targets -- -D warnings` 干净。
+`cargo test --workspace` 为 **650 passed / 0 failed**，`cargo clippy --workspace --all-targets -- -D warnings` 干净。
 
 **端到端验收**（均真实进程内跑真 Hub + 真节点，无桩）：
 

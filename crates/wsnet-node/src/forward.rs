@@ -14,15 +14,29 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use tokio::sync::mpsc;
+use tracing::debug;
+
 use wsnet_forward::{
-    BoxDuplex, BoxFuture as ForwardFuture, ForwardError, ForwardOpener, ForwardSpec,
+    BoxDuplex, BoxFuture as ForwardFuture, ForwardError, ForwardOpener, ForwardSpec, UdpForwardOpener,
+    UdpSession,
 };
+use wsnet_limits::{DATAGRAM_DEFAULT_TTL_MS, MAX_DATAGRAM_QUEUE};
 use wsnet_routing::{Destination, Proto};
+use wsnet_session::DatagramFields;
 
 use crate::lock;
 use crate::node::{FlowOpener, NodeError};
 use crate::select::HubChoice;
+use crate::stream::SessionStream;
 use crate::BoxFuture;
+
+/// The association label a Local Forward's route uses.
+///
+/// A forward has exactly one fixed target, so unlike SOCKS5 UDP ASSOCIATE there
+/// is nothing to multiplex: the Hub locks a route onto the first association id
+/// it sees and drops everything else, and one constant is the honest label.
+const FORWARD_ASSOCIATION_ID: u64 = 0;
 
 /// Opens Local Forward flows through hub sessions.
 pub struct ForwardBridge {
@@ -82,6 +96,127 @@ impl ForwardOpener for ForwardBridge {
                 }),
             }
         })
+    }
+}
+
+/// Opens the remote half of a UDP Local Forward (DESIGN.md sections 7.4, 7.6).
+///
+/// A UDP forward is one fixed target per local listener, so its remote half is a
+/// single `Proto::Udp` route: listener payloads go in as datagrams and the
+/// target's answers come back out. This is what `ForwardManager` needs before it
+/// will accept a `[[forwards]]` entry with `proto = "udp"` — without it the node
+/// refused to start, which is why it exists.
+pub struct ForwardUdpOpener {
+    /// The same bridge the TCP opener uses, so the per-destination `hub` pin and
+    /// the shared `FlowOpener` are not duplicated.
+    bridge: Arc<ForwardBridge>,
+}
+
+impl ForwardUdpOpener {
+    /// Builds the opener from the bridge that already holds the Hub pins.
+    pub fn new(bridge: Arc<ForwardBridge>) -> Self {
+        ForwardUdpOpener { bridge }
+    }
+}
+
+impl UdpForwardOpener for ForwardUdpOpener {
+    fn open_udp(
+        &self,
+        destination: Destination,
+        via: Vec<String>,
+        _source: std::net::SocketAddr,
+    ) -> ForwardFuture<'static, Result<UdpSession, ForwardError>> {
+        let opener = Arc::clone(&self.bridge.opener);
+        let hub = self.bridge.hub_for(&destination);
+        // The address the datagram metadata carries. The Hub's route is bound to
+        // the destination the `Open` named, so this is what the answer will be
+        // labelled with rather than where the datagram is delivered; a target
+        // with no address of its own is refused instead of labelled with a name
+        // the exit would have to guess at.
+        let Some((host, port)) = destination.host_port().map(|(h, p)| (h.to_string(), p)) else {
+            return Box::pin(async {
+                Err(ForwardError::RemoteOpen {
+                    reason: "a udp local forward needs an address destination".to_string(),
+                })
+            });
+        };
+
+        Box::pin(async move {
+            let mut stream = opener
+                .open_flow(destination, Proto::Udp, via, hub)
+                .await
+                .map_err(|error| match error {
+                    NodeError::Offline(reason) => ForwardError::Offline { reason },
+                    NodeError::Denied(reason) => ForwardError::Denied { reason },
+                    other => ForwardError::RemoteOpen {
+                        reason: other.to_string(),
+                    },
+                })?;
+
+            let (to_remote, mut outbound) = mpsc::channel(MAX_DATAGRAM_QUEUE);
+            let (inbound, from_remote) = mpsc::channel(MAX_DATAGRAM_QUEUE);
+            tokio::spawn(async move {
+                pump_forward_route(&mut stream, &mut outbound, &inbound, host, port).await;
+            });
+            Ok(UdpSession {
+                to_remote,
+                from_remote,
+            })
+        })
+    }
+}
+
+/// Moves one forward route's datagrams in both directions until either half ends.
+async fn pump_forward_route(
+    stream: &mut SessionStream,
+    outbound: &mut mpsc::Receiver<Vec<u8>>,
+    inbound: &mpsc::Sender<Vec<u8>>,
+    host: String,
+    port: u16,
+) {
+    let stream_id = stream.stream_id();
+    let sender = stream.datagram_sender();
+    let mut next_id: u64 = 0;
+
+    loop {
+        tokio::select! {
+            payload = outbound.recv() => {
+                let Some(payload) = payload else {
+                    // The listener dropped this association.
+                    return;
+                };
+                let Some(datagram_id) = next_id.checked_add(1) else {
+                    // Section 4.1 forbids reusing a datagram id, so the route
+                    // ends rather than wrapping.
+                    debug!(stream_id, "forward: a udp route exhausted its datagram ids");
+                    return;
+                };
+                next_id = datagram_id;
+                let fields = DatagramFields {
+                    stream_id,
+                    association_id: FORWARD_ASSOCIATION_ID,
+                    datagram_id,
+                    host: host.clone(),
+                    port,
+                    remaining_ttl_ms: DATAGRAM_DEFAULT_TTL_MS,
+                };
+                if let Err(error) = sender.send(fields, &payload) {
+                    debug!(stream_id, %error, "forward: cannot send a datagram into the tunnel");
+                    return;
+                }
+            }
+            incoming = stream.recv_datagram() => match incoming {
+                Some((_fields, payload)) => {
+                    // The listener holds section 7.4's per-source queue budget, so
+                    // a full channel drops here rather than stalling the tunnel:
+                    // awaiting would stop reading answers for *every* source.
+                    if inbound.try_send(payload).is_err() {
+                        debug!(stream_id, "forward: dropping a datagram the listener is not draining");
+                    }
+                }
+                None => return,
+            },
+        }
     }
 }
 
@@ -201,6 +336,44 @@ mod tests {
                 .unwrap()
         });
         assert!(matches!(error, ForwardError::Offline { .. }));
+    }
+
+    /// A UDP forward used to make the node refuse to start: `ForwardManager::add`
+    /// returned `UdpOpenerMissing` for any `proto = "udp"` entry.
+    #[tokio::test]
+    async fn a_udp_forward_can_be_added_and_reaches_the_tunnel() {
+        let recorder = Recorder::new();
+        let bridge = Arc::new(ForwardBridge::new(recorder.clone()));
+        let udp = ForwardUdpOpener::new(Arc::clone(&bridge));
+
+        let mut manager = wsnet_forward::ForwardManager::new(bridge.clone())
+            .with_udp_opener(Arc::new(ForwardUdpOpener::new(Arc::clone(&bridge))));
+        let spec = wsnet_forward::ForwardSpec::new(
+            "a-udp",
+            "127.0.0.1:0",
+            Proto::Udp,
+            Destination::address("127.0.0.1", 5353),
+        );
+        let handle = manager
+            .add(spec)
+            .expect("a udp forward must be addable once its opener is wired");
+        assert!(handle.listen_addr().port() > 0);
+
+        // The remote half really goes through the configured opener.
+        let error = udp
+            .open_udp(
+                Destination::address("127.0.0.1", 5353),
+                Vec::new(),
+                "127.0.0.1:41234".parse().unwrap(),
+            )
+            .await
+            .expect_err("the stub opener always fails");
+        assert!(matches!(error, ForwardError::Offline { .. }), "{error:?}");
+        assert_eq!(recorder.calls.load(Ordering::SeqCst), 1);
+        assert_eq!(
+            lock(&recorder.destination).clone(),
+            Some(Destination::address("127.0.0.1", 5353))
+        );
     }
 
     /// The spec built from a `[[forwards]]` entry keeps every documented field.

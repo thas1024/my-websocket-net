@@ -38,7 +38,7 @@ use wsnet_session::{
 use wsnet_socks::{IpPrefix, Socks5Server, SocksConfig, SocksError, UserPass};
 
 use crate::endpoint::{HubEndpoint, HubTransport, TransportFactory};
-use crate::forward::{choice_of, spec_of, ForwardBridge};
+use crate::forward::{choice_of, spec_of, ForwardBridge, ForwardUdpOpener};
 use crate::hub::HubSession;
 use crate::select::{select_hub, Candidate, HubChoice};
 use crate::socks::SocksBridge;
@@ -785,7 +785,12 @@ impl Node {
             bridge = bridge.with_hub(&spec.destination, choice_of(&forward.hub));
             specs.push(spec);
         }
-        let mut manager = ForwardManager::new(Arc::new(bridge));
+        // One bridge serves both halves: the TCP opener and the UDP opener share
+        // the per-destination `hub` pins the loop above recorded.
+        let bridge = Arc::new(bridge);
+        let tcp: Arc<dyn wsnet_forward::ForwardOpener> = bridge.clone();
+        let mut manager = ForwardManager::new(tcp)
+            .with_udp_opener(Arc::new(ForwardUdpOpener::new(Arc::clone(&bridge))));
         for spec in specs {
             let handle = manager.add(spec)?;
             info!(forward = %handle.name(), listen = %handle.listen_addr(), "local forward bound");
