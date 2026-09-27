@@ -241,10 +241,15 @@ fn udp_datagram(target: &SocksTarget, port: u16, payload: &[u8]) -> Vec<u8> {
 
 /// Runs a UDP association handshake and returns the controlling connection plus
 /// the advertised relay address.
+///
+/// The request declares port 0, which is RFC 1928's "the client does not know
+/// yet" and what DESIGN.md section 7.4 lets the first datagram lock. Declaring a
+/// port here would promise one this test does not send from, and the server is
+/// required to refuse that — `a_declared_source_port_is_required` covers it.
 async fn udp_associate(addr: SocketAddr) -> (TcpStream, SocketAddr) {
     let mut stream = handshake(addr).await;
     let target = SocksTarget::Ip("127.0.0.1".parse().expect("loopback"));
-    send_request(&mut stream, Command::UdpAssociate, &target, 5300).await;
+    send_request(&mut stream, Command::UdpAssociate, &target, 0).await;
     let (code, bind) = read_reply(&mut stream).await;
     assert_eq!(code, ReplyCode::Succeeded);
     (stream, bind)
@@ -524,6 +529,46 @@ async fn concurrent_unauthenticated_connections_are_bounded_per_source() {
 
     drop(first);
     drop(second);
+}
+
+#[tokio::test]
+async fn a_declared_source_port_is_honoured() {
+    let (handler, _requests) = new_handler();
+    let echo = spawn_udp_echo().await;
+    let seen = Arc::new(AtomicUsize::new(0));
+    handler.script_udp(echo_script(Arc::clone(&seen)));
+    let (addr, _stats, _task) = start(Arc::clone(&handler), SocksConfig::new()).await;
+
+    // RFC 1928's model: the client binds its datagram socket first and declares
+    // that port, so the association serves exactly that endpoint.
+    let client = UdpSocket::bind("127.0.0.1:0").await.expect("client bind");
+    let declared = client.local_addr().expect("client address").port();
+
+    let mut stream = handshake(addr).await;
+    let target = SocksTarget::Ip("127.0.0.1".parse().unwrap());
+    send_request(&mut stream, Command::UdpAssociate, &target, declared).await;
+    let (code, bind) = read_reply(&mut stream).await;
+    assert_eq!(code, ReplyCode::Succeeded);
+
+    let request = udp_datagram(&target, echo.port(), b"declared");
+    timeout(WAIT, client.send_to(&request, bind))
+        .await
+        .expect("send did not time out")
+        .expect("send");
+
+    // The declared endpoint is the one the association serves, so the datagram
+    // is relayed.
+    for _ in 0..200 {
+        if seen.load(Ordering::SeqCst) > 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(
+        seen.load(Ordering::SeqCst),
+        1,
+        "the declared source port must be accepted"
+    );
 }
 
 #[tokio::test]
@@ -914,7 +959,7 @@ async fn a_udp_association_matches_the_ipv6_family() {
 
     let mut stream = handshake(addr).await;
     let target = SocksTarget::Ip("::1".parse().unwrap());
-    send_request(&mut stream, Command::UdpAssociate, &target, 5300).await;
+    send_request(&mut stream, Command::UdpAssociate, &target, 0).await;
     let (code, bind) = read_reply(&mut stream).await;
     assert_eq!(code, ReplyCode::Succeeded);
     assert!(

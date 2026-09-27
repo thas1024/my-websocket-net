@@ -184,6 +184,10 @@ async fn serve_connection<H: SocksHandler>(
                 return;
             }
             let association_id = inner.associations.fetch_add(1, Ordering::Relaxed) + 1;
+            // RFC 1928 puts the client's future source in `DST.ADDR`/`DST.PORT`.
+            // A zero port means "not yet known", which is what the RFC expects
+            // from a client that cannot know it; any other value is a promise
+            // section 7.4 holds it to.
             let association = UdpAssociation {
                 handler: Arc::clone(&inner.handler),
                 config: Arc::clone(&inner.config),
@@ -191,6 +195,7 @@ async fn serve_connection<H: SocksHandler>(
                 association_id,
                 peer,
                 local,
+                declared_port: request.port,
             };
             udp::run(association, stream).await;
         }

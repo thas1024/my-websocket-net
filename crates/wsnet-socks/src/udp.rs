@@ -255,6 +255,14 @@ pub(crate) struct UdpAssociation<H> {
     pub(crate) association_id: u64,
     pub(crate) peer: SocketAddr,
     pub(crate) local: SocketAddr,
+    /// The source port the client declared in the `UDP ASSOCIATE` request.
+    ///
+    /// RFC 1928 says the request names where the client *will* send from, and
+    /// DESIGN.md section 7.4 turns that into a rule: a declared port is fixed,
+    /// and only an undeclared one (0) may be locked by the first datagram.
+    /// Ignoring it let any port on the peer's address claim the association
+    /// before the real client's first datagram arrived.
+    pub(crate) declared_port: u16,
 }
 
 /// Binds the association's UDP socket and runs it until the controlling TCP
@@ -325,6 +333,7 @@ pub(crate) async fn run<H: SocksHandler>(association: UdpAssociation<H>, stream:
             Arc::clone(&counters),
             association.association_id,
             peer.ip(),
+            association.declared_port,
         );
         let mut read_buffer = vec![0u8; config.max_udp_payload + UDP_HEADER_MAX + 1];
         let mut scratch = [0u8; 1];
@@ -483,6 +492,8 @@ struct TargetState {
 struct Association {
     peer_ip: IpAddr,
     allowlist: Vec<IpPrefix>,
+    /// The port the client declared, or 0 when it declared none.
+    declared_port: u16,
     client: Option<SocketAddr>,
     targets: HashMap<(SocksTarget, u16), TargetState>,
     queue: VecDeque<UdpDatagram>,
@@ -502,10 +513,12 @@ impl Association {
         counters: Arc<Counters>,
         association_id: u64,
         peer_ip: IpAddr,
+        declared_port: u16,
     ) -> Self {
         Self {
             peer_ip,
             allowlist: config.source_allowlist.clone(),
+            declared_port,
             client: None,
             targets: HashMap::new(),
             queue: VecDeque::new(),
@@ -523,6 +536,17 @@ impl Association {
     /// Whether a datagram source may talk to this association (section 7.4).
     fn source_allowed(&self, ip: IpAddr) -> bool {
         ip == self.peer_ip || self.allowlist.iter().any(|entry| entry.contains(ip))
+    }
+
+    /// Whether the source endpoint is the one this association may serve.
+    ///
+    /// A port the client declared in its request is fixed; an undeclared one is
+    /// locked by the first datagram, because the client may not know its source
+    /// port yet (RFC 1928 says the request's address is a hint). Checking the
+    /// declared port here is what stops another port on the same address from
+    /// claiming the association first.
+    fn source_port_allowed(&self, source: SocketAddr) -> bool {
+        self.declared_port == 0 || source.port() == self.declared_port
     }
 
     /// Reclaims target mappings that have been idle (section 7.4).
@@ -546,6 +570,12 @@ impl Association {
         self.reap_targets(now);
         if !self.source_allowed(source.ip()) {
             self.counters.inc(Counter::UdpSourceMismatchDropped);
+            return None;
+        }
+        if !self.source_port_allowed(source) {
+            // Section 7.4: a declared port is fixed, so a datagram from any other
+            // port is a different endpoint and must not take the association.
+            self.counters.inc(Counter::UdpSourceDriftDropped);
             return None;
         }
         match self.client {
@@ -724,6 +754,18 @@ mod tests {
             Arc::new(Counters::new()),
             1,
             "127.0.0.1".parse().unwrap(),
+            0,
+        )
+    }
+
+    /// The same association, with a source port the client declared.
+    fn association_with_declared_port(config: &SocksConfig, port: u16) -> Association {
+        Association::new(
+            config,
+            Arc::new(Counters::new()),
+            1,
+            "127.0.0.1".parse().unwrap(),
+            port,
         )
     }
 
@@ -789,6 +831,41 @@ mod tests {
             .accept_datagram(moved, &datagram(53, b"q"), false, now)
             .is_none());
         assert_eq!(stats(&core).get(Counter::UdpSourceDriftDropped), 1);
+    }
+
+    /// Section 7.4: a port the client declared in its request is fixed, so a
+    /// datagram from another port on the same address must not claim the
+    /// association before the real client's first datagram arrives.
+    #[test]
+    fn a_declared_source_port_is_required_of_every_datagram() {
+        let config = base_config();
+        let declared = client().port();
+        let mut core = association_with_declared_port(&config, declared);
+        let now = Instant::now();
+
+        // A different port on the peer's own address is refused and counted,
+        // and it does not lock the endpoint either.
+        let impostor: SocketAddr = "127.0.0.1:40001".parse().unwrap();
+        assert!(core
+            .accept_datagram(impostor, &datagram(53, b"q"), false, now)
+            .is_none());
+        assert_eq!(stats(&core).get(Counter::UdpSourceDriftDropped), 1);
+        assert!(core.client.is_none(), "a refused source must not lock the endpoint");
+
+        // The declared port is accepted and becomes the locked endpoint.
+        assert!(core
+            .accept_datagram(client(), &datagram(53, b"q"), false, now)
+            .is_some());
+        assert_eq!(core.client, Some(client()));
+
+        // An undeclared port keeps the RFC 1928 behaviour: the first datagram
+        // locks it, because the client may not know its port yet.
+        let mut core = association(&config);
+        let first: SocketAddr = "127.0.0.1:40002".parse().unwrap();
+        assert!(core
+            .accept_datagram(first, &datagram(53, b"q"), false, now)
+            .is_some());
+        assert_eq!(core.client, Some(first));
     }
 
     #[test]
