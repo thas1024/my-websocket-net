@@ -461,6 +461,34 @@ impl OpenStatus {
     }
 }
 
+/// The bytes that identify one `Open`'s business operation (DESIGN.md §5.2).
+///
+/// §5.2 arbitrates an operation on `(request_id, hash)` and requires the same
+/// `request_id` to be refused with a conflict when the content differs. The
+/// content is exactly the work: the destination selector, the protocol, and the
+/// hop chain. `request_id` and `stream_id` are deliberately *not* hashed — the
+/// whole point of the table is that a retry of the same work is recognised as
+/// the same operation even though it carries a fresh stream id and a fresh
+/// packet number, so that it is never executed twice.
+///
+/// Both sides compute this from what they already have, so the function lives
+/// here rather than being duplicated per role.
+pub fn open_operation_bytes(destination: &Destination, proto: Proto, via: &[String]) -> Vec<u8> {
+    Canonical::object([
+        ("destination", destination.to_canonical()),
+        ("proto", Canonical::str(proto.as_str())),
+        (
+            "via",
+            Canonical::Array(
+                via.iter()
+                    .map(|hop| Canonical::str(hop.clone()))
+                    .collect::<Vec<_>>(),
+            ),
+        ),
+    ])
+    .to_bytes()
+}
+
 /// The `Open` request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpenFields {

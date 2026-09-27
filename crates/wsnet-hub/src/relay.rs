@@ -681,6 +681,8 @@ impl Bridge {
                 "cannot answer a refused Open"
             );
         }
+        self.caller
+            .settle_open(self.caller_request, result.status, &result.detail);
         self.caller.flush_outbound();
     }
 
@@ -708,6 +710,8 @@ impl Bridge {
         };
         match self.caller_handle.send_open_result(&result) {
             Ok(()) => {
+                self.caller
+                    .settle_open(self.caller_request, result.status, &result.detail);
                 self.caller.flush_outbound();
                 true
             }

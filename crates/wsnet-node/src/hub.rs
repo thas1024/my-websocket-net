@@ -26,7 +26,7 @@ use tracing::{debug, info, warn};
 use wsnet_crypto::Psk;
 use wsnet_limits::{HANDSHAKE_TIMEOUT_MS, OPERATION_OPEN_TIMEOUT_SECS};
 use wsnet_operation::{Admit, OperationConfig, OperationHash, OperationTable, Outcome};
-use wsnet_protocol::{Canonical, PROTOCOL_VERSION};
+use wsnet_protocol::PROTOCOL_VERSION;
 use wsnet_routing::{Destination, Proto};
 use wsnet_session::{
     auth_mac, fresh_attempt_id, fresh_nonce, fresh_session_id, session_keys, verify_authok,
@@ -830,20 +830,11 @@ impl Driver {
 }
 
 /// The bytes hashed into the operation identity (DESIGN.md section 5.2).
+///
+/// The definition lives in `wsnet-session` because the Hub arbitrates the same
+/// operation identity on its side of the wire.
 fn operation_bytes(destination: &Destination, proto: Proto, via: &[String]) -> Vec<u8> {
-    Canonical::object([
-        ("destination", destination.to_canonical()),
-        ("proto", Canonical::str(proto.as_str())),
-        (
-            "via",
-            Canonical::Array(
-                via.iter()
-                    .map(|hop| Canonical::str(hop.clone()))
-                    .collect::<Vec<_>>(),
-            ),
-        ),
-    ])
-    .to_bytes()
+    wsnet_session::open_operation_bytes(destination, proto, via)
 }
 
 /// Turns a cached operation outcome into the refusal a retry must observe.

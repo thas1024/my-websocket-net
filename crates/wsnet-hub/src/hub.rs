@@ -37,11 +37,13 @@ use wsnet_auth_store::{AuthStoreError, DurableNonceStore, NonceKey, NonceStoreCo
 use wsnet_config::{ServerConfig, ServerSection};
 use wsnet_crypto::Psk;
 use wsnet_limits::BIND_PROOF_TTL_SECS;
+use wsnet_operation::{Admit, OperationHash, OperationState};
 use wsnet_protocol::{Canonical, MessageKind, Record};
 use wsnet_registry::{PeerList, Registry};
 use wsnet_routing::{validate_chain, AclQuery, AclTable, Destination, RelayAllow, RouteError};
 use wsnet_session::{
-    authok_mac, fresh_epoch, fresh_nonce, fresh_session_id, negotiate_capabilities, session_keys,
+    authok_mac, fresh_epoch, fresh_nonce, fresh_session_id, negotiate_capabilities,
+    open_operation_bytes, session_keys,
     verify_auth, AuthFields, AuthOkFields, DatagramFields, HelloFields, HelloOkFields, OpenFields,
     OpenResultFields, OpenStatus, ResetReason, Session, SessionConfig, SessionError, SessionState,
     Side,
@@ -982,9 +984,7 @@ impl Hub {
                     "session state changed"
                 );
             }
-            Event::QueryResult(_) => {
-                tracing::debug!(session = %hex::encode(entry.session_id), "QueryResult is not implemented");
-            }
+            Event::QueryResult(fields) => self.on_query_result(entry, fields),
             Event::Dropped { packet_no } => {
                 tracing::trace!(packet_no, "dropped a replayed envelope");
             }
@@ -995,6 +995,60 @@ impl Hub {
                     "unhandled session event"
                 );
             }
+        }
+    }
+
+    /// Answers a `QueryResult` from §5.2's operation table.
+    ///
+    /// §5.2 lets a client whose `Open` timed out ask again rather than guess
+    /// whether the operation ran, and is explicit that only a valid result may
+    /// be turned into a local success. A settled operation is therefore answered
+    /// with the status it settled with; a pending one is answered with nothing,
+    /// because inventing a status for work that is still running would either
+    /// claim a success that does not exist or a failure that has not happened.
+    fn on_query_result(&self, entry: &SharedSession, fields: OpenResultFields) {
+        match entry.query_open(&fields.request_id) {
+            Some(OperationState::Settled(outcome)) => {
+                let (status, detail) = crate::session::query_answer(&outcome);
+                // A success is only replayable while the stream it names is still
+                // live; a stream that has since ended must not be resurrected.
+                let (status, detail) = if status == OpenStatus::Ok
+                    && entry.handle.offsets(fields.stream_id).is_none()
+                {
+                    (
+                        OpenStatus::Conflict,
+                        "the operation completed but its stream is gone".to_string(),
+                    )
+                } else {
+                    (status, detail)
+                };
+                // The answer belongs to the stream the query named, not to the
+                // original attempt's: the query carries the client's own id.
+                let result = OpenResultFields {
+                    request_id: fields.request_id,
+                    stream_id: fields.stream_id,
+                    status,
+                    detail,
+                };
+                if let Err(error) = entry.handle.send_open_result(&result) {
+                    tracing::debug!(
+                        session = %hex::encode(entry.session_id),
+                        %error,
+                        "cannot answer QueryResult"
+                    );
+                }
+                entry.flush_outbound();
+            }
+            Some(OperationState::Pending) => tracing::debug!(
+                session = %hex::encode(entry.session_id),
+                request_id = %hex::encode(fields.request_id),
+                "QueryResult for an operation that is still in flight"
+            ),
+            None => tracing::debug!(
+                session = %hex::encode(entry.session_id),
+                request_id = %hex::encode(fields.request_id),
+                "QueryResult for an unknown operation"
+            ),
         }
     }
 
@@ -1136,6 +1190,57 @@ impl Hub {
     /// star-shaped return path of section 7.1 work: the hop hands the flow back
     /// here rather than dialling the target itself.
     fn on_open(&self, entry: &SharedSession, fields: OpenFields) {
+        // Section 5.2 is arbitrated here, before anything is dialled: the table
+        // is what turns "the node resends the same `Open` because the answer was
+        // lost" into zero extra dials instead of two connections to the target.
+        let hash = OperationHash::of(&open_operation_bytes(
+            &fields.destination,
+            fields.proto,
+            &fields.via,
+        ));
+        match entry.begin_open(fields.request_id, hash) {
+            Ok(Admit::Execute) => {}
+            Ok(Admit::AlreadyPending) => {
+                // An identical operation is in flight and will answer on this
+                // same session, so answering here would duplicate the reply.
+                tracing::debug!(
+                    session = %hex::encode(entry.session_id),
+                    request_id = %hex::encode(fields.request_id),
+                    "an identical Open is already in flight; not dialling again"
+                );
+                return;
+            }
+            Ok(Admit::Cached(outcome)) => {
+                let (status, detail) = crate::session::retry_answer(&outcome);
+                tracing::debug!(
+                    session = %hex::encode(entry.session_id),
+                    request_id = %hex::encode(fields.request_id),
+                    status = status.as_str(),
+                    "answering a retried Open from the operation table"
+                );
+                self.refuse_open(entry, &fields, status, &detail);
+                return;
+            }
+            Err(error) => {
+                // A reused `request_id` with different content (§5.2) and an
+                // exhausted table are both answered with a conflict: the node
+                // learns that this id may not be executed, and nothing dials.
+                tracing::debug!(
+                    session = %hex::encode(entry.session_id),
+                    request_id = %hex::encode(fields.request_id),
+                    %error,
+                    "refusing an Open the operation table will not admit"
+                );
+                self.refuse_open(
+                    entry,
+                    &fields,
+                    OpenStatus::Conflict,
+                    "the request_id is not available for this operation",
+                );
+                return;
+            }
+        }
+
         match self.authorize_open(&entry.node_id, &fields) {
             Ok(ExitPlan::HubExit { host, port }) => {
                 crate::dataplane::spawn_hub_exit(self, entry, &fields, host, port);
@@ -1165,6 +1270,21 @@ impl Hub {
         status: OpenStatus,
         detail: &str,
     ) {
+        self.answer_open(entry, fields, status, detail);
+    }
+
+    /// Sends one `OpenResult` and settles §5.2's operation record with it.
+    ///
+    /// Every terminal answer about an `Open` goes through here, so the table
+    /// always knows how the operation ended and a retry can be answered without
+    /// touching the exit again.
+    pub(crate) fn answer_open(
+        &self,
+        entry: &SharedSession,
+        fields: &OpenFields,
+        status: OpenStatus,
+        detail: &str,
+    ) {
         let result = OpenResultFields {
             request_id: fields.request_id,
             stream_id: fields.stream_id,
@@ -1178,6 +1298,7 @@ impl Hub {
                 "cannot answer Open"
             );
         }
+        entry.settle_open(fields.request_id, status, detail);
         entry.flush_outbound();
     }
 

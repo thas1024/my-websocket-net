@@ -303,6 +303,10 @@ impl HubExit {
                 "cannot answer a refused Open"
             );
         }
+        // Section 5.2: the outcome is recorded before the answer is flushed, so
+        // a retry that races the original answer still finds it settled.
+        self.session
+            .settle_open(self.request_id, result.status, &result.detail);
         self.session.flush_outbound();
     }
 
@@ -320,7 +324,13 @@ impl HubExit {
             detail: DETAIL_CONNECTED.to_string(),
         };
         match self.handle.send_open_result(&result) {
-            Ok(()) => true,
+            Ok(()) => {
+                // Section 5.2 settles the operation even on success: a retry of
+                // a completed `Open` must not be dialled again.
+                self.session
+                    .settle_open(self.request_id, result.status, &result.detail);
+                true
+            }
             Err(error) => {
                 tracing::debug!(
                     session = %hex::encode(self.session.session_id),
@@ -328,6 +338,8 @@ impl HubExit {
                     %error,
                     "cannot answer Open"
                 );
+                // The peer never learned the outcome, so the operation stays
+                // pending and §5.2's deadline decides it instead.
                 false
             }
         }
@@ -688,6 +700,8 @@ impl UdpExit {
                 "cannot answer a refused Open"
             );
         }
+        self.session
+            .settle_open(self.request_id, result.status, &result.detail);
         self.session.flush_outbound();
     }
 
@@ -700,7 +714,11 @@ impl UdpExit {
             detail: DETAIL_UDP_ROUTE_READY.to_string(),
         };
         match self.handle.send_open_result(&result) {
-            Ok(()) => true,
+            Ok(()) => {
+                self.session
+                    .settle_open(self.request_id, result.status, &result.detail);
+                true
+            }
             Err(error) => {
                 tracing::debug!(
                     session = %hex::encode(self.session.session_id),
@@ -1181,6 +1199,36 @@ pub(crate) mod tests {    use std::future::Future;
             }
         });
         port
+    }
+
+    /// A loopback target that counts how many times it was connected to.
+    ///
+    /// §5.2's guarantee is about *execution*, so the assertion that matters is
+    /// how many connections the target saw, not what the client was told.
+    async fn bind_counting_target() -> (u16, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::Arc;
+
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("a loopback listener");
+        let port = listener.local_addr().expect("a bound address").port();
+        let accepted = Arc::new(AtomicUsize::new(0));
+        let counter = Arc::clone(&accepted);
+        tokio::spawn(async move {
+            loop {
+                match listener.accept().await {
+                    Ok((socket, _)) => {
+                        counter.fetch_add(1, Ordering::SeqCst);
+                        // Dropping the socket ends the stream immediately, which
+                        // keeps the test's timing independent of the target.
+                        drop(socket);
+                    }
+                    Err(_) => return,
+                }
+            }
+        });
+        (port, accepted)
     }
 
     impl Paired {
@@ -1762,6 +1810,142 @@ pub(crate) mod tests {    use std::future::Future;
                 .send_data(unknown + 2, b"for a stream nobody opened")
                 .expect_err("the engine must refuse an unknown stream");
             let _ = port;
+        })
+        .await;
+    }
+
+    /// §5.2: a retried `Open` must not dial the target a second time.
+    ///
+    /// This is the bug the operation table exists for. A node whose `OpenResult`
+    /// was lost on the carrier resends the same operation with a fresh stream id
+    /// and a fresh packet number; without server-side arbitration the Hub dials
+    /// the target again, which for an interactive service means two connections
+    /// where the user asked for one.
+    #[tokio::test]
+    async fn a_retried_open_is_answered_from_the_table_instead_of_dialling_again() {
+        within(async {
+            use std::sync::atomic::Ordering;
+
+            let (port, accepted) = bind_counting_target().await;
+            let mut pair = pair(vec![loopback_rule()]).await;
+
+            let request_id = [0x61; 16];
+            let first = pair.open("127.0.0.1", port, request_id);
+            let result = pair.open_result(first).await;
+            assert_eq!(result.status, OpenStatus::Ok, "{}", result.detail);
+            assert_eq!(accepted.load(Ordering::SeqCst), 1);
+
+            // The retry: the same operation, a new stream id, the same id.
+            let retry = pair.open("127.0.0.1", port, request_id);
+            assert_ne!(retry, first, "a retry carries its own stream id");
+            let answered = pair.open_result(retry).await;
+            assert_eq!(answered.request_id, request_id);
+            assert_eq!(
+                answered.status,
+                OpenStatus::Conflict,
+                "a completed operation must not be replayed as a success: {}",
+                answered.detail
+            );
+            assert_eq!(
+                accepted.load(Ordering::SeqCst),
+                1,
+                "the target must be dialled exactly once for one operation"
+            );
+        })
+        .await;
+    }
+
+    /// §5.2: the same `request_id` with different content is a conflict, and the
+    /// second destination is never dialled.
+    #[tokio::test]
+    async fn a_request_id_reused_for_different_content_is_a_conflict() {
+        within(async {
+            use std::sync::atomic::Ordering;
+
+            let (first_port, first_target) = bind_counting_target().await;
+            let (second_port, second_target) = bind_counting_target().await;
+            let mut pair = pair(vec![loopback_rule()]).await;
+
+            let request_id = [0x62; 16];
+            let first = pair.open("127.0.0.1", first_port, request_id);
+            assert_eq!(pair.open_result(first).await.status, OpenStatus::Ok);
+
+            let second = pair.open("127.0.0.1", second_port, request_id);
+            let refused = pair.open_result(second).await;
+            assert_eq!(refused.status, OpenStatus::Conflict, "{}", refused.detail);
+            assert_eq!(
+                second_target.load(Ordering::SeqCst),
+                0,
+                "a conflicting operation must not be dialled"
+            );
+            assert_eq!(first_target.load(Ordering::SeqCst), 1);
+        })
+        .await;
+    }
+
+    /// §5.2: a `QueryResult` is answered from the table, so a client that lost
+    /// the answer can recover instead of guessing.
+    #[tokio::test]
+    async fn a_query_result_is_answered_from_the_operation_table() {
+        within(async {
+            let (port, _accepted) = bind_counting_target().await;
+            let mut pair = pair(vec![loopback_rule()]).await;
+
+            let request_id = [0x63; 16];
+            let stream = pair.open("127.0.0.1", port, request_id);
+            assert_eq!(pair.open_result(stream).await.status, OpenStatus::Ok);
+
+            // The answer was lost, so the client asks about the stream it opened.
+            pair.node
+                .send_query_result(&OpenResultFields {
+                    request_id,
+                    stream_id: stream,
+                    status: OpenStatus::Timeout,
+                    detail: String::new(),
+                })
+                .expect("the query must queue");
+            loop {
+                if let SessionEvent::OpenResult(fields) = pair.next().await {
+                    if fields.stream_id == stream && fields.detail == DETAIL_CONNECTED {
+                        assert_eq!(fields.request_id, request_id);
+                        assert_eq!(fields.status, OpenStatus::Ok);
+                        return;
+                    }
+                }
+            }
+        })
+        .await;
+    }
+
+    /// §5.2: an operation the Hub knows nothing about is not invented.
+    #[tokio::test]
+    async fn a_query_result_for_an_unknown_operation_is_not_answered() {
+        within(async {
+            let mut pair = pair(vec![loopback_rule()]).await;
+            pair.node
+                .send_query_result(&OpenResultFields {
+                    request_id: [0x64; 16],
+                    stream_id: 4242,
+                    status: OpenStatus::Timeout,
+                    detail: String::new(),
+                })
+                .expect("the query must queue");
+
+            // Give the answer every chance to arrive: nothing may be sent.
+            let answered = tokio::time::timeout(Duration::from_millis(300), async {
+                loop {
+                    if let SessionEvent::OpenResult(fields) = pair.next().await {
+                        if fields.stream_id == 4242 {
+                            return fields;
+                        }
+                    }
+                }
+            })
+            .await;
+            assert!(
+                answered.is_err(),
+                "an unknown operation must not be answered: {answered:?}"
+            );
         })
         .await;
     }

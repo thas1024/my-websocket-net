@@ -393,6 +393,8 @@ struct NodeSession {
     session_id: [u8; 16],
     epoch: [u8; 16],
     expires_at: i64,
+    /// Allocates one distinct operation id per `Open`, as a real node does.
+    next_open: AtomicUsize,
 }
 
 /// Every carrier path's encoder, mirroring section 4.3 and section 6.4.
@@ -422,6 +424,7 @@ fn node_from_authok(response: &HttpResponse, fields: &AuthFields, mac: &[u8; 32]
         session_id: authok.session_id,
         epoch: authok.session_epoch,
         expires_at: authok.expires_at,
+        next_open: AtomicUsize::new(0),
     }
 }
 
@@ -584,9 +587,17 @@ impl NodeSession {
         via: Vec<&str>,
         tag: u8,
     ) -> Vec<Record> {
+        // Section 5.2 makes `(request_id, content)` the operation identity, and
+        // a real client never reuses one id for different work. A fresh id per
+        // call is therefore what these tests have to model; reusing one, as this
+        // harness used to, asks the Hub to arbitrate several distinct operations
+        // as one and correctly earns a conflict.
+        let sequence = self.next_open.fetch_add(1, Ordering::SeqCst);
+        let mut request_id = [0x41u8; 16];
+        request_id[..8].copy_from_slice(&sequence.to_be_bytes());
         let open = OpenFields {
-            request_id: [0x41; 16],
-            stream_id: 1,
+            request_id,
+            stream_id: 1 + sequence as u64,
             proto: Proto::Tcp,
             destination,
             via: via.into_iter().map(|hop| hop.to_string()).collect(),
@@ -1314,6 +1325,7 @@ async fn a_websocket_bootstrap_authenticates_on_a_text_frame_then_carries_binary
             session_id: authok.session_id,
             epoch: authok.session_epoch,
             expires_at: authok.expires_at,
+            next_open: AtomicUsize::new(0),
         };
 
         // After the bootstrap the carrier is Binary and carries sealed records.

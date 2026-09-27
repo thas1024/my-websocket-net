@@ -17,12 +17,12 @@
 | `wsnet-registry` | §5.5 §7.6 §8 node lease 与服务目录 | 完成 |
 | `wsnet-site` | §6.5 §9.1 正常站点与分阶段失败外观 | 完成 |
 | `wsnet-config` | §10 TOML schema 与校验 | 完成 |
-| `wsnet-session` | §4–§7 session 引擎：握手、sealing、replay、流多路复用、credit | 完成；载体无关，可在进程内两端对测 |
+| `wsnet-session` | §4–§7 session 引擎：握手、sealing、replay、流多路复用、credit | 完成；载体无关，可在进程内两端对测；`QueryResult` 可发送（`send_query_result`） |
 | `wsnet-socks` | §7.4 §7.6 SOCKS5 TCP CONNECT 与 UDP ASSOCIATE 服务端 | 完成：TCP CONNECT、UDP ASSOCIATE 的 association 生命周期、来源校验、TTL 与队列预算、RFC 1928 的分片/端口规则 |
 | `wsnet-forward` | §7.6 Local Forward TCP/UDP 与生命周期 | 完成 |
 | `wsnet-control` | USAGE §1–§2 本地管理 IPC | 完成 |
 | `wsnet-node` | §5.3 §5.5 §6 节点客户端：SOCKS5（TCP + UDP ASSOCIATE）、Local Forward、多 Hub 转移、多跳中间节点 | 完成：POST+SSE 与 WebSocket 载体、断线重连退避、`via` 链中转、UDP association 到隧道 route 的映射 |
-| `wsnet-hub` | §4.3 §4.4 §5 §8 §9 §11 Hub 服务端 | 完成：认证、BindProof、lease、ACL、载体端点、TCP/UDP 出口数据面、反向访问、§8 `PeerList`、多跳 chain |
+| `wsnet-hub` | §4.3 §4.4 §5 §8 §9 §11 Hub 服务端 | 完成：认证、BindProof、lease、ACL、载体端点、TCP/UDP 出口数据面、反向访问、§8 `PeerList`、多跳 chain；§5.2 的**服务端幂等**已落地（每会话操作表，重试不再二次拨号） |
 | `wsnetd` / `wsnet` 二进制 | USAGE §2 | 完成：`wsnetd check/serve` 与 `wsnet check/run/status/services/forward/keygen` |
 
 ### 已知缺口（明确列出，避免把设计当成已实现）
@@ -33,6 +33,10 @@
 - **认证 nonce 的持久登记已接（§5.1），但只在单进程内成立**：`server.auth_nonce_store` 现在真的被使用。配置了它，Hub 在回答认证**之前**把 nonce 追加写入该文件并 `fsync`；重启先加载未过期记录，因此重启前被接受过的 `Auth` 仍然是重放（`crates/wsnet-hub/tests/hub.rs` 的两条测试分别断言"重启后重放被拒、未注册的新 nonce 仍可认证"和"日志损坏时不退出、拒认证但继续服务站点")。未配置时仍是内存登记，Hub 重启后 nonce 集合从零开始——这是 DESIGN §5.1 允许的单进程形态，不是遗漏。
   - 落地形态是**带 CRC32 的追加日志**而不是 SQLite：§5.1 把 SQLite/WAL 列为可选，要求是"本地事务型持久登记 + 重启加载 + 存储丢失/损坏时 fail closed + 过期清理"，追加日志 + `fsync` + 周期原子重写满足全部四条，且不给纯 Rust 构建引入 C 依赖。代价写在 `docs/USAGE.md` §3.3：每次认证一次 `fsync` 且串行，路径应在本地盘。
   - 仍然是缺口的部分：**多 Hub 共享同一份登记**（§5.1 提到的多实例边界）没有实现；日志文件被删除与"首次运行"无法区分，只能在运维上约束（§3.3 已写明）。
+- **§5.2 的业务幂等现在两端都有仲裁，但客户端一侧还没有"超时后查询"的状态机**：节点本来就有操作表（`wsnet-node`），Hub 侧此前只按收到的 `Open` 直接拨号，于是一个"答案在载体上丢了、节点换个 stream id 重发同一个 `request_id`"的重试会让**目标被连两次**——对交互式服务就是用户要一条、实际开了两条。现在 Hub 的每个会话带一张 `OperationTable`：同一 `request_id` + 同一内容的重试不会触发第二次拨号，已结算的操作按 §5.2 从表里回答（成功的重试返回 `conflict`，绝不把一条流交给两个调用方）；同一 `request_id` **换了内容**返回 `conflict`；`QueryResult` 也从表里回答，且只在流仍然存活时才重放成功——查询用的是客户端自己那个 stream id，所以重放 `Ok`+`Ready` 是诚实的恢复路径。
+  - 三条回归在 `crates/wsnet-hub/src/dataplane.rs`：重试只让目标看到**一次**连接、换内容的重试既冲突又**不拨号**、`QueryResult` 从表里回答且未知操作**不予回答**（不编造状态）。
+  - 仍未做的部分：节点在 `Open` 超时后**不会**真的发 `QueryResult`。发送能力已经补进 `wsnet-session`（`send_query_result`），但 SOCKS5 路径上"超时 → 查询 → 等有效结果 → 才回 success"的客户端状态机还没接，所以 §5.2 的恢复流程目前只由 Hub 侧测试覆盖。操作表按会话隔离（§5.2 的 `request_id` 本来就是同一 Hub 同一 epoch 内的标识），不做跨会话/跨进程共享。
+  - 顺带修掉测试夹具的一个失真：`crates/wsnet-hub/tests/hub.rs` 的 `open` 辅助函数对每次 `Open` 都用同一个 `request_id`（这正是真实客户端**不会**做的事），因此在新仲裁下多条测试会正确地被判成冲突。现在夹具每次分配新的 `request_id`/`stream_id`，与真实节点一致（节点的 `open` 本来就每次取新的随机 id）。
 - **外层 TLS 已用等价实现验证，未用 nginx 实机验证**：本环境没有 nginx，`crates/wsnet-node/tests/tls_front.rs` 用同一个 TLS 库起一个字节级终止代理（不解析 HTTP，因此对 Hub 完全透明），断言整条载体在 TLS 后可用，并断言**默认信任库下同一个部署必须失败**——后者保证证书校验真的在跑，而不是被静默放过。运营商自建 CA 通过 `HttpTransportFactory::with_root_certificate` 接入。`wss://` 的自定义根尚未接线（WebSocket 载体只走公开根）。
 - **WebSocket 载体的健康检查是"载体级"的**：§5.5 要的是一次认证往返。节点的探测顺序是先用 `BindProof` 做一次真实 upgrade（Hub 校验 MAC、nonce、会话存在），只有在它失败时才退回在现役 socket 上做控制帧往返。Hub 侧只有"认证出该会话的那个 socket"结束时才释放租约，所以探测可以来去而不打断会话——这一点由 `tests/ws_carrier.rs` 断言。
 - `services list` 报告的是**Hub 按调用方 ACL 过滤后**广播的 `PeerList`，加上本节点自己发布、而 Hub 尚未回显的条目（后者按 Hub 是否已发过快照标 `Ready`/`Offline`）。节点不会伪造它看不到的远端目录。
@@ -40,7 +44,7 @@
 
 ### 实测记录
 
-`cargo test --workspace` 为 **642 passed / 0 failed**，`cargo clippy --workspace --all-targets -- -D warnings` 干净。
+`cargo test --workspace` 为 **646 passed / 0 failed**，`cargo clippy --workspace --all-targets -- -D warnings` 干净。
 
 **端到端验收**（均真实进程内跑真 Hub + 真节点，无桩）：
 
@@ -64,7 +68,7 @@
 
 **Linux 实机回归**（root@192.168.100.71：Ubuntu 22.04.5 / x86_64 / 2 核 4 GB，Proxmox 容器；`rustc 1.98.1`；源码用 `git archive` 按提交号送过去，非本地工作树拷贝）：
 
-- `cargo test --workspace --no-fail-fast` → **624 passed / 0 failed**（该提交时 Windows 同为 624；之后新增 15 条 nonce 持久化测试，Windows 现为 642，Linux 待下一次回归确认）。
+- `cargo test --workspace --no-fail-fast` → **624 passed / 0 failed**（该提交时 Windows 同为 624；之后新增 15 条 nonce 持久化测试与 4 条 §5.2 幂等测试，Windows 现为 646，Linux 待下一次回归确认）。
 - `cargo clippy --workspace --all-targets -- -D warnings` → 干净。
 - `cargo build --release`（工作区自带的 `lto = "thin"`、`codegen-units = 1`）→ 成功，`wsnet` 9,700,784 B、`wsnetd` 5,715,456 B。
 - 用 release 二进制跑明文 `ws` 回归，连跑两轮均 PASS：SOCKS5 CONNECT 与 SOCKS5 UDP ASSOCIATE 都经 `ws://…/w` 往返，且 `carrier bindings seen: ws=1 post=0 sse=0`。

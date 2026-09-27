@@ -511,6 +511,17 @@ impl SessionHandle {
         )
     }
 
+    /// Asks the peer for the outcome of an operation whose answer was lost.
+    ///
+    /// Section 5.2 spells out the flow this exists for: an `Open` whose answer
+    /// never arrived leaves the client unable to tell "it ran" from "it did not",
+    /// so it asks again with the *original* stream id and answers its local
+    /// request only from a valid result. The query reuses `OpenResultFields`
+    /// because that is the shape the reply has.
+    pub fn send_query_result(&self, fields: &OpenResultFields) -> Result<(), SessionError> {
+        self.send_control(MessageKind::QueryResult, fields.to_canonical())
+    }
+
     /// Sends `Data`, splitting to the per-record payload limit.
     ///
     /// Every chunk respects the peer's granted `limit_offset`; exceeding it is a

@@ -42,6 +42,7 @@ pub use message::{
     empty_metadata, negotiate_capabilities, AuthFields, AuthOkFields, ByeFields,
     CancelCandidateFields, DataFields, DatagramFields, FinFields, HelloFields, HelloOkFields,
     MessageError,
+    open_operation_bytes,
     OpenFields, OpenResultFields, OpenStatus, ProgressFields, ReadyFields, ResetFields,
     ResetReason, ResumeFields, ServiceRegistration, SUPPORTED_CAPABILITIES,
 };

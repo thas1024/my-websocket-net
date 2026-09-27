@@ -23,7 +23,12 @@ use wsnet_crypto::SessionKeys;
 use wsnet_limits::{
     MAX_IN_FLIGHT_RECORDS, MAX_POST_BATCH_BYTES, MAX_POST_BATCH_RECORDS, SESSION_WINDOW_BYTES,
 };
-use wsnet_session::{SessionEvent, SessionHandle, SessionState};
+use wsnet_operation::{
+    Admit, OperationConfig, OperationError, OperationHash, OperationState, OperationTable, Outcome,
+};
+use wsnet_session::{OpenStatus, SessionEvent, SessionHandle, SessionState};
+
+use crate::hub::Clock;
 
 /// Capacity of one session's downlink fan-out.
 ///
@@ -53,6 +58,18 @@ pub(crate) struct SessionEntry {
     pub(crate) downlink: broadcast::Sender<Vec<u8>>,
     /// Set once the session has been torn down.
     pub(crate) closed: AtomicBool,
+    /// Section 5.2's at-most-once table for this session's business operations.
+    ///
+    /// It lives on the session rather than on the Hub because §5.2 scopes a
+    /// `request_id` to one Hub *and epoch*, and a session is exactly one epoch.
+    /// The decisive case is a retry: a node whose `Open` answer was lost resends
+    /// the same `request_id` (with a fresh stream id and packet number), and the
+    /// target must not be dialled a second time. The table is also what answers
+    /// `QueryResult` instead of the Hub guessing.
+    operations: Mutex<OperationTable>,
+    /// The session's own clock, so every caller that settles an operation reads
+    /// the same monotonic origin the table was filled in with.
+    clock: Clock,
     pump: Mutex<Pump>,
 }
 
@@ -134,6 +151,8 @@ impl SessionEntry {
             handle: session.handle,
             downlink,
             closed: AtomicBool::new(false),
+            operations: Mutex::new(OperationTable::new(OperationConfig::default())),
+            clock: Clock::new(),
             pump: Mutex::new(Pump {
                 events: session.events,
                 outbound: session.outbound,
@@ -152,6 +171,47 @@ impl SessionEntry {
     /// Whether the session has been torn down.
     pub(crate) fn is_closed(&self) -> bool {
         self.closed.load(Ordering::SeqCst)
+    }
+
+    /// Arbitrates one inbound `Open` against §5.2's at-most-once table.
+    ///
+    /// Returns what the caller must do: execute the operation, do nothing
+    /// because an identical one is already in flight, or answer from the cached
+    /// outcome. Advancing the table's clock first is what retires results and
+    /// fails timed-out operations, so a retry that arrives very late is told the
+    /// operation is over rather than being allowed to run it again.
+    pub(crate) fn begin_open(
+        &self,
+        request_id: [u8; 16],
+        hash: OperationHash,
+    ) -> Result<Admit, OperationError> {
+        let now_ms = self.clock.now().monotonic_ms;
+        let mut operations = self.operations.lock().expect("operation mutex");
+        let _ = operations.tick(now_ms);
+        operations.begin(request_id, hash, now_ms)
+    }
+
+    /// Settles one operation with the answer the peer was given.
+    ///
+    /// Every terminal `OpenResult` passes through here, including a success:
+    /// §5.2's guarantee is about *execution*, so what matters is that a settled
+    /// record exists for the retry to find, not that the stream is still alive.
+    pub(crate) fn settle_open(&self, request_id: [u8; 16], status: OpenStatus, detail: &str) {
+        let now_ms = self.clock.now().monotonic_ms;
+        let outcome = encode_outcome(status, detail);
+        let _ = self
+            .operations
+            .lock()
+            .expect("operation mutex")
+            .settle(request_id, outcome, now_ms);
+    }
+
+    /// Looks up one operation for a `QueryResult` (§5.2).
+    pub(crate) fn query_open(&self, request_id: &[u8; 16]) -> Option<OperationState> {
+        let now_ms = self.clock.now().monotonic_ms;
+        let mut operations = self.operations.lock().expect("operation mutex");
+        let _ = operations.tick(now_ms);
+        operations.query(request_id).cloned()
     }
 
     /// Takes ownership of the single SSE subscription (section 4.4).
@@ -346,6 +406,68 @@ impl core::fmt::Debug for SessionEntry {
             .field("streams", &self.handle.stream_count())
             .field("closed", &self.is_closed())
             .finish()
+    }
+}
+
+/// Encodes the answer one operation settled with (§5.2).
+///
+/// A `Complete` outcome means the operation succeeded: a retry may not be given
+/// the same stream, so the status alone would be misleading and the success is
+/// carried in the variant instead. Every refusal keeps its own status and
+/// detail, which is what makes a retried failure deterministic.
+fn encode_outcome(status: OpenStatus, detail: &str) -> Outcome {
+    let mut bytes = status.as_str().as_bytes().to_vec();
+    bytes.push(b'\n');
+    bytes.extend_from_slice(detail.as_bytes());
+    if status == OpenStatus::Ok {
+        Outcome::Complete(bytes)
+    } else {
+        Outcome::Failed(bytes)
+    }
+}
+
+/// Decodes the status and detail an operation settled with.
+fn decode_outcome(bytes: &[u8]) -> (OpenStatus, String) {
+    let text = String::from_utf8_lossy(bytes);
+    match text.split_once('\n') {
+        Some((status, detail)) => (
+            OpenStatus::parse(status).unwrap_or(OpenStatus::Conflict),
+            detail.to_string(),
+        ),
+        // The `tick` timeout is the one outcome this crate writes itself, so an
+        // unrecognised encoding is reported as an unknown outcome rather than
+        // as a success.
+        None => (OpenStatus::Timeout, text.into_owned()),
+    }
+}
+
+/// The answer a retried `Open` receives for a cached outcome (§5.2).
+///
+/// A cached *success* is deliberately not replayed as a success: §7.1 gives a
+/// stream to one leg, so handing a retry the same stream id would mean two
+/// callers on one socket. Reporting a conflict is what makes the retry
+/// at-most-once, which is the guarantee §5.2 actually makes.
+pub(crate) fn retry_answer(outcome: &Outcome) -> (OpenStatus, String) {
+    match outcome {
+        Outcome::Complete(_) => (
+            OpenStatus::Conflict,
+            "this operation already completed; a retry must not re-execute it".to_string(),
+        ),
+        Outcome::Failed(bytes) => decode_outcome(bytes),
+    }
+}
+
+/// The answer a `QueryResult` receives for a settled operation (§5.2).
+///
+/// This differs from [`retry_answer`] on purpose. A query names the stream the
+/// client originally opened — that is the only id it kept — so replaying the
+/// real outcome is both honest and safe: the Hub still knows that stream, and
+/// re-answering `Ok` re-sends `Ready` for it. A retry, by contrast, arrives with
+/// a *new* stream id that the Hub never opened, so a cached success may not be
+/// replayed onto it.
+pub(crate) fn query_answer(outcome: &Outcome) -> (OpenStatus, String) {
+    match outcome {
+        Outcome::Complete(bytes) | Outcome::Failed(bytes) => decode_outcome(bytes),
     }
 }
 
