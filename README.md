@@ -73,9 +73,9 @@
 - `_net/live_ws.ps1`：把节点配成 `carrier = "ws"` + `url = "http://…"`（**明文 `ws://`，路径上没有任何 TLS**），再跑两条真实流量——SOCKS5 CONNECT 的 TCP 回显，以及 SOCKS5 UDP ASSOCIATE 的数据报回显——并断言节点只绑定了 `ws` 一个载体：`carrier bindings seen: ws=1 post=0 sse=0`。这条断言就是"确实走了 `GET /w`、没有悄悄退回 POST+SSE"的证据。结果 `LIVE WS RESULT: PASS`（连跑两轮）。
   - 这同时说明：明文 `ws://` 不需要任何证书配置即可部署（TLS 由外层 nginx/等价终止），而 `wss://` 目前只信任公开根。
 
-**Linux 实机回归**（root@192.168.100.71：Ubuntu 22.04.5 / x86_64 / 2 核 4 GB，Proxmox 容器；`rustc 1.98.1`；源码用 `git archive` 按提交号送过去，非本地工作树拷贝。最近一次是 `ea5daa5`，即包含 §5.1 持久 nonce 日志与 §5.2 服务端幂等的那一版）：
+**Linux 实机回归**（root@192.168.100.71：Ubuntu 22.04.5 / x86_64 / 2 核 4 GB，Proxmox 容器；`rustc 1.98.1`；源码用 `git archive` 按提交号送过去，非本地工作树拷贝。最近一次是 `aaf2317`，即包含 §5.1 持久 nonce 日志、§5.2 服务端幂等与 §9.3 `[router]` 接线的那一版）：
 
-- `cargo test --workspace --no-fail-fast` → **646 passed / 0 failed**，与 Windows 逐条一致（`passed=646 failed=0`，无失败 target）。上一条记录（`1560e2b`）为 624，两轮之间新增的 22 条测试——13 条 nonce 日志单元测试、2 条 Hub 认证跨重启测试、4 条 §5.2 仲裁测试、3 条其它——在这台机器上同样通过。
+- `cargo test --workspace --no-fail-fast` → **649 passed / 0 failed**，与 Windows 逐条一致（`passed=649 failed=0`，无失败 target）。上一条记录（`1560e2b`）为 624；两轮之间新增的 25 条测试（13 条 nonce 日志单元测试、2 条 Hub 认证跨重启、4 条 §5.2 仲裁、3 条 §9.3 路由、3 条其它）在这台机器上同样通过。中间 `ea5daa5` 也曾跑过一次 646/0。
 - `cargo clippy --workspace --all-targets -- -D warnings` → 干净（1m17s）。
 - `cargo build --release`（工作区自带的 `lto = "thin"`、`codegen-units = 1`）→ 成功，`wsnet` 9,705,072 B、`wsnetd` 5,821,616 B。
 - 用 release 二进制跑明文 `ws` 回归 → PASS：SOCKS5 CONNECT 与 SOCKS5 UDP ASSOCIATE 都经 `ws://…/w` 往返，且 `carrier bindings seen: ws=1 post=0 sse=0`（这条断言是"确实走了 `GET /w`、没有悄悄退回 POST+SSE"的证据）。
