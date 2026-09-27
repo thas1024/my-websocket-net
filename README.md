@@ -160,4 +160,5 @@ cargo build --release
 
 - [各端用法与 Local Forward 契约](docs/USAGE.md)：Hub/节点/SOCKS5、反向服务 CLI、配置、ACL、多 Hub 与 TCP/UDP 生命周期。
 - [设计契约、验收设计测试清单与修复映射](docs/DESIGN.md)：§4–§11 正文契约，§12 待运行验收，§15 保留问题意图，附录 B review 修复映射。
+- [剩余工作与交接](docs/NEXT-STEPS.md)：repair plan 未完成部分的范围、验收判据、复现验证命令，以及这套流程里踩过的坑。
 - [GFW 历史资料与证据边界](docs/GFW-RESEARCH.md)：区分研究观察、二手说法和项目假设；本轮未做新联网调研。
