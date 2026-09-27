@@ -503,6 +503,29 @@ impl Handler {
     }
 }
 
+/// Applies `services list --hub/--node` to a directory listing.
+///
+/// The filter was accepted by the CLI and then ignored, so `--hub hub-b` printed
+/// every Hub's services. Both filters are exact matches on the identifiers the
+/// directory already carries, and an absent filter means "no restriction".
+fn filter_services(
+    services: Vec<ServiceDescriptor>,
+    hub: Option<&str>,
+    node: Option<&str>,
+) -> Vec<ServiceDescriptor> {
+    services
+        .into_iter()
+        .filter(|service| match hub {
+            Some(want) => service.hub == want,
+            None => true,
+        })
+        .filter(|service| match node {
+            Some(want) => service.node == want,
+            None => true,
+        })
+        .collect()
+}
+
 impl ControlHandler for Handler {
     fn handle(
         &self,
@@ -511,8 +534,8 @@ impl ControlHandler for Handler {
         self.requests.fetch_add(1, Ordering::Relaxed);
         let response = match request {
             Request::Status => Response::Status(self.status_report()),
-            Request::ServicesList { .. } => Response::Services(ServicesReport {
-                services: self.services(),
+            Request::ServicesList { hub, node } => Response::Services(ServicesReport {
+                services: filter_services(self.services(), hub.as_deref(), node.as_deref()),
             }),
             Request::ForwardList => Response::ForwardList(ForwardListReport {
                 forwards: self.forward_infos(),
