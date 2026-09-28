@@ -52,6 +52,7 @@ use std::path::{Path, PathBuf};
 
 use wsnet_limits::AUTH_NONCE_LEN;
 
+use crate::lock::StoreLock;
 use crate::nonce::{AuthStoreError, NonceKey, NonceStore, NonceStoreConfig, Now};
 
 /// The first line of a well-formed log.
@@ -327,6 +328,13 @@ fn sync_dir(_path: &Path) -> io::Result<()> {
 #[derive(Debug)]
 pub struct DurableNonceStore {
     path: Option<PathBuf>,
+    /// Section 5.1's one-replica claim on the log, present only with a path.
+    ///
+    /// Held for the store's lifetime, so the claim lasts exactly as long as this
+    /// process could write to the log; the field exists to be dropped, which is what
+    /// releases it.
+    #[allow(dead_code)]
+    lock: Option<StoreLock>,
     store: NonceStore,
     /// The append handle, absent in memory-only mode.
     log: Option<File>,
@@ -343,6 +351,8 @@ impl DurableNonceStore {
     pub fn in_memory(config: NonceStoreConfig) -> Result<Self, AuthStoreError> {
         Ok(DurableNonceStore {
             path: None,
+            // Memory-only mode has no log for a second replica to share.
+            lock: None,
             store: NonceStore::new(config)?,
             log: None,
             records_on_disk: 0,
@@ -363,8 +373,14 @@ impl DurableNonceStore {
         now: Now,
     ) -> Result<Self, AuthStoreError> {
         let path = path.into();
+        // Section 5.1's v1 rule: one replica per `hub_id`. This is taken *before*
+        // the log is read, because reading a log another process is appending to
+        // would register a set that is already stale, and appending to it would
+        // interleave two writers' records.
+        let lock = StoreLock::take(&path)?;
         let mut store = DurableNonceStore {
             path: Some(path.clone()),
+            lock: Some(lock),
             store: NonceStore::new(config.clone())?,
             log: None,
             records_on_disk: 0,

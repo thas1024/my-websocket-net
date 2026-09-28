@@ -70,6 +70,13 @@ async fn within<F: Future>(future: F) -> F::Output {
 struct TestServer {
     hub: Arc<Hub>,
     addr: SocketAddr,
+    /// The serving task, kept so a test can end it.
+    ///
+    /// The task holds its own `Arc<Hub>`, which for a Hub with a durable nonce store
+    /// means it holds the one-replica claim on that store's log. A test that has to
+    /// release the claim therefore has to end the task, not merely drop its own
+    /// handle — see `a_second_hub_cannot_share_a_nonce_log`.
+    serve: Option<tokio::task::JoinHandle<()>>,
 }
 
 async fn start_with(acl: Vec<AclRule>, relay_allow: Vec<&str>) -> TestServer {
@@ -117,10 +124,14 @@ async fn start_hub(
         None => Hub::new(config, secrets).unwrap(),
     });
     let serving = Arc::clone(&hub);
-    tokio::spawn(async move {
+    let serve = tokio::spawn(async move {
         let _ = serving.serve(listener).await;
     });
-    TestServer { hub, addr }
+    TestServer {
+        hub,
+        addr,
+        serve: Some(serve),
+    }
 }
 
 fn rule(caller: &str, action: AclAction, node: Option<&str>, service: Option<&str>) -> AclRule {
@@ -783,6 +794,26 @@ async fn a_replay_an_unknown_node_and_a_bad_mac_are_byte_identical() {
     .await;
 }
 
+/// Ends a test Hub and releases whatever it held.
+///
+/// Dropping a [`TestServer`] is not enough for a Hub with a durable nonce store:
+/// the serving task keeps its own `Arc<Hub>`, and with it section 5.1's one-replica
+/// claim on the log. The task is aborted *and awaited*, because `abort` only
+/// requests cancellation — without the await the claim can outlive the value that
+/// took it, and the next Hub to open the same path is refused.
+async fn end_hub(server: TestServer) {
+    let mut server = server;
+    if let Some(serve) = server.serve.take() {
+        serve.abort();
+        // Cancellation, so the result is an error; what matters is that the task has
+        // stopped and dropped its `Arc`.
+        let _ = serve.await;
+    }
+    let hub = Arc::clone(&server.hub);
+    drop(server);
+    drop(hub);
+}
+
 /// §5.1: when the operator names a nonce store, a restart must not reopen the
 /// replay window — an `Auth` accepted before it is still a replay after it.
 ///
@@ -811,7 +842,10 @@ async fn a_durable_nonce_store_rejects_an_auth_replayed_across_a_restart() {
             "the configured store must have been created at {}",
             path.display()
         );
-        drop(before);
+        // A restart, not a second replica: section 5.1 lets one Hub hold a log at a
+        // time, so the old process has to be gone — task included, since the serving
+        // task is what keeps the claim alive.
+        end_hub(before).await;
 
         // Same identity, same PSK, a new process: only the log remembers.
         let after = start_hub(Vec::new(), Vec::new(), None, Some(path.clone())).await;
@@ -872,6 +906,87 @@ async fn a_damaged_nonce_store_refuses_authentication_without_failing_the_hub() 
             .any(|entry| entry.file_name().to_string_lossy().contains(".corrupt"));
         assert!(kept, "the damaged log must be preserved next to the new one");
 
+        let _ = std::fs::remove_dir_all(&dir);
+    })
+    .await;
+}
+
+/// Section 5.1: two Hubs may not share one nonce log.
+///
+/// The section's v1 rule is one replica per `hub_id`, and its reason is exact: two
+/// processes on one durable log would each keep its own in-memory set and append
+/// without seeing the other's registration, so the same
+/// `(hub_id, key_id, node_id, nonce)` could be accepted twice. Neither process can
+/// provide the atomic check the section requires, so the second one must be refused
+/// rather than left believing it is protected.
+///
+/// The refusal is a real operating-system claim, so a crashed holder leaves nothing
+/// to clean up: this test's second attempt fails while the first `Hub` lives and
+/// succeeds once it is dropped.
+#[tokio::test]
+async fn a_second_hub_cannot_share_a_nonce_log() {
+    within(async {
+        let dir = scratch_dir("one-replica");
+        let path = dir.join("auth-nonces.log");
+
+        let first = start_hub(Vec::new(), Vec::new(), None, Some(path.clone())).await;
+        // The first Hub works, so the refusal below is about the claim and not
+        // about a broken store.
+        let node = authenticate(&first).await;
+        node.register(&first, Vec::new(), 1).await;
+
+        // A second Hub on the same log is refused, and the error names the path so
+        // an operator can see which configuration is the duplicate.
+        let config = ServerConfig {
+            server: ServerSection {
+                hub_id: HUB_ID.to_string(),
+                listen: LISTEN.to_string(),
+                auth_nonce_store: Some(path.clone()),
+                ..ServerSection::default()
+            },
+            nodes: Vec::new(),
+            acl: Vec::new(),
+        };
+        let secrets = NodeSecrets::new().with(NODE_ID, KEY_ID, psk());
+        match Hub::new(config, secrets) {
+            Err(error) => {
+                let text = error.to_string();
+                assert!(
+                    text.contains("already held"),
+                    "the refusal must name the duplicate, got {text}"
+                );
+                assert!(
+                    text.contains(&path.display().to_string()),
+                    "the refusal must name the log, got {text}"
+                );
+            }
+            Ok(_) => panic!("a second hub on one nonce log must be refused"),
+        }
+
+        // Ending the first Hub releases the claim, which is what makes a restart
+        // work — and is the property a sentinel file would not have.
+        end_hub(first).await;
+        let reopened = start_hub(Vec::new(), Vec::new(), None, Some(path.clone())).await;
+
+        // The log reopened, which is the whole point of releasing the claim. A
+        // *fresh* nonce authenticates, so the store is usable and not merely open:
+        // `authenticate` reuses one fixed nonce, and reusing it here would be
+        // refused as a replay from the log the previous Hub wrote.
+        let fresh = Record::new(
+            MessageKind::Auth,
+            auth_fields(NODE_ID, [0x7e; 32]).to_canonical(&auth_mac(
+                &psk(),
+                &auth_fields(NODE_ID, [0x7e; 32]),
+            )),
+        );
+        let body = encode_for_path("/m", &[fresh.encode().unwrap()]);
+        let accepted = http_request(reopened.addr, "POST", "/m", &[], &body).await;
+        assert_eq!(
+            accepted.status, 200,
+            "a fresh authentication must be accepted after the claim is released: {accepted:?}"
+        );
+
+        drop(reopened);
         let _ = std::fs::remove_dir_all(&dir);
     })
     .await;

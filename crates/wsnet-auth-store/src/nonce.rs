@@ -139,6 +139,24 @@ pub enum AuthStoreError {
         /// A human-readable description of the failure.
         message: String,
     },
+    /// Another Hub process already holds this nonce log.
+    ///
+    /// DESIGN.md section 5.1 requires a single replica per `hub_id` in v1. Two
+    /// Hubs sharing one durable log would each keep its own in-memory set and
+    /// append without seeing the other's registration, so a nonce could be
+    /// accepted by both — which is exactly the atomicity the section demands and
+    /// which neither process could provide. Neither replica can be correct, so
+    /// both must be refused rather than one silently believing it is protected.
+    #[error(
+        "nonce storage {path} is already held by another hub process ({holder}); \
+         one hub_id must run one replica (DESIGN.md section 5.1)"
+    )]
+    StoreLocked {
+        /// The configured log path.
+        path: String,
+        /// What the holder recorded about itself, when it could be read.
+        holder: String,
+    },
 }
 
 /// Nonce-store configuration.

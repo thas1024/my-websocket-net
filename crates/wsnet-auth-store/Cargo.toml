@@ -13,3 +13,14 @@ thiserror.workspace = true
 # The durable nonce log hex-encodes operator-chosen identifiers so that no
 # identity can collide with the field separator (§5.1).
 hex.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+# One exclusive `flock` per durable nonce log, so a second Hub process on the same
+# log fails closed instead of racing it (DESIGN.md section 5.1: v1 runs one replica
+# per `hub_id`, and a store that cannot be atomic must refuse rather than pretend).
+# The Windows side of the same claim uses `LockFileEx` from this crate too, which
+# is why the dependency is unconditional below rather than Unix-only.
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+libc = "0.2"

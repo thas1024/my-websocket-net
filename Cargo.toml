@@ -116,6 +116,10 @@ rcgen = { version = "0.13", default-features = false, features = ["ring", "pem"]
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
+# The only `unsafe` call in the workspace lives in `wsnet-auth-store`, so the
+# dependency that makes it possible is declared there rather than here: a virtual
+# manifest may not carry a `[target]` table.
+
 [profile.release]
 lto = "thin"
 codegen-units = 1

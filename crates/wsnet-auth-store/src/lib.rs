@@ -12,13 +12,21 @@
 //!
 //! Neither one is business idempotency; that lives in `wsnet-operation`.
 
-#![forbid(unsafe_code)]
+// `deny` rather than `forbid`, so the one place that has to call an operating
+// system locking primitive can say why. Every other crate in this workspace keeps
+// `forbid`. See `lock.rs`: an exclusive file lock has no safe standard-library
+// spelling on the toolchain this workspace targets, and the alternative — a
+// sentinel file that must be cleaned up by hand after a crash — is worse than two
+// audited calls.
+#![deny(unsafe_code)]
 
 pub mod durable;
+pub mod lock;
 pub mod nonce;
 pub mod replay;
 
 pub use durable::{DurableNonceStore, LOG_HEADER};
+pub use lock::StoreLock;
 pub use nonce::{
     AuthStoreError, CapacityScope, NonceKey, NonceStore, NonceStoreConfig, Now,
     STORAGE_RECOVERY_MARGIN_SECS,
