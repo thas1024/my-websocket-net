@@ -45,7 +45,7 @@ use wsnet_session::{
     authok_mac, fresh_epoch, fresh_nonce, fresh_session_id, negotiate_capabilities,
     open_operation_bytes, session_keys,
     verify_auth, AuthFields, AuthOkFields, DatagramFields, HelloFields, HelloOkFields, OpenFields,
-    OpenResultFields, OpenStatus, ResetReason, Session, SessionConfig, SessionError, SessionState,
+    OpenResultFields, OpenStatus, ResetReason, ResumeFields, Session, SessionConfig, SessionError, SessionState,
     Side,
 };
 use wsnet_site::{FailureStage, Response as SiteResponse, Site, StageResponse};
@@ -1000,6 +1000,7 @@ impl Hub {
                 );
             }
             Event::QueryResult(fields) => self.on_query_result(entry, fields),
+            Event::Resume(fields) => self.on_resume(entry, fields),
             Event::Dropped { packet_no } => {
                 tracing::trace!(packet_no, "dropped a replayed envelope");
             }
@@ -1010,6 +1011,48 @@ impl Hub {
                     "unhandled session event"
                 );
             }
+        }
+    }
+
+    /// Answers a `Resume` from section 7.3's in-session recovery.
+    ///
+    /// The node's receive side asks for the bytes after the last offset it holds
+    /// contiguously; the engine re-sends them from the blocks it retained, with a
+    /// new `packet_no` and the same stream, offset and payload. Nothing here can
+    /// dial anything: a `Resume` never reaches the `Open` path, so section 7.3's
+    /// "never a second target socket" holds by construction rather than by a check.
+    ///
+    /// A `Resume` for a stream the Hub does not own is ignored rather than answered
+    /// with a `Reset`. A stale request for a stream that has already finished is not
+    /// a protocol violation, and answering it would turn a harmless race into a
+    /// killed stream — the same reasoning `on_stream_event` uses for a `Reset`.
+    fn on_resume(&self, entry: &SharedSession, fields: ResumeFields) {
+        let handle = &entry.handle;
+        if handle.offsets(fields.stream_id).is_none() {
+            tracing::debug!(
+                session = %hex::encode(entry.session_id),
+                stream_id = fields.stream_id,
+                "ignoring a resume for a stream this session no longer has"
+            );
+            return;
+        }
+        match handle.retransmit_from(fields.stream_id, fields.received_offset) {
+            Ok(resent) => {
+                tracing::debug!(
+                    session = %hex::encode(entry.session_id),
+                    stream_id = fields.stream_id,
+                    received_offset = fields.received_offset,
+                    resent,
+                    "answered a resume"
+                );
+                entry.flush_outbound();
+            }
+            Err(error) => tracing::debug!(
+                session = %hex::encode(entry.session_id),
+                stream_id = fields.stream_id,
+                %error,
+                "cannot answer a resume"
+            ),
         }
     }
 

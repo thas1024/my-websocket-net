@@ -24,7 +24,7 @@ use tokio::sync::{mpsc, oneshot, Notify};
 use tracing::{debug, info, warn};
 
 use wsnet_crypto::Psk;
-use wsnet_limits::{HANDSHAKE_TIMEOUT_MS, OPERATION_OPEN_TIMEOUT_SECS};
+use wsnet_limits::{HANDSHAKE_TIMEOUT_MS, OPERATION_OPEN_TIMEOUT_SECS, RETRANSMIT_TIMEOUT_MIN_MS};
 use wsnet_operation::{Admit, OperationConfig, OperationHash, OperationTable, Outcome};
 use wsnet_protocol::PROTOCOL_VERSION;
 use wsnet_routing::{Destination, Proto};
@@ -608,6 +608,9 @@ impl Driver {
             };
             match wake {
                 Wake::StallCheck => {
+                    // Recovery first, then the deadline: a stream that a re-send
+                    // rescued must not be reset in the same tick.
+                    self.resume_stalled_streams();
                     self.reset_stalled_streams();
                     self.query_unanswered_opens();
                 }
@@ -1047,13 +1050,55 @@ impl Driver {
         }
     }
 
+    /// Asks the peer to re-send what a receive gap is missing (section 7.3).
+    ///
+    /// This runs on the same timer as [`Self::reset_stalled_streams`] but on a much
+    /// shorter deadline, because recovery and giving up are different questions:
+    /// a gap that has stood for half a second is worth a `Resume`, and one that has
+    /// stood for the whole recovery window is not. The `received_offset` named in
+    /// the request is the contiguous end of what this side actually holds, which is
+    /// exactly what section 7.3 asks for.
+    ///
+    /// Nothing is counted here. Section 7.3's "at most three recovery sends, inside
+    /// a ten-second window" is a bound on the *sender's* re-sends, and the sender is
+    /// the side that owns the retained blocks, so the engine enforces it. Counting
+    /// again here would give the same budget two owners and two meanings.
+    fn resume_stalled_streams(&mut self) {
+        let stalled = self.handle.stalled_streams(
+            std::time::Instant::now(),
+            Duration::from_millis(RETRANSMIT_TIMEOUT_MIN_MS),
+        );
+        for stream_id in stalled {
+            let Ok(progress) = self.handle.progress_fields(stream_id) else {
+                continue;
+            };
+            match self
+                .handle
+                .send_resume(stream_id, progress.received_offset)
+            {
+                Ok(()) => debug!(
+                    hub = %self.handle.config().hub_id,
+                    stream_id,
+                    received_offset = progress.received_offset,
+                    "asking the peer to re-send a gap"
+                ),
+                Err(error) => debug!(
+                    hub = %self.handle.config().hub_id,
+                    stream_id,
+                    %error,
+                    "cannot ask for a re-send"
+                ),
+            }
+        }
+        self.flush_uplink();
+    }
+
     /// Fails every stream whose receive gap outlived §7.3's recovery deadline.
     ///
-    /// The design never retransmits on demand, so a gap that has not closed
-    /// inside the window is not going to close: waiting would hang the
-    /// application rather than tell it the transfer was truncated. Both ends
-    /// are told — the peer gets a `Reset` so it releases its leg, and the local
-    /// reader gets the same verdict through its channel.
+    /// A gap that has not closed inside the window is not going to close: waiting
+    /// would hang the application rather than tell it the transfer was truncated.
+    /// Both ends are told — the peer gets a `Reset` so it releases its leg, and the
+    /// local reader gets the same verdict through its channel.
     fn reset_stalled_streams(&mut self) {
         let stalled = self
             .handle

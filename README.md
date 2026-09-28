@@ -53,7 +53,7 @@
 
 ### 实测记录
 
-`cargo test --workspace` 为 **688 passed / 0 failed**，`cargo clippy --workspace --all-targets -- -D warnings` 干净。
+`cargo test --workspace` 为 **694 passed / 0 failed**，`cargo clippy --workspace --all-targets -- -D warnings` 干净。
 
 **端到端验收**（均真实进程内跑真 Hub + 真节点，无桩）：
 
@@ -98,7 +98,7 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
 | T06 | 部分 | 候选 `attempt_id`/`CancelCandidate` 与预算常量已实现；候选竞争与落选释放有单测，端到端未专门测 |
 | T07 | **未验证** | 三种 profile 模板可逆、业务 `no-store`、WS 载体的字节往返有测试；**WS 黑洞时关闭背景请求 + 退回 POST+SSE 真实字节往返**没有测试，且载体是启动时二选一 |
 | T08 | **部分** | 错序/重复/越界块、字节流逐字节一致、半关闭不提前 Fin、补洞块不被误拒都已覆盖；**Hub/Node 对冲突重叠或超限仍只记日志、不显式 Reset** |
-| T09 | **部分** | §7.3 的恢复期限已实现：接收缺口超过 10 秒由驱动发 `Reset` 并告知本地读者，下行 `broadcast` 溢出也不再静默跳过；**主动恢复（`Resume` 续传）仍未实现**——`send_resume` 没有调用方，"同会话换载体不增加目标 socket"也没有测试 |
+| T09 | **部分（同会话重传已接通，换载体仍未实现）** | §7.3 的恢复期限已实现：接收缺口超过 10 秒由驱动发 `Reset` 并告知本地读者，下行 `broadcast` 溢出也不再静默跳过。**本轮把"主动恢复"这一半做通了**：发送侧为每条流保留 ≤256 KiB 的**未确认块明文**（`StreamEntry::retransmit`，新的 `RETRANSMIT_BUFFER_BYTES`），`Progress` 按累计 `received_offset` 释放已确认块，`retransmit_from` 用**新 packet_no、同 stream/offset/payload** 重发缺口（保留明文是必须的：重放同一个信封会被传输层当重放丢掉），并按 §7.3 限次——**每流最多 3 次恢复发送、退避翻倍至 2 s 上限**，超出后本侧不再重发而交给接收方的期限判定；节点在 500 ms 的 `StallCheck` 上先发 `Resume`（带自己连续持有的 `received_offset`）再走 10 秒 `Reset`；Hub 现在回答 `Resume`，对已结束的流转发请求**只忽略不 Reset**。**仍未实现**：**同会话换载体**（`transport.bind` 只能调一次、`merge_carriers` 只选一次上行、单个载体死掉看不见，要等全部载体结束才结束会话），因此"同会话换载体不增加目标 socket"仍只有 Hub `claim_stream` 这一层保证而没有端到端测试；上行方向（节点→Hub）的 Resume 驱动；Hub 侧缺口计时器（Hub 没有任何周期任务）；`2×平滑RTT` 超时（全仓库没有 RTT 估计器，现用 `RETRANSMIT_TIMEOUT_MIN_MS`）；`resume_grace_secs`/`data_fallback` 仍是死配置 |
 | T10 | **覆盖（出站队列已按字节设界）** | `wsnet-stream` 的 credit/`consumed_offset`、重复与迟到 `Progress` 有单测，引擎也校验 `consumed<=received<=sent_end` 与窗口上限；**出站队列现在是按 §7.5 的字节预算设界的**：`SessionHandle::send` 先把信封大小从会话窗口中扣出（`Semaphore` 按字节计数），额度随信封一起交给载体、在载体真正取走字节时释放，满了返回 `SessionError::QueueFull{lane}` 而不是无限增长；**控制帧有独立 64 KiB 预留**，且顺序是"控制先试数据道、再落预留"——反过来会让一串 datagram 把预留吃光，使得紧随其后的 `Reset` 反而发不出去。`[transport] session_window_bytes` / `control_reserve_bytes` 这两个键**从死配置变成了活配置**（`NodeOptions::session_budgets`）。缺的：`SessionEvent` 通道仍无界（`deliver_data` 每次交付都发一个事件，接收方是驱动循环，不会自行背压），以及"事件通道满了怎么办"没有定义 |
 | T11 | 部分 | FRAG/来源/端口漂移/超长丢弃、**声明的来源端口现在被强制**、`udp_associate` 端到端含真实来源地址；**多 association/多目标交错**没有端到端覆盖 |
 | T12 | **未验证** | 没有故障注入（HOL/排队/迟到/丢包统计），按 §12 的措辞这一条本来就只能"记录结果" |
@@ -116,7 +116,7 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
 | T24 | **部分** | `[socks_service_namespace]` 现在真的生效：`svc.<node>.<service>.<suffix>` 映射为 `ServiceTarget`，形状非法或 slug 非法一律拒绝（不是退回地址），后缀必须有标签边界，关闭时完全不解释；**UDP 数据报的目标名仍是普通域名**，且"HTTPS 证书限制的明确诊断"没有做 |
 | T25 | **部分** | **非 loopback UDP forward 的来源白名单现在真的生效**（收包前校验）；多 Hub 仅新连接切换由 `supervisor.rs` 覆盖；**UDP 命名服务/节点侧 UDP 出口未实现**（发布节点仍用 `TcpStream::connect`，Hub relay 不转发 `Datagram`），UDP 的 `direct` 也未实现。下表另记两处**静默丢数据**的具体缺陷 |
 
-**结论（不给"验收通过"的结论）**：§15.6 把 T01–T05/T16 定为进入发布评审的前置条件，其中 **T04（多实例共享登记）与 T05（跨载体重试）仍是部分**，T16 仍是部分，T07/T18/T20 未验证，T09/T10/T24/T25 仍有未实现的部分。当前**不具备**声明"§12 验收通过"的条件。
+**结论（不给"验收通过"的结论）**：§15.6 把 T01–T05/T16 定为进入发布评审的前置条件，其中 **T04（多实例共享登记）与 T05（跨载体重试）仍是部分**，T16 仍是部分，T07/T18/T20 未验证，T09/T24/T25 仍有未实现的部分。当前**不具备**声明"§12 验收通过"的条件。
 
 ### UDP 上已知的静默错误（不是"没实现"，是"错了"）
 
@@ -156,7 +156,7 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
 | `[socks_service_namespace]` 被解析但从不读取 | 现在真的映射 `svc.<node>.<service>.<suffix>`；形状/ slug 非法一律拒绝，后缀必须有标签边界，关闭时不解释；回归四条 |
 | 丢失的 `OpenResult` 让客户端直接放弃 | §5.2 的两段式：期限到就 `QueryResult`，答案仍走同一个 slot；再拿不到才报 `OpenUnknown`；回归用"故意不答"的 stub Hub |
 
-**仍未修复**（这四项都是独立的功能/重构，各自需要一次完整的闭环，范围与判据已写进 `docs/NEXT-STEPS.md`）：同会话载体**主动恢复**（`Resume` 续传，T09 的另一半，也是 T07 的载体退化切换）、会话与控制队列有界化（T10，含 8 MiB 会话预留与独立 64 KiB 控制队列）、UDP 命名服务与节点侧 UDP 出口及 relay 的 `Datagram` 转发（T25）、多实例共享 nonce 登记（T04，DESIGN §5.1 的 v1 建议是单实例）。动态 forward 的 CLI 与运行中服务这一项（T21 的前置）已在本轮完成：`ForwardManager::run` 现在通过 starter 通道接收运行期新增的条目并起 listener，`wsnet forward add/remove/list` 直接落到它上面。
+**仍未修复**（这三项都是独立的功能/重构，各自需要一次完整的闭环，范围与判据已写进 `docs/NEXT-STEPS.md`）：**同会话换载体**（T09 的另一半，也是 T07 的载体退化切换；注意"主动重传"这一半本轮已完成）、UDP 命名服务与节点侧 UDP 出口及 relay 的 `Datagram` 转发（T25）、多实例共享 nonce 登记（T04，DESIGN §5.1 的 v1 建议是单实例）。本轮已完成的三项：动态 forward 的 CLI 与运行中服务（T21 的前置）、会话出站队列的字节有界化（T10）、§7.3 的同会话主动重传（T09 的一半）。
 
 ### 本轮修掉的真实缺陷（都由新增测试暴露）
 

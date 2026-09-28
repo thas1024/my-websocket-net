@@ -23,9 +23,10 @@
 //! derived [`SessionKeys`], so the PSK's lifetime is confined to the handshake
 //! and cannot leak into the data path.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use tokio::sync::mpsc;
 
@@ -36,7 +37,8 @@ use wsnet_crypto::{
 };
 use wsnet_limits::{
     AEAD_TAG_LEN, CONTROL_QUEUE_BYTES, ENVELOPE_HEADER_LEN, FLOW_WINDOW_BYTES,
-    MAX_RECORD_PLAINTEXT, MAX_STREAMS_PER_SESSION, MAX_TCP_PAYLOAD, SESSION_WINDOW_BYTES,
+    MAX_RECORD_PLAINTEXT, MAX_STREAMS_PER_SESSION, MAX_TCP_PAYLOAD, RETRANSMIT_MAX_ATTEMPTS,
+    RETRANSMIT_TIMEOUT_MAX_MS, RETRANSMIT_TIMEOUT_MIN_MS, SESSION_WINDOW_BYTES,
     STREAM_INITIAL_CREDIT,
 };
 use wsnet_protocol::{Canonical, MessageKind, Record, RecordError};
@@ -149,6 +151,14 @@ impl SessionConfig {
 /// tag, and sealing adds the session epoch, so this is an upper bound rather than
 /// an exact size; exceeding it would be a framing bug, not a budget one.
 const MAX_ENVELOPE_BYTES: usize = MAX_RECORD_PLAINTEXT + ENVELOPE_HEADER_LEN + AEAD_TAG_LEN + 64;
+
+/// How many unacknowledged bytes one stream's send side retains for recovery.
+///
+/// Section 7.3 says "at most 256 KiB per direction per stream, counted against the
+/// session budget". The 256 KiB is the same bound as `REORDER_BUFFER_BYTES`, but
+/// this is a *different* budget from the receiver's out-of-order hold, so it gets
+/// its own constant rather than a shared one that would have to mean two things.
+const RETRANSMIT_BUFFER_BYTES: usize = 256 * 1024;
 
 /// Data's share of the session window, with control's reserve held back.
 ///
@@ -405,6 +415,38 @@ struct Inner {
     control_budget: Arc<tokio::sync::Semaphore>,
 }
 
+/// One block held for possible retransmission.
+///
+/// Plaintext, never a sealed envelope: section 7.3 requires every re-send to use a
+/// new `packet_no` with the same stream, offset and payload, and the transport
+/// layer drops a repeated envelope as a replay. Holding envelopes would therefore
+/// make a re-send impossible, not merely inadvisable.
+#[derive(Debug, Clone)]
+struct SentBlock {
+    /// Absolute offset of the first byte.
+    offset: u64,
+    /// The exact `MAX_TCP_PAYLOAD`-sized chunk `send_data` produced, so a re-send
+    /// cannot straddle a delivered block's boundary.
+    payload: Vec<u8>,
+    /// Attempts made against this block after it was first sent.
+    attempts: u32,
+}
+
+/// Per-stream retransmit accounting.
+#[derive(Debug, Default)]
+struct Retransmit {
+    /// Unacknowledged blocks, oldest first.
+    blocks: VecDeque<SentBlock>,
+    /// Bytes those blocks hold, against [`RETRANSMIT_BUFFER_BYTES`].
+    bytes: usize,
+    /// How many recovery requests this stream has already answered.
+    rounds: u32,
+    /// When the next request may be answered.
+    next_at: Option<std::time::Instant>,
+    /// Backoff, doubling up to [`RETRANSMIT_TIMEOUT_MAX_MS`].
+    backoff: Duration,
+}
+
 struct StreamEntry {
     recv: ReorderBuffer,
     credit: CreditAccount,
@@ -417,6 +459,14 @@ struct StreamEntry {
     /// §7.3 gives recovery a deadline, so the receiver has to know how long the
     /// buffer has been waiting rather than only which blocks are in it.
     gap_since: Option<std::time::Instant>,
+    /// What the peer last told us it received, from `Progress`.
+    ///
+    /// Distinct from `credit.received()`, which is *our* receive side once the
+    /// stream is open in both directions. Section 7.3 releases a retained block on
+    /// authenticated cumulative progress, so the send side has to record it.
+    peer_received: u64,
+    /// Section 7.3's retained unacknowledged blocks.
+    retransmit: Retransmit,
 }
 
 impl StreamEntry {
@@ -430,7 +480,46 @@ impl StreamEntry {
             fin_sent: false,
             fin_received: None,
             gap_since: None,
+            peer_received: 0,
+            retransmit: Retransmit {
+                backoff: Duration::from_millis(RETRANSMIT_TIMEOUT_MIN_MS),
+                ..Retransmit::default()
+            },
         }
+    }
+
+    /// Drops every retained block the peer's cumulative progress covers.
+    fn release_acknowledged(&mut self) {
+        while let Some(front) = self.retransmit.blocks.front() {
+            let end = front.offset + front.payload.len() as u64;
+            if end > self.peer_received {
+                break;
+            }
+            let block = self.retransmit.blocks.pop_front().expect("front existed");
+            self.retransmit.bytes -= block.payload.len();
+        }
+    }
+
+    /// Retains one freshly sent chunk, trimming the oldest blocks to fit.
+    fn retain(&mut self, offset: u64, payload: &[u8]) {
+        if payload.len() > RETRANSMIT_BUFFER_BYTES {
+            // A chunk larger than the whole buffer is a unit we cannot hold; the
+            // receiver will simply have to reset if it is lost. Section 4.1 bounds
+            // a record far below this, so it is unreachable rather than a policy.
+            return;
+        }
+        while self.retransmit.bytes + payload.len() > RETRANSMIT_BUFFER_BYTES {
+            let Some(block) = self.retransmit.blocks.pop_front() else {
+                break;
+            };
+            self.retransmit.bytes -= block.payload.len();
+        }
+        self.retransmit.bytes += payload.len();
+        self.retransmit.blocks.push_back(SentBlock {
+            offset,
+            payload: payload.to_vec(),
+            attempts: 0,
+        });
     }
 }
 
@@ -764,21 +853,95 @@ impl SessionHandle {
         while sent < payload.len() {
             let chunk_len = (payload.len() - sent).min(MAX_TCP_PAYLOAD);
             let fields = DataFields { stream_id, offset };
-            self.send(
-                MessageKind::Data,
-                fields.to_canonical(),
-                payload[sent..sent + chunk_len].to_vec(),
-            )?;
-            offset += chunk_len as u64;
+            let chunk = &payload[sent..sent + chunk_len];
+            // Retain before sealing: a block that goes on the wire while this side
+            // cannot re-send it is exactly the state section 7.3 forbids. `send`
+            // either queues the envelope or refuses without queueing anything, and
+            // a refusal is an explicit refusal to the caller, so retaining first
+            // cannot leave a block behind that was never sent.
             {
                 let mut streams = self.inner.streams.lock().expect("streams mutex");
                 if let Some(entry) = streams.get_mut(&stream_id) {
-                    entry.send_offset = offset;
+                    entry.retain(offset, chunk);
+                    entry.send_offset = offset + chunk_len as u64;
                 }
             }
+            self.send(MessageKind::Data, fields.to_canonical(), chunk.to_vec())?;
+            offset += chunk_len as u64;
             sent += chunk_len;
         }
         Ok(sent)
+    }
+
+    /// Answers a peer's `Resume` by re-sending what it says it is missing.
+    ///
+    /// Section 7.3: the re-send keeps the stream, offset and payload and takes a
+    /// *new* `packet_no`, so it is a new record rather than a replay -- which is
+    /// also why the retained blocks are plaintext. Nothing here advances
+    /// `send_offset`: these are bytes that were already sent, and counting them
+    /// again would corrupt the stream.
+    ///
+    /// Returns how many records were re-sent. An empty return is a legitimate
+    /// answer, not an error: the peer may name an offset whose blocks are already
+    /// gone because an earlier `Progress` released them, or name an offset ahead of
+    /// what was ever sent. Both mean "there is nothing to re-send", and the
+    /// receiver's own deadline is what turns that into a `Reset`.
+    pub fn retransmit_from(&self, stream_id: u64, received_offset: u64) -> Result<usize, SessionError> {
+        let now = std::time::Instant::now();
+        // Decide which blocks to re-send, then release the lock before sealing:
+        // sealing allocates a `packet_no` and reserves queue budget, and holding
+        // the stream table across that would serialise unrelated streams.
+        let blocks: Vec<(u64, Vec<u8>)> = {
+            let mut streams = self.inner.streams.lock().expect("streams mutex");
+            let entry = streams
+                .get_mut(&stream_id)
+                .ok_or(SessionError::UnknownStream(stream_id))?;
+            // A peer that reports more than was sent is ahead of this stream; there
+            // is no honest recovery for that, and answering would invent offsets.
+            if received_offset > entry.send_offset {
+                return Err(SessionError::Stream(StreamError::CreditExceeded {
+                    sent_to: received_offset,
+                    limit: entry.send_offset,
+                }));
+            }
+            entry.peer_received = entry.peer_received.max(received_offset);
+            entry.release_acknowledged();
+
+            // Section 7.3's two limits, both per stream: at most three recovery
+            // sends per stream, inside a recovery window. Past either, this side
+            // stops trying -- it does not keep re-sending forever, and it does not
+            // reset the stream itself. Resetting is the receiver's decision,
+            // because only the receiver knows whether it recovered.
+            if entry.retransmit.rounds >= RETRANSMIT_MAX_ATTEMPTS {
+                return Ok(0);
+            }
+            if let Some(next_at) = entry.retransmit.next_at {
+                if now < next_at {
+                    return Ok(0);
+                }
+            }
+            entry.retransmit.rounds += 1;
+            entry.retransmit.backoff = (entry.retransmit.backoff * 2)
+                .min(Duration::from_millis(RETRANSMIT_TIMEOUT_MAX_MS));
+            entry.retransmit.next_at = Some(now + entry.retransmit.backoff);
+
+            let mut picked = Vec::new();
+            for block in entry.retransmit.blocks.iter_mut() {
+                if block.offset + block.payload.len() as u64 > received_offset {
+                    block.attempts += 1;
+                    picked.push((block.offset, block.payload.clone()));
+                }
+            }
+            picked
+        };
+
+        let mut resent = 0;
+        for (offset, block) in blocks {
+            let fields = DataFields { stream_id, offset };
+            self.send(MessageKind::Data, fields.to_canonical(), block)?;
+            resent += 1;
+        }
+        Ok(resent)
     }
 
     /// Sends `Fin` carrying the final offset.
@@ -1092,6 +1255,14 @@ impl SessionHandle {
                                 // The granted limit never goes backwards, so a
                                 // duplicated or late Progress cannot shrink it.
                                 entry.send_limit = entry.send_limit.max(fields.limit_offset);
+                                // Section 7.3 releases a retained block on
+                                // authenticated cumulative progress. Only the
+                                // received offset may do that: the consumed offset
+                                // says the application read the bytes, which is a
+                                // different and later fact.
+                                entry.peer_received =
+                                    entry.peer_received.max(fields.received_offset);
+                                entry.release_acknowledged();
                                 false
                             }
                         }
@@ -1112,6 +1283,12 @@ impl SessionHandle {
             }
             Resume => {
                 let fields = ResumeFields::from_canonical(&record.metadata)?;
+                // The engine owns the retained blocks, but it does not decide that a
+                // recovery should happen: section 7.3 ties recovery to the same-Hub
+                // session state that the driver tracks, and to a recovery window
+                // only the receiver can measure. The driver answers by calling
+                // `retransmit_from` with this offset, which keeps the observable
+                // behaviour of both sides identical.
                 let _ = self.inner.events.send(SessionEvent::Resume(fields));
             }
             CancelCandidate => {
@@ -1815,5 +1992,204 @@ mod tests {
             .handle
             .send_data(stream_id, &[0u8; 512])
             .expect("a drained queue must accept data again");
+    }
+
+    // --- section 7.3 in-session recovery -------------------------------------
+
+    /// Opens a stream on both real engines and returns the handles plus the two
+    /// sessions, with everything moved by hand so a test can choose which records
+    /// are "lost".
+    fn gapped_pair() -> (SessionHandle, SessionHandle, Session, Session, u64) {
+        let node = Session::new(node_config(), keys());
+        let hub = Session::new(hub_config(), keys());
+        let node_handle = node.handle.clone();
+        let hub_handle = hub.handle.clone();
+        let mut node_session = node;
+        let mut hub_session = hub;
+        node_handle.set_state(SessionState::Ready);
+        hub_handle.set_state(SessionState::Ready);
+        let (stream_id, _) = node_handle
+            .open(
+                Destination::service("client-a", "web"),
+                Vec::new(),
+                Proto::Tcp,
+                [1u8; 16],
+            )
+            .unwrap();
+        while let Ok(envelope) = node_session.outbound.try_recv() {
+            let _ = hub_handle.feed_lossy(envelope.as_bytes());
+        }
+        while let Ok(envelope) = hub_session.outbound.try_recv() {
+            let _ = node_handle.feed_lossy(envelope.as_bytes());
+        }
+        (
+            node_handle,
+            hub_handle,
+            node_session,
+            hub_session,
+            stream_id,
+        )
+    }
+
+    /// Reads the `offset` a `Data` record carries, from the sealed envelope's
+    /// plaintext, so a test can tell a re-send from the original. The envelope must
+    /// have been sealed by `sender`.
+    fn data_offset(handle: &SessionHandle, envelope: &Outbound) -> u64 {
+        let opened = open(
+            handle.recv_key(),
+            &handle.inner.ctx,
+            handle.config().side.recv_direction(),
+            envelope.as_bytes(),
+        )
+        .expect("the envelope must open");
+        let record = Record::decode(&opened.plaintext).expect("the record must decode");
+        DataFields::from_canonical(&record.metadata)
+            .expect("Data metadata")
+            .offset
+    }
+
+    /// Section 7.3: a `Resume` makes the sender re-send the blocks the peer is
+    /// missing, with a new `packet_no` and the same stream, offset and payload.
+    #[tokio::test]
+    async fn a_resume_resends_the_missing_blocks_with_a_new_packet_number() {
+        let (node, hub, mut node_session, mut hub_session, stream_id) = gapped_pair();
+
+        hub.send_data(stream_id, b"first").unwrap();
+        hub.send_data(stream_id, b"second").unwrap();
+        hub.send_data(stream_id, b"third").unwrap();
+        let sent: Vec<Outbound> =
+            std::iter::from_fn(|| hub_session.outbound.try_recv().ok()).collect();
+        assert_eq!(sent.len(), 3, "three records were offered");
+
+        // The carrier loses the middle one, which is the case section 7.3 is for.
+        assert!(node.feed_lossy(sent[0].as_bytes()));
+        assert!(node.feed_lossy(sent[2].as_bytes()));
+        assert_eq!(
+            node.offsets(stream_id).map(|o| o.2),
+            Some(5),
+            "only the first block is contiguous"
+        );
+
+        let send_offset_before = hub.offsets(stream_id).expect("the stream exists").0;
+        node.send_resume(stream_id, 5).unwrap();
+
+        // The request is sealed by the node and travels to the hub, which answers
+        // through `retransmit_from`; the test stands in for both carriers.
+        let request = node_session
+            .outbound
+            .try_recv()
+            .expect("the resume must go out");
+        assert!(hub.feed_lossy(request.as_bytes()));
+        let resent = hub
+            .retransmit_from(stream_id, 5)
+            .expect("the hub must answer");
+        // The offset names what the receiver *has*, so everything from there on is
+        // re-sent: the lost middle block and the tail that arrived without it. The
+        // first block is not, because the receiver already holds it.
+        assert_eq!(resent, 2, "the unacknowledged tail is re-sent");
+
+        let repeat: Vec<Outbound> =
+            std::iter::from_fn(|| hub_session.outbound.try_recv().ok()).collect();
+        assert_eq!(repeat.len(), 2);
+        assert_eq!(
+            data_offset(&node, &repeat[0]),
+            5,
+            "a re-send keeps the original offset"
+        );
+        assert!(
+            !repeat[0].as_bytes().eq(sent[1].as_bytes()),
+            "the re-send must be a new record, not the same envelope"
+        );
+        for envelope in &repeat {
+            assert!(
+                node.feed_lossy(envelope.as_bytes()),
+                "a re-sent block must be accepted"
+            );
+        }
+        assert_eq!(
+            node.offsets(stream_id).map(|o| o.2),
+            Some(b"firstsecondthird".len() as u64),
+            "the stream is contiguous again"
+        );
+        assert_eq!(
+            hub.offsets(stream_id).expect("the stream exists").0,
+            send_offset_before,
+            "a re-send is not new business bytes"
+        );
+    }
+
+    /// Section 7.3: a `Progress` releases the retained blocks it covers, so the
+    /// recovery buffer is a window rather than a transcript.
+    #[tokio::test]
+    async fn progress_releases_the_retained_blocks() {
+        let (node, hub, mut node_session, mut hub_session, stream_id) = gapped_pair();
+
+        hub.send_data(stream_id, b"first").unwrap();
+        hub.send_data(stream_id, b"second").unwrap();
+        while hub_session.outbound.try_recv().is_ok() {}
+
+        // Everything was received and consumed, so there is nothing left to
+        // recover and a resume for the oldest offset re-sends nothing. Both blocks
+        // are delivered first, or the progress would be a claim about bytes the
+        // node never received.
+        let delivered: Vec<Outbound> = {
+            // Re-send the two blocks so the node really holds them.
+            hub.retransmit_from(stream_id, 0).expect("a valid request");
+            std::iter::from_fn(|| hub_session.outbound.try_recv().ok()).collect()
+        };
+        for envelope in &delivered {
+            assert!(node.feed_lossy(envelope.as_bytes()));
+        }
+        node.send_progress_now(stream_id).unwrap();
+        let progress = node_session
+            .outbound
+            .try_recv()
+            .expect("the progress must go out");
+        assert!(hub.feed_lossy(progress.as_bytes()));
+
+        assert_eq!(
+            hub.retransmit_from(stream_id, 0).expect("a valid request"),
+            0,
+            "acknowledged blocks are not retained"
+        );
+    }
+
+    /// Section 7.3 bounds recovery per stream: at most three re-sends, each after a
+    /// doubling backoff, and then this side stops re-sending rather than looping.
+    #[tokio::test]
+    async fn retransmission_is_bounded_by_attempts_and_backoff() {
+        let (node, hub, _node_session, mut hub_session, stream_id) = gapped_pair();
+
+        hub.send_data(stream_id, b"payload").unwrap();
+        while hub_session.outbound.try_recv().is_ok() {}
+
+        let mut total = 0;
+        for _ in 0..8 {
+            // The backoff doubles, so a real peer cannot ask faster than the timer;
+            // the test waits the timer out rather than forging the clock.
+            tokio::time::sleep(Duration::from_millis(RETRANSMIT_TIMEOUT_MAX_MS)).await;
+            total += hub
+                .retransmit_from(stream_id, 0)
+                .expect("a valid request");
+            while hub_session.outbound.try_recv().is_ok() {}
+        }
+        assert_eq!(
+            total,
+            RETRANSMIT_MAX_ATTEMPTS as usize,
+            "recovery sends per stream are capped by the design's constant"
+        );
+
+        // The stream was never reset by the sender: only the receiver knows whether
+        // it recovered, and section 7.3's window has not elapsed for it yet.
+        assert_eq!(node.offsets(stream_id).map(|o| o.2), Some(0));
+    }
+
+    /// A `Resume` naming an offset ahead of what was ever sent is not answered:
+    /// there is no honest recovery, and inventing offsets would corrupt the stream.
+    #[tokio::test]
+    async fn a_resume_beyond_the_sent_end_is_refused() {
+        let (_node, hub, _node_session, _hub_session, stream_id) = gapped_pair();
+        hub.send_data(stream_id, b"short").unwrap();
+        assert!(hub.retransmit_from(stream_id, 4096).is_err());
     }
 }

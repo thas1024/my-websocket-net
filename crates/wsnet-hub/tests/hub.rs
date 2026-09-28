@@ -34,8 +34,8 @@ use wsnet_limits::{
 use wsnet_protocol::{Canonical, MessageKind, Record};
 use wsnet_routing::{AclAction, AclRule, Destination, Proto};
 use wsnet_session::{
-    auth_mac, session_keys, verify_authok, AuthFields, AuthOkFields, HelloFields, HelloOkFields,
-    OpenFields, OpenResultFields, OpenStatus, ServiceRegistration,
+    auth_mac, session_keys, verify_authok, AuthFields, AuthOkFields, DataFields, HelloFields,
+    HelloOkFields, OpenFields, OpenResultFields, OpenStatus, ResumeFields, ServiceRegistration,
 };
 use wsnet_transport::{post, profile, sse};
 
@@ -253,6 +253,56 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
         .position(|window| window == needle)
 }
 
+/// Drains every complete SSE event sitting in a subscription's buffer.
+///
+/// The Hub's downlink is not only stream data: a `Progress` or a `PeerList` can be
+/// interleaved with it, so a test about stream recovery has to skip those rather
+/// than assume the event it waited for is the next one. An incomplete event is left
+/// in the buffer for the next read.
+fn drain_sse_events(conn: &mut RawConn) -> Vec<Vec<u8>> {
+    let raw = std::mem::take(&mut conn.buf);
+    let mut envelopes = Vec::new();
+    let mut consumed = 0usize;
+    while let Some(relative) = find(&raw[consumed..], b"data: ") {
+        let start = consumed + relative;
+        let Some(end) = find(&raw[start..], b"\n\n") else {
+            break;
+        };
+        envelopes.extend(sse::decode(&raw[start..start + end + 2]).expect("the event must decode"));
+        consumed = start + end + 2;
+    }
+    conn.buf = raw[consumed..].to_vec();
+    envelopes
+}
+
+/// Waits for the next downlink `Data` record on `stream_id` and returns its
+/// envelope.
+///
+/// The Hub's downlink is not only stream data: a `Progress` or a `PeerList` can be
+/// interleaved with it, so this skips those rather than assuming the event it
+/// waited for is the next one. Each round waits for one more frame boundary before
+/// draining, which is what makes it a wait rather than a poll.
+async fn read_sse_data(conn: &mut RawConn, node: &NodeSession, stream_id: u64) -> Vec<u8> {
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    loop {
+        for envelope in drain_sse_events(conn) {
+            let record = node.open_envelope(&envelope);
+            if record.kind != MessageKind::Data {
+                continue;
+            }
+            let fields = DataFields::from_canonical(&record.metadata).expect("Data metadata");
+            if fields.stream_id == stream_id {
+                return envelope;
+            }
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "no Data record for stream {stream_id} arrived on the downlink"
+        );
+        conn.wait_for(b"\n\n", Duration::from_secs(10)).await;
+    }
+}
+
 fn decode_chunked(body: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut cursor = 0usize;
@@ -395,6 +445,8 @@ struct NodeSession {
     expires_at: i64,
     /// Allocates one distinct operation id per `Open`, as a real node does.
     next_open: AtomicUsize,
+    /// Allocates one distinct bind-proof tag per request, so a test may poll.
+    next_proof: AtomicUsize,
 }
 
 /// Every carrier path's encoder, mirroring section 4.3 and section 6.4.
@@ -425,6 +477,9 @@ fn node_from_authok(response: &HttpResponse, fields: &AuthFields, mac: &[u8; 32]
         epoch: authok.session_epoch,
         expires_at: authok.expires_at,
         next_open: AtomicUsize::new(0),
+        // The low tags are used by the callers that pass an explicit one, so the
+        // allocator starts clear of them.
+        next_proof: AtomicUsize::new(0x80),
     }
 }
 
@@ -510,6 +565,17 @@ impl NodeSession {
     fn proof(&self, method: &str, path: &str, body: &[u8], tag: u8) -> String {
         let expires_at = (now_secs() + 20).min(self.expires_at);
         self.proof_with_expiry(method, path, body, tag, expires_at)
+    }
+
+    /// Posts one sealed record on a fresh bind proof.
+    ///
+    /// A proof is single-use, so a test that polls cannot keep one tag: the Hub
+    /// refuses the second request carrying the same proof. The tag is therefore
+    /// allocated here rather than passed in, which is what makes repeated polling
+    /// possible at all.
+    async fn post_one(&self, server: &TestServer, envelope: Vec<u8>) -> HttpResponse {
+        let tag = self.next_proof.fetch_add(1, Ordering::SeqCst) as u8;
+        self.post_sealed(server, "/m", vec![envelope], tag).await
     }
 
     /// A bound POST of sealed records, encoded for the path's carrier.
@@ -1326,6 +1392,7 @@ async fn a_websocket_bootstrap_authenticates_on_a_text_frame_then_carries_binary
             epoch: authok.session_epoch,
             expires_at: authok.expires_at,
             next_open: AtomicUsize::new(0),
+            next_proof: AtomicUsize::new(0x80),
         };
 
         // After the bootstrap the carrier is Binary and carries sealed records.
@@ -1483,10 +1550,197 @@ async fn a_downlink_record_produced_with_no_carrier_is_retained_for_the_next_pos
     .await;
 }
 
+/// Section 7.3: a node that lost a downlink record asks for it back, and the Hub
+/// re-sends it as a *new* record with the same stream, offset and payload.
+///
+/// The point of the new record is that the transport layer drops a repeated
+/// envelope as a replay, so a retransmit that reused its envelope would never
+/// arrive. That is observable here without trusting anything internal: the
+/// cleartext header of a sealed envelope carries the `packet_no`, so a re-send
+/// must differ there and match everywhere else.
+#[tokio::test]
+async fn a_resume_makes_the_hub_resend_the_missing_block_as_a_new_record() {
+    within(async {
+        // The Hub dials loopback for this leg, which section 9.3 only allows with
+        // an explicit address rule.
+        let mut acl = rule(NODE_ID, AclAction::ConnectAddress, None, None);
+        acl.host_cidr = Some("127.0.0.1/32".to_string());
+        let server = start_with(vec![acl], Vec::new()).await;
+        let node = authenticate(&server).await;
+        node.register(&server, Vec::new(), 1).await;
+
+        let echo = TcpListener::bind("127.0.0.1:0").await.expect("echo listener");
+        let echo_addr = echo.local_addr().expect("bound");
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut socket, _)) = echo.accept().await else {
+                    return;
+                };
+                tokio::spawn(async move {
+                    let (mut reader, mut writer) = socket.split();
+                    let _ = tokio::io::copy(&mut reader, &mut writer).await;
+                });
+            }
+        });
+
+        let stream_id = 1u64;
+        let destination = Destination::address("127.0.0.1", echo_addr.port());
+
+        // The downlink subscription is installed before the open, so every record the
+        // Hub produces for this stream has a carrier waiting for it. A Hub exit
+        // answers from its own task rather than inside the POST that asked for it, so
+        // the reply is read off the subscription instead of racing a drain.
+        let proof = node.proof("GET", "/e", b"", 0x21);
+        let mut conn = RawConn::connect(server.addr).await;
+        conn.write(
+            format!("GET /e HTTP/1.1\r\nHost: 127.0.0.1\r\n{BIND_PROOF_HEADER}: {proof}\r\n\r\n")
+                .as_bytes(),
+        )
+        .await;
+        let head = conn
+            .read_until(b"\r\n\r\n")
+            .await
+            .expect("the SSE head must arrive");
+        assert!(String::from_utf8_lossy(&head).starts_with("HTTP/1.1 200"));
+
+        let sequence = node.next_open.fetch_add(1, Ordering::SeqCst);
+        let mut request_id = [0x41u8; 16];
+        request_id[..8].copy_from_slice(&sequence.to_be_bytes());
+        let open = OpenFields {
+            request_id,
+            stream_id,
+            proto: Proto::Tcp,
+            destination,
+            via: Vec::new(),
+        };
+        let response = node
+            .post_one(
+                &server,
+                node.seal(MessageKind::Open, open.to_canonical(), Vec::new()),
+            )
+            .await;
+        assert_eq!(response.status, 200);
+
+        assert!(
+            conn.wait_for(b"data: ", Duration::from_secs(10)).await,
+            "a Hub exit answers on the downlink"
+        );
+        let answered = drain_sse_events(&mut conn)
+            .into_iter()
+            .map(|envelope| node.open_envelope(&envelope))
+            .find(|record| record.kind == MessageKind::OpenResult)
+            .expect("the open must be answered");
+        let result = OpenResultFields::from_canonical(&answered.metadata).expect("OpenResult");
+        assert_eq!(result.status, OpenStatus::Ok, "{result:?}");
+
+        // Send one payload and read the record the target echoed back.
+        let data = DataFields {
+            stream_id,
+            offset: 0,
+        };
+        let response = node
+            .post_one(
+                &server,
+                node.seal(MessageKind::Data, data.to_canonical(), b"recover me".to_vec()),
+            )
+            .await;
+        assert_eq!(response.status, 200);
+
+        let original = read_sse_data(&mut conn, &node, stream_id).await;
+        let packet_no_of = |envelope: &[u8]| u64::from_be_bytes(envelope[17..25].try_into().unwrap());
+        let opened = node.open_envelope(&original);
+        let echoed = DataFields::from_canonical(&opened.metadata).expect("Data metadata");
+        assert_eq!(echoed.stream_id, stream_id);
+        assert_eq!(
+            opened.payload.as_slice(),
+            b"recover me".as_slice(),
+            "the target echoed what was sent"
+        );
+        let first_packet_no = packet_no_of(&original);
+
+        // The node never received that record, so it asks for everything from the
+        // offset it does hold contiguously.
+        let resume = ResumeFields {
+            stream_id,
+            received_offset: echoed.offset,
+        };
+        let response = node
+            .post_one(
+                &server,
+                node.seal(MessageKind::Resume, resume.to_canonical(), Vec::new()),
+            )
+            .await;
+        assert_eq!(response.status, 200);
+
+        let resent = read_sse_data(&mut conn, &node, stream_id).await;
+        let opened = node.open_envelope(&resent);
+        assert_eq!(opened.kind, MessageKind::Data);
+        let again = DataFields::from_canonical(&opened.metadata).expect("Data metadata");
+        assert_eq!(
+            (again.stream_id, again.offset),
+            (stream_id, echoed.offset),
+            "a re-send keeps the stream and offset"
+        );
+        assert_eq!(
+            opened.payload.as_slice(),
+            b"recover me".as_slice(),
+            "a re-send keeps the payload"
+        );
+        assert_ne!(
+            packet_no_of(&resent),
+            first_packet_no,
+            "a re-send must be a new record, not the envelope the transport already saw"
+        );
+    })
+    .await;
+}
+
+/// Section 7.3: a `Resume` for a stream this session no longer owns is ignored.
+///
+/// A stale request for a finished stream is a race, not a protocol violation, so
+/// answering it with a `Reset` would turn a harmless late record into a killed
+/// stream — the same reasoning that keeps a `Reset` from being answered with a
+/// `Reset`.
+#[tokio::test]
+async fn a_resume_for_an_unknown_stream_is_ignored_rather_than_reset() {
+    within(async {
+        let server = start_with(Vec::new(), Vec::new()).await;
+        let node = authenticate(&server).await;
+        node.register(&server, Vec::new(), 1).await;
+
+        let resume = ResumeFields {
+            stream_id: 9_999,
+            received_offset: 0,
+        };
+        let response = node
+            .post_sealed(
+                &server,
+                "/m",
+                vec![node.seal(MessageKind::Resume, resume.to_canonical(), Vec::new())],
+                0x31,
+            )
+            .await;
+        assert_eq!(response.status, 200);
+        assert!(
+            node.reply_records(&response).is_empty(),
+            "an unknown stream has nothing to answer with, and must not be reset"
+        );
+
+        // The session is still usable, which a Reset would have ended.
+        let ping = node.seal(MessageKind::Ping, Canonical::empty_object(), Vec::new());
+        let response = node.post_sealed(&server, "/m", vec![ping], 0x32).await;
+        assert_eq!(response.status, 200);
+        assert!(node
+            .reply_records(&response)
+            .iter()
+            .any(|record| record.kind == MessageKind::Pong));
+    })
+    .await;
+}
+
 /// Section 9.1: an unbound SSE subscription is refused before any headers.
 #[tokio::test]
-async fn an_unbound_sse_subscription_is_refused_with_the_site_failure() {
-    within(async {
+async fn an_unbound_sse_subscription_is_refused_with_the_site_failure() {    within(async {
         let server = start_with(Vec::new(), Vec::new()).await;
         let response = http_request(server.addr, "GET", "/e", &[], b"").await;
         assert_eq!(response.status, 404);
