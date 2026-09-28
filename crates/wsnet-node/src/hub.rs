@@ -894,6 +894,7 @@ impl Driver {
                     handle,
                     fields.request_id,
                     fields.stream_id,
+                    fields.proto,
                     target,
                     rx,
                 ));

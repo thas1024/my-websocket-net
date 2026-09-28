@@ -16,6 +16,7 @@
 //! is actually carried.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -26,6 +27,8 @@ use tokio::time::timeout;
 use wsnet_config::{ClientConfig, ServerConfig};
 use wsnet_hub::{Hub, NodeSecrets};
 use wsnet_node::{Node, NodeOptions};
+use wsnet_socks::{encode_target, encode_udp_datagram, SocksTarget};
+use wsnet_socks::Command;
 
 const PSK: [u8; 32] = [0x3D; 32];
 
@@ -744,6 +747,237 @@ destination = {{ type = "address", host = "127.0.0.1", port = {target_port} }}
     caller.shutdown();
     hop1.shutdown();
     hop2.shutdown();
+    hub_task.abort();
+    let _ = std::fs::remove_file(&key_path);
+    let _ = std::fs::remove_dir(&scratch);
+}
+
+/// Runs the RFC 1928 UDP ASSOCIATE handshake and returns the controlling TCP
+/// connection plus the relay address the node advertised.
+///
+/// The controlling connection has to stay open: section 7.4 binds the association
+/// to it, so dropping it ends the association.
+async fn udp_associate(addr: std::net::SocketAddr) -> Result<(TcpStream, std::net::SocketAddr), u8> {
+    let mut stream = timeout(Duration::from_secs(10), TcpStream::connect(addr))
+        .await
+        .expect("connect timed out")
+        .expect("connect");
+    stream
+        .write_all(&[0x05, 0x01, 0x00])
+        .await
+        .expect("greeting");
+    let mut method = [0u8; 2];
+    stream
+        .read_exact(&mut method)
+        .await
+        .expect("method reply");
+    assert_eq!(method, [0x05, 0x00], "the node must accept no-auth");
+
+    let mut request = vec![0x05, Command::UdpAssociate.as_u8(), 0x00];
+    encode_target(
+        &SocksTarget::Ip("127.0.0.1".parse().expect("loopback")),
+        &mut request,
+    )
+    .expect("encode target");
+    request.extend_from_slice(&0u16.to_be_bytes());
+    stream.write_all(&request).await.expect("request");
+
+    let mut head = [0u8; 4];
+    stream.read_exact(&mut head).await.expect("reply head");
+    assert_eq!(head[0], 0x05);
+    let code = head[1];
+    let mut body = [0u8; 6];
+    stream.read_exact(&mut body).await.expect("reply body");
+    if code != 0 {
+        return Err(code);
+    }
+    let bind = std::net::SocketAddr::new(
+        std::net::IpAddr::from([body[0], body[1], body[2], body[3]]),
+        u16::from_be_bytes([body[4], body[5]]),
+    );
+    Ok((stream, bind))
+}
+
+/// One client datagram, header included.
+fn udp_datagram(target: &SocksTarget, port: u16, payload: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    encode_udp_datagram(target, port, payload, &mut out).expect("encode datagram");
+    out
+}
+
+/// A datagram chain that would have to exit at a node is refused, not TCP-dialled.
+///
+/// This pins a real defect: `plan_inbound` never read `Open.proto`, and
+/// `serve_inbound` called `TcpStream::connect`, so a UDP route whose exit was a node
+/// connected a *TCP* socket to the UDP port and then dropped every datagram, with
+/// nothing reported anywhere. The anti-assertion here is the accept counter: the
+/// target is a UDP socket, so a TCP connection on that port number is proof the
+/// wrong transport was used.
+#[tokio::test]
+async fn a_udp_route_cannot_exit_at_a_node() {
+    init_tracing();
+    let scratch = scratch_dir("udp-exit");
+    let key_path = scratch.join("shared.key");
+    std::fs::write(&key_path, psk_hex()).expect("write the shared key");
+    let key = toml_path(&key_path);
+
+    // A real UDP echo, plus a TCP listener on the *same port number* that counts
+    // anything connecting to it. The counter is what fails without the refusal.
+    let udp_echo = tokio::net::UdpSocket::bind("127.0.0.1:0")
+        .await
+        .expect("bind the udp echo");
+    let target_port = udp_echo.local_addr().expect("echo addr").port();
+    tokio::spawn(async move {
+        let mut buffer = vec![0u8; 65_535];
+        while let Ok((len, from)) = udp_echo.recv_from(&mut buffer).await {
+            if udp_echo.send_to(&buffer[..len], from).await.is_err() {
+                break;
+            }
+        }
+    });
+    let tcp_probe = TcpListener::bind(("127.0.0.1", target_port))
+        .await
+        .expect("a tcp listener can share a port number with a udp socket");
+    let accepts = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&accepts);
+    tokio::spawn(async move {
+        while let Ok((socket, _)) = tcp_probe.accept().await {
+            counted.fetch_add(1, Ordering::SeqCst);
+            drop(socket);
+        }
+    });
+
+    let hub_listener = TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind hub");
+    let hub_port = hub_listener.local_addr().expect("hub addr").port();
+    let server_toml = format!(
+        r#"
+[server]
+hub_id = "hub-a"
+listen = "127.0.0.1:{hub_port}"
+relay_allow = ["hop"]
+
+[[nodes]]
+id = "caller"
+key_id = "call-1"
+secret_file = "{key}"
+
+[[nodes]]
+id = "hop"
+key_id = "hop-1"
+secret_file = "{key}"
+
+# The Hub authorises the chain edge and a *udp* rule for the target, so the Hub is
+# not what refuses this: the exit node is.
+[[acl]]
+caller = "caller"
+action = "relay"
+node = "hop"
+allow = true
+
+[[acl]]
+caller = "caller"
+action = "connect_address"
+host_cidr = "127.0.0.1/32"
+ports = [{target_port}]
+proto = "udp"
+allow = true
+"#
+    );
+    let server_config = ServerConfig::from_toml(&server_toml).expect("the server must parse");
+    let secrets = NodeSecrets::from_server_config(&server_config).expect("the secrets must load");
+    let hub = Arc::new(Hub::new(server_config, secrets).expect("the Hub must start"));
+    let hub_task = tokio::spawn(Arc::clone(&hub).serve(hub_listener));
+
+    let hop_socks = free_port().await;
+    let hop = start_node(&format!(
+        r#"
+[client]
+node_id = "hop"
+socks_listen = "127.0.0.1:{hop_socks}"
+allow_node_address = ["127.0.0.1/32"]
+
+[[servers]]
+hub_id = "hub-a"
+url = "http://127.0.0.1:{hub_port}"
+key_id = "hop-1"
+secret_file = "{key}"
+priority = 1
+
+[router]
+final = "server"
+"#
+    ))
+    .await;
+
+    let caller_socks = free_port().await;
+    let caller = start_node(&format!(
+        r#"
+[client]
+node_id = "caller"
+socks_listen = "127.0.0.1:{caller_socks}"
+udp_enabled = true
+
+[[servers]]
+hub_id = "hub-a"
+url = "http://127.0.0.1:{hub_port}"
+key_id = "call-1"
+secret_file = "{key}"
+priority = 1
+
+[router]
+final = "server"
+
+# The chain names `hop` as the exit for this datagram target, so the leg reaches
+# `hop` as an inbound open with `proto = "udp"`.
+[[router.rules]]
+match = ["cidr:127.0.0.1/32"]
+via = ["hop"]
+"#
+    ))
+    .await;
+
+    let socks = caller.socks_addr().expect("the caller must have bound socks5");
+    let (control, bind) = udp_associate(socks)
+        .await
+        .expect("datagram inbound is enabled on the caller");
+    let client = tokio::net::UdpSocket::bind("127.0.0.1:0")
+        .await
+        .expect("client bind");
+    for _ in 0..3 {
+        client
+            .send_to(
+                &udp_datagram(
+                    &SocksTarget::Ip("127.0.0.1".parse().expect("loopback")),
+                    target_port,
+                    b"must not be dialled",
+                ),
+                bind,
+            )
+            .await
+            .expect("send");
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+
+    // Nothing may come back, and above all the hop must never have opened a TCP
+    // connection to the UDP target.
+    let mut buffer = vec![0u8; 2048];
+    assert!(
+        tokio::time::timeout(Duration::from_secs(2), client.recv_from(&mut buffer))
+            .await
+            .is_err(),
+        "a udp route has no exit at a node, so nothing may be answered"
+    );
+    assert_eq!(
+        accepts.load(Ordering::SeqCst),
+        0,
+        "the hop must refuse the leg instead of dialling the udp port over tcp"
+    );
+
+    drop(control);
+    caller.shutdown();
+    hop.shutdown();
     hub_task.abort();
     let _ = std::fs::remove_file(&key_path);
     let _ = std::fs::remove_dir(&scratch);

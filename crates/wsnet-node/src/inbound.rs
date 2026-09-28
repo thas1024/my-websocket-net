@@ -23,6 +23,7 @@ use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tracing::{debug, trace};
 
+use wsnet_routing::Proto;
 use wsnet_session::{
     OpenFields, OpenResultFields, OpenStatus, ResetReason, ServiceRegistration, SessionHandle,
 };
@@ -159,6 +160,20 @@ pub fn plan_inbound(
             ))
         }
     };
+
+    // This node has no datagram exit at all, so a `Proto::Udp` leg it would have to
+    // dial or forward is refused explicitly. Before this check the protocol field
+    // was never read here: `serve_inbound` called `TcpStream::connect`, so a UDP
+    // route whose exit was a node connected a *TCP* socket to the UDP port and the
+    // caller's datagrams were dropped with no error anywhere. A silent
+    // wrong-transport dial is worse than a refusal, which at least reaches the
+    // caller as an `OpenResult`.
+    if fields.proto == Proto::Udp {
+        return Err(InboundRefusal::new(
+            OpenStatus::Denied,
+            "this node has no udp exit; a datagram route cannot terminate here",
+        ));
+    }
 
     // Section 7.1: a hop is told the rest of the chain in the leg's own `via`.
     if !fields.via.is_empty() {
@@ -308,9 +323,27 @@ pub(crate) async fn serve_inbound(
     handle: SessionHandle,
     request_id: [u8; 16],
     stream_id: u64,
+    proto: Proto,
     target: ResolvedTarget,
     mut events: mpsc::UnboundedReceiver<StreamMsg>,
 ) {
+    // [`plan_inbound`] refuses a datagram leg, and this is the same refusal one
+    // layer deeper: the caller here is the session driver, so a route that reached
+    // this point would otherwise be dialled over TCP while the peer sends
+    // datagrams. Defense in depth for a silent wrong-transport dial, which is the
+    // kind of bug that produces no error at all.
+    if proto != Proto::Tcp {
+        debug!(%stream_id, ?proto, "refusing a non-tcp inbound leg");
+        let result = OpenResultFields {
+            request_id,
+            stream_id,
+            status: OpenStatus::Denied,
+            detail: "this node has no udp exit".to_string(),
+        };
+        let _ = handle.send_open_result(&result);
+        return;
+    }
+
     // The dial happens before the answer, because section 7.1 only allows a
     // success to be reported once the target really exists.
     let mut socket = match TcpStream::connect((target.host.as_str(), target.port)).await {
@@ -509,6 +542,65 @@ mod tests {
             destination,
             via: Vec::new(),
         }
+    }
+
+    /// A datagram leg must be refused, whatever shape it has.
+    ///
+    /// Before this check the protocol field was never read here and
+    /// `serve_inbound` dialled TCP, so a UDP route that reached a node as its exit
+    /// connected a TCP socket to a UDP port and then dropped every datagram — with
+    /// no error on either side. Every shape that can reach the node is covered,
+    /// because the refusal has to happen before a plan is chosen rather than inside
+    /// one branch of it.
+    #[test]
+    fn a_datagram_leg_is_refused_in_every_shape() {
+        let services = vec![registration("dns", "127.0.0.1:5353")];
+        let policy = InboundPolicy::deny_all();
+        let datagram = |destination: Destination, via: Vec<String>| OpenFields {
+            proto: Proto::Udp,
+            via,
+            ..open(destination)
+        };
+
+        // A plain address, as a `via` chain's exit sees it.
+        let address = plan_inbound(
+            "hop",
+            &services,
+            &policy,
+            &datagram(Destination::address("127.0.0.1", 5353), Vec::new()),
+        );
+        assert!(matches!(address, Err(ref refusal) if refusal.status == OpenStatus::Denied));
+
+        // A service this very node publishes.
+        let service = plan_inbound(
+            "hop",
+            &services,
+            &policy,
+            &datagram(Destination::service("hop", "dns"), Vec::new()),
+        );
+        assert!(matches!(service, Err(ref refusal) if refusal.status == OpenStatus::Denied));
+
+        // A leg with hops left, which would otherwise be forwarded.
+        let chained = plan_inbound(
+            "hop",
+            &services,
+            &policy,
+            &datagram(
+                Destination::address("127.0.0.1", 5353),
+                vec!["other".to_string()],
+            ),
+        );
+        assert!(matches!(chained, Err(ref refusal) if refusal.status == OpenStatus::Denied));
+
+        // The same shapes over TCP are untouched, so the refusal is about the
+        // protocol and not about the destination.
+        let tcp = plan_inbound(
+            "hop",
+            &services,
+            &policy,
+            &open(Destination::service("hop", "dns")),
+        );
+        assert!(matches!(tcp, Ok(InboundPlan::Dial(_))));
     }
 
     #[test]

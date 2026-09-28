@@ -53,7 +53,7 @@
 
 ### 实测记录
 
-`cargo test --workspace` 为 **696 passed / 0 failed**，`cargo clippy --workspace --all-targets -- -D warnings` 干净。
+`cargo test --workspace` 为 **698 passed / 0 failed**，`cargo clippy --workspace --all-targets -- -D warnings` 干净。
 
 **端到端验收**（均真实进程内跑真 Hub + 真节点，无桩）：
 
@@ -120,11 +120,11 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
 
 ### UDP 上已知的静默错误（不是"没实现"，是"错了"）
 
-一次针对 UDP 的只读审查在 `7f1a8e3` 上找到了两处会**静默丢数据**的行为。它们与"UDP 命名服务未实现"不同：前者是"没做"，这两条是"报着成功、实际什么都没做"，因此单列出来。
+一次针对 UDP 的只读审查找到了两处会**静默丢数据**的行为。它们与"UDP 命名服务未实现"不同：前者是"没做"，这两条是"报着成功、实际什么都没做"，因此单列出来。第二行已在后续提交中修掉，保留在此是为了记录它曾经的样子与现在的回归测试。
 
 | 缺陷 | 触发条件 | 实际发生什么 | 关键位置 |
 | --- | --- | --- | --- |
-| **UDP 路由的出口是节点时，节点用 TCP 去拨** | **已发布的配置就能构造**：`[[router.rules]] via = ["A"]`（`RouteRule` 没有 proto 字段），调用方 `udp_enabled = true` | `plan_inbound` / `resolve_inbound` / `on_inbound_open` 完全不看 `Open.fields.proto`，节点 A 执行 `TcpStream::connect` 去拨那个 UDP 端口；调用方的数据报被静默丢弃，没有任何错误回到调用方 | `crates/wsnet-node/src/inbound.rs:316`、`:146-197`、`:204-279`；`node/hub.rs:769-830`；`udp.rs:189-192` |
+| **UDP 路由的出口是节点时，节点用 TCP 去拨** | ~~**已发布的配置就能构造**~~ **本轮已修** | 原行为：`plan_inbound` / `resolve_inbound` / `on_inbound_open` 完全不看 `Open.fields.proto`，节点 A 执行 `TcpStream::connect` 去拨那个 UDP 端口，调用方的数据报被静默丢弃。**现在 `plan_inbound` 在任何分支之前就拒绝 `Proto::Udp`**（`inbound.rs:171`），`serve_inbound` 再加一道同义守卫，调用方拿到显式 `OpenResult{Denied}` 而不是一个 TCP 拨号。回归：`crates/wsnet-node/src/inbound.rs` 的 `a_datagram_leg_is_refused_in_every_shape`（三种形状 + TCP 对照，去掉守卫即失败）与 `crates/wsnet-node/tests/multihop.rs` 的 `a_udp_route_cannot_exit_at_a_node`（真 Hub + 真两节点 + 真 UDP 目标，并断言同端口号的 TCP 监听器一次连接都没有） |
 | **UDP forward 指向命名服务时"绑定成功"然后黑洞** | `USAGE.md:259-270` 的示例：`wsnet forward add --node client-a --service dns --proto udp` | 配置校验接受、CLI 接受、`ForwardManager::add` 绑定成功并报 `BOUND`，但 `ForwardUdpOpener` 拒绝一切 `host_port() == None` 的目标（即一切 ServiceTarget），于是每个数据报只留一条 `warn!` 后被丢掉 | `crates/wsnet-node/src/forward.rs:172-178`；`crates/wsnet-forward/src/udp.rs:596-600`；`wsnet-config/src/lib.rs:1243` |
 
 同一轮审查还记下三条尚未处置的事实，量级较小但同样是"文档承诺了、代码没做"：
