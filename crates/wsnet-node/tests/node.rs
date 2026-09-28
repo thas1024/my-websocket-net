@@ -18,7 +18,7 @@ use support::{free_port, wait_for, within, StubConfig, StubHub, StubNetwork};
 
 use wsnet_config::{ClientConfig, ForwardConfig, ServerEntry, ServiceConfig};
 use wsnet_crypto::Psk;
-use wsnet_node::{HubSession, Node, NodeError, NodeOptions};
+use wsnet_node::{HubSession, Node, NodeError, NodeOptions, SessionBudgets, SessionParams};
 use wsnet_routing::{Destination, Proto};
 use wsnet_session::{HandshakeError, SessionState, SUPPORTED_CAPABILITIES};
 
@@ -123,11 +123,14 @@ async fn hello_ok_gates_ready_and_refuses_an_early_open() {
     let transport = within(silent.transport()).await;
     let session = within(HubSession::connect(
         silent.endpoint("hub-a"),
-        "client-a".to_string(),
         psk(),
-        Vec::new(),
-        wsnet_node::InboundPolicy::deny_all(),
-        capabilities(),
+        SessionParams {
+            node_id: "client-a".to_string(),
+            services: Vec::new(),
+            inbound_policy: wsnet_node::InboundPolicy::deny_all(),
+            capabilities: capabilities(),
+            budgets: SessionBudgets::default(),
+        },
         transport,
     ))
     .await
@@ -158,11 +161,14 @@ async fn hello_ok_gates_ready_and_refuses_an_early_open() {
     let transport = within(live.transport()).await;
     let session = within(HubSession::connect(
         live.endpoint("hub-a"),
-        "client-a".to_string(),
         psk(),
-        Vec::new(),
-        wsnet_node::InboundPolicy::deny_all(),
-        capabilities(),
+        SessionParams {
+            node_id: "client-a".to_string(),
+            services: Vec::new(),
+            inbound_policy: wsnet_node::InboundPolicy::deny_all(),
+            capabilities: capabilities(),
+            budgets: SessionBudgets::default(),
+        },
         transport,
     ))
     .await

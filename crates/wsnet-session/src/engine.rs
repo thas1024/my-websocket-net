@@ -35,7 +35,9 @@ use wsnet_crypto::{
     SessionKeys,
 };
 use wsnet_limits::{
-    FLOW_WINDOW_BYTES, MAX_STREAMS_PER_SESSION, MAX_TCP_PAYLOAD, STREAM_INITIAL_CREDIT,
+    AEAD_TAG_LEN, CONTROL_QUEUE_BYTES, ENVELOPE_HEADER_LEN, FLOW_WINDOW_BYTES,
+    MAX_RECORD_PLAINTEXT, MAX_STREAMS_PER_SESSION, MAX_TCP_PAYLOAD, SESSION_WINDOW_BYTES,
+    STREAM_INITIAL_CREDIT,
 };
 use wsnet_protocol::{Canonical, MessageKind, Record, RecordError};
 use wsnet_routing::{Destination, Proto};
@@ -99,6 +101,10 @@ pub struct SessionConfig {
     pub flow_window: u64,
     /// Concurrent stream cap.
     pub max_streams: usize,
+    /// Session-wide cap on sealed bytes queued for the carrier (section 7.5).
+    pub session_window_bytes: u64,
+    /// Control's reserved share of [`Self::session_window_bytes`], in bytes.
+    pub control_queue_bytes: usize,
 }
 
 impl SessionConfig {
@@ -118,8 +124,45 @@ impl SessionConfig {
             side,
             flow_window: FLOW_WINDOW_BYTES,
             max_streams: MAX_STREAMS_PER_SESSION,
+            session_window_bytes: SESSION_WINDOW_BYTES,
+            control_queue_bytes: CONTROL_QUEUE_BYTES,
         }
     }
+
+    /// The byte budget for the queue behind the bulk data lane.
+    ///
+    /// Section 7.5 requires a session-wide cap on unconsumed business bytes *and*
+    /// a control reserve that a saturated data queue must leave free, so data is
+    /// admitted against the window minus the reserve. That arithmetic is the same
+    /// [`default_data_budget`] does for a defaulted configuration; it lives here
+    /// as well so a caller that overrides one value without the other cannot
+    /// silently hand control's reserve to data.
+    pub fn data_budget_bytes(&self) -> u64 {
+        data_budget_bytes(self.session_window_bytes, self.control_queue_bytes)
+    }
+}
+
+/// The largest envelope the queue can ever be handed, for the semaphore permits
+/// the byte budgets need (`u32`, because that is what a semaphore counts).
+///
+/// A sealed record is the plaintext limit plus the envelope header and the AEAD
+/// tag, and sealing adds the session epoch, so this is an upper bound rather than
+/// an exact size; exceeding it would be a framing bug, not a budget one.
+const MAX_ENVELOPE_BYTES: usize = MAX_RECORD_PLAINTEXT + ENVELOPE_HEADER_LEN + AEAD_TAG_LEN + 64;
+
+/// Data's share of the session window, with control's reserve held back.
+///
+/// Returns `0` when the reserve covers the whole window: the caller then has a
+/// control-only session rather than a data lane that quietly eats control's
+/// reserve, and every data send is refused with an explicit budget error instead
+/// of a silent overrun.
+fn data_budget_bytes(session_window_bytes: u64, control_queue_bytes: usize) -> u64 {
+    session_window_bytes.saturating_sub(control_queue_bytes as u64)
+}
+
+/// A byte budget as semaphore permits, clamped to what a semaphore can count.
+fn permits(bytes: u64) -> usize {
+    bytes.min(u32::MAX as u64) as usize
 }
 
 /// Session lifecycle (DESIGN.md section 5.3).
@@ -177,6 +220,21 @@ pub enum SessionError {
     /// Business traffic was attempted before `HelloOk`.
     #[error("session is not ready for business traffic")]
     NotReady,
+    /// The outbound queue is at its section 7.5 budget.
+    ///
+    /// This is behaviour under a slow consumer, not a protocol error: the carrier
+    /// has not written the sealed envelopes it was handed, so the engine refuses
+    /// more rather than growing without bound. A `data` lane refusal leaves the
+    /// control reserve untouched, so `Progress`, `Resume`, `Reset` and keepalives
+    /// still go out while the data path is refusing — which is what lets the peer
+    /// learn what has been consumed and unblock the sender.
+    #[error("outbound {lane} queue is at its {budget}-byte budget")]
+    QueueFull {
+        /// `data` or `control`.
+        lane: &'static str,
+        /// The budget that was reached, in bytes.
+        budget: usize,
+    },
 }
 
 /// Something the caller must react to.
@@ -248,7 +306,76 @@ pub struct Session {
     /// Events for the caller to arbitrate.
     pub events: mpsc::UnboundedReceiver<SessionEvent>,
     /// Sealed envelopes to hand to a carrier.
-    pub outbound: mpsc::UnboundedReceiver<Vec<u8>>,
+    pub outbound: mpsc::UnboundedReceiver<Outbound>,
+}
+
+/// One sealed envelope on its way to a carrier, with the queue budget it holds.
+///
+/// Section 7.5 makes the queue a *byte* budget rather than a message count, so
+/// the permit that reserves those bytes travels with the envelope: it is released
+/// when the carrier drops this value, which is when the bytes have actually left
+/// the queue. A tuple would work too, but the type keeps the byte budget from
+/// being forgotten at a call site — the carrier cannot read the envelope without
+/// naming it.
+#[derive(Debug)]
+pub struct Outbound {
+    envelope: Vec<u8>,
+    /// `None` only for a value built by a test that bypasses the budget.
+    _permit: Option<tokio::sync::OwnedSemaphorePermit>,
+}
+
+impl Outbound {
+    /// Wraps an already-sealed envelope without taking queue budget.
+    ///
+    /// Only for code that produced the bytes outside the engine — a test that wants
+    /// to hand-feed one specific record, for instance. Every production path goes
+    /// through [`SessionHandle::send`], which reserves the budget first.
+    pub fn without_budget(envelope: Vec<u8>) -> Self {
+        Outbound {
+            envelope,
+            _permit: None,
+        }
+    }
+
+    /// The sealed bytes to write.
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.envelope
+    }
+
+    /// Takes the sealed bytes, releasing the queue budget as it goes.
+    pub fn into_vec(self) -> Vec<u8> {
+        self.envelope
+    }
+
+    /// How many bytes of the session budget this envelope holds.
+    pub fn len(&self) -> usize {
+        self.envelope.len()
+    }
+
+    /// Whether this envelope is empty; always `false` in practice, and present so
+    /// clippy's `len_without_is_empty` does not have to be silenced.
+    pub fn is_empty(&self) -> bool {
+        self.envelope.is_empty()
+    }
+}
+
+impl AsRef<[u8]> for Outbound {
+    fn as_ref(&self) -> &[u8] {
+        &self.envelope
+    }
+}
+
+/// Which queue budget a message draws on.
+///
+/// Section 7.5 gives control its own 64 KiB per session so that a saturated data
+/// queue cannot delay `Progress`, `Resume`, `Reset` or a keepalive. The split is
+/// therefore not "how important is this message" but "may a full data queue
+/// block it": `Data` is the bulk flow that fills queues, and `Datagram` is a
+/// best-effort real-time message whose own 256-datagram queue is already bounded
+/// per association (section 7.4), so it belongs with control rather than behind a
+/// TCP window.
+const fn is_bulk(kind: MessageKind) -> bool {
+    matches!(kind, MessageKind::Data)
 }
 
 /// A cloneable handle to one session.
@@ -263,11 +390,19 @@ struct Inner {
     keys: SessionKeys,
     send_allocator: PacketNoAllocator,
     recv_window: Mutex<ReplayWindow>,
-    outbound: mpsc::UnboundedSender<Vec<u8>>,
+    outbound: mpsc::UnboundedSender<Outbound>,
     events: mpsc::UnboundedSender<SessionEvent>,
     state: Mutex<SessionState>,
     streams: Mutex<HashMap<u64, StreamEntry>>,
     next_stream_id: AtomicU64,
+    /// Sealed bytes queued for a carrier that have not been written yet.
+    ///
+    /// Data draws on this; control may fall back to it once its own reserve is
+    /// spent, which is what keeps the reserve available to control in the first
+    /// place.
+    data_budget: Arc<tokio::sync::Semaphore>,
+    /// Sealed bytes of control messages queued but not yet written.
+    control_budget: Arc<tokio::sync::Semaphore>,
 }
 
 struct StreamEntry {
@@ -313,6 +448,15 @@ impl Session {
             config.session_id,
             config.session_epoch,
         );
+        // Section 7.5's two budgets. The control semaphore counts only control's
+        // reserve, so control can always take it back even when the data lane has
+        // spent everything it is allowed to.
+        let data_budget = Arc::new(tokio::sync::Semaphore::new(permits(
+            config.data_budget_bytes(),
+        )));
+        let control_budget = Arc::new(tokio::sync::Semaphore::new(permits(
+            config.control_queue_bytes as u64,
+        )));
         let inner = Inner {
             next_stream_id: AtomicU64::new(config.side.first_stream_id()),
             config,
@@ -324,6 +468,8 @@ impl Session {
             events: events_tx,
             state: Mutex::new(SessionState::Offline),
             streams: Mutex::new(HashMap::new()),
+            data_budget,
+            control_budget,
         };
         Session {
             handle: SessionHandle {
@@ -421,6 +567,13 @@ impl SessionHandle {
     }
 
     /// Seals and queues one message.
+    ///
+    /// The queue is bounded by section 7.5's byte budget. A full queue is refused
+    /// with [`SessionError::QueueFull`] rather than waited on: these send methods
+    /// are synchronous because the Hub's HTTP handlers and data plane call them
+    /// from non-async contexts, so blocking is not available and an unbounded
+    /// channel would be the only alternative -- which is exactly what let a slow
+    /// consumer grow the process without limit.
     pub fn send(
         &self,
         kind: MessageKind,
@@ -441,10 +594,60 @@ impl SessionHandle {
             packet_no,
             &plaintext,
         )?;
+        // Reserve the queue budget before queueing, so the bytes are accounted for
+        // from the moment they exist. The permit rides with the envelope and is
+        // released when the carrier drops it, which is when the bytes have left.
+        let permit = self.reserve(kind, envelope.len())?;
         self.inner
             .outbound
-            .send(envelope)
+            .send(Outbound {
+                envelope,
+                _permit: Some(permit),
+            })
             .map_err(|_| SessionError::Closed)
+    }
+
+    /// Takes the byte budget one envelope needs, or refuses.
+    ///
+    /// `Data` draws only on the data lane and may *not* fall back to control's
+    /// reserve: that reserve has to still be there when a `Progress` needs to
+    /// unblock the very sender that filled the data lane, so data must never be
+    /// able to spend it.
+    ///
+    /// Control tries the data lane first and falls back to its reserve. The order
+    /// matters: the other way round, a burst of control traffic would drain the
+    /// reserve while the data lane was still empty, and the `Reset` that has to
+    /// follow the burst would then be the message that cannot go out.
+    fn reserve(
+        &self,
+        kind: MessageKind,
+        bytes: usize,
+    ) -> Result<tokio::sync::OwnedSemaphorePermit, SessionError> {
+        let count = u32::try_from(bytes).map_err(|_| SessionError::QueueFull {
+            lane: if is_bulk(kind) { "data" } else { "control" },
+            budget: MAX_ENVELOPE_BYTES,
+        })?;
+        let data = Arc::clone(&self.inner.data_budget);
+        let (first, second, lane, budget) = if is_bulk(kind) {
+            (data, None, "data", self.inner.config.data_budget_bytes() as usize)
+        } else {
+            (
+                data,
+                Some(Arc::clone(&self.inner.control_budget)),
+                "control",
+                self.inner.config.control_queue_bytes,
+            )
+        };
+        match first.try_acquire_many_owned(count) {
+            Ok(permit) => Ok(permit),
+            Err(tokio::sync::TryAcquireError::NoPermits) => match second {
+                Some(reserve) => reserve
+                    .try_acquire_many_owned(count)
+                    .map_err(|_| SessionError::QueueFull { lane, budget }),
+                None => Err(SessionError::QueueFull { lane, budget }),
+            },
+            Err(tokio::sync::TryAcquireError::Closed) => Err(SessionError::Closed),
+        }
     }
 
     /// Sends a metadata-only message.
@@ -1014,10 +1217,10 @@ mod tests {
             loop {
                 tokio::select! {
                     Some(envelope) = node.outbound.recv() => {
-                        let _ = hub_for_task.feed_lossy(&envelope);
+                        let _ = hub_for_task.feed_lossy(envelope.as_bytes());
                     }
                     Some(envelope) = hub.outbound.recv() => {
-                        let _ = node_for_task.feed_lossy(&envelope);
+                        let _ = node_for_task.feed_lossy(envelope.as_bytes());
                     }
                     else => break,
                 }
@@ -1178,21 +1381,21 @@ mod tests {
         // The handshake is moved by hand so this test can choose which records
         // reach the node.
         while let Ok(envelope) = node_session.outbound.try_recv() {
-            let _ = hub_handle.feed_lossy(&envelope);
+            let _ = hub_handle.feed_lossy(envelope.as_bytes());
         }
         while let Ok(envelope) = hub_session.outbound.try_recv() {
-            let _ = node_handle.feed_lossy(&envelope);
+            let _ = node_handle.feed_lossy(envelope.as_bytes());
         }
         assert!(hub_handle.offsets(stream_id).is_some());
 
         let now = std::time::Instant::now();
         // A block with no gap is never stalled, however long it stays quiet.
         hub_handle.send_data(stream_id, b"ok").unwrap();
-        let first: Vec<Vec<u8>> =
+        let first: Vec<Outbound> =
             std::iter::from_fn(|| hub_session.outbound.try_recv().ok()).collect();
         assert_eq!(first.len(), 1);
         assert!(
-            node_handle.feed_lossy(&first[0]),
+            node_handle.feed_lossy(first[0].as_bytes()),
             "the in-order record must be accepted"
         );
         assert_eq!(node_handle.offsets(stream_id).map(|o| o.2), Some(2));
@@ -1208,11 +1411,11 @@ mod tests {
         // downlink record produces.
         hub_handle.send_data(stream_id, b"head").unwrap();
         hub_handle.send_data(stream_id, b"tail").unwrap();
-        let both: Vec<Vec<u8>> =
+        let both: Vec<Outbound> =
             std::iter::from_fn(|| hub_session.outbound.try_recv().ok()).collect();
         assert_eq!(both.len(), 2, "two records were offered");
         assert!(
-            node_handle.feed_lossy(&both[1]),
+            node_handle.feed_lossy(both[1].as_bytes()),
             "the later record must be accepted even though the earlier one is missing"
         );
         assert_eq!(
@@ -1287,10 +1490,10 @@ mod tests {
         session.handle.send_ping().unwrap();
         let envelope = session.outbound.try_recv().unwrap();
         assert!(
-            session.handle.feed(&envelope).is_err(),
+            session.handle.feed(envelope.as_bytes()).is_err(),
             "reflecting a record back must not verify"
         );
-        assert!(!session.handle.feed_lossy(&envelope));
+        assert!(!session.handle.feed_lossy(envelope.as_bytes()));
     }
 
     /// Section 4.2: an identical envelope delivered twice is dropped.
@@ -1307,10 +1510,13 @@ mod tests {
         node.send_ping().unwrap();
         let envelope = node_session.outbound.try_recv().unwrap();
 
-        assert!(hub.feed_lossy(&envelope), "the first delivery must verify");
+        assert!(
+            hub.feed_lossy(envelope.as_bytes()),
+            "the first delivery must verify"
+        );
         assert!(
             matches!(
-                hub.feed(&envelope),
+                hub.feed(envelope.as_bytes()),
                 Err(SessionError::Replay(ReplayError::Duplicate(_)))
             ),
             "the same envelope must not be accepted twice"
@@ -1484,5 +1690,130 @@ mod tests {
     fn the_protocol_version_is_the_shared_constant() {
         assert_eq!(PROTOCOL_VERSION, wsnet_limits::PROTOCOL_VERSION);
         assert_eq!(PROTOCOL_VERSION, 1);
+    }
+
+    // --- section 7.5 outbound budgets -----------------------------------------
+
+    /// A session small enough that one record crosses its budget, so the tests
+    /// exercise the same code path a saturated 8 MiB queue would.
+    fn budgeted_config(side: Side, window: u64, control: usize) -> SessionConfig {
+        SessionConfig {
+            session_window_bytes: window,
+            control_queue_bytes: control,
+            ..SessionConfig::new("hub-a", "client-a", [2u8; 16], [1u8; 16], side)
+        }
+    }
+
+    /// The data lane refuses at its budget instead of growing without bound.
+    ///
+    /// Nothing drains the outbound channel here, which is exactly the slow-consumer
+    /// case: before this bound existed the channel was unbounded, so a peer that
+    /// stopped reading grew the process until it died.
+    #[test]
+    fn the_data_lane_refuses_at_its_budget() {
+        let session = Session::new(budgeted_config(Side::Node, 4096, 1024), keys());
+        let node = session.handle;
+        node.set_state(SessionState::Ready);
+        let (stream_id, _) = node
+            .open(Destination::address("a", 1), vec![], Proto::Tcp, [1u8; 16])
+            .unwrap();
+
+        // The data lane is the window minus control's reserve, so the first
+        // payloads fit and the refusals start once it is spent.
+        let mut refused = 0;
+        for _ in 0..64 {
+            match node.send_data(stream_id, &[0u8; 1024]) {
+                Ok(_) => {}
+                Err(SessionError::QueueFull { lane, .. }) => {
+                    assert_eq!(lane, "data");
+                    refused += 1;
+                }
+                Err(other) => panic!("unexpected error: {other}"),
+            }
+        }
+        assert!(refused > 0, "the data lane never reached its budget");
+    }
+
+    /// Control keeps going out while the data lane is refusing.
+    ///
+    /// This is the point of the reserve: `Progress` is what tells a blocked sender
+    /// that the peer consumed bytes, so if a full data queue could block `Progress`
+    /// the session would deadlock rather than recover.
+    #[test]
+    fn control_still_flows_when_the_data_lane_is_full() {
+        let session = Session::new(budgeted_config(Side::Node, 4096, 1024), keys());
+        let node = session.handle;
+        node.set_state(SessionState::Ready);
+        let (stream_id, _) = node
+            .open(Destination::address("a", 1), vec![], Proto::Tcp, [1u8; 16])
+            .unwrap();
+
+        // Fill the data lane to the point of refusal.
+        let mut saw_refusal = false;
+        for _ in 0..64 {
+            if matches!(
+                node.send_data(stream_id, &[0u8; 1024]),
+                Err(SessionError::QueueFull { .. })
+            ) {
+                saw_refusal = true;
+                break;
+            }
+        }
+        assert!(saw_refusal, "the data lane never filled");
+
+        // Control's reserve is untouched, so these still go out.
+        node.send_ping().expect("a keepalive must survive a full data lane");
+        node.send_reset(stream_id, ResetReason::ProtocolError)
+            .expect("a Reset must survive a full data lane");
+    }
+
+    /// A control message does not spend control's reserve when the data lane still
+    /// has room, or a burst of datagrams would starve the Reset that follows.
+    #[test]
+    fn control_prefers_the_data_lane_and_keeps_its_reserve() {
+        let session = Session::new(budgeted_config(Side::Node, 65536, 512), keys());
+        let node = session.handle.clone();
+        node.set_state(SessionState::Ready);
+
+        // Small control messages fit in the data lane, so the reserve stays whole.
+        for _ in 0..16 {
+            node.send_ping().unwrap();
+        }
+        let reserved = session.handle.inner.control_budget.available_permits();
+        assert_eq!(
+            reserved, 512,
+            "control spent its reserve while the data lane had room"
+        );
+    }
+
+    /// The queue budget is released when the bytes leave, not when they are
+    /// queued: a carrier that drains the queue makes room again.
+    #[tokio::test]
+    async fn draining_the_queue_releases_the_budget() {
+        let mut session = Session::new(budgeted_config(Side::Node, 4096, 1024), keys());
+        session.handle.set_state(SessionState::Ready);
+        let (stream_id, _) = session
+            .handle
+            .open(Destination::address("a", 1), vec![], Proto::Tcp, [1u8; 16])
+            .unwrap();
+
+        let mut filled = 0;
+        while session
+            .handle
+            .send_data(stream_id, &[0u8; 512])
+            .is_ok()
+        {
+            filled += 1;
+            assert!(filled < 128, "the queue never filled");
+        }
+        assert!(filled > 0, "nothing was ever accepted");
+
+        // The carrier reads everything, which releases every permit.
+        while session.outbound.try_recv().is_ok() {}
+
+        session
+            .handle
+            .send_data(stream_id, &[0u8; 512])
+            .expect("a drained queue must accept data again");
     }
 }

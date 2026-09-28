@@ -31,7 +31,7 @@ pub use bind::{
 };
 
 pub use engine::{
-    Session, SessionConfig, SessionError, SessionEvent, SessionHandle, SessionState, Side,
+    Outbound, Session, SessionConfig, SessionError, SessionEvent, SessionHandle, SessionState, Side,
 };
 pub use handshake::{
     auth_mac, auth_signing_fields, authok_mac, authok_signing_fields, fresh_attempt_id,

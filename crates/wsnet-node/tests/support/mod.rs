@@ -339,7 +339,7 @@ async fn serve_connection(
     let pump = out_tx.clone();
     tokio::spawn(async move {
         while let Some(envelope) = outbound.recv().await {
-            if pump.send(envelope).is_err() {
+            if pump.send(envelope.into_vec()).is_err() {
                 return;
             }
         }

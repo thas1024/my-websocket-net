@@ -30,7 +30,7 @@ use wsnet_protocol::PROTOCOL_VERSION;
 use wsnet_routing::{Destination, Proto};
 use wsnet_session::{
     auth_mac, fresh_attempt_id, fresh_nonce, fresh_session_id, session_keys, verify_authok,
-    AuthFields, HelloFields, OpenFields, OpenResultFields, OpenStatus, ResetReason,
+    AuthFields, HelloFields, OpenFields, OpenResultFields, OpenStatus, Outbound, ResetReason,
     ServiceRegistration, Session, SessionConfig, SessionEvent, SessionHandle, SessionState, Side,
 };
 use wsnet_protocol::{MessageKind, Record};
@@ -102,9 +102,65 @@ struct StreamSlot {
     queried_at: Option<std::time::Instant>,
 }
 
+/// Section 7.5's two outbound byte budgets, as a deployment configured them.
+///
+/// A struct rather than two arguments because they are one decision: a window
+/// without its control reserve is not a configuration anyone means to write.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SessionBudgets {
+    /// Session-wide cap on sealed bytes queued for a carrier.
+    pub session_window_bytes: u64,
+    /// Control's reserved share of that window.
+    pub control_queue_bytes: usize,
+}
+
+impl Default for SessionBudgets {
+    fn default() -> Self {
+        SessionBudgets {
+            session_window_bytes: wsnet_limits::SESSION_WINDOW_BYTES,
+            control_queue_bytes: wsnet_limits::CONTROL_QUEUE_BYTES,
+        }
+    }
+}
+
+impl SessionBudgets {
+    /// Reads the budgets a client configuration asked for.
+    ///
+    /// `[transport]` validation already refuses a reserve larger than the window,
+    /// but this is a `pub` entry point, so the reserve is clamped here too rather
+    /// than trusted: a caller that skipped validation must not be able to hand the
+    /// data lane control's reserve.
+    pub fn from_transport(transport: &wsnet_config::TransportSection) -> Self {
+        SessionBudgets {
+            session_window_bytes: transport.session_window_bytes,
+            control_queue_bytes: transport
+                .control_reserve_bytes
+                .min(usize::try_from(transport.session_window_bytes).unwrap_or(usize::MAX)),
+        }
+    }
+}
+
+/// Everything one node session is opened with, apart from where and how.
+///
+/// A struct because the list grew: identity, what the node publishes, what it
+/// will accept, what it supports and section 7.5's budgets are one decision about
+/// *what this session is*, and a seven-argument call obscures that.
+#[derive(Debug, Clone)]
+pub struct SessionParams {
+    /// The node identity this session authenticates as.
+    pub node_id: String,
+    /// Services this node publishes.
+    pub services: Vec<ServiceRegistration>,
+    /// What an inbound `Open` may reach beyond those services.
+    pub inbound_policy: InboundPolicy,
+    /// Capabilities offered in `Auth`.
+    pub capabilities: Vec<String>,
+    /// Section 7.5's outbound byte budgets.
+    pub budgets: SessionBudgets,
+}
+
 /// One live client session with a Hub.
-pub struct HubSession {
-    endpoint: HubEndpoint,
+pub struct HubSession {    endpoint: HubEndpoint,
     handle: SessionHandle,
     commands: mpsc::UnboundedSender<Command>,
     directory: Arc<Mutex<ServiceDirectory>>,
@@ -134,13 +190,17 @@ impl HubSession {
     /// aborts the session before any carrier is bound.
     pub async fn connect(
         endpoint: HubEndpoint,
-        node_id: String,
         psk: Psk,
-        services: Vec<ServiceRegistration>,
-        inbound_policy: InboundPolicy,
-        capabilities: Vec<String>,
+        params: SessionParams,
         transport: Arc<dyn HubTransport>,
     ) -> Result<Arc<Self>, NodeError> {
+        let SessionParams {
+            node_id,
+            services,
+            inbound_policy,
+            capabilities,
+            budgets,
+        } = params;
         let auth = AuthFields {
             version: PROTOCOL_VERSION,
             hub_id: endpoint.hub_id.clone(),
@@ -195,13 +255,17 @@ impl HubSession {
             session_epoch: authok.session_epoch,
             bind_key: *keys.bind_key(),
         };
-        let config = SessionConfig::new(
-            endpoint.hub_id.clone(),
-            node_id,
-            authok.session_id,
-            authok.session_epoch,
-            Side::Node,
-        );
+        let config = SessionConfig {
+            session_window_bytes: budgets.session_window_bytes,
+            control_queue_bytes: budgets.control_queue_bytes,
+            ..SessionConfig::new(
+                endpoint.hub_id.clone(),
+                node_id,
+                authok.session_id,
+                authok.session_epoch,
+                Side::Node,
+            )
+        };
         let session = Session::new(config, keys);
         let handle = session.handle.clone();
         // Section 5.3 orders the lifecycle `Authenticating -> Binding ->
@@ -453,7 +517,7 @@ impl HubSession {
 struct Driver {
     handle: SessionHandle,
     events: mpsc::UnboundedReceiver<SessionEvent>,
-    outbound: mpsc::UnboundedReceiver<Vec<u8>>,
+    outbound: mpsc::UnboundedReceiver<Outbound>,
     inbound: mpsc::UnboundedReceiver<Vec<u8>>,
     commands: mpsc::UnboundedReceiver<Command>,
     uplink: Option<mpsc::UnboundedSender<Vec<u8>>>,
@@ -481,7 +545,8 @@ struct Driver {
 enum Wake {
     Command(Option<Command>),
     Inbound(Option<Vec<u8>>),
-    Outbound(Option<Vec<u8>>),
+    /// A sealed envelope coming off the session's budgeted outbound queue.
+    Outbound(Option<Outbound>),
     Event(Option<SessionEvent>),
     /// The periodic check for receive gaps that outlived their deadline.
     StallCheck,
@@ -622,10 +687,17 @@ impl Driver {
     }
 
     /// Hands one sealed envelope to the uplink carrier.
-    fn send_uplink(&self, envelope: Vec<u8>) {
+    ///
+    /// The queue permit the envelope carried is released here, at the handoff:
+    /// section 7.5's budget bounds the *session's* queue, and once the envelope is
+    /// in the carrier's own channel the session is no longer holding it. That
+    /// channel is drained by the one task that owns the socket, which awaits the
+    /// write, so a slow socket backpressures through this point rather than
+    /// accumulating here.
+    fn send_uplink(&self, envelope: Outbound) {
         match &self.uplink {
             Some(uplink) => {
-                if uplink.send(envelope).is_err() {
+                if uplink.send(envelope.into_vec()).is_err() {
                     debug!(hub = %self.handle.config().hub_id, "the uplink carrier is gone");
                 }
             }

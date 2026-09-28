@@ -1080,7 +1080,10 @@ pub(crate) mod tests {    use std::future::Future;
             loop {
                 tokio::select! {
                     Some(envelope) = outbound.recv() => {
-                        feeding_hub.feed_records(&feeding_entry, &[envelope]);
+                        // The harness is the carrier here, so it takes the bytes and
+                        // drops the queue permit, exactly as a real carrier's write
+                        // does once the envelope has left the session.
+                        feeding_hub.feed_records(&feeding_entry, &[envelope.into_vec()]);
                     }
                     Ok(envelope) = downlink.recv() => {
                         let accepted = feeding_handle.feed_lossy(&envelope);

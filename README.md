@@ -53,7 +53,7 @@
 
 ### 实测记录
 
-`cargo test --workspace` 为 **682 passed / 0 failed**，`cargo clippy --workspace --all-targets -- -D warnings` 干净。
+`cargo test --workspace` 为 **688 passed / 0 failed**，`cargo clippy --workspace --all-targets -- -D warnings` 干净。
 
 **端到端验收**（均真实进程内跑真 Hub + 真节点，无桩）：
 
@@ -99,7 +99,7 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
 | T07 | **未验证** | 三种 profile 模板可逆、业务 `no-store`、WS 载体的字节往返有测试；**WS 黑洞时关闭背景请求 + 退回 POST+SSE 真实字节往返**没有测试，且载体是启动时二选一 |
 | T08 | **部分** | 错序/重复/越界块、字节流逐字节一致、半关闭不提前 Fin、补洞块不被误拒都已覆盖；**Hub/Node 对冲突重叠或超限仍只记日志、不显式 Reset** |
 | T09 | **部分** | §7.3 的恢复期限已实现：接收缺口超过 10 秒由驱动发 `Reset` 并告知本地读者，下行 `broadcast` 溢出也不再静默跳过；**主动恢复（`Resume` 续传）仍未实现**——`send_resume` 没有调用方，"同会话换载体不增加目标 socket"也没有测试 |
-| T10 | **部分** | `wsnet-stream` 的 credit/`consumed_offset`、重复与迟到 `Progress` 有单测，引擎现在也校验 `consumed<=received<=sent_end` 与窗口上限；**事件/出站通道仍无界**，没有每会话 8 MiB 预留与独立 64 KiB 控制队列 |
+| T10 | **覆盖（出站队列已按字节设界）** | `wsnet-stream` 的 credit/`consumed_offset`、重复与迟到 `Progress` 有单测，引擎也校验 `consumed<=received<=sent_end` 与窗口上限；**出站队列现在是按 §7.5 的字节预算设界的**：`SessionHandle::send` 先把信封大小从会话窗口中扣出（`Semaphore` 按字节计数），额度随信封一起交给载体、在载体真正取走字节时释放，满了返回 `SessionError::QueueFull{lane}` 而不是无限增长；**控制帧有独立 64 KiB 预留**，且顺序是"控制先试数据道、再落预留"——反过来会让一串 datagram 把预留吃光，使得紧随其后的 `Reset` 反而发不出去。`[transport] session_window_bytes` / `control_reserve_bytes` 这两个键**从死配置变成了活配置**（`NodeOptions::session_budgets`）。缺的：`SessionEvent` 通道仍无界（`deliver_data` 每次交付都发一个事件，接收方是驱动循环，不会自行背压），以及"事件通道满了怎么办"没有定义 |
 | T11 | 部分 | FRAG/来源/端口漂移/超长丢弃、**声明的来源端口现在被强制**、`udp_associate` 端到端含真实来源地址；**多 association/多目标交错**没有端到端覆盖 |
 | T12 | **未验证** | 没有故障注入（HOL/排队/迟到/丢包统计），按 §12 的措辞这一条本来就只能"记录结果" |
 | T13 | 部分 | `multihop.rs` 覆盖单跳/两跳/两条负例；自环/重复/超 4 跳/目标在链中由 `validate_chain` 单测覆盖；**"目标 banner 不早于 Ready"没有专门断言** |

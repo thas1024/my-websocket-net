@@ -489,10 +489,10 @@ mod tests {
             loop {
                 tokio::select! {
                     Some(envelope) = node_session.outbound.recv() => {
-                        let _ = node_for_task.feed_lossy(&envelope);
+                        let _ = node_for_task.feed_lossy(envelope.as_bytes());
                     }
                     Some(envelope) = hub_session.outbound.recv() => {
-                        let _ = hub_for_task.feed_lossy(&envelope);
+                        let _ = hub_for_task.feed_lossy(envelope.as_bytes());
                     }
                     else => break,
                 }

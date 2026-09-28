@@ -209,6 +209,12 @@ pub struct NodeOptions {
     pub transport: Arc<dyn TransportFactory>,
     /// How long to wait for the `HelloOk` business barrier.
     pub hello_timeout: Duration,
+    /// Session-wide cap on sealed bytes queued for a carrier (DESIGN.md
+    /// section 7.5). `0` means "take the deployment's `[transport]` value".
+    pub session_window_bytes: u64,
+    /// Control's reserved share of `session_window_bytes`, in bytes.
+    /// `0` means "take the deployment's `[transport]` value".
+    pub control_queue_bytes: usize,
 }
 
 impl Default for NodeOptions {
@@ -221,6 +227,10 @@ impl Default for NodeOptions {
             // sites (DESIGN.md section 6.1).
             transport: crate::ws::factory_for(wsnet_config::ClientCarrier::Auto),
             hello_timeout: Duration::from_secs(10),
+            // Not `SESSION_WINDOW_BYTES`: the deployment's own `[transport]`
+            // values are the default, and only the builder may override them.
+            session_window_bytes: 0,
+            control_queue_bytes: 0,
         }
     }
 }
@@ -230,6 +240,38 @@ impl NodeOptions {
     pub fn with_transport(mut self, transport: Arc<dyn TransportFactory>) -> Self {
         self.transport = transport;
         self
+    }
+
+    /// Overrides section 7.5's outbound byte budgets.
+    ///
+    /// Without this, the budgets come from the deployment's `[transport]` table, so
+    /// those two keys are live configuration rather than inert fields. An explicit
+    /// override is only for callers that build a node without a document.
+    pub fn with_session_budgets(
+        mut self,
+        session_window_bytes: u64,
+        control_queue_bytes: usize,
+    ) -> Self {
+        self.session_window_bytes = session_window_bytes;
+        self.control_queue_bytes = control_queue_bytes;
+        self
+    }
+
+    /// The budgets to use, given the deployment's `[transport]` table.
+    fn session_budgets(&self, transport: &wsnet_config::TransportSection) -> crate::hub::SessionBudgets {
+        let configured = crate::hub::SessionBudgets::from_transport(transport);
+        crate::hub::SessionBudgets {
+            session_window_bytes: if self.session_window_bytes == 0 {
+                configured.session_window_bytes
+            } else {
+                self.session_window_bytes
+            },
+            control_queue_bytes: if self.control_queue_bytes == 0 {
+                configured.control_queue_bytes
+            } else {
+                self.control_queue_bytes
+            },
+        }
     }
 
     /// Selects the carrier family the configuration asked for.
@@ -272,6 +314,8 @@ pub struct NodeRuntime {
     plans: Vec<HubPlan>,
     transport: Arc<dyn TransportFactory>,
     hello_timeout: Duration,
+    /// Section 7.5's outbound byte budgets for every Hub session this node opens.
+    session_budgets: crate::hub::SessionBudgets,
     hubs: Mutex<BTreeMap<String, Arc<HubSession>>>,
     /// Hubs that already have a supervisor, so one is never started twice.
     supervised: Mutex<BTreeSet<String>>,
@@ -348,11 +392,14 @@ impl NodeRuntime {
         let transport: Arc<dyn HubTransport> = self.transport.open(&plan.endpoint).await?;
         let session = HubSession::connect(
             plan.endpoint.clone(),
-            self.node_id.clone(),
             psk,
-            self.services.clone(),
-            self.inbound.clone(),
-            self.capabilities.clone(),
+            crate::hub::SessionParams {
+                node_id: self.node_id.clone(),
+                services: self.services.clone(),
+                inbound_policy: self.inbound.clone(),
+                capabilities: self.capabilities.clone(),
+                budgets: self.session_budgets,
+            },
             transport,
         )
         .await?;
@@ -705,6 +752,10 @@ impl Node {
             plans,
             transport: Arc::clone(&options.transport),
             hello_timeout: options.hello_timeout,
+            // The `[transport]` budgets the configuration asked for, unless the
+            // caller overrode them; taking them from the document is what stops
+            // those two keys being inert configuration.
+            session_budgets: options.session_budgets(&config.transport),
             hubs: Mutex::new(BTreeMap::new()),
             supervised: Mutex::new(BTreeSet::new()),
             forwards: Mutex::new(None),
@@ -1013,6 +1064,50 @@ mod tests {
         config.client.socks_listen = socks_listen.to_string();
         config.client.allow_from = allow_from;
         config
+    }
+
+    /// T10: `[transport]`'s two queue budgets reach the session, so they are live
+    /// configuration rather than two keys nothing reads.
+    #[test]
+    fn the_transport_budgets_reach_the_session() {
+        let mut config = client_config("127.0.0.1:0", Vec::new());
+        config.transport.session_window_bytes = 1_048_576;
+        config.transport.control_reserve_bytes = 16_384;
+
+        let budgets = NodeOptions::default().session_budgets(&config.transport);
+        assert_eq!(budgets.session_window_bytes, 1_048_576);
+        assert_eq!(budgets.control_queue_bytes, 16_384);
+
+        // An explicit override wins, which is how a caller building a node without
+        // a document sets them.
+        let overridden = NodeOptions::default()
+            .with_session_budgets(2_097_152, 32_768)
+            .session_budgets(&config.transport);
+        assert_eq!(overridden.session_window_bytes, 2_097_152);
+        assert_eq!(overridden.control_queue_bytes, 32_768);
+    }
+
+    /// A reserve at least as large as the window would leave the data lane with a
+    /// zero budget, so `from_transport` clamps it to the window rather than letting
+    /// a caller that skipped validation silence the data path entirely.
+    #[test]
+    fn a_reserve_larger_than_the_window_is_clamped() {
+        let mut transport = ClientConfig::default().transport;
+        transport.session_window_bytes = 4096;
+        transport.control_reserve_bytes = 65_536;
+
+        let budgets = crate::hub::SessionBudgets::from_transport(&transport);
+        assert_eq!(budgets.session_window_bytes, 4096);
+        assert_eq!(
+            budgets.control_queue_bytes, 4096,
+            "the reserve must not exceed the window it is part of"
+        );
+        assert_eq!(
+            budgets.session_window_bytes - budgets.control_queue_bytes as u64,
+            0,
+            "a window entirely given to control leaves the data lane at zero, \
+             which is a refusal rather than an overrun"
+        );
     }
 
     /// Section 5.3: a broken link is retried, a broken configuration is not.

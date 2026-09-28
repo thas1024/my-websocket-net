@@ -50,7 +50,7 @@ pub use endpoint::{BoundSession, HubEndpoint, HubTransport, TransportFactory};
 pub use forward::ForwardBridge;
 pub use health::HealthTracker;
 pub use http::{HttpTransport, HttpTransportFactory};
-pub use hub::HubSession;
+pub use hub::{HubSession, SessionBudgets, SessionParams};
 pub use inbound::{
     plan_inbound, resolve_inbound, ChainLeg, InboundPlan, InboundPolicy, InboundRefusal,
     ResolvedTarget,

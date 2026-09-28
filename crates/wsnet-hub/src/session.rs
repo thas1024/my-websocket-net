@@ -26,7 +26,7 @@ use wsnet_limits::{
 use wsnet_operation::{
     Admit, OperationConfig, OperationError, OperationHash, OperationState, OperationTable, Outcome,
 };
-use wsnet_session::{OpenStatus, SessionEvent, SessionHandle, SessionState};
+use wsnet_session::{OpenStatus, Outbound, SessionEvent, SessionHandle, SessionState};
 
 use crate::hub::Clock;
 
@@ -75,7 +75,7 @@ pub(crate) struct SessionEntry {
 
 struct Pump {
     events: mpsc::UnboundedReceiver<SessionEvent>,
-    outbound: mpsc::UnboundedReceiver<Vec<u8>>,
+    outbound: mpsc::UnboundedReceiver<Outbound>,
     /// One event sink per live stream task, keyed by stream id.
     ///
     /// Section 7.1 gives every leg of a stream its own local mapping, so the
@@ -341,7 +341,11 @@ impl SessionEntry {
 
     fn flush_locked(downlink: &broadcast::Sender<Vec<u8>>, pump: &mut Pump) {
         while let Ok(envelope) = pump.outbound.try_recv() {
-            match downlink.send(envelope) {
+            // The queue permit is released here rather than held: the downlink is a
+            // fan-out whose subscribers are carrier tasks that write next, and a
+            // `broadcast` cannot carry a value that is already accounted for. What
+            // section 7.5 bounds is the session's own queue, which is this channel.
+            match downlink.send(envelope.into_vec()) {
                 Ok(_) => {}
                 // No carrier is subscribed at this instant. A broadcast send is
                 // fan-out, not storage: dropping the value here is exactly how the
