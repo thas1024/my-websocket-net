@@ -24,9 +24,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc;
-use tracing::{debug, trace, warn};
+use tracing::{debug, trace};
 
-use wsnet_limits::MAX_UDP_TARGETS_PER_ASSOCIATION;
+use wsnet_limits::{MAX_UDP_PAYLOAD, MAX_UDP_TARGETS_PER_ASSOCIATION};
 use wsnet_routing::{FinalRoute, Proto, Router, RouterTable};
 use wsnet_session::DatagramFields;
 use wsnet_socks::{
@@ -171,20 +171,25 @@ impl UdpAssociation {
             port,
         });
         // Section 9.3 applies to datagrams as well, and `via` is honoured here.
-        // A `direct` decision is not: there is no direct datagram path yet, and
-        // tunnelling traffic the operator routed `direct` would defeat the rule,
-        // so the route is refused and logged instead (README's known gaps).
         let decision = self.router.decide(&destination);
         if decision.exit == FinalRoute::Direct {
-            self.replies.count(Counter::UdpTargetLimitDropped);
-            warn!(
-                association = association_id,
-                %target,
+            // A `direct` decision is the operator's, so the traffic must not be
+            // tunnelled instead: section 9.3's whole point is that the rule is
+            // obeyed. The local dial therefore happens in the route task, exactly
+            // as the tunnel `Open` does, so a name lookup never stalls the
+            // association loop.
+            self.replies.count(Counter::UdpRelayed);
+            tokio::spawn(serve_direct_route(
+                rx,
+                replies,
+                target,
                 port,
-                "socks5: the router selects `direct` for this udp target, which is not \
-                 implemented; the datagram is dropped instead of being tunnelled"
-            );
-            return None;
+                association_id,
+            ));
+            return Some(Route {
+                datagrams: tx,
+                last_used: Instant::now(),
+            });
         }
         let via = decision.via;
 
@@ -310,10 +315,103 @@ async fn serve_route(
     }
 }
 
+/// Serves one `direct` route: a local UDP socket towards the target, with no
+/// tunnel involved.
+///
+/// Section 9.3's `final = "direct"` means exactly this — the datagrams leave from
+/// this host, so the name is resolved here and there is no Hub, no ACL and no exit
+/// policy in the path. That is why the rule has to be explicit and per-destination:
+/// it is a bypass by construction, never a fallback for a refused tunnel.
+///
+/// The socket is `connect`ed rather than used unconnected, which is what makes
+/// `send`/`recv` enough and keeps unrelated senders from injecting replies.
+async fn serve_direct_route(
+    mut datagrams: mpsc::UnboundedReceiver<UdpDatagram>,
+    replies: UdpReplySender,
+    target: SocksTarget,
+    port: u16,
+    association_id: u64,
+) {
+    // Section 7.1 resolves once: a name that answers with several addresses uses
+    // the first, and every later datagram on this route goes to the same peer.
+    let host = host_of(&target);
+    let Ok(mut resolved) = tokio::net::lookup_host((host.as_str(), port)).await else {
+        replies.count(Counter::UdpDirectFailed);
+        debug!(%target, port, "socks5: a direct udp route could not resolve its target");
+        return;
+    };
+    let Some(peer) = resolved.next() else {
+        replies.count(Counter::UdpDirectFailed);
+        debug!(%target, port, "socks5: a direct udp route resolved to no address");
+        return;
+    };
+
+    // The family comes from the resolved address, so an IPv6 target gets an IPv6
+    // socket rather than a failed connect on a v4 one.
+    let bind = if peer.is_ipv6() { "[::]:0" } else { "0.0.0.0:0" };
+    let socket = match tokio::net::UdpSocket::bind(bind).await {
+        Ok(socket) => socket,
+        Err(error) => {
+            replies.count(Counter::UdpDirectFailed);
+            debug!(%error, "socks5: cannot bind a direct udp socket");
+            return;
+        }
+    };
+    if let Err(error) = socket.connect(peer).await {
+        replies.count(Counter::UdpDirectFailed);
+        debug!(%peer, %error, "socks5: cannot connect a direct udp socket");
+        return;
+    }
+
+    let mut buffer = vec![0u8; MAX_UDP_PAYLOAD];
+    loop {
+        tokio::select! {
+            datagram = datagrams.recv() => {
+                let Some(datagram) = datagram else {
+                    // The association dropped this route.
+                    return;
+                };
+                let now = Instant::now();
+                if datagram.is_expired(now) {
+                    // Section 7.4's queue budget applies to a direct route too: a
+                    // datagram that waited out its TTL is dropped, never sent late.
+                    replies.count(Counter::UdpTtlExpiredDropped);
+                    continue;
+                }
+                if let Err(error) = socket.send(&datagram.payload).await {
+                    replies.count(Counter::UdpDirectSendFailed);
+                    debug!(%error, "socks5: cannot send on a direct udp route");
+                    return;
+                }
+                debug!(association = association_id, %target, port, "socks5: udp datagram sent directly");
+            }
+            incoming = socket.recv(&mut buffer) => match incoming {
+                Ok(len) => {
+                    // The reply's source is the peer this route dialled, which is
+                    // what a SOCKS5 UDP header has to name.
+                    let reply = UdpReply::new(
+                        target.clone(),
+                        port,
+                        peer,
+                        buffer[..len].to_vec(),
+                    );
+                    if replies.send(reply).await.is_err() {
+                        return;
+                    }
+                }
+                Err(error) => {
+                    replies.count(Counter::UdpDirectSendFailed);
+                    debug!(%error, "socks5: a direct udp socket failed while reading");
+                    return;
+                }
+            },
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-
     /// A domain and the address it resolves to must not share a route: the client
     /// asked for a name, and collapsing the two would let one mapping serve a
     /// destination the client never named (section 7.4's per-target mapping).

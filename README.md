@@ -53,7 +53,7 @@
 
 ### 实测记录
 
-`cargo test --workspace` 为 **694 passed / 0 failed**，`cargo clippy --workspace --all-targets -- -D warnings` 干净。
+`cargo test --workspace` 为 **696 passed / 0 failed**，`cargo clippy --workspace --all-targets -- -D warnings` 干净。
 
 **端到端验收**（均真实进程内跑真 Hub + 真节点，无桩）：
 
@@ -114,7 +114,7 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
 | T22 | **部分** | 目录驱动的状态恢复已实现并测试（服务重新广播后 forward 从 `OFFLINE` 回到 `BOUND`，撤销则回到 `OFFLINE`）；**"旧连接不复活"与"新连接按新 revision 的 target"没有专门断言** |
 | T23 | 覆盖 | `a_node_address_target_needs_its_own_rule`（无规则拒绝 + 专属规则放行） |
 | T24 | **部分** | `[socks_service_namespace]` 现在真的生效：`svc.<node>.<service>.<suffix>` 映射为 `ServiceTarget`，形状非法或 slug 非法一律拒绝（不是退回地址），后缀必须有标签边界，关闭时完全不解释；**UDP 数据报的目标名仍是普通域名**，且"HTTPS 证书限制的明确诊断"没有做 |
-| T25 | **部分** | **非 loopback UDP forward 的来源白名单现在真的生效**（收包前校验）；多 Hub 仅新连接切换由 `supervisor.rs` 覆盖；**UDP 命名服务/节点侧 UDP 出口未实现**（发布节点仍用 `TcpStream::connect`，Hub relay 不转发 `Datagram`），UDP 的 `direct` 也未实现。下表另记两处**静默丢数据**的具体缺陷 |
+| T25 | **部分（UDP `direct` 已实现）** | **非 loopback UDP forward 的来源白名单现在真的生效**（收包前校验）；多 Hub 仅新连接切换由 `supervisor.rs` 覆盖；**UDP 的 `direct` 现在实现了**：`serve_direct_route` 在本机解析目标名、按地址族 bind 并 `connect` 后直接收发，不再"拒绝 + 记 warn + 丢弃"；那次拒绝也不再被错记成 `UdpTargetLimitDropped`（新增 `udp_direct_failed` / `udp_direct_send_failed` 两个计数器）。**UDP 命名服务/节点侧 UDP 出口仍未实现**（发布节点仍用 `TcpStream::connect`，Hub relay 不转发 `Datagram`）。下表另记两处**静默丢数据**的具体缺陷 |
 
 **结论（不给"验收通过"的结论）**：§15.6 把 T01–T05/T16 定为进入发布评审的前置条件，其中 **T04（多实例共享登记）与 T05（跨载体重试）仍是部分**，T16 仍是部分，T07/T18/T20 未验证，T09/T24/T25 仍有未实现的部分。当前**不具备**声明"§12 验收通过"的条件。
 
@@ -156,7 +156,7 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
 | `[socks_service_namespace]` 被解析但从不读取 | 现在真的映射 `svc.<node>.<service>.<suffix>`；形状/ slug 非法一律拒绝，后缀必须有标签边界，关闭时不解释；回归四条 |
 | 丢失的 `OpenResult` 让客户端直接放弃 | §5.2 的两段式：期限到就 `QueryResult`，答案仍走同一个 slot；再拿不到才报 `OpenUnknown`；回归用"故意不答"的 stub Hub |
 
-**仍未修复**（这三项都是独立的功能/重构，各自需要一次完整的闭环，范围与判据已写进 `docs/NEXT-STEPS.md`）：**同会话换载体**（T09 的另一半，也是 T07 的载体退化切换；注意"主动重传"这一半本轮已完成）、UDP 命名服务与节点侧 UDP 出口及 relay 的 `Datagram` 转发（T25）、多实例共享 nonce 登记（T04，DESIGN §5.1 的 v1 建议是单实例）。本轮已完成的三项：动态 forward 的 CLI 与运行中服务（T21 的前置）、会话出站队列的字节有界化（T10）、§7.3 的同会话主动重传（T09 的一半）。
+**仍未修复**（这三项都是独立的功能/重构，各自需要一次完整的闭环，范围与判据已写进 `docs/NEXT-STEPS.md`）：**同会话换载体**（T09 的另一半，也是 T07 的载体退化切换；注意"主动重传"这一半本轮已完成）、UDP 命名服务与节点侧 UDP 出口及 relay 的 `Datagram` 转发（T25；UDP `direct` 这一半本轮已完成）、多实例共享 nonce 登记（T04，DESIGN §5.1 的 v1 建议是单实例）。本轮已完成的三项：动态 forward 的 CLI 与运行中服务（T21 的前置）、会话出站队列的字节有界化（T10）、§7.3 的同会话主动重传（T09 的一半）。
 
 ### 本轮修掉的真实缺陷（都由新增测试暴露）
 

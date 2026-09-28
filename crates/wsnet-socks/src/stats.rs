@@ -76,11 +76,17 @@ pub enum Counter {
     UdpUnmappedReplyDropped,
     /// A reply claimed a source address that is not the mapped target.
     UdpUnexpectedSourceDropped,
+    /// A `direct` UDP route could not be established (the name did not resolve, or
+    /// the local socket could not be created), so its datagrams were dropped.
+    UdpDirectFailed,
+    /// A datagram on a `direct` UDP route could not be written to the local socket,
+    /// or the socket failed while reading.
+    UdpDirectSendFailed,
 }
 
 impl Counter {
     /// Number of counters, equal to [`Counter::ALL`]'s length.
-    pub const COUNT: usize = 29;
+    pub const COUNT: usize = 31;
 
     /// Every counter, in discriminant order.
     pub const ALL: [Counter; Counter::COUNT] = [
@@ -113,6 +119,8 @@ impl Counter {
         Counter::UdpTtlExpiredDropped,
         Counter::UdpUnmappedReplyDropped,
         Counter::UdpUnexpectedSourceDropped,
+        Counter::UdpDirectFailed,
+        Counter::UdpDirectSendFailed,
     ];
 
     /// Index of this counter inside the statistics arrays.
@@ -152,6 +160,8 @@ impl Counter {
             Counter::UdpTtlExpiredDropped => "udp_ttl_expired_dropped",
             Counter::UdpUnmappedReplyDropped => "udp_unmapped_reply_dropped",
             Counter::UdpUnexpectedSourceDropped => "udp_unexpected_source_dropped",
+            Counter::UdpDirectFailed => "udp_direct_failed",
+            Counter::UdpDirectSendFailed => "udp_direct_send_failed",
         }
     }
 }

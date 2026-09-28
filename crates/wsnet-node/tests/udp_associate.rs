@@ -139,8 +139,41 @@ allow = true
     hub_port
 }
 
+/// A Hub with no egress rule at all.
+///
+/// Section 9.3's default is deny, so this Hub refuses every tunnelled exit. A test
+/// that still gets an answer has proved the datagram never went through it.
+async fn start_hub_without_rules(name: &str, key: &str) -> u16 {
+    let hub_listener = TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind hub");
+    let hub_port = hub_listener.local_addr().expect("hub addr").port();
+    let server_toml = format!(
+        r#"
+[server]
+hub_id = "hub-a"
+listen = "127.0.0.1:{hub_port}"
+
+[[nodes]]
+id = "client-a"
+key_id = "a-1"
+secret_file = "{key}"
+"#
+    );
+    let _ = name;
+    let server_config = ServerConfig::from_toml(&server_toml).expect("the server must parse");
+    let secrets = NodeSecrets::from_server_config(&server_config).expect("the secrets must load");
+    let hub = Arc::new(Hub::new(server_config, secrets).expect("the Hub must start"));
+    tokio::spawn(Arc::clone(&hub).serve(hub_listener));
+    hub_port
+}
+
 /// A node TOML document, with datagram inbound switched on or off.
-fn client_toml(hub_port: u16, socks: u16, key: &str, udp_enabled: bool) -> String {
+///
+/// `final_route` is `[router] final`. Section 9.3's `direct` is what makes a
+/// datagram leave from this host instead of through the tunnel, so the tests that
+/// care which path was taken vary exactly this.
+fn client_toml(hub_port: u16, socks: u16, key: &str, udp_enabled: bool, final_route: &str) -> String {
     format!(
         r#"
 [client]
@@ -156,16 +189,27 @@ secret_file = "{key}"
 priority = 1
 
 [router]
-final = "server"
+final = "{final_route}"
 "#
     )
 }
 
 /// Builds and starts a node against the Hub, and returns it with its SOCKS address.
 async fn start_node(hub_port: u16, key: &str, udp_enabled: bool) -> (Arc<Node>, SocketAddr) {
+    start_node_with_route(hub_port, key, udp_enabled, "server").await
+}
+
+/// The same, with `[router] final` chosen by the caller.
+async fn start_node_with_route(
+    hub_port: u16,
+    key: &str,
+    udp_enabled: bool,
+    final_route: &str,
+) -> (Arc<Node>, SocketAddr) {
     let socks = free_port().await;
-    let config = ClientConfig::from_toml(&client_toml(hub_port, socks, key, udp_enabled))
-        .expect("the client configuration must parse");
+    let config =
+        ClientConfig::from_toml(&client_toml(hub_port, socks, key, udp_enabled, final_route))
+            .expect("the client configuration must parse");
     let node = Node::build(config, NodeOptions::default()).expect("the node must build");
     node.start().await.expect("the node must start");
     wait_until_ready(&node, "hub-a").await;
@@ -313,6 +357,147 @@ async fn udp_associate_is_refused_when_datagram_inbound_is_disabled() {
         ReplyCode::CommandNotSupported,
         "section 7.4 keeps the refusal an RFC reply code, not a reason"
     );
+
+    node.shutdown();
+    let _ = std::fs::remove_file(&key_path);
+    let _ = std::fs::remove_dir(&scratch);
+}
+
+/// Section 9.3: `final = "direct"` makes a datagram leave from this host, with no
+/// Hub in the path.
+///
+/// The Hub this test runs has no `[[acl]]` rule at all, and section 9.3's default
+/// is deny, so a tunnelled datagram could never be answered: the Hub's egress
+/// policy refuses a loopback target, and that refusal is what makes the answer
+/// proof that the local path was taken. A `direct` decision must also never be
+/// silently tunnelled, which is the other half of the same assertion.
+#[tokio::test]
+async fn a_direct_route_leaves_from_this_host_without_touching_the_hub() {
+    init_tracing();
+    let scratch = scratch_dir("direct");
+    let key_path = scratch.join("shared.key");
+    std::fs::write(&key_path, psk_hex()).expect("write the shared key");
+    let key = toml_path(&key_path);
+    let echo = spawn_udp_echo().await;
+
+    // No rules: every tunnelled exit is denied.
+    let hub_port = start_hub_without_rules("direct", &key).await;
+    let (node, socks) = start_node_with_route(hub_port, &key, true, "direct").await;
+
+    let (_control, bind) = udp_associate(socks)
+        .await
+        .expect("datagram inbound is enabled, so the association must succeed");
+    let client = UdpSocket::bind("127.0.0.1:0").await.expect("client bind");
+    let target = SocksTarget::Ip("127.0.0.1".parse().expect("loopback"));
+    timeout(
+        WAIT,
+        client.send_to(&datagram(&target, echo.port(), b"directly"), bind),
+    )
+    .await
+    .expect("send timed out")
+    .expect("send");
+
+    let mut buffer = vec![0u8; 2048];
+    let (len, from) = timeout(WAIT, client.recv_from(&mut buffer))
+        .await
+        .expect("a direct datagram must be answered even though the Hub has no rule")
+        .expect("recv");
+    assert_eq!(from, bind, "the answer must come from the relay socket");
+    let (header, offset) = UdpHeader::parse(&buffer[..len]).expect("a valid reply header");
+    assert_eq!(
+        header.port,
+        echo.port(),
+        "the header must name the address the answer came from"
+    );
+    assert_eq!(header.target, target);
+    assert_eq!(&buffer[offset..len], b"directly");
+
+    // A second datagram on the same route must work, so the first reply did not
+    // consume the mapping.
+    timeout(
+        WAIT,
+        client.send_to(&datagram(&target, echo.port(), b"still direct"), bind),
+    )
+    .await
+    .expect("send timed out")
+    .expect("send");
+    let (len, _) = timeout(WAIT, client.recv_from(&mut buffer))
+        .await
+        .expect("the second answer never arrived")
+        .expect("recv");
+    let (_, offset) = UdpHeader::parse(&buffer[..len]).expect("a valid reply header");
+    assert_eq!(&buffer[offset..len], b"still direct");
+
+    node.shutdown();
+    let _ = std::fs::remove_file(&key_path);
+    let _ = std::fs::remove_dir(&scratch);
+}
+
+/// The same, with a name instead of an address: a `direct` route resolves locally.
+///
+/// The name has to resolve on *this* host for the route to reach the echo, which is
+/// the assertion: a tunnel would have sent the name to the exit and the exit's
+/// resolver would have been the one that mattered. The echo is bound to whichever
+/// address `localhost` actually resolves to here, because a name that prefers IPv6
+/// cannot be answered by an IPv4-only socket — that is a property of the name, not
+/// of the route.
+#[tokio::test]
+async fn a_direct_route_resolves_a_name_itself() {
+    init_tracing();
+    let scratch = scratch_dir("direct-name");
+    let key_path = scratch.join("shared.key");
+    std::fs::write(&key_path, psk_hex()).expect("write the shared key");
+    let key = toml_path(&key_path);
+
+    let target = SocksTarget::Domain("localhost".to_string());
+    let resolved = tokio::net::lookup_host(("localhost", 0))
+        .await
+        .expect("this host must resolve localhost")
+        .next()
+        .expect("localhost must have an address");
+    let echo = UdpSocket::bind(SocketAddr::new(resolved.ip(), 0))
+        .await
+        .expect("bind the echo on the address the name resolves to");
+    let echo_addr = echo.local_addr().expect("echo address");
+    tokio::spawn(async move {
+        let mut buffer = vec![0u8; 65_535];
+        while let Ok((len, from)) = echo.recv_from(&mut buffer).await {
+            if echo.send_to(&buffer[..len], from).await.is_err() {
+                break;
+            }
+        }
+    });
+
+    let hub_port = start_hub_without_rules("direct-name", &key).await;
+    let (node, socks) = start_node_with_route(hub_port, &key, true, "direct").await;
+
+    let (_control, bind) = udp_associate(socks).await.expect("association");
+    let client = UdpSocket::bind("127.0.0.1:0").await.expect("client bind");
+    timeout(
+        WAIT,
+        client.send_to(&datagram(&target, echo_addr.port(), b"by name"), bind),
+    )
+    .await
+    .expect("send timed out")
+    .expect("send");
+
+    let mut buffer = vec![0u8; 2048];
+    let (len, _) = timeout(WAIT, client.recv_from(&mut buffer))
+        .await
+        .expect("a name must resolve on this host for a direct route")
+        .expect("recv");
+    let (header, offset) = UdpHeader::parse(&buffer[..len]).expect("a valid reply header");
+    // A reply header carries the address the answer came from, so a name target
+    // answers with a numeric address rather than the name. Reaching the echo at all
+    // is the assertion that matters here: `localhost` had to become a peer on *this*
+    // host, and a tunnel would have sent the name to the exit instead.
+    assert_eq!(
+        header.target,
+        SocksTarget::Ip(echo_addr.ip()),
+        "the answer must come from the address the name resolved to"
+    );
+    assert_eq!(header.port, echo_addr.port());
+    assert_eq!(&buffer[offset..len], b"by name");
 
     node.shutdown();
     let _ = std::fs::remove_file(&key_path);
