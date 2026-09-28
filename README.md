@@ -53,7 +53,7 @@
 
 ### 实测记录
 
-`cargo test --workspace` 为 **673 passed / 0 failed**，`cargo clippy --workspace --all-targets -- -D warnings` 干净。
+`cargo test --workspace` 为 **682 passed / 0 failed**，`cargo clippy --workspace --all-targets -- -D warnings` 干净。
 
 **端到端验收**（均真实进程内跑真 Hub + 真节点，无桩）：
 
@@ -69,11 +69,12 @@
 
 控制面同样实测通过：`wsnetd serve` + `wsnet run`，日志显示 `Auth`/`AuthOk` 握手、方向密钥派生、`Binding → HelloPending → Ready`，`wsnet status` 显示 `hub-a Ready`。
 
-**用 release 二进制做的实机验证**（harness 在工作区根目录 `_net/` 下，不在仓库内；它们起真 `wsnetd`/`wsnet` 进程，然后从普通客户端驱动真实协议）：
+**用 release 二进制做的实机验证**（harness 现在收在仓库的 `tools/` 下，另外工作区根目录 `_net/` 还留有一份早期副本；它们起真 `wsnetd`/`wsnet` 进程，然后从普通客户端驱动真实协议）：
 
-- `_net/live_udp.ps1`：SOCKS5 UDP ASSOCIATE（RFC 要求的全零地址/端口）→ 隧道 → Hub UDP 出口 → 真实回显 socket，应答带真实来源地址。结果 `LIVE UDP RESULT: PASS`。
-- `_net/live_ws.ps1`：把节点配成 `carrier = "ws"` + `url = "http://…"`（**明文 `ws://`，路径上没有任何 TLS**），再跑两条真实流量——SOCKS5 CONNECT 的 TCP 回显，以及 SOCKS5 UDP ASSOCIATE 的数据报回显——并断言节点只绑定了 `ws` 一个载体：`carrier bindings seen: ws=1 post=0 sse=0`。这条断言就是"确实走了 `GET /w`、没有悄悄退回 POST+SSE"的证据。结果 `LIVE WS RESULT: PASS`（连跑两轮）。
+- `tools/live_udp.ps1`（`_net/live_udp.ps1`）：SOCKS5 UDP ASSOCIATE（RFC 要求的全零地址/端口）→ 隧道 → Hub UDP 出口 → 真实回显 socket，应答带真实来源地址。结果 `LIVE UDP RESULT: PASS`。
+- `tools/live_ws.ps1`（`_net/live_ws.ps1`）：把节点配成 `carrier = "ws"` + `url = "http://…"`（**明文 `ws://`，路径上没有任何 TLS**），再跑两条真实流量——SOCKS5 CONNECT 的 TCP 回显，以及 SOCKS5 UDP ASSOCIATE 的数据报回显——并断言节点只绑定了 `ws` 一个载体：`carrier bindings seen: ws=1 post=0 sse=0`。这条断言就是"确实走了 `GET /w`、没有悄悄退回 POST+SSE"的证据。结果 `LIVE WS RESULT: PASS`（连跑两轮）。
   - 这同时说明：明文 `ws://` 不需要任何证书配置即可部署（TLS 由外层 nginx/等价终止），而 `wss://` 目前只信任公开根。
+- `tools/live_forward.ps1`：同样是明文 `ws` 载体，但打的是 T21 的动态 forward 路径——配置里的 `[[forwards]]` 先证明基线可用，再用**发布出去的 CLI 二进制**在节点运行中 `forward add` 一个监听端口，让那个新监听口把字节经隧道送到 loopback 回显目标，然后 `forward list` 看到它（`Ready`）、`forward remove` 让它停止服务，并钉住两条负例：重名被拒（`Conflict`）、配置里的 forward 不能在运行期删掉。八项检查全过，`LIVE FORWARD RESULT: PASS`。
 
 **Linux 实机回归**（root@192.168.100.71：Ubuntu 22.04.5 / x86_64 / 2 核 4 GB，Proxmox 容器；`rustc 1.98.1`；源码用 `git archive` 按提交号送过去，非本地工作树拷贝。最近一次是 `228903a`，即包含修复计划全部九批改动的那一版）；要点是这条流水线里每次提交都在两端跑同一套测试：
 
@@ -109,13 +110,13 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
 | T18 | **未验证** | 本环境没有 nginx，只有字节级 TLS 终止代理的等价验证（`tls_front.rs`）。H1/H2 复用不混 sid 未测 |
 | T19 | **部分** | 证书错误必须失败、默认信任库下部署必须失败：已测；**profile/UA/ALPN 统计分布与性能只记录结果**这部分没有做 |
 | T20 | **未验证** | 没有 fuzzing。parser 的限长/重复键/非法 base64/未知版本由单测覆盖，但不是 fuzz |
-| T21 | 部分 | `wsnet-forward` 生命周期测试覆盖重复 name/listen 原子拒绝、`:0` 返回实际端口；**CLI 仍没有 `forward add/remove` 子命令**，IPC 也固定返回 `Unavailable`。动态项还缺一块基础能力：`ForwardManager::run` 只为启动时已存在的条目起 listener，因此"运行中 add"即使接上也只会绑定而不服务 |
+| T21 | **覆盖（动态项已接通）** | `wsnet-forward` 生命周期测试覆盖重复 name/listen 原子拒绝、`:0` 返回实际端口，以及**运行中 add 的条目真的被服务**（`a_forward_added_while_running_is_served`：`run` 起来之后再加，仍能拨号且只拨一次）；`wsnet` 已有 `forward add/remove/list` 子命令，IPC 的 `ForwardAdd`/`ForwardRemove` 真的落到运行中的 `ForwardManager`（重名/重端口 `Conflict`、配置里的项拒绝运行期删除 `Unavailable`）；`bins/wsnet/tests/forward_cli.rs` 断言 `--service`/`--node --target`/`--target` 三种写法与 `[[forwards]]` 经 `spec_of` 得到**同一个** `ForwardSpec`，并对同时给两个目标、缺 node、端口非法等一律拒绝；`tools/live_forward.ps1` 用 release 二进制在明文 `ws` 载体上端到端跑通（8/8）。缺的是 UDP 动态项（见 T25）与 `services list` 的远端枚举 |
 | T22 | **部分** | 目录驱动的状态恢复已实现并测试（服务重新广播后 forward 从 `OFFLINE` 回到 `BOUND`，撤销则回到 `OFFLINE`）；**"旧连接不复活"与"新连接按新 revision 的 target"没有专门断言** |
 | T23 | 覆盖 | `a_node_address_target_needs_its_own_rule`（无规则拒绝 + 专属规则放行） |
 | T24 | **部分** | `[socks_service_namespace]` 现在真的生效：`svc.<node>.<service>.<suffix>` 映射为 `ServiceTarget`，形状非法或 slug 非法一律拒绝（不是退回地址），后缀必须有标签边界，关闭时完全不解释；**UDP 数据报的目标名仍是普通域名**，且"HTTPS 证书限制的明确诊断"没有做 |
 | T25 | **部分** | **非 loopback UDP forward 的来源白名单现在真的生效**（收包前校验）；多 Hub 仅新连接切换由 `supervisor.rs` 覆盖；**UDP 命名服务/节点侧 UDP 出口未实现**（发布节点仍用 `TcpStream::connect`，Hub relay 不转发 `Datagram`），UDP 的 `direct` 也未实现 |
 
-**结论（不给"验收通过"的结论）**：§15.6 把 T01–T05/T16 定为进入发布评审的前置条件，其中 **T04（多实例共享登记）与 T05（跨载体重试、节点侧查询状态机）仍是部分**，T16 仍是部分，T07/T18/T20 未验证，T24/T21/T25 仍有未实现的部分。当前**不具备**声明"§12 验收通过"的条件。
+**结论（不给"验收通过"的结论）**：§15.6 把 T01–T05/T16 定为进入发布评审的前置条件，其中 **T04（多实例共享登记）与 T05（跨载体重试）仍是部分**，T16 仍是部分，T07/T18/T20 未验证，T09/T10/T24/T25 仍有未实现的部分。当前**不具备**声明"§12 验收通过"的条件。
 
 ### 独立审查发现的处置
 
@@ -140,7 +141,7 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
 | `[socks_service_namespace]` 被解析但从不读取 | 现在真的映射 `svc.<node>.<service>.<suffix>`；形状/ slug 非法一律拒绝，后缀必须有标签边界，关闭时不解释；回归四条 |
 | 丢失的 `OpenResult` 让客户端直接放弃 | §5.2 的两段式：期限到就 `QueryResult`，答案仍走同一个 slot；再拿不到才报 `OpenUnknown`；回归用"故意不答"的 stub Hub |
 
-**仍未修复**（这五项都是独立的功能/重构，各自需要一次完整的闭环，范围与判据已写进 `docs/NEXT-STEPS.md`）：同会话载体**主动恢复**（`Resume` 续传，T09 的另一半，也是 T07 的载体退化切换）、会话与控制队列有界化（T10，含 8 MiB 会话预留与独立 64 KiB 控制队列）、UDP 命名服务与节点侧 UDP 出口及 relay 的 `Datagram` 转发（T25）、动态 forward CLI 及其前置的 `ForwardManager` 运行中启动 listener（T21）、多实例共享 nonce 登记（T04，DESIGN §5.1 的 v1 建议是单实例）。
+**仍未修复**（这四项都是独立的功能/重构，各自需要一次完整的闭环，范围与判据已写进 `docs/NEXT-STEPS.md`）：同会话载体**主动恢复**（`Resume` 续传，T09 的另一半，也是 T07 的载体退化切换）、会话与控制队列有界化（T10，含 8 MiB 会话预留与独立 64 KiB 控制队列）、UDP 命名服务与节点侧 UDP 出口及 relay 的 `Datagram` 转发（T25）、多实例共享 nonce 登记（T04，DESIGN §5.1 的 v1 建议是单实例）。动态 forward 的 CLI 与运行中服务这一项（T21 的前置）已在本轮完成：`ForwardManager::run` 现在通过 starter 通道接收运行期新增的条目并起 listener，`wsnet forward add/remove/list` 直接落到它上面。
 
 ### 本轮修掉的真实缺陷（都由新增测试暴露）
 

@@ -37,7 +37,7 @@ use std::time::Duration;
 use ipnet::IpNet;
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{watch, Notify};
+use tokio::sync::{mpsc, watch, Notify};
 use tokio::task::JoinSet;
 use tracing::{debug, info, warn};
 
@@ -469,6 +469,14 @@ pub struct ForwardManager {
     opener: Arc<dyn ForwardOpener>,
     udp_opener: Option<Arc<dyn UdpForwardOpener>>,
     forwards: Mutex<BTreeMap<String, Arc<ForwardEntry>>>,
+    /// Where `add` hands a listener that `run` has to start serving.
+    ///
+    /// `run` used to snapshot the registered forwards once and spawn a task per
+    /// entry, so a forward added while the manager was running was bound but
+    /// never served: connections would queue on a socket nobody accepted. The
+    /// channel is what makes USAGE.md section 5's `forward add` able to work on a
+    /// live node.
+    starter: Mutex<Option<mpsc::UnboundedSender<Arc<ForwardEntry>>>>,
 }
 
 impl ForwardManager {
@@ -478,6 +486,7 @@ impl ForwardManager {
             opener,
             udp_opener: None,
             forwards: Mutex::new(BTreeMap::new()),
+            starter: Mutex::new(None),
         }
     }
 
@@ -500,7 +509,11 @@ impl ForwardManager {
     /// A duplicate `name` or a duplicate resolved `listen` address is rejected
     /// before the socket is bound, so a rejected call leaves the manager exactly
     /// as it was (USAGE.md section 12, DESIGN.md T21).
-    pub fn add(&mut self, spec: ForwardSpec) -> Result<ForwardHandle, ForwardError> {
+    ///
+    /// Takes `&self` so a *running* node can add a forward through its shared
+    /// manager: the registry and the starter channel are both behind mutexes, and
+    /// the only other state is set before the manager is shared.
+    pub fn add(&self, spec: ForwardSpec) -> Result<ForwardHandle, ForwardError> {
         validate_spec(&spec)?;
         let desired = parse_listen(&spec.listen)?;
         if !desired.ip().is_loopback() && spec.allow_from.is_empty() {
@@ -575,7 +588,12 @@ impl ForwardManager {
             proto = entry.spec.proto.as_str(),
             "local forward bound"
         );
-        forwards.insert(entry.spec.name.clone(), entry);
+        forwards.insert(entry.spec.name.clone(), Arc::clone(&entry));
+        // A manager that is already running has to be told about the new
+        // listener, or the socket would be bound and never accepted on.
+        if let Some(starter) = lock(&self.starter).as_ref() {
+            let _ = starter.send(entry);
+        }
         Ok(handle)
     }
 
@@ -610,19 +628,16 @@ impl ForwardManager {
             })
     }
 
-    /// Every registered forward as `(name, listen address, state, destination)`,
-    /// ordered by name.
-    pub fn list(&self) -> Vec<(String, SocketAddr, ForwardState, Destination)> {
+    /// Every registered forward as `(spec, listen address, state)`, ordered by
+    /// name.
+    ///
+    /// The whole spec rather than a few of its fields: `forward list` has to
+    /// report a runtime-added forward exactly like a configured one, and the
+    /// listener address it *resolved* is not the `listen` string it was given.
+    pub fn list(&self) -> Vec<(ForwardSpec, SocketAddr, ForwardState)> {
         lock(&self.forwards)
             .values()
-            .map(|entry| {
-                (
-                    entry.spec.name.clone(),
-                    entry.listen_addr,
-                    entry.state(),
-                    entry.spec.destination.clone(),
-                )
-            })
+            .map(|entry| (entry.spec.clone(), entry.listen_addr, entry.state()))
             .collect()
     }
 
@@ -648,29 +663,18 @@ impl ForwardManager {
     /// Established connections are not torn down: each owns its sockets and ends
     /// when either side closes, which is the same rule that keeps removal from
     /// disturbing live flows (USAGE.md section 7 step 5).
+    ///
+    /// A forward added *after* this call is served too — the listener is bound by
+    /// `add`, and this loop is what starts accepting on it — which is what makes
+    /// a runtime `forward add` behave like a configured one.
     pub async fn run(self: Arc<Self>, shutdown: watch::Receiver<bool>) {
-        let entries: Vec<Arc<ForwardEntry>> = lock(&self.forwards).values().cloned().collect();
+        let (starter, mut added) = mpsc::unbounded_channel();
+        *lock(&self.starter) = Some(starter);
+
         let mut tasks = JoinSet::new();
+        let entries: Vec<Arc<ForwardEntry>> = lock(&self.forwards).values().cloned().collect();
         for entry in entries {
-            let opener = Arc::clone(&self.opener);
-            let udp_opener = self.udp_opener.clone();
-            let shutdown = shutdown.clone();
-            tasks.spawn(async move {
-                match entry.spec.proto {
-                    Proto::Tcp => accept_loop(entry, opener, shutdown).await,
-                    Proto::Udp => {
-                        if udp_opener.is_some() {
-                            // The listener already owns its opener, so it is not
-                            // threaded through here a second time.
-                            run_udp_listener(entry, shutdown).await;
-                        } else {
-                            // `add` rejects this combination, so reaching it means
-                            // the opener was removed after the fact.
-                            warn!(forward = %entry.spec.name, "UDP forward has no opener");
-                        }
-                    }
-                }
-            });
+            Self::serve(&self, entry, shutdown.clone(), &mut tasks);
         }
 
         let mut shutdown = shutdown;
@@ -678,12 +682,52 @@ impl ForwardManager {
             if *shutdown.borrow_and_update() {
                 break;
             }
-            if shutdown.changed().await.is_err() {
-                break;
+            tokio::select! {
+                entry = added.recv() => match entry {
+                    Some(entry) => Self::serve(&self, entry, shutdown.clone(), &mut tasks),
+                    // Only the manager itself holds the sender, so this cannot
+                    // happen while `run` is alive; treat it as "no more work".
+                    None => break,
+                },
+                changed = shutdown.changed() => {
+                    if changed.is_err() || *shutdown.borrow() {
+                        break;
+                    }
+                }
             }
         }
+        // Stop handing out new listeners before the tasks are joined, so a late
+        // `add` cannot spawn a task this function will never join.
+        *lock(&self.starter) = None;
         debug!("local forward manager shutting down");
         while tasks.join_next().await.is_some() {}
+    }
+
+    /// Starts the task that accepts on one forward's listener.
+    fn serve(
+        manager: &Arc<Self>,
+        entry: Arc<ForwardEntry>,
+        shutdown: watch::Receiver<bool>,
+        tasks: &mut JoinSet<()>,
+    ) {
+        let opener = Arc::clone(&manager.opener);
+        let udp_opener = manager.udp_opener.clone();
+        tasks.spawn(async move {
+            match entry.spec.proto {
+                Proto::Tcp => accept_loop(entry, opener, shutdown).await,
+                Proto::Udp => {
+                    if udp_opener.is_some() {
+                        // The listener already owns its opener, so it is not
+                        // threaded through here a second time.
+                        run_udp_listener(entry, shutdown).await;
+                    } else {
+                        // `add` rejects this combination, so reaching it means
+                        // the opener was removed after the fact.
+                        warn!(forward = %entry.spec.name, "UDP forward has no opener");
+                    }
+                }
+            }
+        });
     }
 }
 

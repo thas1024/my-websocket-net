@@ -36,6 +36,7 @@ use wsnet_control::{
     HubSession as ControlHubSession, Request, Response, ServiceDescriptor, ServiceState,
     ServicesReport, SessionState as ControlSessionState, StatusReport,
 };
+use wsnet_forward::ForwardError;
 use wsnet_node::{Node, NodeOptions};
 use wsnet_routing::Proto;
 
@@ -114,6 +115,43 @@ enum ForwardCommand {
         #[arg(long, value_name = "ENDPOINT")]
         endpoint: Option<String>,
     },
+    /// Add a local forward to the running node.
+    ///
+    /// The same target forms the configuration accepts, so a CLI forward and a
+    /// `[[forwards]]` entry describe the same `Open` (USAGE.md section 5).
+    Add {
+        /// Name of the forward; unique among the active ones.
+        #[arg(long, value_name = "NAME")]
+        name: String,
+        /// Local listen address; port 0 asks the operating system to choose.
+        #[arg(long, value_name = "ADDR")]
+        listen: String,
+        /// Protocol of the forwarded flow.
+        #[arg(long, value_name = "PROTO", default_value = "tcp")]
+        proto: String,
+        /// Node whose service or address is meant.
+        #[arg(long, value_name = "NODE")]
+        node: Option<String>,
+        /// Published service name on that node.
+        #[arg(long, value_name = "SERVICE")]
+        service: Option<String>,
+        /// Target address as `host:port`, read from `--node`'s point of view.
+        #[arg(long, value_name = "HOST:PORT")]
+        target: Option<String>,
+        /// Hub to use: `auto` or a `hub_id` from `[[servers]]`.
+        #[arg(long, value_name = "HUB", default_value = "auto")]
+        hub: String,
+        /// Intermediate nodes, comma separated.
+        #[arg(long, value_name = "A,B", value_delimiter = ',')]
+        via: Vec<String>,
+        /// Source CIDRs allowed to use the listener; required when it is not
+        /// loopback (USAGE.md section 12).
+        #[arg(long, value_name = "CIDR", value_delimiter = ',')]
+        allow_from: Vec<String>,
+        /// Override the local control endpoint.
+        #[arg(long, value_name = "ENDPOINT")]
+        endpoint: Option<String>,
+    },
     /// Remove a local forward.
     Remove {
         /// Name of the forward to remove.
@@ -150,6 +188,34 @@ async fn main() -> anyhow::Result<()> {
         Command::Forward {
             command: ForwardCommand::List { endpoint },
         } => forward_list(endpoint.as_deref()).await,
+        Command::Forward {
+            command:
+                ForwardCommand::Add {
+                    name,
+                    listen,
+                    proto,
+                    node,
+                    service,
+                    target,
+                    hub,
+                    via,
+                    allow_from,
+                    endpoint,
+                },
+        } => {
+            let spec = wsnet::spec_from_cli(&wsnet::ForwardArgs {
+                name,
+                listen,
+                proto,
+                node,
+                service,
+                target,
+                hub,
+                via,
+                allow_from,
+            })?;
+            forward_add(endpoint.as_deref(), spec).await
+        }
         Command::Forward {
             command: ForwardCommand::Remove { name, endpoint },
         } => forward_remove(endpoint.as_deref(), &name).await,
@@ -327,6 +393,29 @@ async fn forward_list(endpoint: Option<&str>) -> anyhow::Result<()> {
     }
 }
 
+/// Sends one `forward add` to a running node.
+///
+/// The CLI-to-spec translation lives in the crate's library
+/// (`wsnet::spec_from_cli`) so the CLI-versus-`[[forwards]]` equivalence can be
+/// asserted in `tests/forward_cli.rs`.
+async fn forward_add(
+    endpoint: Option<&str>,
+    spec: wsnet_control::ForwardSpec,
+) -> anyhow::Result<()> {
+    let endpoint = endpoint_from(endpoint)?;
+    let mut client = ControlClient::connect(&endpoint)
+        .await
+        .with_context(|| format!("no running node on {}", endpoint.as_str()))?;
+    match client.request(Request::ForwardAdd { spec }).await? {
+        Response::ForwardAdded { name, listen } => {
+            println!("added {name} on {listen}");
+            Ok(())
+        }
+        Response::Error(error) => anyhow::bail!("{} ({:?})", error.message, error.code),
+        other => anyhow::bail!("unexpected reply: {other:?}"),
+    }
+}
+
 async fn forward_remove(endpoint: Option<&str>, name: &str) -> anyhow::Result<()> {
     let endpoint = endpoint_from(endpoint)?;
     let mut client = ControlClient::connect(&endpoint)
@@ -349,15 +438,12 @@ async fn forward_remove(endpoint: Option<&str>, name: &str) -> anyhow::Result<()
 
 /// Answers management requests from the live node.
 ///
-/// Two answers are deliberately narrower than the wire format allows:
+/// One answer is deliberately narrower than the wire format allows:
 ///
 /// * `services list` reports the services *this* node publishes. The node crate's
 ///   `ServiceDirectory` supports membership queries (`contains`) but not
 ///   enumeration, so a remote directory listing cannot be produced faithfully and
 ///   is not faked.
-/// * `forward add` is refused. The node binds the forwards from its configuration
-///   at startup and exposes no runtime add, so accepting the request would report
-///   success for a listener that was never created.
 struct Handler {
     node: Arc<Node>,
     node_id: String,
@@ -368,6 +454,43 @@ struct Handler {
 }
 
 impl Handler {
+    /// The node's live forward manager, if the node has started one.
+    fn manager(&self) -> Option<Arc<wsnet_forward::ForwardManager>> {
+        self.node.runtime().forwards()
+    }
+
+    /// Adds one forward to the running node (USAGE.md section 5).
+    ///
+    /// The listener is bound here and served by the manager's own loop, so the
+    /// address returned is the one the operating system really assigned — which
+    /// is what `listen = "...:0"` promises.
+    fn add_forward(
+        &self,
+        spec: wsnet_control::ForwardSpec,
+    ) -> Result<(String, SocketAddr), Response> {
+        let Some(manager) = self.manager() else {
+            return Err(Response::Error(ErrorResponse::new(
+                ErrorCode::Unavailable,
+                "the node has not started its forwards yet",
+            )));
+        };
+        let forward = wsnet::forward_spec(&spec);
+
+        match manager.add(forward) {
+            Ok(handle) => Ok((handle.name().to_string(), handle.listen_addr())),
+            Err(ForwardError::DuplicateName { .. }) | Err(ForwardError::DuplicateListen { .. }) => {
+                Err(Response::Error(ErrorResponse::new(
+                    ErrorCode::Conflict,
+                    format!("`{}` is already taken", spec.name),
+                )))
+            }
+            Err(error) => Err(Response::Error(ErrorResponse::new(
+                ErrorCode::BadRequest,
+                error.to_string(),
+            ))),
+        }
+    }
+
     fn status_report(&self) -> StatusReport {
         let hubs = self
             .node
@@ -405,6 +528,32 @@ impl Handler {
     }
 
     fn forward_infos(&self) -> Vec<ForwardInfo> {
+        // The live manager is the authority: it holds the forwards the node
+        // actually bound, including any added at runtime, and it knows the
+        // address each one resolved to and its real lifecycle state. Reading the
+        // configuration instead would omit runtime forwards and report every
+        // state as `Bound`, which is a number the CLI cannot back.
+        if let Some(manager) = self.manager() {
+            return manager
+                .list()
+                .into_iter()
+                .map(|(spec, resolved_listen, state)| ForwardInfo {
+                    spec: wsnet_control::ForwardSpec {
+                        name: spec.name.clone(),
+                        listen: resolved_listen,
+                        proto: spec.proto,
+                        hub: spec.hub.clone(),
+                        via: spec.via.clone(),
+                        allow_from: spec.allow_from.clone(),
+                        destination: spec.destination.clone(),
+                    },
+                    resolved_listen,
+                    state: map_forward_state(state),
+                })
+                .collect();
+        }
+        // No manager means the node never started its forwards, which only
+        // happens before `run`; the configured list is then the honest answer.
         self.forwards
             .iter()
             .filter_map(|forward| {
@@ -420,6 +569,7 @@ impl Handler {
                         proto: forward.proto,
                         hub: forward.hub.clone(),
                         via: forward.via.clone(),
+                        allow_from: forward.allow_from.clone(),
                         destination,
                     },
                     resolved_listen: resolved,
@@ -575,27 +725,54 @@ impl ControlHandler for Handler {
             Request::ForwardList => Response::ForwardList(ForwardListReport {
                 forwards: self.forward_infos(),
             }),
-            Request::ForwardAdd { .. } => Response::Error(ErrorResponse::new(
-                ErrorCode::Unavailable,
-                "dynamic forwards are not supported by this build; add a [[forwards]] entry to \
-                 the configuration and restart the node",
-            )),
+            Request::ForwardAdd { spec } => match self.add_forward(spec) {
+                Ok((name, listen)) => Response::ForwardAdded { name, listen },
+                Err(error) => error,
+            },
             Request::ForwardRemove { name } => {
                 if self.forwards.iter().any(|forward| forward.name == name) {
+                    // A configured forward is owned by the document: removing it
+                    // here would be undone by the next restart, so the honest
+                    // answer is to say where it comes from.
                     Response::Error(ErrorResponse::new(
                         ErrorCode::Unavailable,
                         "configured forwards cannot be removed at runtime; edit the configuration \
                          and restart the node",
                     ))
                 } else {
-                    Response::Error(ErrorResponse::new(
-                        ErrorCode::NotFound,
-                        format!("no forward named `{name}`"),
-                    ))
+                    match self.manager().as_ref().map(|manager| manager.remove(&name)) {
+                        Some(Ok(_)) => Response::ForwardRemoved { name },
+                        Some(Err(ForwardError::UnknownForward { .. })) | None => {
+                            Response::Error(ErrorResponse::new(
+                                ErrorCode::NotFound,
+                                format!("no forward named `{name}`"),
+                            ))
+                        }
+                        Some(Err(error)) => Response::Error(ErrorResponse::new(
+                            ErrorCode::BadRequest,
+                            error.to_string(),
+                        )),
+                    }
                 }
             }
         };
         Box::pin(async move { response })
+    }
+}
+
+/// Maps one forward's lifecycle onto the management view.
+///
+/// The two enums are separate on purpose: the control wire is a stable shape for
+/// CLI clients, while the forward manager's state is an implementation detail that
+/// can gain a variant without breaking them.
+fn map_forward_state(state: wsnet_forward::ForwardState) -> ForwardState {
+    match state {
+        wsnet_forward::ForwardState::Bound => ForwardState::Bound,
+        wsnet_forward::ForwardState::Ready => ForwardState::Ready,
+        wsnet_forward::ForwardState::Degraded => ForwardState::Degraded,
+        wsnet_forward::ForwardState::Offline => ForwardState::Offline,
+        wsnet_forward::ForwardState::Denied => ForwardState::Denied,
+        wsnet_forward::ForwardState::Error => ForwardState::Error,
     }
 }
 

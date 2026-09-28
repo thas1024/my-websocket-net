@@ -7,6 +7,20 @@
 写于 `1350ddb`。当时的基线：Windows 与 Linux 均 **652 passed / 0 failed**，
 `cargo clippy --workspace --all-targets -- -D warnings` 干净。
 
+此后计划里的几项已陆续完成，本文件随之更新（权威记录是 [README](../README.md)）：
+
+- 修复计划的十二项独立审查发现（第二轮）已全部落地并有回归测试。
+- **动态 `forward add/remove` 已实现**（原第 2 节第 2 条）：`ForwardManager::run`
+  现在通过 starter 通道接收运行期新增的条目并真的起 listener，`wsnet` 的
+  `forward add/remove/list` 落到它上面，`bins/wsnet/tests/forward_cli.rs` 钉住
+  CLI 与 `[[forwards]]` 的等价性，`tools/live_forward.ps1` 用 release 二进制在
+  明文 `ws` 载体上端到端跑通 8/8。
+- 节点侧"`Open` 超时 → `QueryResult` → 有效结果才回 SOCKS5 success"的状态机已实现并测试
+  （原第 3 节里 T05 的后半条）。
+
+**当前基线**：Windows **682 passed / 0 failed**，clippy `-D warnings` 干净；
+Linux 的最后一个记录点是 673（见 README，本轮提交后需重跑）。
+
 ---
 
 ## 1. 优先级最高：载体降级与恢复（DESIGN §6.3、§7.3；验收 T07 / T09）
@@ -62,9 +76,7 @@
    所以这不是"接上已有数字"，而是要在流 open/close 全路径**新增计数**，
    并保证 Reset、Fin、对端消失、载体断开等**每条退出路径都减**——漏一条就会报出
    一个比 0 更糟的错数。
-2. **动态 `forward add/remove`**：目前有意返回 `ErrorCode::Unavailable`，
-   但 CLI 仍然接受这些参数。要么实现（见 `bins/wsnet` 的 handler 与
-   `ForwardManager::add/remove`），要么在 CLI 层就明确拒绝并给出可操作的提示。
+2. **UDP 的动态 forward 与节点侧 UDP 出口**（T25 的另一半，见第 3 节）。
 3. **UDP 的 `direct`**：路由把某个 UDP 目标判为 `direct` 时，当前是
    **拒绝并记 `warn`、丢弃数据报**（`crates/wsnet-node/src/udp.rs` 的 `open_route`）。
    静默走隧道是唯一要排除的结果，所以这个拒绝是对的，但功能没实现。
@@ -74,6 +86,9 @@
    无法表达，现在由 `ForwardError::AmbiguousHub` 在启动时**拒绝**。
    真正的修法是给 `open` 传 `ForwardSpec`（或至少 forward 名），
    涉及 `wsnet-forward` 与 `wsnet-node` 两侧接口。
+5. **`services list` 的远端枚举**：`ServiceDirectory` 只有 `contains`、没有枚举，
+   所以 CLI 现在只报本节点发布的服务，不伪造看不见的远端目录。要报全就得给
+   目录加枚举（并想清楚按调用方 ACL 过滤后"应该"看见什么）。
 
 ---
 
@@ -82,9 +97,8 @@
 不要重新抄一遍——看 README 的 §12 表。两条与发布门槛直接相关：
 
 - **T04 部分**：多实例共享同一份 nonce 登记未实现（单进程持久日志已实现并测试）。
-- **T05 部分**：跨载体重试、跨 Hub"结果未知不自动补做"没有测试；
-  节点侧"`Open` 超时 → `QueryResult` → 等有效结果才回 SOCKS5 success"的状态机未实现
-  （Hub 侧已能从操作表回答，`SessionHandle::send_query_result` 已存在但无人调用）。
+- **T05 部分**：跨载体重试、跨 Hub"结果未知不自动补做"没有测试。
+  节点侧"`Open` 超时 → `QueryResult` → 等有效结果才回 SOCKS5 success"的状态机已实现并测试。
 
 **T18 / T19 / T20 需要外部条件**，在拿到之前只能如实标注为未验证：
 nginx 实机（H1/H2 复用、SSE flush、WS 升级）、TLS/UA/ALPN 组合的统计采集、
@@ -103,6 +117,11 @@ cargo test --workspace --no-fail-fast
 cargo clippy --workspace --all-targets -- -D warnings
 cargo build --release --bin wsnet --bin wsnetd
 ```
+
+真进程的实机验收脚本（release 二进制、明文 `ws` 载体）现在收在 `tools/` 下：
+`tools/live_ws.ps1`（SOCKS5 CONNECT + UDP 经 `ws://`）、
+`tools/live_forward.ps1`（配置里的 forward + 运行期 `forward add/remove`，8 项检查）、
+`tools/live_udp.ps1`（UDP ASSOCIATE 的 Hub 出口）。
 
 Linux 实机（`root@192.168.100.71`，harness 在 `_net/remote_*.sh`，不进仓库）：
 

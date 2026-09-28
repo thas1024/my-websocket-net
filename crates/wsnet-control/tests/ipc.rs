@@ -91,6 +91,7 @@ fn spec(name: &str) -> ForwardSpec {
         proto: Proto::Tcp,
         hub: "auto".into(),
         via: Vec::new(),
+        allow_from: vec!["127.0.0.1/32".into()],
         destination: Destination::service("client-a", "web"),
     }
 }

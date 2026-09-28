@@ -137,7 +137,7 @@ async fn running_manager(
     spec: ForwardSpec,
     opener: Arc<StubOpener>,
 ) -> (Arc<ForwardManager>, watch::Sender<bool>, SocketAddr) {
-    let mut manager = ForwardManager::new(opener);
+    let manager = ForwardManager::new(opener);
     let handle = manager.add(spec).expect("forward should bind");
     let addr = handle.listen_addr();
     let manager = Arc::new(manager);
@@ -156,6 +156,71 @@ fn service_spec(name: &str) -> ForwardSpec {
         Proto::Tcp,
         Destination::service("client-a", "web"),
     )
+}
+
+/// USAGE.md section 5: `wsnet forward add` must work on a *running* node.
+///
+/// `add` binds the socket, but the accept loop is started by `run`, which used
+/// to snapshot the registered forwards once. A forward added afterwards was
+/// therefore bound and never accepted on: the port was open and every connection
+/// sat unserved, which is exactly what a runtime `forward add` would have hit.
+#[tokio::test]
+async fn a_forward_added_while_running_is_served() {
+    let stub = StubOpener::new(Mode::Serve);
+    let opener: Arc<dyn ForwardOpener> = stub.clone();
+    let manager = Arc::new(ForwardManager::new(opener));
+    let (tx, rx) = watch::channel(false);
+    let running = Arc::clone(&manager);
+    tokio::spawn(async move { running.run(rx).await });
+    tokio::time::sleep(SETTLE).await;
+
+    // Added after `run` is already accepting.
+    let handle = manager
+        .add(service_spec("late-web"))
+        .expect("the forward should bind at runtime");
+    let addr = handle.listen_addr();
+    tokio::time::sleep(SETTLE).await;
+
+    assert_ne!(addr.port(), 0, "the OS-assigned port must be reported");
+    let mut client = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(addr))
+        .await
+        .expect("connect timed out")
+        .expect("connect failed");
+
+    client.write_all(b"ping").await.unwrap();
+    let mut echoed = [0u8; 4];
+    timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        client.read_exact(&mut echoed),
+    )
+    .await
+    .expect("read timed out")
+    .expect("read failed");
+    assert_eq!(
+        &echoed, b"ping",
+        "a forward added at runtime must actually be served"
+    );
+    assert_eq!(stub.calls(), 1);
+    assert_eq!(manager.listen_addr("late-web"), Some(addr));
+
+    // Removing it stops new connections leaving through the old listener, which
+    // is the other half of USAGE.md section 7 step 5. The listener is torn down,
+    // so the connection is refused; should it still accept for a moment, the
+    // connection must close without reaching the opener.
+    manager.remove("late-web").expect("the forward exists");
+    tokio::time::sleep(SETTLE).await;
+    let outcome = timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        TcpStream::connect(addr),
+    )
+    .await
+    .expect("the removal check timed out");
+    if let Ok(mut socket) = outcome {
+        let mut scratch = [0u8; 1];
+        let _ = socket.read(&mut scratch).await;
+    }
+    assert_eq!(stub.calls(), 1, "a removed forward must not open anything");
+    let _ = tx;
 }
 
 /// USAGE.md section 12: `listen = ":0"` reports the real port, and it is usable.
@@ -271,7 +336,7 @@ async fn a_failed_open_closes_the_local_connection() {
 #[tokio::test]
 async fn duplicate_name_and_listen_are_rejected_atomically() {
     let opener = StubOpener::new(Mode::Serve);
-    let mut manager = ForwardManager::new(Arc::clone(&opener) as Arc<dyn ForwardOpener>);
+    let manager = ForwardManager::new(Arc::clone(&opener) as Arc<dyn ForwardOpener>);
 
     let first = manager.add(service_spec("a-web")).unwrap();
     let first_addr = first.listen_addr();
@@ -301,7 +366,7 @@ async fn duplicate_name_and_listen_are_rejected_atomically() {
 #[tokio::test]
 async fn a_non_loopback_listener_requires_an_allowlist() {
     let opener = StubOpener::new(Mode::Serve);
-    let mut manager = ForwardManager::new(Arc::clone(&opener) as Arc<dyn ForwardOpener>);
+    let manager = ForwardManager::new(Arc::clone(&opener) as Arc<dyn ForwardOpener>);
 
     let exposed = ForwardSpec::new(
         "exposed",
@@ -331,7 +396,7 @@ async fn a_non_loopback_listener_requires_an_allowlist() {
 #[tokio::test]
 async fn a_peer_outside_the_allowlist_never_reaches_the_opener() {
     let opener = StubOpener::new(Mode::Serve);
-    let mut manager = ForwardManager::new(Arc::clone(&opener) as Arc<dyn ForwardOpener>);
+    let manager = ForwardManager::new(Arc::clone(&opener) as Arc<dyn ForwardOpener>);
 
     // An allowlist that deliberately excludes the loopback peer used below.
     let spec = ForwardSpec::new(
@@ -447,9 +512,9 @@ async fn remove_stops_accepting_and_frees_the_name() {
     }
     assert_eq!(opener.calls(), 0, "a removed forward must not dial");
 
-    // Name reuse and the double-remove error are checked on a manager we own, so
-    // that `add`/`remove` can take `&mut self`.
-    let mut owned = ForwardManager::new(Arc::clone(&opener) as Arc<dyn ForwardOpener>);
+    // Name reuse and the double-remove error are checked on a manager of our own,
+    // away from the one the serving loop above already owns.
+    let owned = ForwardManager::new(Arc::clone(&opener) as Arc<dyn ForwardOpener>);
     assert!(owned.add(service_spec("gone")).is_ok());
     assert!(owned.remove("gone").is_ok());
     assert!(matches!(

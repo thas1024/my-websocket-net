@@ -12,10 +12,15 @@ publish = false
 name = "wsnet"
 path = "src/main.rs"
 
+[lib]
+name = "wsnet"
+path = "src/lib.rs"
+
 [dependencies]
 wsnet-node.workspace = true
 wsnet-config.workspace = true
 wsnet-control.workspace = true
+wsnet-forward.workspace = true
 wsnet-crypto.workspace = true
 wsnet-session.workspace = true
 wsnet-routing.workspace = true
@@ -24,3 +29,9 @@ tokio.workspace = true
 anyhow.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+
+[dev-dependencies]
+# The CLI-versus-`[[forwards]]` equivalence test (T21) drives both translations and
+# compares them, so it needs the configuration type and the node's `spec_of`.
+wsnet-config.workspace = true
+wsnet-routing.workspace = true

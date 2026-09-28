@@ -282,6 +282,7 @@ mod tests {
             proto: Proto::Tcp,
             hub: "auto".into(),
             via: Vec::new(),
+            allow_from: Vec::new(),
             destination: Destination::service("client-a", "web"),
         }
     }

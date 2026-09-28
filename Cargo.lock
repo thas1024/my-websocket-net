@@ -2085,6 +2085,7 @@ dependencies = [
  "wsnet-config",
  "wsnet-control",
  "wsnet-crypto",
+ "wsnet-forward",
  "wsnet-node",
  "wsnet-routing",
  "wsnet-session",

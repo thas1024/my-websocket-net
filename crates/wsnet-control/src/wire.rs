@@ -198,6 +198,13 @@ pub struct ForwardSpec {
     /// (USAGE.md section 5.3).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub via: Vec<String>,
+    /// Source CIDRs permitted to use the listener.
+    ///
+    /// USAGE.md section 12 requires a non-loopback listener to name one, so the
+    /// field has to travel with the request: without it a runtime `forward add`
+    /// could only ever bind loopback, and the refusal would be unexplainable.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub allow_from: Vec<String>,
     /// Strict target union (DESIGN.md section 7.6).
     pub destination: Destination,
 }
@@ -360,6 +367,9 @@ mod tests {
                     proto: Proto::Tcp,
                     hub: "auto".into(),
                     via: vec!["client-b".into()],
+                    // Non-empty so the round trip proves the ACL list survives the
+                    // wire, which is what the CLI's `--allow-from` relies on.
+                    allow_from: vec!["127.0.0.1/32".into()],
                     destination: Destination::service("client-a", "web"),
                 },
             },

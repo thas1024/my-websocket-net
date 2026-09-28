@@ -572,15 +572,16 @@ impl NodeRuntime {
             // take every forward down at startup.
             return;
         }
-        for (name, _listen, state, destination) in manager.list() {
+        for (spec, _listen, state) in manager.list() {
             let Destination::Service {
                 node,
                 name: service,
                 ..
-            } = destination
+            } = spec.destination
             else {
                 continue;
             };
+            let name = spec.name.clone();
             let advertised = directory.contains(&node, &service);
             let wanted = match (advertised, state) {
                 (true, ForwardState::Offline) => Some(ForwardState::Bound),
@@ -866,7 +867,7 @@ impl Node {
         // the per-destination `hub` pins the loop above recorded.
         let bridge = Arc::new(bridge);
         let tcp: Arc<dyn wsnet_forward::ForwardOpener> = bridge.clone();
-        let mut manager = ForwardManager::new(tcp)
+        let manager = ForwardManager::new(tcp)
             .with_udp_opener(Arc::new(ForwardUdpOpener::new(Arc::clone(&bridge))));
         for spec in specs {
             let handle = manager.add(spec)?;

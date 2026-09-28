@@ -410,7 +410,7 @@ mod tests {
         let bridge = Arc::new(ForwardBridge::new(recorder.clone()));
         let udp = ForwardUdpOpener::new(Arc::clone(&bridge));
 
-        let mut manager = wsnet_forward::ForwardManager::new(bridge.clone())
+        let manager = wsnet_forward::ForwardManager::new(bridge.clone())
             .with_udp_opener(Arc::new(ForwardUdpOpener::new(Arc::clone(&bridge))));
         let spec = wsnet_forward::ForwardSpec::new(
             "a-udp",
