@@ -114,9 +114,24 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
 | T22 | **部分** | 目录驱动的状态恢复已实现并测试（服务重新广播后 forward 从 `OFFLINE` 回到 `BOUND`，撤销则回到 `OFFLINE`）；**"旧连接不复活"与"新连接按新 revision 的 target"没有专门断言** |
 | T23 | 覆盖 | `a_node_address_target_needs_its_own_rule`（无规则拒绝 + 专属规则放行） |
 | T24 | **部分** | `[socks_service_namespace]` 现在真的生效：`svc.<node>.<service>.<suffix>` 映射为 `ServiceTarget`，形状非法或 slug 非法一律拒绝（不是退回地址），后缀必须有标签边界，关闭时完全不解释；**UDP 数据报的目标名仍是普通域名**，且"HTTPS 证书限制的明确诊断"没有做 |
-| T25 | **部分** | **非 loopback UDP forward 的来源白名单现在真的生效**（收包前校验）；多 Hub 仅新连接切换由 `supervisor.rs` 覆盖；**UDP 命名服务/节点侧 UDP 出口未实现**（发布节点仍用 `TcpStream::connect`，Hub relay 不转发 `Datagram`），UDP 的 `direct` 也未实现 |
+| T25 | **部分** | **非 loopback UDP forward 的来源白名单现在真的生效**（收包前校验）；多 Hub 仅新连接切换由 `supervisor.rs` 覆盖；**UDP 命名服务/节点侧 UDP 出口未实现**（发布节点仍用 `TcpStream::connect`，Hub relay 不转发 `Datagram`），UDP 的 `direct` 也未实现。下表另记两处**静默丢数据**的具体缺陷 |
 
 **结论（不给"验收通过"的结论）**：§15.6 把 T01–T05/T16 定为进入发布评审的前置条件，其中 **T04（多实例共享登记）与 T05（跨载体重试）仍是部分**，T16 仍是部分，T07/T18/T20 未验证，T09/T10/T24/T25 仍有未实现的部分。当前**不具备**声明"§12 验收通过"的条件。
+
+### UDP 上已知的静默错误（不是"没实现"，是"错了"）
+
+一次针对 UDP 的只读审查在 `7f1a8e3` 上找到了两处会**静默丢数据**的行为。它们与"UDP 命名服务未实现"不同：前者是"没做"，这两条是"报着成功、实际什么都没做"，因此单列出来。
+
+| 缺陷 | 触发条件 | 实际发生什么 | 关键位置 |
+| --- | --- | --- | --- |
+| **UDP 路由的出口是节点时，节点用 TCP 去拨** | **已发布的配置就能构造**：`[[router.rules]] via = ["A"]`（`RouteRule` 没有 proto 字段），调用方 `udp_enabled = true` | `plan_inbound` / `resolve_inbound` / `on_inbound_open` 完全不看 `Open.fields.proto`，节点 A 执行 `TcpStream::connect` 去拨那个 UDP 端口；调用方的数据报被静默丢弃，没有任何错误回到调用方 | `crates/wsnet-node/src/inbound.rs:316`、`:146-197`、`:204-279`；`node/hub.rs:769-830`；`udp.rs:189-192` |
+| **UDP forward 指向命名服务时"绑定成功"然后黑洞** | `USAGE.md:259-270` 的示例：`wsnet forward add --node client-a --service dns --proto udp` | 配置校验接受、CLI 接受、`ForwardManager::add` 绑定成功并报 `BOUND`，但 `ForwardUdpOpener` 拒绝一切 `host_port() == None` 的目标（即一切 ServiceTarget），于是每个数据报只留一条 `warn!` 后被丢掉 | `crates/wsnet-node/src/forward.rs:172-178`；`crates/wsnet-forward/src/udp.rs:596-600`；`wsnet-config/src/lib.rs:1243` |
+
+同一轮审查还记下三条尚未处置的事实，量级较小但同样是"文档承诺了、代码没做"：
+
+- **没有任何地方按跳扣减 TTL**。`remaining_ttl_ms` 只有三处使用：`forward.rs:237` 写 30 s、`udp.rs:277` 算本 association 的剩余、`dataplane.rs:822` 只判断 `== 0`。§7.4 要求每跳单调递减。
+- **`DATAGRAM_DEFAULT_TTL_MS = 30_000` 与文档不一致**：`UDP_QUEUE_TTL_DEFAULT_MS = 1_000`（范围 100–5,000），即实现取的值是文档默认值的 30 倍、上限的 6 倍。
+- **本地 forward 的 UDP 接收缓冲区不检查截断**：`wsnet-forward/src/udp.rs:459` 用 61,440 B 缓冲区读且从不比较长度，一个合法的 ~62 KiB loopback 数据报会被静默截断后当作有效数据转发。`wsnet-socks/src/udp.rs:407` 有正确的检测写法可以直接照搬。
 
 ### 独立审查发现的处置
 
