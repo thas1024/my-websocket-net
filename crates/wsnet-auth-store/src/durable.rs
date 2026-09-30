@@ -1,13 +1,19 @@
 //! Durable authentication-nonce registration (DESIGN.md §5.1).
 //!
-//! §5.1 asks for "本地事务型持久登记" with three consequences that this module
+//! §5.1 asks for "本地事务型持久登记" with four consequences that this module
 //! implements literally:
 //!
 //! | §5.1 requirement | implementation |
 //! | --- | --- |
 //! | 登记成功并达到所需持久性后才返回成功 | [`DurableNonceStore::register`] appends **and `fsync`s** before the in-memory set learns about the nonce |
 //! | 重启先加载未过期记录 | [`DurableNonceStore::open`] replays the log through [`NonceStore::restore`] |
-//! | 存储丢失/损坏时…停止新认证至少 `2W + 安全裕量` | a damaged log keeps the records it could read, then calls [`NonceStore::mark_storage_lost`] |
+//! | 存储丢失/损坏时…停止新认证至少 `2W + 安全裕量` | damage and loss are recorded in a state file *before* the log is repaired, so the hold survives a restart |
+//! | 时钟回拨时暂停新认证 | a recorded hold whose start is in the future is re-imposed rather than assumed elapsed |
+//!
+//! The state file is what makes the third row true across restarts. Repairing a log
+//! is durable; a hold kept only in memory was not, so a second start read the
+//! repaired log, found nothing wrong, and resumed inside the window the hold
+//! existed to cover.
 //!
 //! # On-disk format
 //!
@@ -40,11 +46,16 @@
 //!
 //! # What is *not* claimed
 //!
-//! A lost log file is not detected as a loss: a deleted file looks exactly like
-//! a first run. The design accepts this by bounding the exposure — after
-//! `2W + margin` every timestamp the file could have held is outside the
-//! acceptance window — but an operator who deletes the file mid-window is
-//! silently reopening that window. `docs/USAGE.md` states this plainly.
+//! Deleting *every* file the store owns is still indistinguishable from a first
+//! install, because the evidence goes with it. What is detected is any loss that
+//! leaves part of the store behind: a damaged log, a truncated one, a log that was
+//! moved aside, or a log that vanished while the state file recording it survived.
+//! Each of those closes authentication for `2W + margin`.
+//!
+//! §5.1 bounds the residual exposure rather than removing it: after `2W + margin`
+//! every timestamp the missing records could have held is outside the acceptance
+//! window. An operator who deletes the whole store directory mid-window reopens
+//! that window, and `docs/USAGE.md` states this plainly.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufRead, BufReader, Write};
@@ -54,6 +65,7 @@ use wsnet_limits::AUTH_NONCE_LEN;
 
 use crate::lock::StoreLock;
 use crate::nonce::{AuthStoreError, NonceKey, NonceStore, NonceStoreConfig, Now};
+use crate::state::StoreState;
 
 /// The first line of a well-formed log.
 pub const LOG_HEADER: &str = "# wsnet-auth-nonce v1";
@@ -78,7 +90,7 @@ const COMPACT_SLACK_RECORDS: usize = 256;
 const DAMAGED_SUFFIX: &str = ".corrupt";
 
 /// CRC32 (IEEE 802.3), bitwise so the crate stays dependency-free.
-fn crc32(bytes: &[u8]) -> u32 {
+pub(crate) fn crc32(bytes: &[u8]) -> u32 {
     let mut crc = 0xFFFF_FFFFu32;
     for byte in bytes {
         crc ^= *byte as u32;
@@ -309,7 +321,7 @@ fn read_line_bounded<R: BufRead>(reader: &mut R, out: &mut Vec<u8>) -> Result<us
 /// Only meaningful where a directory can be opened as a file; Windows has no
 /// equivalent and flushes the metadata with the rename itself.
 #[cfg(unix)]
-fn sync_dir(path: &Path) -> io::Result<()> {
+pub(crate) fn sync_dir(path: &Path) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         File::open(parent)?.sync_all()?;
     }
@@ -317,7 +329,7 @@ fn sync_dir(path: &Path) -> io::Result<()> {
 }
 
 #[cfg(not(unix))]
-fn sync_dir(_path: &Path) -> io::Result<()> {
+pub(crate) fn sync_dir(_path: &Path) -> io::Result<()> {
     Ok(())
 }
 
@@ -344,6 +356,15 @@ pub struct DurableNonceStore {
     loss_reason: Option<String>,
     /// Set when an append failed after possibly writing a partial line.
     log_damaged: bool,
+    /// What this store remembers between runs: that it has been used, and any
+    /// hold that has to survive a restart (§5.1).
+    state: Option<StoreState>,
+    /// Whether the state file reflects what this run believes.
+    ///
+    /// `false` means the hold exists only in memory, so it would not survive a
+    /// restart. That is a weaker claim than the store is supposed to make, and it
+    /// is why such a store refuses to open its log for append.
+    state_recorded: bool,
 }
 
 impl DurableNonceStore {
@@ -358,6 +379,8 @@ impl DurableNonceStore {
             records_on_disk: 0,
             loss_reason: None,
             log_damaged: false,
+            state: None,
+            state_recorded: false,
         })
     }
 
@@ -367,6 +390,11 @@ impl DurableNonceStore {
     /// while authentication stays closed for `2W + margin` (§5.1). A log that
     /// cannot be *created or written* is an error, because then no
     /// authentication could ever be durable.
+    ///
+    /// The hold is written to the state file *before* the log is repaired, which is
+    /// what makes it survive the next restart: the repair is durable, so a
+    /// memory-only hold would be reading a clean log a second later and conclude
+    /// that nothing had happened.
     pub fn open(
         path: impl Into<PathBuf>,
         config: NonceStoreConfig,
@@ -386,6 +414,8 @@ impl DurableNonceStore {
             records_on_disk: 0,
             loss_reason: None,
             log_damaged: false,
+            state: None,
+            state_recorded: false,
         };
 
         let max_records = config
@@ -394,7 +424,40 @@ impl DurableNonceStore {
             .saturating_add(COMPACT_SLACK_RECORDS)
             .saturating_add(8);
 
-        if path.exists() {
+        // Phase 1: decide what the previous runs recorded. Nothing is imposed on the
+        // in-memory store yet, because the replay below replaces it wholesale and
+        // would wipe a deadline set here.
+        let log_exists = path.exists();
+        match StoreState::load(&path) {
+            Ok(Some(state)) if !log_exists && state.initialized_at != 0 => {
+                // The store had been used and its records are gone. §5.1 calls that
+                // storage loss: no retained record can be trusted to still be
+                // present, so the claim is suspended for the full hold.
+                store.state = Some(state);
+                store.note_hold(now, "the nonce log is gone although this store had been in use");
+            }
+            Ok(Some(state)) => store.state = Some(state),
+            Ok(None) => {
+                // No state file. A log that exists is itself proof the store has been
+                // used, so this is not a first install either way; both cases simply
+                // start recording state now.
+                store.state = Some(StoreState::fresh(now.wall_secs));
+                store.persist_state();
+            }
+            Err(diagnosis) => {
+                // A state file that exists but cannot be decoded leaves the store
+                // unable to say whether a hold is in force. §5.1 makes unknown
+                // durability a closed door rather than an open one, so this takes a
+                // fresh hold and rewrites the state from scratch.
+                store.state = Some(StoreState::fresh(now.wall_secs));
+                store.note_hold(now, &format!("the store state could not be read ({diagnosis})"));
+            }
+        }
+
+        // Phase 2: replay, and record a hold *before* repairing anything. Every
+        // repair below is durable, so a hold that is not durable first would be
+        // reading a repaired log a moment later and concluding nothing happened.
+        if log_exists {
             match replay(&path, max_records) {
                 Ok(replayed) => {
                     let tail = replayed.tail;
@@ -409,36 +472,110 @@ impl DurableNonceStore {
                     match tail {
                         Tail::Clean => {}
                         Tail::MissingNewline => {
-                            // The record is already in the restored set; putting
-                            // the terminator back is what keeps the next append
-                            // from being concatenated onto it.
+                            // The record is already in the restored set; putting the
+                            // terminator back is what keeps the next append from
+                            // being concatenated onto it.
                             restore_newline(&path)?;
                         }
                         Tail::Unprovable => {
-                            // Drop the unreadable tail so the next append starts a
-                            // clean line, and stop claiming anti-replay until the
-                            // hold expires: the bytes cannot prove they were never
-                            // acknowledged.
+                            // The bytes cannot prove they were never acknowledged,
+                            // so the claim is suspended for the full hold and the
+                            // unreadable tail is dropped so the next append starts on
+                            // a clean line. The verified records stay: they were
+                            // checked, and the hold covers what the damaged part
+                            // might have held.
+                            store.note_hold(now, "the nonce log ended with an undecodable record");
                             truncate_to(&path, replayed.valid_bytes)?;
-                            store.suspend_keeping_records(
-                                now,
-                                "the nonce log ended with an undecodable record".to_string(),
-                            );
                         }
                     }
                 }
                 Err(diagnosis) => {
-                    let reason = store.abandon_damaged_log(&path, &diagnosis)?;
-                    store.suspend(now, reason);
+                    store.note_hold(now, &format!("the nonce log is damaged ({diagnosis})"));
+                    store.abandon_damaged_log(&path, &diagnosis)?;
                 }
             }
         }
 
+        // Phase 3: impose whatever hold the state now records. This is the only
+        // place the in-memory claim is closed at startup, which is what makes the
+        // hold outlive both the replay that replaced the store and a restart.
+        store.apply_recorded_hold(now);
+
         if store.log.is_none() {
-            store.open_log_for_append(&path)?;
+            // A store whose hold could not be recorded deliberately does not open the
+            // log for append. Appending would let it claim a durable registration that
+            // a crash could erase along with the hold, so it stays unable to register
+            // until an operator makes the state writable.
+            if store.state_recorded || store.loss_reason.is_none() {
+                store.open_log_for_append(&path)?;
+            }
         }
 
         Ok(store)
+    }
+
+    /// Records that the anti-replay claim must be on hold, durably.
+    ///
+    /// Only the state file and the operator's explanation are touched; the hold
+    /// itself is imposed by [`Self::apply_recorded_hold`] after the log has been
+    /// replayed, so that a `restore` replacing the in-memory store cannot wipe it.
+    fn note_hold(&mut self, now: Now, reason: &str) {
+        let state = self
+            .state
+            .get_or_insert_with(|| StoreState::fresh(now.wall_secs));
+        state.quarantine(now.wall_secs, reason.to_string());
+        self.loss_reason = Some(match self.loss_reason.take() {
+            Some(existing) => format!("{existing}; {reason}"),
+            None => reason.to_string(),
+        });
+        self.persist_state();
+    }
+
+    /// Imposes the hold the state records, or lets an elapsed one expire.
+    ///
+    /// The recorded start is a wall clock, because the monotonic clock does not
+    /// survive a restart; the remainder becomes a monotonic deadline for this run. A
+    /// wall clock that has moved backwards since the hold was taken cannot prove any
+    /// time passed, so the hold stays and the operator has to fix the clock — §5.1
+    /// makes an abnormal clock a reason to keep authentication closed, not a reason
+    /// to reopen it.
+    fn apply_recorded_hold(&mut self, now: Now) {
+        let Some(state) = self.state.clone() else {
+            return;
+        };
+        let Some(started_at) = state.quarantined_at else {
+            return;
+        };
+        let hold = self.store.hold_secs();
+        let reason = state
+            .reason
+            .clone()
+            .unwrap_or_else(|| "the anti-replay claim was put on hold".to_string());
+
+        if now.wall_secs < started_at {
+            self.store.pause_for(now, hold);
+            self.loss_reason = Some(format!(
+                "{reason}; the wall clock moved back from {started_at} to {}, so the hold \
+                 cannot be shown to have elapsed",
+                now.wall_secs
+            ));
+            return;
+        }
+
+        match state.remaining_hold_secs(now.wall_secs, hold) {
+            Some(remaining) => {
+                self.store.pause_for(now, remaining);
+                self.loss_reason = Some(reason);
+            }
+            None => {
+                // The hold has run out and the clock is consistent with that, so the
+                // store may claim anti-replay again from the records it replayed.
+                let mut cleared = state;
+                cleared.clear_quarantine();
+                self.state = Some(cleared);
+                self.persist_state();
+            }
+        }
     }
 
     /// Moves a damaged log aside and starts a fresh one, returning the reason.
@@ -582,16 +719,50 @@ impl DurableNonceStore {
         Ok(())
     }
 
-    /// Marks the anti-replay claim suspended for `2W + margin`.
-    fn suspend(&mut self, now: Now, reason: String) {
-        self.store.mark_storage_lost(now);
-        self.loss_reason = Some(reason);
+    /// The log path, for the methods that only exist when there is one.
+    fn log_path(&self) -> &Path {
+        self.path
+            .as_deref()
+            .expect("this method is only reachable with a path")
     }
 
-    /// Suspends the claim without discarding the records that verified.
-    fn suspend_keeping_records(&mut self, now: Now, reason: String) {
-        self.store.pause_authentication(now);
-        self.loss_reason = Some(reason);
+    /// Writes the state file and remembers whether it took.
+    ///
+    /// A failure is not fatal to the run: §5.1 keeps the Hub's site serving while
+    /// authentication is closed, so refusing to start over a state file would take
+    /// the site down for a store problem. What a failure must not do is let the run
+    /// *claim* a hold that a restart cannot see, so `state_recorded` stays false and
+    /// [`Self::open`] then declines to open the log for append.
+    fn persist_state(&mut self) {
+        let (Some(state), Some(path)) = (self.state.clone(), self.path.clone()) else {
+            return;
+        };
+        match state.save(&path) {
+            Ok(()) => self.state_recorded = true,
+            Err(error) => {
+                self.state_recorded = false;
+                let note = format!(
+                    "the store state could not be written, so the hold will not survive a \
+                     restart ({error})"
+                );
+                self.loss_reason = Some(match self.loss_reason.take() {
+                    Some(existing) => format!("{existing}; {note}"),
+                    None => note,
+                });
+            }
+        }
+    }
+
+    /// Suspends the claim mid-run and records the hold durably.
+    ///
+    /// Used when an append fails: the in-memory set can no longer be assumed to
+    /// match what is on disk, so the records are discarded and the hold covers the
+    /// window in which a registration might have been durable without this process
+    /// knowing. Unlike the startup path there is no replay afterwards, so the hold
+    /// can be imposed here directly.
+    fn suspend(&mut self, now: Now, reason: String) {
+        self.store.mark_storage_lost(now);
+        self.note_hold(now, &reason);
     }
 
     /// Checks and durably registers one authentication nonce.
@@ -647,6 +818,14 @@ impl DurableNonceStore {
     /// The configured log path, if the store is durable.
     pub fn path(&self) -> Option<&Path> {
         self.path.as_deref()
+    }
+
+    /// Where the store records that it has been used and whether it is on hold.
+    ///
+    /// Present only for a durable store; a memory-only store has nothing to record
+    /// and nothing to survive.
+    pub fn state_path(&self) -> PathBuf {
+        StoreState::path(self.log_path())
     }
 
     /// Records currently in the log, including expired ones not yet compacted.
@@ -728,6 +907,7 @@ fn truncate_to(path: &Path, bytes: u64) -> Result<(), AuthStoreError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::nonce::STORAGE_RECOVERY_MARGIN_SECS;
     use wsnet_limits::AUTH_NONCE_LEN;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -1069,5 +1249,266 @@ mod tests {
             read_line_bounded(&mut reader, &mut line),
             Err(LineError::TooLong)
         ));
+    }
+
+    /// A torn tail is damage, and the hold it takes must outlive the repair.
+    ///
+    /// This is the defect the state file exists for: the repair is durable, so a
+    /// hold kept only in memory was gone by the next start — which read the
+    /// repaired log, found nothing wrong, and resumed inside the window the hold
+    /// was supposed to cover. The second restart is the assertion that matters;
+    /// the first alone passes with a memory-only hold.
+    #[test]
+    fn a_damaged_log_stays_on_hold_across_consecutive_restarts() {
+        let scratch = Scratch::new();
+        let path = scratch.dir.join("auth.log");
+        let base = 1_700_000_000;
+        let now = at(base);
+
+        // One acknowledged registration, then a torn write that cannot be decoded.
+        {
+            let mut store = DurableNonceStore::open(&path, config(), now).expect("open");
+            store
+                .register(key(1), base, now)
+                .expect("register a nonce inside the window");
+            assert!(store.loss_reason().is_none(), "a clean store is not on hold");
+        }
+        let mut log = fs::read(&path).expect("read the log");
+        log.extend_from_slice(b"junk that is not a record");
+        fs::write(&path, &log).expect("write the damage");
+
+        // First restart: the damage is seen and the hold is taken.
+        let first = at(base + 10);
+        {
+            let mut store = DurableNonceStore::open(&path, config(), first).expect("open");
+            assert!(
+                store.loss_reason().is_some(),
+                "a torn tail must suspend the claim"
+            );
+            assert!(
+                matches!(
+                    store.register(key(2), base + 10, first),
+                    Err(AuthStoreError::StorageUnavailable { .. })
+                ),
+                "authentication must be closed while the hold lasts"
+            );
+            assert!(
+                store.state_path().exists(),
+                "the hold must be written next to the log"
+            );
+        }
+
+        // Second restart, still inside the hold, on a log the first restart already
+        // repaired. A memory-only hold would have resumed here.
+        let second = at(base + 20);
+        {
+            let mut store = DurableNonceStore::open(&path, config(), second).expect("open");
+            assert!(
+                store.loss_reason().is_some(),
+                "the repaired log must not clear a hold that has not elapsed"
+            );
+            assert!(
+                matches!(
+                    store.register(key(3), base + 20, second),
+                    Err(AuthStoreError::StorageUnavailable { .. })
+                ),
+                "the second restart must still refuse to register"
+            );
+        }
+
+        // And a third, to show the hold is a property of the store rather than of
+        // one restart having noticed something.
+        let third = at(base + 30);
+        {
+            let mut store = DurableNonceStore::open(&path, config(), third).expect("open");
+            assert!(
+                matches!(
+                    store.register(key(4), base + 30, third),
+                    Err(AuthStoreError::StorageUnavailable { .. })
+                ),
+                "the hold must keep refusing until it elapses"
+            );
+        }
+
+        // Once the hold has run its course the store resumes. §5.1 bounds the
+        // exposure by making the hold longer than the acceptance window, so
+        // everything the damaged part could have held is outside the window by
+        // then — which is why resuming is safe rather than merely convenient.
+        let hold = config_default_hold_secs();
+        // Measure the end from the *recorded* start rather than from when the test
+        // happened to notice the damage, so this asserts the store's own arithmetic
+        // instead of repeating it.
+        let started_at = StoreState::load(&path)
+            .expect("state readable")
+            .expect("state exists")
+            .quarantined_at
+            .expect("the hold must have a start");
+        let after = at(started_at + hold as i64 + 1);
+        let mut store = DurableNonceStore::open(&path, config(), after).expect("open");
+        assert!(
+            store.loss_reason().is_none(),
+            "an elapsed hold must be cleared: {:?}",
+            store.loss_reason()
+        );
+        store
+            .register(key(5), after.wall_secs, after)
+            .expect("a fresh nonce works again once the hold is over");
+        assert!(
+            !StoreState::load(&path)
+                .expect("state readable")
+                .expect("state exists")
+                .is_held(after.wall_secs, hold),
+            "the state file must no longer record a hold"
+        );
+    }
+
+    /// The hold duration this crate derives from the default configuration.
+    fn config_default_hold_secs() -> u64 {
+        config().window_secs.saturating_mul(2) + STORAGE_RECOVERY_MARGIN_SECS
+    }
+
+    /// A complete line that cannot be decoded is damage, and it is recorded before
+    /// the damaged log is moved aside — moving it is durable, so a crash between the
+    /// two must not leave a fresh log with no memory of why.
+    #[test]
+    fn a_damaged_log_is_quarantined_before_it_is_replaced() {
+        let scratch = Scratch::new();
+        let path = scratch.dir.join("auth.log");
+        let now = at(1_700_000_000);
+
+        fs::write(&path, b"this is not a nonce log\n").expect("write junk");
+        {
+            let store = DurableNonceStore::open(&path, config(), now).expect("open");
+            assert!(store.loss_reason().is_some(), "damage must suspend the claim");
+            assert!(
+                store.state_path().exists(),
+                "the hold must be recorded before the log is replaced"
+            );
+        }
+
+        let later = at(1_700_000_005);
+        let store = DurableNonceStore::open(&path, config(), later).expect("open");
+        assert!(
+            store.loss_reason().is_some(),
+            "replacing the log must not clear the hold"
+        );
+    }
+
+    /// A log that was in use and has disappeared is storage loss, not a first run.
+    #[test]
+    fn a_missing_log_after_use_is_storage_loss() {
+        let scratch = Scratch::new();
+        let path = scratch.dir.join("auth.log");
+        let base = 1_700_000_000;
+
+        {
+            let mut store = DurableNonceStore::open(&path, config(), at(base)).expect("open");
+            store
+                .register(key(1), base, at(base))
+                .expect("register a nonce inside the window");
+            assert!(store.loss_reason().is_none());
+        }
+        fs::remove_file(&path).expect("delete the log");
+
+        let later = at(base + 10);
+        let mut store = DurableNonceStore::open(&path, config(), later).expect("open");
+        assert!(
+            store.loss_reason().is_some(),
+            "a log that vanished must not read as a first run"
+        );
+        assert!(matches!(
+            store.register(key(2), base + 10, later),
+            Err(AuthStoreError::StorageUnavailable { .. })
+        ));
+    }
+
+    /// A genuine first run still works: absence of *both* files is the only reading
+    /// that does not refuse a new deployment.
+    #[test]
+    fn a_first_run_is_not_treated_as_storage_loss() {
+        let scratch = Scratch::new();
+        let path = scratch.dir.join("auth.log");
+        let base = 1_700_000_000;
+
+        let mut store = DurableNonceStore::open(&path, config(), at(base)).expect("open");
+        assert!(store.loss_reason().is_none(), "a first run is not on hold");
+        store
+            .register(key(1), base, at(base))
+            .expect("register a nonce inside the window");
+        assert!(store.state_path().exists(), "the first run must be recorded");
+    }
+
+    /// A state file that cannot be decoded leaves the store unable to say whether a
+    /// hold is in force, which is a closed door rather than an open one.
+    #[test]
+    fn an_unreadable_state_file_closes_authentication() {
+        let scratch = Scratch::new();
+        let path = scratch.dir.join("auth.log");
+        let base = 1_700_000_000;
+
+        {
+            let mut store = DurableNonceStore::open(&path, config(), at(base)).expect("open");
+            store
+                .register(key(1), base, at(base))
+                .expect("register a nonce inside the window");
+        }
+        fs::write(StoreState::path(&path), b"not a state file\n").expect("write junk");
+
+        let later = at(base + 10);
+        let mut store = DurableNonceStore::open(&path, config(), later).expect("open");
+        assert!(
+            store.loss_reason().is_some(),
+            "an unreadable state file must close authentication"
+        );
+        assert!(matches!(
+            store.register(key(2), base + 10, later),
+            Err(AuthStoreError::StorageUnavailable { .. })
+        ));
+    }
+
+    /// A clock that moved back before the hold was taken cannot show that the hold
+    /// elapsed, so the store stays closed instead of resuming on a wrong clock.
+    #[test]
+    fn a_backwards_clock_keeps_the_hold() {
+        let scratch = Scratch::new();
+        let path = scratch.dir.join("auth.log");
+
+        fs::write(&path, b"this is not a nonce log\n").expect("write junk");
+        {
+            let store = DurableNonceStore::open(&path, config(), at(1_700_000_000)).expect("open");
+            assert!(store.loss_reason().is_some());
+        }
+
+        // A clock a long way *before* the hold, i.e. moved backwards past it.
+        let store = DurableNonceStore::open(&path, config(), at(1_600_000_000)).expect("open");
+        let reason = store.loss_reason().expect("the hold must still be in force");
+        assert!(
+            reason.contains("moved back"),
+            "the reason must explain the clock: {reason}"
+        );
+    }
+
+    /// The hold is measured from the *recorded* start, so a restart loop cannot keep
+    /// pushing the end further out.
+    #[test]
+    fn restarts_inside_the_hold_do_not_extend_it() {
+        let scratch = Scratch::new();
+        let path = scratch.dir.join("auth.log");
+        let start = 1_700_000_000;
+
+        fs::write(&path, b"this is not a nonce log\n").expect("write junk");
+        for offset in [0i64, 10, 20, 30] {
+            let store =
+                DurableNonceStore::open(&path, config(), at(start + offset)).expect("open");
+            let state = StoreState::load(&path)
+                .expect("state readable")
+                .expect("state exists");
+            assert_eq!(
+                state.quarantined_at,
+                Some(start),
+                "the hold must keep its original start"
+            );
+            assert!(store.loss_reason().is_some());
+        }
     }
 }

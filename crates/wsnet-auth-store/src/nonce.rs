@@ -408,6 +408,34 @@ impl NonceStore {
         self.pause_authentication(now);
     }
 
+    /// How long the anti-replay claim stays on hold after storage is lost.
+    ///
+    /// §5.1: "停止新认证至少 `2W + 安全裕量`". Exposed because a durable caller
+    /// has to re-impose the same duration from a *wall* timestamp recorded by an
+    /// earlier run, and duplicating the arithmetic there would let the two drift.
+    pub fn hold_secs(&self) -> u64 {
+        self.config.window_secs.saturating_mul(2) + STORAGE_RECOVERY_MARGIN_SECS
+    }
+
+    /// Closes authentication for `secs` more seconds, from `now` onward.
+    ///
+    /// The deadline only ever moves later: a hold derived from a persisted start
+    /// time must not be able to shorten one that this run already took, and two
+    /// failures in a row must not let the second cancel the first.
+    pub fn pause_for(&mut self, now: Now, secs: u64) {
+        let until = now.monotonic_ms.saturating_add(secs.saturating_mul(1_000));
+        self.paused_until_ms = Some(match self.paused_until_ms {
+            Some(existing) => existing.max(until),
+            None => until,
+        });
+    }
+
+    /// Whether authentication is closed as of `now`.
+    pub fn is_paused(&self, now: Now) -> bool {
+        self.paused_until_ms
+            .is_some_and(|resume_at_ms| now.monotonic_ms < resume_at_ms)
+    }
+
     /// Closes authentication for `2W + margin` while keeping the records.
     ///
     /// This is for damage that is confined to the *back* of a store: the records
@@ -415,8 +443,8 @@ impl NonceStore {
     /// covers whatever the damaged part might have held. §5.1 only requires the
     /// claim to be suspended, not the verified records to be forgotten.
     pub fn pause_authentication(&mut self, now: Now) {
-        let hold_secs = self.config.window_secs.saturating_mul(2) + STORAGE_RECOVERY_MARGIN_SECS;
-        self.paused_until_ms = Some(now.monotonic_ms.saturating_add(hold_secs * 1_000));
+        let hold = self.hold_secs();
+        self.pause_for(now, hold);
     }
 
     /// Snapshot of the unexpired records, expressed in wall time so that it
