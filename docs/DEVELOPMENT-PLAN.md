@@ -153,6 +153,14 @@
 - **一条差点造成数据截断的教训**：第一版把 `Fin` 留在控制车道，于是同一个流的 `Fin` 会越过它自己的 `Data`，接收侧按 §7.2 丢弃 `Fin` 之后的数据，六个端到端测试（`multihop` ×2、`reverse_access` ×3、relay 的 half-close）出现截断。修正后的判据不是"重不重要"而是两句话：**业务车道装"流内有序"的消息（`Data`/`Fin`/`Datagram`），控制车道装"越早越好"的消息（`Progress`/`Reset`/`Resume`/保活/握手）**。`is_bulk` 的文档注释里写着这条理由，以及当初失败的那六个测试名。
 - 第 3 项（HTTP 独立控制请求路径）**仍然是缺口**：POST 载体还是一条循环，重试中的数据请求会挡住控制请求；第 5 项（逐流公平调度）与 ≤100 ms 时限断言也未开始。
   - 动手前先查过可行性，结论是"可以做"，留给下一轮：Hub 的 `post_carrier`（`crates/wsnet-hub/src/server.rs:77`）**不为整条请求持有任何会话级锁**——它验一次 bind proof（一次性 nonce 登记，自带锁）、订阅下行、喂记录、取走保留批次与下行批次就返回；`take_retained_post` 在会话的 pump 互斥量后面，一次只会交给一个调用者。所以同一会话两条并发 POST 是安全的，控制请求可以走一条独立循环。需要的改动是把 `OutboundQueue` 拆成可按道取用的两半（目前只有 `recv`/`try_recv` 的统一视图），再给 POST 载体加第二条循环。
+
+**P04 进度（第四轮，未提交时的工作内容）**：
+
+- 第 3 项**完成**。`OutboundQueue::split()` 给出两条 `OutboundLane`；`spawn_post_carrier` 按车道起两条循环（`run_post_lane`），请求-响应过程抽成 `post_batch`（body 借用在整次调用期间，重试也仍然占着 7.5 的额度），控制那条同时负责 SSE 不可用时的有界空轮询——因为它是唯一不会被数据挡住的那条。
+- 同轮还收紧了一处车道归属：`OpenResult`/`Ready` 也归业务车道。理由是响应方在首块 `Data` 之前入队它们，一旦被加速，数据就会越过"创建这条流的回答"——和上一轮 `Fin` 的错是同一类。
+- 回归 `a_stalled_data_post_does_not_block_a_new_stream`（`crates/wsnet-node/tests/post_lanes.rs`）：在真 Hub 前面放一个自己写的 HTTP 代理，**逐请求成帧**（回 `Connection: close`，逼客户端每条请求新开连接，否则 keep-alive 会让后续请求绕过只检查首个请求的代理），把 body ≥ 4 KiB 的请求**挂住不答**。测试先写 16 KiB 让数据 POST 卡住，并且**先断言代理真的挂到了**——不然测试自己就没有意义；然后断言第二条 SOCKS 连接的 `Open`/`OpenResult` 照常完成（节点只有在 Hub 接受这条流之后才回 SOCKS 成功，所以连接成功本身就是断言）。最后反向断言那一小段载荷**仍然过不去**：业务车道本来就还在卡着，这正是分道的目的而不是缺陷。
+- 判定性：把 `is_bulk` 改成恒为真（两道并一道）后该测试失败（15.1 s 超时），恢复后 1.11 s 通过。这一轮也是先踩了坑才写对的——第一版测试用的是"首个请求之后原样双向拷贝"的代理，keep-alive 让后续请求根本不经过检查，于是**两种实现都能通过**；第二版加了 `Connection: close` 注入，注入代码又把 head 拼成了 `\r\rconnection: close\r\n\n\r`，节点直接起不来。
+- 第 5 项（逐流有界与公平调度）与验收里的"≤100 ms 时限断言"**仍未开始**。
 - **诚实性说明**：`wsnet-hub` 里新增的 `a_short_send_keeps_exactly_the_unqueued_bytes` **不能**证明短发送修复。默认 `flow_window == RETRANSMIT_BUFFER_BYTES == 256 KiB` 时，peer 的 credit 必然先于本端保留区触底，因此它走的是 `CreditExceeded` 分支，在带缺陷的 `Ok(_) => pending.clear()` 版本上**照样通过**（已实测）。它现在只作为"两个 Hub 调用点仍走 `push_pending`"的形状钉，判定性回归在 `wsnet-session` 的 `a_short_send_keeps_exactly_the_unqueued_bytes`（`wide_window_pair`，更宽的 flow window）。
 
 ### P05：补全双向 Resume 与 Progress

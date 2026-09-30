@@ -581,6 +581,54 @@ impl OutboundQueue {
     pub fn len(&self) -> usize {
         self.control.len() + self.data.len()
     }
+
+    /// Separates the two lanes.
+    ///
+    /// For a consumer that has to serve control on its own schedule rather than
+    /// merely ahead of data — the HTTP carrier runs a request per lane, so a data
+    /// `POST` being retried cannot hold a `Progress` behind it. A consumer that
+    /// only needs the priority order should keep using [`Self::recv`].
+    pub fn split(self) -> (OutboundLane, OutboundLane) {
+        (
+            OutboundLane {
+                inner: self.control,
+            },
+            OutboundLane {
+                inner: self.data,
+            },
+        )
+    }
+}
+
+/// One lane of [`OutboundQueue`].
+///
+/// Which lane this is follows from how it was obtained ([`OutboundQueue::split`]),
+/// and the two are not interchangeable: control is the accelerated one.
+#[derive(Debug)]
+pub struct OutboundLane {
+    inner: mpsc::UnboundedReceiver<Outbound>,
+}
+
+impl OutboundLane {
+    /// The next envelope on this lane.
+    pub async fn recv(&mut self) -> Option<Outbound> {
+        self.inner.recv().await
+    }
+
+    /// The next envelope on this lane if one is ready.
+    pub fn try_recv(&mut self) -> Result<Outbound, mpsc::error::TryRecvError> {
+        self.inner.try_recv()
+    }
+
+    /// Whether this lane is empty.
+    pub fn is_empty(&self) -> bool {
+        self.inner.is_empty()
+    }
+
+    /// How many envelopes are queued on this lane.
+    pub fn len(&self) -> usize {
+        self.inner.len()
+    }
 }
 
 /// The sending half of [`OutboundQueue`].
@@ -710,25 +758,38 @@ impl AsRef<[u8]> for Outbound {
 /// queue block it", and it has to be about the *kind of traffic*, not about the
 /// message:
 ///
-/// * `Data`, `Datagram` and `Fin` are the payload lane. `Data` and `Fin` because
-///   the two are ordered against each other: §7.2 makes the `Fin` declare a final
-///   offset covering everything the application wrote, and a receiver drops data
-///   that arrives after the `Fin` it already saw. Serving `Fin` from the control
-///   lane would let it overtake its own stream's `Data` — which is exactly what the
-///   first version of this split did, and it broke six end-to-end tests
-///   (`multihop` ×2, `reverse_access` ×3, `relay::a_fin_from_the_publisher_half…`)
-///   with truncated transfers. `Datagram` because a UDP datagram is traffic an
-///   application generates at will: it must not be able to spend control's
-///   reserve, or a burst exhausts the 64 KiB that exists precisely so the `Reset`
-///   following the burst still goes out.
+/// * `Data`, `Datagram`, `Fin`, `OpenResult` and `Ready` are the payload lane.
+///   They are the messages that are **ordered against a stream's byte stream**:
+///   §7.2 makes the `Fin` declare a final offset covering everything the
+///   application wrote, and a receiver drops data that arrives after the `Fin` it
+///   already saw; a responder enqueues `OpenResult` and `Ready` immediately before
+///   the first `Data` of that stream, so accelerating them would let the data
+///   overtake the answer that created the stream. Serving `Fin` from the control
+///   lane is exactly what the first version of this split did, and it broke six
+///   end-to-end tests (`multihop` ×2, `reverse_access` ×3,
+///   `relay::a_fin_from_the_publisher_half…`) with truncated transfers.
+///   `Datagram` is here because a UDP datagram is traffic an application generates
+///   at will: it must not be able to spend control's reserve, or a burst exhausts
+///   the 64 KiB that exists precisely so the `Reset` following the burst still
+///   goes out.
 /// * Everything else is control and may use its reserve, falling back to the
 ///   payload lane when that still has room. These are the messages whose early
-///   delivery is the point: `Progress` unblocks a sender whose data is queued, and
-///   `Reset` ends a stream that is stuck.
+///   delivery is the point: `Progress` unblocks a sender whose data is queued,
+///   `Reset` ends a stream that is stuck, and `Resume` is what starts recovery.
+///
+/// This function also decides the *budget* a message draws on, so putting
+/// `OpenResult` and `Ready` here means they spend the payload lane's budget rather
+/// than control's reserve. That is deliberate: they belong to one stream's ordered
+/// stream, not to session signalling, and a session whose payload lane is full
+/// should slow a new stream down rather than let its own data overtake its answer.
 const fn is_bulk(kind: MessageKind) -> bool {
     matches!(
         kind,
-        MessageKind::Data | MessageKind::Datagram | MessageKind::Fin
+        MessageKind::Data
+            | MessageKind::Datagram
+            | MessageKind::Fin
+            | MessageKind::OpenResult
+            | MessageKind::Ready
     )
 }
 
@@ -2819,6 +2880,73 @@ mod tests {
         assert!(
             session.outbound.is_empty(),
             "the queue must report empty once both lanes are drained"
+        );
+    }
+
+    /// Lane membership is about ordering, not importance.
+    ///
+    /// `Data` has to be preceded by the `OpenResult`/`Ready` that created the
+    /// stream's receive halves, and followed by the `Fin` that declares its final
+    /// offset; a carrier that can run those on different schedules would deliver
+    /// them out of order. `Progress` and `Reset` are the opposite case: their whole
+    /// value is arriving *before* the queued data they are about.
+    ///
+    /// So the payload lane is "ordered against a stream's bytes" and the control
+    /// lane is "safe, and useful, to accelerate" — which is what this pins.
+    #[test]
+    fn stream_setup_and_teardown_ride_the_payload_lane() {
+        let mut session = Session::new(node_config(), keys());
+        let node = session.handle.clone();
+        node.set_state(SessionState::Ready);
+        let (stream_id, _) = node
+            .open(Destination::address("a", 1), vec![], Proto::Tcp, [1u8; 16])
+            .unwrap();
+
+        // The `Open` is control: it is the request that creates the stream, and it
+        // is only ever followed by data causally, through the peer's answer.
+        let open = session.outbound.try_recv().expect("the Open envelope");
+        assert!(!open.is_bulk(), "an Open is control");
+        assert!(session.outbound.is_empty());
+
+        // The answer to it, and the stream's first bytes, are all the same stream's
+        // ordered state.
+        node.send_open_result(&OpenResultFields {
+            request_id: [1u8; 16],
+            stream_id,
+            status: OpenStatus::Ok,
+            detail: String::new(),
+        })
+        .expect("the OpenResult must queue");
+        node.send_data(stream_id, &[0x61; 64])
+            .expect("the data must queue");
+        node.send_fin(stream_id).expect("the Fin must queue");
+
+        let mut payload = Vec::new();
+        while let Ok(envelope) = session.outbound.try_recv() {
+            payload.push(envelope);
+        }
+        assert_eq!(
+            payload.len(),
+            4,
+            "OpenResult, Ready, Data and Fin all belong to the payload lane"
+        );
+        assert!(
+            payload.iter().all(|envelope| envelope.is_bulk()),
+            "a carrier must not be able to schedule these apart from each other"
+        );
+
+        // And control really is the accelerated lane.
+        node.send_ping().expect("a keepalive must queue");
+        node.send_reset(stream_id, ResetReason::Canceled)
+            .expect("a Reset must queue");
+        let mut control = Vec::new();
+        while let Ok(envelope) = session.outbound.try_recv() {
+            control.push(envelope);
+        }
+        assert_eq!(control.len(), 2);
+        assert!(
+            control.iter().all(|envelope| !envelope.is_bulk()),
+            "Progress/Reset/keepalives must stay on the control lane"
         );
     }
 

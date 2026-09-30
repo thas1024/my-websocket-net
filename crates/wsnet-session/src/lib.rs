@@ -31,9 +31,9 @@ pub use bind::{
 };
 
 pub use engine::{
-    outbound_lanes, push_pending, Outbound, OutboundQueue, OutboundSender, PushOutcome,
-    QueueCapacity, Session, SessionConfig, SessionError, SessionEvent, SessionHandle, SessionState,
-    Side,
+    outbound_lanes, push_pending, Outbound, OutboundLane, OutboundQueue, OutboundSender,
+    PushOutcome, QueueCapacity, Session, SessionConfig, SessionError, SessionEvent, SessionHandle,
+    SessionState, Side,
 };
 pub use handshake::{
     auth_mac, auth_signing_fields, authok_mac, authok_signing_fields, fresh_attempt_id,

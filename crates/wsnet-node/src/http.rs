@@ -368,6 +368,12 @@ impl UplinkSource<wsnet_session::Outbound> for wsnet_session::OutboundQueue {
     }
 }
 
+impl UplinkSource<wsnet_session::Outbound> for wsnet_session::OutboundLane {
+    fn try_next(&mut self) -> Option<wsnet_session::Outbound> {
+        self.try_recv().ok()
+    }
+}
+
 /// Fills the current batch, leaving the first non-fitting record pending.
 fn fill_post_batch<E: AsRef<[u8]>, U: UplinkSource<E>>(
     batch: &mut Vec<E>,
@@ -439,33 +445,89 @@ impl Drop for SseActiveGuard {
 /// Each request gets a fresh `BindProof` over the body it actually sends. While
 /// SSE is healthy, requests are uplink-driven; when SSE fails, bounded empty POSTs
 /// keep a response-only downlink available without an unbounded busy poll.
+///
+/// Section 7.5 makes this **two** loops, one per lane. A single loop serves one
+/// request at a time and retries it until it succeeds, so a data `POST` stuck in
+/// backoff held every `Progress` behind it — and `Progress` is the message that
+/// unblocks the sender whose data is stuck, which is a deadlock rather than a
+/// delay. The Hub does not serialise POSTs per session
+/// (`wsnet_hub::server::post_carrier` holds no lock across the request and hands
+/// each caller its own retained batch), so two concurrent requests are safe; each
+/// signs its own one-shot bind proof. The control loop is also the one that runs
+/// the response-only poll, because it is the loop that cannot be blocked by data.
 fn spawn_post_carrier(
     client: Client,
     url: String,
     timeout: Duration,
     session: BoundSession,
-    mut uplink: wsnet_session::OutboundQueue,
+    uplink: wsnet_session::OutboundQueue,
     inbound: mpsc::UnboundedSender<Vec<u8>>,
     sse_active: Arc<AtomicBool>,
 ) {
-    tokio::spawn(async move {
-        let mut pending = None;
-        let mut polls = interval_at(
-            Instant::now() + POST_RESPONSE_POLL_INTERVAL,
-            POST_RESPONSE_POLL_INTERVAL,
-        );
-        polls.set_missed_tick_behavior(MissedTickBehavior::Delay);
-        loop {
-            let batch = match retained_post_batch(&mut pending, &mut uplink) {
-                // A retained record is the oldest work: send it now rather than
-                // waiting for an uplink item that may never arrive.
-                Some(Ok(batch)) => batch,
-                Some(Err(envelope)) => {
-                    warn!(bytes = envelope.len(), "a single envelope exceeds the POST batch cap");
-                    return;
-                }
-                None => {
-                    let first = tokio::select! {
+    let (control, data) = uplink.split();
+    let control_inbound = inbound.clone();
+    // The control lane plus the response-only poll.
+    let mut polls = interval_at(
+        Instant::now() + POST_RESPONSE_POLL_INTERVAL,
+        POST_RESPONSE_POLL_INTERVAL,
+    );
+    polls.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    tokio::spawn(run_post_lane(
+        client.clone(),
+        url.clone(),
+        timeout,
+        session.clone(),
+        control,
+        control_inbound,
+        PostPoll::Bounded(polls, Arc::clone(&sse_active)),
+    ));
+    tokio::spawn(run_post_lane(
+        client,
+        url,
+        timeout,
+        session,
+        data,
+        inbound,
+        PostPoll::UplinkDriven,
+    ));
+}
+
+/// How a POST lane decides to send an empty request when it has no uplink work.
+enum PostPoll {
+    /// A bounded poll, used while SSE is down so a response-only downlink still
+    /// exists without an unbounded busy poll.
+    Bounded(tokio::time::Interval, Arc<AtomicBool>),
+    /// No poll: the lane only sends when it has records.
+    UplinkDriven,
+}
+
+/// One POST lane's loop: batch, send, retry, feed the response back.
+async fn run_post_lane(
+    client: Client,
+    url: String,
+    timeout: Duration,
+    session: BoundSession,
+    mut uplink: wsnet_session::OutboundLane,
+    inbound: mpsc::UnboundedSender<Vec<u8>>,
+    mut polls: PostPoll,
+) {
+    let mut pending = None;
+    loop {
+        let batch = match retained_post_batch(&mut pending, &mut uplink) {
+            // A retained record is the oldest work: send it now rather than
+            // waiting for an uplink item that may never arrive.
+            Some(Ok(batch)) => batch,
+            Some(Err(envelope)) => {
+                warn!(bytes = envelope.len(), "a single envelope exceeds the POST batch cap");
+                return;
+            }
+            None => {
+                let first = match &mut polls {
+                    PostPoll::UplinkDriven => match uplink.recv().await {
+                        Some(envelope) => Some(envelope),
+                        None => return,
+                    },
+                    PostPoll::Bounded(polls, sse_active) => tokio::select! {
                         biased;
                         item = uplink.recv() => match item {
                             Some(envelope) => Some(envelope),
@@ -473,106 +535,119 @@ fn spawn_post_carrier(
                         },
                         _ = polls.tick(), if !sse_active.load(Ordering::Acquire) => None,
                         _ = inbound.closed() => return,
-                    };
-                    let mut batch = Vec::new();
-                    let mut wire_bytes = 0usize;
-                    // `None` is the bounded empty poll of the response-only
-                    // fallback: a request with no records, which still carries
-                    // downlink back.
-                    if let Some(first) = first {
-                        if let Err(envelope) =
-                            append_post_envelope(&mut batch, &mut wire_bytes, first)
-                        {
-                            warn!(
-                                bytes = envelope.len(),
-                                "a single envelope exceeds the POST batch cap"
-                            );
-                            return;
-                        }
-                        fill_post_batch(&mut batch, &mut wire_bytes, &mut pending, &mut uplink);
+                    },
+                };
+                let mut batch = Vec::new();
+                let mut wire_bytes = 0usize;
+                // `None` is the bounded empty poll of the response-only
+                // fallback: a request with no records, which still carries
+                // downlink back.
+                if let Some(first) = first {
+                    if let Err(envelope) = append_post_envelope(&mut batch, &mut wire_bytes, first) {
+                        warn!(
+                            bytes = envelope.len(),
+                            "a single envelope exceeds the POST batch cap"
+                        );
+                        return;
                     }
-                    batch
+                    fill_post_batch(&mut batch, &mut wire_bytes, &mut pending, &mut uplink);
                 }
-            };
+                batch
+            }
+        };
 
-            let body = match post::encode(&batch) {
-                Ok(body) => body,
-                Err(error) => {
-                    // Admission and encoding share the same bounds; if they ever
-                    // drift, fail the carrier rather than consume and silently drop
-                    // subsequent uplink records.
-                    warn!(%error, "admitted post batch failed encoding; ending carrier");
-                    return;
+        let body = match post::encode(&batch) {
+            Ok(body) => body,
+            Err(error) => {
+                // Admission and encoding share the same bounds; if they ever
+                // drift, fail the carrier rather than consume and silently drop
+                // subsequent uplink records.
+                warn!(%error, "admitted post batch failed encoding; ending carrier");
+                return;
+            }
+        };
+        if !post_batch(&client, &url, timeout, &session, &inbound, &body).await {
+            return;
+        }
+    }
+}
+
+/// Sends one encoded batch, retrying with backoff until it is delivered.
+///
+/// Returns `false` when the carrier must stop: the session's inbound half is gone.
+///
+/// The body is borrowed for the whole call, retries included: the envelopes in
+/// `batch` hold section 7.5's queue budget, and the caller keeps them until this
+/// returns, so a request being retried still counts against the budget.
+async fn post_batch(
+    client: &Client,
+    url: &str,
+    timeout: Duration,
+    session: &BoundSession,
+    inbound: &mpsc::UnboundedSender<Vec<u8>>,
+    body: &[u8],
+) -> bool {
+    let mut retry_delay = Duration::from_millis(100);
+    loop {
+        // Bind nonces are one-shot, so every network retry signs a fresh
+        // proof over the exact same retained body.
+        let headers = HttpTransport::bind_headers(session, "POST", "/m", body);
+        let response = client
+            .post(url)
+            .headers(headers)
+            .timeout(timeout)
+            .body(body.to_vec())
+            .send()
+            .await;
+        let response = match response {
+            Ok(response) if response.status().is_success() => response,
+            Ok(response) => {
+                debug!(status = %response.status(), "post carrier was refused; retaining batch");
+                tokio::select! {
+                    _ = tokio::time::sleep(retry_delay) => {},
+                    _ = inbound.closed() => return false,
                 }
-            };
-            let mut retry_delay = Duration::from_millis(100);
-            loop {
-                // Bind nonces are one-shot, so every network retry signs a fresh
-                // proof over the exact same retained body.
-                let headers = HttpTransport::bind_headers(&session, "POST", "/m", &body);
-                let response = client
-                    .post(&url)
-                    .headers(headers)
-                    .timeout(timeout)
-                    .body(body.clone())
-                    .send()
-                    .await;
-                let response = match response {
-                    Ok(response) if response.status().is_success() => response,
-                    Ok(response) => {
-                        debug!(status = %response.status(), "post carrier was refused; retaining batch");
-                        tokio::select! {
-                            _ = tokio::time::sleep(retry_delay) => {},
-                            _ = inbound.closed() => return,
-                        }
-                        retry_delay = retry_delay.saturating_mul(2).min(Duration::from_secs(2));
-                        continue;
-                    }
-                    Err(error) => {
-                        debug!(%error, "post carrier request failed; retaining batch");
-                        tokio::select! {
-                            _ = tokio::time::sleep(retry_delay) => {},
-                            _ = inbound.closed() => return,
-                        }
-                        retry_delay = retry_delay.saturating_mul(2).min(Duration::from_secs(2));
-                        continue;
-                    }
-                };
-                let response_body = match response.bytes().await {
-                    Ok(body) => body,
-                    Err(error) => {
-                        debug!(%error, "post response read failed; retaining batch");
-                        tokio::time::sleep(retry_delay).await;
-                        retry_delay = retry_delay.saturating_mul(2).min(Duration::from_secs(2));
-                        continue;
-                    }
-                };
-                if response_body.is_empty() {
-                    break;
+                retry_delay = retry_delay.saturating_mul(2).min(Duration::from_secs(2));
+                continue;
+            }
+            Err(error) => {
+                debug!(%error, "post carrier request failed; retaining batch");
+                tokio::select! {
+                    _ = tokio::time::sleep(retry_delay) => {},
+                    _ = inbound.closed() => return false,
                 }
-                match post::decode(&response_body) {
-                    Ok(envelopes) => {
-                        let mut delivered = true;
-                        for envelope in envelopes {
-                            if inbound.send(envelope).is_err() {
-                                delivered = false;
-                                break;
-                            }
-                        }
-                        if !delivered {
-                            return;
-                        }
-                        break;
-                    }
-                    Err(error) => {
-                        debug!(%error, "post response was malformed; retaining batch");
-                        tokio::time::sleep(retry_delay).await;
-                        retry_delay = retry_delay.saturating_mul(2).min(Duration::from_secs(2));
+                retry_delay = retry_delay.saturating_mul(2).min(Duration::from_secs(2));
+                continue;
+            }
+        };
+        let response_body = match response.bytes().await {
+            Ok(body) => body,
+            Err(error) => {
+                debug!(%error, "post response read failed; retaining batch");
+                tokio::time::sleep(retry_delay).await;
+                retry_delay = retry_delay.saturating_mul(2).min(Duration::from_secs(2));
+                continue;
+            }
+        };
+        if response_body.is_empty() {
+            return true;
+        }
+        match post::decode(&response_body) {
+            Ok(envelopes) => {
+                for envelope in envelopes {
+                    if inbound.send(envelope).is_err() {
+                        return false;
                     }
                 }
+                return true;
+            }
+            Err(error) => {
+                debug!(%error, "post response was malformed; retaining batch");
+                tokio::time::sleep(retry_delay).await;
+                retry_delay = retry_delay.saturating_mul(2).min(Duration::from_secs(2));
             }
         }
-    });
+    }
 }
 
 /// Streams `GET /e` and feeds every decoded event into the session.
