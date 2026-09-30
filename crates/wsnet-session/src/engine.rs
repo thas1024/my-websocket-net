@@ -37,9 +37,9 @@ use wsnet_crypto::{
 };
 use wsnet_limits::{
     AEAD_TAG_LEN, CONTROL_QUEUE_BYTES, ENVELOPE_HEADER_LEN, FLOW_WINDOW_BYTES,
-    MAX_RECORD_PLAINTEXT, MAX_STREAMS_PER_SESSION, MAX_TCP_PAYLOAD, RETRANSMIT_MAX_ATTEMPTS,
-    RETRANSMIT_TIMEOUT_MAX_MS, RETRANSMIT_TIMEOUT_MIN_MS, SESSION_WINDOW_BYTES,
-    STREAM_INITIAL_CREDIT,
+    MAX_RECORD_PLAINTEXT, MAX_STREAMS_PER_SESSION, MAX_TCP_PAYLOAD, RECOVERY_WINDOW_SECS,
+    RETRANSMIT_MAX_ATTEMPTS, RETRANSMIT_TIMEOUT_MAX_MS, RETRANSMIT_TIMEOUT_MIN_MS,
+    SESSION_WINDOW_BYTES, STREAM_INITIAL_CREDIT,
 };
 use wsnet_protocol::{Canonical, MessageKind, Record, RecordError};
 use wsnet_routing::{Destination, Proto};
@@ -857,8 +857,14 @@ struct Retransmit {
     blocks: VecDeque<SentBlock>,
     /// Bytes those blocks hold, against [`RETRANSMIT_BUFFER_BYTES`].
     bytes: usize,
-    /// How many recovery requests this stream has already answered.
-    rounds: u32,
+    /// When the current recovery interval opened, if one is open.
+    ///
+    /// §7.3's window is ten seconds of *recovery*, and it belongs to an episode
+    /// rather than to the stream: progress closes the interval, so a later loss
+    /// starts a fresh one. Counting per stream lifetime instead — which is what
+    /// `rounds` did — meant a long flow could exhaust its budget in the first
+    /// minute and then be unable to recover for the rest of the session.
+    window_started: Option<std::time::Instant>,
     /// When the next request may be answered.
     next_at: Option<std::time::Instant>,
     /// Backoff, doubling up to [`RETRANSMIT_TIMEOUT_MAX_MS`].
@@ -915,7 +921,14 @@ impl StreamEntry {
     }
 
     /// Drops every retained block the peer's cumulative progress covers.
-    fn release_acknowledged(&mut self) {
+    ///
+    /// Real progress also closes the recovery interval (§7.3): the ten-second
+    /// window and the per-block attempts are a budget for one episode, so a stream
+    /// that gets through and loses something later starts a fresh one instead of
+    /// inheriting an exhausted budget. Returns whether anything was released, which
+    /// is what "progress" means here.
+    fn release_acknowledged(&mut self) -> bool {
+        let mut released = false;
         while let Some(front) = self.retransmit.blocks.front() {
             let end = front.offset + front.payload.len() as u64;
             if end > self.peer_received {
@@ -923,7 +936,14 @@ impl StreamEntry {
             }
             let block = self.retransmit.blocks.pop_front().expect("front existed");
             self.retransmit.bytes -= block.payload.len();
+            released = true;
         }
+        if released {
+            self.retransmit.window_started = None;
+            self.retransmit.next_at = None;
+            self.retransmit.backoff = Duration::from_millis(RETRANSMIT_TIMEOUT_MIN_MS);
+        }
+        released
     }
 
     /// How many more bytes this stream's send side can retain right now.
@@ -1514,30 +1534,43 @@ impl SessionHandle {
             entry.peer_received = entry.peer_received.max(received_offset);
             entry.release_acknowledged();
 
-            // Section 7.3's two limits, both per stream: at most three recovery
-            // sends per stream, inside a recovery window. Past either, this side
-            // stops trying -- it does not keep re-sending forever, and it does not
-            // reset the stream itself. Resetting is the receiver's decision,
-            // because only the receiver knows whether it recovered.
-            if entry.retransmit.rounds >= RETRANSMIT_MAX_ATTEMPTS {
-                return Ok(0);
+            // Section 7.3's two limits. Both are *per block and per interval*, not
+            // per stream: `attempts` counts what one block has already been re-sent,
+            // and the window bounds this recovery episode. Counting per stream
+            // lifetime meant three re-sends ever, which a long flow exhausts in its
+            // first minute and then cannot recover at all.
+            match entry.retransmit.window_started {
+                Some(started) => {
+                    if now.saturating_duration_since(started)
+                        >= Duration::from_secs(RECOVERY_WINDOW_SECS)
+                    {
+                        return Ok(0);
+                    }
+                }
+                None => entry.retransmit.window_started = Some(now),
             }
             if let Some(next_at) = entry.retransmit.next_at {
                 if now < next_at {
                     return Ok(0);
                 }
             }
-            entry.retransmit.rounds += 1;
             entry.retransmit.backoff = (entry.retransmit.backoff * 2)
                 .min(Duration::from_millis(RETRANSMIT_TIMEOUT_MAX_MS));
             entry.retransmit.next_at = Some(now + entry.retransmit.backoff);
 
             let mut picked = Vec::new();
             for block in entry.retransmit.blocks.iter_mut() {
-                if block.offset + block.payload.len() as u64 > received_offset {
+                if block.offset + block.payload.len() as u64 > received_offset
+                    && block.attempts < RETRANSMIT_MAX_ATTEMPTS
+                {
                     block.attempts += 1;
                     picked.push((block.offset, block.payload.clone()));
                 }
+            }
+            // Nothing left that this side is still allowed to re-send: the peer's
+            // own deadline decides what that means, not this end.
+            if picked.is_empty() {
+                return Ok(0);
             }
             picked
         };
@@ -3266,15 +3299,26 @@ mod tests {
             .expect("the progress must go out");
         assert!(hub.feed_lossy(progress.as_bytes()));
 
+        // Assert the retained *state*, not the answer to another request. The
+        // request-based version of this test was invalid: the earlier
+        // `retransmit_from` above opened a recovery round, so the second call
+        // returned zero because of the backoff timer — it would have returned zero
+        // even if nothing had been released. Reading the buffer is immune to that.
+        let (blocks, bytes) = {
+            let streams = hub.inner.streams.lock().expect("streams mutex");
+            let entry = streams.get(&stream_id).expect("the stream is live");
+            (entry.retransmit.blocks.len(), entry.retransmit.bytes)
+        };
         assert_eq!(
-            hub.retransmit_from(stream_id, 0).expect("a valid request"),
-            0,
-            "acknowledged blocks are not retained"
+            (blocks, bytes),
+            (0, 0),
+            "an acknowledged block must not stay in the recovery buffer"
         );
     }
 
-    /// Section 7.3 bounds recovery per stream: at most three re-sends, each after a
-    /// doubling backoff, and then this side stops re-sending rather than looping.
+    /// Section 7.3 bounds recovery: at most three re-sends **of one block**, each
+    /// after a doubling backoff, and then this side stops re-sending rather than
+    /// looping.
     #[tokio::test]
     async fn retransmission_is_bounded_by_attempts_and_backoff() {
         let (node, hub, _node_session, mut hub_session, stream_id) = gapped_pair();
@@ -3295,12 +3339,71 @@ mod tests {
         assert_eq!(
             total,
             RETRANSMIT_MAX_ATTEMPTS as usize,
-            "recovery sends per stream are capped by the design's constant"
+            "one block is re-sent at most the design's number of times"
         );
 
         // The stream was never reset by the sender: only the receiver knows whether
         // it recovered, and section 7.3's window has not elapsed for it yet.
         assert_eq!(node.offsets(stream_id).map(|o| o.2), Some(0));
+    }
+
+    /// Section 7.3's budget belongs to a recovery *episode*, not to the stream.
+    ///
+    /// A long flow that loses one block early and another late must recover both.
+    /// Counting three re-sends per stream lifetime — which is what `rounds` did —
+    /// left the second loss with nothing: the stream would sit on its gap until the
+    /// receiver's deadline reset it, no matter how healthy the carrier had been in
+    /// between.
+    #[tokio::test]
+    async fn progress_opens_a_fresh_recovery_interval_for_a_later_loss() {
+        let (node, hub, mut node_session, mut hub_session, stream_id) = gapped_pair();
+
+        // First episode: one block, re-sent until its own attempts run out. The
+        // first re-send is handed to the peer, so it really holds the bytes.
+        hub.send_data(stream_id, b"first").unwrap();
+        while hub_session.outbound.try_recv().is_ok() {}
+        let mut first = 0;
+        for attempt in 0..8 {
+            tokio::time::sleep(Duration::from_millis(RETRANSMIT_TIMEOUT_MAX_MS)).await;
+            first += hub.retransmit_from(stream_id, 0).expect("a valid request");
+            let blocks: Vec<Outbound> =
+                std::iter::from_fn(|| hub_session.outbound.try_recv().ok()).collect();
+            if attempt == 0 {
+                for envelope in &blocks {
+                    assert!(node.feed_lossy(envelope.as_bytes()));
+                }
+            }
+        }
+        assert_eq!(first, RETRANSMIT_MAX_ATTEMPTS as usize);
+
+        // The peer acknowledges everything, which is what "normal progress" means.
+        {
+            node.send_progress_now(stream_id).unwrap();
+            let progress = node_session
+                .outbound
+                .try_recv()
+                .expect("the progress must go out");
+            assert!(hub.feed_lossy(progress.as_bytes()));
+        }
+        {
+            let streams = hub.inner.streams.lock().expect("streams mutex");
+            let entry = streams.get(&stream_id).expect("the stream is live");
+            assert!(
+                entry.retransmit.blocks.is_empty(),
+                "the acknowledged block must be released before the next episode"
+            );
+        }
+
+        // Second episode: a new block, and the budget is fresh.
+        hub.send_data(stream_id, b"second").unwrap();
+        while hub_session.outbound.try_recv().is_ok() {}
+        tokio::time::sleep(Duration::from_millis(RETRANSMIT_TIMEOUT_MAX_MS)).await;
+        assert_eq!(
+            hub.retransmit_from(stream_id, 0)
+                .expect("a valid request"),
+            1,
+            "a later loss must get its own recovery interval"
+        );
     }
 
     /// A failing `send_data` result must not cost the caller the unqueued bytes.

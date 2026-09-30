@@ -334,6 +334,14 @@ pub const RETRANSMIT_TIMEOUT_MAX_MS: u64 = 2_000;
 /// Maximum recovery sends of one block.
 pub const RETRANSMIT_MAX_ATTEMPTS: u32 = 3;
 
+/// Length of one recovery interval (§7.3's ten-second window), in seconds.
+///
+/// The window bounds one *episode* of recovery, not a stream's whole life: a stream
+/// that makes progress and loses a later block opens a fresh interval, or a long
+/// flow would exhaust its budget in the first minute and be unable to recover for
+/// the rest of the session.
+pub const RECOVERY_WINDOW_SECS: u64 = 10;
+
 /// Session keepalive interval, in seconds.
 pub const KEEPALIVE_INTERVAL_SECS: u64 = 20;
 

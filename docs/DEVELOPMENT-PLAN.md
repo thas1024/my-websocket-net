@@ -180,7 +180,13 @@
   - `SessionEntry::resume_stalled_streams`（`wsnet-hub/src/session.rs`）：250 ms 节流，遍历 `stalled_streams(500 ms)`，用 `progress_fields` 的 `received_offset` 发 `Resume`，随后 `flush_outbound`。
 - **一个被实测纠正的设计假设**：Hub 侧的检查最初挂在 `on_session_event` 的数据事件上，理由是"后到的记录会揭示缺口"。实测不成立——接收侧对乱序记录是**静默缓冲、不产生事件**的：丢掉流首 16 KiB 后，Hub 的引擎收下四条乱序记录并且 `events=0`，事件驱动永远不会在需要时触发。现在挂在载体请求路径上（`Hub::feed_records` 末尾），POST 与 WS 两条载体都经过它。
 - 回归 `crates/wsnet-node/tests/recovery.rs`：真 Hub 前放一个"吞掉第一个数据 POST 并回 200"的代理（`tests/support/proxy.rs` 的 `scripted_proxy`，按 `Content-Length` 决策），写三块 16 KiB，断言全部按序回到客户端。**判定性**：去掉节点的应答（`SessionEvent::Resume(_) => {}`）或去掉 Hub 的请求（注释掉 `entry.resume_stalled_streams()`），测试都在 21.5 s 超时失败；恢复后 1.5 s 通过。
-- 第 2–7 项**未开始**：每块 3 次/10 秒窗口的恢复额度（现在 `retransmit.rounds` 是每流终身累计）、`send_progress_now` 的 32 KiB/50 ms 合并与 500 ms 刷新接线、会话恢复总窗口（尾块全丢不产生 gap）、`2×平滑RTT` 的 RTT 估计器、以及那条被退避短路的失效测试。
+- 第 2–7 项**部分完成**（见下一轮记录）：第 2 项（每块 3 次 + 每区间 10 秒的恢复额度）与第 7 项（那条被退避短路的失效测试）已做；第 3 项（`max(500ms, 2×平滑RTT)` 与 RTT 估计器）、第 4 项（尾块全丢/Fin 先到/Progress 丢失）、第 5 项（32 KiB/50 ms 合并与 500 ms 刷新）与第 6 项（迟到请求不复活状态）未开始。
+
+**P05 进度（第二轮，未提交时的工作内容）**：
+
+- 第 2 项**完成**。`Retransmit` 的 `rounds`（每流终身累计）换成了 `window_started`（一次恢复区间），额度改为**每块 `attempts < RETRANSMIT_MAX_ATTEMPTS`**（不再只自增不判定）加**每个区间 `RECOVERY_WINDOW_SECS = 10`**；`release_acknowledged` 现在返回"是否真的释放了块"，并在释放时关闭区间、复位退避与 `next_at`，这就是"正常进展后新块不继承耗尽额度"。
+  - 回归 `progress_opens_a_fresh_recovery_interval_for_a_later_loss`：第一个区间把一块的 3 次额度用完（期间把首次重发喂给对端，让它真的持有那些字节），对端 `Progress` 释放后断言保留缓冲区为空，再发一块并在新区间里成功重发。**判定性**：临时加回一个每流终身计数器后该测试失败（`left: 0, right: 1`），已实测。
+- 第 7 项**完成**。`progress_releases_the_retained_blocks` 原先的断言是"再发一次 `retransmit_from` 看是否返回 0"，而那次调用会被上一步刚建立的退避短路——即使什么都没释放也返回 0，属于无效断言。现在直接读引擎的保留缓冲区（`entry.retransmit.blocks.len()` 与 `.bytes`），断言 `(0, 0)`，与退避无关。
 
 1. Hub 和 Node 都处理 Resume；两端驱动都能发起恢复，而不是仅 Hub 回答 node 下行请求。
 2. 恢复次数按 **同一块成功重发次数** 限3次，不是整条流终身只能恢复3次。独立恢复区间有单调起点和10秒总窗口，正常进展后新块不继承耗尽额度。
