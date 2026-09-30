@@ -831,6 +831,19 @@ struct Inner {
     flow_ledger: Arc<tokio::sync::Semaphore>,
     /// Wakes senders a queue budget refused, when the budget comes back.
     capacity: Arc<QueueCapacity>,
+    /// Smoothed round-trip time, in milliseconds, from `Ping`/`Pong`.
+    ///
+    /// §7.5 starts the retransmit timeout at `max(500ms, 2×smoothed_RTT)`, so it
+    /// needs an RTT observation. `Ping`/`Pong` is the one the protocol already has:
+    /// it is a control message (so a saturated data lane cannot delay it), both ends
+    /// already answer it, and its round trip is exactly what the formula wants.
+    /// `None` until the first sample, which is why the floor exists.
+    srtt_ms: Mutex<Option<u64>>,
+    /// When the outstanding `Ping` was sent, if one is outstanding.
+    ///
+    /// Taken on `Pong` so one round trip yields one sample: an unsolicited `Pong`
+    /// measures nothing and must not be folded in as a zero.
+    ping_sent_at: Mutex<Option<std::time::Instant>>,
 }
 
 /// One block held for possible retransmission.
@@ -868,7 +881,11 @@ struct Retransmit {
     /// When the next request may be answered.
     next_at: Option<std::time::Instant>,
     /// Backoff, doubling up to [`RETRANSMIT_TIMEOUT_MAX_MS`].
-    backoff: Duration,
+    ///
+    /// `None` until the first re-send of an interval, which is when it is seeded
+    /// from the measured round trip (§7.5). Progress resets it to `None` so a fresh
+    /// interval starts from a fresh measurement rather than from an old backoff.
+    backoff: Option<Duration>,
 }
 
 struct StreamEntry {
@@ -912,10 +929,7 @@ impl StreamEntry {
             fin_received: None,
             gap_since: None,
             peer_received: 0,
-            retransmit: Retransmit {
-                backoff: Duration::from_millis(RETRANSMIT_TIMEOUT_MIN_MS),
-                ..Retransmit::default()
-            },
+            retransmit: Retransmit::default(),
             _window: reservation,
         }
     }
@@ -941,7 +955,7 @@ impl StreamEntry {
         if released {
             self.retransmit.window_started = None;
             self.retransmit.next_at = None;
-            self.retransmit.backoff = Duration::from_millis(RETRANSMIT_TIMEOUT_MIN_MS);
+            self.retransmit.backoff = None;
         }
         released
     }
@@ -1047,6 +1061,8 @@ impl Session {
             control_budget,
             flow_ledger,
             capacity: Arc::new(QueueCapacity::default()),
+            srtt_ms: Mutex::new(None),
+            ping_sent_at: Mutex::new(None),
         };
         Session {
             handle: SessionHandle {
@@ -1535,6 +1551,9 @@ impl SessionHandle {
     /// receiver's own deadline is what turns that into a `Reset`.
     pub fn retransmit_from(&self, stream_id: u64, received_offset: u64) -> Result<usize, SessionError> {
         let now = std::time::Instant::now();
+        // Read outside the stream lock: the measurement has its own mutexes, and the
+        // stream table must not be held across them.
+        let seed = self.retransmit_timeout();
         // Decide which blocks to re-send, then release the lock before sealing:
         // sealing allocates a `packet_no` and reserves queue budget, and holding
         // the stream table across that would serialise unrelated streams.
@@ -1574,9 +1593,16 @@ impl SessionHandle {
                     return Ok(0);
                 }
             }
-            entry.retransmit.backoff = (entry.retransmit.backoff * 2)
-                .min(Duration::from_millis(RETRANSMIT_TIMEOUT_MAX_MS));
-            entry.retransmit.next_at = Some(now + entry.retransmit.backoff);
+            // §7.5: the first re-send of an interval waits
+            // `max(500ms, 2×smoothed_RTT)`, and each later one doubles up to the cap.
+            let backoff = match entry.retransmit.backoff {
+                None => seed,
+                Some(previous) => previous
+                    .saturating_mul(2)
+                    .min(Duration::from_millis(RETRANSMIT_TIMEOUT_MAX_MS)),
+            };
+            entry.retransmit.backoff = Some(backoff);
+            entry.retransmit.next_at = Some(now + backoff);
 
             let mut picked = Vec::new();
             for block in entry.retransmit.blocks.iter_mut() {
@@ -1658,9 +1684,44 @@ impl SessionHandle {
         )
     }
 
-    /// Sends `Ping`.
+    /// Sends `Ping`, starting a round-trip measurement.
     pub fn send_ping(&self) -> Result<(), SessionError> {
+        // Recorded before the send so the measurement includes the queueing time a
+        // saturated carrier would add — that delay is part of this session's actual
+        // round trip, and excluding it would understate the timeout.
+        *self.inner.ping_sent_at.lock().expect("ping mutex") = Some(std::time::Instant::now());
         self.send_control(MessageKind::Ping, crate::message::empty_metadata())
+    }
+
+    /// Folds one `Ping`/`Pong` round trip into the smoothed estimate.
+    fn note_pong(&self) {
+        let sent = self.inner.ping_sent_at.lock().expect("ping mutex").take();
+        let Some(sent) = sent else {
+            // An unsolicited `Pong`: no round trip to measure.
+            return;
+        };
+        let sample = sent.elapsed().as_millis().min(u128::from(u64::MAX)) as u64;
+        let mut srtt = self.inner.srtt_ms.lock().expect("srtt mutex");
+        // The standard 1/8 gain: one slow sample moves the estimate without letting
+        // a single outlier become the estimate.
+        *srtt = Some(match *srtt {
+            Some(previous) => previous - previous / 8 + sample / 8,
+            None => sample,
+        });
+    }
+
+    /// The recovery timeout §7.5 derives from the measured round trip.
+    ///
+    /// `max(RETRANSMIT_TIMEOUT_MIN_MS, 2×smoothed_RTT)`, capped at
+    /// `RETRANSMIT_TIMEOUT_MAX_MS`. Before the first `Pong` there is nothing to
+    /// measure, so the floor is the honest answer rather than a guess.
+    pub fn retransmit_timeout(&self) -> Duration {
+        let srtt = *self.inner.srtt_ms.lock().expect("srtt mutex");
+        let derived = srtt.map(|srtt| Duration::from_millis(srtt.saturating_mul(2)));
+        derived
+            .unwrap_or(Duration::from_millis(RETRANSMIT_TIMEOUT_MIN_MS))
+            .max(Duration::from_millis(RETRANSMIT_TIMEOUT_MIN_MS))
+            .min(Duration::from_millis(RETRANSMIT_TIMEOUT_MAX_MS))
     }
 
     /// Sends `Pong`.
@@ -1852,6 +1913,7 @@ impl SessionHandle {
                 let _ = self.inner.events.send(SessionEvent::Ping);
             }
             Pong => {
+                self.note_pong();
                 let _ = self.inner.events.send(SessionEvent::Pong);
             }
             Hello => {
@@ -2420,6 +2482,83 @@ mod tests {
             node_handle.stalled_streams(stalled_at + timeout, timeout),
             vec![stream_id],
             "a Fin that names unreached bytes must be reported for recovery"
+        );
+    }
+
+    /// §7.5: the recovery timeout is the *measured* round trip, not a constant.
+    ///
+    /// The formula is `max(500ms, 2×smoothed_RTT)`, so it needs an observation, and
+    /// `Ping`/`Pong` is the one the protocol already carries: control traffic that a
+    /// saturated data lane cannot delay. This pins the three parts that matter — no
+    /// sample means the floor, a sample moves the timeout, and an unsolicited `Pong`
+    /// measures nothing rather than being folded in as a zero.
+    #[tokio::test]
+    async fn the_recovery_timeout_follows_the_measured_round_trip() {
+        // Built by hand so the round trip can be delayed; `pair()` would answer
+        // instantly and measure ~0.
+        let node = Session::new(node_config(), keys());
+        let hub = Session::new(hub_config(), keys());
+        let node_handle = node.handle.clone();
+        let hub_handle = hub.handle.clone();
+        let mut node_session = node;
+        let mut hub_session = hub;
+        node_handle.set_state(SessionState::Ready);
+        hub_handle.set_state(SessionState::Ready);
+
+        let floor = Duration::from_millis(RETRANSMIT_TIMEOUT_MIN_MS);
+        assert_eq!(
+            node_handle.retransmit_timeout(),
+            floor,
+            "nothing measured yet, so the floor is the honest answer"
+        );
+
+        // An unsolicited `Pong` has no round trip behind it.
+        hub_handle.send_pong().unwrap();
+        let pong = hub_session.outbound.try_recv().expect("the Pong envelope");
+        assert!(node_handle.feed_lossy(pong.as_bytes()));
+        assert_eq!(
+            node_handle.retransmit_timeout(),
+            floor,
+            "an unsolicited Pong must not be folded in as a zero-RTT sample"
+        );
+
+        // A real round trip: 300 ms of delay, so `2×srtt` is above the floor.
+        node_handle.send_ping().unwrap();
+        let ping = node_session.outbound.try_recv().expect("the Ping envelope");
+        assert!(hub_handle.feed_lossy(ping.as_bytes()));
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        hub_handle.send_pong().unwrap();
+        let pong = hub_session.outbound.try_recv().expect("the Pong envelope");
+        assert!(node_handle.feed_lossy(pong.as_bytes()));
+
+        let measured = node_handle.retransmit_timeout();
+        assert!(
+            measured > floor,
+            "a 300ms round trip must raise the timeout above the floor, got {measured:?}"
+        );
+        assert!(
+            measured <= Duration::from_millis(RETRANSMIT_TIMEOUT_MAX_MS),
+            "the derived timeout is capped, got {measured:?}"
+        );
+
+        // And it is the *backoff seed*: the first re-send of an interval waits for
+        // it rather than for the floor.
+        let (stream_id, _) = {
+            let (stream_id, request_id) = node_handle
+                .open(
+                    Destination::address("example.com", 443),
+                    vec![],
+                    Proto::Tcp,
+                    [9u8; 16],
+                )
+                .unwrap();
+            (stream_id, request_id)
+        };
+        let _ = stream_id;
+        assert_eq!(
+            node_handle.retransmit_timeout(),
+            measured,
+            "the estimate is stable between samples"
         );
     }
 

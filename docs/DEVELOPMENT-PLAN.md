@@ -193,6 +193,15 @@
   - 端到端 `a_lost_tail_block_is_recovered_after_the_fin_names_it`（`crates/wsnet-node/tests/recovery.rs`）：丢掉**尾块**那个 POST、让 `Fin` 单独到达，写满 48 KiB 后半关闭客户端，断言全部按序回到客户端。同一个 `scenario` 助手也跑中段丢包那条，两条都过；去掉引擎里 `Fin` 的标记后端到端那条实测失败。
   - **一个差点让测试变得不公平的细节**：如果不让载体先稳定下来再半关闭，`Fin` 会和尾块**挤进同一个 POST**，于是一次丢包同时丢掉两者——两端都不知道少了东西，这是**不可检测**的丢失，和 §7.3 要处理的场景不是一回事。测试里加了 300 ms 沉降并写明理由。
 
+**P05 进度（第四轮，未提交时的工作内容）**：
+
+- 第 3 项**完成**（`max(500ms, 2×平滑RTT)` 与 RTT 估计器）。
+  - 测量来源不是新增的流量，而是协议里已有的 `Ping`/`Pong`：它本来就是控制消息（§7.5 保证饱和的业务车道挡不住它），两端本来就应答，往返时间正是公式要的量。`SessionHandle::send_ping` 在**发送前**记录时刻（这样排队延迟也算进这次会话的真实往返），`Pong` 分派时取走并折进 1/8 增益的 EWMA；**未经请求的 `Pong` 不采样**，否则会被当成一次 0 RTT。
+  - `SessionHandle::retransmit_timeout()` = `max(500ms, 2×srtt)`，上限 2 秒；没有样本时就是 500 ms 的下限（诚实的缺省，而不是猜一个）。它现在是退避的**种子**：`Retransmit.backoff` 变成 `Option`，`None` 表示"这个区间还没重发过"，首次重发等 `seed`，之后翻倍；`progress` 释放块时把区间与种子一起清掉，于是新一次丢失从新的测量开始。
+  - **顺带补上一个死配置**：`KEEPALIVE_INTERVAL_SECS` 此前没有任何生产调用方（只有测试调用 `send_ping`），所以估计器永远拿不到样本。现在节点驱动的 select 里多了一路保活定时器（首 tick 立即触发，已跳过），既做 §7.5 的保活，也做 RTT 探针；Hub 侧本来就用 `send_pong` 应答。
+  - 回归 `the_recovery_timeout_follows_the_measured_round_trip`：没样本 → 500 ms；未经请求的 `Pong` 不改变它；延迟 300 ms 的一次真实往返把它抬到下限之上；再断言估计在两次样本之间稳定。**判定性**：去掉 `Pong` 分派里的采样后失败（`got 500ms`），已实测。
+- 第 4 项的其余情形（Fin 先到、Progress 丢失）与第 5、6 项仍未开始。
+
 **P05 进度（第二轮，未提交时的工作内容）**：
 
 - 第 2 项**完成**。`Retransmit` 的 `rounds`（每流终身累计）换成了 `window_started`（一次恢复区间），额度改为**每块 `attempts < RETRANSMIT_MAX_ATTEMPTS`**（不再只自增不判定）加**每个区间 `RECOVERY_WINDOW_SECS = 10`**；`release_acknowledged` 现在返回"是否真的释放了块"，并在释放时关闭区间、复位退避与 `next_at`，这就是"正常进展后新块不继承耗尽额度"。

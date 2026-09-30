@@ -24,7 +24,10 @@ use tokio::sync::{mpsc, oneshot, Notify};
 use tracing::{debug, info, warn};
 
 use wsnet_crypto::Psk;
-use wsnet_limits::{HANDSHAKE_TIMEOUT_MS, OPERATION_OPEN_TIMEOUT_SECS, RETRANSMIT_TIMEOUT_MIN_MS};
+use wsnet_limits::{
+    HANDSHAKE_TIMEOUT_MS, KEEPALIVE_INTERVAL_SECS, OPERATION_OPEN_TIMEOUT_SECS,
+    RETRANSMIT_TIMEOUT_MIN_MS,
+};
 use wsnet_operation::{Admit, OperationConfig, OperationHash, OperationTable, Outcome};
 use wsnet_protocol::PROTOCOL_VERSION;
 use wsnet_routing::{Destination, Proto};
@@ -56,6 +59,15 @@ const STALL_CHECK_INTERVAL: Duration = Duration::from_millis(500);
 /// §7.3's recovery window for an out-of-order gap: "乱序缺口超过 10 秒或缓冲上限
 /// 无法恢复则 Reset".
 const REORDER_GAP_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// §7.5's keepalive interval, which is also the node's RTT probe.
+///
+/// The same `Ping`/`Pong` serves two purposes: it keeps the session observably alive,
+/// and its round trip is the measurement §7.5's retransmit timeout is derived from
+/// (`max(500ms, 2×smoothed_RTT)`). Without a sender the estimate never leaves its
+/// floor, which is why this is wired to the design constant rather than left to a
+/// caller.
+const KEEPALIVE_INTERVAL: Duration = Duration::from_secs(KEEPALIVE_INTERVAL_SECS);
 
 /// How long an `Open` may stay unanswered before the client asks about it.
 ///
@@ -550,6 +562,8 @@ enum Wake {
     Event(Option<SessionEvent>),
     /// The periodic check for receive gaps that outlived their deadline.
     StallCheck,
+    /// The periodic keepalive, which is also the RTT probe.
+    Keepalive,
 }
 
 impl Driver {
@@ -598,6 +612,11 @@ impl Driver {
         // means nothing ever arrives to trigger an event-driven check.
         let mut stall_check = tokio::time::interval(STALL_CHECK_INTERVAL);
         stall_check.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut keepalive = tokio::time::interval(KEEPALIVE_INTERVAL);
+        keepalive.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        // The first tick of a fresh `interval` fires immediately; skip it, or every
+        // session would open with a Ping before `Hello` had even been answered.
+        keepalive.tick().await;
         loop {
             let wake = tokio::select! {
                 command = self.commands.recv() => Wake::Command(command),
@@ -605,8 +624,22 @@ impl Driver {
                 envelope = self.outbound.recv() => Wake::Outbound(envelope),
                 event = self.events.recv() => Wake::Event(event),
                 _ = stall_check.tick() => Wake::StallCheck,
+                _ = keepalive.tick() => Wake::Keepalive,
             };
             match wake {
+                Wake::Keepalive => {
+                    // §7.5's keepalive, and the RTT probe the recovery timeout is
+                    // derived from. It is control traffic, so a saturated data lane
+                    // cannot delay it and the measurement stays meaningful.
+                    if let Err(error) = self.handle.send_ping() {
+                        debug!(
+                            hub = %self.handle.config().hub_id,
+                            %error,
+                            "cannot send the keepalive"
+                        );
+                    }
+                    self.flush_uplink();
+                }
                 Wake::StallCheck => {
                     // Recovery first, then the deadline: a stream that a re-send
                     // rescued must not be reset in the same tick.
