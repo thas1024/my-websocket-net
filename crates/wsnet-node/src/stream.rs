@@ -252,11 +252,26 @@ impl SessionStream {
                 Poll::Pending => break,
             }
         }
-        self.flush_writes()
+        self.flush_writes(cx)
     }
 
     /// Sends as much buffered output as the granted credit covers.
-    fn flush_writes(&mut self) -> io::Result<()> {
+    ///
+    /// Sections 7.5's two limits stop this loop in different ways, and both are
+    /// waits rather than failures:
+    ///
+    /// * the peer's credit is spent, so the answer is a `Progress` — registered by
+    ///   the driver message that carries it;
+    /// * this side's own queue budget is spent, so the answer is the carrier
+    ///   writing the queue out — registered here, because nothing else would wake
+    ///   the task. Treating it as a broken pipe (as this used to) turned a slow
+    ///   carrier into a killed local connection.
+    fn flush_writes(&mut self, cx: &mut Context<'_>) -> io::Result<()> {
+        // A release that happens between a refusal and the registration is not
+        // remembered, so the refusal registers and then lets the loop try once
+        // more. `registered` is what keeps that from becoming a spin: the second
+        // refusal in a row waits instead of retrying.
+        let mut registered = false;
         while !self.write_buf.is_empty() {
             match self.handle.send_data(self.stream_id, &self.write_buf) {
                 // An empty payload is a no-op, so zero progress means the peer's
@@ -264,8 +279,16 @@ impl SessionStream {
                 Ok(0) => break,
                 Ok(sent) => {
                     self.write_buf.drain(..sent);
+                    registered = false;
                 }
                 Err(SessionError::Stream(StreamError::CreditExceeded { .. })) => break,
+                Err(SessionError::QueueFull { .. }) => {
+                    if registered {
+                        break;
+                    }
+                    self.handle.register_queue_waker(cx);
+                    registered = true;
+                }
                 Err(SessionError::UnknownStream(_)) => {
                     self.write_buf.clear();
                     return Err(broken_pipe("the session stream is gone"));
@@ -375,12 +398,22 @@ impl AsyncWrite for SessionStream {
         }
         if this.write_buf.len() + buf.len() > STREAM_MAX_CREDIT as usize {
             // Never buffer more than the maximum window: beyond it the honest
-            // answer is backpressure, not unbounded memory.
+            // answer is backpressure, not unbounded memory. The waker still has to
+            // be registered, or the caller that comes back for the rest would wait
+            // for a wakeup nobody arranged.
+            if let Err(error) = this.pump(cx) {
+                return Poll::Ready(Err(error));
+            }
             return Poll::Pending;
         }
         match this.handle.send_data(this.stream_id, buf) {
             Ok(sent) => Poll::Ready(Ok(sent)),
-            Err(SessionError::Stream(StreamError::CreditExceeded { .. })) => {
+            Err(SessionError::Stream(StreamError::CreditExceeded { .. }))
+            | Err(SessionError::QueueFull { .. }) => {
+                // Both are "not now" rather than "never": the peer's window is
+                // spent, or this session's queue budget is. Taking the bytes into
+                // `write_buf` is what the `AsyncWrite` contract requires once the
+                // call has decided to wait, and `pump` registers both wakeups.
                 this.write_buf.extend_from_slice(buf);
                 if let Err(error) = this.pump(cx) {
                     return Poll::Ready(Err(error));
@@ -445,6 +478,8 @@ impl AsyncWrite for SessionStream {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Arc;
+    use std::task::Waker;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use wsnet_crypto::{Psk, SessionKeys};
     use wsnet_session::{Session, SessionConfig, SessionState, Side};
@@ -465,12 +500,24 @@ mod tests {
     /// 256 KiB for that: a small window reaches the same code with far fewer
     /// bytes and without landing on the reorder budget's edge.
     fn pair_with_window(window: u64) -> (SessionHandle, SessionStream) {
+        pair_with_budgets(window, None)
+    }
+
+    /// The same pair, additionally able to pin the node's carrier lane small.
+    ///
+    /// `lane` narrows `queue_window_bytes` so a few hundred bytes can fill the
+    /// session's queue budget without writing 8 MiB. It is only the *lane*: the
+    /// flow-window ledger keeps the default, which is what `budgeted_config` does
+    /// in the engine's own tests and for the same reason.
+    fn pair_with_budgets(window: u64, lane: Option<u64>) -> (SessionHandle, SessionStream) {
         let mut node_config =
             SessionConfig::new("hub-a", "client-a", [1u8; 16], [2u8; 16], Side::Node);
         node_config.flow_window = window;
+        node_config.queue_window_bytes = lane;
         let mut hub_config =
             SessionConfig::new("hub-a", "client-a", [1u8; 16], [2u8; 16], Side::Hub);
         hub_config.flow_window = window;
+        hub_config.queue_window_bytes = lane;
         let node: Session = Session::new(node_config, keys());
         let hub: Session = Session::new(hub_config, keys());
         let node_handle = node.handle.clone();
@@ -510,6 +557,175 @@ mod tests {
             .unwrap();
         let stream = SessionStream::new(node_handle, stream_id, rx);
         (hub_handle, stream)
+    }
+
+    /// Section 7.5: a full carrier lane is backpressure, not a broken pipe.
+    ///
+    /// `send_data` refuses with `QueueFull` when the session's own queue budget is
+    /// spent — a slow or stalled carrier, not a protocol error. The stream used to
+    /// funnel that into `broken_pipe`, so a carrier that fell behind killed every
+    /// local connection on it instead of slowing them down. It also left the
+    /// waiting task with no waker: nothing about a carrier *writing* the queue out
+    /// is a session event, so without the queue's own release notification the task
+    /// would sit on its buffered bytes forever.
+    ///
+    /// Both halves are asserted here: the write is accepted, and the flush that can
+    /// only finish on a queue release really finishes.
+    #[tokio::test]
+    async fn a_full_carrier_lane_is_backpressure_rather_than_a_broken_pipe() {
+        // One 16 KiB record fits the lane; two do not. That is the shape a slow
+        // carrier produces: the first stream's bytes are queued and not yet
+        // written, so the second stream's record has nowhere to go.
+        let window = 16 * 1024_u64;
+        let lane = 21_024_u64;
+        let mut node_config =
+            SessionConfig::new("hub-a", "client-a", [1u8; 16], [2u8; 16], Side::Node);
+        node_config.flow_window = window;
+        node_config.queue_window_bytes = Some(lane);
+        node_config.control_queue_bytes = 1024;
+        let mut hub_config =
+            SessionConfig::new("hub-a", "client-a", [1u8; 16], [2u8; 16], Side::Hub);
+        hub_config.flow_window = window;
+        hub_config.queue_window_bytes = Some(lane);
+        hub_config.control_queue_bytes = 1024;
+        assert_eq!(node_config.data_budget_bytes(), lane - 1024);
+
+        let node: Session = Session::new(node_config, keys());
+        let hub: Session = Session::new(hub_config, keys());
+        let node_handle = node.handle.clone();
+        let hub_handle = hub.handle.clone();
+        hub_handle.set_state(SessionState::Ready);
+        node_handle.set_state(SessionState::Ready);
+        let open = |request_id: [u8; 16]| {
+            node_handle
+                .open(
+                    wsnet_routing::Destination::address("example.com", 80),
+                    Vec::new(),
+                    wsnet_routing::Proto::Tcp,
+                    request_id,
+                )
+                .unwrap()
+                .0
+        };
+        let first_id = open([9u8; 16]);
+        let second_id = open([10u8; 16]);
+
+        // No pump task: the test decides when the lane is drained, which is the
+        // whole point — the carrier is stalled.
+        let (driver, rx) = mpsc::unbounded_channel();
+        let mut node_session = node;
+        let mut first = SessionStream::new(node_handle.clone(), first_id, rx);
+        // The second driver channel has to stay open too: a dropped sender is how
+        // the stream learns the session ended, and it would fail the flush for the
+        // wrong reason.
+        let (second_tx, second_rx) = mpsc::unbounded_channel();
+        let mut second = SessionStream::new(node_handle.clone(), second_id, second_rx);
+        let _driver = driver;
+        let _second_driver = second_tx;
+
+        let payload = vec![0x61_u8; window as usize];
+        first
+            .write_all(&payload)
+            .await
+            .expect("the first record fits the lane");
+        second
+            .write_all(&payload)
+            .await
+            .expect("a full lane must not be reported as a broken pipe");
+
+        // Nothing more was queued, so the second stream's flush can only finish
+        // once the carrier takes the first record out — and, as the hand-polled
+        // half below asserts, nothing but the queue's own release can wake it.
+        //
+        // Polling by hand rather than awaiting a `timeout` is deliberate: any
+        // unrelated wakeup of the test task would re-poll the flush and make a
+        // missing waker invisible. A private waker that only records that it ran
+        // leaves the release as the single thing that can set it.
+        let woken = Arc::new(WakeFlag::default());
+        let waker = Waker::from(Arc::clone(&woken));
+        let mut cx = Context::from_waker(&waker);
+        let mut flush = std::pin::pin!(second.flush());
+        assert!(
+            matches!(
+                std::future::Future::poll(flush.as_mut(), &mut cx),
+                Poll::Pending
+            ),
+            "the flush cannot finish while the lane is full"
+        );
+        assert!(
+            !woken.tripped(),
+            "nothing has been released, so nothing may have woken this task"
+        );
+
+        let hub_for_drain = hub_handle.clone();
+        let drain = tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            while let Some(envelope) = node_session.outbound.recv().await {
+                let _ = hub_for_drain.feed_lossy(envelope.as_bytes());
+                drop(envelope);
+            }
+        });
+        for _ in 0..400 {
+            if woken.tripped() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        assert!(
+            woken.tripped(),
+            "the queue release must wake a sender the budget refused"
+        );
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            std::future::poll_fn(|cx| std::future::Future::poll(flush.as_mut(), cx)),
+        )
+        .await
+        .expect("the flush must finish once the lane drains")
+        .unwrap();
+
+        // And both records arrived, once, in full. The drain task hands the second
+        // one over after this task woke, so wait for it rather than assuming the
+        // two halves of the handoff happened in this order.
+        wait_for(|| {
+            [first_id, second_id].iter().all(|stream_id| {
+                hub_handle
+                    .offsets(*stream_id)
+                    .is_some_and(|(_, _, received)| received == window)
+            })
+        })
+        .await;
+        for (name, stream_id) in [("first", first_id), ("second", second_id)] {
+            let delivered = hub_handle
+                .offsets(stream_id)
+                .map(|(_, _, received)| received)
+                .expect("the hub must still hold the stream");
+            assert_eq!(
+                delivered, window,
+                "the {name} stream's bytes must reach the peer after the lane drains"
+            );
+        }
+        drain.abort();
+    }
+
+    /// A waker that only records that it ran, so a test can tell "this future was
+    /// woken" from "the task happened to be polled again".
+    #[derive(Default)]
+    struct WakeFlag(std::sync::atomic::AtomicBool);
+
+    impl WakeFlag {
+        fn tripped(&self) -> bool {
+            self.0.load(std::sync::atomic::Ordering::SeqCst)
+        }
+    }
+
+    impl std::task::Wake for WakeFlag {
+        fn wake(self: Arc<Self>) {
+            self.0.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+
+        fn wake_by_ref(self: &Arc<Self>) {
+            self.0.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
     }
 
     /// Section 7.2: a `Fin` that arrives before the buffered bytes are handed to

@@ -132,11 +132,19 @@
 
 **P04 进度（第一轮，已提交部分）**：
 
-- 第 1 项**完成**：`Outbound` 现在携带 `OwnedSemaphorePermit`，贯穿节点载体队列、HTTP POST 组批与重试保留、WS 写循环；`Outbound::into_vec()` 已删除，载体无法在不归还额度的前提下把信封取走。
+- 第 1 项**完成一半：节点侧完成，Hub 侧按另一本账簿计**。`Outbound` 携带 `OwnedSemaphorePermit`，节点侧贯穿载体队列（`carrier.rs`）、HTTP POST 组批与**重试期间**的保留（`http.rs`）、WS 写循环（`ws.rs`），写出去或决定丢弃时才归还。**`Outbound::into_vec()` 并没有被删除**——Hub 侧的 `SessionEntry::flush_locked`（`wsnet-hub/src/session.rs:342-359`）仍用它把信封交给 `broadcast` 下行扇出：`broadcast` 会给每个订阅者一份克隆，permit 无法在 N 份克隆之间共享，所以那条路径是"扇出即归还额度，改由 Hub 自己的账簿接管"。Hub 的接管不是无界的：`retain_post` 有独立的 `post_pending_bytes` 上限，超限会被记成显式溢出并让下一个载体请求失败整条会话，而不是静默丢记录。**代价是这条路径尚未与引擎的 8 MiB 账本合并**，属于本阶段剩余项。
 - 第 2 项**部分完成**：`is_bulk` 把 `Datagram` 纳入业务数据，UDP 突发不能再吃控制预留；数据/控制两条预算与 64 KiB 预留已存在。**仍缺**真正的独立优先控制队列与优先级调度。
 - 第 4 项**完成**（就"缩小窗口或拒绝"这一半而言）：会话级 flow-window 账本见 `SessionConfig::flow_ledger_bytes()` / `SessionHandle::grant_flow_window`。默认配置下 8 MiB 账本给出 31 个整窗加 1 个 196608 字节的缩窗，第 33 条流被 `SessionWindowExhausted` 拒绝；接收侧只缩小不拒绝；额度随 `StreamEntry` 生命周期归还。四条回归（`the_session_window_bounds_the_sum_of_flow_windows`、`closing_a_stream_returns_its_window_to_the_session`、`an_inbound_open_is_clamped_to_what_the_ledger_has_left`、`a_session_smaller_than_one_flow_window_still_opens_one_stream`）都在把账本换成无界信号量后**失败**，已实测。
 - 一个实现过程中被迫做出的设计决定：**字节预算拆成两个旋钮**。`session_window_bytes` 定会话账本（§7.5 的 8 MiB 语义），新增可选 `queue_window_bytes` 单独收窄载体队列。合成一个数的后果是"把某一跳的队列调小"会变成"这个会话开不出任何流"——`wsnet-node` 的 `shrink_window` 测试与 `the_data_lane_refuses_at_its_budget` 都撞到了这一点。`MIN_FLOW_WINDOW_BYTES` 既是"缩小到此为止"的下限，也被会话自身账本封顶，且**只判决被账本缩小过的窗口**：一个故意配小 `flow_window` 的部署（或按 KiB 填窗的测试）拿到的是它要的窗口，不是拒绝。
 - 第 5、6 项与第 3 项（HTTP 独立控制请求路径、逐流公平调度、可等待容量通知/waker）**未开始**。
+
+**P04 进度（第二轮，未提交时的工作内容）**：
+
+- 第 6 项**完成**（就"不得仅把 `QueueFull` 当永久失败"这一半而言）：`wsnet-node/src/stream.rs` 的 `poll_write` 与 `flush_writes` 原先把 `QueueFull` 送进 `Err(error) => broken_pipe(...)`——载体一慢，本地连接就被当成断链杀掉。现在它与 `CreditExceeded` 同属"稍后再来"：字节进 `write_buf`、`poll_write` 返回已接受；随后真的会被唤醒。唤醒机制在 `wsnet-session` 的 `QueueCapacity`：它保存被拒发送者的 waker，信封的 `BudgetPermit` 被 drop（即那些字节离开队列）时唤醒全部并清空列表。
+  - **一个实现陷阱值得记下来**：最初用 `tokio::sync::Notify` 实现，`poll_ready` 每次 `Box::pin(notify.notified())` 轮询一次就丢弃——而 `Notified` 的等待者是在 drop 时注销的，于是"注册"和"注销"发生在同一次调用里，唤醒永远到不了。改成显式的 waker 列表（`will_wake` 去重、release 时 `mem::take` 后在锁外唤醒）才对。
+  - 顺序契约：release 不被记忆，所以**先注册再重读预算**（`flush_writes` 里用 `registered` 标志让连续两次拒绝退化为等待而不是自旋）。
+  - 回归 `a_full_carrier_lane_is_backpressure_rather_than_a_broken_pipe`：两条流、一个只能装下一条记录的载体队列，第二条流必然撞 `QueueFull`；测试用**手工 `Waker`+`Context` 轮询**而不是 `timeout(flush())`，因为后者的任务会被无关原因重新轮询，从而让"缺少 waker"变得不可见。两半都实测过：改回 `broken_pipe` 时 `write_all` 报断链；去掉注册时"必须被队列释放唤醒"的断言失败（第一版 `timeout` 写法在去掉注册后**照样通过**，这也是把它换掉的原因）。
+- 第 3 项、第 5 项、独立优先控制队列仍然**未开始**。
 - **诚实性说明**：`wsnet-hub` 里新增的 `a_short_send_keeps_exactly_the_unqueued_bytes` **不能**证明短发送修复。默认 `flow_window == RETRANSMIT_BUFFER_BYTES == 256 KiB` 时，peer 的 credit 必然先于本端保留区触底，因此它走的是 `CreditExceeded` 分支，在带缺陷的 `Ok(_) => pending.clear()` 版本上**照样通过**（已实测）。它现在只作为"两个 Hub 调用点仍走 `push_pending`"的形状钉，判定性回归在 `wsnet-session` 的 `a_short_send_keeps_exactly_the_unqueued_bytes`（`wide_window_pair`，更宽的 flow window）。
 
 ### P05：补全双向 Resume 与 Progress

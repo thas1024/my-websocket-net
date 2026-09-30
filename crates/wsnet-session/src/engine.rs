@@ -442,6 +442,77 @@ pub fn push_pending(handle: &SessionHandle, stream_id: u64, pending: &mut Vec<u8
     PushOutcome::Drained
 }
 
+/// Wakes senders that a queue budget refused.
+///
+/// Section 7.5's admission is a *synchronous* call: `send_data` either takes the
+/// permits it needs or refuses, so a refused sender has nowhere to register its
+/// waker. `Semaphore` has no "budget came back" event either — it only counts. So
+/// the engine owns the notification, and the permit that paid for an envelope
+/// signals it when that envelope is dropped, which is the moment those bytes left
+/// the queue.
+///
+/// Without this a caller that treats a refusal as "wait" can wait forever: the
+/// carrier writing the queue out is not a session event, so nothing else would
+/// wake it.
+///
+/// A waker list rather than `tokio::sync::Notify`, because `Notify::notified`
+/// registers a waiter that is removed again when the future is dropped: a fresh
+/// future per poll would register and immediately deregister, which is a wakeup
+/// that can never arrive. The list is emptied on every release, and entries are
+/// deduplicated by `will_wake`, so it holds one entry per waiting task rather than
+/// one per refusal.
+#[derive(Debug, Default)]
+pub struct QueueCapacity {
+    waiters: std::sync::Mutex<Vec<std::task::Waker>>,
+}
+
+impl QueueCapacity {
+    /// Wakes every sender that registered since the last release.
+    fn release(&self) {
+        // Taken under the lock and woken outside it: a waker may schedule a task
+        // that immediately tries to send again, and that must not deadlock on this
+        // mutex.
+        let waiters = {
+            let mut waiters = self.waiters.lock().expect("capacity waiters");
+            std::mem::take(&mut *waiters)
+        };
+        for waker in waiters {
+            waker.wake();
+        }
+    }
+
+    /// Registers `cx` for the next release.
+    ///
+    /// A release that already happened is *not* remembered, so the caller has to
+    /// register and then re-read the budget. That order is what stops a lost
+    /// wakeup: a sender that finds itself refused, registers, and then retries
+    /// cannot miss a release that happened in between.
+    pub fn register(&self, cx: &mut std::task::Context<'_>) {
+        let waker = cx.waker();
+        let mut waiters = self.waiters.lock().expect("capacity waiters");
+        if !waiters.iter().any(|registered| registered.will_wake(waker)) {
+            waiters.push(waker.clone());
+        }
+    }
+}
+
+/// The queue permit for one envelope, which wakes refused senders when returned.
+///
+/// A wrapper rather than a plain permit so the notification cannot be forgotten:
+/// the only way to hold queue budget is to hold this, and dropping it both returns
+/// the bytes and wakes whoever was waiting for them.
+#[derive(Debug)]
+struct BudgetPermit {
+    _permit: tokio::sync::OwnedSemaphorePermit,
+    capacity: Arc<QueueCapacity>,
+}
+
+impl Drop for BudgetPermit {
+    fn drop(&mut self) {
+        self.capacity.release();
+    }
+}
+
 /// One sealed envelope on its way to a carrier, with the queue budget it holds.
 ///
 /// Section 7.5 makes the queue a *byte* budget rather than a message count, so
@@ -454,7 +525,7 @@ pub fn push_pending(handle: &SessionHandle, stream_id: u64, pending: &mut Vec<u8
 pub struct Outbound {
     envelope: Vec<u8>,
     /// `None` only for a value built by a test that bypasses the budget.
-    _permit: Option<tokio::sync::OwnedSemaphorePermit>,
+    _permit: Option<BudgetPermit>,
 }
 
 impl Outbound {
@@ -476,6 +547,14 @@ impl Outbound {
     }
 
     /// Takes the sealed bytes, releasing the queue budget as it goes.
+    ///
+    /// Section 7.5's budget is per session, and one Hub envelope is fanned out to
+    /// every carrier through a `broadcast`, so there is no one permit to hand to N
+    /// cloned copies. The Hub therefore releases the engine's budget here and
+    /// accounts for the retained copies with its own bounded ledger
+    /// (`wsnet_hub::session::SessionEntry::retain_post`), which fails the session
+    /// loudly on overflow instead of dropping records. Do not use this on a path
+    /// that has not made that trade.
     pub fn into_vec(self) -> Vec<u8> {
         self.envelope
     }
@@ -554,6 +633,8 @@ struct Inner {
     /// makes "the 33rd stream cannot break 8 MiB" a checkable property instead of
     /// an arithmetic hope about how many streams a caller opens.
     flow_ledger: Arc<tokio::sync::Semaphore>,
+    /// Wakes senders a queue budget refused, when the budget comes back.
+    capacity: Arc<QueueCapacity>,
 }
 
 /// One block held for possible retransmission.
@@ -726,6 +807,7 @@ impl Session {
             data_budget,
             control_budget,
             flow_ledger,
+            capacity: Arc::new(QueueCapacity::default()),
         };
         Session {
             handle: SessionHandle {
@@ -888,7 +970,10 @@ impl SessionHandle {
             .outbound
             .send(Outbound {
                 envelope,
-                _permit: Some(permit),
+                _permit: Some(BudgetPermit {
+                    _permit: permit,
+                    capacity: Arc::clone(&self.inner.capacity),
+                }),
             })
             .map_err(|_| SessionError::Closed)
     }
@@ -908,8 +993,7 @@ impl SessionHandle {
         &self,
         kind: MessageKind,
         bytes: usize,
-    ) -> Result<tokio::sync::OwnedSemaphorePermit, SessionError> {
-        let count = u32::try_from(bytes).map_err(|_| SessionError::QueueFull {
+    ) -> Result<tokio::sync::OwnedSemaphorePermit, SessionError> {        let count = u32::try_from(bytes).map_err(|_| SessionError::QueueFull {
             lane: if is_bulk(kind) { "data" } else { "control" },
             budget: MAX_ENVELOPE_BYTES,
         })?;
@@ -1440,6 +1524,19 @@ impl SessionHandle {
     /// Bytes of flow window the session can still hand to a new stream.
     pub fn flow_window_available(&self) -> u64 {
         self.inner.flow_ledger.available_permits() as u64
+    }
+
+    /// Registers `cx` to be woken when a queue budget is returned.
+    ///
+    /// Section 7.5's admission API is synchronous, so a driver that polls a local
+    /// socket has to be able to wait without busy-looping: `QueueFull` means "come
+    /// back when the carrier has written something", and this is the wakeup that
+    /// makes that a wait rather than a spin.
+    ///
+    /// A release that already happened is not remembered, so the caller has to
+    /// register and then re-read the budget — see [`QueueCapacity::register`].
+    pub fn register_queue_waker(&self, cx: &mut std::task::Context<'_>) {
+        self.inner.capacity.register(cx)
     }
 
     /// Streams whose receive gap has outlived `timeout`.
