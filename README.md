@@ -59,10 +59,10 @@
 
 | 平台 | 工具链 | `wsnet` | `wsnetd` | 冒烟 |
 | --- | --- | --- | --- | --- |
-| Windows | `x86_64-pc-windows-gnu` | `wsnet.exe` 9.5 MB | `wsnetd.exe` 5.6 MB | `--help` 退出码 0，用法正常打印 |
-| Linux | `x86_64-unknown-linux-gnu`（rustc 1.98.1） | `wsnet` 10,038,504 B（9.6 MiB） | `wsnetd` 5,942,312 B（5.7 MiB） | `--help` 正常打印 |
+| Windows | `x86_64-pc-windows-gnu` | `wsnet.exe` 9,922,903 B | `wsnetd.exe` 5,865,109 B | `--help` 退出码 0，用法正常打印 |
+| Linux | `x86_64-unknown-linux-gnu`（rustc 1.98.1） | `wsnet` 10,053,104 B | `wsnetd` 5,942,312 B | `--help` 正常打印 |
 
-Linux 侧是在 `192.168.100.71` 那台 2 核 4 GB 的容器上、以 `CARGO_BUILD_JOBS=1` 分离运行完成的（`cargo exit=0`，6m46s，构建前后内存见 `/root/release-run.log`）。**这算"两端都构建出可运行的二进制"，不等于 P12 完成**：P12 还要求 T01–T25 矩阵闭环与交付清单，而矩阵远未闭环（见下方 §12 现状表）。
+两端都是在提交 `f724609` 上构建的；Linux 侧在那台 2 核 4 GB 的容器上以 `CARGO_BUILD_JOBS=1` 分离运行（`cargo exit=0`，6m51s，构建前后内存见 `/root/release-run.log`）。**这算"两端都构建出可运行的二进制"，不等于 P12 完成**：P12 还要求 T01–T25 矩阵闭环与交付清单，而矩阵远未闭环（见上方 §12 现状表与"交接说明"）。
 
 **端到端验收**（均真实进程内跑真 Hub + 真节点，无桩）：
 
@@ -85,9 +85,9 @@ Linux 侧是在 `192.168.100.71` 那台 2 核 4 GB 的容器上、以 `CARGO_BUI
   - 这同时说明：明文 `ws://` 不需要任何证书配置即可部署（TLS 由外层 nginx/等价终止），而 `wss://` 目前只信任公开根。
 - `tools/live_forward.ps1`：同样是明文 `ws` 载体，但打的是 T21 的动态 forward 路径——配置里的 `[[forwards]]` 先证明基线可用，再用**发布出去的 CLI 二进制**在节点运行中 `forward add` 一个监听端口，让那个新监听口把字节经隧道送到 loopback 回显目标，然后 `forward list` 看到它（`Ready`）、`forward remove` 让它停止服务，并钉住两条负例：重名被拒（`Conflict`）、配置里的 forward 不能在运行期删掉。八项检查全过，`LIVE FORWARD RESULT: PASS`。
 
-**Linux 实机回归**（root@192.168.100.71：Ubuntu 22.04.5 / x86_64 / 2 核 4 GB，Proxmox 容器；`rustc 1.98.1`；源码用 `git archive` 按提交号送过去，非本地工作树拷贝。最近一次是 `bc080dc`，即 P06 第一步——载体死亡可观测——的末端）；要点是这条流水线里每次提交都在两端跑同一套测试：
+**Linux 实机回归**（root@192.168.100.71：Ubuntu 22.04.5 / x86_64 / 2 核 4 GB，Proxmox 容器；`rustc 1.98.1`；源码用 `git archive` 按提交号送过去，非本地工作树拷贝。最近一次是 `f724609`，即最终提交）；要点是这条流水线里每次提交都在两端跑同一套测试：
 
-- `cargo test --workspace --no-fail-fast` → **740 passed / 0 failed**（`bc080dc`，`cargo exit: 0`，无失败 target），与同一提交在 Windows 上的数字**逐条一致**。这台机器上的记录点：`1560e2b` = 624、`ea5daa5` = 646、`aaf2317` = 649、`1619a34` = 651、`0009e66` = 652、`417d579` = 666、`36f1631` = 672、`228903a` = 673、`9c08414` = 698、`439b11f` = 701、`de4894e` = 719、`1887489` = 726、`1bf75c0` = 727、`a4f172a` = 728、`953ea0d` = 730、`e7eb7a3` = 732、`eca6204` = 733、`c44c878` = 735、`da219c1` = 736、`2564b4d` = 737、`cff95f4` = 738、`ffea2fb` = 739、`bc080dc` = 740，二十三个点都没有失败。
+- `cargo test --workspace --no-fail-fast` → **740 passed / 0 failed**（`f724609`，`cargo exit: 0`，无失败 target），与同一提交在 Windows 上的数字**逐条一致**。这台机器上的记录点：`1560e2b` = 624、`ea5daa5` = 646、`aaf2317` = 649、`1619a34` = 651、`0009e66` = 652、`417d579` = 666、`36f1631` = 672、`228903a` = 673、`9c08414` = 698、`439b11f` = 701、`de4894e` = 719、`1887489` = 726、`1bf75c0` = 727、`a4f172a` = 728、`953ea0d` = 730、`e7eb7a3` = 732、`eca6204` = 733、`c44c878` = 735、`da219c1` = 736、`2564b4d` = 737、`cff95f4` = 738、`ffea2fb` = 739、`bc080dc` = 740、`f724609` = 740，二十四个点都没有失败。
 - `cargo clippy --workspace --all-targets -- -D warnings` → 干净（1m17s）。
 - `cargo build --release`（工作区自带的 `lto = "thin"`、`codegen-units = 1`）→ 成功。最近一次是在 `8d2f0c7` 上重建：`wsnet` 9,769,096 B、`wsnetd` 5,821,624 B（此前 `aaf2317` 上是 9,705,072 / 5,821,616 B）。
 - 用 release 二进制跑明文 `ws` 回归 → PASS：SOCKS5 CONNECT 与 SOCKS5 UDP ASSOCIATE 都经 `ws://…/w` 往返，且 `carrier bindings seen: ws=1 post=0 sse=0`（这条断言是"确实走了 `GET /w`、没有悄悄退回 POST+SSE"的证据）。
@@ -130,6 +130,27 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
 **本轮之后仍缺的工作包**（按 [docs/DEVELOPMENT-PLAN.md](docs/DEVELOPMENT-PLAN.md) 的顺序）：**P04** 只剩逐流公平调度与 ≤100 ms 时限断言；**P06** 只做了"载体死亡可观测"，重绑状态机、用新 `BindProof` 重绑同一 session/epoch、旧代回调不杀新代、WS 黑洞时停止背景请求都未做；**P07**（UDP 命名服务与节点侧 UDP 出口、Hub relay 的 `Datagram` 转发）、**P08**（强一致共享 nonce 登记）、**P09**（forward 与控制面收尾）、**P10**（基础功能与安全门、验收矩阵）、**P11**（nginx/TLS/fuzz/HOL 等外部条件）基本未动；**P12** 只完成了"两端 release 二进制可构建且可运行"，矩阵闭环与交付清单未完成。
 
 **下一步执行计划见 [docs/DEVELOPMENT-PLAN.md](docs/DEVELOPMENT-PLAN.md)**（P00–P12；先返修上表缺陷，再补功能，最后做发布验收）。
+
+### 交接说明（本轮结束时的准确状态）
+
+这一节是给"下一个接手的人"的：它只说当前是什么，以及怎么重新验一遍。
+
+**代码与验证**
+
+- 最后提交：`f724609`（本节的提交号以 `git log -1` 为准）。
+- 两端跑同一套测试，命令与结果：
+  - Windows：`cargo test --workspace --no-fail-fast` → 740 passed / 0 failed；`cargo clippy --workspace --all-targets -- -D warnings` → 干净。
+  - Linux（`root@192.168.100.71`，Ubuntu 22.04.5 / x86_64 / 2 核 4 GB，rustc 1.98.1）：同一命令 → 740 passed / 0 failed，`cargo exit: 0`，与 Windows 的逐条数字一致。投送方式见下方"Linux 实机回归"。
+- 二进制：`cargo build --release --bin wsnet --bin wsnetd` 在两端都成功，四个产物都以 `--help` 冒烟（退出码 0）。产物在各自的 `target/release/`，**不随仓库提交**。
+
+**已完成的工作包**：P00（状态校正与测试基础）、P01（nonce 故障隔离跨重启）、P02（TCP 发送/保留事务化）、P03（现有 UDP 路径止血）、P05（双向恢复、恢复额度与区间、RTT 估计器、Progress 合并、迟到的 Resume）。P04 做了第 1、2、3、4、6 项，**只剩逐流公平调度与 ≤100 ms 时限断言**。P06 只做了"载体死亡可观测"（第 1 项的第一半）。
+
+**未完成的工作包**：P06 其余部分、P07（UDP 命名服务、节点侧 UDP 出口、Hub relay 的 `Datagram` 转发）、P08（强一致共享 nonce 登记，对应发布门里的 T04）、P09（forward 与控制面收尾）、P10（基础功能与安全门、验收矩阵）、P11（nginx/TLS/fuzz/HOL）、P12（矩阵闭环与交付清单；只有二进制那一半完成）。
+
+**发布门**：§15.6 的 T01–T05/T16 **仍未满足**，因此**不能**声明"§12 验收通过"。
+
+**怎么接着做**：每个工作包在 [docs/DEVELOPMENT-PLAN.md](docs/DEVELOPMENT-PLAN.md) 里都有范围、依赖、验收与"进度"小节；每个进度小节都写明了**判定性验证怎么做**（哪一处改动会让哪条测试失败）以及**踩过的坑**。约定是：先写会失败的断言，再写修复，再把修复删掉确认断言真的会失败；两端都跑全量回归与 clippy；把没做完的部分写回文档而不是留在口头。
+
 
 ### 已知缺陷（"报着成功、实际没做对"）
 
