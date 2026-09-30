@@ -58,6 +58,15 @@ use crate::guard::{DosGuards, GuardError, UnauthenticatedConnection};
 use crate::server;
 use crate::session::{state_name, SessionEntry, Sessions, SharedSession};
 
+/// How often the Hub's supervisor looks for a stalled stream.
+const RECOVERY_SUPERVISOR_INTERVAL_MS: u64 = 250;
+
+/// How long a receive gap may stand before the stream fails (§7.3's deadline).
+///
+/// Ten seconds, matching the node driver's own deadline: the two ends of the same
+/// stream must not disagree about when waiting stops being reasonable.
+const REORDER_GAP_TIMEOUT: Duration = Duration::from_secs(10);
+
 /// Default absolute session lifetime, in seconds.
 ///
 /// Section 5.1 bounds the *clock skew* window but leaves the session lifetime to
@@ -616,11 +625,86 @@ impl Hub {
     /// the service is built with connect info rather than a bare make-service.
     pub async fn serve(self: Arc<Self>, listener: TcpListener) -> std::io::Result<()> {
         let router = self.router();
+        // One supervisor for the whole Hub rather than a task per session: the work
+        // is a scan of a handful of sessions, and a per-session task would need its
+        // own lifetime management on top of it.
+        //
+        // It holds a `Weak`, not an `Arc`: a supervisor that kept the Hub alive would
+        // also keep everything the Hub owns alive — including the durable nonce
+        // store's file lock, which is released when the store is *dropped*. That is
+        // what the restart tests measure, and a strong reference here made them fail.
+        {
+            let hub = Arc::downgrade(&self);
+            tokio::spawn(async move { Self::supervise_recovery(hub).await });
+        }
         axum::serve(
             listener,
             router.into_make_service_with_connect_info::<SocketAddr>(),
         )
         .await
+    }
+
+    /// §7.3's recovery and §7.4's deadline, for every session, on a timer.
+    ///
+    /// The Hub has no standing per-session loop — its sessions are driven by carrier
+    /// requests — so without this a receive gap is only noticed when the peer
+    /// happens to send again. That is enough for a mid-stream hole (the later record
+    /// is what reveals it) but **not** for a lost tail block: nothing follows the
+    /// last record, the peer's `Fin` names an offset this side cannot reach, and the
+    /// requests simply stop. The same timer is what eventually fails such a stream
+    /// instead of leaving its reader waiting forever, which is the property §7.3's
+    /// deadline exists for.
+    async fn supervise_recovery(hub: std::sync::Weak<Self>) {
+        let period = Duration::from_millis(RECOVERY_SUPERVISOR_INTERVAL_MS);
+        loop {
+            tokio::time::sleep(period).await;
+            let Some(hub) = hub.upgrade() else {
+                // The Hub is gone; so is everything this task could act on.
+                return;
+            };
+            for entry in hub.sessions.snapshot() {
+                if entry.is_closed() {
+                    continue;
+                }
+                entry.resume_stalled_streams();
+                hub.fail_unrecoverable_streams(&entry);
+            }
+        }
+    }
+
+    /// Fails every stream whose receive gap outlived §7.3's recovery deadline.
+    ///
+    /// A gap that has not closed inside the window is not going to close: waiting
+    /// would hang the application rather than tell it the transfer was truncated.
+    /// Both ends are told — the peer gets a `Reset` so it releases its leg, and the
+    /// local reader gets the same verdict through its channel. The node side has the
+    /// same rule in its own driver; this is the Hub's half, and it is what makes a
+    /// stream whose *tail* was lost fail instead of hanging.
+    fn fail_unrecoverable_streams(&self, entry: &SharedSession) {
+        let stalled = entry
+            .handle
+            .stalled_streams(std::time::Instant::now(), REORDER_GAP_TIMEOUT);
+        for stream_id in stalled {
+            tracing::debug!(
+                session = %hex::encode(entry.session_id),
+                stream_id,
+                "a receive gap outlived its recovery window; failing the stream"
+            );
+            if let Err(error) = entry
+                .handle
+                .send_reset(stream_id, wsnet_session::ResetReason::Timeout)
+            {
+                tracing::debug!(%error, "cannot reset an unrecoverable stream");
+            }
+            self.on_stream_event(
+                entry,
+                wsnet_session::SessionEvent::Reset(wsnet_session::ResetFields {
+                    stream_id,
+                    reason: wsnet_session::ResetReason::Timeout,
+                }),
+            );
+        }
+        entry.flush_outbound();
     }
 
     /// Drops sessions whose absolute expiry has passed.

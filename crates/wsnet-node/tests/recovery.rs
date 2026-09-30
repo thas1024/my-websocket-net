@@ -150,7 +150,26 @@ async fn spawn_echo_target() -> std::net::SocketAddr {
 /// §7.3: a record lost on the uplink is recovered, not left to the gap deadline.
 #[tokio::test]
 async fn a_lost_uplink_record_is_resent_by_the_node_when_the_hub_asks() {
-    let scratch = scratch_dir("uplink-gap");
+    scenario("uplink-gap", 0, false).await;
+}
+
+/// §7.3: a lost **tail** block is recovered too, though nothing follows it.
+///
+/// This is the case the gap machinery cannot see by itself. The reorder buffer only
+/// learns about a hole when something lands after it, and the last block of a stream
+/// has nothing after it — so the recovery has to start from the peer's `Fin`, which
+/// names a final offset the receiver cannot reach. The client half-closes so that
+/// `Fin` is really sent; without it the Hub would simply be holding fewer bytes than
+/// the application wrote, and would have nothing to act on.
+#[tokio::test]
+async fn a_lost_tail_block_is_recovered_after_the_fin_names_it() {
+    scenario("tail-gap", 2, true).await;
+}
+
+/// One lost-batch scenario: write three chunks, lose the one at `drop_index`,
+/// optionally half-close, and require every byte back in order.
+async fn scenario(name: &str, drop_index: usize, half_close: bool) {
+    let scratch = scratch_dir(name);
     let key_path = scratch.join("client-a.key");
     std::fs::write(&key_path, psk_hex()).expect("write the shared key");
 
@@ -184,7 +203,7 @@ allow = true
     let hub = Arc::new(Hub::new(server_config, secrets).expect("the Hub must start"));
     let hub_task = tokio::spawn(Arc::clone(&hub).serve(hub_listener));
 
-    // --- the fault: the *first* data-sized POST is swallowed ------------------
+    // --- the fault: one data-sized POST is swallowed --------------------------
     let hub_addr = format!("127.0.0.1:{hub_port}")
         .parse()
         .expect("the Hub address");
@@ -192,9 +211,9 @@ allow = true
     let dropped_for_proxy = Arc::clone(&dropped);
     let proxy_addr = scripted_proxy(hub_addr, move |length| {
         let is_data = length.is_some_and(|length| length >= DATA_BODY_THRESHOLD);
-        // Only the first one: everything after it has to get through, or the Hub
-        // would never see the later records that reveal the hole.
-        if is_data && dropped_for_proxy.fetch_add(1, Ordering::SeqCst) == 0 {
+        // Exactly one: everything else has to get through, or the Hub would never
+        // see the records that reveal the hole.
+        if is_data && dropped_for_proxy.fetch_add(1, Ordering::SeqCst) == drop_index {
             ProxyAction::Drop
         } else {
             ProxyAction::Forward
@@ -240,7 +259,7 @@ final = "server"
     .expect("the SOCKS5 connect timed out")
     .expect("the SOCKS5 connect must succeed");
 
-    // --- three chunks, the first of which the Hub never sees -----------------
+    // --- three chunks, one of which the Hub never sees ------------------------
     let mut sent = Vec::new();
     for chunk in 0..3usize {
         let byte = 0x41 + chunk as u8;
@@ -251,9 +270,7 @@ final = "server"
             .expect("the client writes a chunk");
         client.flush().await.expect("flush");
         sent.extend_from_slice(&payload);
-        // The first chunk's POST is dropped; the second reveals the hole at 0; the
-        // third is what the Hub needs in order to look again and ask.
-        if chunk == 0 {
+        if chunk == drop_index {
             let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
             while dropped.load(Ordering::SeqCst) == 0 {
                 assert!(
@@ -262,9 +279,20 @@ final = "server"
                 );
                 tokio::time::sleep(Duration::from_millis(20)).await;
             }
+            // Let the carrier settle before the half-close, or the `Fin` rides in
+            // the same batch as the lost tail and *both* disappear. That would make
+            // the loss undetectable — neither end would know anything was missing —
+            // which is a different (and unrecoverable) situation from the one §7.3's
+            // recovery is about.
+            tokio::time::sleep(Duration::from_millis(300)).await;
         } else {
             tokio::time::sleep(GAP_SETTLE).await;
         }
+    }
+    if half_close {
+        // A half-close, so the peer's `Fin` names the offset the tail block would
+        // have carried. The read half stays open for the echo.
+        client.shutdown().await.expect("half-close the client");
     }
 
     // --- and the whole transfer arrives at the target, in order ---------------

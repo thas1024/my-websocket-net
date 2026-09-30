@@ -946,6 +946,26 @@ impl StreamEntry {
         released
     }
 
+    /// Whether this stream is missing bytes it already knows about.
+    ///
+    /// §7.3's recovery deadline is about "cannot recover", and there are two ways a
+    /// stream cannot: a record arrived out of order, so the buffer holds a hole
+    /// (`has_gap`), **or** the peer's `Fin` names a final offset this side has not
+    /// reached — the tail block was lost and, because nothing follows it, no later
+    /// record ever arrives to reveal the hole.
+    ///
+    /// Only the first case was covered. A lost tail block therefore left the reader
+    /// waiting on `delivered >= fin_at` forever: no gap for the driver to ask about,
+    /// no deadline to expire, and no error to tell the application its transfer was
+    /// truncated. Treating the `Fin` as the reveal is what makes both halves work,
+    /// because the drivers already act on `stalled_streams`.
+    fn missing_bytes(&self) -> bool {
+        self.recv.has_gap()
+            || self
+                .fin_received
+                .is_some_and(|final_offset| self.credit.received() < final_offset)
+    }
+
     /// How many more bytes this stream's send side can retain right now.
     ///
     /// Section 7.3 retains every unacknowledged block after `received_offset`, so
@@ -1909,6 +1929,17 @@ impl SessionHandle {
                     let mut streams = self.inner.streams.lock().expect("streams mutex");
                     if let Some(entry) = streams.get_mut(&fields.stream_id) {
                         entry.fin_received = Some(fields.final_offset);
+                        // A `Fin` that names bytes this side has not received is
+                        // itself the signal that something was lost: nothing follows
+                        // the last block, so no later record can reveal the hole.
+                        // Starting the deadline here is what turns that from an
+                        // eternal wait into a recovery request, and then — if the
+                        // request cannot be answered — into an explicit failure.
+                        entry.gap_since = if entry.missing_bytes() {
+                            entry.gap_since.or_else(|| Some(std::time::Instant::now()))
+                        } else {
+                            None
+                        };
                     }
                 }
                 let _ = self.inner.events.send(SessionEvent::Fin(fields));
@@ -2022,7 +2053,7 @@ impl SessionHandle {
             // §7.3's recovery deadline starts when the gap appears and is
             // cleared when it closes, so a stream that is merely slow is not
             // reset and one that lost a record is not left hanging forever.
-            entry.gap_since = if entry.recv.has_gap() {
+            entry.gap_since = if entry.missing_bytes() {
                 entry.gap_since.or_else(|| Some(std::time::Instant::now()))
             } else {
                 None
@@ -2312,6 +2343,83 @@ mod tests {
             node_handle.stalled_streams(gapped + timeout, timeout),
             vec![stream_id],
             "past the window the stream must be reported for reset"
+        );
+    }
+
+    /// §7.3: a lost **tail** block is a stall too, even though no later record
+    /// ever arrives to reveal it.
+    ///
+    /// The reorder buffer only knows about a hole when something lands after it. If
+    /// the last block of a stream is what the carrier loses, nothing follows: the
+    /// peer's `Fin` names a final offset this side cannot reach, and the reader waits
+    /// on `delivered >= fin_at` for bytes that will never be sent again. Nothing in
+    /// the gap machinery fires — no request for recovery, no reset, no error — which
+    /// is the one failure mode §7.3's deadline exists to prevent.
+    #[tokio::test]
+    async fn a_lost_tail_block_is_reported_for_recovery_rather_than_waited_on() {
+        let timeout = Duration::from_millis(500);
+        // No pump task: this test feeds the envelopes itself, so it can drop exactly
+        // the one it means to.
+        let node = Session::new(node_config(), keys());
+        let hub = Session::new(hub_config(), keys());
+        let node_handle = node.handle.clone();
+        let hub_handle = hub.handle.clone();
+        let mut node_session = node;
+        let mut hub_session = hub;
+        node_handle.set_state(SessionState::Ready);
+        hub_handle.set_state(SessionState::Ready);
+
+        let (stream_id, _) = node_handle
+            .open(
+                Destination::address("example.com", 443),
+                vec![],
+                Proto::Tcp,
+                [7u8; 16],
+            )
+            .unwrap();
+        // The `Open` has to reach the Hub for the stream to exist there, which is
+        // what lets the Hub send on it.
+        let open = node_session
+            .outbound
+            .try_recv()
+            .expect("the Open envelope");
+        assert!(hub_handle.feed_lossy(open.as_bytes()));
+
+        // The head arrives; the tail is what the carrier loses.
+        hub_handle.send_data(stream_id, b"head").unwrap();
+        hub_handle.send_data(stream_id, b"tail").unwrap();
+        let both: Vec<Outbound> =
+            std::iter::from_fn(|| hub_session.outbound.try_recv().ok()).collect();
+        assert_eq!(both.len(), 2, "two records were offered");
+        assert!(node_handle.feed_lossy(both[0].as_bytes()));
+
+        // Nothing is missing yet as far as the receiver can tell, and the `Fin` for
+        // the whole stream is what says otherwise.
+        assert!(
+            node_handle
+                .stalled_streams(std::time::Instant::now() + timeout, timeout)
+                .is_empty(),
+            "a contiguous prefix with no Fin is not a stall"
+        );
+
+        hub_handle.send_fin(stream_id).unwrap();
+        let fin = hub_session
+            .outbound
+            .try_recv()
+            .expect("the Fin must go out");
+        assert!(node_handle.feed_lossy(fin.as_bytes()));
+
+        // Inside the window it is a recoverable stall; past it the driver resets the
+        // stream and the reader gets an error instead of waiting forever.
+        let stalled_at = std::time::Instant::now();
+        assert!(
+            node_handle.stalled_streams(stalled_at, timeout).is_empty(),
+            "the tail gap is still inside its recovery window"
+        );
+        assert_eq!(
+            node_handle.stalled_streams(stalled_at + timeout, timeout),
+            vec![stream_id],
+            "a Fin that names unreached bytes must be reported for recovery"
         );
     }
 

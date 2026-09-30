@@ -182,6 +182,17 @@
 - 回归 `crates/wsnet-node/tests/recovery.rs`：真 Hub 前放一个"吞掉第一个数据 POST 并回 200"的代理（`tests/support/proxy.rs` 的 `scripted_proxy`，按 `Content-Length` 决策），写三块 16 KiB，断言全部按序回到客户端。**判定性**：去掉节点的应答（`SessionEvent::Resume(_) => {}`）或去掉 Hub 的请求（注释掉 `entry.resume_stalled_streams()`），测试都在 21.5 s 超时失败；恢复后 1.5 s 通过。
 - 第 2–7 项**部分完成**（见下一轮记录）：第 2 项（每块 3 次 + 每区间 10 秒的恢复额度）与第 7 项（那条被退避短路的失效测试）已做；第 3 项（`max(500ms, 2×平滑RTT)` 与 RTT 估计器）、第 4 项（尾块全丢/Fin 先到/Progress 丢失）、第 5 项（32 KiB/50 ms 合并与 500 ms 刷新）与第 6 项（迟到请求不复活状态）未开始。
 
+**P05 进度（第三轮，未提交时的工作内容）**：
+
+- 第 4 项的**尾块全丢那一半完成**（其余情形未开始）。缺口是这样的：接收侧只在**有记录落在洞后面**时才知道有洞；如果丢的是流的**最后一块**，后面什么都不会来——重排缓冲区看不出任何异常，`gap_since` 永远是 None，于是 §7.3 的恢复既不请求、也不超时、也不失败，读者就卡在 `delivered >= fin_at` 上**永远等下去**。
+  - 修法是让**对端的 `Fin` 成为那个揭示者**：`StreamEntry::missing_bytes()` = 有重排缺口 **或** `Fin` 指明的最终偏移还没收到；`Fin` 分派与数据分派都按它维护 `gap_since`。两个驱动早就在用 `stalled_streams`，所以这一改就让恢复请求与失败期限都覆盖到尾块。
+- **Hub 侧补上了常驻监督任务**（`Hub::supervise_recovery`，`serve` 里启动）：Hub 的会话只被载体请求驱动，所以"对端不再发东西"时既不会请求恢复、也不会执行 §7.3 的失败期限（节点侧有自己的计时器，Hub 没有）。现在每 250 ms 扫一遍会话，既发 `Resume` 也执行 `fail_unrecoverable_streams`（10 秒缺口 → `Reset(Timeout)`，本地读者拿到明确失败）。
+  - **一个被测试当场抓住的错误**：监督任务最初持有 `Arc<Hub>`，于是 Hub 永远不会被 drop——连带 durable nonce store 的文件锁也不会释放，`a_durable_nonce_store_rejects_an_auth_replayed_across_a_restart` 与 `a_second_hub_cannot_share_a_nonce_log` 立刻失败。改成 `Weak<Hub>` 后正常。
+- 回归：
+  - 引擎级 `a_lost_tail_block_is_reported_for_recovery_rather_than_waited_on`：连续前缀 + 一个指明更远偏移的 `Fin` → 缺口窗口前不报、窗口后必须报。去掉 `Fin` 那一段标记即失败（`left: []`），已实测。
+  - 端到端 `a_lost_tail_block_is_recovered_after_the_fin_names_it`（`crates/wsnet-node/tests/recovery.rs`）：丢掉**尾块**那个 POST、让 `Fin` 单独到达，写满 48 KiB 后半关闭客户端，断言全部按序回到客户端。同一个 `scenario` 助手也跑中段丢包那条，两条都过；去掉引擎里 `Fin` 的标记后端到端那条实测失败。
+  - **一个差点让测试变得不公平的细节**：如果不让载体先稳定下来再半关闭，`Fin` 会和尾块**挤进同一个 POST**，于是一次丢包同时丢掉两者——两端都不知道少了东西，这是**不可检测**的丢失，和 §7.3 要处理的场景不是一回事。测试里加了 300 ms 沉降并写明理由。
+
 **P05 进度（第二轮，未提交时的工作内容）**：
 
 - 第 2 项**完成**。`Retransmit` 的 `rounds`（每流终身累计）换成了 `window_started`（一次恢复区间），额度改为**每块 `attempts < RETRANSMIT_MAX_ATTEMPTS`**（不再只自增不判定）加**每个区间 `RECOVERY_WINDOW_SECS = 10`**；`release_acknowledged` 现在返回"是否真的释放了块"，并在释放时关闭区间、复位退避与 `next_at`，这就是"正常进展后新块不继承耗尽额度"。
