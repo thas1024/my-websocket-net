@@ -21,7 +21,8 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::{broadcast, mpsc};
 use wsnet_crypto::SessionKeys;
 use wsnet_limits::{
-    MAX_IN_FLIGHT_RECORDS, MAX_POST_BATCH_BYTES, MAX_POST_BATCH_RECORDS, SESSION_WINDOW_BYTES,
+    MAX_IN_FLIGHT_RECORDS, MAX_POST_BATCH_BYTES, MAX_POST_BATCH_RECORDS,
+    RETRANSMIT_TIMEOUT_MIN_MS, SESSION_WINDOW_BYTES,
 };
 use wsnet_operation::{
     Admit, OperationConfig, OperationError, OperationHash, OperationState, OperationTable, Outcome,
@@ -29,6 +30,13 @@ use wsnet_operation::{
 use wsnet_session::{OpenStatus, SessionEvent, SessionHandle, SessionState};
 
 use crate::hub::Clock;
+
+/// How often a session looks for a receive gap worth asking about (§7.3).
+///
+/// A gap that deserves a `Resume` has stood for hundreds of milliseconds by
+/// definition, so looking more often than this would only put a stream scan on the
+/// per-record receive path.
+const RECOVERY_CHECK_INTERVAL_MS: u64 = 250;
 
 /// Capacity of one session's downlink fan-out.
 ///
@@ -112,6 +120,13 @@ struct Pump {
     /// closes this session on its next request instead of silently claiming that
     /// an unbounded amount of data was delivered.
     post_overflowed: bool,
+    /// Coarse millis, at the last look for a receive gap (§7.3).
+    ///
+    /// The check is per record received, and it costs a scan of the session's
+    /// streams, so it is throttled: a gap that is worth a `Resume` has stood for
+    /// hundreds of milliseconds by definition, and looking more often than that
+    /// would only add a lock to the receive path.
+    last_recovery_check_ms: u64,
 }
 
 impl Pump {
@@ -166,8 +181,62 @@ impl SessionEntry {
                 post_pending: VecDeque::new(),
                 post_pending_bytes: 0,
                 post_overflowed: false,
+                last_recovery_check_ms: 0,
             }),
         }
+    }
+
+    /// Asks the peer to re-send what a receive gap on this session is missing
+    /// (section 7.3).
+    ///
+    /// The node side runs this on a timer. The Hub has no standing per-session loop
+    /// — its sessions are driven by carrier requests — so it asks on the events
+    /// that can *reveal* a gap, which is not a shortcut: a gap is only knowable once
+    /// a later record arrives, and that arrival is exactly such an event. A gap with
+    /// no later record is indistinguishable from a stream that simply went quiet,
+    /// and §7.3's deadline turns that into an explicit `Reset` rather than a hang.
+    ///
+    /// Nothing is counted here: the re-send budget belongs to the side that owns the
+    /// retained blocks, and the engine enforces it there.
+    pub(crate) fn resume_stalled_streams(&self) {
+        let now = self.clock.now().monotonic_ms;
+        {
+            let mut pump = self.pump.lock().expect("pump mutex");
+            if now.saturating_sub(pump.last_recovery_check_ms) < RECOVERY_CHECK_INTERVAL_MS {
+                return;
+            }
+            pump.last_recovery_check_ms = now;
+        }
+        let stalled = self.handle.stalled_streams(
+            std::time::Instant::now(),
+            std::time::Duration::from_millis(RETRANSMIT_TIMEOUT_MIN_MS),
+        );
+        if stalled.is_empty() {
+            return;
+        }
+        for stream_id in stalled {
+            let Ok(progress) = self.handle.progress_fields(stream_id) else {
+                continue;
+            };
+            match self
+                .handle
+                .send_resume(stream_id, progress.received_offset)
+            {
+                Ok(()) => tracing::debug!(
+                    session = %hex::encode(self.session_id),
+                    stream_id,
+                    received_offset = progress.received_offset,
+                    "asking the peer to re-send a gap"
+                ),
+                Err(error) => tracing::debug!(
+                    session = %hex::encode(self.session_id),
+                    stream_id,
+                    %error,
+                    "cannot ask for a re-send"
+                ),
+            }
+        }
+        self.flush_outbound();
     }
 
     /// Whether the session has been torn down.

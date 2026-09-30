@@ -984,6 +984,7 @@ impl Driver {
             SessionEvent::Progress(fields) => {
                 self.deliver(fields.stream_id, StreamMsg::Credit);
             }
+            SessionEvent::Resume(fields) => self.on_resume(fields),
             SessionEvent::Datagram { metadata, payload } => {
                 // Section 4.1 puts the route in the datagram's own metadata, so a
                 // record with an unreadable one belongs to no route and is dropped
@@ -1039,6 +1040,56 @@ impl Driver {
                 debug!(hub = %self.handle.config().hub_id, ?state, "session state changed");
             }
             _ => {}
+        }
+    }
+
+    /// Answers a `Resume` from section 7.3's in-session recovery.
+    ///
+    /// The Hub's receive side asks for the bytes after the last offset it holds
+    /// contiguously, and the engine re-sends them from the blocks it retained — with
+    /// a new `packet_no` and the same stream, offset and payload. Nothing here can
+    /// dial anything: a `Resume` never reaches the `Open` path, so section 7.3's
+    /// "never a second target socket" holds by construction.
+    ///
+    /// **This was missing, and recovery only worked in one direction because of
+    /// it.** The node asked for re-sends and the Hub answered, but a record lost on
+    /// the *uplink* was never re-sent: the Hub asked, the node ignored the request
+    /// (it fell into `on_event`'s catch-all), and the stream sat on its gap until
+    /// §7.3's deadline killed it. The driver does not have to flush here the way the
+    /// Hub's `on_resume` does: this loop drains `outbound` continuously, so the
+    /// re-sent envelopes are picked up by the next round.
+    ///
+    /// A `Resume` for a stream this session no longer has is ignored rather than
+    /// answered with a `Reset`. A stale request for a stream that already finished
+    /// is not a protocol violation, and answering it would turn a harmless race into
+    /// a killed stream.
+    fn on_resume(&mut self, fields: wsnet_session::ResumeFields) {
+        if self.handle.offsets(fields.stream_id).is_none() {
+            debug!(
+                hub = %self.handle.config().hub_id,
+                stream_id = fields.stream_id,
+                "ignoring a resume for a stream this session no longer has"
+            );
+            return;
+        }
+        match self
+            .handle
+            .retransmit_from(fields.stream_id, fields.received_offset)
+        {
+            Ok(resent) => debug!(
+                hub = %self.handle.config().hub_id,
+                stream_id = fields.stream_id,
+                received_offset = fields.received_offset,
+                resent,
+                "answered a resume"
+            ),
+            Err(error) => debug!(
+                hub = %self.handle.config().hub_id,
+                stream_id = fields.stream_id,
+                received_offset = fields.received_offset,
+                %error,
+                "cannot answer a resume"
+            ),
         }
     }
 

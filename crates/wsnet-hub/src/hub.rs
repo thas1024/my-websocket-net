@@ -925,6 +925,15 @@ impl Hub {
             }
         }
         self.pump_session(entry);
+        // Section 7.3's recovery, Hub-to-node. This runs per carrier request rather
+        // than per engine event, and that is not a preference: a record that arrives
+        // out of order is *buffered* by the receive side without producing an event,
+        // so a gap is exactly the case where the event stream goes quiet. An
+        // event-driven check therefore never fires when it is needed — measured, not
+        // assumed: with the first 16 KiB of a stream dropped, the Hub fed four
+        // out-of-order records and emitted no events at all. What the peer keeps
+        // sending is the carrier's requests, so that is where the look belongs.
+        entry.resume_stalled_streams();
     }
 
     /// Moves engine output to the downlink fan-out and handles the events a Hub
