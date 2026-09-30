@@ -2950,6 +2950,76 @@ mod tests {
         );
     }
 
+    /// §7.5: one stream's window bounds what it can queue, so a slow peer cannot
+    /// consume the session.
+    ///
+    /// The ledger test above bounds the *sum* of the granted windows; this is the
+    /// per-flow half. A stream whose peer never sends `Progress` can only ever fill
+    /// its own window, and the next stream still finds the session's budget
+    /// untouched — which is the assertion behind "a slow flow must not starve the
+    /// others". What this does **not** claim is fair *scheduling*: the payload lane
+    /// is one FIFO, so a second stream's records still wait behind the first
+    /// stream's window. That head-of-line blocking is bounded by the session window
+    /// rather than unbounded, which is why it is a separate, still-open item.
+    #[test]
+    fn one_slow_stream_cannot_starve_the_others() {
+        let session = Session::new(node_config(), keys());
+        let mut session = session;
+        let node = session.handle.clone();
+        node.set_state(SessionState::Ready);
+        let (slow, _) = node
+            .open(Destination::address("a", 1), vec![], Proto::Tcp, [1u8; 16])
+            .unwrap();
+        let (fast, _) = node
+            .open(Destination::address("a", 1), vec![], Proto::Tcp, [2u8; 16])
+            .unwrap();
+        let window = node.flow_window(slow).expect("the stream is live");
+        assert_eq!(
+            node.flow_window(fast),
+            Some(window),
+            "both streams start with the same window"
+        );
+
+        // The slow stream never earns credit: nothing consumes it, so no `Progress`
+        // ever raises its limit.
+        let chunk = vec![0x61_u8; MAX_TCP_PAYLOAD];
+        let mut queued = 0u64;
+        loop {
+            match node.send_data(slow, &chunk) {
+                Ok(sent) => {
+                    queued += sent as u64;
+                    assert!(
+                        queued <= window,
+                        "a stream queued {queued} bytes past its {window}-byte window"
+                    );
+                }
+                // The *credit* bound is the one this test is about. Accepting any
+                // refusal would let the retransmit hold mask it — with the default
+                // configuration both are 256 KiB, so a missing flow window would
+                // still look bounded here.
+                Err(SessionError::Stream(StreamError::CreditExceeded { .. })) => break,
+                Err(other) => panic!("expected the window to refuse, got: {other}"),
+            }
+        }
+        assert_eq!(
+            queued, window,
+            "a stream with no progress must be able to fill exactly its window"
+        );
+
+        // The session is 8 MiB and one stream just proved it can only hold 256 KiB,
+        // so the next stream still has room.
+        let accepted = node
+            .send_data(fast, &chunk)
+            .expect("a second stream must still be admitted");
+        assert_eq!(accepted, chunk.len());
+        assert_eq!(
+            node.flow_window_available(),
+            node.config().flow_ledger_bytes() - 2 * window,
+            "each stream holds exactly one window, and the rest of the session is free"
+        );
+        let _ = &mut session;
+    }
+
     /// A control message does not spend control's reserve when the data lane still
     /// has room, or a burst of datagrams would starve the Reset that follows.
     #[test]

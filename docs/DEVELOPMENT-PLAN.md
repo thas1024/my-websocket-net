@@ -161,6 +161,12 @@
 - 回归 `a_stalled_data_post_does_not_block_a_new_stream`（`crates/wsnet-node/tests/post_lanes.rs`）：在真 Hub 前面放一个自己写的 HTTP 代理，**逐请求成帧**（回 `Connection: close`，逼客户端每条请求新开连接，否则 keep-alive 会让后续请求绕过只检查首个请求的代理），把 body ≥ 4 KiB 的请求**挂住不答**。测试先写 16 KiB 让数据 POST 卡住，并且**先断言代理真的挂到了**——不然测试自己就没有意义；然后断言第二条 SOCKS 连接的 `Open`/`OpenResult` 照常完成（节点只有在 Hub 接受这条流之后才回 SOCKS 成功，所以连接成功本身就是断言）。最后反向断言那一小段载荷**仍然过不去**：业务车道本来就还在卡着，这正是分道的目的而不是缺陷。
 - 判定性：把 `is_bulk` 改成恒为真（两道并一道）后该测试失败（15.1 s 超时），恢复后 1.11 s 通过。这一轮也是先踩了坑才写对的——第一版测试用的是"首个请求之后原样双向拷贝"的代理，keep-alive 让后续请求根本不经过检查，于是**两种实现都能通过**；第二版加了 `Connection: close` 注入，注入代码又把 head 拼成了 `\r\rconnection: close\r\n\n\r`，节点直接起不来。
 - 第 5 项（逐流有界与公平调度）与验收里的"≤100 ms 时限断言"**仍未开始**。
+
+**P04 进度（第五轮，未提交时的工作内容）**：
+
+- 第 5 项的**有界性那一半完成**，公平*调度*那一半仍未开始。新增回归 `one_slow_stream_cannot_starve_the_others`：一条拿不到 `Progress` 的慢流最多填满自己那 256 KiB 窗口（第 17 个 16 KiB 块被 `CreditExceeded` 拒绝），随后的第二条流仍然被接纳，会话账本只被两条窗口占用。
+  - **这条断言第一版是假的**：它把 `CreditExceeded` 与 `QueueFull` 都当作"到界"来接受，而默认配置下保留区同样是 256 KiB，于是把 `send_limit` 改成 `u64::MAX`（等于删掉窗口上限）之后它**照样通过**——真正挡住的是保留区。改成只认 credit 那一种拒绝后才具备判定性（实测失败并报出 `retransmit queue` 的拒绝）。这也说明"两种界都取最小值"的代码里，只接受任意一种拒绝的测试很容易变成形状钉。
+- **仍未做到**：公平调度。业务车道是一条 FIFO，第二条流的记录仍排在第一条流的整个窗口后面；这段 head-of-line 阻塞被会话窗口（8 MiB）封顶而不是无界。要真正"公平调度"需要逐流轮转出队，属于本阶段最后一项；验收里的"≤100 ms 时限断言"也仍未开始。
 - **诚实性说明**：`wsnet-hub` 里新增的 `a_short_send_keeps_exactly_the_unqueued_bytes` **不能**证明短发送修复。默认 `flow_window == RETRANSMIT_BUFFER_BYTES == 256 KiB` 时，peer 的 credit 必然先于本端保留区触底，因此它走的是 `CreditExceeded` 分支，在带缺陷的 `Ok(_) => pending.clear()` 版本上**照样通过**（已实测）。它现在只作为"两个 Hub 调用点仍走 `push_pending`"的形状钉，判定性回归在 `wsnet-session` 的 `a_short_send_keeps_exactly_the_unqueued_bytes`（`wide_window_pair`，更宽的 flow window）。
 
 ### P05：补全双向 Resume 与 Progress
