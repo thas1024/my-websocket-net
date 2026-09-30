@@ -1,0 +1,285 @@
+# wsnet 剩余开发与发布验收计划
+
+> 状态：**待实施的开发计划，不是完成报告。** 本轮只生成文档，不修改业务代码、不部署、不重新运行测试。
+>
+> 计划基线：`416e66dd66bb97f9baf5a12bca5457344afa224c`（`416e66d`）。生成计划前核对：工作树干净。
+>
+> 需求依据：[DESIGN.md](DESIGN.md) §4–§11、§12 T01–T25、§15.6；使用约定：[USAGE.md](USAGE.md)。本计划包含对基线代码的两份独立只读审查结果，不能直接沿用 README 中“覆盖/已完成”的判断。
+
+## 1. 目标与完成边界
+
+最终目标：完成 v1 约定范围内剩余实现及返修，生成 Windows/Linux 的 `wsnet`、`wsnetd` release 二进制，并以功能、故障注入、安全边界和真实进程测试完成验收。
+
+- §15.6 的发布评审前置条件仍是 **T01–T05 / T16 全部通过**；这是最低门槛，不代表其他 v1 条目可以跳过。
+- 功能型条目要有明确的通过证据；T12、T19 中性能/统计类部分按原文记录测量结果，不推导“实时、零丢包、不可识别”。
+- 允许分阶段交付，但任何阶段通过都不自动把整个 T09、T10、T25 或 T04 标为完成。
+- 不通过缩减需求、把拒绝当成功、增加测试计数，或改写验收措辞来关闭缺口。
+- 不实现跨 Hub 的现存 socket 迁移、跨 Hub chain、原生 QUIC/UDP 隧道；这些仍属于 DESIGN §13 非目标。
+- 共享 nonce 存储只解决认证原子登记；**不自动提供**共享会话、共享 operation table 或无粘性的 Hub 集群数据面。
+
+## 2. 基线与必须纠正的完成判断
+
+仓库既有记录：实现提交 `439b11f` 在 Windows/Linux 各有 **701 passed / 0 failed**；README 记录 clippy 干净。此处引用历史记录，本轮未重跑。最新 release 产物与这些提交是否对应，需要在最终阶段重新构建核实，不能沿用旧二进制。
+
+| 项目 | 本计划采用的真实状态 | 必须先解决的证据 |
+| --- | --- | --- |
+| T10 背压 | 部分实现，需要返修 | `Outbound::into_vec` 释放 permit 后进入载体无界队列；仍是单 FIFO；Datagram 可消耗控制预留；8 MiB 业务窗口与逐流预留未闭环 |
+| T09 恢复 | 下行部分接线，需要返修后补全 | `send_data` 先推进 offset 再执行可能失败的 send；保留区满会逐出未确认块；次数按整条流累计；节点不处理 Resume；缺周期 Progress 和尾块丢失检测 |
+| T04 nonce | 同路径互斥已有，但不等于共享登记 | `<log>.lock` 不限制不同路径/内存模式的同 hub_id 实例；损坏隔离只存在内存，连续重启可能绕过；Windows 实为 `share_mode(0)`，不是 LockFileEx |
+| UDP direct | 地址/域名主路径已有 | route 队列无界、任务取消与 TCP 控制连接关闭未闭环，不能再写“未实现”，也不能写“已完整验收” |
+| UDP Local Forward | 地址主路径也需返修 | 首包入队后未通知，任务却先等通知；60 KiB 缓冲不判截断；ServiceTarget 绑定后逐包失败 |
+| 动态 forward | 部分主路径已验证 | 空 `[[forwards]]` 配置不会初始化 manager；动态项 Hub 选择未走静态 pin 路径；需要真实 CLI 行为等价而非只比较 spec |
+| 管理面 | 不应照旧交接文档重做 | 当前 `services()` 已读取目录 `advertisements()`；远端枚举并非完全缺失。`streams_open` 仍固定 0，动态项未计入 active 数字 |
+
+关键证据锚点（均相对基线，实施后行号会改变）：
+
+- `crates/wsnet-auth-store/src/durable.rs:397–438`、`nonce.rs:417–419`：损坏后修整日志，隔离状态未持久化。
+- `crates/wsnet-session/src/engine.rs:355–357, 511–516, 862–869, 915–933`：预算释放、未确认淘汰、发送副作用和恢复计次。
+- `crates/wsnet-node/src/hub.rs:700–703`、`carrier.rs:55`、`http.rs:253,418`：permit 在进入下游无界载体队列前释放。
+- `crates/wsnet-forward/src/udp.rs:459–485,512–523,608–638`：截断未检测与首包唤醒缺失。
+- `crates/wsnet-node/src/node.rs:901–929`、`forward.rs:72–109`、`bins/wsnet/src/main.rs:467–480`：空配置 manager 与动态 Hub 选择。
+
+## 3. 开发顺序、依赖与提交粒度
+
+每个编号是一组可独立验收的工作，不要求堆成一个大提交；接口迁移可以分多个提交，但阶段末必须闭环。建议复杂度是相对值，不是交付日期承诺。
+
+| 编号 | 优先级 / 规模 | 工作包 | 前置依赖 |
+| --- | --- | --- | --- |
+| P00 | P0 / 小 | 校正状态与统一故障测试基础 | 无 |
+| P01 | P0 / 中 | nonce 故障隔离持久化与日志锁生命周期 | P00 |
+| P02 | P0 / 中 | TCP 发送原子性、未确认块保留与失败语义 | P00 |
+| P03 | P0 / 中 | 现有 UDP 首包、截断、取消及短期 fail closed | P00 |
+| P04 | P1 / 大 | 端到端字节预算、逐流预留、独立控制调度 | P02、P03 |
+| P05 | P1 / 大 | 双向 Resume、逐块限次、期限与 Progress 存活性 | P02、P04 |
+| P06 | P1 / 大 | 同会话载体重绑、WS 降级与 POST 响应兜底 | P05 |
+| P07 | P1 / 大 | UDP 节点出口、relay、命名服务及 TTL/去重 | P03、P04 |
+| P08 | P0 / 大 | T04 强一致共享 nonce 事务存储 | P01；后端部署模式需确认 |
+| P09 | P1 / 中 | forward/CLI 实际等价、目录状态与计数收尾 | P04、P07；TCP 子项可提前 |
+| P10 | P0 / 中 | 基础功能与安全门、建立最终验收矩阵 | P01、P02、P06、P07、P08、P09 |
+| P11 | P1/P2 / 中 | nginx、TLS、fuzz、HOL 与统计实测 | P10 基础门；可提前准备隔离测试环境 |
+| P12 | 发布 / 中 | 最终矩阵闭环、双平台二进制、实机回归与交付 | P10、P11 |
+
+推荐串行主线：**P00 → P01 → P02 → P03 → P04 → P05 → P06 → P07 → P08 → P09 → P10 → P11 → P12**。
+
+可并行的工作仅限独立测试设计、后端方案验证和只读审查。session/node/Hub 的共享接口迁移由一个实现负责人统筹；不要让多名实现者同时修改同一段流状态机。每个阶段由未实现该阶段的审查者复核。
+
+## 4. 各工作包实施与验收
+
+### P00：校正状态与测试基础
+
+**范围**：`README.md`、`docs/NEXT-STEPS.md`、测试支持目录。
+
+1. 把 T10 从“覆盖”改为“部分实现/待返修”；T09 区分“下行 Resume 接线”和“完整恢复”；T04 改为“同路径互斥”，不得称同 hub_id 全局单副本。
+2. 清除过时交接判断：direct 主路径已有、`services list` 已枚举目录、只有 Unix 一处自有 unsafe flock 调用。
+3. 提供可注入单调时钟、丢包/阻塞/载体关闭故障包装器、目标 accept 计数、预算快照与任务存活观测。
+4. 先写会暴露缺陷的回归测试；不接受恒真断言、依赖固定 sleep 的“已恢复”、或只数 opener 调用的 UDP 测试。
+
+**验收**：每个 P0 缺陷有可复现的失败断言；所有测试夹具具有独立目录、nonce/request_id 和确定的任务清理；状态表与代码证据一致。
+
+### P01：认证存储故障隔离跨重启保持
+
+**范围**：`crates/wsnet-auth-store/`、`crates/wsnet-hub/` 的认证与集成测试。
+
+1. 建立持久状态：初始化记录、损坏/丢失隔离状态、恢复条件。隔离标记必须先达到持久性，再截尾、替换或修整日志。
+2. 区分“显式首次初始化”和“已投入使用的存储突然缺失”；状态无法判定时拒绝认证，不能自动当空集合启动。日志和标记都丢失时也不得默认为首次初始化。
+3. 跨重启保留隔离判定；单调时钟重置不能缩短等待。存储故障后至少 `2W + 裕量` 且确认时钟稳定，或经明确运维操作轮换受影响 key_id 后恢复。
+4. 写入、sync、compaction、标记写失败/未知结果统一 fail closed；只有登记持久提交后才答 AuthOk。
+5. 保留损坏证据；关日志后再释放路径锁，避免 lock 早于 log 被 drop。精简并校正锁实现说明。
+
+**验收**：登记成功 → 损坏/截尾/丢文件 → 启动拒绝 → 立即再次重启仍拒绝；写失败与损坏标记失败均不得产生成功认证。真实子进程杀死/重启后锁可重新取得，原有效 nonce 不能复活。
+
+### P02：TCP 发送与保留状态事务化
+
+**范围**：`crates/wsnet-session/src/engine.rs`、`crates/wsnet-node/src/stream.rs`、Hub 数据面/relay 及 node inbound 的发送调用。
+
+1. 在改变 `send_offset`、retention、Fin 状态前取得所需队列和保留区预算；按流串行提交，避免并发发送取得同一 offset。
+2. 明确 `send_data` 契约：优先整批原子接受/拒绝；若接口返回部分成功，必须给出准确 accepted 字节数并让所有调用方消费同一契约，禁止“前缀已送但只返回 Err”。
+3. 保留区满不能淘汰未确认块。正常满缓冲返回可等待状态并暂停上游读取；不可恢复或协议错误才 Reset，并向应用报错。
+4. Fin/Reset 与发送排队按同一串行化规则协作；发送失败不留下已发送标志或不存在的 final_offset。
+5. 认证 Progress 才能释放已确认副本；保持原分块边界。清理 stream 时归还全部资源。
+
+**验收**：故意 QueueFull 时 offset/保留块/Fin 状态不变；多块中途失败没有隐式 partial send；并发 write/Fin 不重叠、不丢尾；ACK 前最老未确认块仍在，恢复后的字节序列严格一致。
+
+### P03：现有 UDP 路径先止血
+
+**范围**：`crates/wsnet-forward/src/udp.rs`、`crates/wsnet-node/src/udp.rs,forward.rs`、config/CLI 入口与对应测试。
+
+1. 修首包：关联 open 成功后先 drain，或保存初始通知，使仅发送一个数据报也会出队。
+2. 按有效 payload 上限加一字节读取/检测截断；兼顾 Windows 的消息过长错误。超过上限直接丢弃并计数，不能截成有效短包转发。
+3. 关联关闭采用显式取消信号与任务所有权；DNS、remote open、send、reply 等待都监听关闭/截止。TCP control 关闭、forward remove、idle 回收立即清队列并回收 socket，不继续排空旧包。
+4. direct route 和 tunnel route 都设置条数/字节/TTL 边界，失败不会留下长期黑洞映射；避免手动错误地双计数。
+5. P07 完成前，在配置/`forward add` 阶段明确拒绝未支持的 UDP ServiceTarget 等组合，不绑定后才逐包失败；保留当前 node inbound 的 UDP 拒绝守卫。
+
+**验收**：真 UDP socket 单包回显；60 KiB、上限+1、约62 KiB 数据报对照；DNS/发送/回复等待期间关闭 TCP control，任务与 socket 释放、旧包不再到达目标；洪泛时条数/字节预算不增长。IPv4/IPv6 都覆盖。
+
+### P04：真正的 T10 端到端背压
+
+**范围**：session engine、node carrier/http/ws/hub/stream、Hub session/dataplane/relay、limits/config。
+
+1. 预算凭证随记录贯穿 engine 队列、载体队列、正在发送的请求、重试、Hub fan-out/POST 保留；不得通过 `into_vec()` 或 clone 绕过计账。区分 socket 写完成后的传输预算与收到 Progress 后的保留副本预算。
+2. 独立控制队列默认 64 KiB；数据和 UDP Datagram **不得借用控制预留**。调度优先 Progress/Resume/Reset/保活，UDP 使用自己的有界业务队列。
+3. HTTP 设置独立控制请求路径，不等待正在阻塞/重试的数据 POST；控制饱和有合并/拒绝/失败策略，不无限扩容。
+4. 8 MiB 是业务未消费/保留的会话级约束，不只是某一跳信封队列大小。Open 时预留逐流资源，容量不足缩小窗口或拒绝；内存、重排、重传、映射另受明确的进程上限。制定单一预算账本，避免未计账或重复归还。
+5. 逐流队列有界且公平调度。普通 TCP 满缓冲是背压，不静默丢字节，不无差别杀正常慢流。
+6. 保持同步 admission API 时引入可等待容量通知，让 AsyncWrite/驱动正确注册 waker；不得仅把 QueueFull 当永久失败。
+
+**验收**：阻塞真实载体且继续 drain engine，全部层的驻留字节仍在限额；按256 KiB满窗时第33条流不能突破8 MiB总额；TCP+UDP饱和仍能发控制，受控可用载体上的发送目标≤100ms；慢流不饿死其他流；Close/Reset/drop/fan-out取消都归还预算。
+
+### P05：补全双向 Resume 与 Progress
+
+**范围**：session engine、node/Hub 驱动与计时任务、stream、故障注入测试。
+
+1. Hub 和 Node 都处理 Resume；两端驱动都能发起恢复，而不是仅 Hub 回答 node 下行请求。
+2. 恢复次数按 **同一块成功重发次数** 限3次，不是整条流终身只能恢复3次。独立恢复区间有单调起点和10秒总窗口，正常进展后新块不继承耗尽额度。
+3. timeout 从 `max(500ms, 2×smoothed_RTT)` 开始，指数退避上限2秒；加入 RTT 观测或在实现前明确其可验证的测量来源。
+4. 不只检测“后块到了造成的 gap”：处理尾块全丢、无后续数据、Fin先到和 Progress丢失；不能永远等待。
+5. 实施32 KiB/50ms合并 Progress，以及恢复期500ms累计刷新；received仅释放发送副本，consumed才允许补消费credit。
+6. 重发新 packet_no、原 stream/offset/payload。未知已结束流的迟到请求不复活状态；无法恢复显式失败并释放。
+7. 改掉“立即重传返回0即证明释放”的测试：直接检查收到Progress后的retained块/bytes，排除backoff干扰。
+
+**验收**：双向分别及同时丢包都恢复；单块3次边界、10秒边界、长流多次独立恢复、尾丢、丢Progress均有确定断言；整个过程中目标 accept 计数不增加，最终字节只交付一次。
+
+### P06：同会话换载体与降级
+
+**范围**：node hub/endpoint/carrier/http/ws/node supervisor、Hub server/session 所有者生命周期。
+
+1. 引入载体存活通知、代际与重绑状态机：`Ready → Degraded → 恢复成功/Closed`。单个载体死亡要可观测，旧代关闭回调不能杀新代。
+2. session/epoch/keys/packet_no/stream/operation table 不变，使用新的 BindProof 重绑；禁止为了恢复再次 Auth、Open 或拨目标 socket。
+3. WS黑洞自动停止无必要背景请求，真实业务经POST+SSE继续；SSE也不可用时POST响应仍传下行，不是只发空探测。
+4. 恢复期最多两个载体重叠，处理uplink重选、正在发送的记录、Progress刷新与10秒期限。把 `data_fallback`、`resume_grace_secs` 真正接入运行时。
+5. 区分载体故障与进程/Hub状态丢失；后者终止旧流，多Hub只接受新连接，不自动补做结果未知操作。
+
+**验收**：WS断开/黑洞 → POST+SSE → 禁SSE → POST响应，均有真实字节流；session_id/epoch不变，目标accept=1；旧carrier回调不影响新carrier；进程重启/Hub丢失/恢复超窗时旧流明确失败。T05跨载体重试只拨一次，跨Hub unknown不重执行。
+
+### P07：UDP完整服务链路
+
+**范围**：node inbound/forward/udp/stream/select、Hub relay/dataplane/registry、forward/config及协议元数据。
+
+1. 发布节点新增UDP socket出口；严格按本机服务配置解析目标，不能信任调用方覆盖目标，保留proto/revision/ACL与Ready屏障。
+2. relay双向转发Datagram，重写每leg的stream_id，保持association/datagram标识与来源隔离；逐跳扣除真实排队耗时，拥塞丢弃并计数而不是阻塞整个session。
+3. 先跑通UDP Address/NodeAddress的via路径，再接UDP Local Forward命名服务，最后接可选SOCKS服务命名空间。完整路径有测试后才移除P03的拒绝。
+4. Open.destination继续决定授权路由。ServiceTarget无host/port的问题必须形成协议决策：不得伪造端口或相信caller给的local target；如需可选route-bound Datagram元数据，显式协商能力并拒绝不兼容端，不能静默改变v1解析。
+5. TTL统一默认1000ms、配置100–5000ms；从最早排队时间起记录，经过转发不得重置为30秒。说明进TCP内核后的时间无法精确撤回。
+6. 按epoch/route/association实现有界datagram_id重复抑制；新packet_no重封同一datagram_id仍只转发一次，不把AEAD防重放当UDP业务去重。
+7. 完成多来源/多目标/IPv6、remove、lease/revision变更、节点退出、来源白名单与仅新association换Hub。
+
+**验收**：真实Hub+caller+publisher+UDP目标单包/多包回显；双来源不串包；错误proto/revision/ACL拒绝；每跳TTL只减少，过期与重复不触达目标；UDP饱和不占控制预留；任务和资源在退出后回零。
+
+### P08：强一致共享nonce登记，而不是路径锁
+
+**范围**：auth-store后端接口、config、Hub认证admission、真实多进程测试与运维文档。
+
+**方案建议（需在实现前确认部署范围）：**
+
+- 同机多进程：SQLite/WAL + 唯一键事务，使用兼容目标工具链的安全Rust封装。共享同一台主机的本地DB，不把SQLite放NFS当跨机服务。
+- 跨主机多实例：PostgreSQL单写入权威端，按所需持久性提交；如承诺主从故障切换不丢已确认登记，需对应同步复制配置与故障验收。单主失联直接fail closed。
+- 普通Redis `SET NX PX` 加异步复制不能单凭原子写宣称跨故障切换强一致，本计划不采用它作为默认抗重放后端。
+
+**实施**：
+
+1. 统一 `check_and_register(hub_id,key_id,node_id,nonce,ts)` 事务接口；唯一键、容量检查、有效期检查和插入共同原子提交，AuthOk严格在commit之后。
+2. 存储错误、超时、提交结果未知一律拒绝/结果不确定，不回退进程LRU、不盲重试后发成功；有效记录满载不逐出。
+3. 保留覆盖未来ts完整可接受区间，至少至`ts+W+1`之后；清理不能早于这个边界。保留P01的损坏/丢失与时钟稳定规则。
+4. 数据迁移、key轮换与管理员恢复操作不自动执行；路径锁只作为旧本地日志的保护，不冒充同hub_id全局守卫。
+5. 保持自有Rust代码的安全边界；优先使用safe依赖封装，不为新后端扩散unsafe。任何旧锁改动需单独审查和跨平台测试。
+
+**验收**：独立子进程、多实例同Auth竞争仅一个成功；kill -9/异常退出前后仍拒重放；DB不可用/commit未知不得AuthOk；未来ts/容量/跨Hub HMAC负例。跨机模式只有完成相应测试才可关闭其声明范围，SQLite通过不能替代跨机通过。
+
+### P09：forward与控制面收尾
+
+**范围**：node forward/node/select、forward manager、`bins/wsnet`、control wire与集成测试。
+
+1. 无静态forwards也初始化可用manager，真实CLI可在运行中新增第一条forward。
+2. opener携带forward身份或完整spec，不再只按destination缓存Hub；动态和静态都正确使用hub/via/allow_from/proto。
+3. 同destination两条forward各自pin不同Hub的测试，证明行为等价而不仅是构造出的spec相同。
+4. remove明确socket与现存flow/association生命周期；`:0`返回真实地址、动态项重启消失、重复name/listen原子拒绝。
+5. 状态按proto/revision/lease/ACL准确变化；新连接跟新revision，旧连接不复活。
+6. 活跃流计数覆盖Open/Fin/Reset/失败/drop所有退出路径；active forward读取live manager。沿用现有ACL过滤的services枚举，仅修残留注释/遗漏测试，不重新实现一份目录。
+
+**验收**：从空配置启动真二进制；add/list/traffic/remove/restart闭环；不同Hub选择可观测；状态撤销/恢复与计数归零；不可见服务不出现在列表。
+
+### P10：基础功能与安全门、建立最终验收矩阵
+
+完成实现后逐项检查已有测试是否真正覆盖需求；不单凭旧README“覆盖”标签免测。
+
+本阶段先关闭 T01–T05 / T16 发布评审前置条件，以及已具备环境的功能型条目。下表同时列出最终矩阵，但 T12、T18–T20 中依赖外部实测的部分留给 P11，不能要求它们在 P10 通过才准许开始 P11。P11 证据齐备后，P12 再进行 T01–T25 最终矩阵闭环。
+
+| 验收项 | 需要新增/补强的关键证据 | 主依赖 |
+| --- | --- | --- |
+| T01–T03 | 独立固定握手向量、AAD换Hub/epoch拒绝、计数/offset边界、并发与满载nonce | P01、P02、P08 |
+| T04 | 持久故障隔离、真实多进程共享原子登记、跨Hub Auth拒绝 | P01、P08 |
+| T05–T06 | 跨载体Open/QueryResult只拨一次，跨Hub unknown不补做；候选唯一赢家和落选资源释放 | P06 |
+| T07–T10 | 真数据fallback、随机framing/Fin先到；冲突/越界显式Reset；双向恢复、共享预算和控制优先 | P02、P04–P06 |
+| T11–T12 | association关闭、来源/端口/FRAG/超长/截断/TTL/IPv6/多目标隔离；HOL数据记录 | P03、P07、P11 |
+| T13–T14 | banner不早于Ready，中间hop失败逆序回收；旧lease回调不能删新注册 | P06、P07、P09 |
+| T15–T17 | 错sid/BindProof隔离；DNS重绑定、混合解析地址和特殊地址；伪造来源头不绕限流、失败外观预算 | P01、P08及出口/HTTP安全测试 |
+| T18–T20 | nginx H1/H2跨sid不混流、SSE flush/WS upgrade；TLS拒错误证书、PFS配置；parser fuzz和内存约束 | P11 |
+| T21–T25 | 真实CLI配置等价、重启/目录/revision；NodeAddress专属权限；虚拟域名/TLS诊断；UDP完整生命周期 | P03、P07、P09 |
+
+T16重点：可控DNS在查询之间切换为loopback/link-local等地址、同一答案含允许/拒绝地址；出口只连接已经检查的具体IP，不二次解析。测试使用受控本地目标，不做未经授权外部扫描。
+
+### P11：外部条件与故障实测
+
+1. 在隔离的Linux测试环境使用真实nginx验证H1/H2、多session复用、业务no-store、SSE flush、标准WS upgrade与精确profile路径。
+2. 默认信任库与测试CA正反例；`wss`/`https`信任配置一致、错误证书失败。标准TLS/PFS不能为了通过测试关闭。
+3. Linux fuzz工具链覆盖长度/整数溢出、重复JSON key、base64、碎片、超长、未知版本；记录运行时间、输入规模、内存峰值及保存最小失败样本。parser拒绝不能有部分业务副作用。
+4. UDP HOL、迟到/丢弃、TCP公平性及padding/背景流量做开关对照；记录结果，不宣称规避检测或零丢包。
+5. 第三方供应商/浏览器指纹相关PoC需要明确环境和授权，缺条件标未验证，不代替标准安全机制。
+
+**验收**：T18/T20有真实环境记录；T12/T19统计部分按原需求提供可复现结果。不能把“HTTP模拟TLS代理可用”当成“nginx实机已验收”。
+
+### P12：最终矩阵闭环、二进制与交付
+
+先合并 P10 的基础功能证据与 P11 的外部实测证据，逐项关闭最终 T01–T25 矩阵；外部条件缺失的条目仍标未验证，不能进入“完整验收通过”的交付结论。
+
+1. Windows/Linux从同一个实现提交构建release；确认并实测Rust最低版本声明，或经明确批准调整MSRV，不拿当前stable构建代替最低版本验证。
+2. 重新跑纯非TLS `ws://` 的真进程TCP、UDP、命名服务、多hop、动态forward与故障恢复测试；这满足用户的WS测试要求，**不代表生产推荐明文传输**。
+3. 另外完成TLS/nginx部署形态验收。回归可以在已授权的`root@192.168.100.71`环境运行，但新增服务、数据库、nginx配置和正式部署先取得确认，不覆盖既有业务配置。
+4. 隔离目录部署源码/产物，避免`rm -rf`现有运行目录；低内存主机构建限制并行度并用受管理的后台任务记录结果。
+5. 产物包括二进制、配置示例、版本/commit/target/rustc、SHA-256清单、测试报告、需求覆盖矩阵与未关闭项。
+6. release二进制必须实际参与验收；旧产物、debug测试通过或文档提交不能替代新产物验证。
+
+**验收**：所有发布条件满足，未关闭项与最终范围无矛盾；两平台产物可启动并跑真实业务；文件已注册交付后才报告“产物已准备”，不能只给构建路径。
+
+## 5. 每阶段质量门与证据格式
+
+默认工作闭环：**需求确认 → 缺陷失败用例 → 实现 → 定向验证 → 全量回归 → 独立审查 → Linux对照 → 提交/推送**。独立审查未过，修复后再审，不由实现者自己签“通过”。
+
+基础命令（在仓库根执行，最终根据目标工具链确认可用）：
+
+```text
+cargo fmt --all -- --check
+cargo test --workspace --no-fail-fast
+cargo clippy --workspace --all-targets -- -D warnings
+cargo build --release --bin wsnet --bin wsnetd
+```
+
+- Windows每次shell先加载工作区`_net/env.ps1`；不设置`sandbox_permissions`。
+- 读取文本用文件工具，修改用`edit`/`write`，不通过PowerShell管道重写源文件；生成后严格UTF-8解码检查。
+- 记录native工具真实退出码，不用PowerShell的stderr包装或管道尾部exit代替cargo/git结果。
+- 全量通过不关闭无对应断言的需求；平台特有用例的数量可以不同，比较覆盖和结果，不把“计数完全相同”作为唯一条件。
+- 新增测试必须能区分正确实现与错误实现。去掉被测逻辑仍然通过的测试不作为结项证据。
+- 工作包通过后再独立提交，提交号进入验收矩阵。变更确认前不替换生产部署。
+
+每个报告至少包含：`工作包ID、实现提交、平台/工具链、命令及exit code、关键断言、资源/目标连接观测、审查结论、遗留项`。测试计数只作为附加信息。
+
+## 6. 实现前需要确认的选项
+
+1. **共享nonce存储范围**：仅同机多进程，还是跨主机多实例？建议接口同时支持，先完成SQLite同机验证，再接PostgreSQL跨机；跨机缺外部环境时不得报告全T04通过。
+2. **UDP服务元数据兼容性**：优先保持route由Open授权；如现有Datagram字段无法无歧义表达，能力协商后扩展，不伪造端口或隐式破坏旧端。
+3. **外部验收环境**：是否允许在隔离环境准备PostgreSQL/nginx/fuzz依赖；正式配置变更另行确认。
+
+这些选项不会阻塞P00–P03的安全与正确性返修。建议下一实施批次首先完成 **P00 + P01**，随后 **P02 + P03**；基础闭环后再进入P04的大接口重构。
+
+## 7. 结项定义
+
+只有在以下条件同时成立时才报告“剩余开发完成并验收通过”：
+
+- 基线审查指出的发送/预算/nonce/UDP缺陷均有对应回归证据；
+- 同会话双向恢复和实际载体fallback完整，不重新拨目标；
+- UDP地址、节点与命名服务路径及生命周期完整；
+- T04按明确部署范围实现真正事务登记，范围外明确拒绝；
+- T01–T25逐项形成通过或原文要求的测量报告，没有把未实现写成已通过；
+- 最终Windows/Linux release产物按同一实现版本验收、校验并交付。
+
+**当前仅计划生成完成，以上工作尚未开始。**
