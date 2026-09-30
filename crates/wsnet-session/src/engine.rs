@@ -2937,6 +2937,80 @@ mod tests {
         );
     }
 
+    /// §7.5: `Progress` is cumulative, so a record the carrier lost costs nothing.
+    ///
+    /// This is the "Progress 丢失" case from §7.3's list, and it is not a hole to
+    /// plug: `received_offset` and `consumed_offset` are cumulative, so a record that
+    /// never arrives is covered by the next one — the retained copy is released a
+    /// round trip later, not never. The test pins exactly that: a single record
+    /// naming the end releases every block before it, including the offsets whose own
+    /// record was the one that went missing.
+    ///
+    /// It is **not** a test of the `max`: the send side also keeps the highest offset
+    /// it has ever seen, which guards against a *stale* record arriving after a newer
+    /// one, but the control lane is a FIFO so that reordering does not happen today
+    /// and there is nothing here to discriminate it. Said plainly rather than implied
+    /// by a test that would pass either way — that was tried, and it did.
+    #[tokio::test]
+    async fn a_skipped_progress_still_releases_everything_it_covered() {
+        let node = Session::new(node_config(), keys());
+        let hub = Session::new(hub_config(), keys());
+        let node_handle = node.handle.clone();
+        let hub_handle = hub.handle.clone();
+        let mut node_session = node;
+        let mut hub_session = hub;
+        node_handle.set_state(SessionState::Ready);
+        hub_handle.set_state(SessionState::Ready);
+
+        let (stream_id, _) = node_handle
+            .open(Destination::address("a", 1), vec![], Proto::Tcp, [1u8; 16])
+            .unwrap();
+        let open = node_session.outbound.try_recv().expect("the Open envelope");
+        assert!(hub_handle.feed_lossy(open.as_bytes()));
+
+        // Three blocks, so three separate retained copies.
+        for byte in [0x61u8, 0x62, 0x63] {
+            hub_handle.send_data(stream_id, &[byte; 4096]).unwrap();
+        }
+        let blocks: Vec<Outbound> =
+            std::iter::from_fn(|| hub_session.outbound.try_recv().ok()).collect();
+        assert_eq!(blocks.len(), 3, "three records were offered");
+        for envelope in &blocks {
+            assert!(node_handle.feed_lossy(envelope.as_bytes()));
+        }
+        let retained = |handle: &SessionHandle| {
+            let streams = handle.inner.streams.lock().expect("streams mutex");
+            streams
+                .get(&stream_id)
+                .map(|entry| entry.retransmit.blocks.len())
+                .unwrap_or(0)
+        };
+        assert_eq!(retained(&hub_handle), 3, "all three are held for recovery");
+
+        // The peer's *first* progress record is "lost": the second one names a
+        // later offset and never mentions the earlier one.
+        let progress = ProgressFields {
+            stream_id,
+            received_offset: 12_288,
+            consumed_offset: 12_288,
+            limit_offset: STREAM_INITIAL_CREDIT + 12_288,
+        };
+        node_handle
+            .send_control(MessageKind::Progress, progress.to_canonical())
+            .unwrap();
+        let envelope = node_session
+            .outbound
+            .try_recv()
+            .expect("the Progress envelope");
+        assert!(hub_handle.feed_lossy(envelope.as_bytes()));
+
+        assert_eq!(
+            retained(&hub_handle),
+            0,
+            "a cumulative record releases everything before it, skipped ones included"
+        );
+    }
+
     /// Section 7.5: consuming bytes is what earns the peer new credit.
     #[tokio::test]
     async fn consumption_grants_new_credit() {

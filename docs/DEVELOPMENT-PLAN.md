@@ -216,6 +216,12 @@
   - 结束一条流要**真的释放**：`Reset` 之后 `offsets()` 为 None、`stream_count()` 为 0，且整个 flow window 回到会话账本（`flow_window_available()` 回到 `flow_ledger_bytes()`）。
   - 这两条是**形状钉而不是缺陷回归**：行为本来就是这样，本轮加的是"原来只有约定"的地方的断言。判定性验证用了一个精确的假修复——删掉条目但 `mem::forget` 掉它的 permit——窗口那条断言立刻失败（`8060928 != 8323072`），已实测。
 
+**P05 收尾（第六轮续）**：
+
+- 第 4 项的最后一个情形"**Progress 丢失**"分析清楚了，**它不是缺口**：`received_offset`/`consumed_offset` 是**累计值**，丢掉的记录会被下一条覆盖，发送侧的保留副本只是晚一个往返释放、不是永远不放。新增回归 `a_skipped_progress_still_releases_everything_it_covered`（三块 12 KiB，只喂一条 `received_offset=12288` 的记录，断言三块全部释放）。
+  - **这条测试的第一版说明是错的，值得记下来**：我把它写成"证明 `max` 的单调性"，然后按惯例做判定性验证——把 `entry.peer_received = max(...)` 改成直接赋值——测试**照样通过**：只有一条记录时 `max` 与赋值结果相同。真正需要 `max` 的是"过期记录晚于新记录到达"，而控制车道是 FIFO，今天不会发生。所以文档改成只声明它确实验证的东西（累计覆盖会释放被跳过的偏移），并写明"这条不测 `max`、也没有东西可测"。
+- 至此 **P05 的 1、2、3、5、6 项与第 4 项的两个情形（尾块全丢/无后续数据、Progress 丢失）都已完成**；第 4 项里"Fin 先到"与本轮修的尾块情形是同一件事（`Fin` 指明收不到的偏移），故一并覆盖。
+
 **P05 进度（第二轮，未提交时的工作内容）**：
 
 - 第 2 项**完成**。`Retransmit` 的 `rounds`（每流终身累计）换成了 `window_started`（一次恢复区间），额度改为**每块 `attempts < RETRANSMIT_MAX_ATTEMPTS`**（不再只自增不判定）加**每个区间 `RECOVERY_WINDOW_SECS = 10`**；`release_acknowledged` 现在返回"是否真的释放了块"，并在释放时关闭区间、复位退避与 `next_at`，这就是"正常进展后新块不继承耗尽额度"。
