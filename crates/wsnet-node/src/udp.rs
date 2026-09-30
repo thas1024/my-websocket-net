@@ -26,7 +26,9 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 use tracing::{debug, trace};
 
-use wsnet_limits::{MAX_UDP_PAYLOAD, MAX_UDP_TARGETS_PER_ASSOCIATION};
+use wsnet_limits::{
+    MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION, MAX_UDP_PAYLOAD, MAX_UDP_TARGETS_PER_ASSOCIATION,
+};
 use wsnet_routing::{FinalRoute, Proto, Router, RouterTable};
 use wsnet_session::DatagramFields;
 use wsnet_socks::{
@@ -57,11 +59,20 @@ pub struct UdpAssociation {
     /// Section 9.3's rules. The default has no rules and `final = "server"`.
     router: Arc<RouterTable>,
     routes: BTreeMap<(String, u16), Route>,
+    /// Fires when the association ends, so a route task can stop *now*.
+    ///
+    /// Dropping the channel senders is not enough on its own: a route task parked
+    /// in a name lookup, a socket write, or a reply hand-off would not notice until
+    /// that call returned, and `docs/DESIGN.md` section 7.4 makes closing the
+    /// control connection reclaim the mapping and the target socket immediately.
+    cancel: tokio::sync::watch::Sender<bool>,
 }
 
 /// One route: the channel its datagrams travel on, and when it was last used.
 struct Route {
-    datagrams: mpsc::UnboundedSender<UdpDatagram>,
+    /// Bounded, so a route that cannot keep up drops datagrams rather than
+    /// accumulating them (§7.4's queue bound, applied to the node's own hand-off).
+    datagrams: mpsc::Sender<UdpDatagram>,
     last_used: Instant,
 }
 
@@ -72,6 +83,7 @@ impl UdpAssociation {
         opener: Arc<dyn FlowOpener>,
         idle_timeout: Duration,
     ) -> Self {
+        let (cancel, _) = tokio::sync::watch::channel(false);
         UdpAssociation {
             association_id: control.association_id(),
             opener,
@@ -82,6 +94,7 @@ impl UdpAssociation {
                     .expect("the default router has no patterns to reject"),
             ),
             routes: BTreeMap::new(),
+            cancel,
         }
     }
 
@@ -112,9 +125,12 @@ impl UdpAssociation {
                 _ = sweep.tick() => self.reap(),
             }
         }
-        // Dropping the mapping closes every route's channel, which is what ends the
-        // route tasks and their tunnel streams (section 7.4: the association and its
-        // targets are reclaimed together).
+        // Tell every route task to stop before the mapping is dropped. Dropping the
+        // senders alone would only end a task that happens to be waiting on its
+        // channel; this is what releases one parked in a lookup or a socket call, and
+        // section 7.4 makes closing the control connection reclaim both the mapping
+        // and the target socket.
+        self.cancel.send_replace(true);
         debug!(association = self.association_id, "socks5: udp association ended");
     }
 
@@ -142,11 +158,28 @@ impl UdpAssociation {
         }
         if let Some(route) = self.routes.get_mut(&key) {
             route.last_used = Instant::now();
-            if route.datagrams.send(datagram).is_err() {
-                // The route task ended, which only happens when its tunnel stream
-                // did; dropping the mapping lets the next datagram open a new one
-                // rather than blackholing this target.
-                self.routes.remove(&key);
+            match route.datagrams.try_send(datagram) {
+                Ok(()) => {}
+                Err(mpsc::error::TrySendError::Closed(_)) => {
+                    // The route task ended, which only happens when its tunnel stream
+                    // did; dropping the mapping lets the next datagram open a new one
+                    // rather than blackholing this target.
+                    self.routes.remove(&key);
+                }
+                Err(mpsc::error::TrySendError::Full(_)) => {
+                    // Section 7.4 bounds a target's queue, and a datagram that cannot
+                    // be queued is dropped and counted rather than buffered until the
+                    // process runs out of memory. The client's own queue TTL is the
+                    // reason this is acceptable: a datagram that waits here would be
+                    // dropped as expired anyway.
+                    self.replies.count(Counter::UdpQueueOverflowDropped);
+                    debug!(
+                        association = self.association_id,
+                        host = %key.0,
+                        port = key.1,
+                        "socks5: a udp route's queue is full"
+                    );
+                }
             }
         }
     }
@@ -158,12 +191,15 @@ impl UdpAssociation {
     /// the route is ready, and section 7.4's queue budgets are what bound that wait.
     /// A target that cannot be opened costs only its own datagrams.
     fn open_route(&self, datagram: &UdpDatagram) -> Option<Route> {
-        let (tx, rx) = mpsc::unbounded_channel();
+        // Bounded: §7.4 gives a target a queue, not an unbounded buffer, and the
+        // node hands off to the route on the datagram path rather than blocking it.
+        let (tx, rx) = mpsc::channel(MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION);
         let opener = Arc::clone(&self.opener);
         let replies = self.replies.clone();
         let association_id = self.association_id;
         let target = datagram.target.clone();
         let port = datagram.port;
+        let cancel = self.cancel.subscribe();
         // The destination union is built the same way a CONNECT builds it, so a
         // domain stays a domain and the exit resolves it (section 7.1).
         let destination = destination_for(&SocksRequest {
@@ -185,6 +221,7 @@ impl UdpAssociation {
                 target,
                 port,
                 association_id,
+                cancel,
             ));
             return Some(Route {
                 datagrams: tx,
@@ -194,15 +231,21 @@ impl UdpAssociation {
         let via = decision.via;
 
         tokio::spawn(async move {
-            let mut stream = match opener.open_flow(destination, Proto::Udp, via, HubChoice::Auto).await
-            {
+            // The tunnel open is cancellable too: a Hub that never answers must not
+            // keep the route alive past the association that owns it.
+            let opened = tokio::select! {
+                biased;
+                () = cancelled(cancel.clone()) => return,
+                opened = opener.open_flow(destination, Proto::Udp, via, HubChoice::Auto) => opened,
+            };
+            let mut stream = match opened {
                 Ok(stream) => stream,
                 Err(error) => {
                     debug!(%error, "socks5: cannot open a udp route");
                     return;
                 }
             };
-            serve_route(&mut stream, rx, &replies, association_id, target, port).await;
+            serve_route(&mut stream, rx, &replies, association_id, target, port, cancel).await;
         });
 
         Some(Route {
@@ -236,17 +279,39 @@ fn route_key(target: &SocksTarget, port: u16) -> (String, u16) {
     (host_of(target), port)
 }
 
-/// Moves one route's datagrams in both directions until either half ends.///
+/// Resolves once the association that owns a route has ended.
+///
+/// A route task parks in a name lookup, a socket write, or a reply hand-off, none of
+/// which notice a dropped channel. Selecting on this is what makes §7.4's "closing
+/// the control connection reclaims the mapping and the target socket" true rather
+/// than eventual. It also returns when the sender is dropped, so a missing signal
+/// cannot strand a task.
+async fn cancelled(mut cancel: tokio::sync::watch::Receiver<bool>) {
+    loop {
+        if *cancel.borrow_and_update() {
+            return;
+        }
+        if cancel.changed().await.is_err() {
+            // The association dropped the sender without setting it, which can only
+            // happen on a path that is tearing the mapping down anyway.
+            return;
+        }
+    }
+}
+
+/// Moves one route's datagrams in both directions until either half ends.
+///
 /// The two halves are the channel the association feeds and the tunnel stream, so
 /// this is where section 7.4's answers are matched: a datagram whose response
 /// carries another association is dropped rather than delivered to this client.
 async fn serve_route(
     stream: &mut SessionStream,
-    mut datagrams: mpsc::UnboundedReceiver<UdpDatagram>,
+    mut datagrams: mpsc::Receiver<UdpDatagram>,
     replies: &UdpReplySender,
     association_id: u64,
     target: SocksTarget,
     port: u16,
+    cancel: tokio::sync::watch::Receiver<bool>,
 ) {
     let stream_id = stream.stream_id();
     let sender = stream.datagram_sender();
@@ -254,6 +319,11 @@ async fn serve_route(
 
     loop {
         tokio::select! {
+            biased;
+            () = cancelled(cancel.clone()) => {
+                debug!(stream_id, "socks5: the association ended; releasing the route");
+                return;
+            }
             datagram = datagrams.recv() => {
                 let Some(datagram) = datagram else {
                     // The association dropped this route.
@@ -326,16 +396,24 @@ async fn serve_route(
 /// The socket is `connect`ed rather than used unconnected, which is what makes
 /// `send`/`recv` enough and keeps unrelated senders from injecting replies.
 async fn serve_direct_route(
-    mut datagrams: mpsc::UnboundedReceiver<UdpDatagram>,
+    mut datagrams: mpsc::Receiver<UdpDatagram>,
     replies: UdpReplySender,
     target: SocksTarget,
     port: u16,
     association_id: u64,
+    cancel: tokio::sync::watch::Receiver<bool>,
 ) {
     // Section 7.1 resolves once: a name that answers with several addresses uses
     // the first, and every later datagram on this route goes to the same peer.
     let host = host_of(&target);
-    let Ok(mut resolved) = tokio::net::lookup_host((host.as_str(), port)).await else {
+    // The lookup is raced against the association ending: a resolver that never
+    // answers must not keep this route alive after the client that asked is gone.
+    let resolved = tokio::select! {
+        biased;
+        () = cancelled(cancel.clone()) => return,
+        resolved = tokio::net::lookup_host((host.as_str(), port)) => resolved,
+    };
+    let Ok(mut resolved) = resolved else {
         replies.count(Counter::UdpDirectFailed);
         debug!(%target, port, "socks5: a direct udp route could not resolve its target");
         return;
@@ -366,6 +444,11 @@ async fn serve_direct_route(
     let mut buffer = vec![0u8; MAX_UDP_PAYLOAD];
     loop {
         tokio::select! {
+            biased;
+            () = cancelled(cancel.clone()) => {
+                debug!(association = association_id, %target, port, "socks5: the association ended; releasing the direct route");
+                return;
+            }
             datagram = datagrams.recv() => {
                 let Some(datagram) = datagram else {
                     // The association dropped this route.
@@ -378,10 +461,18 @@ async fn serve_direct_route(
                     replies.count(Counter::UdpTtlExpiredDropped);
                     continue;
                 }
-                if let Err(error) = socket.send(&datagram.payload).await {
-                    replies.count(Counter::UdpDirectSendFailed);
-                    debug!(%error, "socks5: cannot send on a direct udp route");
-                    return;
+                // The write is raced against the association ending as well: a socket
+                // that never drains must not outlive the client that owns it.
+                tokio::select! {
+                    biased;
+                    () = cancelled(cancel.clone()) => return,
+                    sent = socket.send(&datagram.payload) => {
+                        if let Err(error) = sent {
+                            replies.count(Counter::UdpDirectSendFailed);
+                            debug!(%error, "socks5: cannot send on a direct udp route");
+                            return;
+                        }
+                    }
                 }
                 debug!(association = association_id, %target, port, "socks5: udp datagram sent directly");
             }
@@ -395,8 +486,14 @@ async fn serve_direct_route(
                         peer,
                         buffer[..len].to_vec(),
                     );
-                    if replies.send(reply).await.is_err() {
-                        return;
+                    tokio::select! {
+                        biased;
+                        () = cancelled(cancel.clone()) => return,
+                        sent = replies.send(reply) => {
+                            if sent.is_err() {
+                                return;
+                            }
+                        }
                     }
                 }
                 Err(error) => {

@@ -15,6 +15,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::io;
 use std::net::{IpAddr, SocketAddr};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -364,6 +365,14 @@ pub struct UdpForwardListener {
     /// lose: the receive loop stores a permit instead of racing a shared signal.
     wakes: Mutex<HashMap<SocketAddr, Arc<Notify>>>,
     accepting: watch::Sender<bool>,
+    /// Datagrams dropped because they were larger than the payload bound.
+    ///
+    /// §7.4 says a datagram that is too large is dropped rather than split, and a
+    /// datagram that is *truncated* is worse than one that is dropped: the short
+    /// version looks valid to whoever reads it. A counter is what makes the
+    /// difference visible, because the data that arrives is otherwise
+    /// indistinguishable from a genuinely smaller datagram.
+    oversized_dropped: AtomicU64,
 }
 
 impl UdpForwardListener {
@@ -389,6 +398,7 @@ impl UdpForwardListener {
             table: Mutex::new(UdpAssociationTable::new(limits)),
             wakes: Mutex::new(HashMap::new()),
             accepting,
+            oversized_dropped: AtomicU64::new(0),
         })
     }
 
@@ -427,6 +437,17 @@ impl UdpForwardListener {
         lock(&self.table).len()
     }
 
+    /// How many datagrams were dropped for exceeding the payload bound.
+    ///
+    /// §7.4 drops an oversized datagram rather than splitting it. Reading into a
+    /// buffer one byte larger than the bound is what makes "too large" detectable
+    /// at all: with an exact-sized buffer the read simply succeeds with a shorter
+    /// payload, and the truncated remainder is delivered as if it were the whole
+    /// datagram.
+    pub fn oversized_dropped(&self) -> u64 {
+        self.oversized_dropped.load(Ordering::Relaxed)
+    }
+
     /// Stops or resumes accepting datagrams.
     ///
     /// The manager calls this when a forward becomes `OFFLINE`, `DENIED`, or
@@ -456,7 +477,9 @@ impl UdpForwardListener {
             }
         };
         let mut accepting = self.accepting.subscribe();
-        let mut buffer = vec![0_u8; UDP_MAX_PAYLOAD_DEFAULT];
+        // One byte more than the bound, so a datagram that is too large is
+        // *detectable* rather than silently delivered short (§7.4).
+        let mut buffer = vec![0_u8; UDP_MAX_PAYLOAD_DEFAULT + 1];
         let mut sweep = tokio::time::interval(Duration::from_millis(SWEEP_INTERVAL_MS));
 
         loop {
@@ -473,6 +496,20 @@ impl UdpForwardListener {
                 received = socket.recv_from(&mut buffer) => match received {
                     Ok((len, source)) => {
                         if !*accepting.borrow_and_update() {
+                            continue;
+                        }
+                        // Section 7.4: a datagram beyond the payload bound is
+                        // dropped whole, never split and never truncated. Only the
+                        // oversized read can fill the extra byte, so this cannot
+                        // refuse a legal datagram.
+                        if len > UDP_MAX_PAYLOAD_DEFAULT {
+                            self.oversized_dropped.fetch_add(1, Ordering::Relaxed);
+                            debug!(
+                                peer = %source,
+                                len,
+                                bound = UDP_MAX_PAYLOAD_DEFAULT,
+                                "udp datagram exceeds the payload bound and was dropped"
+                            );
                             continue;
                         }
                         // Section 9.3: the allowlist is checked before anything is
@@ -609,6 +646,21 @@ async fn run_association(
         if !listener.owns(source, &wake) || *shutdown.borrow_and_update() {
             break;
         }
+
+
+        // Drain *before* waiting. The datagram that caused this task to exist is
+        // already in the queue by the time the open finishes, and the old shape
+        // waited for a wake first — so a source that sent exactly one datagram got
+        // nothing until it sent a second one, or until the queue TTL expired and it
+        // got nothing at all.
+        loop {
+            let next = lock(&listener.table).pop_ready(source, Instant::now());
+            let Some(payload) = next else { break };
+            if session.to_remote.send(payload).await.is_err() {
+                listener.finish(source, &wake);
+                return;
+            }
+        }
         tokio::select! {
             biased;
             changed = shutdown.changed() => {
@@ -626,15 +678,6 @@ async fn run_association(
                 None => break,
             },
             () = wake.notified() => {}
-        }
-
-        loop {
-            let next = lock(&listener.table).pop_ready(source, Instant::now());
-            let Some(payload) = next else { break };
-            if session.to_remote.send(payload).await.is_err() {
-                listener.finish(source, &wake);
-                return;
-            }
         }
     }
     listener.finish(source, &wake);
@@ -926,6 +969,165 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(200)).await;
 
         assert_eq!(opener.calls(), 1, "an allowed source must reach the opener");
+        task.abort();
+    }
+
+    /// An opener that succeeds, records what it was asked to send, and echoes it
+    /// back the way a real target would.
+    struct EchoOpener {
+        sent: Arc<Mutex<Vec<Vec<u8>>>>,
+    }
+
+    impl UdpForwardOpener for EchoOpener {
+        fn open_udp(
+            &self,
+            _destination: Destination,
+            _via: Vec<String>,
+            _source: SocketAddr,
+        ) -> BoxFuture<'static, Result<UdpSession, ForwardError>> {
+            let sent = Arc::clone(&self.sent);
+            Box::pin(async move {
+                let (to_remote, mut outgoing) =
+                    mpsc::channel::<Vec<u8>>(MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION);
+                let (incoming, from_remote) =
+                    mpsc::channel::<Vec<u8>>(MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION);
+                tokio::spawn(async move {
+                    while let Some(payload) = outgoing.recv().await {
+                        sent.lock().expect("mutex").push(payload.clone());
+                        if incoming.send(payload).await.is_err() {
+                            break;
+                        }
+                    }
+                });
+                Ok(UdpSession {
+                    to_remote,
+                    from_remote,
+                })
+            })
+        }
+    }
+
+    /// A listener on the loopback address with `allow` covering it.
+    fn loopback_listener(
+        opener: Arc<dyn UdpForwardOpener>,
+        limits: UdpLimits,
+    ) -> (Arc<UdpForwardListener>, SocketAddr) {
+        let socket = std::net::UdpSocket::bind("127.0.0.1:0").expect("a bound socket");
+        let addr = socket.local_addr().expect("a bound address");
+        let listener = UdpForwardListener::new(
+            socket,
+            opener,
+            Destination::address("192.0.2.10", 53),
+            Vec::new(),
+            limits,
+        )
+        .expect("a listener")
+        .with_allow(vec!["127.0.0.0/8".parse().expect("a cidr")]);
+        (Arc::new(listener), addr)
+    }
+
+    /// **One** datagram must reach the target, without waiting for a second.
+    ///
+    /// The association's task used to wait for a wake before draining its queue, but
+    /// the datagram that created it had already been queued without a notify — so a
+    /// source that sent exactly once got nothing until it sent again, or never. This
+    /// test sends once and reads the answer.
+    #[tokio::test]
+    async fn a_single_datagram_is_forwarded_without_a_second_one() {
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let opener: Arc<dyn UdpForwardOpener> = Arc::new(EchoOpener {
+            sent: Arc::clone(&sent),
+        });
+        let (running, addr) = loopback_listener(opener, UdpLimits::default());
+        let (_stop, shutdown) = watch::channel(false);
+        let task = {
+            let running = Arc::clone(&running);
+            tokio::spawn(async move { running.run(shutdown).await })
+        };
+
+        let client = UdpSocket::bind("127.0.0.1:0").await.expect("a client");
+        client
+            .send_to(b"exactly one", addr)
+            .await
+            .expect("the datagram is sent");
+
+        let mut buffer = vec![0u8; 2048];
+        let received = tokio::time::timeout(Duration::from_secs(5), client.recv_from(&mut buffer)).await;
+        let (len, _) = received
+            .expect("one datagram must be enough to reach the target and come back")
+            .expect("the answer is read");
+        assert_eq!(&buffer[..len], b"exactly one");
+        assert_eq!(
+            sent.lock().expect("mutex").len(),
+            1,
+            "the datagram must have been handed to the opener exactly once"
+        );
+        task.abort();
+    }
+
+    /// A datagram past the payload bound is dropped whole and counted.
+    ///
+    /// Reading into an exactly-sized buffer cannot tell "too large" from "this
+    /// short", so the oversized bytes would be delivered as a valid smaller
+    /// datagram. The bound is one byte below the read buffer for that reason.
+    #[tokio::test]
+    async fn an_oversized_datagram_is_dropped_rather_than_truncated() {
+        let opener = CountingOpener::new();
+        let (running, addr) = loopback_listener(opener.clone(), UdpLimits::default());
+        let (_stop, shutdown) = watch::channel(false);
+        let task = {
+            let running = Arc::clone(&running);
+            tokio::spawn(async move { running.run(shutdown).await })
+        };
+
+        let client = UdpSocket::bind("127.0.0.1:0").await.expect("a client");
+        let oversized = vec![0xABu8; UDP_MAX_PAYLOAD_DEFAULT + 1];
+        client
+            .send_to(&oversized, addr)
+            .await
+            .expect("the oversized datagram is sent");
+        tokio::time::sleep(Duration::from_millis(200)).await;
+
+        assert_eq!(
+            running.oversized_dropped(),
+            1,
+            "a datagram past the bound must be counted as dropped"
+        );
+        assert_eq!(
+            opener.calls(),
+            0,
+            "an oversized datagram must not reach the opener at all"
+        );
+        assert_eq!(running.associations(), 0);
+        task.abort();
+    }
+
+    /// The largest legal datagram is still forwarded, so the extra byte in the read
+    /// buffer refuses only what §7.4 says to refuse.
+    #[tokio::test]
+    async fn a_datagram_at_the_bound_is_still_forwarded() {
+        let opener = CountingOpener::new();
+        let (running, addr) = loopback_listener(opener.clone(), UdpLimits::default());
+        let (_stop, shutdown) = watch::channel(false);
+        let task = {
+            let running = Arc::clone(&running);
+            tokio::spawn(async move { running.run(shutdown).await })
+        };
+
+        let client = UdpSocket::bind("127.0.0.1:0").await.expect("a client");
+        let at_bound = vec![0x5Au8; UDP_MAX_PAYLOAD_DEFAULT];
+        client
+            .send_to(&at_bound, addr)
+            .await
+            .expect("a maximum-size datagram is sent");
+        tokio::time::sleep(Duration::from_millis(200)).await;
+
+        assert_eq!(running.oversized_dropped(), 0, "the bound itself is legal");
+        assert_eq!(
+            opener.calls(),
+            1,
+            "a datagram exactly at the bound must still be forwarded"
+        );
         task.abort();
     }
 }

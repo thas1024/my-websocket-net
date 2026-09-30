@@ -53,7 +53,7 @@
 
 ### 实测记录
 
-`cargo test --workspace` 为 **701 passed / 0 failed**，`cargo clippy --workspace --all-targets -- -D warnings` 干净。
+`cargo test --workspace` 为 **719 passed / 0 failed**，`cargo clippy --workspace --all-targets -- -D warnings` 干净。
 
 **端到端验收**（均真实进程内跑真 Hub + 真节点，无桩）：
 
@@ -126,11 +126,11 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
 
 | 缺陷 | 触发条件 | 实际发生什么 | 关键位置 |
 | --- | --- | --- | --- |
-| **nonce 隔离期跨重启丢失**（未修） | 持久日志损坏/截尾/被替换 → 隔离期内再次重启 | 日志修整（`truncate_to` / `abandon_damaged_log`）是**持久**的，而暂停只写在内存 `paused_until_ms`；`open` 重新读到干净前缀或新日志时隔离状态已丢失，于是隔离期内可重新登记原 `Auth`。日志文件**缺失**时 `durable.rs:397` 直接跳过并当首次运行创建新日志，同样没有 fail closed | `crates/wsnet-auth-store/src/durable.rs:397-438`；`nonce.rs:417-419` |
-| **UDP Local Forward 首包发不出去**（未修） | 打开一条普通地址的 UDP forward，只发一个数据报 | `ingest` 入队后 spawn 关联任务却从不 `notify_one`；`run_association` 的 `select!` 先等 `from_remote` 或 `notify`，之后才进入发送循环，所以首包要等第二个数据报（或 TTL 过期）才被发出。现有测试只断言 opener 被调用 | `crates/wsnet-forward/src/udp.rs:512-523`、`:608-638`；测试 `:900-929` |
-| **UDP forward 接收不判截断**（未修） | 目标回一个大于读取缓冲的合法数据报（Unix 上可达约 62 KiB） | 60 KiB 缓冲 + `recv_from` 不比较长度，超出部分被丢弃后当作有效短包交给本地读取方；`wsnet-socks/src/udp.rs:407` 有正确写法可照搬 | `crates/wsnet-forward/src/udp.rs:459-485` |
-| **UDP 路由的出口是节点时用 TCP 去拨** | **已修** | 原行为：`plan_inbound` / `resolve_inbound` / `on_inbound_open` 完全不看 `Open.fields.proto`，节点 A 执行 `TcpStream::connect` 去拨那个 UDP 端口，调用方数据报被静默丢弃。现在 `plan_inbound` 在任何分支之前就拒绝 `Proto::Udp`，`serve_inbound` 再加一道同义守卫，调用方拿到显式 `OpenResult{Denied}` | `crates/wsnet-node/src/inbound.rs`；回归：`a_datagram_leg_is_refused_in_every_shape`（去掉守卫即失败）与 `tests/multihop.rs::a_udp_route_cannot_exit_at_a_node` |
-| **UDP forward 指向命名服务时"绑定成功"然后黑洞**（未修） | `USAGE.md` 的示例：`wsnet forward add --node client-a --service dns --proto udp` | 配置校验接受、CLI 接受、`ForwardManager::add` 绑定成功并报 `BOUND`，但 `ForwardUdpOpener` 拒绝一切 `host_port() == None` 的目标（即一切 ServiceTarget），于是每个数据报只留一条 `warn!` 后被丢掉 | `crates/wsnet-node/src/forward.rs`；`crates/wsnet-forward/src/udp.rs`；`wsnet-config/src/lib.rs` |
+| **nonce 隔离期跨重启丢失**（已修） | 持久日志损坏/截尾/被替换 → 隔离期内再次重启 | 日志修整（`truncate_to` / `abandon_damaged_log`）是**持久**的，而暂停只写在内存 `paused_until_ms`；`open` 重新读到干净前缀或新日志时隔离状态已丢失，于是隔离期内可重新登记原 `Auth`。日志文件**缺失**时 `durable.rs:397` 直接跳过并当首次运行创建新日志，同样没有 fail closed | `crates/wsnet-auth-store/src/durable.rs:397-438`；`nonce.rs:417-419` |
+| **UDP Local Forward 首包发不出去**（已修） | 打开一条普通地址的 UDP forward，只发一个数据报 | `ingest` 入队后 spawn 关联任务却从不 `notify_one`；`run_association` 的 `select!` 先等 `from_remote` 或 `notify`，之后才进入发送循环，所以首包要等第二个数据报（或 TTL 过期）才被发出。现有测试只断言 opener 被调用。**现在**关联任务先排空队列再等待 | `crates/wsnet-forward/src/udp.rs`；回归：`a_single_datagram_is_forwarded_without_a_second_one`（去掉先排空即失败） |
+| **UDP forward 接收不判截断**（已修） | 目标回一个大于读取缓冲的合法数据报（Unix 上可达约 62 KiB） | 60 KiB 缓冲 + `recv_from` 不比较长度，超出部分被丢弃后当作有效短包交给本地读取方。**现在**读取缓冲是上限+1 字节，超过上限的数据报整个丢弃并计入 `oversized_dropped`（§7.4 要求丢弃而不是切分） | `crates/wsnet-forward/src/udp.rs`；回归：`an_oversized_datagram_is_dropped_rather_than_truncated`、`a_datagram_at_the_bound_is_still_forwarded` |
+| **UDP 路由的出口是节点时用 TCP 去拨**（已修） | **已发布的配置就能构造**：`[[router.rules]] via = ["A"]` | 原行为：`plan_inbound` / `resolve_inbound` / `on_inbound_open` 完全不看 `Open.fields.proto`，节点 A 执行 `TcpStream::connect` 去拨那个 UDP 端口，调用方数据报被静默丢弃。现在 `plan_inbound` 在任何分支之前就拒绝 `Proto::Udp`，`serve_inbound` 再加一道同义守卫，调用方拿到显式 `OpenResult{Denied}` | `crates/wsnet-node/src/inbound.rs`；回归：`a_datagram_leg_is_refused_in_every_shape`（去掉守卫即失败）与 `tests/multihop.rs::a_udp_route_cannot_exit_at_a_node` |
+| **UDP forward 指向命名服务时"绑定成功"然后黑洞**（已在绑定前拒绝） | `USAGE.md` 的示例：`wsnet forward add --node client-a --service dns --proto udp` | 原行为：配置校验接受、CLI 接受、`ForwardManager::add` 绑定成功并报 `BOUND`，但 `ForwardUdpOpener` 拒绝一切 `host_port() == None` 的目标（即一切 ServiceTarget），于是每个数据报只留一条 `warn!` 后被丢掉。**现在这种组合在绑定之前就被拒绝**：配置报 `ConfigError::UdpServiceUnsupported`、CLI 的 `spec_from_cli` 直接 bail、控制面的 `add_forward` 也返回 `BadRequest`（控制端点可被任意本地客户端调用，所以这里也要挡一道）。UDP 到命名服务的真正实现见开发计划 P07 | `wsnet-config`、`bins/wsnet/src/lib.rs`、`bins/wsnet/src/main.rs`；回归：`udp_bounds_and_opt_in_are_enforced`（服务目标被拒 + 地址目标仍可用） |
 
 同一轮审查还记下三条尚未处置的事实，量级较小但同样是"文档承诺了、代码没做"：
 
@@ -161,7 +161,7 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
 | `[socks_service_namespace]` 被解析但从不读取 | 现在真的映射 `svc.<node>.<service>.<suffix>`；形状/ slug 非法一律拒绝，后缀必须有标签边界，关闭时不解释；回归四条 |
 | 丢失的 `OpenResult` 让客户端直接放弃 | §5.2 的两段式：期限到就 `QueryResult`，答案仍走同一个 slot；再拿不到才报 `OpenUnknown`；回归用"故意不答"的 stub Hub |
 
-**仍未修复**（每一项都是独立闭环，范围与判据见 [docs/DEVELOPMENT-PLAN.md](docs/DEVELOPMENT-PLAN.md)）：**nonce 隔离期跨重启丢失**（P01）、**TCP 发送副作用与未确认块逐出**（P02）、**UDP forward 首包/截断/取消**（P03）、**端到端字节预算与 8 MiB 会话窗口**（P04）、**双向 Resume 与恢复期限/Progress 存活性**（P05）、**同会话换载体**（P06）、**UDP 命名服务与节点侧 UDP 出口及 relay `Datagram` 转发**（P07）、**多实例强一致共享 nonce 登记**（P08）。已完成但不等于整项通过：动态 forward 的运行中 add/remove（T21 主路径）、UDP `direct` 主路径（T25 地址/域名）、§7.3 的重传骨架（T09 下行方向）。
+**仍未修复**（每一项都是独立闭环，范围与判据见 [docs/DEVELOPMENT-PLAN.md](docs/DEVELOPMENT-PLAN.md)）：~~nonce 隔离期跨重启丢失~~（P01 已修）、~~TCP 发送副作用与未确认块逐出~~（P02 已修）、**UDP 路由任务的取消信号与 `direct` route 的取消路径仍需补测**（P03 已修首包/截断/不支持组合，取消已实现但只有实现没有专属回归）、**端到端字节预算与 8 MiB 会话窗口**（P04，含 `deliver`/`push` 短发送的 Hub 级回归）、**双向 Resume 与恢复期限/Progress 存活性**（P05）、**同会话换载体**（P06）、**UDP 命名服务与节点侧 UDP 出口及 relay `Datagram` 转发**（P07）、**多实例强一致共享 nonce 登记**（P08）。已完成但不等于整项通过：动态 forward 的运行中 add/remove（T21 主路径）、UDP `direct` 主路径（T25 地址/域名）、§7.3 的重传骨架（T09 下行方向）。
 
 ### 本轮修掉的真实缺陷（都由新增测试暴露）
 

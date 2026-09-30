@@ -266,20 +266,38 @@ TCP listener 每次 `accept` 创建独立 `Open(request_id, stream_id, destinati
 
 ## 9. UDP Local Forward
 
-固定远端 UDP 服务可使用：
+> **当前限制：UDP forward 只能指向地址，不能指向命名服务。** UDP 数据报的元数据需要一个具体的
+> `host:port`，而 `ServiceTarget` 没有地址，所以"绑定成功、每个数据报都被丢弃"是这里唯一可能的结果。
+> 配置和 `forward add` 都会在**绑定之前**明确拒绝这种组合（配置报 `UdpServiceUnsupported`，
+> CLI 直接给出提示），不会留下一个看起来健康却不转发任何数据的 listener。
+> 实现见开发计划 P07；在那之前请使用下面的地址形式。
+
+指向固定远端 UDP 地址：
 
 ```bash
 wsnet forward add \
   --name a-dns \
   --listen 127.0.0.1:15353 \
-  --node client-a \
-  --service dns \
+  --target 10.0.0.53:53 \
   --proto udp
+```
+
+等价的配置形式：
+
+```toml
+[[forwards]]
+name = "a-dns"
+listen = "127.0.0.1:15353"
+proto = "udp"
+hub = "auto"
+destination = { type = "address", host = "10.0.0.53", port = 53 }
 ```
 
 Local UDP Forward 与 SOCKS5 UDP ASSOCIATE 不同：前者目标固定；后者每个 SOCKS UDP 数据报可携带不同目标。
 
 每个本地来源 tuple 建立有界 association，复用设计文档 §7.4 的来源校验、TTL、队列、datagram_id、多目标隔离和 HOL 风险规则。Local UDP Forward 不保证游戏、语音或 QUIC 实时性。
+
+超过 payload 上限的数据报**整个丢弃并计数**（`oversized_dropped`），不会被截断成一个看起来合法的短数据报：接收缓冲比上限多一个字节，就是为了让"太大"可检测。控制连接关闭会立即取消该 association 的每条 route，包括正在解析名字或写 socket 的那些。
 
 ## 10. 可选虚拟域名
 

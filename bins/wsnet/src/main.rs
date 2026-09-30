@@ -38,7 +38,7 @@ use wsnet_control::{
 };
 use wsnet_forward::ForwardError;
 use wsnet_node::{Node, NodeOptions};
-use wsnet_routing::Proto;
+use wsnet_routing::{Destination, Proto};
 
 #[derive(Debug, Parser)]
 #[command(name = "wsnet", version, about = "wsnet node client and management CLI")]
@@ -468,6 +468,16 @@ impl Handler {
         &self,
         spec: wsnet_control::ForwardSpec,
     ) -> Result<(String, SocketAddr), Response> {
+        // The configuration and the CLI already refuse this, but the control
+        // endpoint is reachable by any local client, so the node refuses it too
+        // rather than binding a listener that would drop every datagram.
+        if spec.proto == Proto::Udp && matches!(spec.destination, Destination::Service { .. }) {
+            return Err(Response::Error(ErrorResponse::new(
+                ErrorCode::BadRequest,
+                "a udp forward cannot target a service yet; use an address destination \
+                 (see the development plan P07)",
+            )));
+        }
         let Some(manager) = self.manager() else {
             return Err(Response::Error(ErrorResponse::new(
                 ErrorCode::Unavailable,

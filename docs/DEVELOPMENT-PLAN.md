@@ -112,6 +112,9 @@
 
 **验收**：真 UDP socket 单包回显；60 KiB、上限+1、约62 KiB 数据报对照；DNS/发送/回复等待期间关闭 TCP control，任务与 socket 释放、旧包不再到达目标；洪泛时条数/字节预算不增长。IPv4/IPv6 都覆盖。
 
+**实施进度**：首包、截断检测+计数、不支持组合的绑定前拒绝（配置 / CLI / 控制面三层）、`direct` route 与 tunnel route 的取消信号、route 队列有界化都已实现，回归见 `crates/wsnet-forward/src/udp.rs` 的三个新测试与 `wsnet-config` 的 `udp_bounds_and_opt_in_are_enforced`。
+**尚缺专属回归**：取消路径目前只有实现没有测试（"DNS 挂起时关闭 TCP control，任务必须退出"、"慢发送洪泛下 route 队列不增长"、"IPv6 target"）。这些需要真实 socket 与一个可控的慢目标，留给本阶段补齐；在补上之前不要把这部分记为已验证。
+
 ### P04：真正的 T10 端到端背压
 
 **范围**：session engine、node carrier/http/ws/hub/stream、Hub session/dataplane/relay、limits/config。
