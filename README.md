@@ -53,7 +53,7 @@
 
 ### 实测记录
 
-`cargo test --workspace` 为 **739 passed / 0 failed**（P05 收尾后的 Windows 数字；按提交号对应的 Linux 记录见下），`cargo clippy --workspace --all-targets -- -D warnings` 干净。
+`cargo test --workspace` 为 **740 passed / 0 failed**（P06 第一步落地后的 Windows 数字；按提交号对应的 Linux 记录见下），`cargo clippy --workspace --all-targets -- -D warnings` 干净。
 
 **二进制产物**（P12 的一部分，两端都是 `cargo build --release --bin wsnet --bin wsnetd`，产物在各自的 `target/release/`，不随仓库提交）：
 

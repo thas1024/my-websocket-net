@@ -38,7 +38,7 @@ use wsnet_session::{
 };
 use wsnet_protocol::{MessageKind, Record};
 
-use crate::carrier::CarrierIo;
+use crate::carrier::{CarrierIo, CarrierKind};
 use crate::endpoint::{BoundSession, HubEndpoint, HubTransport};
 use crate::health::HealthTracker;
 use crate::inbound::{self, InboundPolicy};
@@ -310,12 +310,13 @@ impl HubSession {
         let closed = Arc::new(AtomicBool::new(false));
         let (commands, command_rx) = mpsc::unbounded_channel();
 
-        let (inbound, uplink) = Driver::merge_carriers(carriers);
+        let (inbound, uplink, carriers_gone) = Driver::merge_carriers(carriers);
         let driver = Driver {
             handle: handle.clone(),
             events: session.events,
             outbound: session.outbound,
             inbound,
+            carriers_gone,
             commands: command_rx,
             uplink,
             streams: HashMap::new(),
@@ -531,6 +532,8 @@ struct Driver {
     events: mpsc::UnboundedReceiver<SessionEvent>,
     outbound: wsnet_session::OutboundQueue,
     inbound: mpsc::UnboundedReceiver<Vec<u8>>,
+    /// Carriers that ended, so one death is not mistaken for a quiet peer.
+    carriers_gone: mpsc::UnboundedReceiver<CarrierGone>,
     commands: mpsc::UnboundedReceiver<Command>,
     uplink: Option<wsnet_session::OutboundSender>,
     streams: HashMap<u64, StreamSlot>,
@@ -564,6 +567,18 @@ enum Wake {
     StallCheck,
     /// The periodic keepalive, which is also the RTT probe.
     Keepalive,
+    /// One carrier ended while the session goes on.
+    CarrierGone(Option<CarrierGone>),
+}
+
+/// A carrier whose inbound half has ended.
+///
+/// The session outlives any single carrier (§5.3, §6.2), so this is what keeps
+/// "one carrier died" from being indistinguishable from "the peer went quiet": both
+/// look like silence on the merged inbound channel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct CarrierGone {
+    kind: CarrierKind,
 }
 
 impl Driver {
@@ -579,8 +594,14 @@ impl Driver {
     ) -> (
         mpsc::UnboundedReceiver<Vec<u8>>,
         Option<wsnet_session::OutboundSender>,
+        mpsc::UnboundedReceiver<CarrierGone>,
     ) {
         let (tx, rx) = mpsc::unbounded_channel();
+        // Section 5.3 and 6.2: several carriers carry one session, so one of them
+        // ending is not the session ending — but it has to be *visible*, or the only
+        // thing the node can observe is the union of all carriers and a lost uplink
+        // looks exactly like a quiet peer. The channel reports each one that goes.
+        let (gone_tx, gone_rx) = mpsc::unbounded_channel();
         let mut uplink = None;
         for io in carriers {
             let CarrierIo {
@@ -589,12 +610,17 @@ impl Driver {
                 outbound,
             } = io;
             let forward = tx.clone();
+            let gone = gone_tx.clone();
             tokio::spawn(async move {
                 while let Some(envelope) = inbound.recv().await {
                     if forward.send(envelope).is_err() {
                         break;
                     }
                 }
+                // Reached when the carrier's own task dropped its sender, which is
+                // how a closed socket, a failed POST loop or an ended SSE stream all
+                // present themselves.
+                let _ = gone.send(CarrierGone { kind });
             });
             debug!(carrier = kind.name(), "carrier bound");
             if kind.is_uplink_capable() && uplink.is_none() {
@@ -602,7 +628,8 @@ impl Driver {
             }
         }
         drop(tx);
-        (rx, uplink)
+        drop(gone_tx);
+        (rx, uplink, gone_rx)
     }
 
     async fn run(mut self) {
@@ -623,10 +650,35 @@ impl Driver {
                 envelope = self.inbound.recv() => Wake::Inbound(envelope),
                 envelope = self.outbound.recv() => Wake::Outbound(envelope),
                 event = self.events.recv() => Wake::Event(event),
+                gone = self.carriers_gone.recv() => Wake::CarrierGone(gone),
                 _ = stall_check.tick() => Wake::StallCheck,
                 _ = keepalive.tick() => Wake::Keepalive,
             };
             match wake {
+                Wake::CarrierGone(Some(gone)) => {
+                    // §5.3 and §6.2: the session outlives any one carrier, so this is
+                    // *reported* rather than treated as the session ending. It is also
+                    // the only moment at which the node can tell a dead uplink from a
+                    // peer that simply has nothing to say: both look like silence on
+                    // the merged inbound channel.
+                    warn!(
+                        hub = %self.handle.config().hub_id,
+                        carrier = gone.kind.name(),
+                        uplink_capable = gone.kind.is_uplink_capable(),
+                        "a carrier ended; the session continues on the others"
+                    );
+                    self.handle.set_state(SessionState::Degraded);
+                }
+                Wake::CarrierGone(None) => {
+                    // Every forwarding task is gone, so the session has no carrier
+                    // left. `Wake::Inbound(None)` reports the same thing for the data
+                    // path; this arm exists so the state is not left at `Degraded`
+                    // for a session that is over.
+                    debug!(
+                        hub = %self.handle.config().hub_id,
+                        "every carrier is gone"
+                    );
+                }
                 Wake::Keepalive => {
                     // §7.5's keepalive, and the RTT probe the recovery timeout is
                     // derived from. It is control traffic, so a saturated data lane
@@ -1261,5 +1313,77 @@ pub(crate) fn cached_outcome_error(request_id: [u8; 16], outcome: Outcome) -> No
         Outcome::Failed(bytes) => NodeError::CachedFailure {
             detail: String::from_utf8_lossy(&bytes).into_owned(),
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::carrier::CarrierKind;
+    use tokio::sync::mpsc;
+
+    /// §5.3/§6.2: one carrier ending is *reported*, and the session continues on
+    /// the others.
+    ///
+    /// Before this, a dead carrier was only observable as silence on the merged
+    /// inbound channel — which is exactly what a peer with nothing to send looks
+    /// like. A lost uplink therefore left the node retrying into a sender nobody was
+    /// reading, with no state change and no log.
+    #[tokio::test]
+    async fn a_carrier_ending_is_reported_without_ending_the_session() {
+        let (post_in_tx, post_in_rx) = mpsc::unbounded_channel();
+        let (sse_in_tx, sse_in_rx) = mpsc::unbounded_channel();
+        // The queue halves are kept alive on purpose: dropping them would close the
+        // senders, which is a state of its own and would muddy the assertion below.
+        let (post_uplink, _post_queue) = wsnet_session::outbound_lanes();
+        let (sse_uplink, _sse_queue) = wsnet_session::outbound_lanes();
+        let carriers = vec![
+            CarrierIo::new(CarrierKind::Post, post_in_rx, post_uplink),
+            CarrierIo::new(CarrierKind::Sse, sse_in_rx, sse_uplink),
+        ];
+        let (mut inbound, uplink, mut gone) = Driver::merge_carriers(carriers);
+        assert!(
+            uplink.is_some(),
+            "the POST carrier is the uplink-capable one"
+        );
+        assert!(
+            !uplink.as_ref().expect("just checked").is_closed(),
+            "the uplink starts open"
+        );
+
+        // Both alive: a record from either reaches the session, and nothing is
+        // reported as dead.
+        post_in_tx.send(vec![1]).unwrap();
+        assert_eq!(inbound.recv().await, Some(vec![1]));
+        assert!(
+            gone.try_recv().is_err(),
+            "no carrier has ended, so nothing may be reported"
+        );
+
+        // The SSE carrier ends. Its death must reach the session rather than being
+        // absorbed into the merged channel.
+        drop(sse_in_tx);
+        let event = tokio::time::timeout(Duration::from_secs(5), gone.recv())
+            .await
+            .expect("a carrier's death must be reported")
+            .expect("the liveness channel stays open while carriers remain");
+        assert_eq!(event.kind, CarrierKind::Sse);
+        assert!(!event.kind.is_uplink_capable());
+
+        // The session continues: the POST carrier still delivers.
+        post_in_tx.send(vec![2]).unwrap();
+        assert_eq!(inbound.recv().await, Some(vec![2]));
+
+        // And when the last carrier goes, the data path closes — which is the
+        // existing signal that the session is over.
+        drop(post_in_tx);
+        assert_eq!(inbound.recv().await, None);
+        assert_eq!(
+            tokio::time::timeout(Duration::from_secs(5), gone.recv())
+                .await
+                .expect("the last death must be reported")
+                .map(|event| event.kind),
+            Some(CarrierKind::Post)
+        );
     }
 }

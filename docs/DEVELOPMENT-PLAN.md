@@ -240,6 +240,12 @@
 
 ### P06：同会话换载体与降级
 
+**进度（只做了第 1 项的第一半，不构成 P06 完成）**：**载体的死亡现在可观测**。此前 `merge_carriers` 把每个载体的入站合并成一条通道，于是"某个载体死了"与"对端没话说"在节点侧完全同形：上行载体丢掉之后，节点还会往一个没人读的 sender 里重试，既不换状态也不留日志。
+- 现在每个载体的转发任务在入站结束后向一条独立的存活通道发 `CarrierGone { kind }`；驱动的 `select!` 多了一路 `Wake::CarrierGone`，收到就把会话置为 `SessionState::Degraded` 并 `warn!`（带上载体种类与它是否可作上行）。全部载体都消失时仍是原来的信号：合并通道关闭。
+- 回归 `a_carrier_ending_is_reported_without_ending_the_session`（`wsnet-node/src/hub.rs` 的测试模块）：两条载体，丢掉 SSE 那条 → 必须收到 `CarrierGone{Sse}`；此时 POST 那条仍能投递记录（会话没结束）；最后丢掉 POST → 合并通道关闭且收到第二条通知。**判定性**：把通知改成 `let _ = gone;` 后失败（拿不到事件），已实测。
+- **仍未做**（P06 的其余部分）：重绑状态机（`Ready → Degraded → 恢复成功/Closed` 的迁移与代际）、用新 `BindProof` 重绑同一个 session/epoch、旧代关闭回调不杀新代、WS 黑洞时停止无必要背景请求、`resume_grace_secs`/`data_fallback` 两个死配置。
+
+
 **范围**：node hub/endpoint/carrier/http/ws/node supervisor、Hub server/session 所有者生命周期。
 
 1. 引入载体存活通知、代际与重绑状态机：`Ready → Degraded → 恢复成功/Closed`。单个载体死亡要可观测，旧代关闭回调不能杀新代。
