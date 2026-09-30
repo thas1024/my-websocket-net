@@ -37,9 +37,10 @@ use wsnet_crypto::{
 };
 use wsnet_limits::{
     AEAD_TAG_LEN, CONTROL_QUEUE_BYTES, ENVELOPE_HEADER_LEN, FLOW_WINDOW_BYTES,
-    MAX_RECORD_PLAINTEXT, MAX_STREAMS_PER_SESSION, MAX_TCP_PAYLOAD, RECOVERY_WINDOW_SECS,
-    RETRANSMIT_MAX_ATTEMPTS, RETRANSMIT_TIMEOUT_MAX_MS, RETRANSMIT_TIMEOUT_MIN_MS,
-    SESSION_WINDOW_BYTES, STREAM_INITIAL_CREDIT,
+    MAX_RECORD_PLAINTEXT, MAX_STREAMS_PER_SESSION, MAX_TCP_PAYLOAD, PROGRESS_COALESCE_BYTES,
+    PROGRESS_COALESCE_MS, RECOVERY_WINDOW_SECS, RETRANSMIT_MAX_ATTEMPTS,
+    RETRANSMIT_TIMEOUT_MAX_MS, RETRANSMIT_TIMEOUT_MIN_MS, SESSION_WINDOW_BYTES,
+    STREAM_INITIAL_CREDIT,
 };
 use wsnet_protocol::{Canonical, MessageKind, Record, RecordError};
 use wsnet_routing::{Destination, Proto};
@@ -908,6 +909,14 @@ struct StreamEntry {
     peer_received: u64,
     /// Section 7.3's retained unacknowledged blocks.
     retransmit: Retransmit,
+    /// When the oldest un-sent consumption happened, if any.
+    ///
+    /// §7.5 coalesces `Progress`: one record per read would make a fast local reader
+    /// the session's busiest writer, and the credit it carries is cumulative, so
+    /// batching loses nothing. `None` means nothing is outstanding.
+    progress_pending_since: Option<std::time::Instant>,
+    /// Credit granted since the last `Progress` went out.
+    progress_unsent_bytes: u64,
     /// The granted flow window, held against the session ledger.
     ///
     /// Kept for its `Drop`: forgetting the stream is what returns the window to
@@ -930,6 +939,8 @@ impl StreamEntry {
             gap_since: None,
             peer_received: 0,
             retransmit: Retransmit::default(),
+            progress_pending_since: None,
+            progress_unsent_bytes: 0,
             _window: reservation,
         }
     }
@@ -1757,16 +1768,25 @@ impl SessionHandle {
     }
 
     /// Records that the application consumed bytes, emitting `Progress` when the
-    /// peer earned new credit.
+    /// peer earned new credit **and** §7.5's coalescing window has closed.
     ///
-    /// Section 7.5 is explicit that credit is replenished from what the
-    /// application *consumed*, never from what merely arrived.
+    /// Section 7.5 is explicit that credit is replenished from what the application
+    /// *consumed*, never from what merely arrived. What is new here is *when* the
+    /// record goes out: a `Progress` per read would be one record per local socket
+    /// read — the busiest writer on the session — while the credit it carries is
+    /// cumulative, so batching costs nothing. It goes out either when
+    /// `PROGRESS_COALESCE_BYTES` have accumulated or when `PROGRESS_COALESCE_MS` have
+    /// passed since the first unsent grant; [`Self::flush_progress`] is the second
+    /// half of that, for a reader that consumes a little and then stops.
+    ///
+    /// Returns the fields when a record was actually sent, so a caller can tell
+    /// "coalesced" from "sent" without watching the queue.
     pub fn consume(
         &self,
         stream_id: u64,
         bytes: u64,
     ) -> Result<Option<ProgressFields>, SessionError> {
-        let fields = {
+        let (fields, send_now) = {
             let mut streams = self.inner.streams.lock().expect("streams mutex");
             let entry = streams
                 .get_mut(&stream_id)
@@ -1775,15 +1795,72 @@ impl SessionHandle {
             if grant == 0 {
                 return Ok(None);
             }
-            ProgressFields {
+            entry.progress_unsent_bytes += grant;
+            let since = *entry
+                .progress_pending_since
+                .get_or_insert_with(std::time::Instant::now);
+            let send_now = entry.progress_unsent_bytes >= PROGRESS_COALESCE_BYTES as u64
+                || since.elapsed() >= Duration::from_millis(PROGRESS_COALESCE_MS);
+            let fields = ProgressFields {
                 stream_id,
                 received_offset: entry.credit.received(),
                 consumed_offset: entry.credit.consumed(),
                 limit_offset: entry.credit.limit(),
+            };
+            if send_now {
+                entry.progress_pending_since = None;
+                entry.progress_unsent_bytes = 0;
             }
+            (fields, send_now)
         };
+        if !send_now {
+            return Ok(None);
+        }
         self.send_control(MessageKind::Progress, fields.to_canonical())?;
         Ok(Some(fields))
+    }
+
+    /// Sends every coalesced `Progress` whose window has closed (§7.5).
+    ///
+    /// The drivers call this on their periodic tick. It is also what §7.5 asks for
+    /// during recovery — a cumulative refresh every 500 ms — because a stream that is
+    /// being re-sent has a reader that is waiting rather than consuming, so the
+    /// consumption-driven path above would never fire.
+    ///
+    /// Returns how many records went out. A refusal is not an error: control's
+    /// reserve can be spent, and the next tick tries again.
+    pub fn flush_progress(&self) -> usize {
+        let due: Vec<ProgressFields> = {
+            let mut streams = self.inner.streams.lock().expect("streams mutex");
+            streams
+                .iter_mut()
+                .filter_map(|(stream_id, entry)| {
+                    let since = entry.progress_pending_since?;
+                    if since.elapsed() < Duration::from_millis(PROGRESS_COALESCE_MS) {
+                        return None;
+                    }
+                    entry.progress_pending_since = None;
+                    entry.progress_unsent_bytes = 0;
+                    Some(ProgressFields {
+                        stream_id: *stream_id,
+                        received_offset: entry.credit.received(),
+                        consumed_offset: entry.credit.consumed(),
+                        limit_offset: entry.credit.limit(),
+                    })
+                })
+                .collect()
+        };
+        let mut sent = 0;
+        for fields in due {
+            if self
+                .send_control(MessageKind::Progress, fields.to_canonical())
+                .is_err()
+            {
+                break;
+            }
+            sent += 1;
+        }
+        sent
     }
 
     /// Sends the current cumulative `Progress` regardless of new credit, for the
@@ -2562,6 +2639,92 @@ mod tests {
         );
     }
 
+    /// §7.5: `Progress` is coalesced, and the tick is what finishes the job.
+    ///
+    /// One record per read made a fast local reader the session's busiest writer
+    /// while the credit it carries is cumulative, so batching loses nothing. The two
+    /// halves matter separately: a burst is sent as soon as it is big enough, and a
+    /// *small* read is sent by the periodic flush rather than waiting for more
+    /// consumption that may never come — which is exactly the state a stalled stream
+    /// is in, because its reader is waiting rather than reading.
+    #[tokio::test]
+    async fn progress_is_coalesced_and_the_tick_flushes_it() {
+        // Built by hand so the test can feed exactly the records it means to.
+        let node = Session::new(node_config(), keys());
+        let hub = Session::new(hub_config(), keys());
+        let node_handle = node.handle.clone();
+        let hub_handle = hub.handle.clone();
+        let mut node_session = node;
+        let mut hub_session = hub;
+        node_handle.set_state(SessionState::Ready);
+        hub_handle.set_state(SessionState::Ready);
+
+        let (stream_id, _) = node_handle
+            .open(Destination::address("a", 1), vec![], Proto::Tcp, [1u8; 16])
+            .unwrap();
+        // The `Open` has to reach the Hub for the stream to exist there.
+        let open = node_session.outbound.try_recv().expect("the Open envelope");
+        assert!(hub_handle.feed_lossy(open.as_bytes()));
+
+        // Four kilobytes arrive and the application consumes them. That is a small
+        // read: it must not become a record of its own.
+        hub_handle.send_data(stream_id, &[0x61; 4096]).unwrap();
+        let data = hub_session.outbound.try_recv().expect("the Data envelope");
+        assert!(node_handle.feed_lossy(data.as_bytes()));
+        assert!(
+            node_handle.consume(stream_id, 4096).unwrap().is_none(),
+            "a single small read must not become a record of its own"
+        );
+        assert!(
+            node_session.outbound.try_recv().is_err(),
+            "nothing may go out before the window closes"
+        );
+
+        // Once the window has closed, the tick sends it. Cumulative, so the peer
+        // learns both the received and the consumed offset.
+        tokio::time::sleep(Duration::from_millis(PROGRESS_COALESCE_MS + 20)).await;
+        assert_eq!(
+            node_handle.flush_progress(),
+            1,
+            "the tick must flush the held grant"
+        );
+        let envelope = node_session
+            .outbound
+            .try_recv()
+            .expect("the coalesced Progress envelope");
+        assert!(
+            !envelope.is_bulk(),
+            "Progress is control: a saturated data lane must not delay it"
+        );
+        assert_eq!(
+            node_handle.progress_fields(stream_id).unwrap().consumed_offset,
+            4096,
+            "the record carries what was consumed, not what arrived"
+        );
+        assert_eq!(
+            node_handle.flush_progress(),
+            0,
+            "a second tick has nothing left to send"
+        );
+
+        // A grant at the coalescing size does not wait for the tick.
+        hub_handle
+            .send_data(stream_id, &vec![0x62; PROGRESS_COALESCE_BYTES])
+            .unwrap();
+        let burst: Vec<Outbound> =
+            std::iter::from_fn(|| hub_session.outbound.try_recv().ok()).collect();
+        for envelope in &burst {
+            assert!(node_handle.feed_lossy(envelope.as_bytes()));
+        }
+        assert!(
+            node_handle
+                .consume(stream_id, PROGRESS_COALESCE_BYTES as u64)
+                .unwrap()
+                .is_some(),
+            "a grant at the coalescing size goes out immediately"
+        );
+    }
+
     #[tokio::test]
     async fn opening_a_stream_installs_state_on_both_ends() {
         let (node, hub, pump) = pair();
@@ -2714,12 +2877,20 @@ mod tests {
 
         // Nothing consumed yet: no new credit may be granted.
         assert!(hub.consume(stream_id, 0).unwrap().is_none());
-        // Consuming grants exactly what was consumed.
-        let progress = hub.consume(stream_id, 10).unwrap().unwrap();
-        assert_eq!(progress.consumed_offset, 10);
-        assert_eq!(progress.limit_offset, STREAM_INITIAL_CREDIT + 10);
+        // Consuming grants exactly what was consumed. The *record* is coalesced
+        // (§7.5), so a ten-byte grant is held for the tick — but the counters it will
+        // carry are already updated, which is what this asserts.
+        assert!(
+            hub.consume(stream_id, 10).unwrap().is_none(),
+            "a ten-byte grant is too small to send on its own"
+        );
+        let fields = hub.progress_fields(stream_id).unwrap();
+        assert_eq!(fields.consumed_offset, 10);
+        assert_eq!(fields.limit_offset, STREAM_INITIAL_CREDIT + 10);
 
-        // The node must see the raised limit.
+        // The node must see the raised limit once the coalesced record goes out.
+        tokio::time::sleep(Duration::from_millis(PROGRESS_COALESCE_MS + 20)).await;
+        assert_eq!(hub.flush_progress(), 1);
         wait_for(|| node.offsets(stream_id).map(|o| o.1) == Some(STREAM_INITIAL_CREDIT + 10)).await;
         pump.abort();
     }

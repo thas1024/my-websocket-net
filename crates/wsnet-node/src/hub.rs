@@ -641,6 +641,11 @@ impl Driver {
                     self.flush_uplink();
                 }
                 Wake::StallCheck => {
+                    // §7.5's coalesced `Progress`: a reader that consumed a little and
+                    // then stopped would otherwise leave that credit unsent, and a
+                    // stream waiting on a re-send has a reader that is not consuming
+                    // at all.
+                    self.handle.flush_progress();
                     // Recovery first, then the deadline: a stream that a re-send
                     // rescued must not be reset in the same tick.
                     self.resume_stalled_streams();

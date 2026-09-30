@@ -666,6 +666,12 @@ impl Hub {
                 if entry.is_closed() {
                     continue;
                 }
+                // §7.5's coalesced `Progress`, on the Hub's own tick: the Hub's
+                // readers are relay tasks, so a consumption-driven flush would be
+                // late exactly when a stream is stalled.
+                if entry.handle.flush_progress() > 0 {
+                    entry.flush_outbound();
+                }
                 entry.resume_stalled_streams();
                 hub.fail_unrecoverable_streams(&entry);
             }

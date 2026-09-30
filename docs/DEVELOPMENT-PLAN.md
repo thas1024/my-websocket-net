@@ -202,6 +202,13 @@
   - 回归 `the_recovery_timeout_follows_the_measured_round_trip`：没样本 → 500 ms；未经请求的 `Pong` 不改变它；延迟 300 ms 的一次真实往返把它抬到下限之上；再断言估计在两次样本之间稳定。**判定性**：去掉 `Pong` 分派里的采样后失败（`got 500ms`），已实测。
 - 第 4 项的其余情形（Fin 先到、Progress 丢失）与第 5、6 项仍未开始。
 
+**P05 进度（第五轮，未提交时的工作内容）**：
+
+- 第 5 项的**合并那一半完成**。此前 `consume()` 每读一次就发一个 `Progress`：本地读者每读一次 socket 就写一条记录，而它携带的 credit 是**累计值**，所以合并不丢任何信息。现在 `consume` 只在两种条件下发：累计未发 credit ≥ `PROGRESS_COALESCE_BYTES`（32 KiB），或自第一笔未发授权起 ≥ `PROGRESS_COALESCE_MS`（50 ms）。
+- 另一半是**周期性冲刷** `SessionHandle::flush_progress()`：读者读一点点就停下（流被卡住时正是这个状态——它在等而不是在读），合并中的 credit 就没人发。两个驱动现在都在自己的 tick 上调用它（节点 500 ms 的 stall check、Hub 250 ms 的监督），这也正好是 §7.5 说的"恢复期 500 ms 累计刷新"。
+- **合并带来的行为变化必须记下来**：三条既有测试立刻失败，因为它们都假设"小额度 `consume` 立刻产生记录"。它们测的意图（credit 由 consumed 而非 received 授予）没变，变的是记录什么时候发出去；三条都改成断言**计数器已更新 + tick 后记录才出**。其中 `shutdown_waits_for_bytes_buffered_by_a_full_window` 尤其说明问题：它没有驱动在跑，所以 credit 永远发不出去、半关闭一直等到超时——这不是缺陷，而是"合并必须有 tick 配套"的实证。
+- 回归 `progress_is_coalesced_and_the_tick_flushes_it`：4 KiB 的一次读不发记录；50 ms 后 tick 发出**一条**控制车道的记录，携带的是 consumed 偏移；第二次 tick 无事可做；一次性 32 KiB 的授权立刻发出。**判定性**：把 `send_now` 改成恒真（即"每次读都发"）后失败，已实测。
+
 **P05 进度（第二轮，未提交时的工作内容）**：
 
 - 第 2 项**完成**。`Retransmit` 的 `rounds`（每流终身累计）换成了 `window_started`（一次恢复区间），额度改为**每块 `attempts < RETRANSMIT_MAX_ATTEMPTS`**（不再只自增不判定）加**每个区间 `RECOVERY_WINDOW_SECS = 10`**；`release_acknowledged` 现在返回"是否真的释放了块"，并在释放时关闭区间、复位退避与 `next_at`，这就是"正常进展后新块不继承耗尽额度"。

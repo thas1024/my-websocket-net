@@ -798,7 +798,13 @@ mod tests {
         stream.flush().await.unwrap();
 
         wait_for(|| hub.offsets(stream.stream_id()).map(|o| o.2) == Some(10)).await;
-        let progress = hub.consume(stream.stream_id(), 10).unwrap().unwrap();
+        // Ten bytes is a small grant, so §7.5 holds the record for the tick; the
+        // granted window is already updated, which is what this asserts.
+        assert!(
+            hub.consume(stream.stream_id(), 10).unwrap().is_none(),
+            "a ten-byte grant is coalesced rather than sent on its own"
+        );
+        let progress = hub.progress_fields(stream.stream_id()).unwrap();
         assert_eq!(progress.consumed_offset, 10);
         // The granted window grew by exactly what was consumed.
         assert!(progress.limit_offset > wsnet_limits::STREAM_INITIAL_CREDIT);
@@ -857,7 +863,17 @@ mod tests {
 
         // Once the peer consumes what it has, the window reopens, the buffered
         // bytes go out, and only then is the `Fin` sent.
+        //
+        // The grant is coalesced (§7.5), and it is the driver's periodic tick that
+        // flushes it — there is no driver in this harness, so the test plays that
+        // part. Without it the peer would never learn about the consumption, which is
+        // exactly the delay the 500 ms tick bounds in production.
         hub.consume(stream.stream_id(), window).unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(
+            wsnet_limits::PROGRESS_COALESCE_MS + 20,
+        ))
+        .await;
+        assert_eq!(hub.flush_progress(), 1, "the tick must release the grant");
         tokio::time::timeout(std::time::Duration::from_secs(5), stream.shutdown())
             .await
             .expect("shutdown must finish once the buffered bytes were sent")
