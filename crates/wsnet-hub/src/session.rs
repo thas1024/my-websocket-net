@@ -26,7 +26,7 @@ use wsnet_limits::{
 use wsnet_operation::{
     Admit, OperationConfig, OperationError, OperationHash, OperationState, OperationTable, Outcome,
 };
-use wsnet_session::{OpenStatus, Outbound, SessionEvent, SessionHandle, SessionState};
+use wsnet_session::{OpenStatus, SessionEvent, SessionHandle, SessionState};
 
 use crate::hub::Clock;
 
@@ -75,7 +75,9 @@ pub(crate) struct SessionEntry {
 
 struct Pump {
     events: mpsc::UnboundedReceiver<SessionEvent>,
-    outbound: mpsc::UnboundedReceiver<Outbound>,
+    /// Control first (§7.5): the Hub's downlink fan-out drains this, so a queued
+    /// `Progress` or `Reset` is published ahead of bulk data.
+    outbound: wsnet_session::OutboundQueue,
     /// One event sink per live stream task, keyed by stream id.
     ///
     /// Section 7.1 gives every leg of a stream its own local mapping, so the

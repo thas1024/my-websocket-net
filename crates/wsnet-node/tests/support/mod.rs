@@ -479,8 +479,7 @@ impl HubTransport for StubCarrier {
             let (inbound_tx, inbound_rx) = mpsc::unbounded_channel();
             // The stub is a carrier, so it holds the budget value across its write
             // exactly as a real one does; it just writes the bytes to a frame.
-            let (outbound_tx, mut outbound_rx) =
-                mpsc::unbounded_channel::<wsnet_session::Outbound>();
+            let (outbound_tx, mut outbound_rx) = wsnet_session::outbound_lanes();
 
             tokio::spawn(async move {
                 while let Some(body) = outbound_rx.recv().await {

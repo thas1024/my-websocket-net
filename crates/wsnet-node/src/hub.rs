@@ -517,10 +517,10 @@ impl HubSession {
 struct Driver {
     handle: SessionHandle,
     events: mpsc::UnboundedReceiver<SessionEvent>,
-    outbound: mpsc::UnboundedReceiver<Outbound>,
+    outbound: wsnet_session::OutboundQueue,
     inbound: mpsc::UnboundedReceiver<Vec<u8>>,
     commands: mpsc::UnboundedReceiver<Command>,
-    uplink: Option<mpsc::UnboundedSender<Outbound>>,
+    uplink: Option<wsnet_session::OutboundSender>,
     streams: HashMap<u64, StreamSlot>,
     /// Services this node publishes, as registered in its `Hello`.
     ///
@@ -564,7 +564,7 @@ impl Driver {
         carriers: Vec<CarrierIo>,
     ) -> (
         mpsc::UnboundedReceiver<Vec<u8>>,
-        Option<mpsc::UnboundedSender<Outbound>>,
+        Option<wsnet_session::OutboundSender>,
     ) {
         let (tx, rx) = mpsc::unbounded_channel();
         let mut uplink = None;

@@ -145,6 +145,13 @@
   - 顺序契约：release 不被记忆，所以**先注册再重读预算**（`flush_writes` 里用 `registered` 标志让连续两次拒绝退化为等待而不是自旋）。
   - 回归 `a_full_carrier_lane_is_backpressure_rather_than_a_broken_pipe`：两条流、一个只能装下一条记录的载体队列，第二条流必然撞 `QueueFull`；测试用**手工 `Waker`+`Context` 轮询**而不是 `timeout(flush())`，因为后者的任务会被无关原因重新轮询，从而让"缺少 waker"变得不可见。两半都实测过：改回 `broken_pipe` 时 `write_all` 报断链；去掉注册时"必须被队列释放唤醒"的断言失败（第一版 `timeout` 写法在去掉注册后**照样通过**，这也是把它换掉的原因）。
 - 第 3 项、第 5 项、独立优先控制队列仍然**未开始**。
+
+**P04 进度（第三轮，未提交时的工作内容）**：
+
+- 第 2 项的**优先级调度完成**，第 3 项仍未开始。出站不再是一条 FIFO：`wsnet-session` 现在有两条真实通道，由 `outbound_lanes()` 一起给出，`OutboundSender::send` 按 `Outbound::is_bulk()` 自动分道（生产者无法把业务数据塞进控制队列），`OutboundQueue` 是消费者唯一的视图，`recv`/`try_recv` 一律控制优先（`async recv` 用 `biased` 的 `select!`）。节点驱动、HTTP/WS 载体、Hub 的 `SessionEntry::flush_locked` 都改用它。
+- 回归 `control_is_served_ahead_of_queued_bulk_data`：先排两条 `Data`，再排一条 `Ping`，断言消费者取到的第一条仍是控制帧，且两条数据一条不少。把 `try_recv` 改成数据优先即失败（已实测）。
+- **一条差点造成数据截断的教训**：第一版把 `Fin` 留在控制车道，于是同一个流的 `Fin` 会越过它自己的 `Data`，接收侧按 §7.2 丢弃 `Fin` 之后的数据，六个端到端测试（`multihop` ×2、`reverse_access` ×3、relay 的 half-close）出现截断。修正后的判据不是"重不重要"而是两句话：**业务车道装"流内有序"的消息（`Data`/`Fin`/`Datagram`），控制车道装"越早越好"的消息（`Progress`/`Reset`/`Resume`/保活/握手）**。`is_bulk` 的文档注释里写着这条理由，以及当初失败的那六个测试名。
+- 第 3 项（HTTP 独立控制请求路径）**仍然是缺口**：POST 载体还是一条循环，重试中的数据请求会挡住控制请求；第 5 项（逐流公平调度）与 ≤100 ms 时限断言也未开始。
 - **诚实性说明**：`wsnet-hub` 里新增的 `a_short_send_keeps_exactly_the_unqueued_bytes` **不能**证明短发送修复。默认 `flow_window == RETRANSMIT_BUFFER_BYTES == 256 KiB` 时，peer 的 credit 必然先于本端保留区触底，因此它走的是 `CreditExceeded` 分支，在带缺陷的 `Ok(_) => pending.clear()` 版本上**照样通过**（已实测）。它现在只作为"两个 Hub 调用点仍走 `push_pending`"的形状钉，判定性回归在 `wsnet-session` 的 `a_short_send_keeps_exactly_the_unqueued_bytes`（`wide_window_pair`，更宽的 flow window）。
 
 ### P05：补全双向 Resume 与 Progress

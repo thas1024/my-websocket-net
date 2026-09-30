@@ -58,7 +58,7 @@ pub struct CarrierIo {
     ///
     /// This half is unused, and therefore dropped, for a carrier that is not
     /// uplink capable.
-    pub outbound: mpsc::UnboundedSender<wsnet_session::Outbound>,
+    pub outbound: wsnet_session::OutboundSender,
 }
 
 impl CarrierIo {
@@ -66,7 +66,7 @@ impl CarrierIo {
     pub fn new(
         kind: CarrierKind,
         inbound: mpsc::UnboundedReceiver<Vec<u8>>,
-        outbound: mpsc::UnboundedSender<wsnet_session::Outbound>,
+        outbound: wsnet_session::OutboundSender,
     ) -> Self {
         CarrierIo {
             kind,

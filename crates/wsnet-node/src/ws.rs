@@ -289,7 +289,7 @@ impl HubTransport for WsTransport {
         Box::pin(async move {
             let socket = WsTransport::connect(request?, timeout).await?;
             let (inbound_tx, inbound_rx) = mpsc::unbounded_channel();
-            let (outbound_tx, outbound_rx) = mpsc::unbounded_channel();
+            let (outbound_tx, outbound_rx) = wsnet_session::outbound_lanes();
             let (probe_tx, probe_rx) = mpsc::unbounded_channel();
             *lock(&probe_slot) = Some(probe_tx);
             // One socket carries both directions, so there is exactly one carrier
@@ -375,7 +375,7 @@ impl HubTransport for WsTransport {
 fn pump_socket(
     socket: Socket,
     inbound: mpsc::UnboundedSender<Vec<u8>>,
-    mut outbound: mpsc::UnboundedReceiver<wsnet_session::Outbound>,
+    mut outbound: wsnet_session::OutboundQueue,
     mut probes: mpsc::UnboundedReceiver<Probe>,
 ) -> impl std::future::Future<Output = ()> {
     let (mut sink, mut stream): (SplitSink<Socket, Message>, SplitStream<Socket>) = socket.split();

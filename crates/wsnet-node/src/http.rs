@@ -250,7 +250,7 @@ impl HubTransport for HttpTransport {
         let events_url = self.events_url();
         let timeout = self.request_timeout;
         Box::pin(async move {
-            let (uplink_tx, uplink_rx) = mpsc::unbounded_channel();
+            let (uplink_tx, uplink_rx) = wsnet_session::outbound_lanes();
             // The POST response is the bounded fallback when SSE is unavailable;
             // polling while SSE is healthy would be needless background traffic.
             let (post_tx, post_rx) = mpsc::unbounded_channel();
@@ -273,7 +273,7 @@ impl HubTransport for HttpTransport {
                 // The SSE half gets an outbound channel nobody drains; the
                 // session driver drops it, which is what keeps section 6.1's
                 // downlink-only rule true by construction.
-                CarrierIo::new(CarrierKind::Sse, sse_rx, mpsc::unbounded_channel().0),
+                CarrierIo::new(CarrierKind::Sse, sse_rx, wsnet_session::outbound_lanes().0),
             ])
         })
     }
@@ -345,19 +345,42 @@ fn append_post_envelope<E: AsRef<[u8]>>(
     Ok(())
 }
 
+/// The uplink view a POST batch is filled from.
+///
+/// A trait rather than a concrete receiver because the session's outbound half is
+/// a two-lane queue ([`wsnet_session::OutboundQueue`], control first) while some
+/// tests feed a plain channel. The batch helpers only ever need "give me the next
+/// record", so this is all the abstraction they take on.
+trait UplinkSource<E> {
+    /// The next record, or `None` when nothing is ready.
+    fn try_next(&mut self) -> Option<E>;
+}
+
+impl<E> UplinkSource<E> for mpsc::UnboundedReceiver<E> {
+    fn try_next(&mut self) -> Option<E> {
+        self.try_recv().ok()
+    }
+}
+
+impl UplinkSource<wsnet_session::Outbound> for wsnet_session::OutboundQueue {
+    fn try_next(&mut self) -> Option<wsnet_session::Outbound> {
+        self.try_recv().ok()
+    }
+}
+
 /// Fills the current batch, leaving the first non-fitting record pending.
-fn fill_post_batch<E: AsRef<[u8]>>(
+fn fill_post_batch<E: AsRef<[u8]>, U: UplinkSource<E>>(
     batch: &mut Vec<E>,
     wire_bytes: &mut usize,
     pending: &mut Option<E>,
-    uplink: &mut mpsc::UnboundedReceiver<E>,
+    uplink: &mut U,
 ) {
     while batch.len() < MAX_POST_BATCH_RECORDS {
         let envelope = match pending.take() {
             Some(envelope) => envelope,
-            None => match uplink.try_recv() {
-                Ok(envelope) => envelope,
-                Err(_) => return,
+            None => match uplink.try_next() {
+                Some(envelope) => envelope,
+                None => return,
             },
         };
         match append_post_envelope(batch, wire_bytes, envelope) {
@@ -385,9 +408,9 @@ fn fill_post_batch<E: AsRef<[u8]>>(
 ///   poll is disabled, so a retained record could sit unsent forever if nothing
 ///   else was ever written — even though the bytes were already accepted from
 ///   the application.
-fn retained_post_batch<E: AsRef<[u8]>>(
+fn retained_post_batch<E: AsRef<[u8]>, U: UplinkSource<E>>(
     pending: &mut Option<E>,
-    uplink: &mut mpsc::UnboundedReceiver<E>,
+    uplink: &mut U,
 ) -> Option<Result<Vec<E>, E>> {
     let first = pending.take()?;
     let mut batch = Vec::new();
@@ -421,7 +444,7 @@ fn spawn_post_carrier(
     url: String,
     timeout: Duration,
     session: BoundSession,
-    mut uplink: mpsc::UnboundedReceiver<wsnet_session::Outbound>,
+    mut uplink: wsnet_session::OutboundQueue,
     inbound: mpsc::UnboundedSender<Vec<u8>>,
     sse_active: Arc<AtomicBool>,
 ) {

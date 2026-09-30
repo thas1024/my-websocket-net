@@ -368,8 +368,8 @@ pub struct Session {
     pub handle: SessionHandle,
     /// Events for the caller to arbitrate.
     pub events: mpsc::UnboundedReceiver<SessionEvent>,
-    /// Sealed envelopes to hand to a carrier.
-    pub outbound: mpsc::UnboundedReceiver<Outbound>,
+    /// Sealed envelopes to hand to a carrier, control first (§7.5).
+    pub outbound: OutboundQueue,
 }
 
 /// What happened when buffered bytes were offered to a session.
@@ -513,6 +513,128 @@ impl Drop for BudgetPermit {
     }
 }
 
+/// The two lanes a consumer drains, control first.
+///
+/// Section 7.5 splits the session window into a bulk data lane and an independent
+/// control queue, and requires control to be *schedulable* — `Progress` is what
+/// unblocks the sender that filled the data lane, so a consumer that can only see
+/// one FIFO would deadlock exactly when it matters. The engine therefore keeps two
+/// channels and hands out this type as the single view a consumer needs: every
+/// receive prefers control, and the emptiness questions answer for both.
+///
+/// A wrapper rather than two public receivers so existing consumers keep one
+/// `recv`/`try_recv`/`is_empty` shape and cannot accidentally drain data first.
+#[derive(Debug)]
+pub struct OutboundQueue {
+    control: mpsc::UnboundedReceiver<Outbound>,
+    data: mpsc::UnboundedReceiver<Outbound>,
+}
+
+impl OutboundQueue {
+    /// The next envelope, control first.
+    ///
+    /// Returns `None` only once both lanes are closed and empty.
+    pub async fn recv(&mut self) -> Option<Outbound> {
+        loop {
+            match self.try_recv() {
+                Ok(envelope) => return Some(envelope),
+                // Both lanes are closed and drained.
+                Err(mpsc::error::TryRecvError::Disconnected) => return None,
+                Err(mpsc::error::TryRecvError::Empty) => {}
+            }
+            let control_open = !self.control.is_closed();
+            tokio::select! {
+                biased;
+                envelope = self.control.recv(), if control_open => {
+                    if envelope.is_some() {
+                        return envelope;
+                    }
+                }
+                envelope = self.data.recv() => return envelope,
+            }
+        }
+    }
+
+    /// The next envelope if one is ready, control first.
+    pub fn try_recv(&mut self) -> Result<Outbound, mpsc::error::TryRecvError> {
+        match self.control.try_recv() {
+            Ok(envelope) => Ok(envelope),
+            Err(mpsc::error::TryRecvError::Empty) => self.data.try_recv(),
+            Err(mpsc::error::TryRecvError::Disconnected) => match self.data.try_recv() {
+                Ok(envelope) => Ok(envelope),
+                // Control is gone but data is still open, so this is "nothing
+                // ready", not "the session ended".
+                Err(mpsc::error::TryRecvError::Empty) if !self.data.is_closed() => {
+                    Err(mpsc::error::TryRecvError::Empty)
+                }
+                Err(error) => Err(error),
+            },
+        }
+    }
+
+    /// Whether both lanes are empty.
+    pub fn is_empty(&self) -> bool {
+        self.control.is_empty() && self.data.is_empty()
+    }
+
+    /// How many envelopes are queued across both lanes.
+    pub fn len(&self) -> usize {
+        self.control.len() + self.data.len()
+    }
+}
+
+/// The sending half of [`OutboundQueue`].
+///
+/// Routing by lane lives here rather than at every call site: a producer hands
+/// over an envelope and cannot put bulk data in control's queue by mistake, which
+/// is the property §7.5 needs and the one a pair of raw senders would leave to
+/// discipline. Cloning shares the same two lanes, so a driver and a health probe
+/// can both hold one.
+#[derive(Debug, Clone)]
+pub struct OutboundSender {
+    control: mpsc::UnboundedSender<Outbound>,
+    data: mpsc::UnboundedSender<Outbound>,
+}
+
+impl OutboundSender {
+    /// Queues one envelope on the lane it belongs to.
+    ///
+    /// Returns the envelope back when both lanes are closed, so the caller can
+    /// tell "the session is over" from "queued".
+    pub fn send(&self, envelope: Outbound) -> Result<(), Outbound> {
+        let lane = if envelope.is_bulk() {
+            &self.data
+        } else {
+            &self.control
+        };
+        lane.send(envelope).map_err(|error| error.0)
+    }
+
+    /// Whether both lanes are closed.
+    pub fn is_closed(&self) -> bool {
+        self.control.is_closed() || self.data.is_closed()
+    }
+}
+
+/// Creates §7.5's two lanes and both halves.
+///
+/// One constructor so a producer cannot end up with a queue nobody drains, or
+/// with the two halves of different lanes.
+pub fn outbound_lanes() -> (OutboundSender, OutboundQueue) {
+    let (control_tx, control_rx) = mpsc::unbounded_channel();
+    let (data_tx, data_rx) = mpsc::unbounded_channel();
+    (
+        OutboundSender {
+            control: control_tx,
+            data: data_tx,
+        },
+        OutboundQueue {
+            control: control_rx,
+            data: data_rx,
+        },
+    )
+}
+
 /// One sealed envelope on its way to a carrier, with the queue budget it holds.
 ///
 /// Section 7.5 makes the queue a *byte* budget rather than a message count, so
@@ -526,24 +648,27 @@ pub struct Outbound {
     envelope: Vec<u8>,
     /// `None` only for a value built by a test that bypasses the budget.
     _permit: Option<BudgetPermit>,
+    /// Whether this envelope belongs to the bulk data lane.
+    ///
+    /// Section 7.5 keeps control schedulable while data is saturated, and a
+    /// consumer can only honour that if it can tell the two apart without parsing
+    /// the record.
+    is_bulk: bool,
 }
 
 impl Outbound {
-    /// Wraps an already-sealed envelope without taking queue budget.
-    ///
-    /// Only for code that produced the bytes outside the engine — a test that wants
-    /// to hand-feed one specific record, for instance. Every production path goes
-    /// through [`SessionHandle::send`], which reserves the budget first.
-    pub fn without_budget(envelope: Vec<u8>) -> Self {
-        Outbound {
-            envelope,
-            _permit: None,
-        }
-    }
-
     /// The sealed bytes to write.
     pub fn as_bytes(&self) -> &[u8] {
         &self.envelope
+    }
+
+    /// Whether this envelope is bulk business data rather than control.
+    ///
+    /// `Data` and `Datagram` are bulk; `Progress`, `Resume`, `Reset`, keepalives
+    /// and the handshake are control. A consumer that has to choose drains control
+    /// first — [`OutboundQueue`] does exactly that.
+    pub fn is_bulk(&self) -> bool {
+        self.is_bulk
     }
 
     /// Takes the sealed bytes, releasing the queue budget as it goes.
@@ -577,7 +702,7 @@ impl AsRef<[u8]> for Outbound {
     }
 }
 
-/// Which queue budget a message draws on.
+/// Which queue budget a message draws on, and which lane it is served from.
 ///
 /// Section 7.5 gives control its own 64 KiB per session so that a saturated
 /// payload queue cannot delay `Progress`, `Resume`, `Reset` or a keepalive. The
@@ -585,16 +710,26 @@ impl AsRef<[u8]> for Outbound {
 /// queue block it", and it has to be about the *kind of traffic*, not about the
 /// message:
 ///
-/// * `Data` and `Datagram` are both payload. A `Datagram` is a whole UDP datagram,
-///   so it is bounded per association upstream (section 7.4's queue), but it is
-///   still traffic an application generates at will and it must not be able to
-///   spend control's reserve. Letting it fall back there means a UDP burst can
-///   exhaust the 64 KiB that exists precisely so the `Reset` following the burst
-///   can still go out — which is the failure the reserve was added to prevent.
+/// * `Data`, `Datagram` and `Fin` are the payload lane. `Data` and `Fin` because
+///   the two are ordered against each other: §7.2 makes the `Fin` declare a final
+///   offset covering everything the application wrote, and a receiver drops data
+///   that arrives after the `Fin` it already saw. Serving `Fin` from the control
+///   lane would let it overtake its own stream's `Data` — which is exactly what the
+///   first version of this split did, and it broke six end-to-end tests
+///   (`multihop` ×2, `reverse_access` ×3, `relay::a_fin_from_the_publisher_half…`)
+///   with truncated transfers. `Datagram` because a UDP datagram is traffic an
+///   application generates at will: it must not be able to spend control's
+///   reserve, or a burst exhausts the 64 KiB that exists precisely so the `Reset`
+///   following the burst still goes out.
 /// * Everything else is control and may use its reserve, falling back to the
-///   payload lane when that still has room.
+///   payload lane when that still has room. These are the messages whose early
+///   delivery is the point: `Progress` unblocks a sender whose data is queued, and
+///   `Reset` ends a stream that is stuck.
 const fn is_bulk(kind: MessageKind) -> bool {
-    matches!(kind, MessageKind::Data | MessageKind::Datagram)
+    matches!(
+        kind,
+        MessageKind::Data | MessageKind::Datagram | MessageKind::Fin
+    )
 }
 
 /// A cloneable handle to one session.
@@ -609,7 +744,7 @@ struct Inner {
     keys: SessionKeys,
     send_allocator: PacketNoAllocator,
     recv_window: Mutex<ReplayWindow>,
-    outbound: mpsc::UnboundedSender<Outbound>,
+    outbound: OutboundSender,
     events: mpsc::UnboundedSender<SessionEvent>,
     state: Mutex<SessionState>,
     streams: Mutex<HashMap<u64, StreamEntry>>,
@@ -771,7 +906,10 @@ impl Session {
     /// [`SessionHandle`] because it returns the whole session: a handle alone
     /// would leave the caller holding nothing to read events or envelopes from.
     pub fn new(config: SessionConfig, keys: SessionKeys) -> Session {
-        let (outbound_tx, outbound_rx) = mpsc::unbounded_channel();
+        // §7.5's two lanes. Separate channels, not one FIFO with a marker: a
+        // consumer can only schedule control first if control has its own queue to
+        // be ready in.
+        let (outbound_tx, outbound_rx) = outbound_lanes();
         let (events_tx, events_rx) = mpsc::unbounded_channel();
         let ctx = EnvelopeContext::new(
             config.hub_id.clone(),
@@ -925,7 +1063,7 @@ impl SessionHandle {
     ) -> Result<(), SessionError> {
         let envelope = self.seal_message(kind, metadata, payload)?;
         let permit = self.reserve(kind, envelope.len())?;
-        self.enqueue(envelope, permit)
+        self.enqueue(kind, envelope, permit)
     }
 
     /// Encodes, seals, and returns one envelope without taking any budget.
@@ -960,9 +1098,13 @@ impl SessionHandle {
     /// Queues one sealed envelope that already holds its budget.
     ///
     /// The permit rides with the envelope and is released when the carrier drops it,
-    /// which is when those bytes have actually left the queue.
+    /// which is when those bytes have actually left the queue. The lane is chosen
+    /// here from the message kind, so a consumer never has to guess: bulk data goes
+    /// to its own queue and everything else to control's, which is what lets a
+    /// carrier serve `Progress` while the data queue is still draining.
     fn enqueue(
         &self,
+        kind: MessageKind,
         envelope: Vec<u8>,
         permit: tokio::sync::OwnedSemaphorePermit,
     ) -> Result<(), SessionError> {
@@ -974,6 +1116,7 @@ impl SessionHandle {
                     _permit: permit,
                     capacity: Arc::clone(&self.inner.capacity),
                 }),
+                is_bulk: is_bulk(kind),
             })
             .map_err(|_| SessionError::Closed)
     }
@@ -1271,7 +1414,7 @@ impl SessionHandle {
             entry.send_offset = offset + take as u64;
         }
         for (envelope, permit) in sealed.into_iter().zip(permits) {
-            self.enqueue(envelope, permit)?;
+            self.enqueue(MessageKind::Data, envelope, permit)?;
         }
         Ok(take)
     }
@@ -2615,6 +2758,68 @@ mod tests {
         node.send_ping().expect("a keepalive must survive a full data lane");
         node.send_reset(stream_id, ResetReason::ProtocolError)
             .expect("a Reset must survive a full data lane");
+    }
+
+    /// Section 7.5: control has its own queue and a consumer is served it first.
+    ///
+    /// The reserve test above shows control can still be *admitted* while the data
+    /// lane is full. Admission is not scheduling: with one FIFO the envelope behind
+    /// a saturated data queue is still behind it, and `Progress` — the very message
+    /// that unblocks the sender — waits for the data it is supposed to unblock. So
+    /// the engine hands out two lanes and every receive prefers control.
+    ///
+    /// The order here is the whole test: bulk data is queued *first*, then control,
+    /// and the first envelope a consumer sees still has to be the control one.
+    #[test]
+    fn control_is_served_ahead_of_queued_bulk_data() {
+        let session = Session::new(budgeted_config(Side::Node, 65536, 512), keys());
+        let mut session = session;
+        let node = session.handle.clone();
+        node.set_state(SessionState::Ready);
+        let (stream_id, _) = node
+            .open(Destination::address("a", 1), vec![], Proto::Tcp, [1u8; 16])
+            .unwrap();
+        // The `Open` is itself control, and it is queued before anything this test
+        // sets up; take it out of the way so the order under test is the one the
+        // test creates.
+        let open = session.outbound.try_recv().expect("the Open envelope");
+        assert!(!open.is_bulk(), "an Open is control");
+        assert!(session.outbound.is_empty(), "nothing else is queued yet");
+
+        // Two records of bulk data, queued before any control message exists.
+        node.send_data(stream_id, &[0x61; 512]).unwrap();
+        node.send_data(stream_id, &[0x62; 512]).unwrap();
+        // Then one keepalive, which is control.
+        node.send_ping().expect("control must be admitted");
+
+        let first = session
+            .outbound
+            .try_recv()
+            .expect("the lanes must not be empty");
+        assert!(
+            !first.is_bulk(),
+            "control queued last must still be served first; got a bulk envelope"
+        );
+
+        // And nothing was lost or reordered on the data lane: both records are
+        // still there, in the order they were queued.
+        let mut data = Vec::new();
+        while let Ok(envelope) = session.outbound.try_recv() {
+            data.push(envelope);
+        }
+        assert_eq!(
+            data.len(),
+            2,
+            "draining control first must not consume the bulk lane"
+        );
+        assert!(
+            data.iter().all(|envelope| envelope.is_bulk()),
+            "the remaining envelopes are the two data records"
+        );
+        assert!(
+            session.outbound.is_empty(),
+            "the queue must report empty once both lanes are drained"
+        );
     }
 
     /// A control message does not spend control's reserve when the data lane still
