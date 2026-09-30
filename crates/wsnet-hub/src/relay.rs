@@ -621,7 +621,12 @@ impl Bridge {
     ) -> bool {
         while !pending.is_empty() {
             match handle.send_data(stream_id, pending) {
-                Ok(_) => pending.clear(),
+                // Only what was queued leaves `pending`: `send_data` can stop early
+                // at section 7.3's unacknowledged retention budget, and a short send
+                // must not be read as "all of it went".
+                Ok(accepted) => {
+                    let _ = pending.drain(..accepted);
+                }
                 Err(SessionError::Stream(StreamError::CreditExceeded { .. })) => {
                     let Some((offset, limit, _)) = handle.offsets(stream_id) else {
                         return false;
@@ -632,11 +637,17 @@ impl Bridge {
                         return true;
                     }
                     let take = room.min(pending.len());
-                    if handle.send_data(stream_id, &pending[..take]).is_err() {
-                        return false;
+                    match handle.send_data(stream_id, &pending[..take]) {
+                        Ok(accepted) => {
+                            let _ = pending.drain(..accepted);
+                        }
+                        Err(SessionError::QueueFull { .. }) => return true,
+                        Err(_) => return false,
                     }
-                    pending.drain(..take);
                 }
+                // Backpressure rather than a failure: the leg waits for a `Progress`
+                // that frees retention or queue budget.
+                Err(SessionError::QueueFull { .. }) => return true,
                 Err(error) => {
                     tracing::debug!(
                         session = %hex::encode(session.session_id),

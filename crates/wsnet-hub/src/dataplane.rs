@@ -467,10 +467,17 @@ impl HubExit {
     /// the part that does is sent and the rest waits for a `Progress` event that
     /// raises the limit; no byte is dropped, and none is sent twice. Returns
     /// whether the stream can continue.
+    ///
+    /// `send_data` reports how much it queued, which can be less than it was
+    /// offered for a second reason: section 7.3 stops a stream at its
+    /// unacknowledged retention budget. Only the accepted prefix leaves `pending`,
+    /// so a short send is backpressure rather than a silent discard.
     fn deliver(&self, pending: &mut Vec<u8>) -> bool {
         while !pending.is_empty() {
             match self.handle.send_data(self.stream_id, pending) {
-                Ok(_) => pending.clear(),
+                Ok(accepted) => {
+                    let _ = pending.drain(..accepted);
+                }
                 Err(SessionError::Stream(StreamError::CreditExceeded { .. })) => {
                     let Some((offset, limit, _)) = self.handle.offsets(self.stream_id) else {
                         return false;
@@ -482,15 +489,19 @@ impl HubExit {
                         return true;
                     }
                     let take = room.min(pending.len());
-                    if self
-                        .handle
-                        .send_data(self.stream_id, &pending[..take])
-                        .is_err()
-                    {
-                        return false;
+                    match self.handle.send_data(self.stream_id, &pending[..take]) {
+                        Ok(accepted) => {
+                            let _ = pending.drain(..accepted);
+                        }
+                        // Still no retention room: the same wait as below.
+                        Err(SessionError::QueueFull { .. }) => return true,
+                        Err(_) => return false,
                     }
-                    pending.drain(..take);
                 }
+                // The queue or this stream's retention buffer is full. That is
+                // backpressure, so the bytes stay pending for the next `Progress`
+                // and the task keeps serving the other direction.
+                Err(SessionError::QueueFull { .. }) => return true,
                 Err(error) => {
                     tracing::debug!(
                         session = %hex::encode(self.session.session_id),

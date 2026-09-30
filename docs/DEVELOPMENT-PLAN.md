@@ -125,6 +125,8 @@
 
 **验收**：阻塞真实载体且继续 drain engine，全部层的驻留字节仍在限额；按256 KiB满窗时第33条流不能突破8 MiB总额；TCP+UDP饱和仍能发控制，受控可用载体上的发送目标≤100ms；慢流不饿死其他流；Close/Reset/drop/fan-out取消都归还预算。
 
+**P02 已改、但本阶段必须补上回归的部分**：`wsnet-hub` 的 `HubExit::deliver` 与 `relay::Bridge::push` 原先写 `Ok(_) => pending.clear()`，把 `send_data` 的返回当成"全部发完"，因此一次短发送会**丢弃剩余字节**。P02 已把它们改成按返回的字节数 `drain`，并把 `QueueFull` 当作背压而不是失败；但**这两个调用点本身还没有专属的 Hub 级测试**（P02 的测试在引擎侧证明 `send_data` 确实会短返回）。本阶段需要构造一次真实的短发送（填满保留区或队列预算）并断言 `pending` 剩余字节分毫不差、既不掉字节也不重发。
+
 ### P05：补全双向 Resume 与 Progress
 
 **范围**：session engine、node/Hub 驱动与计时任务、stream、故障注入测试。

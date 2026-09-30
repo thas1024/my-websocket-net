@@ -500,19 +500,29 @@ impl StreamEntry {
         }
     }
 
-    /// Retains one freshly sent chunk, trimming the oldest blocks to fit.
-    fn retain(&mut self, offset: u64, payload: &[u8]) {
-        if payload.len() > RETRANSMIT_BUFFER_BYTES {
-            // A chunk larger than the whole buffer is a unit we cannot hold; the
-            // receiver will simply have to reset if it is lost. Section 4.1 bounds
-            // a record far below this, so it is unreachable rather than a policy.
-            return;
-        }
-        while self.retransmit.bytes + payload.len() > RETRANSMIT_BUFFER_BYTES {
-            let Some(block) = self.retransmit.blocks.pop_front() else {
-                break;
-            };
-            self.retransmit.bytes -= block.payload.len();
+    /// How many more bytes this stream's send side can retain right now.
+    ///
+    /// Section 7.3 retains every unacknowledged block after `received_offset`, so
+    /// the buffer is a floor on what a sender may have outstanding, not a cache it
+    /// may drop entries from. A caller asks this *before* it decides how much to
+    /// send, which is what keeps retention from being a thing that happens to data
+    /// that already went out.
+    fn retain_room(&self) -> usize {
+        RETRANSMIT_BUFFER_BYTES.saturating_sub(self.retransmit.bytes)
+    }
+
+    /// Retains one freshly sent chunk.
+    ///
+    /// Returns whether it fit. A block that does not fit is *not* recorded, and the
+    /// caller must not have sent it: evicting the oldest unacknowledged block to make
+    /// room would silently give up the ability to recover exactly the bytes §7.3 says
+    /// are still recoverable, and the peer has no way to tell that happened.
+    fn retain(&mut self, offset: u64, payload: &[u8]) -> bool {
+        if payload.len() > self.retain_room() {
+            // Includes the case of a chunk larger than the whole buffer: section 4.1
+            // bounds a record far below this, so that is unreachable rather than a
+            // policy, and either way it is a refusal rather than a silent drop.
+            return false;
         }
         self.retransmit.bytes += payload.len();
         self.retransmit.blocks.push_back(SentBlock {
@@ -520,6 +530,7 @@ impl StreamEntry {
             payload: payload.to_vec(),
             attempts: 0,
         });
+        true
     }
 }
 
@@ -663,12 +674,34 @@ impl SessionHandle {
     /// from non-async contexts, so blocking is not available and an unbounded
     /// channel would be the only alternative -- which is exactly what let a slow
     /// consumer grow the process without limit.
+    ///
+    /// Sealing happens before the budget is taken and the two are separate steps, so
+    /// a caller that has to queue several records can reserve for all of them before
+    /// any becomes visible. [`Self::send_data`] relies on that: a payload that is
+    /// refused part-way must leave no prefix behind.
     pub fn send(
         &self,
         kind: MessageKind,
         metadata: Canonical,
         payload: Vec<u8>,
     ) -> Result<(), SessionError> {
+        let envelope = self.seal_message(kind, metadata, payload)?;
+        let permit = self.reserve(kind, envelope.len())?;
+        self.enqueue(envelope, permit)
+    }
+
+    /// Encodes, seals, and returns one envelope without taking any budget.
+    ///
+    /// Split out of [`Self::send`] so a multi-record operation can produce every
+    /// envelope first and reserve for them as a group. A failure here consumes only
+    /// a `packet_no`, which is monotone and per-direction, so a refusal costs
+    /// nothing a caller has to reason about.
+    fn seal_message(
+        &self,
+        kind: MessageKind,
+        metadata: Canonical,
+        payload: Vec<u8>,
+    ) -> Result<Vec<u8>, SessionError> {
         let record = if payload.is_empty() && !kind.carries_payload() {
             Record::new(kind, metadata)
         } else {
@@ -676,17 +709,25 @@ impl SessionHandle {
         };
         let plaintext = record.encode()?;
         let packet_no = self.inner.send_allocator.allocate()?;
-        let envelope = seal(
+        seal(
             self.send_key(),
             &self.inner.ctx,
             self.inner.config.side.send_direction(),
             packet_no,
             &plaintext,
-        )?;
-        // Reserve the queue budget before queueing, so the bytes are accounted for
-        // from the moment they exist. The permit rides with the envelope and is
-        // released when the carrier drops it, which is when the bytes have left.
-        let permit = self.reserve(kind, envelope.len())?;
+        )
+        .map_err(SessionError::from)
+    }
+
+    /// Queues one sealed envelope that already holds its budget.
+    ///
+    /// The permit rides with the envelope and is released when the carrier drops it,
+    /// which is when those bytes have actually left the queue.
+    fn enqueue(
+        &self,
+        envelope: Vec<u8>,
+        permit: tokio::sync::OwnedSemaphorePermit,
+    ) -> Result<(), SessionError> {
         self.inner
             .outbound
             .send(Outbound {
@@ -824,15 +865,27 @@ impl SessionHandle {
     ///
     /// Every chunk respects the peer's granted `limit_offset`; exceeding it is a
     /// protocol error rather than something to truncate (section 7.5).
+    ///
+    /// Returns how many bytes were queued, which may be fewer than the payload:
+    /// section 7.3's retention buffer is a floor on what may be outstanding, so a
+    /// stream whose peer has not acknowledged 256 KiB yet stops there rather than
+    /// forgetting how to recover what it already sent. A caller must consume the
+    /// returned count and keep the rest, exactly as it already does for a partial
+    /// credit grant.
+    ///
+    /// A refusal leaves *nothing* behind. The bytes are sealed and their budget is
+    /// taken before `send_offset` or the retention buffer move, so a caller that
+    /// retries cannot create a gap or a duplicate, and a caller that gives up cannot
+    /// leave a block retained that never went out.
     pub fn send_data(&self, stream_id: u64, payload: &[u8]) -> Result<usize, SessionError> {
         if payload.is_empty() {
             return Ok(0);
         }
-        // Check the whole payload against the granted credit before sending any
-        // of it. Section 7.5 makes over-credit data a protocol error, and a
-        // half-delivered block would be worse than a clean refusal: the caller
-        // would have to reason about how much of its buffer actually went out.
-        let (mut offset, limit) = {
+        // Check the whole payload against the granted credit before sending any of
+        // it. Section 7.5 makes over-credit data a protocol error, and a
+        // half-delivered block would be worse than a clean refusal: the caller would
+        // have to reason about how much of its buffer actually went out.
+        let (offset, limit) = {
             let streams = self.inner.streams.lock().expect("streams mutex");
             let entry = streams
                 .get(&stream_id)
@@ -849,28 +902,77 @@ impl SessionHandle {
             }));
         }
 
-        let mut sent = 0usize;
-        while sent < payload.len() {
-            let chunk_len = (payload.len() - sent).min(MAX_TCP_PAYLOAD);
-            let fields = DataFields { stream_id, offset };
-            let chunk = &payload[sent..sent + chunk_len];
-            // Retain before sealing: a block that goes on the wire while this side
-            // cannot re-send it is exactly the state section 7.3 forbids. `send`
-            // either queues the envelope or refuses without queueing anything, and
-            // a refusal is an explicit refusal to the caller, so retaining first
-            // cannot leave a block behind that was never sent.
-            {
-                let mut streams = self.inner.streams.lock().expect("streams mutex");
-                if let Some(entry) = streams.get_mut(&stream_id) {
-                    entry.retain(offset, chunk);
-                    entry.send_offset = offset + chunk_len as u64;
-                }
-            }
-            self.send(MessageKind::Data, fields.to_canonical(), chunk.to_vec())?;
-            offset += chunk_len as u64;
-            sent += chunk_len;
+        // How much of this payload the caller wants, how much the retention buffer
+        // can still account for, and — therefore — how much to send. Taking the
+        // minimum *before* sealing is what makes the operation atomic.
+        let wanted = payload.len();
+        let room = {
+            let streams = self.inner.streams.lock().expect("streams mutex");
+            let entry = streams
+                .get(&stream_id)
+                .ok_or(SessionError::UnknownStream(stream_id))?;
+            entry.retain_room()
+        };
+        let budget = room.min(wanted);
+        if budget == 0 {
+            return Err(SessionError::QueueFull {
+                lane: "retransmit",
+                budget: RETRANSMIT_BUFFER_BYTES,
+            });
         }
-        Ok(sent)
+        let take = budget.min(payload.len());
+
+        // Seal every chunk first. Nothing is queued and nothing is retained yet, so a
+        // failure here leaves the stream exactly as it was.
+        let mut sealed: Vec<Vec<u8>> = Vec::with_capacity(take.div_ceil(MAX_TCP_PAYLOAD));
+        let mut chunk_offset = offset;
+        let mut planned: Vec<(u64, usize)> = Vec::new();
+        let mut done = 0usize;
+        while done < take {
+            let chunk_len = (take - done).min(MAX_TCP_PAYLOAD);
+            let fields = DataFields {
+                stream_id,
+                offset: chunk_offset,
+            };
+            sealed.push(self.seal_message(
+                MessageKind::Data,
+                fields.to_canonical(),
+                payload[done..done + chunk_len].to_vec(),
+            )?);
+            planned.push((chunk_offset, chunk_len));
+            chunk_offset += chunk_len as u64;
+            done += chunk_len;
+        }
+
+        // Take the queue budget for all of them before any becomes visible. A
+        // failure drops the permits already taken, so the lane is exactly as full as
+        // it was.
+        let mut permits = Vec::with_capacity(sealed.len());
+        for envelope in &sealed {
+            permits.push(self.reserve(MessageKind::Data, envelope.len())?);
+        }
+
+        // Commit. Retention and `send_offset` move together with the queueing, and
+        // `send_data` holds the stream lock for the whole commit so a concurrent
+        // caller cannot allocate the same offsets.
+        {
+            let mut streams = self.inner.streams.lock().expect("streams mutex");
+            let entry = streams
+                .get_mut(&stream_id)
+                .ok_or(SessionError::UnknownStream(stream_id))?;
+            for (chunk_offset, chunk_len) in &planned {
+                let start = (*chunk_offset - offset) as usize;
+                debug_assert!(
+                    entry.retain(*chunk_offset, &payload[start..start + chunk_len]),
+                    "the room was checked before sealing"
+                );
+            }
+            entry.send_offset = offset + take as u64;
+        }
+        for (envelope, permit) in sealed.into_iter().zip(permits) {
+            self.enqueue(envelope, permit)?;
+        }
+        Ok(take)
     }
 
     /// Answers a peer's `Resume` by re-sending what it says it is missing.
@@ -2191,5 +2293,244 @@ mod tests {
         let (_node, hub, _node_session, _hub_session, stream_id) = gapped_pair();
         hub.send_data(stream_id, b"short").unwrap();
         assert!(hub.retransmit_from(stream_id, 4096).is_err());
+    }
+
+    // --- section 7.3: retention is a floor, not a cache ------------------------
+
+    /// Two hand-moved engines whose flow window is wide enough that credit can
+    /// outrun the retention buffer.
+    ///
+    /// That gap is what makes the retention floor observable on its own: with the
+    /// default window, initial credit and `RETRANSMIT_BUFFER_BYTES` are both 256 KiB,
+    /// so the credit check always refuses first and a broken retention bound would
+    /// never be reached.
+    fn wide_window_pair() -> (SessionHandle, SessionHandle, Session, Session, u64) {
+        let window = 4 * 1024 * 1024u64;
+        let node = Session::new(
+            SessionConfig {
+                flow_window: window,
+                ..node_config()
+            },
+            keys(),
+        );
+        let hub = Session::new(
+            SessionConfig {
+                flow_window: window,
+                ..hub_config()
+            },
+            keys(),
+        );
+        let node_handle = node.handle.clone();
+        let hub_handle = hub.handle.clone();
+        let mut node_session = node;
+        let mut hub_session = hub;
+        node_handle.set_state(SessionState::Ready);
+        hub_handle.set_state(SessionState::Ready);
+        let (stream_id, _) = node_handle
+            .open(
+                Destination::service("client-a", "web"),
+                Vec::new(),
+                Proto::Tcp,
+                [1u8; 16],
+            )
+            .unwrap();
+        while let Ok(envelope) = node_session.outbound.try_recv() {
+            let _ = hub_handle.feed_lossy(envelope.as_bytes());
+        }
+        while let Ok(envelope) = hub_session.outbound.try_recv() {
+            let _ = node_handle.feed_lossy(envelope.as_bytes());
+        }
+        (
+            node_handle,
+            hub_handle,
+            node_session,
+            hub_session,
+            stream_id,
+        )
+    }
+
+    /// Moves one record from a session's queue into the peer, as a carrier would.
+    fn carry_one(from: &mut Session, to: &SessionHandle) {
+        let envelope = from
+            .outbound
+            .try_recv()
+            .expect("a record must be in flight for the carrier to move");
+        assert!(
+            to.feed_lossy(envelope.as_bytes()),
+            "a record the peer produced must verify"
+        );
+    }
+
+    /// Grants `limit_offset` without acknowledging anything, which is the state that
+    /// leaves credit plentiful while every block is still unacknowledged.
+    fn grant_credit_without_acknowledging(
+        hub: &SessionHandle,
+        hub_session: &mut Session,
+        node: &SessionHandle,
+        stream_id: u64,
+        limit: u64,
+    ) {
+        let fields = ProgressFields {
+            stream_id,
+            received_offset: 0,
+            consumed_offset: 0,
+            limit_offset: limit,
+        };
+        hub.send_control(MessageKind::Progress, fields.to_canonical())
+            .unwrap();
+        carry_one(hub_session, node);
+    }
+
+    /// Acknowledges `received` bytes and grants `limit`, as a receiving peer does.
+    fn acknowledge(
+        hub: &SessionHandle,
+        hub_session: &mut Session,
+        node: &SessionHandle,
+        stream_id: u64,
+        received: u64,
+        limit: u64,
+    ) {
+        let fields = ProgressFields {
+            stream_id,
+            received_offset: received,
+            consumed_offset: received,
+            limit_offset: limit,
+        };
+        hub.send_control(MessageKind::Progress, fields.to_canonical())
+            .unwrap();
+        carry_one(hub_session, node);
+    }
+
+    /// Section 7.3: the send side retains every unacknowledged block, so it stops
+    /// when the buffer is full instead of forgetting the oldest ones.
+    ///
+    /// Evicting to make room would give up the ability to recover exactly the bytes
+    /// the section says are still recoverable, and the peer cannot tell that it
+    /// happened until it asks for a block that is gone.
+    #[tokio::test]
+    async fn retention_is_a_floor_rather_than_a_cache() {
+        let (node, hub, mut node_session, mut hub_session, stream_id) = wide_window_pair();
+
+        // Fill the retention buffer exactly, then take the bytes off the queue so
+        // the *queue* budget is not what refuses the next call.
+        let accepted = node
+            .send_data(stream_id, &vec![7u8; RETRANSMIT_BUFFER_BYTES])
+            .expect("the initial credit covers the whole buffer");
+        assert_eq!(accepted, RETRANSMIT_BUFFER_BYTES);
+        while node_session.outbound.try_recv().is_ok() {}
+        assert_eq!(
+            node.offsets(stream_id).map(|o| o.0),
+            Some(RETRANSMIT_BUFFER_BYTES as u64)
+        );
+
+        // Credit, but no acknowledgement: every block is still the sender's
+        // responsibility, so there is no room for another.
+        grant_credit_without_acknowledging(&hub, &mut hub_session, &node, stream_id, 4 * 1024 * 1024);
+        assert!(node.offsets(stream_id).expect("the stream exists").1 > RETRANSMIT_BUFFER_BYTES as u64,
+            "the grant must have raised the limit, or this test is not about retention");
+        let refused = node.send_data(stream_id, &[0u8; MAX_TCP_PAYLOAD]);
+        assert!(
+            matches!(
+                refused,
+                Err(SessionError::QueueFull {
+                    lane: "retransmit",
+                    ..
+                })
+            ),
+            "a full retention buffer must refuse rather than evict: {refused:?}"
+        );
+
+        // Every block is still recoverable: a `Resume` from the very beginning
+        // re-sends the whole buffer rather than reporting its start as gone.
+        let expected_blocks = RETRANSMIT_BUFFER_BYTES / MAX_TCP_PAYLOAD;
+        assert_eq!(
+            node.retransmit_from(stream_id, 0).expect("a valid request"),
+            expected_blocks,
+            "an unacknowledged block must not be evicted to make room"
+        );
+    }
+
+    /// A refusal is a no-op: nothing is queued, nothing is retained, and the send
+    /// offset does not move.
+    #[tokio::test]
+    async fn a_refused_send_leaves_the_stream_untouched() {
+        let (node, hub, mut node_session, mut hub_session, stream_id) = wide_window_pair();
+
+        node.send_data(stream_id, &vec![1u8; RETRANSMIT_BUFFER_BYTES])
+            .expect("the initial credit covers the whole buffer");
+        while node_session.outbound.try_recv().is_ok() {}
+        grant_credit_without_acknowledging(&hub, &mut hub_session, &node, stream_id, 4 * 1024 * 1024);
+
+        let before = node.offsets(stream_id).expect("the stream exists");
+        let refused = node.send_data(stream_id, &[0u8; MAX_TCP_PAYLOAD]);
+        assert!(refused.is_err(), "the buffer is full: {refused:?}");
+        assert_eq!(
+            node.offsets(stream_id).expect("the stream exists"),
+            before,
+            "a refused send must not advance the offset"
+        );
+        assert!(
+            node_session.outbound.try_recv().is_err(),
+            "a refused send must not have queued anything"
+        );
+
+        // And the count of recoverable blocks is unchanged, so the refusal did not
+        // half-commit either.
+        let expected_blocks = RETRANSMIT_BUFFER_BYTES / MAX_TCP_PAYLOAD;
+        assert_eq!(
+            node.retransmit_from(stream_id, 0).expect("a valid request"),
+            expected_blocks
+        );
+    }
+
+    /// A send that cannot take the whole payload reports what it queued, and the
+    /// remainder can follow without a gap or a duplicate.
+    #[tokio::test]
+    async fn a_partial_send_reports_exactly_what_it_queued() {
+        let (node, hub, mut node_session, mut hub_session, stream_id) = wide_window_pair();
+
+        node.send_data(stream_id, &vec![1u8; RETRANSMIT_BUFFER_BYTES])
+            .expect("the initial credit covers the whole buffer");
+        while node_session.outbound.try_recv().is_ok() {}
+        grant_credit_without_acknowledging(&hub, &mut hub_session, &node, stream_id, 4 * 1024 * 1024);
+
+        // Acknowledge the first block, which frees exactly one block of room.
+        acknowledge(
+            &hub,
+            &mut hub_session,
+            &node,
+            stream_id,
+            MAX_TCP_PAYLOAD as u64,
+            4 * 1024 * 1024,
+        );
+
+        // Offer more than the freed room: only the room is taken, and the caller is
+        // told how much so it can keep the rest.
+        let offered = vec![9u8; 4 * MAX_TCP_PAYLOAD];
+        let accepted = node
+            .send_data(stream_id, &offered)
+            .expect("a partial send is not an error");
+        assert_eq!(
+            accepted, MAX_TCP_PAYLOAD,
+            "exactly the freed room may be taken"
+        );
+        assert_eq!(
+            node.offsets(stream_id).map(|o| o.0),
+            Some((RETRANSMIT_BUFFER_BYTES + MAX_TCP_PAYLOAD) as u64),
+            "the offset advances by what was queued, not by what was offered"
+        );
+
+        // The caller resumes from `accepted`, and the next call refuses rather than
+        // taking a second block: no byte is dropped and none is sent twice.
+        let refused = node.send_data(stream_id, &offered[accepted..]);
+        assert!(
+            matches!(refused, Err(SessionError::QueueFull { .. })),
+            "the buffer is full again: {refused:?}"
+        );
+        assert_eq!(
+            node.offsets(stream_id).map(|o| o.0),
+            Some((RETRANSMIT_BUFFER_BYTES + MAX_TCP_PAYLOAD) as u64),
+            "a refusal must not advance the offset"
+        );
     }
 }
