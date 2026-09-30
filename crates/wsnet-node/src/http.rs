@@ -323,12 +323,18 @@ impl HubTransport for HttpTransport {
 /// The four-byte length prefix is part of the wire budget. On refusal the envelope
 /// is returned intact, so the caller can preserve it as the first record of the
 /// next request instead of silently consuming it from the uplink.
-fn append_post_envelope(
-    batch: &mut Vec<Vec<u8>>,
+///
+/// Generic over the element so a batch can carry `wsnet_session::Outbound` — the
+/// value that owns section 7.5's queue budget — and hold it for the whole request,
+/// retries included. The batch used to hold bare `Vec<u8>`, which released the
+/// budget as soon as the body was assembled, so a POST being retried no longer
+/// counted against anything.
+fn append_post_envelope<E: AsRef<[u8]>>(
+    batch: &mut Vec<E>,
     wire_bytes: &mut usize,
-    envelope: Vec<u8>,
-) -> Result<(), Vec<u8>> {
-    let framed = envelope.len().saturating_add(4);
+    envelope: E,
+) -> Result<(), E> {
+    let framed = envelope.as_ref().len().saturating_add(4);
     if batch.len() >= MAX_POST_BATCH_RECORDS
         || wire_bytes.saturating_add(framed) > MAX_POST_BATCH_BYTES
     {
@@ -340,11 +346,11 @@ fn append_post_envelope(
 }
 
 /// Fills the current batch, leaving the first non-fitting record pending.
-fn fill_post_batch(
-    batch: &mut Vec<Vec<u8>>,
+fn fill_post_batch<E: AsRef<[u8]>>(
+    batch: &mut Vec<E>,
     wire_bytes: &mut usize,
-    pending: &mut Option<Vec<u8>>,
-    uplink: &mut mpsc::UnboundedReceiver<Vec<u8>>,
+    pending: &mut Option<E>,
+    uplink: &mut mpsc::UnboundedReceiver<E>,
 ) {
     while batch.len() < MAX_POST_BATCH_RECORDS {
         let envelope = match pending.take() {
@@ -379,10 +385,10 @@ fn fill_post_batch(
 ///   poll is disabled, so a retained record could sit unsent forever if nothing
 ///   else was ever written — even though the bytes were already accepted from
 ///   the application.
-fn retained_post_batch(
-    pending: &mut Option<Vec<u8>>,
-    uplink: &mut mpsc::UnboundedReceiver<Vec<u8>>,
-) -> Option<Result<Vec<Vec<u8>>, Vec<u8>>> {
+fn retained_post_batch<E: AsRef<[u8]>>(
+    pending: &mut Option<E>,
+    uplink: &mut mpsc::UnboundedReceiver<E>,
+) -> Option<Result<Vec<E>, E>> {
     let first = pending.take()?;
     let mut batch = Vec::new();
     let mut wire_bytes = 0usize;
@@ -415,7 +421,7 @@ fn spawn_post_carrier(
     url: String,
     timeout: Duration,
     session: BoundSession,
-    mut uplink: mpsc::UnboundedReceiver<Vec<u8>>,
+    mut uplink: mpsc::UnboundedReceiver<wsnet_session::Outbound>,
     inbound: mpsc::UnboundedSender<Vec<u8>>,
     sse_active: Arc<AtomicBool>,
 ) {

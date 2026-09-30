@@ -107,6 +107,18 @@ pub struct SessionConfig {
     pub session_window_bytes: u64,
     /// Control's reserved share of [`Self::session_window_bytes`], in bytes.
     pub control_queue_bytes: usize,
+    /// Sealed bytes the carrier queue may hold, when that is not
+    /// [`Self::session_window_bytes`].
+    ///
+    /// `None` — the design's shape — derives the lane from the session window and so
+    /// leaves control's reserve free. It exists because the lane and the flow-window
+    /// ledger bound **different** things: the lane holds sealed bytes waiting for a
+    /// carrier to write them, while the ledger bounds how much outstanding business
+    /// data the live streams may have between them. A session that pins its lane
+    /// small to cap per-hop memory should not thereby be unable to grant a single
+    /// flow window, and a lane is not where a retransmit hold or a reorder buffer
+    /// lives.
+    pub queue_window_bytes: Option<u64>,
 }
 
 impl SessionConfig {
@@ -128,6 +140,7 @@ impl SessionConfig {
             max_streams: MAX_STREAMS_PER_SESSION,
             session_window_bytes: SESSION_WINDOW_BYTES,
             control_queue_bytes: CONTROL_QUEUE_BYTES,
+            queue_window_bytes: None,
         }
     }
 
@@ -136,10 +149,23 @@ impl SessionConfig {
     /// Section 7.5 requires a session-wide cap on unconsumed business bytes *and*
     /// a control reserve that a saturated data queue must leave free, so data is
     /// admitted against the window minus the reserve. That arithmetic is the same
-    /// [`default_data_budget`] does for a defaulted configuration; it lives here
-    /// as well so a caller that overrides one value without the other cannot
-    /// silently hand control's reserve to data.
+    /// [`data_budget_bytes`] does for a defaulted configuration; it lives here as
+    /// well so a caller that overrides one value without the other cannot silently
+    /// hand control's reserve to data.
     pub fn data_budget_bytes(&self) -> u64 {
+        data_budget_bytes(
+            self.queue_window_bytes.unwrap_or(self.session_window_bytes),
+            self.control_queue_bytes,
+        )
+    }
+
+    /// The byte ledger the live streams' flow windows are charged against.
+    ///
+    /// This is §7.5's *session* bound on outstanding business data, which is why it
+    /// is always derived from [`Self::session_window_bytes`] and never from
+    /// [`Self::queue_window_bytes`]: a narrow carrier lane is a per-hop memory
+    /// choice, not a smaller session.
+    pub fn flow_ledger_bytes(&self) -> u64 {
         data_budget_bytes(self.session_window_bytes, self.control_queue_bytes)
     }
 }
@@ -169,6 +195,19 @@ const RETRANSMIT_BUFFER_BYTES: usize = 256 * 1024;
 fn data_budget_bytes(session_window_bytes: u64, control_queue_bytes: usize) -> u64 {
     session_window_bytes.saturating_sub(control_queue_bytes as u64)
 }
+
+/// The smallest flow window a healthy session will grant.
+///
+/// Section 7.5's ledger is per session, so a busy session with many streams has to
+/// be able to hand out less than the configured window. Below one full
+/// `MAX_TCP_PAYLOAD` chunk a flow carries smaller pieces than the record framing
+/// allows, so shrinking further trades an honest refusal for a stream that is slow
+/// for no stated reason; the floor is where "shrink" stops and "refuse" starts.
+///
+/// It is capped at the session's own ledger: a session configured with less than
+/// this much is not a session that should refuse everything, it is a small session
+/// whose first stream gets the whole ledger.
+pub const MIN_FLOW_WINDOW_BYTES: u64 = MAX_TCP_PAYLOAD as u64;
 
 /// A byte budget as semaphore permits, clamped to what a semaphore can count.
 fn permits(bytes: u64) -> usize {
@@ -224,6 +263,20 @@ pub enum SessionError {
     /// No further stream ids can be allocated without wrapping.
     #[error("stream id space exhausted")]
     StreamIdsExhausted,
+    /// The session's flow-window ledger cannot afford another stream.
+    ///
+    /// Section 7.5 bounds *unconsumed business bytes per session*, and a flow window
+    /// is the most a flow can have outstanding, so the live streams' granted windows
+    /// are charged against one session ledger. When what is left is below the floor
+    /// a flow needs to make progress at all, the `Open` is refused here rather than
+    /// accepted and then discovered as a stall.
+    #[error("session cannot grant {requested} bytes of flow window, only {available} left")]
+    SessionWindowExhausted {
+        /// The window the caller asked for.
+        requested: u64,
+        /// What the ledger could still grant.
+        available: u64,
+    },
     /// The carrier channel is gone; the session is over.
     #[error("session transport is closed")]
     Closed,
@@ -319,6 +372,76 @@ pub struct Session {
     pub outbound: mpsc::UnboundedReceiver<Outbound>,
 }
 
+/// What happened when buffered bytes were offered to a session.
+///
+/// Both places that move payload into a session — a Hub exit and a relay bridge —
+/// consume `send_data`'s answer through [`push_pending`]. They disagreed with that
+/// answer before: each treated `Ok(_)` as "everything went" and cleared its buffer,
+/// which silently dropped the remainder of a short send.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PushOutcome {
+    /// Everything offered was queued.
+    Drained,
+    /// The peer's credit or this side's retention budget is momentarily exhausted.
+    /// The bytes that did not fit are still in the caller's buffer, and a `Progress`
+    /// or a drained carrier will make room.
+    Backpressure,
+    /// The stream cannot continue; the caller should tear its leg down.
+    Failed,
+}
+
+/// Hands as much of `pending` to the session as it will take right now.
+///
+/// `send_data` stops early for two different reasons, and both are handled by
+/// *keeping* the rest:
+///
+/// * the peer's `limit_offset` is reached, which section 7.5 makes a protocol
+///   boundary — the part that fits is sent and the rest waits for `Progress`;
+/// * section 7.3's unacknowledged retention budget is full, which is this side's
+///   own limit and needs no peer involvement. This one is easy to miss: the call
+///   returns `Ok`, so a caller that reads `Ok` as "all of it went" loses the rest
+///   with no error anywhere. It needs a flow window wider than the retention buffer
+///   to happen at all, which is why the regression for it lives in the engine tests
+///   where such a window can be built.
+///
+/// Only the accepted prefix leaves `pending`, and nothing is sent twice, so the
+/// caller can resume from where it left off.
+pub fn push_pending(handle: &SessionHandle, stream_id: u64, pending: &mut Vec<u8>) -> PushOutcome {
+    while !pending.is_empty() {
+        match handle.send_data(stream_id, pending) {
+            Ok(accepted) => {
+                let _ = pending.drain(..accepted);
+                if accepted == 0 {
+                    // A successful send of a non-empty slice always queues
+                    // something; refusing to loop here keeps a hypothetical zero
+                    // from becoming a spin.
+                    return PushOutcome::Backpressure;
+                }
+            }
+            Err(SessionError::Stream(StreamError::CreditExceeded { .. })) => {
+                let Some((offset, limit, _)) = handle.offsets(stream_id) else {
+                    return PushOutcome::Failed;
+                };
+                let room = limit.saturating_sub(offset) as usize;
+                if room == 0 {
+                    return PushOutcome::Backpressure;
+                }
+                let take = room.min(pending.len());
+                match handle.send_data(stream_id, &pending[..take]) {
+                    Ok(accepted) => {
+                        let _ = pending.drain(..accepted);
+                    }
+                    Err(SessionError::QueueFull { .. }) => return PushOutcome::Backpressure,
+                    Err(_) => return PushOutcome::Failed,
+                }
+            }
+            Err(SessionError::QueueFull { .. }) => return PushOutcome::Backpressure,
+            Err(_) => return PushOutcome::Failed,
+        }
+    }
+    PushOutcome::Drained
+}
+
 /// One sealed envelope on its way to a carrier, with the queue budget it holds.
 ///
 /// Section 7.5 makes the queue a *byte* budget rather than a message count, so
@@ -377,15 +500,22 @@ impl AsRef<[u8]> for Outbound {
 
 /// Which queue budget a message draws on.
 ///
-/// Section 7.5 gives control its own 64 KiB per session so that a saturated data
-/// queue cannot delay `Progress`, `Resume`, `Reset` or a keepalive. The split is
-/// therefore not "how important is this message" but "may a full data queue
-/// block it": `Data` is the bulk flow that fills queues, and `Datagram` is a
-/// best-effort real-time message whose own 256-datagram queue is already bounded
-/// per association (section 7.4), so it belongs with control rather than behind a
-/// TCP window.
+/// Section 7.5 gives control its own 64 KiB per session so that a saturated
+/// payload queue cannot delay `Progress`, `Resume`, `Reset` or a keepalive. The
+/// split is therefore not "how important is this message" but "may a full payload
+/// queue block it", and it has to be about the *kind of traffic*, not about the
+/// message:
+///
+/// * `Data` and `Datagram` are both payload. A `Datagram` is a whole UDP datagram,
+///   so it is bounded per association upstream (section 7.4's queue), but it is
+///   still traffic an application generates at will and it must not be able to
+///   spend control's reserve. Letting it fall back there means a UDP burst can
+///   exhaust the 64 KiB that exists precisely so the `Reset` following the burst
+///   can still go out — which is the failure the reserve was added to prevent.
+/// * Everything else is control and may use its reserve, falling back to the
+///   payload lane when that still has room.
 const fn is_bulk(kind: MessageKind) -> bool {
-    matches!(kind, MessageKind::Data)
+    matches!(kind, MessageKind::Data | MessageKind::Datagram)
 }
 
 /// A cloneable handle to one session.
@@ -413,6 +543,17 @@ struct Inner {
     data_budget: Arc<tokio::sync::Semaphore>,
     /// Sealed bytes of control messages queued but not yet written.
     control_budget: Arc<tokio::sync::Semaphore>,
+    /// Granted flow windows of the live streams, in bytes.
+    ///
+    /// Section 7.5 bounds unconsumed business bytes *per session*, and a granted
+    /// flow window is the most a flow can have outstanding, so this is the one
+    /// ledger that covers both a stream's queue share and its retransmit hold: a
+    /// stream cannot spend more than its window on either, and the sum of the
+    /// windows cannot exceed data's share of the session window. Charging the
+    /// window at `Open` (and returning it when the stream is forgotten) is what
+    /// makes "the 33rd stream cannot break 8 MiB" a checkable property instead of
+    /// an arithmetic hope about how many streams a caller opens.
+    flow_ledger: Arc<tokio::sync::Semaphore>,
 }
 
 /// One block held for possible retransmission.
@@ -467,10 +608,17 @@ struct StreamEntry {
     peer_received: u64,
     /// Section 7.3's retained unacknowledged blocks.
     retransmit: Retransmit,
+    /// The granted flow window, held against the session ledger.
+    ///
+    /// Kept for its `Drop`: forgetting the stream is what returns the window to
+    /// the session, so the ledger cannot drift away from the live stream set even
+    /// if a caller forgets to close cleanly. The field is never read, which is the
+    /// point — the reservation is a lifetime, not a number.
+    _window: tokio::sync::OwnedSemaphorePermit,
 }
 
 impl StreamEntry {
-    fn new(window: u64) -> Self {
+    fn new(window: u64, reservation: tokio::sync::OwnedSemaphorePermit) -> Self {
         let initial = STREAM_INITIAL_CREDIT.min(window);
         StreamEntry {
             recv: ReorderBuffer::new(0),
@@ -485,6 +633,7 @@ impl StreamEntry {
                 backoff: Duration::from_millis(RETRANSMIT_TIMEOUT_MIN_MS),
                 ..Retransmit::default()
             },
+            _window: reservation,
         }
     }
 
@@ -557,6 +706,12 @@ impl Session {
         let control_budget = Arc::new(tokio::sync::Semaphore::new(permits(
             config.control_queue_bytes as u64,
         )));
+        // The flow-window ledger is data's share of the session window, so a
+        // stream that is granted a window cannot push the session past section
+        // 7.5's bound, and control's reserve is not available to it either.
+        let flow_ledger = Arc::new(tokio::sync::Semaphore::new(permits(
+            config.flow_ledger_bytes(),
+        )));
         let inner = Inner {
             next_stream_id: AtomicU64::new(config.side.first_stream_id()),
             config,
@@ -570,6 +725,7 @@ impl Session {
             streams: Mutex::new(HashMap::new()),
             data_budget,
             control_budget,
+            flow_ledger,
         };
         Session {
             handle: SessionHandle {
@@ -780,6 +936,61 @@ impl SessionHandle {
         }
     }
 
+    /// Charges one flow's window to the session ledger.
+    ///
+    /// The granted window is at most `want` and at most what the ledger can still
+    /// afford. With `floor` it either grants at least that much or refuses with
+    /// [`SessionError::SessionWindowExhausted`]; with a zero floor it grants
+    /// whatever is left, including nothing, which is what the receiving side of an
+    /// `Open` needs — it must still install the stream so the owner can answer,
+    /// and a zero window is an honest "not until capacity frees".
+    ///
+    /// `floor` is capped at the session's whole ledger. Otherwise a deployment that
+    /// configures a session window smaller than one flow window — which
+    /// `[transport].session_window_bytes` permits — could not open even a single
+    /// stream, when the honest answer is a small window on the first stream and a
+    /// refusal on the second. `send_data` chunks by `min(remaining, MAX_TCP_PAYLOAD)`
+    /// rather than demanding a whole record, so a window below the floor is slow,
+    /// not broken.
+    ///
+    /// The floor only judges a window the *ledger* shrank. A caller that asks for
+    /// less than the floor — a deployment with a small `flow_window`, or a test
+    /// filling the window in a few KiB — is asking for something the session can
+    /// afford in full, and refusing that would turn a deliberate choice into an
+    /// outage.
+    fn grant_flow_window(
+        &self,
+        want: u64,
+        floor: u64,
+    ) -> Result<(u64, tokio::sync::OwnedSemaphorePermit), SessionError> {
+        let ledger = Arc::clone(&self.inner.flow_ledger);
+        let available = ledger.available_permits() as u64;
+        let granted = want.min(available);
+        let floor = floor.min(self.inner.config.flow_ledger_bytes());
+        if granted < want && granted < floor {
+            return Err(SessionError::SessionWindowExhausted {
+                requested: want,
+                available,
+            });
+        }
+        let count = u32::try_from(granted).map_err(|_| SessionError::SessionWindowExhausted {
+            requested: want,
+            available,
+        })?;
+        ledger
+            .try_acquire_many_owned(count)
+            .map(|permit| (granted, permit))
+            .map_err(|err| match err {
+                tokio::sync::TryAcquireError::Closed => SessionError::Closed,
+                // Only reachable if another task took the permits between the read
+                // above and this call; the honest answer is still "no capacity".
+                tokio::sync::TryAcquireError::NoPermits => SessionError::SessionWindowExhausted {
+                    requested: want,
+                    available: self.inner.flow_ledger.available_permits() as u64,
+                },
+            })
+    }
+
     /// Sends a metadata-only message.
     pub fn send_control(&self, kind: MessageKind, metadata: Canonical) -> Result<(), SessionError> {
         self.send(kind, metadata, Vec::new())
@@ -809,12 +1020,18 @@ impl SessionHandle {
         request_id: [u8; 16],
     ) -> Result<(u64, [u8; 16]), SessionError> {
         let stream_id = self.allocate_stream_id()?;
+        // Charge the flow window before installing anything: an `Open` that cannot
+        // be afforded has to fail here, because once the peer has a stream id the
+        // only remaining honest answer would be a `Reset`, which costs a round trip
+        // and leaves the peer's idempotency table holding a tombstone.
+        let (window, reservation) =
+            self.grant_flow_window(self.inner.config.flow_window, MIN_FLOW_WINDOW_BYTES)?;
         {
             let mut streams = self.inner.streams.lock().expect("streams mutex");
             if streams.len() >= self.inner.config.max_streams {
                 return Err(SessionError::TooManyStreams(streams.len()));
             }
-            streams.insert(stream_id, StreamEntry::new(self.inner.config.flow_window));
+            streams.insert(stream_id, StreamEntry::new(window, reservation));
         }
         let fields = OpenFields {
             request_id,
@@ -1206,6 +1423,25 @@ impl SessionHandle {
             .remove(&stream_id);
     }
 
+    /// The flow window this session granted a stream, if it is live.
+    ///
+    /// Distinct from the stream's current send limit, which moves with progress;
+    /// this is the ledger reservation, so a caller can see that a session under
+    /// pressure granted less than it was asked for.
+    pub fn flow_window(&self, stream_id: u64) -> Option<u64> {
+        self.inner
+            .streams
+            .lock()
+            .expect("streams mutex")
+            .get(&stream_id)
+            .map(|entry| entry.credit.window())
+    }
+
+    /// Bytes of flow window the session can still hand to a new stream.
+    pub fn flow_window_available(&self) -> u64 {
+        self.inner.flow_ledger.available_permits() as u64
+    }
+
     /// Streams whose receive gap has outlived `timeout`.
     ///
     /// §7.3 gives recovery a deadline: "乱序缺口超过 10 秒或缓冲上限无法恢复则
@@ -1284,9 +1520,27 @@ impl SessionHandle {
                 }
                 {
                     let mut streams = self.inner.streams.lock().expect("streams mutex");
-                    streams
-                        .entry(fields.stream_id)
-                        .or_insert_with(|| StreamEntry::new(self.inner.config.flow_window));
+                    streams.entry(fields.stream_id).or_insert_with(|| {
+                        // The receiving side must install the stream even when the
+                        // ledger is empty, because the owner still has to answer the
+                        // `Open`; a zero floor grants what is left (possibly nothing)
+                        // rather than inventing capacity the session does not have.
+                        //
+                        // The fallback is unreachable: the only error a zero floor
+                        // admits is `Closed`, and the ledger lives in the `Inner`
+                        // this call borrows, so it is open for as long as the
+                        // session is. It exists rather than an `unwrap` so a future
+                        // close path degrades to "no window" instead of a panic.
+                        let (window, reservation) = self
+                            .grant_flow_window(self.inner.config.flow_window, 0)
+                            .unwrap_or_else(|_| {
+                                let permit = Arc::clone(&self.inner.flow_ledger)
+                                    .try_acquire_many_owned(0)
+                                    .expect("a zero-permit acquisition cannot be refused");
+                                (0, permit)
+                            });
+                        StreamEntry::new(window, reservation)
+                    });
                 }
                 let _ = self.inner.events.send(SessionEvent::Open(fields));
             }
@@ -1483,8 +1737,16 @@ mod tests {
     /// them. The sessions themselves move into the task so their channels stay
     /// open.
     fn pair() -> (SessionHandle, SessionHandle, tokio::task::JoinHandle<()>) {
-        let node = Session::new(node_config(), keys());
-        let hub = Session::new(hub_config(), keys());
+        pair_with(node_config(), hub_config())
+    }
+
+    /// `pair` with explicit budgets, for the tests that constrain the window.
+    fn pair_with(
+        node: SessionConfig,
+        hub: SessionConfig,
+    ) -> (SessionHandle, SessionHandle, tokio::task::JoinHandle<()>) {
+        let node = Session::new(node, keys());
+        let hub = Session::new(hub, keys());
         let node_handle = node.handle.clone();
         let hub_handle = hub.handle.clone();
         let node_for_task = node_handle.clone();
@@ -1938,9 +2200,216 @@ mod tests {
         ));
     }
 
+    /// Section 7.5's session window is a *session* bound, not a per-flow one.
+    ///
+    /// With the default 256 KiB flow window and an 8 MiB session window, a session
+    /// can afford 31 whole windows and a shrunken 32nd; the 33rd has to be refused
+    /// rather than granted. Before the ledger existed, `open` checked only
+    /// `max_streams`, so 256 streams could each be handed a 256 KiB window — 64 MiB
+    /// of outstanding business bytes behind an 8 MiB session window.
     #[test]
-    fn hello_ok_lifts_the_business_barrier() {
+    fn the_session_window_bounds_the_sum_of_flow_windows() {
         let session = Session::new(node_config(), keys());
+        let node = session.handle;
+        node.set_state(SessionState::Ready);
+
+        let share = node.config().flow_ledger_bytes();
+        let window = node.config().flow_window;
+        assert_eq!(share, SESSION_WINDOW_BYTES - CONTROL_QUEUE_BYTES as u64);
+
+        let mut granted: u64 = 0;
+        let mut opened = 0u32;
+        let mut refused: Option<SessionError> = None;
+        for n in 0..64u32 {
+            let mut request_id = [0u8; 16];
+            request_id[..4].copy_from_slice(&n.to_be_bytes());
+            match node.open(
+                Destination::address("example.test", 80),
+                vec![],
+                Proto::Tcp,
+                request_id,
+            ) {
+                Ok((stream_id, _)) => {
+                    let got = node.flow_window(stream_id).expect("a newly opened stream");
+                    assert!(
+                        got >= MIN_FLOW_WINDOW_BYTES && got <= window,
+                        "a granted window must be usable and no larger than asked: {got}"
+                    );
+                    if got < window {
+                        // Only the last stream that fits may be shrunk.
+                        assert_eq!(
+                            granted + got,
+                            share,
+                            "a shrunken window must be exactly what was left"
+                        );
+                    }
+                    granted += got;
+                    opened += 1;
+                    assert!(
+                        granted <= share,
+                        "the granted windows must never exceed the session share: {granted} > {share}"
+                    );
+                }
+                Err(err) => {
+                    refused = Some(err);
+                    break;
+                }
+            }
+        }
+
+        assert_eq!(
+            opened, 32,
+            "31 whole windows plus a shrunken 32nd is what 8 MiB affords"
+        );
+        assert_eq!(granted, share, "the open streams must account for the whole share");
+        assert_eq!(
+            node.flow_window_available(),
+            0,
+            "the ledger must be empty once every byte is reserved"
+        );
+        assert!(
+            matches!(
+                refused,
+                Some(SessionError::SessionWindowExhausted {
+                    requested,
+                    available: 0
+                }) if requested == window
+            ),
+            "the 33rd open must be refused with the shortfall, got {refused:?}"
+        );
+    }
+
+    /// A session smaller than one flow window is small, not unusable.
+    ///
+    /// `[transport].session_window_bytes` can be set below `FLOW_WINDOW_BYTES`, and
+    /// the floor that stops a *shrunken* window from being useless must not stop
+    /// such a session from opening anything at all: it grants its whole ledger to
+    /// the first stream and refuses the second.
+    #[test]
+    fn a_session_smaller_than_one_flow_window_still_opens_one_stream() {
+        let tiny = 64 * 1024;
+        let config = SessionConfig {
+            session_window_bytes: tiny + CONTROL_QUEUE_BYTES as u64,
+            ..node_config()
+        };
+        assert_eq!(config.flow_ledger_bytes(), tiny);
+        assert!(
+            tiny < config.flow_window,
+            "the whole ledger has to be smaller than one flow window for this test \
+             to be about a session that cannot afford one"
+        );
+        let session = Session::new(config, keys());
+        let node = session.handle;
+        node.set_state(SessionState::Ready);
+
+        let (first, _) = node
+            .open(Destination::address("a", 1), vec![], Proto::Tcp, [1u8; 16])
+            .expect("a small session must still open its first stream");
+        assert_eq!(
+            node.flow_window(first),
+            Some(tiny),
+            "the first stream gets the whole ledger rather than a refusal"
+        );
+        assert!(matches!(
+            node.open(Destination::address("a", 1), vec![], Proto::Tcp, [2u8; 16]),
+            Err(SessionError::SessionWindowExhausted { .. })
+        ));
+    }
+
+    /// Forgetting a stream returns its window to the session ledger.
+    ///
+    /// The reservation lives in the stream entry, so this is really a check that
+    /// every path that ends a stream removes the entry: a leak here would make a
+    /// long-lived session refuse new streams it can afford.
+    #[test]
+    fn closing_a_stream_returns_its_window_to_the_session() {
+        let session = Session::new(node_config(), keys());
+        let node = session.handle;
+        node.set_state(SessionState::Ready);
+        let share = node.config().flow_ledger_bytes();
+
+        let (first, _) = node
+            .open(Destination::address("a", 1), vec![], Proto::Tcp, [1u8; 16])
+            .expect("the ledger is empty");
+        let window = node.flow_window(first).expect("a live stream");
+        assert_eq!(node.flow_window_available(), share - window);
+
+        node.close_stream(first);
+        assert_eq!(node.flow_window(first), None);
+        assert_eq!(
+            node.flow_window_available(),
+            share,
+            "closing must return the whole window, not part of it"
+        );
+
+        // And the returned window is genuinely reusable.
+        let (second, _) = node
+            .open(Destination::address("a", 1), vec![], Proto::Tcp, [2u8; 16])
+            .expect("the returned window must be spendable again");
+        assert_eq!(node.flow_window(second), Some(window));
+    }
+
+    /// The receiving side of an `Open` clamps rather than refuses.
+    ///
+    /// It has no way to answer the peer on the engine's behalf — the owner answers
+    /// with `OpenResult` — so it must still install the stream. A zero or shrunken
+    /// window is what tells the peer's sender to wait instead of overrunning this
+    /// session's budget.
+    #[tokio::test]
+    async fn an_inbound_open_is_clamped_to_what_the_ledger_has_left() {
+        // Three whole windows fit; the node here is the *receiving* end, so its own
+        // session window is what the inbound opens are charged against. The hub
+        // keeps the default ledger so its four opens all get a whole window.
+        let window = FLOW_WINDOW_BYTES;
+        let (node, hub, pump) = pair_with(
+            SessionConfig {
+                session_window_bytes: CONTROL_QUEUE_BYTES as u64 + 3 * window,
+                ..node_config()
+            },
+            hub_config(),
+        );
+        node.set_state(SessionState::Ready);
+        hub.set_state(SessionState::Ready);
+
+        for n in 0..4u8 {
+            let mut request_id = [0u8; 16];
+            request_id[0] = n;
+            hub.open(
+                Destination::address("example.test", 80),
+                vec![],
+                Proto::Tcp,
+                request_id,
+            )
+            .expect("the hub's own ledger has room for four opens");
+        }
+        wait_for(|| node.stream_count() == 4).await;
+
+        let installed: Vec<u64> = {
+            let streams = node.inner.streams.lock().expect("streams mutex");
+            let mut ids: Vec<u64> = streams.keys().copied().collect();
+            ids.sort_unstable();
+            ids
+        };
+        assert_eq!(installed.len(), 4);
+        let windows: Vec<u64> = installed
+            .iter()
+            .map(|id| node.flow_window(*id).expect("a live stream"))
+            .collect();
+        assert_eq!(
+            windows,
+            vec![window, window, window, 0],
+            "the receiving side must clamp the fourth stream to nothing, not refuse it"
+        );
+        assert_eq!(
+            node.flow_window_available(),
+            0,
+            "clamping must not spend more than the ledger held"
+        );
+        pump.abort();
+    }
+
+    #[test]
+    fn hello_ok_lifts_the_business_barrier() {        let session = Session::new(node_config(), keys());
         let node = session.handle;
         assert!(!node.is_ready());
         node.send_hello_ok(&HelloOkFields {
@@ -1973,11 +2442,16 @@ mod tests {
 
     // --- section 7.5 outbound budgets -----------------------------------------
 
-    /// A session small enough that one record crosses its budget, so the tests
-    /// exercise the same code path a saturated 8 MiB queue would.
+    /// A session whose *carrier lane* is small enough that one record crosses its
+    /// budget, so the tests exercise the same code path a saturated 8 MiB queue
+    /// would.
+    ///
+    /// Only the lane is narrowed. The flow-window ledger keeps the design's 8 MiB,
+    /// because these tests are about the queue budget and a session that cannot
+    /// grant a single 256 KiB window could not open the stream they need.
     fn budgeted_config(side: Side, window: u64, control: usize) -> SessionConfig {
         SessionConfig {
-            session_window_bytes: window,
+            queue_window_bytes: Some(window),
             control_queue_bytes: control,
             ..SessionConfig::new("hub-a", "client-a", [2u8; 16], [1u8; 16], side)
         }
@@ -2063,6 +2537,49 @@ mod tests {
             reserved, 512,
             "control spent its reserve while the data lane had room"
         );
+    }
+
+    /// A UDP burst must not be able to spend control's reserve.
+    ///
+    /// `Datagram` used to be classified with control, so a burst of datagrams could
+    /// exhaust the 64 KiB that exists precisely so the `Reset` which has to follow
+    /// the burst can still go out. Datagrams are payload now: they draw on the
+    /// payload lane and stop there.
+    #[test]
+    fn a_datagram_burst_cannot_spend_control_reserve() {
+        let session = Session::new(budgeted_config(Side::Node, 4096, 1024), keys());
+        let node = session.handle.clone();
+        node.set_state(SessionState::Ready);
+
+        let mut refused = 0;
+        for _ in 0..64 {
+            match node.send_datagram(crate::message::empty_metadata(), vec![0u8; 512]) {
+                Ok(()) => {}
+                Err(SessionError::QueueFull { lane, .. }) => {
+                    assert_eq!(
+                        lane, "data",
+                        "a datagram must not fall back to control's reserve"
+                    );
+                    refused += 1;
+                }
+                Err(other) => panic!("unexpected error: {other}"),
+            }
+        }
+        assert!(refused > 0, "the payload lane never filled with datagrams");
+
+        // The reserve is exactly as it was, which is what lets the control message
+        // that has to follow a saturated UDP flow still go out. This is the assertion
+        // that distinguishes the two classifications: while `Datagram` shared the
+        // control lane, the burst above would have spent this reserve instead.
+        assert_eq!(
+            session.handle.inner.control_budget.available_permits(),
+            1024,
+            "datagrams spent control's reserve"
+        );
+        // Whether the keepalive lands in the payload lane's leftover or on the
+        // reserve is not the point — that the reserve was never in doubt is.
+        node.send_ping()
+            .expect("a keepalive must survive a saturated payload lane");
     }
 
     /// The queue budget is released when the bytes leave, not when they are
@@ -2284,6 +2801,93 @@ mod tests {
         // The stream was never reset by the sender: only the receiver knows whether
         // it recovered, and section 7.3's window has not elapsed for it yet.
         assert_eq!(node.offsets(stream_id).map(|o| o.2), Some(0));
+    }
+
+    /// A failing `send_data` result must not cost the caller the unqueued bytes.
+    ///
+    /// This is the case the Hub's exit and relay bridge used to get wrong: with a
+    /// flow window wider than the retention buffer, credit is plentiful while the
+    /// retention buffer is full, so `send_data` returns **`Ok`** with a short count.
+    /// A caller that reads `Ok` as "all of it went" clears its buffer and the rest
+    /// of the payload vanishes with no error anywhere.
+    ///
+    /// The window has to be wider than the buffer for this to be reachable at all —
+    /// with the default both are 256 KiB and credit always refuses first — which is
+    /// why this lives here rather than beside the Hub call sites.
+    #[tokio::test]
+    async fn a_short_send_keeps_exactly_the_unqueued_bytes() {
+        let (node, hub, mut node_session, mut hub_session, stream_id) = wide_window_pair();
+        let _ = hub_session.outbound.try_recv();
+
+        // Fill the retention buffer exactly, and take the bytes off the queue so the
+        // queue budget is not what refuses.
+        node.send_data(stream_id, &vec![7u8; RETRANSMIT_BUFFER_BYTES])
+            .expect("the initial credit covers the whole buffer");
+        while node_session.outbound.try_recv().is_ok() {}
+
+        // Credit without acknowledgement: there is room to send more, but nothing
+        // may be forgotten to make room for it.
+        let fields = ProgressFields {
+            stream_id,
+            received_offset: 0,
+            consumed_offset: 0,
+            limit_offset: 4 * 1024 * 1024,
+        };
+        hub.send_control(MessageKind::Progress, fields.to_canonical())
+            .unwrap();
+        let grant = hub_session
+            .outbound
+            .try_recv()
+            .expect("the grant must go out");
+        assert!(node.feed_lossy(grant.as_bytes()));
+
+        // Offer more than the retention buffer can hold.
+        let extra = MAX_TCP_PAYLOAD * 2;
+        let mut pending = vec![0x5Au8; extra];
+        let outcome = push_pending(&node, stream_id, &mut pending);
+        assert_eq!(
+            outcome,
+            PushOutcome::Backpressure,
+            "the rest must wait rather than be reported as sent"
+        );
+        assert_eq!(
+            pending.len(),
+            extra,
+            "a short send must leave every unqueued byte with the caller"
+        );
+
+        // And free room for exactly one block, so the short *success* path is the
+        // one under test rather than the refusal.
+        let fields = ProgressFields {
+            stream_id,
+            received_offset: MAX_TCP_PAYLOAD as u64,
+            consumed_offset: MAX_TCP_PAYLOAD as u64,
+            limit_offset: 4 * 1024 * 1024,
+        };
+        hub.send_control(MessageKind::Progress, fields.to_canonical())
+            .unwrap();
+        let grant = hub_session
+            .outbound
+            .try_recv()
+            .expect("the second grant must go out");
+        assert!(node.feed_lossy(grant.as_bytes()));
+
+        let outcome = push_pending(&node, stream_id, &mut pending);
+        assert_eq!(
+            outcome,
+            PushOutcome::Backpressure,
+            "only one block fits, so the rest still waits"
+        );
+        assert_eq!(
+            pending.len(),
+            extra - MAX_TCP_PAYLOAD,
+            "exactly the queued block may leave the caller's buffer"
+        );
+        assert_eq!(
+            node.offsets(stream_id).map(|o| o.0),
+            Some((RETRANSMIT_BUFFER_BYTES + MAX_TCP_PAYLOAD) as u64),
+            "the offset advances by what was queued"
+        );
     }
 
     /// A `Resume` naming an offset ahead of what was ever sent is not answered:

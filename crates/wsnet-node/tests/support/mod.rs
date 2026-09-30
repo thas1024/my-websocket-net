@@ -477,11 +477,14 @@ impl HubTransport for StubCarrier {
             })?;
             let (mut reader, mut writer) = stream.into_split();
             let (inbound_tx, inbound_rx) = mpsc::unbounded_channel();
-            let (outbound_tx, mut outbound_rx) = mpsc::unbounded_channel::<Vec<u8>>();
+            // The stub is a carrier, so it holds the budget value across its write
+            // exactly as a real one does; it just writes the bytes to a frame.
+            let (outbound_tx, mut outbound_rx) =
+                mpsc::unbounded_channel::<wsnet_session::Outbound>();
 
             tokio::spawn(async move {
                 while let Some(body) = outbound_rx.recv().await {
-                    if write_frame(&mut writer, &body).await.is_err() {
+                    if write_frame(&mut writer, body.as_bytes()).await.is_err() {
                         return;
                     }
                 }

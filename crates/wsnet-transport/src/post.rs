@@ -12,7 +12,14 @@ use crate::error::CarrierError;
 use wsnet_limits::{MAX_CARRIER_RECORD, MAX_POST_BATCH_BYTES, MAX_POST_BATCH_RECORDS};
 
 /// Encodes a list of sealed envelopes as a POST body.
-pub fn encode(envelopes: &[Vec<u8>]) -> Result<Vec<u8>, CarrierError> {
+///
+/// Generic over the element so a caller can hand over the value that owns the
+/// session's queue budget (`wsnet_session::Outbound`) without first unwrapping it:
+/// releasing that budget when the body is assembled would let the engine queue the
+/// next batch while this one is still being retried, which is the opposite of what
+/// `DESIGN.md` section 7.5 asks the budget to bound. `Vec<u8>` callers are unaffected
+/// because it implements the same `AsRef<[u8]>`.
+pub fn encode<E: AsRef<[u8]>>(envelopes: &[E]) -> Result<Vec<u8>, CarrierError> {
     if envelopes.len() > MAX_POST_BATCH_RECORDS {
         return Err(CarrierError::TooManyRecords {
             actual: envelopes.len(),
@@ -21,13 +28,13 @@ pub fn encode(envelopes: &[Vec<u8>]) -> Result<Vec<u8>, CarrierError> {
     }
     let mut total = 0usize;
     for envelope in envelopes {
-        if envelope.len() > MAX_CARRIER_RECORD {
+        if envelope.as_ref().len() > MAX_CARRIER_RECORD {
             return Err(CarrierError::EnvelopeTooLarge {
-                actual: envelope.len(),
+                actual: envelope.as_ref().len(),
                 limit: MAX_CARRIER_RECORD,
             });
         }
-        total += 4 + envelope.len();
+        total += 4 + envelope.as_ref().len();
     }
     if total > MAX_POST_BATCH_BYTES {
         return Err(CarrierError::BodyTooLarge {
@@ -38,8 +45,8 @@ pub fn encode(envelopes: &[Vec<u8>]) -> Result<Vec<u8>, CarrierError> {
 
     let mut out = Vec::with_capacity(total);
     for envelope in envelopes {
-        out.extend_from_slice(&(envelope.len() as u32).to_be_bytes());
-        out.extend_from_slice(envelope);
+        out.extend_from_slice(&(envelope.as_ref().len() as u32).to_be_bytes());
+        out.extend_from_slice(envelope.as_ref());
     }
     Ok(out)
 }
@@ -110,7 +117,7 @@ mod tests {
 
     #[test]
     fn empty_batch_round_trips() {
-        let body = encode(&[]).unwrap();
+        let body = encode::<Vec<u8>>(&[]).unwrap();
         assert!(body.is_empty());
         assert!(decode(&body).unwrap().is_empty());
     }

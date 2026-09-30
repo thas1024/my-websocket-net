@@ -520,7 +520,7 @@ struct Driver {
     outbound: mpsc::UnboundedReceiver<Outbound>,
     inbound: mpsc::UnboundedReceiver<Vec<u8>>,
     commands: mpsc::UnboundedReceiver<Command>,
-    uplink: Option<mpsc::UnboundedSender<Vec<u8>>>,
+    uplink: Option<mpsc::UnboundedSender<Outbound>>,
     streams: HashMap<u64, StreamSlot>,
     /// Services this node publishes, as registered in its `Hello`.
     ///
@@ -564,7 +564,7 @@ impl Driver {
         carriers: Vec<CarrierIo>,
     ) -> (
         mpsc::UnboundedReceiver<Vec<u8>>,
-        Option<mpsc::UnboundedSender<Vec<u8>>>,
+        Option<mpsc::UnboundedSender<Outbound>>,
     ) {
         let (tx, rx) = mpsc::unbounded_channel();
         let mut uplink = None;
@@ -689,18 +689,19 @@ impl Driver {
         }
     }
 
-    /// Hands one sealed envelope to the uplink carrier.
+    /// Hands one sealed envelope to the uplink carrier, budget and all.
     ///
-    /// The queue permit the envelope carried is released here, at the handoff:
-    /// section 7.5's budget bounds the *session's* queue, and once the envelope is
-    /// in the carrier's own channel the session is no longer holding it. That
-    /// channel is drained by the one task that owns the socket, which awaits the
-    /// write, so a slow socket backpressures through this point rather than
-    /// accumulating here.
+    /// The value travels with the queue permit it holds, so section 7.5's budget
+    /// keeps covering the bytes while the carrier has them: through the socket write
+    /// for WebSocket, and through the request *and its retries* for POST. Releasing
+    /// the permit at this hand-off — which is what unwrapping to `Vec<u8>` did —
+    /// would let the engine queue another window of data while the previous one was
+    /// still in flight, so the bound would cover only the first hop and the total
+    /// resident bytes would be unbounded in the number of hops.
     fn send_uplink(&self, envelope: Outbound) {
         match &self.uplink {
             Some(uplink) => {
-                if uplink.send(envelope.into_vec()).is_err() {
+                if uplink.send(envelope).is_err() {
                     debug!(hub = %self.handle.config().hub_id, "the uplink carrier is gone");
                 }
             }

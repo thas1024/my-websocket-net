@@ -375,7 +375,7 @@ impl HubTransport for WsTransport {
 fn pump_socket(
     socket: Socket,
     inbound: mpsc::UnboundedSender<Vec<u8>>,
-    mut outbound: mpsc::UnboundedReceiver<Vec<u8>>,
+    mut outbound: mpsc::UnboundedReceiver<wsnet_session::Outbound>,
     mut probes: mpsc::UnboundedReceiver<Probe>,
 ) -> impl std::future::Future<Output = ()> {
     let (mut sink, mut stream): (SplitSink<Socket, Message>, SplitStream<Socket>) = socket.split();
@@ -388,16 +388,21 @@ fn pump_socket(
                     let Some(envelope) = outgoing else { break };
                     // The shared codec decides what a legal envelope is, so the
                     // size bound of section 4.3 is enforced on the way out too.
-                    let payload = match wsnet_transport::ws::encode(&envelope) {
+                    let payload = match wsnet_transport::ws::encode(envelope.as_bytes()) {
                         Ok(payload) => payload,
                         Err(error) => {
                             debug!(%error, "the websocket carrier refused an oversized envelope");
                             continue;
                         }
                     };
+                    // `envelope` — and with it section 7.5's queue budget — is held
+                    // across the write, so a socket that stops draining stops the
+                    // engine from queueing more rather than growing a second queue
+                    // here.
                     if sink.send(Message::Binary(payload)).await.is_err() {
                         break;
                     }
+                    drop(envelope);
                 }
                 probe = probes.recv(), if probes_open => {
                     let Some(probe) = probe else {

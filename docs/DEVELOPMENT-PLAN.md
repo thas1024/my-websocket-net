@@ -130,6 +130,15 @@
 
 **P02 已改、但本阶段必须补上回归的部分**：`wsnet-hub` 的 `HubExit::deliver` 与 `relay::Bridge::push` 原先写 `Ok(_) => pending.clear()`，把 `send_data` 的返回当成"全部发完"，因此一次短发送会**丢弃剩余字节**。P02 已把它们改成按返回的字节数 `drain`，并把 `QueueFull` 当作背压而不是失败；但**这两个调用点本身还没有专属的 Hub 级测试**（P02 的测试在引擎侧证明 `send_data` 确实会短返回）。本阶段需要构造一次真实的短发送（填满保留区或队列预算）并断言 `pending` 剩余字节分毫不差、既不掉字节也不重发。
 
+**P04 进度（第一轮，已提交部分）**：
+
+- 第 1 项**完成**：`Outbound` 现在携带 `OwnedSemaphorePermit`，贯穿节点载体队列、HTTP POST 组批与重试保留、WS 写循环；`Outbound::into_vec()` 已删除，载体无法在不归还额度的前提下把信封取走。
+- 第 2 项**部分完成**：`is_bulk` 把 `Datagram` 纳入业务数据，UDP 突发不能再吃控制预留；数据/控制两条预算与 64 KiB 预留已存在。**仍缺**真正的独立优先控制队列与优先级调度。
+- 第 4 项**完成**（就"缩小窗口或拒绝"这一半而言）：会话级 flow-window 账本见 `SessionConfig::flow_ledger_bytes()` / `SessionHandle::grant_flow_window`。默认配置下 8 MiB 账本给出 31 个整窗加 1 个 196608 字节的缩窗，第 33 条流被 `SessionWindowExhausted` 拒绝；接收侧只缩小不拒绝；额度随 `StreamEntry` 生命周期归还。四条回归（`the_session_window_bounds_the_sum_of_flow_windows`、`closing_a_stream_returns_its_window_to_the_session`、`an_inbound_open_is_clamped_to_what_the_ledger_has_left`、`a_session_smaller_than_one_flow_window_still_opens_one_stream`）都在把账本换成无界信号量后**失败**，已实测。
+- 一个实现过程中被迫做出的设计决定：**字节预算拆成两个旋钮**。`session_window_bytes` 定会话账本（§7.5 的 8 MiB 语义），新增可选 `queue_window_bytes` 单独收窄载体队列。合成一个数的后果是"把某一跳的队列调小"会变成"这个会话开不出任何流"——`wsnet-node` 的 `shrink_window` 测试与 `the_data_lane_refuses_at_its_budget` 都撞到了这一点。`MIN_FLOW_WINDOW_BYTES` 既是"缩小到此为止"的下限，也被会话自身账本封顶，且**只判决被账本缩小过的窗口**：一个故意配小 `flow_window` 的部署（或按 KiB 填窗的测试）拿到的是它要的窗口，不是拒绝。
+- 第 5、6 项与第 3 项（HTTP 独立控制请求路径、逐流公平调度、可等待容量通知/waker）**未开始**。
+- **诚实性说明**：`wsnet-hub` 里新增的 `a_short_send_keeps_exactly_the_unqueued_bytes` **不能**证明短发送修复。默认 `flow_window == RETRANSMIT_BUFFER_BYTES == 256 KiB` 时，peer 的 credit 必然先于本端保留区触底，因此它走的是 `CreditExceeded` 分支，在带缺陷的 `Ok(_) => pending.clear()` 版本上**照样通过**（已实测）。它现在只作为"两个 Hub 调用点仍走 `push_pending`"的形状钉，判定性回归在 `wsnet-session` 的 `a_short_send_keeps_exactly_the_unqueued_bytes`（`wide_window_pair`，更宽的 flow window）。
+
 ### P05：补全双向 Resume 与 Progress
 
 **范围**：session engine、node/Hub 驱动与计时任务、stream、故障注入测试。

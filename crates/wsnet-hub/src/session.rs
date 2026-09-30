@@ -461,8 +461,7 @@ pub(crate) fn retry_answer(outcome: &Outcome) -> (OpenStatus, String) {
     }
 }
 
-/// The answer a `QueryResult` receives for a settled operation (§5.2).
-///
+/// The answer a `QueryResult` receives for a settled operation (§5.2).///
 /// This differs from [`retry_answer`] on purpose. A query names the stream the
 /// client originally opened — that is the only id it kept — so replaying the
 /// real outcome is both honest and safe: the Hub still knows that stream, and

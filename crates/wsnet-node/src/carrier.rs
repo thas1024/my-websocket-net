@@ -50,9 +50,15 @@ pub struct CarrierIo {
     pub inbound: mpsc::UnboundedReceiver<Vec<u8>>,
     /// Sealed envelopes the carrier must send.
     ///
+    /// The value carries section 7.5's queue budget, and the carrier holds it until
+    /// the bytes have actually been written — or, for `POST`, until the request that
+    /// carries them has settled, including its retries. Unwrapping to `Vec<u8>` at
+    /// the hand-off would release the budget while the bytes are still in flight,
+    /// which is what let a slow carrier grow the queue without bound.
+    ///
     /// This half is unused, and therefore dropped, for a carrier that is not
     /// uplink capable.
-    pub outbound: mpsc::UnboundedSender<Vec<u8>>,
+    pub outbound: mpsc::UnboundedSender<wsnet_session::Outbound>,
 }
 
 impl CarrierIo {
@@ -60,7 +66,7 @@ impl CarrierIo {
     pub fn new(
         kind: CarrierKind,
         inbound: mpsc::UnboundedReceiver<Vec<u8>>,
-        outbound: mpsc::UnboundedSender<Vec<u8>>,
+        outbound: mpsc::UnboundedSender<wsnet_session::Outbound>,
     ) -> Self {
         CarrierIo {
             kind,

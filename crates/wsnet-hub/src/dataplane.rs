@@ -29,14 +29,14 @@ use tokio::sync::mpsc;
 use wsnet_limits::{MAX_TCP_PAYLOAD, MAX_UDP_PAYLOAD, UDP_QUEUE_TTL_DEFAULT_MS};
 use wsnet_routing::{AclAction, AclQuery, Proto};
 use wsnet_session::{
-    DatagramFields, OpenFields, OpenResultFields, OpenStatus, ResetReason, SessionError,
+    DatagramFields, OpenFields, OpenResultFields, OpenStatus, ResetReason,
     SessionEvent, SessionHandle,
 };
-use wsnet_stream::StreamError;
 
 use crate::egress::EgressPolicy;
 use crate::hub::Hub;
 use crate::session::SharedSession;
+use wsnet_session::{push_pending, PushOutcome};
 
 /// How long one Hub-exit dial may take before it is reported unreachable.
 ///
@@ -462,58 +462,24 @@ impl HubExit {
 
     /// Hands buffered target bytes to the peer, honouring the granted credit.
     ///
-    /// Section 7.5 makes over-credit data a protocol error, so nothing is ever
-    /// sent past the peer's `limit_offset`. When the whole buffer does not fit,
-    /// the part that does is sent and the rest waits for a `Progress` event that
-    /// raises the limit; no byte is dropped, and none is sent twice. Returns
-    /// whether the stream can continue.
-    ///
-    /// `send_data` reports how much it queued, which can be less than it was
-    /// offered for a second reason: section 7.3 stops a stream at its
-    /// unacknowledged retention budget. Only the accepted prefix leaves `pending`,
-    /// so a short send is backpressure rather than a silent discard.
+    /// Section 7.5 makes over-credit data a protocol error, so nothing is ever sent
+    /// past the peer's `limit_offset`. When the whole buffer does not fit, the part
+    /// that does is sent and the rest waits for a `Progress` event that raises the
+    /// limit; no byte is dropped, and none is sent twice. Returns whether the stream
+    /// can continue. The contract lives in [`push_pending`], which the relay bridge
+    /// uses too, so the two cannot drift apart again.
     fn deliver(&self, pending: &mut Vec<u8>) -> bool {
-        while !pending.is_empty() {
-            match self.handle.send_data(self.stream_id, pending) {
-                Ok(accepted) => {
-                    let _ = pending.drain(..accepted);
-                }
-                Err(SessionError::Stream(StreamError::CreditExceeded { .. })) => {
-                    let Some((offset, limit, _)) = self.handle.offsets(self.stream_id) else {
-                        return false;
-                    };
-                    let room = limit.saturating_sub(offset) as usize;
-                    if room == 0 {
-                        // Wait for `Progress`; the task is still free to keep
-                        // writing the other direction.
-                        return true;
-                    }
-                    let take = room.min(pending.len());
-                    match self.handle.send_data(self.stream_id, &pending[..take]) {
-                        Ok(accepted) => {
-                            let _ = pending.drain(..accepted);
-                        }
-                        // Still no retention room: the same wait as below.
-                        Err(SessionError::QueueFull { .. }) => return true,
-                        Err(_) => return false,
-                    }
-                }
-                // The queue or this stream's retention buffer is full. That is
-                // backpressure, so the bytes stay pending for the next `Progress`
-                // and the task keeps serving the other direction.
-                Err(SessionError::QueueFull { .. }) => return true,
-                Err(error) => {
-                    tracing::debug!(
-                        session = %hex::encode(self.session.session_id),
-                        stream_id = self.stream_id,
-                        %error,
-                        "the peer cannot receive target data"
-                    );
-                    return false;
-                }
+        match push_pending(&self.handle, self.stream_id, pending) {
+            PushOutcome::Drained | PushOutcome::Backpressure => true,
+            PushOutcome::Failed => {
+                tracing::debug!(
+                    session = %hex::encode(self.session.session_id),
+                    stream_id = self.stream_id,
+                    "the peer cannot receive target data"
+                );
+                false
             }
         }
-        true
     }
 
     /// Tells the peer the stream failed and releases the local mapping.
@@ -1824,6 +1790,66 @@ pub(crate) mod tests {    use std::future::Future;
                 .send_data(unknown + 2, b"for a stream nobody opened")
                 .expect_err("the engine must refuse an unknown stream");
             let _ = port;
+        })
+        .await;
+    }
+
+    /// End-to-end shape pin: a refused send leaves the caller's buffer intact.
+    ///
+    /// This drives the *credit* branch of [`push_pending`] through a real
+    /// hub-connected session, so the arithmetic is the engine's rather than a stub's:
+    /// the offset advances by exactly the granted credit and the remainder stays in
+    /// the caller's buffer.
+    ///
+    /// **It is not a regression test for the `Ok(_) => pending.clear()` defect.**
+    /// With the default `flow_window_bytes` equal to `RETRANSMIT_BUFFER_BYTES`, the
+    /// peer's credit is always exhausted before the sender's retention budget, so
+    /// `send_data` here returns `Err(CreditExceeded)` and the `Ok` arm is never
+    /// reached. This test passes unchanged against the defective version — it was
+    /// checked. The discriminating regression, which needs a flow window wider than
+    /// the retention buffer, is
+    /// `wsnet_session::engine::tests::a_short_send_keeps_exactly_the_unqueued_bytes`.
+    /// Kept because the two Hub callers ([`HubExit::deliver`] and
+    /// `wsnet_hub::relay::Bridge::push`) both route through `push_pending` and this
+    /// pins that they still do.
+    #[tokio::test]
+    async fn a_short_send_keeps_exactly_the_unqueued_bytes() {
+        within(async {
+            let hub = hub_for_nodes(vec![loopback_rule()], &[(NODE_ID, KEY_ID)]);
+            let link = connect_node(&hub, NODE_ID, KEY_ID, 0x61).await;
+            link.hello(Vec::new(), 0x71).await;
+            let node = link.node.clone();
+            let (stream_id, _) = node
+                .open(
+                    Destination::address("example.test", 80),
+                    Vec::new(),
+                    Proto::Tcp,
+                    [0x81; 16],
+                )
+                .expect("the session is ready, so the stream is allocated");
+
+            // Offer twice the granted window: one window fits, the rest cannot.
+            let granted = wsnet_limits::STREAM_INITIAL_CREDIT as usize;
+            let offered = granted * 2;
+            let mut pending = vec![0x5Au8; offered];
+
+            let outcome = push_pending(&node, stream_id, &mut pending);
+            assert_eq!(
+                outcome,
+                PushOutcome::Backpressure,
+                "the rest of the buffer must wait for a Progress, not be reported as sent"
+            );
+            assert_eq!(
+                pending.len(),
+                offered - granted,
+                "exactly the unqueued bytes must remain pending"
+            );
+            assert_eq!(
+                node.offsets(stream_id).map(|o| o.0),
+                Some(granted as u64),
+                "the offset advances by what was queued, not by what was offered"
+            );
+            assert_eq!(pending[0], 0x5A, "the remainder is the caller's buffer, intact");
         })
         .await;
     }

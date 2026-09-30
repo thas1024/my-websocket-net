@@ -30,13 +30,13 @@ use std::time::Duration;
 use tokio::sync::mpsc;
 use wsnet_routing::{Destination, Proto};
 use wsnet_session::{
-    OpenFields, OpenResultFields, OpenStatus, ResetReason, SessionError, SessionEvent,
+    OpenFields, OpenResultFields, OpenStatus, ResetReason, SessionEvent,
     SessionHandle,
 };
-use wsnet_stream::StreamError;
 
 use crate::hub::Hub;
 use crate::session::SharedSession;
+use wsnet_session::{push_pending, PushOutcome};
 
 /// How long the publishing node may take to accept a bridged `Open`.
 ///
@@ -619,47 +619,17 @@ impl Bridge {
         stream_id: u64,
         pending: &mut Vec<u8>,
     ) -> bool {
-        while !pending.is_empty() {
-            match handle.send_data(stream_id, pending) {
-                // Only what was queued leaves `pending`: `send_data` can stop early
-                // at section 7.3's unacknowledged retention budget, and a short send
-                // must not be read as "all of it went".
-                Ok(accepted) => {
-                    let _ = pending.drain(..accepted);
-                }
-                Err(SessionError::Stream(StreamError::CreditExceeded { .. })) => {
-                    let Some((offset, limit, _)) = handle.offsets(stream_id) else {
-                        return false;
-                    };
-                    let room = limit.saturating_sub(offset) as usize;
-                    if room == 0 {
-                        // Wait for `Progress`; the other direction keeps moving.
-                        return true;
-                    }
-                    let take = room.min(pending.len());
-                    match handle.send_data(stream_id, &pending[..take]) {
-                        Ok(accepted) => {
-                            let _ = pending.drain(..accepted);
-                        }
-                        Err(SessionError::QueueFull { .. }) => return true,
-                        Err(_) => return false,
-                    }
-                }
-                // Backpressure rather than a failure: the leg waits for a `Progress`
-                // that frees retention or queue budget.
-                Err(SessionError::QueueFull { .. }) => return true,
-                Err(error) => {
-                    tracing::debug!(
-                        session = %hex::encode(session.session_id),
-                        stream_id,
-                        %error,
-                        "a bridged leg cannot carry stream data"
-                    );
-                    return false;
-                }
+        match push_pending(handle, stream_id, pending) {
+            PushOutcome::Drained | PushOutcome::Backpressure => true,
+            PushOutcome::Failed => {
+                tracing::debug!(
+                    session = %hex::encode(session.session_id),
+                    stream_id,
+                    "a bridged leg cannot carry stream data"
+                );
+                false
             }
         }
-        true
     }
 
     /// Answers the caller with a specific status, once, and releases its stream.

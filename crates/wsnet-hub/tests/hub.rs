@@ -999,7 +999,7 @@ async fn bind_proofs_cannot_be_replayed_expired_or_moved_between_paths() {
     within(async {
         let server = start_with(Vec::new(), Vec::new()).await;
         let node = authenticate(&server).await;
-        let empty = post::encode(&[]).unwrap();
+        let empty = post::encode::<Vec<u8>>(&[]).unwrap();
 
         let proof = node.proof("POST", "/m", &empty, 0x01);
         let first = http_request(
