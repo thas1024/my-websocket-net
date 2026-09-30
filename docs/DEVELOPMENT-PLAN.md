@@ -323,6 +323,8 @@ T16重点：可控DNS在查询之间切换为loopback/link-local等地址、同�
 
 ### P12：最终矩阵闭环、二进制与交付
 
+**进度（P12 的一部分，不构成 P12 完成）**：两端都已产出可运行的 release 二进制。Windows（`x86_64-pc-windows-gnu`）`wsnet.exe` 9.5 MB、`wsnetd.exe` 5.6 MB；Linux（`x86_64-unknown-linux-gnu`，rustc 1.98.1，`CARGO_BUILD_JOBS=1` 分离运行，6m46s）`wsnet` 10,038,504 B、`wsnetd` 5,942,312 B。四个二进制都以 `--help` 冒烟（退出码 0、用法正常打印）。**P12 仍未完成**：它要求 T01–T25 矩阵闭环与交付清单，而矩阵远未闭环——P06–P11 基本未做（见 README 的 §12 现状表与各工作包的进度记录）。
+
 先合并 P10 的基础功能证据与 P11 的外部实测证据，逐项关闭最终 T01–T25 矩阵；外部条件缺失的条目仍标未验证，不能进入“完整验收通过”的交付结论。
 
 1. Windows/Linux从同一个实现提交构建release；确认并实测Rust最低版本声明，或经明确批准调整MSRV，不拿当前stable构建代替最低版本验证。

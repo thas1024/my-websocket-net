@@ -53,7 +53,16 @@
 
 ### 实测记录
 
-`cargo test --workspace` 为 **737 passed / 0 failed**（P05 第五轮落地后的 Windows 数字；按提交号对应的 Linux 记录见下），`cargo clippy --workspace --all-targets -- -D warnings` 干净。
+`cargo test --workspace` 为 **738 passed / 0 failed**（P05 第六轮落地后的 Windows 数字；按提交号对应的 Linux 记录见下），`cargo clippy --workspace --all-targets -- -D warnings` 干净。
+
+**二进制产物**（P12 的一部分，两端都是 `cargo build --release --bin wsnet --bin wsnetd`，产物在各自的 `target/release/`，不随仓库提交）：
+
+| 平台 | 工具链 | `wsnet` | `wsnetd` | 冒烟 |
+| --- | --- | --- | --- | --- |
+| Windows | `x86_64-pc-windows-gnu` | `wsnet.exe` 9.5 MB | `wsnetd.exe` 5.6 MB | `--help` 退出码 0，用法正常打印 |
+| Linux | `x86_64-unknown-linux-gnu`（rustc 1.98.1） | `wsnet` 10,038,504 B（9.6 MiB） | `wsnetd` 5,942,312 B（5.7 MiB） | `--help` 正常打印 |
+
+Linux 侧是在 `192.168.100.71` 那台 2 核 4 GB 的容器上、以 `CARGO_BUILD_JOBS=1` 分离运行完成的（`cargo exit=0`，6m46s，构建前后内存见 `/root/release-run.log`）。**这算"两端都构建出可运行的二进制"，不等于 P12 完成**：P12 还要求 T01–T25 矩阵闭环与交付清单，而矩阵远未闭环（见下方 §12 现状表）。
 
 **端到端验收**（均真实进程内跑真 Hub + 真节点，无桩）：
 
@@ -76,9 +85,9 @@
   - 这同时说明：明文 `ws://` 不需要任何证书配置即可部署（TLS 由外层 nginx/等价终止），而 `wss://` 目前只信任公开根。
 - `tools/live_forward.ps1`：同样是明文 `ws` 载体，但打的是 T21 的动态 forward 路径——配置里的 `[[forwards]]` 先证明基线可用，再用**发布出去的 CLI 二进制**在节点运行中 `forward add` 一个监听端口，让那个新监听口把字节经隧道送到 loopback 回显目标，然后 `forward list` 看到它（`Ready`）、`forward remove` 让它停止服务，并钉住两条负例：重名被拒（`Conflict`）、配置里的 forward 不能在运行期删掉。八项检查全过，`LIVE FORWARD RESULT: PASS`。
 
-**Linux 实机回归**（root@192.168.100.71：Ubuntu 22.04.5 / x86_64 / 2 核 4 GB，Proxmox 容器；`rustc 1.98.1`；源码用 `git archive` 按提交号送过去，非本地工作树拷贝。最近一次是 `2564b4d`，即 P05 第五轮——Progress 合并与周期冲刷——的末端）；要点是这条流水线里每次提交都在两端跑同一套测试：
+**Linux 实机回归**（root@192.168.100.71：Ubuntu 22.04.5 / x86_64 / 2 核 4 GB，Proxmox 容器；`rustc 1.98.1`；源码用 `git archive` 按提交号送过去，非本地工作树拷贝。最近一次是 `cff95f4`，即 P05 第六轮——结束的流不被 Resume 复活且释放资源——的末端）；要点是这条流水线里每次提交都在两端跑同一套测试：
 
-- `cargo test --workspace --no-fail-fast` → **737 passed / 0 failed**（`2564b4d`，`cargo exit: 0`，无失败 target），与同一提交在 Windows 上的数字**逐条一致**。这台机器上的记录点：`1560e2b` = 624、`ea5daa5` = 646、`aaf2317` = 649、`1619a34` = 651、`0009e66` = 652、`417d579` = 666、`36f1631` = 672、`228903a` = 673、`9c08414` = 698、`439b11f` = 701、`de4894e` = 719、`1887489` = 726、`1bf75c0` = 727、`a4f172a` = 728、`953ea0d` = 730、`e7eb7a3` = 732、`eca6204` = 733、`c44c878` = 735、`da219c1` = 736、`2564b4d` = 737，二十个点都没有失败。
+- `cargo test --workspace --no-fail-fast` → **738 passed / 0 failed**（`cff95f4`，`cargo exit: 0`，无失败 target），与同一提交在 Windows 上的数字**逐条一致**。这台机器上的记录点：`1560e2b` = 624、`ea5daa5` = 646、`aaf2317` = 649、`1619a34` = 651、`0009e66` = 652、`417d579` = 666、`36f1631` = 672、`228903a` = 673、`9c08414` = 698、`439b11f` = 701、`de4894e` = 719、`1887489` = 726、`1bf75c0` = 727、`a4f172a` = 728、`953ea0d` = 730、`e7eb7a3` = 732、`eca6204` = 733、`c44c878` = 735、`da219c1` = 736、`2564b4d` = 737、`cff95f4` = 738，二十一个点都没有失败。
 - `cargo clippy --workspace --all-targets -- -D warnings` → 干净（1m17s）。
 - `cargo build --release`（工作区自带的 `lto = "thin"`、`codegen-units = 1`）→ 成功。最近一次是在 `8d2f0c7` 上重建：`wsnet` 9,769,096 B、`wsnetd` 5,821,624 B（此前 `aaf2317` 上是 9,705,072 / 5,821,616 B）。
 - 用 release 二进制跑明文 `ws` 回归 → PASS：SOCKS5 CONNECT 与 SOCKS5 UDP ASSOCIATE 都经 `ws://…/w` 往返，且 `carrier bindings seen: ws=1 post=0 sse=0`（这条断言是"确实走了 `GET /w`、没有悄悄退回 POST+SSE"的证据）。
