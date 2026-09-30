@@ -209,6 +209,13 @@
 - **合并带来的行为变化必须记下来**：三条既有测试立刻失败，因为它们都假设"小额度 `consume` 立刻产生记录"。它们测的意图（credit 由 consumed 而非 received 授予）没变，变的是记录什么时候发出去；三条都改成断言**计数器已更新 + tick 后记录才出**。其中 `shutdown_waits_for_bytes_buffered_by_a_full_window` 尤其说明问题：它没有驱动在跑，所以 credit 永远发不出去、半关闭一直等到超时——这不是缺陷，而是"合并必须有 tick 配套"的实证。
 - 回归 `progress_is_coalesced_and_the_tick_flushes_it`：4 KiB 的一次读不发记录；50 ms 后 tick 发出**一条**控制车道的记录，携带的是 consumed 偏移；第二次 tick 无事可做；一次性 32 KiB 的授权立刻发出。**判定性**：把 `send_now` 改成恒真（即"每次读都发"）后失败，已实测。
 
+**P05 进度（第六轮，未提交时的工作内容）**：
+
+- 第 6 项**完成**（新 packet_no + 原 stream/offset/payload 早已实现；本轮补上后两条的断言）。回归 `a_resume_for_an_ended_stream_neither_revives_it_nor_leaks_its_window`：
+  - 迟到的 `Resume` **不能复活**已经结束的流：`retransmit_from` 对未知流返回 `UnknownStream`，而且这个拒绝不会顺手装上任何东西（`stream_count()` 仍为 0、队列里没有记录）。两个驱动的 `on_resume` 正是靠这条守卫，Hub 侧已有端到端测试（`a_resume_for_an_unknown_stream_is_ignored_rather_than_reset`），节点侧此前只有约定、没有断言。
+  - 结束一条流要**真的释放**：`Reset` 之后 `offsets()` 为 None、`stream_count()` 为 0，且整个 flow window 回到会话账本（`flow_window_available()` 回到 `flow_ledger_bytes()`）。
+  - 这两条是**形状钉而不是缺陷回归**：行为本来就是这样，本轮加的是"原来只有约定"的地方的断言。判定性验证用了一个精确的假修复——删掉条目但 `mem::forget` 掉它的 permit——窗口那条断言立刻失败（`8060928 != 8323072`），已实测。
+
 **P05 进度（第二轮，未提交时的工作内容）**：
 
 - 第 2 项**完成**。`Retransmit` 的 `rounds`（每流终身累计）换成了 `window_started`（一次恢复区间），额度改为**每块 `attempts < RETRANSMIT_MAX_ATTEMPTS`**（不再只自增不判定）加**每个区间 `RECOVERY_WINDOW_SECS = 10`**；`release_acknowledged` 现在返回"是否真的释放了块"，并在释放时关闭区间、复位退避与 `next_at`，这就是"正常进展后新块不继承耗尽额度"。

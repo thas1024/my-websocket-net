@@ -2861,6 +2861,82 @@ mod tests {
         pump.abort();
     }
 
+    /// §7.3: a late `Resume` for a stream that has ended must not revive it — and
+    /// ending a stream must give its resources back.
+    ///
+    /// Two properties, both about what a *finished* stream leaves behind. The first
+    /// is that recovery cannot resurrect: `retransmit_from` refuses an unknown
+    /// stream, so a `Resume` that crossed a `Reset` on the wire is answered with
+    /// "nothing to re-send" rather than by re-creating state whose owner is gone —
+    /// which would produce a stream that looks alive on one end only. The second is
+    /// that the end really released: the flow window returns to the session ledger
+    /// and the retained blocks go with it.
+    ///
+    /// Both are **pins** rather than regressions for a defect: the behaviour is what
+    /// the code already did (the drivers' `on_resume` guards rest on it), and what
+    /// this adds is an assertion where there was only a convention.
+    #[tokio::test]
+    async fn a_resume_for_an_ended_stream_neither_revives_it_nor_leaks_its_window() {
+        let node = Session::new(node_config(), keys());
+        let hub = Session::new(hub_config(), keys());
+        let node_handle = node.handle.clone();
+        let hub_handle = hub.handle.clone();
+        let mut node_session = node;
+        let mut hub_session = hub;
+        node_handle.set_state(SessionState::Ready);
+        hub_handle.set_state(SessionState::Ready);
+
+        let ledger = node_handle.config().flow_ledger_bytes();
+        assert_eq!(node_handle.flow_window_available(), ledger);
+
+        let (stream_id, _) = node_handle
+            .open(Destination::address("a", 1), vec![], Proto::Tcp, [1u8; 16])
+            .unwrap();
+        let open = node_session.outbound.try_recv().expect("the Open envelope");
+        assert!(hub_handle.feed_lossy(open.as_bytes()));
+
+        // Some bytes the peer would want re-sent, so the retained buffer is not
+        // trivially empty when the stream ends.
+        node_handle.send_data(stream_id, b"payload").unwrap();
+        while node_session.outbound.try_recv().is_ok() {}
+        assert!(node_handle.flow_window_available() < ledger, "the stream holds a window");
+
+        // The stream ends the way one does: a `Reset`.
+        hub_handle
+            .send_reset(stream_id, ResetReason::Canceled)
+            .unwrap();
+        let reset = hub_session.outbound.try_recv().expect("the Reset envelope");
+        assert!(node_handle.feed_lossy(reset.as_bytes()));
+
+        assert_eq!(
+            node_handle.offsets(stream_id),
+            None,
+            "the stream is gone on this side"
+        );
+        assert_eq!(node_handle.stream_count(), 0, "nothing stays installed");
+        assert_eq!(
+            node_handle.flow_window_available(),
+            ledger,
+            "ending a stream must return its whole window to the session"
+        );
+        assert!(
+            matches!(
+                node_handle.retransmit_from(stream_id, 0),
+                Err(SessionError::UnknownStream(id)) if id == stream_id
+            ),
+            "a late Resume must be refused, not answered by re-creating the stream"
+        );
+        assert_eq!(
+            node_handle.stream_count(),
+            0,
+            "and the refusal must not have installed anything"
+        );
+        assert!(
+            node_session.outbound.try_recv().is_err(),
+            "a refused Resume produces no record"
+        );
+    }
+
     /// Section 7.5: consuming bytes is what earns the peer new credit.
     #[tokio::test]
     async fn consumption_grants_new_credit() {
