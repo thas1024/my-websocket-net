@@ -152,6 +152,7 @@
 - 回归 `control_is_served_ahead_of_queued_bulk_data`：先排两条 `Data`，再排一条 `Ping`，断言消费者取到的第一条仍是控制帧，且两条数据一条不少。把 `try_recv` 改成数据优先即失败（已实测）。
 - **一条差点造成数据截断的教训**：第一版把 `Fin` 留在控制车道，于是同一个流的 `Fin` 会越过它自己的 `Data`，接收侧按 §7.2 丢弃 `Fin` 之后的数据，六个端到端测试（`multihop` ×2、`reverse_access` ×3、relay 的 half-close）出现截断。修正后的判据不是"重不重要"而是两句话：**业务车道装"流内有序"的消息（`Data`/`Fin`/`Datagram`），控制车道装"越早越好"的消息（`Progress`/`Reset`/`Resume`/保活/握手）**。`is_bulk` 的文档注释里写着这条理由，以及当初失败的那六个测试名。
 - 第 3 项（HTTP 独立控制请求路径）**仍然是缺口**：POST 载体还是一条循环，重试中的数据请求会挡住控制请求；第 5 项（逐流公平调度）与 ≤100 ms 时限断言也未开始。
+  - 动手前先查过可行性，结论是"可以做"，留给下一轮：Hub 的 `post_carrier`（`crates/wsnet-hub/src/server.rs:77`）**不为整条请求持有任何会话级锁**——它验一次 bind proof（一次性 nonce 登记，自带锁）、订阅下行、喂记录、取走保留批次与下行批次就返回；`take_retained_post` 在会话的 pump 互斥量后面，一次只会交给一个调用者。所以同一会话两条并发 POST 是安全的，控制请求可以走一条独立循环。需要的改动是把 `OutboundQueue` 拆成可按道取用的两半（目前只有 `recv`/`try_recv` 的统一视图），再给 POST 载体加第二条循环。
 - **诚实性说明**：`wsnet-hub` 里新增的 `a_short_send_keeps_exactly_the_unqueued_bytes` **不能**证明短发送修复。默认 `flow_window == RETRANSMIT_BUFFER_BYTES == 256 KiB` 时，peer 的 credit 必然先于本端保留区触底，因此它走的是 `CreditExceeded` 分支，在带缺陷的 `Ok(_) => pending.clear()` 版本上**照样通过**（已实测）。它现在只作为"两个 Hub 调用点仍走 `push_pending`"的形状钉，判定性回归在 `wsnet-session` 的 `a_short_send_keeps_exactly_the_unqueued_bytes`（`wide_window_pair`，更宽的 flow window）。
 
 ### P05：补全双向 Resume 与 Progress
