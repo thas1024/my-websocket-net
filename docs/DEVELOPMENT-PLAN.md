@@ -305,6 +305,16 @@
 
 **验收**：独立子进程、多实例同Auth竞争仅一个成功；kill -9/异常退出前后仍拒重放；DB不可用/commit未知不得AuthOk；未来ts/容量/跨Hub HMAC负例。跨机模式只有完成相应测试才可关闭其声明范围，SQLite通过不能替代跨机通过。
 
+**P08 进度（第一轮：同主机多实例的共享登记已实现并跨进程验证）**：
+
+- 实现了 §5.1 的共享权威：`server.auth_nonce_db` 指向一个 SQLite 库（`crates/wsnet-auth-store/src/shared.rs`，`rusqlite 0.32` + `bundled`，无需系统库）。唯一性是 **nonce 键本身** `(hub_id,key_id,node_id,nonce)` 的主键，窗口检查、时钟检查、容量检查与插入都在同一个 `BEGIN IMMEDIATE` 事务里，`synchronous = FULL` 保证 `Ok` 只在提交之后返回。这正是路径锁做不到的那一半：锁的单位是路径，而两个实例可以各有各的路径。
+- 与日志一样 fail closed：任何读写错误都拒绝认证、**没有内存回退**、`PRAGMA quick_check` 失败时**启动失败**而不是当空库重建。保留期按墙钟到 `ts + W + 1`，跨重启不依赖任何进程的单调时钟。`NonceAuthority` 枚举把两种后端放在同一个 `register` 入口后面，Hub 的准入路径不可能误用较弱的那一个。两个键同时配置由 `ConfigError::ConflictingFields` 拒绝。
+- **跨进程验收**（`crates/wsnet-auth-store/tests/shared_processes.rs`，真正起子进程）：两个进程争同一个 nonce → 只有一个成功、另一个拿到 `Duplicate`；一个进程被 `kill -9` 之后先前登记仍是 duplicate（`#[cfg(unix)]`，Windows 不编译，所以两端的用例数差一条）；不可读的"数据库"是错误而不是空库。
+- **测试抓出来的三个真问题**（都不是实现写完后才发现的）：(1) `busy_timeout` 原来设在 `journal_mode` pragma 之后，两个实例同时打开时第二个直接失败；(2) 调到最前仍然失败——`journal_mode=WAL` 的转换需要短暂排他锁而 SQLite 对这种转换不调用 busy handler，改成显式重试后才收敛；(3) 子进程用错测试名时 libtest 跑 **0** 个测试并**退出 0**，看起来就像"登记成功"——第一次跑出 `[0,0]`，现在测试名是常量并写明理由。另外加了启动屏障，否则两个子进程是先后执行、根本不算竞争。
+- **诚实边界**（已写进 `docs/USAGE.md` §3.3.1 与 README 的 T04 行）：那两条测试证明的是**跨进程可见性**与拒绝的种类；把 `BEGIN IMMEDIATE` 换成 `BEGIN DEFERRED` 后它们**照样通过**（已实测），因为临界区在微秒级、进程调度抖动在毫秒级。`IMMEDIATE` 是构造上的选择（先取写锁再检查），主键是第二道防线，不是这两条测试证明的性质。
+- **仍未做**：跨主机的权威端（PostgreSQL 或其等价物）——所以"同一 `hub_id` 跨主机只能有一个副本"仍不成立，T04 仍是**部分**；未来 ts/容量/跨 Hub HMAC 的负例；Hub 级别的端到端（用 `auth_nonce_db` 起两个真 Hub 并争同一个 Auth）。
+
+
 ### P09：forward与控制面收尾
 
 **范围**：node forward/node/select、forward manager、`bins/wsnet`、control wire与集成测试。
