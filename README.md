@@ -53,7 +53,7 @@
 
 ### 实测记录
 
-`cargo test --workspace` 为 **740 passed / 0 failed**（P06 第一步落地后的 Windows 数字；按提交号对应的 Linux 记录见下），`cargo clippy --workspace --all-targets -- -D warnings` 干净。
+`cargo test --workspace` 为 **741 passed / 0 failed**（P07 三条 §7.4 事实处置后的 Windows 数字；按提交号对应的 Linux 记录见下），`cargo clippy --workspace --all-targets -- -D warnings` 干净。
 
 **二进制产物**（P12 的一部分，两端都是 `cargo build --release --bin wsnet --bin wsnetd`，产物在各自的 `target/release/`，不随仓库提交）：
 
@@ -164,11 +164,11 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
 | **UDP 路由的出口是节点时用 TCP 去拨**（已修） | **已发布的配置就能构造**：`[[router.rules]] via = ["A"]` | 原行为：`plan_inbound` / `resolve_inbound` / `on_inbound_open` 完全不看 `Open.fields.proto`，节点 A 执行 `TcpStream::connect` 去拨那个 UDP 端口，调用方数据报被静默丢弃。现在 `plan_inbound` 在任何分支之前就拒绝 `Proto::Udp`，`serve_inbound` 再加一道同义守卫，调用方拿到显式 `OpenResult{Denied}` | `crates/wsnet-node/src/inbound.rs`；回归：`a_datagram_leg_is_refused_in_every_shape`（去掉守卫即失败）与 `tests/multihop.rs::a_udp_route_cannot_exit_at_a_node` |
 | **UDP forward 指向命名服务时"绑定成功"然后黑洞**（已在绑定前拒绝） | `USAGE.md` 的示例：`wsnet forward add --node client-a --service dns --proto udp` | 原行为：配置校验接受、CLI 接受、`ForwardManager::add` 绑定成功并报 `BOUND`，但 `ForwardUdpOpener` 拒绝一切 `host_port() == None` 的目标（即一切 ServiceTarget），于是每个数据报只留一条 `warn!` 后被丢掉。**现在这种组合在绑定之前就被拒绝**：配置报 `ConfigError::UdpServiceUnsupported`、CLI 的 `spec_from_cli` 直接 bail、控制面的 `add_forward` 也返回 `BadRequest`（控制端点可被任意本地客户端调用，所以这里也要挡一道）。UDP 到命名服务的真正实现见开发计划 P07 | `wsnet-config`、`bins/wsnet/src/lib.rs`、`bins/wsnet/src/main.rs`；回归：`udp_bounds_and_opt_in_are_enforced`（服务目标被拒 + 地址目标仍可用） |
 
-同一轮审查还记下三条尚未处置的事实，量级较小但同样是"文档承诺了、代码没做"：
+同一轮审查还记下三条"文档承诺了、代码没做"的事实。本轮处理了两条，第三条做了澄清：
 
-- **没有任何地方按跳扣减 TTL**。`remaining_ttl_ms` 只有三处使用：`forward.rs` 写入 30 s、`udp.rs` 算本 association 的剩余、`dataplane.rs` 只判断 `== 0`。§7.4 要求每跳单调递减。
-- **`DATAGRAM_DEFAULT_TTL_MS = 30_000` 与文档不一致**：`UDP_QUEUE_TTL_DEFAULT_MS = 1_000`（范围 100–5,000），即实现取的值是文档默认值的 30 倍、上限的 6 倍。
-- **`datagram_id` 业务去重没有实现**：§7.4 要求同 epoch 的有界重复抑制，当前只有单调递增的 id 分配。
+- ~~**没有任何地方按跳扣减 TTL**~~——**部分属实，已澄清并补上能补的部分**。真正会*排队*的那一跳是节点侧 SOCKS UDP 的 association 队列，它在发送时已经用 `remaining_ttl(now)` 扣掉自己等待的时间；UDP Local Forward 的 listener 则在 `pop_ready` 里把自己队列中超时的数据报**丢弃并计数**，所以它不会迟到转发。仍然做不到精确传递的是：forward 的 listener 与 pump 之间传的是裸 `Vec<u8>`（没有入队时刻），因此 pump 只能授予一个新的完整预算；Hub 中继那一跳的数据报只在一次同步事件分发内存在，没有可扣的等待。
+- ~~**`DATAGRAM_DEFAULT_TTL_MS = 30_000` 与文档不一致**~~——**已修**：`DATAGRAM_DEFAULT_TTL_MS` 直接删掉，UDP Local Forward 授予的初始 `remaining_ttl_ms` 改成文档里的发送队列 TTL（`UDP_QUEUE_TTL_DEFAULT_MS = 1000`，可配 100–5000）。原来的 30 秒是文档默认值的 30 倍，"过期"在实践中不可达，这个字段也就不携带任何信息。
+- ~~**`datagram_id` 业务去重没有实现**~~——**已实现**：接收侧在 `SessionStream::queue_datagram` 里按 §7.4 做**有界**重复抑制（`DATAGRAM_DEDUP_WINDOW = 32×4` 的 FIFO 窗口，超出窗口的旧 id 会被重新接纳——设计明确只要"有界"抑制），并分别计数重复与过期两种丢弃；`remaining_ttl_ms == 0` 的数据报同样在入队前丢弃，而不是迟到交付。回归 `a_duplicate_or_expired_datagram_is_not_delivered_twice`（去掉两条规则即失败）。
 
 ### 独立审查发现的处置
 

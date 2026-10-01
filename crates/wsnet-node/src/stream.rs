@@ -26,7 +26,8 @@ use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::mpsc;
 
 use wsnet_limits::{
-    MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION, MAX_QUEUED_DATAGRAM_BYTES, STREAM_MAX_CREDIT,
+    DATAGRAM_DEDUP_WINDOW, MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION, MAX_QUEUED_DATAGRAM_BYTES,
+    STREAM_MAX_CREDIT,
 };
 use wsnet_session::{DatagramFields, ResetReason, SessionError, SessionHandle};
 use wsnet_stream::StreamError;
@@ -97,6 +98,14 @@ pub struct SessionStream {
     /// Bytes held in `datagrams`, so the section 7.4 byte budget is enforced without
     /// summing the queue on every arrival.
     datagram_bytes: usize,
+    /// `datagram_id`s admitted recently, for §7.4's bounded duplicate suppression.
+    seen_datagram_ids: std::collections::HashSet<u64>,
+    /// The same ids in admission order, so the window can evict the oldest.
+    seen_datagram_order: VecDeque<u64>,
+    /// Datagrams dropped as duplicates of an id already admitted.
+    duplicate_datagrams_dropped: u64,
+    /// Datagrams dropped because their remaining TTL was already spent.
+    expired_datagrams_dropped: u64,
 }
 
 impl SessionStream {
@@ -119,6 +128,10 @@ impl SessionStream {
             write_closed: false,
             datagrams: VecDeque::new(),
             datagram_bytes: 0,
+            seen_datagram_ids: std::collections::HashSet::new(),
+            seen_datagram_order: VecDeque::new(),
+            duplicate_datagrams_dropped: 0,
+            expired_datagrams_dropped: 0,
         }
     }
 
@@ -217,7 +230,23 @@ impl SessionStream {
     /// least worth keeping. A refusal would instead hand the sender backpressure it
     /// cannot use, since a datagram cannot be retried without changing the
     /// protocol's meaning.
+    ///
+    /// Two §7.4 rules are enforced *before* it is queued:
+    ///
+    /// * an id this route has already admitted is a duplicate and is dropped —
+    ///   "`datagram_id` 只用于同 epoch 的有界重复抑制";
+    /// * a datagram whose `remaining_ttl_ms` is already zero spent its whole queue
+    ///   budget upstream and is dropped rather than delivered late.
     fn queue_datagram(&mut self, fields: DatagramFields, payload: Vec<u8>) {
+        if fields.remaining_ttl_ms == 0 {
+            self.expired_datagrams_dropped += 1;
+            return;
+        }
+        if self.seen_datagram_ids.contains(&fields.datagram_id) {
+            self.duplicate_datagrams_dropped += 1;
+            return;
+        }
+        self.remember_datagram_id(fields.datagram_id);
         while self.datagrams.len() >= MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION
             || self.datagram_bytes + payload.len() > MAX_QUEUED_DATAGRAM_BYTES
         {
@@ -230,6 +259,34 @@ impl SessionStream {
         // record layer, so this can only be reached with a legal payload.
         self.datagram_bytes += payload.len();
         self.datagrams.push_back((fields, payload));
+    }
+
+    /// Records one admitted `datagram_id`, evicting the oldest beyond the window.
+    ///
+    /// The window is bounded on purpose. §7.4 asks for *bounded* suppression inside
+    /// an epoch, not a perfect memory of every id ever seen: a duplicate old enough
+    /// to have fallen out is admitted again, and the alternative — remembering every
+    /// id for the session's life — is unbounded memory spent on a protocol that
+    /// promises no delivery in the first place.
+    fn remember_datagram_id(&mut self, datagram_id: u64) {
+        if self.seen_datagram_ids.insert(datagram_id) {
+            self.seen_datagram_order.push_back(datagram_id);
+        }
+        while self.seen_datagram_order.len() > DATAGRAM_DEDUP_WINDOW {
+            if let Some(oldest) = self.seen_datagram_order.pop_front() {
+                self.seen_datagram_ids.remove(&oldest);
+            }
+        }
+    }
+
+    /// Datagrams dropped because their id had already been admitted (§7.4).
+    pub fn duplicate_datagrams_dropped(&self) -> u64 {
+        self.duplicate_datagrams_dropped
+    }
+
+    /// Datagrams dropped because their remaining TTL was already spent (§7.4).
+    pub fn expired_datagrams_dropped(&self) -> u64 {
+        self.expired_datagrams_dropped
     }
 
     /// Removes the next queued datagram, if any.
@@ -942,6 +999,84 @@ mod tests {
             },
             payload.to_vec(),
         )
+    }
+
+    /// Section 7.4: `datagram_id` is for bounded duplicate suppression inside one
+    /// epoch, and a datagram whose TTL is already spent is not delivered late.
+    ///
+    /// Both rules were documented and neither was implemented: a repeated record —
+    /// a replayed envelope, or a carrier that delivered the same one twice — reached
+    /// the local target twice, and a datagram that had spent its whole queue budget
+    /// upstream was still handed over.
+    #[tokio::test]
+    async fn a_duplicate_or_expired_datagram_is_not_delivered_twice() {
+        let session: Session = Session::new(
+            SessionConfig::new("hub-a", "client-a", [1u8; 16], [2u8; 16], Side::Node),
+            keys(),
+        );
+        let (tx, rx) = mpsc::unbounded_channel();
+        let mut stream = SessionStream::new(session.handle, 1, rx);
+
+        // The same id three times: one delivery, two drops.
+        for _ in 0..3 {
+            let (fields, payload) = datagram(7, b"once");
+            tx.send(StreamMsg::Datagram(Box::new(fields), payload))
+                .unwrap();
+        }
+        // A different id is a different datagram.
+        let (fields, payload) = datagram(8, b"twice");
+        tx.send(StreamMsg::Datagram(Box::new(fields), payload))
+            .unwrap();
+        // And one whose budget was spent upstream is dropped, not delivered late.
+        let (mut spent, payload) = datagram(9, b"late");
+        spent.remaining_ttl_ms = 0;
+        tx.send(StreamMsg::Datagram(Box::new(spent), payload))
+            .unwrap();
+
+        let first = stream.recv_datagram().await.expect("a queued datagram");
+        assert_eq!(first.0.datagram_id, 7, "the first id is delivered");
+        let second = stream.recv_datagram().await.expect("a queued datagram");
+        assert_eq!(second.0.datagram_id, 8, "a distinct id is delivered");
+        assert_eq!(
+            stream.datagrams.len(),
+            0,
+            "the duplicate and the expired datagram must not be queued"
+        );
+        assert_eq!(
+            stream.duplicate_datagrams_dropped(),
+            2,
+            "both repeats of id 7 are counted as duplicates"
+        );
+        assert_eq!(
+            stream.expired_datagrams_dropped(),
+            1,
+            "the spent TTL is counted separately from duplication"
+        );
+
+        // The window is bounded, not a memory of every id: once an id has fallen out
+        // it is admitted again. Asserting the bound keeps the claim honest — the
+        // alternative reading, "suppression lasts forever", is not what §7.4 asks
+        // for, and an unbounded set would be memory spent on a protocol that
+        // promises no delivery.
+        //
+        // One take absorbs the whole burst, which is also why the check needs only
+        // one: `recv_datagram` drains the channel before handing back a datagram.
+        let before = stream.duplicate_datagrams_dropped();
+        for id in 0..(DATAGRAM_DEDUP_WINDOW as u64 + 2) {
+            let (fields, payload) = datagram(10_000 + id, b"x");
+            tx.send(StreamMsg::Datagram(Box::new(fields), payload))
+                .unwrap();
+        }
+        let _ = stream.recv_datagram().await;
+        let (fields, payload) = datagram(7, b"again");
+        tx.send(StreamMsg::Datagram(Box::new(fields), payload))
+            .unwrap();
+        let _ = stream.recv_datagram().await;
+        assert_eq!(
+            stream.duplicate_datagrams_dropped(),
+            before,
+            "an id that fell out of the bounded window must be admitted again"
+        );
     }
 
     /// Section 7.4 bounds a queue by count *and* by bytes, and drops rather than

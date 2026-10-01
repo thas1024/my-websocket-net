@@ -21,7 +21,7 @@ use wsnet_forward::{
     BoxDuplex, BoxFuture as ForwardFuture, ForwardError, ForwardOpener, ForwardSpec, UdpForwardOpener,
     UdpSession,
 };
-use wsnet_limits::{DATAGRAM_DEFAULT_TTL_MS, MAX_DATAGRAM_QUEUE};
+use wsnet_limits::{MAX_DATAGRAM_QUEUE, UDP_QUEUE_TTL_DEFAULT_MS};
 use wsnet_routing::{Destination, Proto};
 use wsnet_session::DatagramFields;
 
@@ -234,7 +234,13 @@ async fn pump_forward_route(
                     datagram_id,
                     host: host.clone(),
                     port,
-                    remaining_ttl_ms: DATAGRAM_DEFAULT_TTL_MS,
+                    // §7.4: the grant is the queue budget this datagram may spend
+                    // waiting, so it starts at the *configured* queue TTL (1000 ms by
+                    // default, 100–5000 configurable) and each hop deducts its own
+                    // wait. It used to be a 30-second constant — thirty times the
+                    // documented default, which meant "expired" was unreachable in
+                    // practice and the field carried no information.
+                    remaining_ttl_ms: UDP_QUEUE_TTL_DEFAULT_MS,
                 };
                 if let Err(error) = sender.send(fields, &payload) {
                     debug!(stream_id, %error, "forward: cannot send a datagram into the tunnel");

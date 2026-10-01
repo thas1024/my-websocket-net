@@ -258,6 +258,14 @@
 
 ### P07：UDP完整服务链路
 
+**进度（先处理了审查记下的三条"文档承诺了、代码没做"的事实，不构成 P07 完成）**：
+
+- **`datagram_id` 有界重复抑制**：接收侧在 `SessionStream::queue_datagram` 里实现（`DATAGRAM_DEDUP_WINDOW = MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION × 4` 的 FIFO 窗口；超出窗口的旧 id 重新接纳，因为 §7.4 要的是"有界"抑制而不是永久记忆）。同时 `remaining_ttl_ms == 0` 的数据报在入队前丢弃，不再迟到交付。两种丢弃分别计数（`duplicate_datagrams_dropped` / `expired_datagrams_dropped`）。回归 `a_duplicate_or_expired_datagram_is_not_delivered_twice`：同一 id 三次只交付一次、不同 id 照常、过期的那条不排队、窗口滑出后旧 id 重新被接纳。**判定性**：去掉两条规则后失败（`left: 7, right: 8`），已实测。
+- **默认 TTL 对齐文档**：删掉 `DATAGRAM_DEFAULT_TTL_MS = 30_000`，UDP Local Forward 授予的初始 `remaining_ttl_ms` 改为 `UDP_QUEUE_TTL_DEFAULT_MS = 1000`（§7.4 的发送队列 TTL，可配 100–5000）。
+- **按跳扣减 TTL 的澄清**：会排队的那一跳（节点侧 SOCKS UDP 的 association 队列）本来就在发送时用 `remaining_ttl(now)` 扣掉自己的等待；UDP Local Forward 的 listener 在 `pop_ready` 里丢弃并计数自己队列中超时的数据报，所以不会迟到转发。**仍做不到精确传递**：forward 的 listener→pump 之间传的是裸 `Vec<u8>`（没有入队时刻），pump 只能授予一个新预算；Hub 中继那一跳只在一次同步事件分发内存在。要真正端到端递减，需要把入队时刻随载荷一起传下去。
+- **P07 的其余部分仍未做**：UDP 命名服务的真正实现（现在是在绑定前拒绝）、节点侧 UDP 出口、Hub relay 的 `Datagram` 转发、`datagram_id` 在 Hub 侧的同样抑制。
+
+
 **范围**：node inbound/forward/udp/stream/select、Hub relay/dataplane/registry、forward/config及协议元数据。
 
 1. 发布节点新增UDP socket出口；严格按本机服务配置解析目标，不能信任调用方覆盖目标，保留proto/revision/ACL与Ready屏障。

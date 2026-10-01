@@ -218,9 +218,6 @@ pub const CONTROL_RESERVE_BYTES: usize = kib(8);
 /// Maximum UDP payload accepted for one datagram (§7.4).
 pub const MAX_UDP_PAYLOAD: usize = 65_507;
 
-/// Default remaining-TTL for relayed datagrams, in ms.
-pub const DATAGRAM_DEFAULT_TTL_MS: u64 = 30_000;
-
 /// Maximum concurrently tracked UDP associations per session.
 pub const MAX_UDP_ASSOCIATIONS: usize = 256;
 
@@ -278,6 +275,15 @@ pub const MAX_UDP_TARGETS_PER_ASSOCIATION: usize = 64;
 
 /// Maximum queued datagrams per association.
 pub const MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION: usize = 32;
+
+/// How many recent `datagram_id`s a route remembers for duplicate suppression.
+///
+/// §7.4 asks for *bounded* suppression within an epoch, so this is a window rather
+/// than a set that grows with the session: a duplicate that has fallen out of the
+/// window is admitted again, which the design accepts explicitly ("不保证交付").
+/// Sized well above the queue it protects — four times the per-association queue —
+/// so a retransmitted record is caught even when the queue has turned over.
+pub const DATAGRAM_DEDUP_WINDOW: usize = MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION * 4;
 
 /// Maximum queued bytes per association.
 pub const MAX_QUEUED_DATAGRAM_BYTES: usize = kib(256);
