@@ -827,9 +827,37 @@ impl NodeSession {
         let sequence = self.next_open.fetch_add(1, Ordering::SeqCst);
         let mut request_id = [0x41u8; 16];
         request_id[..8].copy_from_slice(&sequence.to_be_bytes());
+        self.open_reply_as(
+            server,
+            request_id,
+            1 + sequence as u64,
+            proto,
+            destination,
+            via,
+            tag,
+        )
+        .await
+    }
+
+    /// One bound `Open` with an explicit identity, for a test that has to *retry*.
+    ///
+    /// §5.2's whole subject is what happens when the same `(request_id, content)`
+    /// arrives twice, so a test about it must be able to send the identical record
+    /// again — which the automatic id allocation above deliberately prevents.
+    #[allow(clippy::too_many_arguments)]
+    async fn open_reply_as(
+        &self,
+        server: &TestServer,
+        request_id: [u8; 16],
+        stream_id: u64,
+        proto: Proto,
+        destination: Destination,
+        via: Vec<&str>,
+        tag: u8,
+    ) -> Vec<Record> {
         let open = OpenFields {
             request_id,
-            stream_id: 1 + sequence as u64,
+            stream_id,
             proto,
             destination,
             via: via.into_iter().map(|hop| hop.to_string()).collect(),
@@ -838,6 +866,18 @@ impl NodeSession {
         let response = self.post_sealed(server, "/m", vec![envelope], tag).await;
         assert_eq!(response.status, 200, "a bound Open must be accepted");
         self.reply_records(&response)
+    }
+
+    /// One `OpenResult` for `stream_id` in a reply, or `None` if this reply has none.
+    ///
+    /// Distinct from [`Self::open_result_of`], which asserts the record is there: a
+    /// *planned* bridge (§7.6) answers on the downlink instead, so a caller that accepts
+    /// either carrier must be able to look without insisting.
+    fn open_result_in(records: &[Record]) -> Option<OpenResultFields> {
+        records
+            .iter()
+            .find(|record| record.kind == MessageKind::OpenResult)
+            .map(|record| OpenResultFields::from_canonical(&record.metadata).expect("OpenResult"))
     }
 }
 
@@ -2472,12 +2512,29 @@ struct WebSocketClient {
 
 impl WebSocketClient {
     async fn connect(addr: SocketAddr, path: &str) -> Self {
+        Self::connect_with(addr, path, None).await
+    }
+
+    /// A **bound** upgrade: the same session, on a second carrier (section 6.2).
+    ///
+    /// `GET /w` accepts either the `Auth` bootstrap or a bind proof, and the proof
+    /// form never owns the session — so a test can add a carrier to an existing
+    /// session and drop it again without tearing anything down.
+    async fn connect_bound(addr: SocketAddr, path: &str, proof: &str) -> Self {
+        Self::connect_with(addr, path, Some(proof)).await
+    }
+
+    async fn connect_with(addr: SocketAddr, path: &str, proof: Option<&str>) -> Self {
         let mut conn = RawConn::connect(addr).await;
         // The RFC 6455 example nonce decodes to exactly 16 bytes.
         let key = "dGhlIHNhbXBsZSBub25jZQ==";
+        let proof = match proof {
+            Some(proof) => format!("{BIND_PROOF_HEADER}: {proof}\r\n"),
+            None => String::new(),
+        };
         conn.write(
             format!(
-                "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n"
+                "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n{proof}\r\n"
             )
             .as_bytes(),
         )
@@ -2522,6 +2579,39 @@ impl WebSocketClient {
 
     async fn send_binary(&mut self, payload: &[u8]) {
         self.send_frame(OPCODE_BINARY, payload).await;
+    }
+
+    /// Waits for one `OpenResult` on `stream_id` among the records this carrier carries.
+    ///
+    /// A bound WebSocket is a *downlink*, not a request/response carrier: everything the
+    /// session produces arrives as a Binary frame here, so a test that reads an answer
+    /// off this socket is using it the way the design intends rather than polling a
+    /// reply. Non-record frames (`Ping`, `Pong`, `Close`) and other message kinds are
+    /// skipped rather than treated as failure — a `Progress` or `PeerList` may be
+    /// interleaved with the answer.
+    async fn read_open_result(&mut self, node: &NodeSession, stream_id: u64) -> OpenResultFields {
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        loop {
+            let left = deadline.saturating_duration_since(std::time::Instant::now());
+            assert!(!left.is_zero(), "no OpenResult arrived for stream {stream_id}");
+            let Some((opcode, payload)) =
+                tokio::time::timeout(left, self.read_frame()).await.unwrap_or(None)
+            else {
+                panic!("the carrier closed before answering stream {stream_id}");
+            };
+            if opcode != OPCODE_BINARY {
+                continue;
+            }
+            let record = node.open_envelope(&payload);
+            if record.kind != MessageKind::OpenResult {
+                continue;
+            }
+            let fields =
+                OpenResultFields::from_canonical(&record.metadata).expect("OpenResult metadata");
+            if fields.stream_id == stream_id {
+                return fields;
+            }
+        }
     }
 
     async fn read_frame(&mut self) -> Option<(u8, Vec<u8>)> {
@@ -2610,12 +2700,7 @@ async fn open_address_through_hub(
     // answers from the exit task after the reply has gone out. Accepting both is not
     // laxness — the test is about *what* the answer says, and both carriers are the
     // same session.
-    if let Some(fields) = node
-        .reply_records(&response)
-        .iter()
-        .find(|record| record.kind == MessageKind::OpenResult)
-        .map(|record| OpenResultFields::from_canonical(&record.metadata).expect("OpenResult"))
-    {
+    if let Some(fields) = NodeSession::open_result_in(&node.reply_records(&response)) {
         return (server, node, conn, fields);
     }
 
@@ -2743,6 +2828,154 @@ async fn a_name_resolving_into_special_space_needs_the_range_written_down() {
             "the target echoed what was sent"
         );
 
+        end_hub(server).await;
+    })
+    .await;
+}
+
+/// §5.2 across two carriers: the retry finds the operation on the same session.
+///
+/// The identity §5.2 makes at-most-once is `(request_id, content)`, scoped to one Hub
+/// and epoch — a *session*, not a carrier. A node whose `OpenResult` was lost may ask
+/// again, and section 6.2 lets that second attempt arrive on a different carrier of the
+/// same session. So the retry has to be answered from the session's operation table and
+/// the target must not be dialled again.
+///
+/// What that answer *is* matters, and it is not the original success. §7.1 gives a
+/// stream to one leg, so replaying a cached success onto the retry's new stream id would
+/// put two callers on one socket; the Hub reports a conflict instead, which is the
+/// at-most-once guarantee §5.2 actually makes. The two halves of the test therefore pin
+/// two different things: the same id with the same content is answered from the table
+/// with *that* conflict, and the same id with different content is answered with the
+/// "id not available" conflict — while in both cases the dial count stays at one. A Hub
+/// that ignored the table would dial again and answer `Ok`, which is exactly the shape
+/// this test exists to rule out.
+#[tokio::test]
+async fn a_retried_open_on_a_second_carrier_is_answered_from_the_session_table() {
+    within(async {
+        let echo = TcpListener::bind("127.0.0.1:0").await.expect("echo listener");
+        let port = echo.local_addr().expect("bound").port();
+        let dials = Arc::new(AtomicUsize::new(0));
+        let counter = Arc::clone(&dials);
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut socket, _)) = echo.accept().await else {
+                    return;
+                };
+                counter.fetch_add(1, Ordering::SeqCst);
+                tokio::spawn(async move {
+                    let (mut reader, mut writer) = socket.split();
+                    let _ = tokio::io::copy(&mut reader, &mut writer).await;
+                });
+            }
+        });
+
+        let mut acl = rule(NODE_ID, AclAction::ConnectAddress, None, None);
+        acl.host_cidr = Some("127.0.0.1/32".to_string());
+        acl.ports = Some(vec![port]);
+        let server = start_with(vec![acl], Vec::new()).await;
+        let node = authenticate(&server).await;
+        node.register(&server, Vec::new(), 1).await;
+
+        let destination = Destination::address("127.0.0.1", port);
+        let request_id = [0x5Au8; 16];
+        let stream_id = 9u64;
+
+        // The first attempt travels on a WebSocket carrier bound to the session.
+        let proof = node.proof("GET", "/w", b"", 0x30);
+        let mut socket = WebSocketClient::connect_bound(server.addr, "/w", &proof).await;
+        let open = OpenFields {
+            request_id,
+            stream_id,
+            proto: Proto::Tcp,
+            destination: destination.clone(),
+            via: Vec::new(),
+        };
+        socket
+            .send_binary(&node.seal(MessageKind::Open, open.to_canonical(), Vec::new()))
+            .await;
+
+        // A Hub exit answers from its own task, so the answer arrives on the downlink
+        // rather than in a reply to the record that asked.
+        let answered = socket.read_open_result(&node, stream_id).await;
+        assert_eq!(answered.status, OpenStatus::Ok, "{answered:?}");
+        assert_eq!(answered.request_id, request_id);
+        assert_eq!(dials.load(Ordering::SeqCst), 1, "the first Open dials once");
+
+        // The retry travels on the POST carrier: same session, same operation, and a
+        // *new* stream id — which is what a retry really looks like, because the client
+        // that lost the answer never got a stream to keep. That id is also what makes the
+        // dial count below the real discriminator: a Hub that ignored the table would
+        // claim this fresh id successfully and dial the target again.
+        let records = node
+            .open_reply_as(
+                &server,
+                request_id,
+                stream_id + 1,
+                Proto::Tcp,
+                destination.clone(),
+                Vec::new(),
+                0x31,
+            )
+            .await;
+        // The dial count is asserted before the answer is parsed, and after a short
+        // settle. Both halves of that matter: a "the target was not dialled again"
+        // assertion that runs before the second dial could have happened passes by luck
+        // rather than by property, and asserting it *after* the answer would mean a
+        // regressed Hub fails on the missing answer instead of on the extra connection —
+        // the wrong diagnosis for the same bug. 300 ms is far longer than the loopback
+        // dial this would catch.
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert_eq!(
+            dials.load(Ordering::SeqCst),
+            1,
+            "the retry dialled the target a second time"
+        );
+        let cached = NodeSession::open_result_of(&records);
+        assert_eq!(
+            cached.status,
+            OpenStatus::Conflict,
+            "a retry on another carrier must be answered from the table, and a cached \
+             success is not replayed as one: {cached:?}"
+        );
+        assert!(
+            cached.detail.contains("already completed"),
+            "the answer must be the cached-outcome conflict, not a fresh dial: {}",
+            cached.detail
+        );
+        assert_eq!(cached.request_id, request_id);
+
+        // Same id, different content: §5.2's other refusal, and nothing dials either.
+        let other = Destination::address("127.0.0.1", port.wrapping_add(1));
+        let records = node
+            .open_reply_as(
+                &server,
+                request_id,
+                stream_id + 3,
+                Proto::Tcp,
+                other,
+                Vec::new(),
+                0x32,
+            )
+            .await;
+        let conflict = NodeSession::open_result_of(&records);
+        assert_eq!(
+            conflict.status,
+            OpenStatus::Conflict,
+            "a reused id with different content must be refused: {conflict:?}"
+        );
+        assert!(
+            conflict.detail.contains("not available"),
+            "a content mismatch is a different refusal from a retry: {}",
+            conflict.detail
+        );
+        assert_eq!(
+            dials.load(Ordering::SeqCst),
+            1,
+            "a conflicting retry must not dial anything"
+        );
+
+        drop(socket);
         end_hub(server).await;
     })
     .await;

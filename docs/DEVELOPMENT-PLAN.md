@@ -265,6 +265,17 @@
 - **按跳扣减 TTL 的澄清**：会排队的那一跳（节点侧 SOCKS UDP 的 association 队列）本来就在发送时用 `remaining_ttl(now)` 扣掉自己的等待；UDP Local Forward 的 listener 在 `pop_ready` 里丢弃并计数自己队列中超时的数据报，所以不会迟到转发。**仍做不到精确传递**：forward 的 listener→pump 之间传的是裸 `Vec<u8>`（没有入队时刻），pump 只能授予一个新预算；Hub 中继那一跳只在一次同步事件分发内存在。要真正端到端递减，需要把入队时刻随载荷一起传下去。
 - **P07 的其余部分仍未做**：UDP 命名服务的真正实现（现在是在绑定前拒绝）、**节点侧**的逐跳 UDP 中继（Hub bridge 的那一段本轮已实现）、`datagram_id` 在 Hub 侧的同样抑制。
 
+**P10 进度（续三）：T05 的跨载体重试**
+
+- **§5.2 的 at-most-once 单位是"一个 Hub + 一个 epoch 内的 `(request_id, content)`"**，也就是一个 **session**，而不是一个载体。§6.2 允许同一个 session 挂在多个载体上，所以"答案丢了、重试换了一个载体到达"是这条契约要覆盖的正常情形，而它此前没有端到端测试。
+- 新增 `a_retried_open_on_a_second_carrier_is_answered_from_the_session_table`（`crates/wsnet-hub/tests/hub.rs`）：第一次 `Open` 走 **WS 载体**（`GET /w` + `BindProof`，即绑定式升级，不拥有 session），重试走 **POST 载体**，两者同一个 session。目标自己数 `accept`，所以"有没有再拨一次"是可证的而不是推断的。
+- **重试拿到的不是原来的成功，这一点是设计而非缺陷**：§7.1 一条流只给一条 leg，把缓存的 `Ok` 重放到重试的新 stream id 上会让两个调用方共用一条 socket。所以 Hub 回的是缓存结局的冲突 `"this operation already completed; a retry must not re-execute it"`，而"同 id 异内容"回的是另一种冲突（`"the request_id is not available for this operation"`）。测试把两者分开断言，因为把两种拒绝混为一谈正是这类测试最容易变成形状钉的地方。
+- **一个真实的坑（写进注释）**：第一版把重试用**原来的** stream id 发出去，于是"表有没有被查"根本不可观测——`begin_open` 之后 Hub 发现该 stream 已经存在就直接返回了，跟缓存结局无关。改成**新的** stream id 之后，`Admit::Execute` 才会真的去拨号，判定性才成立。
+- **判定性（实测并还原）**：把 `entry.begin_open(...)` 的判据强行改成 `verdict.map(|_| Admit::Execute)`（每次 `Open` 都当新操作），重试真的又拨了一次，测试失败在 `left: 2, right: 1`（"the retry dialled the target a second time"）。
+- **一条测试顺序上的教训**：拨号计数要在**解析答案之前**断言，中间留 300 ms 让第二次拨号有机会发生。反过来写（先解析答案再查计数）会让回归的 Hub 失败在"答案不对"，而不是失败在"多拨了一次"——同一个 bug 的错误诊断。
+- 顺手清掉了两个一度写过、最终没用上的测试辅助函数（`poll` / `await_open_result`）：`clippy -D warnings` 把它们报成 dead code，这正确，删掉后改用 `open_result_in`（允许"这批复里没有 `OpenResult`"，因为规划的 bridge 从下行链路答复）。
+- **仍未做**：跨 Hub "结果未知不自动补做" 的端到端测试。
+
 **P10 进度（续二）：T01 的固定握手向量**
 
 - **T01 缺的是"独立固定的期望向量"**，而它与"两端互相一致"是两回事：后者由既有的 Hub 测试覆盖，而两个**互相匹配的 bug** 也能做到互相一致。新增 `crates/wsnet-session/tests/handshake_vector.rs`。
