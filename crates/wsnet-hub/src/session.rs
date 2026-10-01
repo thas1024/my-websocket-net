@@ -78,6 +78,13 @@ pub(crate) struct SessionEntry {
     /// The session's own clock, so every caller that settles an operation reads
     /// the same monotonic origin the table was filled in with.
     clock: Clock,
+    /// Capabilities this peer and the Hub agreed on, as negotiated in `Hello`.
+    ///
+    /// Kept on the session because a capability is a property of the *peer*, and the
+    /// Hub has to consult it when it plans a route: §7.4's route-bound datagram
+    /// metadata may only be handed to a peer that negotiated it, and the Hub is the
+    /// only place that can see both ends of a route at once.
+    capabilities: Mutex<Vec<String>>,
     pump: Mutex<Pump>,
 }
 
@@ -170,6 +177,7 @@ impl SessionEntry {
             closed: AtomicBool::new(false),
             operations: Mutex::new(OperationTable::new(OperationConfig::default())),
             clock: Clock::new(),
+            capabilities: Mutex::new(Vec::new()),
             pump: Mutex::new(Pump {
                 events: session.events,
                 outbound: session.outbound,
@@ -184,6 +192,30 @@ impl SessionEntry {
                 last_recovery_check_ms: 0,
             }),
         }
+    }
+
+    /// Records the capabilities this peer negotiated in `Hello`.
+    ///
+    /// The list is replaced rather than merged: a `Hello` is the whole statement, and
+    /// a second one on the same session is a re-registration, not a union.
+    pub(crate) fn set_capabilities(&self, capabilities: Vec<String>) {
+        *self
+            .capabilities
+            .lock()
+            .expect("capabilities mutex") = capabilities;
+    }
+
+    /// Whether this peer agreed to `capability`.
+    ///
+    /// A session that has not sent a `Hello` yet has an empty list, so a route that
+    /// needs a capability is refused rather than assumed — the conservative direction
+    /// for a check whose failure mode is handing a peer a record it cannot read.
+    pub(crate) fn has_capability(&self, capability: &str) -> bool {
+        self.capabilities
+            .lock()
+            .expect("capabilities mutex")
+            .iter()
+            .any(|known| known == capability)
     }
 
     /// Asks the peer to re-send what a receive gap on this session is missing

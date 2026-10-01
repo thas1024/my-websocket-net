@@ -42,6 +42,11 @@ use wsnet_transport::{post, profile, sse};
 const HUB_ID: &str = "hub-a";
 const NODE_ID: &str = "client-a";
 const KEY_ID: &str = "a-1";
+/// A second identity, used where a test has to tell the two ends of a route apart.
+const NODE_B: &str = "client-b";
+/// §4.1 capability name for route-bound datagram metadata.
+const CAPABILITY: &str = "datagram.route";
+const KEY_B: &str = "b-1";
 const LISTEN: &str = "127.0.0.1:8443";
 const PAGE_PATH: &str = "/transport/page";
 
@@ -155,7 +160,13 @@ async fn start_hub_at(
         nodes: Vec::new(),
         acl,
     };
-    let secrets = NodeSecrets::new().with(NODE_ID, KEY_ID, psk());
+    // Two identities, sharing the one PSK this harness uses. A test that has to tell
+    // the two *ends* of a route apart needs a second real node: §7.4's route-bound
+    // datagrams are negotiated per peer, and a self-named service would make both
+    // halves the same session, leaving the check unobservable.
+    let secrets = NodeSecrets::new()
+        .with(NODE_ID, KEY_ID, psk())
+        .with(NODE_B, KEY_B, psk());
     let hub = Arc::new(match profiles {
         Some(profiles) => Hub::with_profiles(config, secrets, profiles).unwrap(),
         None => Hub::new(config, secrets).unwrap(),
@@ -466,10 +477,18 @@ async fn http_request_or_refused(
 
 /// The `Auth` bootstrap message, as the node would build it.
 fn auth_fields(node_id: &str, nonce: [u8; 32]) -> AuthFields {
+    auth_fields_with(node_id, KEY_ID, nonce)
+}
+
+/// The same, for an identity whose `key_id` is not the first node's.
+///
+/// The Hub resolves a PSK by `(node_id, key_id)`, so a second identity needs its own
+/// key id rather than a borrowed one.
+fn auth_fields_with(node_id: &str, key_id: &str, nonce: [u8; 32]) -> AuthFields {
     AuthFields {
         version: 1,
         hub_id: HUB_ID.to_string(),
-        key_id: KEY_ID.to_string(),
+        key_id: key_id.to_string(),
         node_id: node_id.to_string(),
         attempt_id: [0x11; 16],
         ts: now_secs(),
@@ -532,12 +551,25 @@ fn node_from_authok(response: &HttpResponse, fields: &AuthFields, mac: &[u8; 32]
 }
 
 async fn authenticate(server: &TestServer) -> NodeSession {
-    let fields = auth_fields(NODE_ID, [0x22; 32]);
+    authenticate_as(server, NODE_ID).await
+}
+
+/// Authenticates as an explicit identity, for a test that needs two sessions.
+async fn authenticate_as(server: &TestServer, node_id: &str) -> NodeSession {
+    authenticate_as_with(server, node_id, KEY_ID).await
+}
+
+/// The same, for an identity that has its own key id.
+async fn authenticate_as_with(server: &TestServer, node_id: &str, key_id: &str) -> NodeSession {
+    let fields = auth_fields_with(node_id, key_id, [0x22; 32]);
     let mac = auth_mac(&psk(), &fields);
     let record = Record::new(MessageKind::Auth, fields.to_canonical(&mac));
     let body = encode_for_path("/m", &[record.encode().unwrap()]);
     let response = http_request(server.addr, "POST", "/m", &[], &body).await;
-    assert_eq!(response.status, 200, "authentication failed: {response:?}");
+    assert_eq!(
+        response.status, 200,
+        "authentication as `{node_id}` failed: {response:?}"
+    );
     node_from_authok(&response, &fields, &mac)
 }
 
@@ -652,10 +684,29 @@ impl NodeSession {
         services: Vec<ServiceRegistration>,
         tag: u8,
     ) -> HttpResponse {
+        self.hello_with(server, services, &["flow.credit"], tag).await
+    }
+
+    /// The same, with the capabilities this peer offers.
+    ///
+    /// §4.1 makes capability negotiation the peer's own statement, so a test about a
+    /// negotiated capability has to be able to vary it — otherwise every session in
+    /// this file offers the same list and the check under test can only be observed
+    /// through a path that refuses for some other reason first.
+    async fn hello_with(
+        &self,
+        server: &TestServer,
+        services: Vec<ServiceRegistration>,
+        capabilities: &[&str],
+        tag: u8,
+    ) -> HttpResponse {
         let hello = HelloFields {
             request_id: [0x31; 16],
             services,
-            capabilities: vec!["flow.credit".to_string()],
+            capabilities: capabilities
+                .iter()
+                .map(|capability| (*capability).to_string())
+                .collect(),
         };
         let envelope = self.seal(MessageKind::Hello, hello.to_canonical(), Vec::new());
         self.post_sealed(server, "/m", vec![envelope], tag).await
@@ -680,12 +731,62 @@ impl NodeSession {
         via: Vec<&str>,
         tag: u8,
     ) -> OpenResultFields {
-        let records = self.open_reply(server, destination, via, tag).await;
+        self.open_with_proto(server, destination, via, Proto::Tcp, tag)
+            .await
+    }
+
+    /// The same, with the protocol the `Open` names.
+    async fn open_with_proto(
+        &self,
+        server: &TestServer,
+        destination: Destination,
+        via: Vec<&str>,
+        proto: Proto,
+        tag: u8,
+    ) -> OpenResultFields {
+        let records = self
+            .open_reply_with_proto(server, destination, via, proto, tag)
+            .await;
+        Self::open_result_of(&records)
+    }
+
+    /// The `OpenResult` one `Open` produced, insisting that there is one.
+    ///
+    /// An `Open` that resolves to a node-terminated leg (§7.6) is *not* answered in the
+    /// reply that carried it: the Hub first opens a stream on the publishing node's
+    /// session and answers only once that node reports both halves. So "there is an
+    /// `OpenResult` here" is exactly the statement "this `Open` was refused", and a test
+    /// that wants a refusal has to assert the record's presence rather than tolerate
+    /// its absence.
+    fn open_result_of(records: &[Record]) -> OpenResultFields {
         let result = records
             .iter()
             .find(|record| record.kind == MessageKind::OpenResult)
-            .expect("Open must be answered with OpenResult");
+            .unwrap_or_else(|| {
+                panic!(
+                    "a refused Open is answered in this very reply, but the reply carried \
+                     {:?}",
+                    records
+                        .iter()
+                        .map(|record| record.kind)
+                        .collect::<Vec<_>>()
+                )
+            });
         OpenResultFields::from_canonical(&result.metadata).unwrap()
+    }
+
+    /// The `OpenResult` of one `Open`, with the protocol it names.
+    async fn open_result_with_proto(
+        &self,
+        server: &TestServer,
+        destination: Destination,
+        proto: Proto,
+        tag: u8,
+    ) -> OpenResultFields {
+        let records = self
+            .open_reply_with_proto(server, destination, Vec::new(), proto, tag)
+            .await;
+        Self::open_result_of(&records)
     }
 
     /// Every record one bound `Open` produced, whatever they are.
@@ -701,6 +802,23 @@ impl NodeSession {
         via: Vec<&str>,
         tag: u8,
     ) -> Vec<Record> {
+        self.open_reply_with_proto(server, destination, via, Proto::Tcp, tag)
+            .await
+    }
+
+    /// The same, with the protocol the `Open` names.
+    ///
+    /// §7.4 makes the protocol a routing input, not a decoration: a datagram leg a
+    /// node terminates is planned by the same rule as a byte-stream one but pumped
+    /// differently, so a test that needs that path has to say `udp`.
+    async fn open_reply_with_proto(
+        &self,
+        server: &TestServer,
+        destination: Destination,
+        via: Vec<&str>,
+        proto: Proto,
+        tag: u8,
+    ) -> Vec<Record> {
         // Section 5.2 makes `(request_id, content)` the operation identity, and
         // a real client never reuses one id for different work. A fresh id per
         // call is therefore what these tests have to model; reusing one, as this
@@ -712,7 +830,7 @@ impl NodeSession {
         let open = OpenFields {
             request_id,
             stream_id: 1 + sequence as u64,
-            proto: Proto::Tcp,
+            proto,
             destination,
             via: via.into_iter().map(|hop| hop.to_string()).collect(),
         };
@@ -1134,6 +1252,113 @@ async fn a_shared_registry_refuses_a_future_stamp_a_full_node_and_another_hub() 
             !server.hub.is_node_registered(NODE_ID),
             "an Auth alone does not register a node; only its Hello does"
         );
+    })
+    .await;
+}
+
+/// §7.4/§7.6: a datagram route to a **service** is refused to a peer that did not
+/// negotiate the route-bound shape, rather than handed a record it cannot read.
+///
+/// The positive half of this lives in `crates/wsnet-node/tests/reverse_access.rs`
+/// (two real nodes, real sockets, a real datagram round trip). What this pins is the
+/// refusal, and *which* end it is about.
+///
+/// The route has two ends — the caller that sends datagrams and the exit that receives
+/// them — and each negotiated separately, so both were checked. The discriminating
+/// detail is the shape of the answer: a refusal arrives as an `OpenResult` in this very
+/// reply, while a *planned* bridge has none here, because the Hub answers only after
+/// the publishing node reports both halves (§7.6). That is what makes this test die
+/// when the capability check is disabled: the `Open` is no longer refused, so the
+/// `OpenResult` this test insists on simply is not there.
+#[tokio::test]
+async fn a_udp_service_route_is_refused_to_an_end_without_the_route_bound_shape() {
+    within(async {
+        let server = start_with(
+            vec![rule(
+                NODE_ID,
+                AclAction::ConnectService,
+                Some(NODE_B),
+                Some("dns"),
+            )],
+            Vec::new(),
+        )
+        .await;
+        let publisher = authenticate_as_with(&server, NODE_B, KEY_B).await;
+
+        // The exit publishes the datagram service and *does* negotiate the shape.
+        let response = publisher
+            .hello_with(
+                &server,
+                vec![ServiceRegistration {
+                    name: "dns".to_string(),
+                    proto: Proto::Udp,
+                    target: "127.0.0.1:5353".to_string(),
+                }],
+                &["flow.credit", CAPABILITY],
+                1,
+            )
+            .await;
+        assert_eq!(response.status, 200);
+        assert!(
+            publisher
+                .reply_records(&response)
+                .iter()
+                .any(|record| record.kind == MessageKind::HelloOk),
+            "the exit must be registered"
+        );
+
+        // The caller does not: its `Hello` offers `flow.credit` only.
+        //
+        // The tag is not 1, because a bind proof is single-use and this registry is
+        // shared across sessions in the harness: reusing the publisher's tag is
+        // refused as a replay before the `Hello` is ever read, which would make this
+        // test fail for a reason that has nothing to do with capabilities.
+        let caller = authenticate(&server).await;
+        let response = caller
+            .hello_with(&server, Vec::new(), &["flow.credit"], 9)
+            .await;
+        assert_eq!(response.status, 200);
+        let records = caller.reply_records(&response);
+        let hello_ok = records
+            .iter()
+            .find(|record| record.kind == MessageKind::HelloOk)
+            .expect("Hello must be answered with HelloOk");
+        let agreed = HelloOkFields::from_canonical(&hello_ok.metadata).unwrap();
+        assert_eq!(
+            agreed.capabilities,
+            vec!["flow.credit".to_string()],
+            "this half of the test is about a peer that did not negotiate `{CAPABILITY}`"
+        );
+
+        // A refused Open is answered here; a planned bridge is not. So the presence of
+        // an `OpenResult` is itself part of the assertion.
+        let result = caller
+            .open_result_with_proto(
+                &server,
+                Destination::service(NODE_B, "dns"),
+                Proto::Udp,
+                3,
+            )
+            .await;
+        assert_eq!(
+            result.status,
+            OpenStatus::Denied,
+            "the caller's missing capability must refuse the route: {result:?}"
+        );
+        assert!(
+            result.detail.contains("route-bound"),
+            "the refusal must name what is missing: {}",
+            result.detail
+        );
+
+        // The exit's half of the same check is covered where it can be observed
+        // honestly: between two real nodes that each control their own `Hello`, in
+        // `crates/wsnet-node/tests/reverse_access.rs`. This file has no third identity
+        // to authenticate as, and inventing one would need a key the Hub does not hold
+        // — so the gap is named here rather than papered over with a session that
+        // would really be testing the caller again.
+
+        end_hub(server).await;
     })
     .await;
 }

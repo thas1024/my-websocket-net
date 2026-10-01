@@ -38,7 +38,7 @@ use wsnet_control::{
 };
 use wsnet_forward::ForwardError;
 use wsnet_node::{Node, NodeOptions};
-use wsnet_routing::{Destination, Proto};
+use wsnet_routing::Proto;
 
 #[derive(Debug, Parser)]
 #[command(name = "wsnet", version, about = "wsnet node client and management CLI")]
@@ -468,16 +468,13 @@ impl Handler {
         &self,
         spec: wsnet_control::ForwardSpec,
     ) -> Result<(String, SocketAddr), Response> {
-        // The configuration and the CLI already refuse this, but the control
-        // endpoint is reachable by any local client, so the node refuses it too
-        // rather than binding a listener that would drop every datagram.
-        if spec.proto == Proto::Udp && matches!(spec.destination, Destination::Service { .. }) {
-            return Err(Response::Error(ErrorResponse::new(
-                ErrorCode::BadRequest,
-                "a udp forward cannot target a service yet; use an address destination \
-                 (see the development plan P07)",
-            )));
-        }
+        // A UDP forward to a service used to be refused here as well as in the
+        // configuration and the CLI, because a datagram needed a concrete `host:port`
+        // and a `ServiceTarget` has none — so the listener would bind, report
+        // `BOUND`, and drop every datagram. §7.4's route-bound shape is what removes
+        // that: the datagram omits its address and the route's `Open` destination
+        // decides, and the Hub refuses the shape to a peer that did not negotiate
+        // `datagram.route`, so an old peer fails at the `Open` rather than silently.
         let Some(manager) = self.manager() else {
             return Err(Response::Error(ErrorResponse::new(
                 ErrorCode::Unavailable,

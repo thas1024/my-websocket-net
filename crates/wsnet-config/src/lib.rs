@@ -229,22 +229,6 @@ pub enum ConfigError {
         /// Field path.
         field: String,
     },
-    /// A UDP forward named a service, which no node can serve yet.
-    ///
-    /// The listener binds and reports `BOUND`, so accepting this would leave a
-    /// forward that looks healthy and drops every datagram: `ForwardUdpOpener`
-    /// needs a concrete `host:port` for the datagram metadata, and a
-    /// `ServiceTarget` has none. Refusing at load time turns a silent black hole
-    /// into a startup error naming the entry. See `docs/DEVELOPMENT-PLAN.md` (P07)
-    /// for the work that removes this restriction.
-    #[error(
-        "{field}: a udp forward cannot target a service yet; use an address \
-         destination (DESIGN.md section 7.6, see the development plan P07)"
-    )]
-    UdpServiceUnsupported {
-        /// Field path.
-        field: String,
-    },
     /// A `[[forwards]]` entry did not name a destination.
     #[error("{field}: a forward must name exactly one destination")]
     MissingDestination {
@@ -1292,14 +1276,6 @@ impl ForwardConfig {
             })?;
         if self.proto == Proto::Udp && !udp_enabled {
             return Err(ConfigError::UdpDisabled { field });
-        }
-        // A UDP forward to a service cannot work yet, and the failure mode is the
-        // worst kind: the listener binds and reports `BOUND` while every datagram is
-        // dropped, because the datagram metadata needs a concrete address and a
-        // `ServiceTarget` has none. Refuse it here, where the operator can see which
-        // entry is wrong, instead of at the first packet.
-        if self.proto == Proto::Udp && matches!(destination, Destination::Service { .. }) {
-            return Err(ConfigError::UdpServiceUnsupported { field });
         }
         // The calling node is the start of the chain, which is what makes a
         // self-loop and a repeated hop detectable (USAGE.md section 5.3).
@@ -2562,19 +2538,27 @@ listen = "127.0.0.1:18080"
             }
         );
 
-        // With UDP enabled the same entry is still refused, because no node can
-        // serve a UDP service yet: accepting it would bind a listener that reports
-        // `BOUND` and drops every datagram.
+        // With UDP enabled the same entry is accepted. It used to be refused here,
+        // because a datagram could not be sent without an address in its metadata and
+        // a `ServiceTarget` has none — so accepting it would have bound a listener
+        // that reports `BOUND` and drops every datagram. §7.4's route-bound shape is
+        // what removes that: the datagram omits the address and the route's `Open`
+        // destination decides, and the Hub refuses the shape to a peer that did not
+        // negotiate `datagram.route`.
         let enabled = "[client]\nnode_id = \"caller\"\nudp_enabled = true\n\n[[forwards]]\nname = \"a-dns\"\nlisten = \"127.0.0.1:15353\"\nproto = \"udp\"\nhub = \"auto\"\ndestination = { type = \"service\", node = \"client-a\", name = \"dns\" }\n";
+        ClientConfig::from_toml(enabled)
+            .expect("a udp forward to a service is carryable now that the shape exists");
+        // The key itself is still required: UDP off is about the protocol, not the
+        // destination form, so the refusal above must not have been what enforced it.
+        let service_but_disabled = "[client]\nnode_id = \"caller\"\n\n[[forwards]]\nname = \"a-dns\"\nlisten = \"127.0.0.1:15353\"\nproto = \"udp\"\nhub = \"auto\"\ndestination = { type = \"service\", node = \"client-a\", name = \"dns\" }\n";
         assert_eq!(
-            client_err(enabled),
-            ConfigError::UdpServiceUnsupported {
+            client_err(service_but_disabled),
+            ConfigError::UdpDisabled {
                 field: "forwards[0]".into(),
             }
         );
 
-        // The restriction is about the destination form, not about UDP: an address
-        // target is what the listener can actually carry today.
+        // An address target keeps working too, and is unchanged by the above.
         let udp_address = "[client]\nnode_id = \"caller\"\nudp_enabled = true\n\n[[forwards]]\nname = \"a-dns\"\nlisten = \"127.0.0.1:15353\"\nproto = \"udp\"\nhub = \"auto\"\ndestination = { type = \"address\", host = \"127.0.0.1\", port = 53 }\n";
         assert!(
             ClientConfig::from_toml(udp_address).is_ok(),

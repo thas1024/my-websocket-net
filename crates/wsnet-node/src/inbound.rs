@@ -576,6 +576,11 @@ async fn serve_inbound_udp(
     // one route one association, and a reply without a label could not be matched to
     // the local socket that asked.
     let mut association_id: Option<u64> = None;
+    // Whether the caller's datagrams carry no address, because the route's `Open`
+    // destination is the authority (§7.4). Replies mirror the shape: answering an
+    // addressed datagram would echo the target this node keeps local — and §7.6 keeps
+    // it out of the directory precisely so a caller cannot learn it.
+    let mut route_bound = false;
     let mut buffer = vec![0u8; MAX_UDP_PAYLOAD + 1];
     loop {
         tokio::select! {
@@ -583,6 +588,7 @@ async fn serve_inbound_udp(
                 match incoming {
                     Some(StreamMsg::Datagram(fields, payload, _)) => {
                         association_id = Some(fields.association_id);
+                        route_bound = fields.is_route_bound();
                         if let Err(error) = socket.send(&payload).await {
                             // §7.4: no delivery promise, so this is a dropped
                             // datagram rather than a failed route.
@@ -618,13 +624,21 @@ async fn serve_inbound_udp(
                     return;
                 };
                 next_id = datagram_id;
-                let fields = DatagramFields {
-                    stream_id,
-                    association_id: label,
-                    datagram_id,
-                    host: target.host.clone(),
-                    port: target.port,
-                    remaining_ttl_ms: queue_ttl.as_millis().min(u128::from(u64::MAX)) as u64,
+                let remaining_ttl_ms = queue_ttl.as_millis().min(u128::from(u64::MAX)) as u64;
+                // The reply mirrors the request's shape: route-bound in, route-bound
+                // out. The address is deliberately not disclosed to a caller that never
+                // named one (see the comment on `route_bound`).
+                let fields = if route_bound {
+                    DatagramFields::route_bound(stream_id, label, datagram_id, remaining_ttl_ms)
+                } else {
+                    DatagramFields {
+                        stream_id,
+                        association_id: label,
+                        datagram_id,
+                        host: target.host.clone(),
+                        port: target.port,
+                        remaining_ttl_ms,
+                    }
                 };
                 if let Err(error) = sender.send_datagram(fields.to_canonical(), buffer[..n].to_vec()) {
                     debug!(%stream_id, %error, "cannot send a datagram back into the tunnel");

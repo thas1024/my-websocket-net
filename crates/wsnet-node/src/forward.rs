@@ -182,17 +182,16 @@ impl UdpForwardOpener for ForwardUdpOpener {
         let hub = self.bridge.hub_for(&destination);
         // The address the datagram metadata carries. The Hub's route is bound to
         // the destination the `Open` named, so this is what the answer will be
-        // labelled with rather than where the datagram is delivered; a target
-        // with no address of its own is refused instead of labelled with a name
-        // the exit would have to guess at.
-        let Some((host, port)) = destination.host_port().map(|(h, p)| (h.to_string(), p)) else {
-            return Box::pin(async {
-                Err(ForwardError::RemoteOpen {
-                    reason: "a udp local forward needs an address destination".to_string(),
-                })
-            });
-        };
-
+        // labelled with rather than where the datagram is delivered.
+        //
+        // A destination with no address of its own — a `Service` — gets `None` rather
+        // than a made-up one: the target lives in the publisher's own configuration and
+        // §7.6 keeps it out of the directory, so any address written here would be a
+        // claim about a machine this node cannot see. §7.4's route-bound shape carries
+        // the absence instead, and the route's `Open` decides at the exit. The Hub
+        // refuses that shape to a peer that did not negotiate it, so this cannot
+        // silently become an unreadable record.
+        let address = destination.host_port().map(|(h, p)| (h.to_string(), p));
         let queue_ttl = self.queue_ttl;
         Box::pin(async move {
             let mut stream = opener
@@ -209,8 +208,14 @@ impl UdpForwardOpener for ForwardUdpOpener {
             let (to_remote, mut outbound) = mpsc::channel(MAX_DATAGRAM_QUEUE);
             let (inbound, from_remote) = mpsc::channel(MAX_DATAGRAM_QUEUE);
             tokio::spawn(async move {
-                pump_forward_route(&mut stream, &mut outbound, &inbound, host, port, queue_ttl)
-                    .await;
+                pump_forward_route(
+                    &mut stream,
+                    &mut outbound,
+                    &inbound,
+                    address,
+                    queue_ttl,
+                )
+                .await;
             });
             Ok(UdpSession {
                 to_remote,
@@ -221,12 +226,14 @@ impl UdpForwardOpener for ForwardUdpOpener {
 }
 
 /// Moves one forward route's datagrams in both directions until either half ends.
+///
+/// `address` is the label the datagram carries: `Some` for a destination that has one,
+/// `None` for a fixed service route, whose datagrams are route-bound (§7.4).
 async fn pump_forward_route(
     stream: &mut SessionStream,
     outbound: &mut mpsc::Receiver<Vec<u8>>,
     inbound: &mpsc::Sender<Vec<u8>>,
-    host: String,
-    port: u16,
+    address: Option<(String, u16)>,
     queue_ttl: Duration,
 ) {
     let stream_id = stream.stream_id();
@@ -247,19 +254,31 @@ async fn pump_forward_route(
                     return;
                 };
                 next_id = datagram_id;
-                let fields = DatagramFields {
-                    stream_id,
-                    association_id: FORWARD_ASSOCIATION_ID,
-                    datagram_id,
-                    host: host.clone(),
-                    port,
-                    // §7.4: the grant is the queue budget this datagram may spend
-                    // waiting, so it is the operator's configured queue TTL
-                    // (`[client] udp_queue_ttl_ms`, 100–5000 ms) and each hop deducts
-                    // its own wait. It used to be a 30-second constant — thirty times
-                    // the documented default, which made "expired" unreachable in
-                    // practice and the field carry no information.
-                    remaining_ttl_ms: queue_ttl.as_millis().min(u128::from(u64::MAX)) as u64,
+                // §7.4: the grant is the queue budget this datagram may spend waiting,
+                // so it is the operator's configured queue TTL
+                // (`[client] udp_queue_ttl_ms`, 100–5000 ms) and each hop deducts its
+                // own wait. It used to be a 30-second constant — thirty times the
+                // documented default, which made "expired" unreachable in practice and
+                // the field carry no information.
+                let remaining_ttl_ms = queue_ttl.as_millis().min(u128::from(u64::MAX)) as u64;
+                let fields = match &address {
+                    Some((host, port)) => DatagramFields {
+                        stream_id,
+                        association_id: FORWARD_ASSOCIATION_ID,
+                        datagram_id,
+                        host: host.clone(),
+                        port: *port,
+                        remaining_ttl_ms,
+                    },
+                    // A fixed service route: the datagram carries no address of its
+                    // own because the caller has none to give (§7.4's route-bound
+                    // shape), and the exit resolves the route's `Open` destination.
+                    None => DatagramFields::route_bound(
+                        stream_id,
+                        FORWARD_ASSOCIATION_ID,
+                        datagram_id,
+                        remaining_ttl_ms,
+                    ),
                 };
                 if let Err(error) = sender.send(fields, &payload) {
                     debug!(stream_id, %error, "forward: cannot send a datagram into the tunnel");

@@ -547,6 +547,196 @@ destination = {{ type = "node_address", node = "publisher", host = "127.0.0.1", 
         .expect("the echo timed out: the allowlisted address was not reached")
         .expect("the echo must arrive");
     assert_eq!(&echoed, payload);
+    caller.shutdown();
+    publisher.shutdown();
+    hub_task.abort();
+    let _ = std::fs::remove_file(&key_path);
+    let _ = std::fs::remove_dir(&scratch);
+}
+
+/// The same reverse path over UDP: a caller reaches a publisher's **named** service.
+///
+/// This is P07's named-service item, and the shape it needed is the point. A UDP
+/// Local Forward to a service cannot put an address in its datagrams: the target is
+/// the publisher's local configuration and section 7.6 deliberately keeps it out of
+/// the directory, so any host or port the caller wrote would be a claim about a
+/// machine it cannot see. Section 7.4's route-bound metadata is what closes that: the
+/// datagram carries *no* address, and the route's `Open` destination is the authority.
+/// Before it existed the configuration refused this entry outright, because accepting
+/// it would have bound a listener that reports `BOUND` and drops every datagram.
+///
+/// What this asserts is the whole loop: a datagram written to the caller's forward
+/// listener comes back with the publisher's local target's answer, and the publisher
+/// never learns the caller's address while the caller never learns the target's.
+#[tokio::test]
+async fn a_caller_reaches_a_publishers_udp_service_through_local_forward() {
+    init_tracing();
+    let scratch = scratch_dir("udp-service");
+    let key_path = scratch.join("publisher.key");
+    std::fs::write(&key_path, psk_hex()).expect("write the shared key");
+
+    // A UDP echo the *publisher* will dial. Its address never leaves the publisher's
+    // configuration, which is what the route-bound shape has to make possible.
+    let echo = tokio::net::UdpSocket::bind("127.0.0.1:0")
+        .await
+        .expect("bind the udp echo");
+    let target = echo.local_addr().expect("the echo address");
+    tokio::spawn(async move {
+        let mut buffer = vec![0u8; 4096];
+        while let Ok((len, from)) = echo.recv_from(&mut buffer).await {
+            if echo.send_to(&buffer[..len], from).await.is_err() {
+                break;
+            }
+        }
+    });
+
+    // --- Hub -----------------------------------------------------------------
+    let hub_listener = bound_loopback().await;
+    let hub_port = hub_listener.local_addr().expect("hub addr").port();
+
+    let server_toml = format!(
+        r#"
+[server]
+hub_id = "hub-a"
+listen = "127.0.0.1:{hub_port}"
+relay_allow = []
+
+[[nodes]]
+id = "publisher"
+key_id = "pub-1"
+secret_file = "{key}"
+
+[[nodes]]
+id = "caller"
+key_id = "call-1"
+secret_file = "{key}"
+
+# The same service grant the TCP test uses; the ACL is about who may reach the
+# service, not about the protocol on the wire.
+[[acl]]
+caller = "caller"
+action = "connect_service"
+node = "publisher"
+service = "dns"
+allow = true
+"#,
+        key = toml_path(&key_path)
+    );
+
+    let server_config =
+        ServerConfig::from_toml(&server_toml).expect("the server configuration must parse");
+    let secrets = NodeSecrets::from_server_config(&server_config).expect("the secrets must load");
+    let hub = Arc::new(Hub::new(server_config, secrets).expect("the Hub must start"));
+    let hub_task = tokio::spawn(Arc::clone(&hub).serve(hub_listener));
+
+    // --- publisher -----------------------------------------------------------
+    let publisher_socks = free_port().await;
+    let publisher_toml = format!(
+        r#"
+[client]
+node_id = "publisher"
+socks_listen = "127.0.0.1:{publisher_socks}"
+udp_enabled = true
+
+[[servers]]
+hub_id = "hub-a"
+url = "http://127.0.0.1:{hub_port}"
+key_id = "pub-1"
+secret_file = "{key}"
+priority = 1
+
+[router]
+final = "server"
+
+# A datagram service. The target is local configuration and section 7.6 keeps it
+# out of the directory, which is exactly why the caller cannot name it.
+[[services]]
+name = "dns"
+proto = "udp"
+target = "{target}"
+"#,
+        key = toml_path(&key_path)
+    );
+
+    let publisher_config =
+        ClientConfig::from_toml(&publisher_toml).expect("the publisher configuration must parse");
+    let publisher = Node::build(publisher_config, NodeOptions::default())
+        .expect("the publisher node must build");
+    publisher.start().await.expect("the publisher must start");
+    wait_until_ready(&publisher, "hub-a").await;
+
+    // --- caller --------------------------------------------------------------
+    let caller_socks = free_port().await;
+    let caller_toml = format!(
+        r#"
+[client]
+node_id = "caller"
+socks_listen = "127.0.0.1:{caller_socks}"
+udp_enabled = true
+
+[[servers]]
+hub_id = "hub-a"
+url = "http://127.0.0.1:{hub_port}"
+key_id = "call-1"
+secret_file = "{key}"
+priority = 1
+
+[router]
+final = "server"
+
+# USAGE.md section 5.1: a UDP forward names a node and a service, never an address.
+[[forwards]]
+name = "to-dns"
+listen = "127.0.0.1:0"
+proto = "udp"
+hub = "auto"
+via = []
+destination = {{ type = "service", node = "publisher", name = "dns" }}
+"#,
+        key = toml_path(&key_path)
+    );
+
+    let caller_config =
+        ClientConfig::from_toml(&caller_toml).expect("the caller configuration must parse");
+    let caller =
+        Node::build(caller_config, NodeOptions::default()).expect("the caller node must build");
+    caller.start().await.expect("the caller must start");
+    wait_until_ready(&caller, "hub-a").await;
+
+    // --- the actual assertion ------------------------------------------------
+    let listen = caller
+        .forward_addr("to-dns")
+        .expect("the caller's udp forward listener must be bound");
+
+    let client = tokio::net::UdpSocket::bind("127.0.0.1:0")
+        .await
+        .expect("client bind");
+    let payload = b"named datagram";
+    timeout(Duration::from_secs(20), client.send_to(payload, listen))
+        .await
+        .expect("send timed out")
+        .expect("send");
+
+    let mut buffer = vec![0u8; 2048];
+    let (len, _) = timeout(Duration::from_secs(20), client.recv_from(&mut buffer))
+        .await
+        .expect("the answer timed out: the named datagram service was not reached")
+        .expect("recv");
+    assert_eq!(
+        &buffer[..len],
+        payload,
+        "the datagram must survive caller -> Hub -> publisher -> local target and back"
+    );
+
+    // A second datagram on the same forward must work too, so the first answer did
+    // not consume the route.
+    let second = b"named datagram again";
+    client.send_to(second, listen).await.expect("second send");
+    let (len, _) = timeout(Duration::from_secs(20), client.recv_from(&mut buffer))
+        .await
+        .expect("the second answer timed out")
+        .expect("second recv");
+    assert_eq!(&buffer[..len], second);
 
     caller.shutdown();
     publisher.shutdown();

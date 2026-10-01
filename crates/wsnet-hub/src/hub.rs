@@ -45,6 +45,7 @@ use wsnet_session::{
     authok_mac, fresh_epoch, fresh_nonce, fresh_session_id, negotiate_capabilities,
     open_operation_bytes, session_keys,
     verify_auth, AuthFields, AuthOkFields, DatagramFields, HelloFields, HelloOkFields, OpenFields,
+    CAPABILITY_DATAGRAM_ROUTE,
     OpenResultFields, OpenStatus, ResetReason, ResumeFields, Session, SessionConfig, SessionError, SessionState,
     Side,
 };
@@ -1371,6 +1372,9 @@ impl Hub {
         }
 
         entry.handle.set_state(SessionState::HelloPending);
+        // The negotiated list is remembered so a later route can ask whether *this*
+        // peer understands it (§7.4's route-bound datagrams, see `on_open`).
+        entry.set_capabilities(accepted.clone());
         let hello_ok = HelloOkFields {
             request_id: fields.request_id,
             capabilities: accepted,
@@ -1461,6 +1465,40 @@ impl Hub {
             // the stream is bridged to that node's session rather than dialled
             // from here.
             Ok(ExitPlan::ServiceExit { node_id, .. }) | Ok(ExitPlan::NodeExit { node_id, .. }) => {
+                // §7.4/§7.6: on a *service* route the caller has no address to name —
+                // the target lives in the publisher's own configuration and the
+                // directory deliberately does not disclose it — so the datagrams carry
+                // no address and the route's `Open` decides. That shape is only
+                // readable by a peer that negotiated it, and this is the one place
+                // that can see both ends of the route, so the check lives here rather
+                // than being assumed at either end.
+                if fields.proto == wsnet_routing::Proto::Udp
+                    && matches!(fields.destination, wsnet_routing::Destination::Service { .. })
+                {
+                    let caller_ready = entry.has_capability(CAPABILITY_DATAGRAM_ROUTE);
+                    let publisher_ready = self
+                        .session_for_node(&node_id)
+                        .map(|session| session.has_capability(CAPABILITY_DATAGRAM_ROUTE))
+                        // A publisher with no live session is answered by the bridge
+                        // itself, so this is not the place to report it offline.
+                        .unwrap_or(true);
+                    if !caller_ready || !publisher_ready {
+                        let who = if caller_ready { "exit" } else { "caller" };
+                        tracing::debug!(
+                            session = %hex::encode(entry.session_id),
+                            node = %node_id,
+                            who,
+                            "refusing a datagram route to a peer without {CAPABILITY_DATAGRAM_ROUTE}"
+                        );
+                        self.refuse_open(
+                            entry,
+                            &fields,
+                            OpenStatus::Denied,
+                            "a udp service route needs a peer that carries route-bound datagrams",
+                        );
+                        return;
+                    }
+                }
                 crate::relay::spawn_relay(self, entry, &fields, &node_id);
             }
             // Section 7.1's chain: the first hop is asked to continue the path.

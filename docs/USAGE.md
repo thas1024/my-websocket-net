@@ -298,11 +298,18 @@ TCP listener 每次 `accept` 创建独立 `Open(request_id, stream_id, destinati
 
 ## 9. UDP Local Forward
 
-> **当前限制：UDP forward 只能指向地址，不能指向命名服务。** UDP 数据报的元数据需要一个具体的
-> `host:port`，而 `ServiceTarget` 没有地址，所以"绑定成功、每个数据报都被丢弃"是这里唯一可能的结果。
-> 配置和 `forward add` 都会在**绑定之前**明确拒绝这种组合（配置报 `UdpServiceUnsupported`，
-> CLI 直接给出提示），不会留下一个看起来健康却不转发任何数据的 listener。
-> 实现见开发计划 P07；在那之前请使用下面的地址形式。
+> **UDP forward 既可以指向地址，也可以指向命名服务。** 指向命名服务时，数据报**不携带地址**：远端目标是
+> 发布节点的本地配置，§7.6 有意不把它放进目录，所以调用方写下的任何 `host:port` 都是对一台它看不见的
+> 机器的断言。§7.4 的 route-bound 形态承载这个"没有地址"，由这条 route 的 `Open` 目标在出口处决定，
+> 出口按自己的配置解析。
+>
+> 这个形态是需要协商的能力（`datagram.route`）。Hub 在**两端都协商过**时才规划这条 route，否则明确
+> 拒绝（`OpenResult{Denied}`，说明里带 "route-bound"）；出口回包时镜像请求的形态，所以调用方不会因此
+> 得知发布方的本地地址。
+>
+> 历史：在 route-bound 形态存在之前，指向命名服务的 UDP forward 会在**绑定之前**被拒绝（配置报
+> `UdpServiceUnsupported`、CLI 直接提示、控制面返回 `BadRequest`），因为当时唯一可能的结果是"listener
+> 绑定成功、每个数据报被丢弃"。现在这三道拒绝都已移除，改为真正实现。
 
 指向固定远端 UDP 地址：
 

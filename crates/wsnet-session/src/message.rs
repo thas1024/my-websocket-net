@@ -676,52 +676,117 @@ pub struct DatagramFields {
 }
 
 impl DatagramFields {
+    /// A datagram on a **fixed-target route**, which carries no address of its own.
+    ///
+    /// §7.4/§7.6: a UDP Local Forward's remote target is fixed by the route's `Open`,
+    /// and for a `Service` destination the caller has no address to name — the target
+    /// lives in the *publisher's* local configuration and §7.6 deliberately keeps it
+    /// out of the directory. So the caller must not invent one: an invented host or
+    /// port would be a claim about a machine it cannot see, and the exit re-resolves
+    /// the `Open` destination against its own configuration regardless.
+    ///
+    /// Absent is therefore represented as *both* fields absent, and
+    /// [`Self::is_route_bound`] is what tells the two shapes apart.
+    pub fn route_bound(
+        stream_id: u64,
+        association_id: u64,
+        datagram_id: u64,
+        remaining_ttl_ms: u64,
+    ) -> Self {
+        DatagramFields {
+            stream_id,
+            association_id,
+            datagram_id,
+            host: String::new(),
+            port: 0,
+            remaining_ttl_ms,
+        }
+    }
+
+    /// Whether this datagram relies on its route's `Open` destination for the address.
+    pub fn is_route_bound(&self) -> bool {
+        self.host.is_empty() && self.port == 0
+    }
+
     /// Builds the metadata.
+    ///
+    /// A route-bound datagram omits `host` and `port` entirely rather than sending
+    /// empty ones: absence is the statement "the route decides", and a peer that does
+    /// not know the shape must not be able to read it as an address of `"":0`.
     pub fn to_canonical(&self) -> Canonical {
-        Canonical::object([
+        let mut fields: Vec<(&str, Canonical)> = vec![
             (
                 "association_id",
                 Canonical::u64_decimal(self.association_id),
             ),
             ("datagram_id", Canonical::u64_decimal(self.datagram_id)),
-            ("host", Canonical::str(self.host.clone())),
-            ("port", Canonical::u64_decimal(u64::from(self.port))),
             (
                 "remaining_ttl_ms",
                 Canonical::u64_decimal(self.remaining_ttl_ms),
             ),
             ("stream_id", Canonical::u64_decimal(self.stream_id)),
-        ])
+        ];
+        if !self.is_route_bound() {
+            fields.push(("host", Canonical::str(self.host.clone())));
+            fields.push(("port", Canonical::u64_decimal(u64::from(self.port))));
+        }
+        Canonical::object(fields)
     }
 
     /// Parses the metadata.
     ///
-    /// A zero port and an empty host are refused here rather than by a later
-    /// `connect`: both can only come from a malformed peer, and a refusal names the
-    /// field instead of surfacing as an OS-level dial error.
+    /// Two shapes are legal and they are alternatives, never a mix:
+    ///
+    /// * `host` and `port` both present — a per-datagram address, exactly as before;
+    /// * both absent — a route-bound datagram, whose address is its `Open` destination.
+    ///
+    /// One present without the other is refused: neither shape's reader could make
+    /// sense of it, and a half-address is the kind of value that gets defaulted into
+    /// something plausible. An empty host or a zero port is still refused when the
+    /// field *is* present, because there it can only come from a malformed peer.
     pub fn from_canonical(value: &Canonical) -> Result<Self, MessageError> {
         const KIND: &str = "Datagram";
-        let host = string_field(value, "host", KIND)?;
-        if host.is_empty() {
-            return Err(MessageError::Nested {
-                kind: KIND,
-                field: "host",
-                reason: "the host is empty".to_string(),
-            });
-        }
-        let port = decimal_field(value, "port", KIND)?;
-        let port = u16::try_from(port).map_err(|_| MessageError::Nested {
-            kind: KIND,
-            field: "port",
-            reason: format!("port {port} is out of range"),
-        })?;
-        if port == 0 {
-            return Err(MessageError::Nested {
-                kind: KIND,
-                field: "port",
-                reason: "port 0 is not a datagram destination".to_string(),
-            });
-        }
+        let host = value.field("host").ok().map(|_| string_field(value, "host", KIND));
+        let port = value
+            .field("port")
+            .ok()
+            .map(|_| decimal_field(value, "port", KIND));
+        let (host, port) = match (host, port) {
+            (Some(host), Some(port)) => {
+                let host = host?;
+                if host.is_empty() {
+                    return Err(MessageError::Nested {
+                        kind: KIND,
+                        field: "host",
+                        reason: "the host is empty".to_string(),
+                    });
+                }
+                let port = port?;
+                let port = u16::try_from(port).map_err(|_| MessageError::Nested {
+                    kind: KIND,
+                    field: "port",
+                    reason: format!("port {port} is out of range"),
+                })?;
+                if port == 0 {
+                    return Err(MessageError::Nested {
+                        kind: KIND,
+                        field: "port",
+                        reason: "port 0 is not a datagram destination".to_string(),
+                    });
+                }
+                (host, port)
+            }
+            (None, None) => (String::new(), 0),
+            _ => {
+                return Err(MessageError::Nested {
+                    kind: KIND,
+                    field: "host",
+                    reason: "a datagram names both a host and a port, or neither on a \
+                             fixed-target route"
+                        .to_string(),
+                })
+            }
+        };
         Ok(DatagramFields {
             stream_id: decimal_field(value, "stream_id", KIND)?,
             association_id: decimal_field(value, "association_id", KIND)?,
@@ -986,13 +1051,27 @@ pub fn empty_metadata() -> Canonical {
 ///
 /// Section 4.1 requires unknown *required* capabilities to be refused rather
 /// than silently downgraded, so the set is explicit.
-pub const SUPPORTED_CAPABILITIES: [&str; 6] = [
+/// Capability name for route-bound datagram metadata.
+///
+/// See [`DatagramFields::route_bound`]: on a fixed-target UDP route the caller has no
+/// address to name, so the datagram omits `host`/`port` and the route's `Open`
+/// destination decides. A peer that does not offer this capability must not be handed
+/// such a datagram, which is why the name is a constant rather than a literal.
+pub const CAPABILITY_DATAGRAM_ROUTE: &str = "datagram.route";
+
+pub const SUPPORTED_CAPABILITIES: [&str; 7] = [
     "carrier.ws",
     "carrier.post",
     "carrier.sse",
     "profile.json",
     "profile.html",
     "flow.credit",
+    // Route-bound datagram metadata: a fixed-target UDP route may carry datagrams
+    // whose `host`/`port` are absent, because the route's `Open` destination is the
+    // authority and §7.6 keeps the publisher's local target out of the directory. A
+    // peer that does not offer this must never be handed one, which is what the Hub
+    // checks before it plans a datagram exit for a service destination.
+    CAPABILITY_DATAGRAM_ROUTE,
 ];
 
 /// Capabilities that a peer must not omit.
@@ -1094,6 +1173,71 @@ mod tests {
                 "{field} must be a decimal string"
             );
         }
+    }
+
+    /// §7.4/§7.6: a fixed-target route names no address, and the two shapes are
+    /// alternatives rather than a mix.
+    ///
+    /// A UDP Local Forward to a *service* cannot name an address: the target lives in
+    /// the publishing node's own configuration and §7.6 keeps it out of the directory,
+    /// so any host or port the caller wrote would be a claim about a machine it cannot
+    /// see. The wire shape is therefore "both fields absent", and the half-address case
+    /// is refused rather than defaulted — a missing port that `from_canonical` filled
+    /// in with something plausible is exactly the kind of value that reaches a socket.
+    #[test]
+    fn a_route_bound_datagram_omits_its_address_and_never_half_of_it() {
+        let fields = DatagramFields::route_bound(7, 3, 11, 1_000);
+        assert!(fields.is_route_bound());
+        let value = fields.to_canonical();
+        assert!(
+            value.field("host").is_err() && value.field("port").is_err(),
+            "a route-bound datagram must carry neither host nor port"
+        );
+        assert_eq!(DatagramFields::from_canonical(&value).unwrap(), fields);
+        assert!(DatagramFields::from_canonical(&value)
+            .unwrap()
+            .is_route_bound());
+
+        // Half an address, in both directions: refused, and the message names the pair
+        // rather than blaming one field.
+        let host_only = Canonical::object([
+            ("association_id", Canonical::u64_decimal(1)),
+            ("datagram_id", Canonical::u64_decimal(1)),
+            ("host", Canonical::str("example.com")),
+            ("remaining_ttl_ms", Canonical::u64_decimal(1_000)),
+            ("stream_id", Canonical::u64_decimal(7)),
+        ]);
+        assert!(matches!(
+            DatagramFields::from_canonical(&host_only),
+            Err(MessageError::Nested { field: "host", .. })
+        ));
+        let port_only = Canonical::object([
+            ("association_id", Canonical::u64_decimal(1)),
+            ("datagram_id", Canonical::u64_decimal(1)),
+            ("port", Canonical::u64_decimal(53)),
+            ("remaining_ttl_ms", Canonical::u64_decimal(1_000)),
+            ("stream_id", Canonical::u64_decimal(7)),
+        ]);
+        assert!(matches!(
+            DatagramFields::from_canonical(&port_only),
+            Err(MessageError::Nested { field: "host", .. })
+        ));
+
+        // An addressed datagram still carries both, which is what keeps v1 records
+        // reading exactly as they did.
+        let addressed = DatagramFields {
+            stream_id: 7,
+            association_id: 3,
+            datagram_id: 11,
+            host: "example.com".to_string(),
+            port: 53,
+            remaining_ttl_ms: 1_000,
+        };
+        assert!(!addressed.is_route_bound());
+        assert_eq!(
+            DatagramFields::from_canonical(&addressed.to_canonical()).unwrap(),
+            addressed
+        );
     }
 
     /// A route is named, not guessed: a snapshot without `stream_id` is refused.

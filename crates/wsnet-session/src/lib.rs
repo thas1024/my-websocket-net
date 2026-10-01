@@ -46,5 +46,6 @@ pub use message::{
     MessageError,
     open_operation_bytes,
     OpenFields, OpenResultFields, OpenStatus, ProgressFields, ReadyFields, ResetFields,
-    ResetReason, ResumeFields, ServiceRegistration, SUPPORTED_CAPABILITIES,
+    ResetReason, ResumeFields, ServiceRegistration, CAPABILITY_DATAGRAM_ROUTE,
+    SUPPORTED_CAPABILITIES,
 };

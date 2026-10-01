@@ -56,16 +56,14 @@ pub fn spec_from_cli(args: &ForwardArgs) -> anyhow::Result<wsnet_control::Forwar
     if args.service.is_some() && args.target.is_some() {
         anyhow::bail!("--service and --target cannot both be given; a destination is one of them");
     }
-    // A UDP forward to a service cannot work yet, and the failure mode is the worst
-    // kind: the listener binds and reports `BOUND` while every datagram is dropped,
-    // because the datagram metadata needs a concrete address. Refused here as well
-    // as in the configuration so the operator is told before anything binds.
-    if proto == Proto::Udp && args.service.is_some() {
-        anyhow::bail!(
-            "a udp forward cannot target a service yet; use --target host:port \
-             (see the development plan P07)"
-        );
-    }
+    // A UDP forward to a service used to be refused here and in the configuration,
+    // because a datagram needed a concrete `host:port` in its metadata and a
+    // `ServiceTarget` has none — so the listener would bind, report `BOUND`, and drop
+    // every datagram. §7.4's route-bound shape carries the absence instead: the
+    // datagram omits its address and the route's `Open` destination decides, resolved
+    // at the exit against the publisher's own configuration (§7.6). The Hub refuses
+    // that shape to a peer that did not negotiate `datagram.route`, so an old peer
+    // still fails loudly rather than silently.
     let node = args.node.as_deref();
     let destination = match (node, args.service.as_deref(), args.target.as_deref()) {
         (Some(node), Some(service), None) => {

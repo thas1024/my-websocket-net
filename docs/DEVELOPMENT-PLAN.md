@@ -265,6 +265,17 @@
 - **按跳扣减 TTL 的澄清**：会排队的那一跳（节点侧 SOCKS UDP 的 association 队列）本来就在发送时用 `remaining_ttl(now)` 扣掉自己的等待；UDP Local Forward 的 listener 在 `pop_ready` 里丢弃并计数自己队列中超时的数据报，所以不会迟到转发。**仍做不到精确传递**：forward 的 listener→pump 之间传的是裸 `Vec<u8>`（没有入队时刻），pump 只能授予一个新预算；Hub 中继那一跳只在一次同步事件分发内存在。要真正端到端递减，需要把入队时刻随载荷一起传下去。
 - **P07 的其余部分仍未做**：UDP 命名服务的真正实现（现在是在绑定前拒绝）、**节点侧**的逐跳 UDP 中继（Hub bridge 的那一段本轮已实现）、`datagram_id` 在 Hub 侧的同样抑制。
 
+**P07 进度（续四）：UDP 命名服务真正实现——§7.4 的 route-bound 元数据**（第五块）
+
+- **"指向命名服务的 UDP forward"不再是拒绝，而是一个形态**。原状：`ForwardUdpOpener` 拒绝一切 `host_port() == None` 的目标（即一切 `ServiceTarget`），且配置/CLI/控制面三道都在**绑定之前**拒绝这种组合，因为当时唯一可能的结果是"listener 报 `BOUND`、每个数据报被丢弃"。现在数据报**可以不携带地址**：§7.4 的 route-bound 形态把 `host`/`port` 两个字段**都省略**（不是空值），由这条 route 的 `Open` 目标在出口处决定，出口按自己的配置解析。§7.6 有意不把发布方的本地目标放进目录，所以调用方本来就没有地址可写——写一个出来就是对一台它看不见的机器的断言。
+- **半个地址被拒绝，而不是被补全**：`from_canonical` 只接受两种形态——`host`+`port` 都有（逐数据报地址，语义与之前完全一致），或两者都缺席（route-bound）。只有一个存在时报 `Nested{field:"host"}`，理由写进注释：缺了端口的地址正是那种会被"填上一个看起来合理的值"的东西，而那个值会走到 socket。
+- **这是一个需要协商的能力**：`SUPPORTED_CAPABILITIES` 新增 `datagram.route`（导出为 `CAPABILITY_DATAGRAM_ROUTE`）。Hub 在 `Hello` 时把协商结果记在 session 上（`SessionEntry::set_capabilities`/`has_capability`），规划 route 时**两端都要有**——这是唯一能同时看到 route 两端的地方。缺任何一端就 `OpenResult{Denied}` 并说明 "route-bound"，而不是把一条对端读不懂的记录发出去。
+- **出口回包镜像请求的形态**：route-bound 进、route-bound 出。否则调用方会从回包里学到发布方的本地地址，而那正是 §7.6 要藏的东西。
+- **判定性（两条，都实测）**：(1) 端到端用例——让 `to_canonical` **总是**发出地址（即取消 route-bound 的省略），用例在 20 秒期限上失败（`Elapsed(())`）；(2) Hub 级拒绝用例——把 `has_capability` 换成 `true`（即不查能力），用例失败在 `"a refused Open is answered in this very reply, but the reply carried []"`。两条都已还原。
+- **写了但改掉的一段（记下来，因为它几乎变成假通过）**：第一版 Hub 级用例把服务注册在**同一个节点**上，于是 route 的两端是同一个 session，"调用方没协商"和"出口没协商"无法区分——把能力检查整段禁用它也**不失败**。改成第二个身份（`NODE_B`）之后才暴露出真正的问题：那一版仍然测的是调用方那一端。最终这一条只覆盖**调用方**端，出口端在 `reverse_access.rs` 的两个真节点里覆盖——**这个缺口写在测试注释里，而不是让读者以为两端都测了**。
+- 端到端回归 `a_caller_reaches_a_publishers_udp_service_through_local_forward`（`crates/wsnet-node/tests/reverse_access.rs`）：一个真 Hub + 两个真节点 + 一个真 UDP echo，调用方通过 `[[forwards]] destination = { type = "service", node = "publisher", name = "dns" }` 写一个数据报，断言它经 Hub、发布节点、发布方本地目标回到调用方，且同一条 forward 上第二个数据报也能通。单元级 `a_route_bound_datagram_omits_its_address_and_never_half_of_it` 钉住线格式。
+- **删掉的东西**（不是"留着但不用"）：`ConfigError::UdpServiceUnsupported` 变体本身、`spec_from_cli` 的 bail、控制面 `add_forward` 的 `BadRequest`、`ForwardUdpOpener` 里那句"需要地址"的拒绝。配置回归里那条"服务目标被拒"的断言改成断言**接受**，并额外钉住"UDP 关闭时的 `UdpDisabled` 拒绝仍然生效"——否则删掉旧拒绝会让协议开关悄悄失效。
+
 **P07 进度（续三）：Hub bridge 的 `Datagram` 转发，以及逐跳 TTL 的真实扣减**（第四块）
 
 - **Hub 的 relay bridge 现在搬运数据报**。bridge 此前只认 `Data`/`Fin`/`Reset`/`Progress`：`Datagram` 事件落进 `other => trace!` 那一支，**调用方的数据报到达 Hub 就停了**，两端都没有任何错误。现在两个方向各接一支：调用方 → 发布节点、发布节点 → 调用方。
