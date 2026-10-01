@@ -33,7 +33,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use axum::Router;
 use tokio::net::TcpListener;
-use wsnet_auth_store::{AuthStoreError, DurableNonceStore, NonceAuthority, NonceKey, NonceStoreConfig, Now, SharedNonceStore};
+use wsnet_auth_store::{
+    AuthStoreError, DurableNonceStore, NetworkedNonceStore, NonceAuthority, NonceKey,
+    NonceStoreConfig, Now, SharedNonceStore,
+};
 use wsnet_config::{ServerConfig, ServerSection};
 use wsnet_crypto::Psk;
 use wsnet_limits::BIND_PROOF_TTL_SECS;
@@ -463,32 +466,61 @@ impl Hub {
         // keeps the same behaviour it always had, and a restart reopens the
         // replay window the design accepts for a single-process deployment.
         let clock = Clock::new();
-        // §5.1: the authority is chosen once, here. A log protects this one instance;
-        // a shared registry is what lets several instances authenticate against one
-        // authority, which is the case the path lock cannot cover.
-        let nonces = match (&config.server.auth_nonce_store, &config.server.auth_nonce_db) {
-            (Some(_), Some(_)) => {
-                // The schema refuses this pair, so reaching here means the Hub was
-                // built from a config that skipped validation.
-                return Err(HubStartError::NonceStore(AuthStoreError::Storage {
-                    path: "server.auth_nonce_store / server.auth_nonce_db".to_string(),
-                    message: "both a nonce log and a shared registry were configured"
-                        .to_string(),
-                }));
+        // §5.1: the authority is chosen once, here. A log protects this one instance; a
+        // shared registry is what lets several instances on one host authenticate
+        // against one authority; a DSN is the same thing for instances that share no
+        // filesystem at all. The three are alternatives, never layers — the schema
+        // refuses any two together, so reaching the first arm means the Hub was built
+        // from a config that skipped validation.
+        let authorities = [
+            config.server.auth_nonce_store.is_some(),
+            config.server.auth_nonce_db.is_some(),
+            config.server.auth_nonce_dsn.is_some(),
+        ]
+        .into_iter()
+        .filter(|set| *set)
+        .count();
+        if authorities > 1 {
+            return Err(HubStartError::NonceStore(AuthStoreError::Storage {
+                path: "server.auth_nonce_store / auth_nonce_db / auth_nonce_dsn".to_string(),
+                message: "more than one nonce authority was configured".to_string(),
+            }));
+        }
+        let nonces = if let Some(path) = &config.server.auth_nonce_store {
+            NonceAuthority::Log(Box::new(DurableNonceStore::open(
+                path,
+                nonce_config,
+                clock.now(),
+            )?))
+        } else if let Some(path) = &config.server.auth_nonce_db {
+            NonceAuthority::Shared(Box::new(SharedNonceStore::open(
+                path,
+                nonce_config,
+                clock.now(),
+            )?))
+        } else if let Some(dsn) = &config.server.auth_nonce_dsn {
+            // A cross-host authority is the one case where the operator has to be told
+            // something they cannot see from a log line: this connection is not
+            // encrypted, so the credentials and the nonces cross the network in the
+            // clear. Saying it once at startup is the honest half of shipping the
+            // backend; refusing remote DSNs outright would leave the cross-host case —
+            // the one this exists for — unusable.
+            if wsnet_auth_store::networked::is_remote_dsn(dsn) {
+                tracing::warn!(
+                    hub = %config.server.hub_id,
+                    endpoint = %wsnet_auth_store::networked::redact_dsn(dsn),
+                    "the nonce authority is remote and this connection is unencrypted; \
+                     an operator who needs confidentiality must terminate TLS in front of \
+                     PostgreSQL or keep the authority on a trusted network"
+                );
             }
-            (Some(path), None) => NonceAuthority::Log(Box::new(DurableNonceStore::open(
-                path,
+            NonceAuthority::Networked(Box::new(NetworkedNonceStore::connect(
+                dsn,
                 nonce_config,
                 clock.now(),
-            )?)),
-            (None, Some(path)) => NonceAuthority::Shared(Box::new(SharedNonceStore::open(
-                path,
-                nonce_config,
-                clock.now(),
-            )?)),
-            (None, None) => NonceAuthority::Log(Box::new(DurableNonceStore::in_memory(
-                nonce_config,
-            )?)),
+            )?))
+        } else {
+            NonceAuthority::Log(Box::new(DurableNonceStore::in_memory(nonce_config)?))
         };
         if let Some(reason) = nonces.loss_reason() {
             // Authentication is closed for 2W + margin and reopens by itself;

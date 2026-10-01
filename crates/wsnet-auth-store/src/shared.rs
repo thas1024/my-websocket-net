@@ -21,8 +21,9 @@
 //!
 //! Scope note, stated rather than implied: SQLite is a **same-host** answer. Its
 //! locking is the filesystem's, so putting the file on NFS or any other network
-//! filesystem is outside what this backend can promise, and the cross-host case
-//! stays open until a networked authority is implemented.
+//! filesystem is outside what this backend can promise. The cross-host case lives in
+//! [`crate::networked`], which reaches a PostgreSQL authority over the network rather
+//! than through a shared path.
 
 use std::path::{Path, PathBuf};
 
@@ -289,8 +290,10 @@ impl SharedNonceStore {
 /// The in-memory store's rule (`NonceStore::retention_deadline_wall`), restated in
 /// wall time because a shared registry outlives any one process's monotonic clock.
 /// A free function so `register` can use it while the transaction holds the
-/// connection.
-fn retention_deadline_wall(window_secs: u64, ts: i64) -> i64 {
+/// connection, and `pub(crate)` so the networked backend shares the same rule rather
+/// than restating it: two authorities that disagreed about when a record may be
+/// dropped would disagree about whether a replayed `Auth` is still refused.
+pub(crate) fn retention_deadline_wall(window_secs: u64, ts: i64) -> i64 {
     ts.saturating_add(window_secs as i64)
 }
 
@@ -300,7 +303,7 @@ fn retention_deadline_wall(window_secs: u64, ts: i64) -> i64 {
 /// matters — two authorities that disagree about acceptability would let a record be
 /// refused in memory and stored here, or the reverse — and
 /// `the_shared_window_agrees_with_the_in_memory_one` is what holds the two together.
-fn timestamp_acceptable(window_secs: u64, ts: i64, wall_secs: i64) -> bool {
+pub(crate) fn timestamp_acceptable(window_secs: u64, ts: i64, wall_secs: i64) -> bool {
     (ts - wall_secs).unsigned_abs() <= window_secs
 }
 
@@ -333,8 +336,11 @@ fn is_busy(error: &rusqlite::Error) -> bool {
 pub enum NonceAuthority {
     /// One instance's own nonce log, or a memory-only store when no path is set.
     Log(Box<crate::DurableNonceStore>),
-    /// A transactional registry several instances share.
+    /// A transactional registry several instances on one host share.
     Shared(Box<SharedNonceStore>),
+    /// A transactional registry several instances share *over the network*, so it does
+    /// not depend on them seeing one filesystem.
+    Networked(Box<crate::NetworkedNonceStore>),
 }
 
 impl NonceAuthority {
@@ -346,6 +352,7 @@ impl NonceAuthority {
         match self {
             NonceAuthority::Log(store) => store.register(key, ts, now),
             NonceAuthority::Shared(store) => store.register(key, ts, now),
+            NonceAuthority::Networked(store) => store.register(key, ts, now),
         }
     }
 
@@ -354,6 +361,20 @@ impl NonceAuthority {
         match self {
             NonceAuthority::Log(store) => store.path(),
             NonceAuthority::Shared(store) => Some(store.path()),
+            // A network authority has no local path, and saying so is the honest
+            // answer: an operator asking this question is asking about a file.
+            NonceAuthority::Networked(_) => None,
+        }
+    }
+
+    /// The authority's own description, for logs and diagnostics.
+    ///
+    /// The networked backend's DSN is redacted before it is stored, so this is safe to
+    /// log.
+    pub fn endpoint(&self) -> Option<&str> {
+        match self {
+            NonceAuthority::Log(_) | NonceAuthority::Shared(_) => None,
+            NonceAuthority::Networked(store) => Some(store.endpoint()),
         }
     }
 
@@ -365,7 +386,7 @@ impl NonceAuthority {
     pub fn loss_reason(&self) -> Option<String> {
         match self {
             NonceAuthority::Log(store) => store.loss_reason().map(str::to_string),
-            NonceAuthority::Shared(_) => None,
+            NonceAuthority::Shared(_) | NonceAuthority::Networked(_) => None,
         }
     }
 }

@@ -755,8 +755,31 @@ pub struct ServerSection {
     /// start), while this is a transactional database whose uniqueness unit is the
     /// nonce key itself. Setting both would leave the operator with two authorities
     /// and no rule for which one decides, so the schema refuses the combination.
+    ///
+    /// It is also a **same-host** answer, because its locking is the filesystem's: two
+    /// instances that cannot see this file are not sharing anything. For that case use
+    /// [`Self::auth_nonce_dsn`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auth_nonce_db: Option<PathBuf>,
+    /// A §5.1 shared registry reached over the network, as a PostgreSQL connection
+    /// string.
+    ///
+    /// The third and last authority, for the case neither of the others covers: two Hub
+    /// instances on two hosts that share no filesystem. Same uniqueness unit, same
+    /// transaction, same fail-closed rule as `auth_nonce_db` — only the transport
+    /// differs, which is exactly why it is a separate key rather than a scheme prefix on
+    /// the path.
+    ///
+    /// The connection string may contain a password. It is never logged: the store
+    /// redacts it before an endpoint reaches an error message, and the field is skipped
+    /// when empty. `sslmode` is honoured by the driver, but this build speaks plain
+    /// PostgreSQL, so a DSN across an untrusted network carries its credentials in the
+    /// clear — the Hub says so at startup rather than pretending otherwise.
+    ///
+    /// Only one of the three authority keys may be set; two would leave the operator
+    /// with no rule for which one decides.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth_nonce_dsn: Option<String>,
     /// Site served to unauthenticated or unrecognised requests.
     #[serde(default = "default_decoy_site")]
     pub decoy_site: String,
@@ -773,6 +796,7 @@ impl Default for ServerSection {
             auth_nonce_max_per_node: default_nonce_max(),
             auth_nonce_store: None,
             auth_nonce_db: None,
+            auth_nonce_dsn: None,
             decoy_site: default_decoy_site(),
         }
     }
@@ -813,15 +837,31 @@ impl ServerSection {
                 });
             }
         }
-        // §5.1 has one authority per `hub_id`. A log *and* a shared registry would
-        // leave the operator with two, and no rule for which one decides, so the
-        // schema refuses the pair rather than picking one silently.
-        if self.auth_nonce_store.is_some() && self.auth_nonce_db.is_some() {
+        if let Some(dsn) = &self.auth_nonce_dsn {
+            if dsn.trim().is_empty() {
+                return Err(ConfigError::EmptyField {
+                    field: "server.auth_nonce_dsn".to_string(),
+                });
+            }
+        }
+        // §5.1 has one authority per `hub_id`. Two of them would leave the operator
+        // with no rule for which one decides, so the schema refuses the combination
+        // rather than picking one silently. Stated as "at most one of the set" rather
+        // than as a pair per combination: with three keys the pairwise spelling is
+        // three checks that a fourth key would silently escape, and the error message
+        // below names exactly the keys the operator actually set.
+        let authorities: Vec<String> = [
+            ("server.auth_nonce_store", self.auth_nonce_store.is_some()),
+            ("server.auth_nonce_db", self.auth_nonce_db.is_some()),
+            ("server.auth_nonce_dsn", self.auth_nonce_dsn.is_some()),
+        ]
+        .into_iter()
+        .filter(|(_, set)| *set)
+        .map(|(field, _)| field.to_string())
+        .collect();
+        if authorities.len() > 1 {
             return Err(ConfigError::ConflictingFields {
-                fields: vec![
-                    "server.auth_nonce_store".to_string(),
-                    "server.auth_nonce_db".to_string(),
-                ],
+                fields: authorities,
             });
         }
         check_non_empty("server.decoy_site", &self.decoy_site)
@@ -2658,9 +2698,79 @@ listen = "127.0.0.1:18080"
         );
     }
 
+    /// §5.1 has exactly one authority per `hub_id`, and all three spellings of it are
+    /// alternatives.
+    ///
+    /// The rule is written as "at most one of the set" rather than as a pair per
+    /// combination, so every pair is checked here — including the two that pair the new
+    /// networked spelling — and the error names the keys the operator actually set
+    /// rather than a fixed list.
     #[test]
-    fn decoy_bounds_are_enforced() {
-        let min = "[client]\nnode_id = \"client-a\"\n\n[decoy]\ninterval_min_secs = 1\n";
+    fn the_three_nonce_authorities_are_alternatives() {
+        fn server(toml: &str) -> Result<ServerSection, ConfigError> {
+            let document: ServerConfig = toml::from_str(toml).expect("the document parses");
+            document.server.validate().map(|()| document.server)
+        }
+
+        // Each one alone is fine, which is what makes the conflict meaningful.
+        assert!(server("[server]\nhub_id = \"hub-a\"\nauth_nonce_store = \"/tmp/n.log\"\n").is_ok());
+        assert!(server("[server]\nhub_id = \"hub-a\"\nauth_nonce_db = \"/tmp/n.db\"\n").is_ok());
+        assert!(server(
+            "[server]\nhub_id = \"hub-a\"\nauth_nonce_dsn = \"postgresql://db/nonces\"\n"
+        )
+        .is_ok());
+        assert!(server("[server]\nhub_id = \"hub-a\"\n").is_ok());
+
+        // Every pair is refused, and the message names both keys.
+        for (first, second) in [
+            ("auth_nonce_store = \"/tmp/n.log\"", "auth_nonce_db = \"/tmp/n.db\""),
+            ("auth_nonce_store = \"/tmp/n.log\"", "auth_nonce_dsn = \"postgresql://db/n\""),
+            ("auth_nonce_db = \"/tmp/n.db\"", "auth_nonce_dsn = \"postgresql://db/n\""),
+        ] {
+            let toml = format!("[server]\nhub_id = \"hub-a\"\n{first}\n{second}\n");
+            match server(&toml) {
+                Err(ConfigError::ConflictingFields { fields }) => {
+                    assert_eq!(fields.len(), 2, "both keys must be named: {fields:?}");
+                    assert!(fields.iter().any(|field| toml_key(first).contains(field.as_str())));
+                    assert!(fields.iter().any(|field| toml_key(second).contains(field.as_str())));
+                }
+                other => panic!("expected a conflict for {first} + {second}, got {other:?}"),
+            }
+        }
+
+        // All three at once names all three rather than stopping at the first pair.
+        let all = "[server]\nhub_id = \"hub-a\"\nauth_nonce_store = \"/tmp/n.log\"\n\
+                   auth_nonce_db = \"/tmp/n.db\"\nauth_nonce_dsn = \"postgresql://db/n\"\n";
+        match server(all) {
+            Err(ConfigError::ConflictingFields { fields }) => {
+                assert_eq!(fields.len(), 3, "all three keys must be named: {fields:?}");
+            }
+            other => panic!("expected a conflict for all three, got {other:?}"),
+        }
+
+        // An empty value is its own error, not an authority: a whitespace-only DSN is
+        // something an operator can produce by accident from a template.
+        assert_eq!(
+            server("[server]\nhub_id = \"hub-a\"\nauth_nonce_dsn = \"   \"\n"),
+            Err(ConfigError::EmptyField {
+                field: "server.auth_nonce_dsn".into(),
+            })
+        );
+    }
+
+    /// The field path a TOML snippet sets, so the pair test can name its keys.
+    fn toml_key(snippet: &str) -> &'static str {
+        if snippet.starts_with("auth_nonce_store") {
+            "server.auth_nonce_store"
+        } else if snippet.starts_with("auth_nonce_db") {
+            "server.auth_nonce_db"
+        } else {
+            "server.auth_nonce_dsn"
+        }
+    }
+
+    #[test]
+    fn decoy_bounds_are_enforced() {        let min = "[client]\nnode_id = \"client-a\"\n\n[decoy]\ninterval_min_secs = 1\n";
         assert_eq!(
             client_err(min),
             ConfigError::OutOfRange {

@@ -100,6 +100,8 @@ enum NoncePlacement {
     Log(PathBuf),
     /// The transactional registry several instances authenticate against.
     SharedDb(PathBuf),
+    /// The same, reached over the network so two *hosts* can share it.
+    Networked(String),
 }
 
 async fn start_with(acl: Vec<AclRule>, relay_allow: Vec<&str>) -> TestServer {
@@ -141,10 +143,11 @@ async fn start_hub_at(
 ) -> TestServer {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
-    let (nonce_store, nonce_db) = match placement {
-        NoncePlacement::Memory => (None, None),
-        NoncePlacement::Log(path) => (Some(path), None),
-        NoncePlacement::SharedDb(path) => (None, Some(path)),
+    let (nonce_store, nonce_db, nonce_dsn) = match placement {
+        NoncePlacement::Memory => (None, None, None),
+        NoncePlacement::Log(path) => (Some(path), None, None),
+        NoncePlacement::SharedDb(path) => (None, Some(path), None),
+        NoncePlacement::Networked(dsn) => (None, None, Some(dsn)),
     };
     let config = ServerConfig {
         server: ServerSection {
@@ -156,6 +159,9 @@ async fn start_hub_at(
                 .collect(),
             auth_nonce_store: nonce_store,
             auth_nonce_db: nonce_db,
+            // The third authority is a connection string rather than a path; the
+            // harness keeps it in the same slot so `start_hub_at` stays one function.
+            auth_nonce_dsn: nonce_dsn,
             ..ServerSection::default()
         },
         nodes: Vec::new(),
@@ -304,6 +310,29 @@ impl HttpResponse {
             .iter()
             .find(|(key, _)| key.eq_ignore_ascii_case(name))
             .map(|(_, value)| value.as_str())
+    }
+
+    /// The response with the `date` header removed, for "byte identical" assertions.
+    ///
+    /// §9.1's indistinguishability is about what identifies the *failure* — status,
+    /// headers, body — not about the wall clock the answer happened to be generated at.
+    /// Comparing raw bytes including `date` makes the assertion fail whenever the two
+    /// responses straddle a second boundary, which is a real failure of this test rather
+    /// than of the server: it was observed failing with two bodies that differed in
+    /// exactly those four digits (`16:33:32` against `16:33:33`) and nothing else.
+    fn raw_without_date(&self) -> Vec<u8> {
+        let text = String::from_utf8_lossy(&self.raw);
+        let mut kept = String::with_capacity(text.len());
+        for line in text.split_inclusive('\n') {
+            if line
+                .split_once(':')
+                .is_some_and(|(name, _)| name.eq_ignore_ascii_case("date"))
+            {
+                continue;
+            }
+            kept.push_str(line);
+        }
+        kept.into_bytes()
     }
 }
 
@@ -973,13 +1002,27 @@ async fn a_replay_an_unknown_node_and_a_bad_mac_are_byte_identical() {
         assert_eq!(replayed.status, 404);
         assert_eq!(unknown.status, 404);
         assert_eq!(bad_mac.status, 404);
+        // The `date` header is excluded on purpose: it is the one part of a response that
+        // legitimately differs between two calls, and including it turns this assertion
+        // into a clock test that fails whenever the two answers straddle a second
+        // boundary. Everything else — status line, every other header, the whole body —
+        // is compared byte for byte.
         assert_eq!(
-            replayed.raw, unknown.raw,
+            replayed.raw_without_date(),
+            unknown.raw_without_date(),
             "a replay must be indistinguishable from an unknown node"
         );
         assert_eq!(
-            unknown.raw, bad_mac.raw,
+            unknown.raw_without_date(),
+            bad_mac.raw_without_date(),
             "an unknown node must be indistinguishable from a bad MAC"
+        );
+        // And the difference really is only the date: pinning that here is what keeps the
+        // exemption above from hiding a second difference someone adds later.
+        assert_eq!(
+            replayed.raw.len(),
+            unknown.raw.len(),
+            "the two answers must be the same size, so only a same-length header can differ"
         );
         assert_eq!(replayed.header("cache-control"), Some("no-store"));
         assert!(replayed.body.len() <= FAILURE_MAX_BODY);
@@ -988,6 +1031,77 @@ async fn a_replay_an_unknown_node_and_a_bad_mac_are_byte_identical() {
         assert!(!server.hub.is_node_registered("ghost-node"));
     })
     .await;
+}
+
+/// The date exemption used by the indistinguishability test is narrow enough to be worth
+/// pinning on its own.
+///
+/// An exemption added to stop a flaky assertion can quietly become "the test no longer
+/// compares anything", which is the failure mode this project has already hit twice. So
+/// the helper is checked against both directions: two responses differing *only* in
+/// `date` compare equal, and a response differing in one body byte does not.
+#[test]
+fn the_date_exemption_hides_nothing_but_the_date() {
+    fn response(headers: &str, body: &str) -> HttpResponse {
+        let raw = format!("HTTP/1.1 404 Not Found\r\n{headers}\r\n{body}").into_bytes();
+        HttpResponse {
+            status: 404,
+            headers: Vec::new(),
+            body: body.as_bytes().to_vec(),
+            raw,
+        }
+    }
+
+    let early = response(
+        "date: Thu, 01 Oct 2026 16:33:32 GMT\r\ncontent-type: text/html\r\n",
+        "<html>Not Found</html>",
+    );
+    let late = response(
+        "date: Thu, 01 Oct 2026 16:33:33 GMT\r\ncontent-type: text/html\r\n",
+        "<html>Not Found</html>",
+    );
+    assert_ne!(
+        early.raw, late.raw,
+        "the raw answers really do differ, which is the flake being excluded"
+    );
+    assert_eq!(
+        early.raw_without_date(),
+        late.raw_without_date(),
+        "a one-second difference in the date is not a difference in the failure"
+    );
+
+    // The other direction: everything but the date is still compared.
+    let different_body = response(
+        "date: Thu, 01 Oct 2026 16:33:32 GMT\r\ncontent-type: text/html\r\n",
+        "<html>Not Found!!</html>",
+    );
+    assert_ne!(
+        early.raw_without_date(),
+        different_body.raw_without_date(),
+        "a different body must still be caught"
+    );
+
+    let different_header = response(
+        "date: Thu, 01 Oct 2026 16:33:32 GMT\r\ncontent-type: application/json\r\n",
+        "<html>Not Found</html>",
+    );
+    assert_ne!(
+        early.raw_without_date(),
+        different_header.raw_without_date(),
+        "a different header must still be caught"
+    );
+
+    let different_status = HttpResponse {
+        status: 200,
+        headers: Vec::new(),
+        body: b"<html>Not Found</html>".to_vec(),
+        raw: b"HTTP/1.1 200 OK\r\ndate: Thu, 01 Oct 2026 16:33:32 GMT\r\ncontent-type: text/html\r\n\r\n<html>Not Found</html>".to_vec(),
+    };
+    assert_ne!(
+        early.raw_without_date(),
+        different_status.raw_without_date(),
+        "a different status line must still be caught"
+    );
 }
 
 /// Ends a test Hub and releases whatever it held.
@@ -1084,12 +1198,105 @@ async fn two_hubs_sharing_one_registry_accept_the_same_auth_only_once() {
     .await;
 }
 
+/// §5.1 end to end on the *networked* authority: two real Hubs, two authorities, one of
+/// which must refuse the replay.
+///
+/// This is the same claim as the SQLite case above, and it is the one T04 actually needs:
+/// the registry is reached over TCP, so the two Hubs could be on two hosts. It needs a
+/// server, so it is gated on `WSNET_TEST_PG_DSN` — and `WSNET_REQUIRE_PG=1` turns a
+/// missing DSN into a failure, so a cross-host regression cannot report "passed" for a
+/// test that never ran. The nonce is derived from the process and the clock because this
+/// registry, unlike a scratch file, is long-lived and shared with every other run.
+#[tokio::test]
+async fn two_hubs_on_a_networked_authority_accept_the_same_auth_only_once() {
+    let Some(dsn) = std::env::var("WSNET_TEST_PG_DSN")
+        .ok()
+        .filter(|dsn| !dsn.is_empty())
+    else {
+        assert!(
+            std::env::var("WSNET_REQUIRE_PG").as_deref() != Ok("1"),
+            "WSNET_REQUIRE_PG=1 but WSNET_TEST_PG_DSN is unset, so the networked \
+             authority was not exercised"
+        );
+        eprintln!(
+            "two_hubs_on_a_networked_authority_accept_the_same_auth_only_once: SKIPPED — \
+             no WSNET_TEST_PG_DSN"
+        );
+        return;
+    };
+    within(async {
+        let first = start_hub_at(
+            Vec::new(),
+            Vec::new(),
+            None,
+            NoncePlacement::Networked(dsn.clone()),
+        )
+        .await;
+        let second = start_hub_at(
+            Vec::new(),
+            Vec::new(),
+            None,
+            NoncePlacement::Networked(dsn.clone()),
+        )
+        .await;
+
+        // A nonce nothing else on this shared registry can have used.
+        let mut nonce = [0u8; 32];
+        nonce[..8].copy_from_slice(&std::process::id().to_le_bytes());
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("the clock is after the epoch")
+            .as_nanos()
+            .to_le_bytes();
+        nonce[8..24].copy_from_slice(&stamp);
+
+        let fields = auth_fields(NODE_ID, nonce);
+        let mac = auth_mac(&psk(), &fields);
+        let record = Record::new(MessageKind::Auth, fields.to_canonical(&mac));
+        let body = encode_for_path("/m", &[record.encode().unwrap()]);
+
+        let accepted = http_request(first.addr, "POST", "/m", &[], &body).await;
+        assert_eq!(
+            accepted.status, 200,
+            "the first authentication must succeed: {accepted:?}"
+        );
+
+        // The same bytes at the other Hub: it has never seen this authentication and it
+        // must still refuse it, because the authority has.
+        let replayed = http_request(second.addr, "POST", "/m", &[], &body).await;
+        assert_eq!(
+            replayed.status, 404,
+            "an authentication the other Hub registered is a replay here: {replayed:?}"
+        );
+        assert!(!second.hub.is_node_registered(NODE_ID));
+
+        // The reverse direction, so this is not an artefact of start order or of which
+        // instance happens to hold the connection.
+        let mut other_nonce = nonce;
+        other_nonce[24] ^= 0xff;
+        let other_fields = auth_fields(NODE_ID, other_nonce);
+        let other_mac = auth_mac(&psk(), &other_fields);
+        let other_record = Record::new(MessageKind::Auth, other_fields.to_canonical(&other_mac));
+        let other_body = encode_for_path("/m", &[other_record.encode().unwrap()]);
+        let at_second = http_request(second.addr, "POST", "/m", &[], &other_body).await;
+        assert_eq!(at_second.status, 200, "the second Hub still serves: {at_second:?}");
+        let back_at_first = http_request(first.addr, "POST", "/m", &[], &other_body).await;
+        assert_eq!(
+            back_at_first.status, 404,
+            "and the first Hub refuses what the second registered: {back_at_first:?}"
+        );
+
+        end_hub(first).await;
+        end_hub(second).await;
+    })
+    .await;
+}
+
 /// A shared registry that cannot be opened is a startup failure, not a silent fall
 /// back to memory: a Hub that answers authentications from a local view is exactly
 /// what the operator asked it not to do.
 #[tokio::test]
-async fn a_hub_refuses_to_start_when_its_shared_registry_is_unusable() {
-    within(async {
+async fn a_hub_refuses_to_start_when_its_shared_registry_is_unusable() {    within(async {
         let dir = scratch_dir("broken-nonce-db");
         // A directory where the database should be.
         let db = dir.join("auth-nonces.db");

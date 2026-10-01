@@ -75,6 +75,11 @@ ipnet = "2"
 # §5.1's shared nonce registry: a real transactional store rather than a path lock.
 # `bundled` compiles SQLite itself, so a deployment needs no system library.
 rusqlite = { version = "0.32", features = ["bundled"] }
+# §5.1's cross-host authority: PostgreSQL over the network, so the shared registry does
+# not depend on two instances seeing one filesystem. `default-features = false` because
+# the extra type mappings (chrono, uuid, serde_json, geo-types) are unused here — the
+# store passes only text, `bigint` and `bytea`.
+postgres = { version = "0.19", default-features = false }
 url = "2"
 
 # async runtime and I/O

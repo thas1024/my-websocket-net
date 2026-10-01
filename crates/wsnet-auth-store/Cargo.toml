@@ -16,6 +16,10 @@ hex.workspace = true
 # §5.1's *shared* registry: a transactional store several Hub instances authenticate
 # against, where a path lock is not a global guard for one `hub_id`.
 rusqlite.workspace = true
+# The same registry when the instances do not share a filesystem: a PostgreSQL authority
+# reached over the network. Kept next to SQLite rather than replacing it, because the
+# same-host answer is the one that needs no extra service.
+postgres.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 # One exclusive `flock` per durable nonce log, so a second Hub process on the same

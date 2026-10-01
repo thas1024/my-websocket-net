@@ -111,7 +111,7 @@ nonce 键本身 `(hub_id, key_id, node_id, nonce)`，在同一个事务里既做
 - 任何读写错误都是**拒绝认证**，没有内存回退：拿不到共享权威的实例必须拒绝，而不是按本地视图接受。
 - 数据库无法通过完整性检查（`PRAGMA quick_check`）时**启动失败**，不会被当成空库重建——重建等于丢掉挡住重放的记录。
 - **只适用于同一台主机**：锁是文件系统的，放在 NFS 等网络文件系统上不在这个后端能承诺的范围内。
-  跨主机（PostgreSQL 权威端）尚未实现；在那之前，跨主机的多副本只能靠单副本 + 故障切换运维，且接受 §5.1 的重放窗口。
+  跨主机请用下一节的 PostgreSQL 权威端。
 - 记录按墙钟保留到 `ts + W + 1`，与内存/日志实现同一规则；跨重启的保留期不依赖任何进程的单调时钟。
 - 集成测试 `crates/wsnet-auth-store/tests/shared_processes.rs` 用**独立子进程**验证：两个进程争同一个 nonce
   只有一个成功、另一个拿到 duplicate；一个进程被 `kill -9` 之后登记仍在；无法读取的"数据库"是错误而不是空库。
@@ -120,6 +120,39 @@ nonce 键本身 `(hub_id, key_id, node_id, nonce)`，在同一个事务里既做
 （另一个进程拿到的是 `Duplicate`，不是某个含蓄的存储错误）。它**没有**制造两个事务真正重叠的时序：把
 `BEGIN IMMEDIATE` 换成 `BEGIN DEFERRED` 后这两条测试**照样通过**，因为两个子进程的临界区都在微秒级、
 而进程调度抖动在毫秒级。`IMMEDIATE` 的选型依据是构造上的（先取写锁再检查），主键是第二道防线，不是靠这两条测试证明的。
+
+#### 3.3.2 跨主机共享登记：`server.auth_nonce_dsn`
+
+上一节的边界是"文件系统锁"，所以它只覆盖同一台主机。要让**两台机器**上的 Hub 实例共用一份权威，
+用 `server.auth_nonce_dsn` 指向一个 PostgreSQL 连接串：
+
+```toml
+[server]
+auth_nonce_dsn = "postgresql://wsnet:密码@db.internal:5432/wsnet_nonce"
+```
+
+唯一性单位、事务边界与规则都和 `auth_nonce_db` 相同（nonce 键的主键 + 同一个事务里做窗口/时钟/容量检查与插入，
+`Ok` 只在 `COMMIT` 之后返回），区别只是权威端通过网络访问，实例之间不再需要看见同一个文件。
+
+运维要点：
+
+- **三个权威键互斥**：`auth_nonce_store`、`auth_nonce_db`、`auth_nonce_dsn` 同时只能设一个，
+  校验会拒绝并列出你实际设置了哪些。两份权威没有规则决定谁说了算。
+- **提交结果未知就是拒绝**：连接在 `COMMIT` 途中断掉时 Hub 拒绝这次认证。这不是保守，而是唯一诚实的答案——
+  当成成功等于回答了一次"可能登记了也可能没有"的认证，当成没登记等于允许同一个 `Auth` 重放。代价是客户端重试一次，§5.2 的查询流程能处理。
+- **连接是明文（`NoTls`）**：连接到**非回环**主机时 Hub 会在启动日志里 `warn!` 一次。口令与 nonce 都会明文过网，
+  需要保密就自己在 PostgreSQL 前面终止 TLS，或把权威端放在受信网络里。口令不会出现在任何错误信息里
+  （端点先经 `redact_dsn` 处理，有单测钉住）。
+- 启动时连不上、鉴权失败、schema 创建失败都是**启动失败**，不是退化成内存模式。
+- 服务器端的 `statement_timeout` / `lock_timeout` 被设为 5 秒、连接超时 5 秒：权威端死掉时必须**快速拒绝**，
+  而不是让 Hub 的准入路径挂在那里看起来还活着。
+- 容量上限（`global_max` / `auth_nonce_max_per_node`）是在 `state` 那一行的写锁下统计的，
+  **满载拒绝而不是逐出**：逐出一条仍在有效期内的记录等于忘记一次重放。
+- **仍未做**：主从故障切换、同步复制配置，以及"已确认登记不丢"的运维承诺。单主失联时 Hub 会 fail closed（拒绝认证），
+  不会退到本地视图。
+- 门控验收：`crates/wsnet-auth-store/tests/networked_processes.rs` 与 `crates/wsnet-hub/tests/hub.rs` 里的
+  `two_hubs_on_a_networked_authority_accept_the_same_auth_only_once` 需要一台服务器。设 `WSNET_TEST_PG_DSN`
+  才会跑；设 `WSNET_REQUIRE_PG=1` 时缺少 DSN 会**失败**而不是跳过，脚本 `/root/remote_pg_test.sh` 就是这么调的。
 
 ## 4. 为什么反向服务不用自定义 SOCKS5 字段
 

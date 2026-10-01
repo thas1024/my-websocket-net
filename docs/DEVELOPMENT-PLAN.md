@@ -456,6 +456,22 @@
 - **一条差点变成假通过的测试，值得单独记**：两条新测试第一次跑"通过"了，但**测试体从未执行**——这个文件里的 `within(async { ... })` 是普通 async 函数，必须 `}).await;` 结尾，而我写成了 `});`。编译器其实报了 `unused implementer of Future: futures do nothing unless you .await or poll them`，而我按习惯只看了 `^error|^warning` 的前几行、没读到它；`cargo clippy --all-targets -- -D warnings` 会直接把它变成错误，这也是为什么"clippy 干净"是这套流程里不能省的一步。发现方式是给测试加 `eprintln!` 诊断后**完全没有输出**，于是回头看日志才看到那条 warning。
 - **判定性验证**：把 Hub 的 `(None, Some(path))` 分支改回 `DurableNonceStore::in_memory`（即"忽略共享库"）后，测试在 `assert!(db.exists())` 上失败（库根本没被创建）——已实测，随后已还原。
 
+**P08 进度（第四轮：跨主机的权威端——PostgreSQL，以及一个被排除掉的假失败）**：
+
+- **第三种权威，也是最后一个**：`server.auth_nonce_dsn` 指向一个 PostgreSQL 连接串（`crates/wsnet-auth-store/src/networked.rs`，`postgres 0.19`，`default-features = false`）。它与 SQLite 那一个的**唯一**区别是传输：实例之间不再需要看见同一个文件。唯一性单位不变（`(hub_id,key_id,node_id,nonce)` 主键），窗口/时钟/容量/清理/插入仍在同一个事务里，`Ok` 仍在 `commit` **之后**返回。
+- **两个容易写错的地方，各写成一个明确决定**：
+  - **提交结果未知 = 拒绝**。连接在 `COMMIT` 途中断掉时返回错误，Hub 因此拒绝这次认证。当成成功就等于回答了一次"nonce 可能登记了也可能没有"的认证；当成"没登记"又等于允许同一个 `Auth` 重放。代价是诚实客户端多一次重试，而 §5.2 的查询流程本来就能处理。
+  - **写锁取在 `store_state` 那一行上（`SELECT … FOR UPDATE`）**，不是"先查后插"：容量计数、重复检查和插入因此不能交错；主键是第二道防线而不是唯一防线。数据库默认的 `READ COMMITTED` 会在等待后重读这一行，锁才有意义。
+- **`-D warnings` 之外还要机器真的在**：那四条 `crates/wsnet-auth-store/tests/networked_processes.rs` 用例与 Hub 级的那一条都需要一台服务器，所以它们**门控**在 `WSNET_TEST_PG_DSN` 上，而 `WSNET_REQUIRE_PG=1` 会把"没有 DSN"变成**失败**而不是跳过。这个区分是刻意的：本项目已经被"报告通过但什么都没跑"咬过两次（错误测试名、漏写 `.await`），静默跳过是同一个失败的体面版本。
+- **被排除掉的一个假失败，值得单独记**：`a_replay_an_unknown_node_and_a_bad_mac_are_byte_identical`（既有测试）在加进新用例后失败了一次，两条响应只差 `date` 头的四个数字（`16:33:32` vs `16:33:33`）——**这是这个测试自身的缺陷**（它把挂钟当成了认证失败外观的一部分），不是服务端回归。修法是比较时排除 `date`，同时**再加两条**断言把这个豁免钉住：两条响应的总长度必须相等（所以差异只可能是一个等长的头），以及 `the_date_exemption_hides_nothing_but_the_date` 单测——只差 `date` 时相等，差一个字节的正文、差一个头、差状态行时**必须不相等**（把豁免改成恒假后该单测失败，已实测）。
+- **判定性（三条，都实测并还原）**：
+  1. `server.validate` 的"至多一个权威"判断短路成恒假 → `the_three_nonce_authorities_are_alternatives` 失败在 `"expected a conflict for auth_nonce_store + auth_nonce_db, got Ok(…)"`。该规则写成"集合里至多一个"而不是三条成对判断：三个键的成对写法是三条检查，第四个键会静默逃过，而错误信息现在只列运维实际设了的那些键。
+  2. `the_date_exemption_hides_nothing_but_the_date` 的豁免改成恒假（`if false && line…`）→ 该单测失败并打印出只差 `date` 的两条响应。
+  3. 跨进程/跨连接的四条用例：两个进程争同一 nonce（同一起跑屏障）、登记跨进程存活、两个**连接**共享一个登记（这正是"两个 Hub 实例"的形状）、不可达权威端是 `Storage` 错误而不是一个能用的 store；另有一条断言 DSN 里的口令**不会**出现在错误信息里（`redact_dsn` 的返回值由 `a_dsn_loses_its_password_before_it_is_reported` 单独钉住）。
+- **诚实边界**：这一条 DSN 走 `NoTls`。跨不可信网络时凭据与 nonce 是明文，所以 Hub 在启动时对**远程** DSN 打一条 `warn!`（本机回环 / Unix socket 不打），并在配置与 USAGE 里写明。把远程 DSN 直接拒掉会让这个后端失去存在意义，所以警告是诚实的那一半而不是全部。
+- **验收结果**：这台 Linux 机器上装了 PostgreSQL 14（集群在 5433），`WSNET_REQUIRE_PG=1 WSNET_TEST_PG_DSN=…` 下四条子进程用例 + Hub 级双实例用例全部实跑通过（数字见 README）。
+- **仍未做**：T04 依然是**部分**——现在"同一 `hub_id` 跨主机只有一个副本"有了实现与实测，但主从故障切换 / 复制配置 / 提交持久性承诺这些运维面没有做，所以发布门里的 T04 不能记为通过。
+
 **P08 进度（第三轮：Hub 级的三个负例，以及又一例"通过了但没测到"）**：
 
 - 新增 `a_shared_registry_refuses_a_future_stamp_a_full_node_and_another_hub`：同一个 Hub（`auth_nonce_db` + `auth_window_secs=60` + `auth_nonce_max_per_node=2`）上验三件事——超出窗口的未来 `ts` 被拒（记录本身格式正确、MAC 正确）；把预算用满后第三个不同 nonce 被拒，且**满载不驱逐**（先前那条仍是 replay）；用同一个 PSK 为**另一个 `hub_id`** 封的 `Auth` 被拒。

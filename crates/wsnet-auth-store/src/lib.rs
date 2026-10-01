@@ -22,6 +22,7 @@
 
 pub mod durable;
 pub mod lock;
+pub mod networked;
 pub mod nonce;
 pub mod replay;
 pub mod shared;
@@ -29,6 +30,7 @@ pub mod state;
 
 pub use durable::{DurableNonceStore, LOG_HEADER};
 pub use lock::StoreLock;
+pub use networked::NetworkedNonceStore;
 pub use nonce::{
     AuthStoreError, CapacityScope, NonceKey, NonceStore, NonceStoreConfig, Now,
     STORAGE_RECOVERY_MARGIN_SECS,
