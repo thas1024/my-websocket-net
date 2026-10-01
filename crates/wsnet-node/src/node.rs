@@ -207,6 +207,13 @@ pub struct NodeOptions {
     pub psk_overrides: HashMap<String, Psk>,
     /// How the node reaches each Hub. Defaults to the HTTP carrier set.
     pub transport: Arc<dyn TransportFactory>,
+    /// Section 6.3's fallback carrier set: what a degraded session binds when the
+    /// primary carrier dies inside the grace.
+    ///
+    /// `None` means the session recovers on the primary set — which is what a
+    /// `data_fallback = false` deployment asks for, and what a caller that builds a
+    /// node without a document gets.
+    pub fallback: Option<Arc<dyn TransportFactory>>,
     /// How long to wait for the `HelloOk` business barrier.
     pub hello_timeout: Duration,
     /// Session-wide cap on sealed bytes queued for a carrier (DESIGN.md
@@ -226,6 +233,10 @@ impl Default for NodeOptions {
             // configuration uses so `Auto` cannot drift between the two call
             // sites (DESIGN.md section 6.1).
             transport: crate::ws::factory_for(wsnet_config::ClientCarrier::Auto),
+            // No fallback unless the deployment asks for one, so a node built
+            // without a document behaves exactly as it did before section 6.3's
+            // fallback became a real carrier set.
+            fallback: None,
             hello_timeout: Duration::from_secs(10),
             // Not `SESSION_WINDOW_BYTES`: the deployment's own `[transport]`
             // values are the default, and only the builder may override them.
@@ -239,6 +250,16 @@ impl NodeOptions {
     /// Replaces the transport factory.
     pub fn with_transport(mut self, transport: Arc<dyn TransportFactory>) -> Self {
         self.transport = transport;
+        self
+    }
+
+    /// Sets the section 6.3 fallback carrier set.
+    ///
+    /// Kept next to [`Self::with_carrier`] because the two are one decision: the
+    /// primary family is the deployment's choice, and the fallback is what makes a
+    /// session on that family recoverable without a fresh authentication.
+    pub fn with_fallback(mut self, fallback: Arc<dyn TransportFactory>) -> Self {
+        self.fallback = Some(fallback);
         self
     }
 
@@ -304,6 +325,31 @@ impl NodeOptions {
 
 use crate::inbound::InboundPolicy;
 
+/// Section 6.3's fallback carrier set for one Hub session.
+///
+/// A free function rather than three lines inside [`Node::build`] because the decision
+/// has a rule in it that is easy to get wrong and impossible to see from the call
+/// site: the fallback is a *different* carrier set from the primary, so it exists
+/// exactly when the primary is the WebSocket. A `data_fallback = true` deployment on
+/// the POST pair has nothing distinct to fall back to, and inventing one (say, the
+/// WebSocket) would move a deployment onto a carrier family its configuration did not
+/// choose.
+fn fallback_factory(
+    explicit: &Option<Arc<dyn TransportFactory>>,
+    transport: &wsnet_config::TransportSection,
+    carrier: wsnet_config::ClientCarrier,
+) -> Option<Arc<dyn TransportFactory>> {
+    match explicit {
+        // A caller that named a set gets that set: it is the only thing that can know
+        // what "the fallback" means outside a document.
+        Some(factory) => Some(Arc::clone(factory)),
+        None if transport.data_fallback && carrier == wsnet_config::ClientCarrier::Ws => {
+            Some(crate::ws::factory_for(wsnet_config::ClientCarrier::Post))
+        }
+        None => None,
+    }
+}
+
 /// The shared state behind a [`Node`].
 pub struct NodeRuntime {
     node_id: String,
@@ -313,11 +359,17 @@ pub struct NodeRuntime {
     capabilities: Vec<String>,
     plans: Vec<HubPlan>,
     transport: Arc<dyn TransportFactory>,
+    /// Section 6.3's fallback carrier set for a degraded session, if any.
+    fallback: Option<Arc<dyn TransportFactory>>,
     hello_timeout: Duration,
     /// Section 7.5's outbound byte budgets for every Hub session this node opens.
     session_budgets: crate::hub::SessionBudgets,
     /// §7.4's queue TTL for datagrams this node's exit sends (`[client] udp_queue_ttl_ms`).
     udp_queue_ttl_ms: u64,
+    /// §5.3's carrier grace (`[transport] resume_grace_secs`): how long a session may
+    /// have no uplink before it is closed and its pending operations are declared
+    /// unknown.
+    resume_grace: Duration,
     hubs: Mutex<BTreeMap<String, Arc<HubSession>>>,
     /// Hubs that already have a supervisor, so one is never started twice.
     supervised: Mutex<BTreeSet<String>>,
@@ -392,6 +444,24 @@ impl NodeRuntime {
             .clone();
         let psk = self.load_psk(&plan)?;
         let transport: Arc<dyn HubTransport> = self.transport.open(&plan.endpoint).await?;
+        // §6.3: a transport belongs to one session, so the fallback carrier set is
+        // opened per Hub as well rather than being shared. A failure to open it is
+        // not fatal — the session still has its primary carrier — so it is reported
+        // and the session runs without a fallback instead of refusing to start.
+        let fallback: Option<Arc<dyn HubTransport>> = match &self.fallback {
+            Some(factory) => match factory.open(&plan.endpoint).await {
+                Ok(fallback) => Some(fallback),
+                Err(error) => {
+                    tracing::debug!(
+                        hub = %plan.endpoint.hub_id,
+                        %error,
+                        "cannot open the fallback carrier; the session will recover on its primary"
+                    );
+                    None
+                }
+            },
+            None => None,
+        };
         let session = HubSession::connect(
             plan.endpoint.clone(),
             psk,
@@ -402,8 +472,10 @@ impl NodeRuntime {
                 capabilities: self.capabilities.clone(),
                 budgets: self.session_budgets,
                 udp_queue_ttl: Duration::from_millis(self.udp_queue_ttl_ms),
+                resume_grace: self.resume_grace,
             },
             transport,
+            fallback,
         )
         .await?;
         session.wait_ready(self.hello_timeout).await?;
@@ -754,6 +826,12 @@ impl Node {
                 .collect(),
             plans,
             transport: Arc::clone(&options.transport),
+            // §6.3's fallback carrier set for a degraded session.
+            fallback: fallback_factory(
+                &options.fallback,
+                &config.transport,
+                config.client.carrier,
+            ),
             hello_timeout: options.hello_timeout,
             // The `[transport]` budgets the configuration asked for, unless the
             // caller overrode them; taking them from the document is what stops
@@ -762,6 +840,12 @@ impl Node {
             // §7.4's queue TTL is the operator's setting for the datagram paths,
             // and the exit is one of them.
             udp_queue_ttl_ms: config.client.udp_queue_ttl_ms,
+            // §5.3's carrier grace. Like the budgets above, this is a setting the
+            // deployment already had: it was parsed and validated and then never
+            // read, so the node had no rule at all for a session that lost its
+            // uplink — it stayed nominally ready and every operation failed by its
+            // own deadline instead of the session failing once.
+            resume_grace: Duration::from_secs(config.transport.resume_grace_secs),
             hubs: Mutex::new(BTreeMap::new()),
             supervised: Mutex::new(BTreeSet::new()),
             forwards: Mutex::new(None),
@@ -1092,6 +1176,56 @@ mod tests {
         config.client.socks_listen = socks_listen.to_string();
         config.client.allow_from = allow_from;
         config
+    }
+
+    /// §6.3: `data_fallback` decides whether a degraded session has a second carrier
+    /// set to recover on, and the set is a *different family* from the primary.
+    ///
+    /// All three branches are asserted because each one is a way to get this wrong
+    /// that a single example would miss: turning the fallback on where the
+    /// configuration did not ask for it, leaving it off where the design requires it,
+    /// and letting the primary family decide itself.
+    #[test]
+    fn the_fallback_carrier_set_follows_section_6_3() {
+        let mut transport = ClientConfig::default().transport;
+        assert!(
+            transport.data_fallback,
+            "DESIGN.md section 6.4 makes `data_fallback = true` the v1 default"
+        );
+
+        // The WebSocket primary has a distinct fallback: the POST pair.
+        assert!(
+            fallback_factory(&None, &transport, wsnet_config::ClientCarrier::Ws).is_some(),
+            "a WS session must have the POST pair to recover on"
+        );
+
+        // The POST pair itself is the fallback, so as a primary there is nothing to
+        // fall back *to* — and choosing the WebSocket here would move a deployment
+        // onto a carrier family its configuration never selected.
+        assert!(
+            fallback_factory(&None, &transport, wsnet_config::ClientCarrier::Auto).is_none()
+        );
+        assert!(
+            fallback_factory(&None, &transport, wsnet_config::ClientCarrier::Post).is_none()
+        );
+
+        // Turning the setting off turns the fallback off, even on the WebSocket: the
+        // key has to be able to decide something.
+        transport.data_fallback = false;
+        assert!(
+            fallback_factory(&None, &transport, wsnet_config::ClientCarrier::Ws).is_none(),
+            "`data_fallback = false` must remove the fallback carrier set"
+        );
+
+        // An explicitly supplied set wins regardless of the document, which is how a
+        // caller that has no configuration names one.
+        let explicit: Arc<dyn TransportFactory> =
+            crate::ws::factory_for(wsnet_config::ClientCarrier::Post);
+        assert!(
+            fallback_factory(&Some(explicit), &transport, wsnet_config::ClientCarrier::Auto)
+                .is_some(),
+            "an explicit fallback is honoured even where the default rule says none"
+        );
     }
 
     /// T10: `[transport]`'s two queue budgets reach the session, so they are live

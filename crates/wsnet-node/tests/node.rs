@@ -133,8 +133,12 @@ async fn hello_ok_gates_ready_and_refuses_an_early_open() {
             udp_queue_ttl: std::time::Duration::from_millis(
                 wsnet_limits::UDP_QUEUE_TTL_DEFAULT_MS,
             ),
+            resume_grace: std::time::Duration::from_secs(wsnet_limits::CARRIER_GRACE_SECS),
         },
         transport,
+        // The stub Hub has one carrier set, so there is nothing to fall back to;
+        // section 6.3's fallback is exercised where two sets exist.
+        None,
     ))
     .await
     .unwrap();
@@ -174,8 +178,12 @@ async fn hello_ok_gates_ready_and_refuses_an_early_open() {
             udp_queue_ttl: std::time::Duration::from_millis(
                 wsnet_limits::UDP_QUEUE_TTL_DEFAULT_MS,
             ),
+            resume_grace: std::time::Duration::from_secs(wsnet_limits::CARRIER_GRACE_SECS),
         },
         transport,
+        // The stub Hub has one carrier set, so there is nothing to fall back to;
+        // section 6.3's fallback is exercised where two sets exist.
+        None,
     ))
     .await
     .unwrap();

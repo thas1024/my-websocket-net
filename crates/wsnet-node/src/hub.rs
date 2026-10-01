@@ -24,8 +24,8 @@ use tokio::sync::{mpsc, oneshot, Notify};
 use tracing::{debug, info, warn};
 
 use wsnet_crypto::Psk;
-use wsnet_limits::{
-    HANDSHAKE_TIMEOUT_MS, KEEPALIVE_INTERVAL_SECS, OPERATION_OPEN_TIMEOUT_SECS,
+use wsnet_limits::{HANDSHAKE_TIMEOUT_MS, KEEPALIVE_INTERVAL_SECS,
+    OPERATION_OPEN_TIMEOUT_SECS,
     RETRANSMIT_TIMEOUT_MIN_MS,
 };
 use wsnet_operation::{Admit, OperationConfig, OperationHash, OperationTable, Outcome};
@@ -69,6 +69,13 @@ const REORDER_GAP_TIMEOUT: Duration = Duration::from_secs(10);
 /// caller.
 const KEEPALIVE_INTERVAL: Duration = Duration::from_secs(KEEPALIVE_INTERVAL_SECS);
 
+/// How long to wait between recovery attempts for a degraded session (§5.3).
+///
+/// Non-zero on purpose: the attempt is an authentication-adjacent round trip to the
+/// Hub, so a Hub that is refusing or unreachable must not be asked at the loop's
+/// 500 ms tick rate for the whole grace.
+const REBIND_RETRY_INTERVAL: Duration = Duration::from_secs(1);
+
 /// How long an `Open` may stay unanswered before the client asks about it.
 ///
 /// DESIGN.md §5.2 fixes the `Open` deadline at ten seconds and says the client
@@ -98,6 +105,13 @@ enum Command {
     /// from its own queue. They are real bytes and have to enter the session
     /// like any other carrier delivery.
     Deliver(Vec<Vec<u8>>),
+    /// The outcome of a re-bind attempt (§5.3's recovery inside one session).
+    ///
+    /// It comes back through the command channel rather than being awaited in the
+    /// loop because binding a carrier is network I/O: awaiting it there would stall
+    /// every other carrier's traffic for the duration, which is the opposite of what
+    /// a degraded session needs.
+    Rebound(Result<Vec<CarrierIo>, NodeError>),
     /// Stop the driver and release every carrier.
     Close,
 }
@@ -172,6 +186,16 @@ pub struct SessionParams {
     /// §7.4's queue TTL, which is the budget a datagram leaving this node's exit
     /// may spend waiting, and therefore what its `remaining_ttl_ms` starts at.
     pub udp_queue_ttl: Duration,
+    /// §5.3's carrier grace: how long the session may stay `Degraded` with no
+    /// uplink before it is ended.
+    ///
+    /// This field exists because the deployment already had the setting and the
+    /// node never read it. `[transport] resume_grace_secs` was parsed, validated,
+    /// and then dropped on the floor, so §5.3's "grace 到期则停止接收该会话新流、
+    /// 所有 pending 明确失败" was not implemented anywhere — a node whose uplink
+    /// died stayed nominally `Ready` and every operation failed by timing out
+    /// individually instead of the session failing once and visibly.
+    pub resume_grace: Duration,
 }
 
 /// One live client session with a Hub.
@@ -208,6 +232,7 @@ impl HubSession {
         psk: Psk,
         params: SessionParams,
         transport: Arc<dyn HubTransport>,
+        fallback: Option<Arc<dyn HubTransport>>,
     ) -> Result<Arc<Self>, NodeError> {
         let SessionParams {
             node_id,
@@ -216,6 +241,7 @@ impl HubSession {
             capabilities,
             budgets,
             udp_queue_ttl,
+            resume_grace,
         } = params;
         let auth = AuthFields {
             version: PROTOCOL_VERSION,
@@ -314,7 +340,8 @@ impl HubSession {
         let closed = Arc::new(AtomicBool::new(false));
         let (commands, command_rx) = mpsc::unbounded_channel();
 
-        let (inbound, uplink, carriers_gone) = Driver::merge_carriers(carriers);
+        let (inbound, uplink, carriers_gone, source, carrier_health) =
+            Driver::merge_carriers(carriers, resume_grace);
         let driver = Driver {
             handle: handle.clone(),
             events: session.events,
@@ -322,6 +349,15 @@ impl HubSession {
             inbound,
             carriers_gone,
             commands: command_rx,
+            commands_out: commands.clone(),
+            source,
+            health: carrier_health,
+            transport: Arc::clone(&transport),
+            fallback,
+            rebind_attempt: 0,
+            last_rebind: None,
+            bound: bound.clone(),
+            rebinding: false,
             uplink,
             streams: HashMap::new(),
             services: services.clone(),
@@ -540,6 +576,31 @@ struct Driver {
     /// Carriers that ended, so one death is not mistaken for a quiet peer.
     carriers_gone: mpsc::UnboundedReceiver<CarrierGone>,
     commands: mpsc::UnboundedReceiver<Command>,
+    /// A second handle onto the same command channel, so a re-bind task started by
+    /// the driver can hand its result back to the driver.
+    commands_out: mpsc::UnboundedSender<Command>,
+    /// The session's carrier plumbing, kept across carrier deaths so a replacement
+    /// joins the same session (§5.3).
+    source: CarrierSource,
+    /// §5.3's carrier generation and grace bookkeeping.
+    health: CarrierHealth,
+    /// How a replacement carrier is obtained, and the identity it binds as.
+    transport: Arc<dyn HubTransport>,
+    /// Section 6.3's fallback carrier set, tried before the primary one on the first
+    /// recovery attempt of each degraded period.
+    fallback: Option<Arc<dyn HubTransport>>,
+    /// How many recovery attempts this degraded period has made.
+    ///
+    /// Counted rather than flagged because one attempt is not enough: a carrier set
+    /// that fails to bind may succeed a second later, and the grace exists precisely
+    /// to allow more than one try. The count also alternates the two sets, so a
+    /// session cannot get stuck asking only the transport that just failed.
+    rebind_attempt: u64,
+    /// When the last recovery attempt started, so attempts are spaced out.
+    last_rebind: Option<Instant>,
+    bound: BoundSession,
+    /// Whether a re-bind is already in flight, so a burst of deaths starts one.
+    rebinding: bool,
     uplink: Option<wsnet_session::OutboundSender>,
     streams: HashMap<u64, StreamSlot>,
     /// Services this node publishes, as registered in its `Hello`.
@@ -583,9 +644,154 @@ enum Wake {
 /// The session outlives any single carrier (§5.3, §6.2), so this is what keeps
 /// "one carrier died" from being indistinguishable from "the peer went quiet": both
 /// look like silence on the merged inbound channel.
+///
+/// The generation is what keeps a *replaced* carrier's death from touching the
+/// session that replaced it: §5.3's recovery binds a new carrier onto the same
+/// session, and the old one's task finishes afterwards, so without this an old death
+/// would clear the new uplink.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct CarrierGone {
     kind: CarrierKind,
+    /// Which attachment this is, so a stale death can be ignored.
+    generation: u64,
+}
+
+/// The session's carrier plumbing, which outlives any one carrier (§5.3, §6.2).
+///
+/// A session is a set of carriers, and §5.3 lets a damaged one be replaced **inside
+/// the same session and epoch** — so the machinery that fans carriers into one inbound
+/// queue has to survive the carriers themselves. This is that machinery, split out of
+/// [`Driver::merge_carriers`] so a carrier can also be attached *after* the session
+/// started, which is exactly what a recovery is.
+#[derive(Clone)]
+struct CarrierSource {
+    inbound: mpsc::UnboundedSender<Vec<u8>>,
+    gone: mpsc::UnboundedSender<CarrierGone>,
+}
+
+impl CarrierSource {
+    /// Attaches one bound carrier to this session.
+    ///
+    /// Returns the carrier's outbound half when it may carry uplink data, so the
+    /// caller can install it as the session's uplink if it does not have one.
+    fn attach(&self, io: CarrierIo, generation: u64) -> Option<wsnet_session::OutboundSender> {
+        let CarrierIo {
+            kind,
+            mut inbound,
+            outbound,
+        } = io;
+        let forward = self.inbound.clone();
+        let gone = self.gone.clone();
+        tokio::spawn(async move {
+            while let Some(envelope) = inbound.recv().await {
+                if forward.send(envelope).is_err() {
+                    break;
+                }
+            }
+            // Reached when the carrier's own task dropped its sender, which is how a
+            // closed socket, a failed POST loop or an ended SSE stream all present
+            // themselves.
+            let _ = gone.send(CarrierGone { kind, generation });
+        });
+        debug!(carrier = kind.name(), generation, "carrier bound");
+        // §6.1: an SSE carrier is downlink-only, so its outbound half is dropped here
+        // rather than being turned into an uplink request.
+        kind.is_uplink_capable().then_some(outbound)
+    }
+}
+
+/// §5.3's carrier health for one session: generations, the uplink, and the grace.
+///
+/// The lifecycle is `Degraded → Ready/Closed`: a carrier dying moves the session to
+/// `Degraded`, and it leaves that state either by binding a replacement inside the
+/// same session/epoch (recovery) or by the grace expiring (close). Both halves are
+/// state, not policy, so they live in a type that can be driven and asserted directly
+/// rather than only through a live socket.
+struct CarrierHealth {
+    /// The next attachment's generation.
+    next_generation: u64,
+    /// The generations attached right now, and whether each may carry uplink data.
+    ///
+    /// A *set of live generations* rather than a count, and the difference is not
+    /// pedantry: §5.3's recovery replaces a carrier, so the dead one's task finishes
+    /// some time after its replacement is installed and reports the death again. A
+    /// count would be decremented twice and the session would look as if it had lost
+    /// a carrier it still has.
+    live: std::collections::BTreeMap<u64, bool>,
+    /// The generation currently used as the uplink, if any.
+    uplink: Option<u64>,
+    /// When the session first had no uplink, if it currently has none.
+    degraded_since: Option<Instant>,
+    /// §5.3's recovery grace.
+    grace: Duration,
+}
+
+impl CarrierHealth {
+    /// A healthy session with no carrier yet.
+    fn new(grace: Duration) -> Self {
+        CarrierHealth {
+            next_generation: 0,
+            live: std::collections::BTreeMap::new(),
+            uplink: None,
+            degraded_since: None,
+            grace,
+        }
+    }
+
+    /// Registers a newly bound carrier and returns its generation.
+    ///
+    /// The first uplink-capable attachment becomes the uplink, and any attachment
+    /// ends the degraded period: §5.3's recovery is precisely "the session is whole
+    /// again inside the grace".
+    fn attach(&mut self, uplink_capable: bool) -> u64 {
+        self.next_generation += 1;
+        self.live.insert(self.next_generation, uplink_capable);
+        if uplink_capable && self.uplink.is_none() {
+            self.uplink = Some(self.next_generation);
+            self.degraded_since = None;
+        }
+        self.next_generation
+    }
+
+    /// Records that generation `generation` ended.
+    ///
+    /// Returns `true` when this death is *the* news — it took the session's uplink
+    /// away — and `false` when the session is still whole, which is what makes a
+    /// replaced carrier's late report harmless. A generation that is not live is not
+    /// counted at all, for that same reason.
+    fn carrier_gone(&mut self, generation: u64) -> bool {
+        if self.live.remove(&generation).is_none() {
+            return false;
+        }
+        if self.uplink == Some(generation) {
+            self.uplink = None;
+        }
+        if self.uplink.is_some() {
+            // The session still has an uplink, so there is nothing to recover from
+            // and no grace to run.
+            self.degraded_since = None;
+            return false;
+        }
+        if self.degraded_since.is_none() {
+            self.degraded_since = Some(Instant::now());
+        }
+        true
+    }
+
+    /// Whether the session currently has no carrier that can carry uplink data.
+    fn is_degraded(&self) -> bool {
+        self.uplink.is_none()
+    }
+
+    /// The moment §5.3's grace runs out, if the session is degraded.
+    fn deadline(&self) -> Option<Instant> {
+        self.degraded_since.map(|since| since + self.grace)
+    }
+
+    /// Whether the grace has expired, which §5.3 answers by closing the session.
+    fn grace_expired(&self, now: Instant) -> bool {
+        self.deadline().is_some_and(|deadline| now >= deadline)
+    }
 }
 
 impl Driver {
@@ -596,12 +802,20 @@ impl Driver {
     /// uplink is the first carrier that is allowed to carry client-to-server
     /// data; every other outbound half is dropped here, so a downlink-only
     /// carrier can never be drained into an uplink request (section 6.1).
+    ///
+    /// The returned [`CarrierSource`] and [`CarrierHealth`] are what let a carrier
+    /// bound *later* join the same session: §5.3 allows a degraded session to recover
+    /// inside its grace when the same Hub, session, and epoch are still intact, which
+    /// means binding a fresh carrier onto a session that has already started.
     fn merge_carriers(
         carriers: Vec<CarrierIo>,
+        grace: Duration,
     ) -> (
         mpsc::UnboundedReceiver<Vec<u8>>,
         Option<wsnet_session::OutboundSender>,
         mpsc::UnboundedReceiver<CarrierGone>,
+        CarrierSource,
+        CarrierHealth,
     ) {
         let (tx, rx) = mpsc::unbounded_channel();
         // Section 5.3 and 6.2: several carriers carry one session, so one of them
@@ -609,34 +823,21 @@ impl Driver {
         // thing the node can observe is the union of all carriers and a lost uplink
         // looks exactly like a quiet peer. The channel reports each one that goes.
         let (gone_tx, gone_rx) = mpsc::unbounded_channel();
+        let source = CarrierSource {
+            inbound: tx,
+            gone: gone_tx,
+        };
+        let mut health = CarrierHealth::new(grace);
         let mut uplink = None;
         for io in carriers {
-            let CarrierIo {
-                kind,
-                mut inbound,
-                outbound,
-            } = io;
-            let forward = tx.clone();
-            let gone = gone_tx.clone();
-            tokio::spawn(async move {
-                while let Some(envelope) = inbound.recv().await {
-                    if forward.send(envelope).is_err() {
-                        break;
-                    }
-                }
-                // Reached when the carrier's own task dropped its sender, which is
-                // how a closed socket, a failed POST loop or an ended SSE stream all
-                // present themselves.
-                let _ = gone.send(CarrierGone { kind });
-            });
-            debug!(carrier = kind.name(), "carrier bound");
-            if kind.is_uplink_capable() && uplink.is_none() {
-                uplink = Some(outbound);
+            let capable = io.kind.is_uplink_capable();
+            let generation = health.attach(capable);
+            let candidate = source.attach(io, generation);
+            if uplink.is_none() {
+                uplink = candidate;
             }
         }
-        drop(tx);
-        drop(gone_tx);
-        (rx, uplink, gone_rx)
+        (rx, uplink, gone_rx, source, health)
     }
 
     async fn run(mut self) {
@@ -668,19 +869,39 @@ impl Driver {
                     // the only moment at which the node can tell a dead uplink from a
                     // peer that simply has nothing to say: both look like silence on
                     // the merged inbound channel.
+                    let news = self.health.carrier_gone(gone.generation);
+                    // The uplink half is dropped here as well as in the health record,
+                    // or `flush_uplink` would keep writing into a sender nobody reads
+                    // and the session would look alive while every record died.
+                    if self.health.is_degraded() {
+                        self.uplink = None;
+                    }
                     warn!(
                         hub = %self.handle.config().hub_id,
                         carrier = gone.kind.name(),
+                        generation = gone.generation,
                         uplink_capable = gone.kind.is_uplink_capable(),
+                        degraded = self.health.is_degraded(),
                         "a carrier ended; the session continues on the others"
                     );
-                    self.handle.set_state(SessionState::Degraded);
+                    if self.health.is_degraded() {
+                        self.handle.set_state(SessionState::Degraded);
+                        // §5.3's recovery: the same session and epoch may bind a fresh
+                        // carrier inside the grace. Asking the transport is what turns
+                        // "reported" into "recovered" instead of leaving the session
+                        // degraded until something else gives up.
+                        if news {
+                            self.spawn_rebind();
+                        }
+                    }
                 }
                 Wake::CarrierGone(None) => {
-                    // Every forwarding task is gone, so the session has no carrier
-                    // left. `Wake::Inbound(None)` reports the same thing for the data
-                    // path; this arm exists so the state is not left at `Degraded`
-                    // for a session that is over.
+                    // Unreachable since the session kept its own carrier plumbing: the
+                    // fan-in sender lives in `self.source`, so the liveness channel
+                    // never closes while the driver runs. §5.3 is why that is correct
+                    // rather than sloppy — a session outlives its carriers for the
+                    // length of the grace, so "every carrier is gone" is no longer a
+                    // channel closure and is reported per carrier instead.
                     debug!(
                         hub = %self.handle.config().hub_id,
                         "every carrier is gone"
@@ -705,6 +926,25 @@ impl Driver {
                     // stream waiting on a re-send has a reader that is not consuming
                     // at all.
                     self.handle.flush_progress();
+                    // §5.3's grace, checked here because the failing case produces no
+                    // events at all: a session with no carrier left receives nothing,
+                    // so nothing would ever wake this loop to notice.
+                    if self.health.grace_expired(Instant::now()) {
+                        self.give_up_degraded();
+                        break;
+                    }
+                    // §5.3's recovery is not a single shot: a carrier set that failed
+                    // to bind a moment ago may bind now, and the grace exists to allow
+                    // that. Attempts are spaced out so a Hub that is down is asked once
+                    // per interval rather than in a spin.
+                    if self.health.is_degraded() && !self.rebinding {
+                        let due = self
+                            .last_rebind
+                            .map_or(true, |at| at.elapsed() >= REBIND_RETRY_INTERVAL);
+                        if due {
+                            self.spawn_rebind();
+                        }
+                    }
                     // Recovery first, then the deadline: a stream that a re-send
                     // rescued must not be reset in the same tick.
                     self.resume_stalled_streams();
@@ -735,13 +975,61 @@ impl Driver {
                     via,
                     request_id,
                     reply,
-                })) => self.begin_open(destination, proto, via, request_id, reply),
+                })) => self.begin_open_or_refuse(destination, proto, via, request_id, reply),
                 Wake::Command(Some(Command::Deliver(envelopes))) => {
                     for envelope in envelopes {
                         self.feed_envelope(&envelope);
                     }
                 }
+                Wake::Command(Some(Command::Rebound(result))) => {
+                    self.rebinding = false;
+                    match result {
+                        Ok(carriers) if !carriers.is_empty() => {
+                            // §5.3's recovery: the same session and epoch, a new
+                            // carrier. Each attachment gets a fresh generation, so the
+                            // dead one's late report cannot clear what is installed
+                            // here.
+                            for io in carriers {
+                                let capable = io.kind.is_uplink_capable();
+                                let generation = self.health.attach(capable);
+                                if let Some(outbound) = self.source.attach(io, generation) {
+                                    if self.uplink.is_none() {
+                                        self.uplink = Some(outbound);
+                                    }
+                                }
+                            }
+                            if !self.health.is_degraded() {
+                                self.handle.set_state(SessionState::Ready);
+                                // A recovered session is whole again, so the next
+                                // degradation starts its own search for a carrier,
+                                // beginning with the fallback set.
+                                self.rebind_attempt = 0;
+                            }
+                            info!(
+                                hub = %self.handle.config().hub_id,
+                                "a replacement carrier is bound; the session recovered"
+                            );
+                        }
+                        Ok(_) => {
+                            debug!(
+                                hub = %self.handle.config().hub_id,
+                                "a re-bind returned no carrier"
+                            );
+                        }
+                        Err(error) => {
+                            debug!(
+                                hub = %self.handle.config().hub_id,
+                                %error,
+                                "a re-bind attempt failed"
+                            );
+                        }
+                    }
+                }
                 Wake::Inbound(None) => {
+                    // Unreachable for the same reason as `CarrierGone(None)`: the
+                    // session holds the fan-in sender itself. Kept because the arm
+                    // costs nothing and a future change that dropped the plumbing
+                    // would otherwise turn a session end into a spin.
                     debug!(hub = %self.handle.config().hub_id, "every carrier ended");
                     break;
                 }
@@ -757,14 +1045,113 @@ impl Driver {
         self.gone.notify_waiters();
     }
 
+    /// §5.3: a session with no uplink takes no new streams.
+    ///
+    /// Answering here rather than queueing is the difference between a caller that
+    /// learns "the session is down" at once and one that waits for the open deadline,
+    /// the query, and the query's grace before being told the same thing — and the
+    /// difference is visible to the operator too, because a queued `Open` is a stream
+    /// the session's own deadlines then have to clean up.
+    fn begin_open_or_refuse(
+        &mut self,
+        destination: Destination,
+        proto: Proto,
+        via: Vec<String>,
+        request_id: [u8; 16],
+        reply: oneshot::Sender<Result<SessionStream, NodeError>>,
+    ) {
+        if self.health.is_degraded() {
+            debug!(
+                hub = %self.handle.config().hub_id,
+                "refusing an Open: the session has no uplink"
+            );
+            let _ = reply.send(Err(NodeError::CarrierClosed));
+            return;
+        }
+        self.begin_open(destination, proto, via, request_id, reply);
+    }
+
+    /// §5.3's grace expired: the session stops taking new streams and every pending
+    /// operation fails explicitly rather than each one timing out on its own.
+    ///
+    /// "Explicitly" is the whole point. The alternative — doing nothing — leaves every
+    /// caller to discover the same fact separately, through its own deadline, and
+    /// §5.2 makes the honest verdict for an operation that may have executed
+    /// *result unknown* rather than a plain failure. A record is settled with that
+    /// verdict so a retry inside the idempotency window cannot be answered as if the
+    /// operation never ran.
+    fn give_up_degraded(&mut self) {
+        let stream_ids: Vec<u64> = self.streams.keys().copied().collect();
+        for stream_id in stream_ids {
+            let Some(mut slot) = self.streams.remove(&stream_id) else {
+                continue;
+            };
+            let _ = slot.tx.send(StreamMsg::Reset(wsnet_session::ResetReason::Timeout));
+            if let Some(reply) = slot.reply.take() {
+                let _ = reply.send(Err(NodeError::OpenUnknown));
+            }
+            self.settle(slot.request_id, Outcome::Failed(b"result unknown".to_vec()));
+        }
+        // A `Bye` cannot be sent from here, and saying so is more useful than
+        // pretending: the session is degraded precisely because it has no uplink to
+        // send it on. The Hub releases the lease on its own deadline.
+        warn!(
+            hub = %self.handle.config().hub_id,
+            grace_ms = self.health.grace.as_millis() as u64,
+            "the carrier grace expired; the session is closed and pending operations are unknown"
+        );
+    }
+
+    /// Asks the transport for a replacement carrier on the same session (§5.3).
+    ///
+    /// The result comes back as a command because binding is network I/O: awaiting it
+    /// in the loop would stall whatever the surviving carriers are still delivering,
+    /// which is the opposite of what a degraded session needs. Only one attempt runs
+    /// at a time, so a burst of deaths starts one re-bind rather than several — several
+    /// would bind several carriers for one session, which is legal but wasteful, and
+    /// it would leave the extras unaccounted for.
+    fn spawn_rebind(&mut self) {
+        if self.rebinding {
+            return;
+        }
+        self.rebinding = true;
+        self.last_rebind = Some(Instant::now());
+        // Section 6.3: "WS 故障可同会话恢复" — the recovery path is a *different*
+        // carrier set (the POST uplink plus its response downlink), which is what
+        // `data_fallback` decides. The sets alternate rather than the fallback being
+        // tried once and dropped: asking the primary again after the fallback failed
+        // is the same decision a fresh session would make, and the grace exists to
+        // allow more than one attempt.
+        let use_fallback = self.fallback.is_some() && self.rebind_attempt % 2 == 0;
+        self.rebind_attempt += 1;
+        let transport = if use_fallback {
+            Arc::clone(
+                self.fallback
+                    .as_ref()
+                    .expect("just checked that a fallback exists"),
+            )
+        } else {
+            Arc::clone(&self.transport)
+        };
+        let bound = self.bound.clone();
+        let commands = self.commands_out.clone();
+        let hub_id = self.handle.config().hub_id.clone();
+        tokio::spawn(async move {
+            let result = transport.bind(bound).await;
+            if let Err(error) = &result {
+                debug!(hub = %hub_id, %error, "a re-bind attempt failed");
+            }
+            let _ = commands.send(Command::Rebound(result));
+        });
+    }
+
     /// Folds one sealed envelope into the session engine.
     ///
     /// This is the single point where carrier deliveries and out-of-band
     /// deliveries (a health probe that came back carrying queued downlink)
     /// enter the session, so both are replay-checked and authenticated the same
     /// way.
-    fn feed_envelope(&self, envelope: &[u8]) {
-        if !self.handle.feed_lossy(envelope) {
+    fn feed_envelope(&self, envelope: &[u8]) {        if !self.handle.feed_lossy(envelope) {
             // A forged or malformed envelope is counted, not ignored: the
             // session stays up, because a lossy carrier is allowed to deliver a
             // duplicate but never a forgery.
@@ -1342,7 +1729,166 @@ pub(crate) fn cached_outcome_error(request_id: [u8; 16], outcome: Outcome) -> No
 mod tests {
     use super::*;
     use crate::carrier::CarrierKind;
+    use std::sync::atomic::AtomicUsize;
     use tokio::sync::mpsc;
+    use wsnet_limits::CARRIER_GRACE_SECS;
+
+    /// A transport that can never produce a carrier, so a re-bind fails visibly.
+    struct BarrenTransport;
+
+    impl HubTransport for BarrenTransport {
+        fn authenticate(&self, _auth: Vec<u8>) -> crate::BoxFuture<'static, Result<Vec<u8>, NodeError>> {
+            Box::pin(async { Err(NodeError::Transport("barren".to_string())) })
+        }
+
+        fn bind(
+            &self,
+            _session: BoundSession,
+        ) -> crate::BoxFuture<'static, Result<Vec<CarrierIo>, NodeError>> {
+            Box::pin(async { Err(NodeError::Transport("barren".to_string())) })
+        }
+
+        fn health(
+            &self,
+            _session: BoundSession,
+        ) -> crate::BoxFuture<'static, Result<Vec<Vec<u8>>, NodeError>> {
+            Box::pin(async { Err(NodeError::Transport("barren".to_string())) })
+        }
+    }
+
+    /// A driver with one live carrier, built directly so a state can be driven into
+    /// place rather than waited for.
+    fn test_driver(
+        operations: Arc<Mutex<OperationTable>>,
+    ) -> (Driver, CarrierSource) {
+        test_driver_with(
+            operations,
+            Arc::new(BarrenTransport),
+            None,
+            Duration::from_millis(50),
+        )
+    }
+
+    /// The same, with the transports a recovery would consult made explicit.
+    ///
+    /// The session's own carrier is built here and its sender is dropped before this
+    /// returns, so the session starts life already degraded: that is the state a
+    /// recovery has to deal with, and waiting for a real socket to die would only add
+    /// a timing dependency to every test that needs it.
+    fn test_driver_with(
+        operations: Arc<Mutex<OperationTable>>,
+        transport: Arc<dyn HubTransport>,
+        fallback: Option<Arc<dyn HubTransport>>,
+        grace: Duration,
+    ) -> (Driver, CarrierSource) {
+        let keys = wsnet_crypto::SessionKeys::derive(
+            &wsnet_crypto::Psk::from_bytes([0x5a; 32]),
+            br#"{"a":1}"#,
+            br#"{"b":2}"#,
+        );
+        let session = Session::new(
+            SessionConfig::new("hub-a", "client-a", [0x11; 16], [0x22; 16], Side::Node),
+            keys,
+        );
+        let (_in_tx, in_rx) = mpsc::unbounded_channel();
+        let (uplink, _queue) = wsnet_session::outbound_lanes();
+        let (inbound, uplink, gone, source, health) =
+            Driver::merge_carriers(vec![CarrierIo::new(CarrierKind::Post, in_rx, uplink)], grace);
+        let (commands, command_rx) = mpsc::unbounded_channel();
+        // The send side is kept alive by `commands_out`, so the channel does not
+        // close under the driver.
+        let commands_out = commands.clone();
+        let driver = Driver {
+            handle: session.handle.clone(),
+            events: session.events,
+            outbound: session.outbound,
+            inbound,
+            carriers_gone: gone,
+            commands: command_rx,
+            commands_out,
+            source: source.clone(),
+            health,
+            transport,
+            fallback,
+            rebind_attempt: 0,
+            last_rebind: None,
+            bound: BoundSession {
+                hub_id: "hub-a".to_string(),
+                node_id: "client-a".to_string(),
+                session_id: [0x11; 16],
+                session_epoch: [0x22; 16],
+                bind_key: [0x33; 32],
+            },
+            rebinding: false,
+            uplink,
+            streams: HashMap::new(),
+            services: Vec::new(),
+            policy: InboundPolicy::deny_all(),
+            udp_queue_ttl: Duration::from_millis(1_000),
+            directory: Arc::new(Mutex::new(ServiceDirectory::unknown())),
+            directory_changed: Arc::new(Notify::new()),
+            operations,
+            gone: Arc::new(Notify::new()),
+            closed: Arc::new(AtomicBool::new(false)),
+        };
+        (driver, source)
+    }
+
+    /// A transport that hands out carrier sets it was armed with, and counts calls.
+    ///
+    /// Armed carriers are handed out one `bind` at a time, so a test can say "this set
+    /// can supply a carrier once" without the transport inventing anything. The call
+    /// counter is what makes "which set was consulted" observable — the property under
+    /// test — rather than inferred from the outcome.
+    struct ScriptedTransport {
+        calls: Arc<AtomicUsize>,
+        armed: Mutex<Vec<CarrierIo>>,
+    }
+
+    impl ScriptedTransport {
+        fn new() -> Arc<Self> {
+            Arc::new(ScriptedTransport {
+                calls: Arc::new(AtomicUsize::new(0)),
+                armed: Mutex::new(Vec::new()),
+            })
+        }
+
+        fn arm(&self, io: CarrierIo) {
+            self.armed.lock().unwrap().push(io);
+        }
+
+        fn calls(&self) -> usize {
+            self.calls.load(Ordering::SeqCst)
+        }
+    }
+
+    impl HubTransport for ScriptedTransport {
+        fn authenticate(
+            &self,
+            _auth: Vec<u8>,
+        ) -> crate::BoxFuture<'static, Result<Vec<u8>, NodeError>> {
+            Box::pin(async { Err(NodeError::Transport("scripted".to_string())) })
+        }
+
+        fn bind(
+            &self,
+            _session: BoundSession,
+        ) -> crate::BoxFuture<'static, Result<Vec<CarrierIo>, NodeError>> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            let io = self.armed.lock().unwrap().pop();
+            Box::pin(async move {
+                io.map(|io| vec![io])
+                    .ok_or_else(|| NodeError::Transport("scripted: nothing armed".to_string()))
+            })
+        }
+
+        fn health(
+            &self,
+            _session: BoundSession,
+        ) -> crate::BoxFuture<'static, Result<Vec<Vec<u8>>, NodeError>> {
+            Box::pin(async { Err(NodeError::Transport("scripted".to_string())) })
+        }
+    }
 
     /// §5.3/§6.2: one carrier ending is *reported*, and the session continues on
     /// the others.
@@ -1363,7 +1909,8 @@ mod tests {
             CarrierIo::new(CarrierKind::Post, post_in_rx, post_uplink),
             CarrierIo::new(CarrierKind::Sse, sse_in_rx, sse_uplink),
         ];
-        let (mut inbound, uplink, mut gone) = Driver::merge_carriers(carriers);
+        let (mut inbound, uplink, mut gone, _source, mut health) =
+            Driver::merge_carriers(carriers, Duration::from_secs(CARRIER_GRACE_SECS));
         assert!(
             uplink.is_some(),
             "the POST carrier is the uplink-capable one"
@@ -1371,6 +1918,10 @@ mod tests {
         assert!(
             !uplink.as_ref().expect("just checked").is_closed(),
             "the uplink starts open"
+        );
+        assert!(
+            !health.is_degraded(),
+            "a session with an uplink is not degraded"
         );
 
         // Both alive: a record from either reaches the session, and nothing is
@@ -1392,20 +1943,417 @@ mod tests {
         assert_eq!(event.kind, CarrierKind::Sse);
         assert!(!event.kind.is_uplink_capable());
 
+        // A downlink-only carrier dying is *not* a degraded session: the uplink is
+        // still there, so §5.3's grace has not started and the state machine must not
+        // claim it has. Without this the grace would expire on a session that was
+        // never actually unable to carry traffic.
+        assert!(!health.carrier_gone(event.generation));
+        assert!(
+            !health.is_degraded(),
+            "losing a downlink-only carrier leaves the uplink intact"
+        );
+        assert!(
+            health.deadline().is_none(),
+            "the grace may only start when the session has no uplink"
+        );
+
         // The session continues: the POST carrier still delivers.
         post_in_tx.send(vec![2]).unwrap();
         assert_eq!(inbound.recv().await, Some(vec![2]));
 
-        // And when the last carrier goes, the data path closes — which is the
-        // existing signal that the session is over.
+        // And when the last carrier goes, the *death* is what reports it — not the
+        // merged channel closing. That distinction is the whole subject of §5.3's
+        // grace: the session outlives every carrier for as long as the grace allows,
+        // so the fan-in channel is deliberately kept open by the session's own
+        // plumbing and can no longer be used as a "the session is over" signal. An
+        // earlier version did use it, which meant a carrier death ended the session
+        // instantly and the grace could never be honoured at all.
         drop(post_in_tx);
-        assert_eq!(inbound.recv().await, None);
+        let last = tokio::time::timeout(Duration::from_secs(5), gone.recv())
+            .await
+            .expect("the last death must be reported")
+            .expect("the report is delivered");
+        assert_eq!(last.kind, CarrierKind::Post);
+        assert!(
+            health.carrier_gone(last.generation),
+            "losing the uplink is the news that starts the grace"
+        );
+        assert!(health.is_degraded());
+        let deadline = health.deadline().expect("the grace started");
+        assert!(
+            !health.grace_expired(deadline - Duration::from_millis(1)),
+            "the grace must not expire early"
+        );
+        assert!(
+            health.grace_expired(deadline),
+            "the grace must expire at its deadline"
+        );
+
+        // A *repeat* report of the same death is not news, and this assertion is what
+        // makes the live-generation set load-bearing: the driver gates a re-bind on
+        // this return value, so without a generation check a duplicate report would
+        // start a fresh recovery attempt on a session that had already lost
+        // everything — again for every report that arrived.
+        assert!(
+            !health.carrier_gone(last.generation),
+            "a death reported twice is only news once"
+        );
+        assert!(
+            health.grace_expired(deadline),
+            "and a repeat report must not push the grace's deadline back"
+        );
+    }
+
+    /// §5.3's recovery: a replacement carrier on the same session clears the grace.
+    #[tokio::test]
+    async fn a_replacement_carrier_recovers_the_session_inside_the_grace() {
+        let (post_in_tx, post_in_rx) = mpsc::unbounded_channel();
+        let (post_uplink, _post_queue) = wsnet_session::outbound_lanes();
+        let (mut inbound, uplink, mut gone, source, mut health) = Driver::merge_carriers(
+            vec![CarrierIo::new(CarrierKind::Post, post_in_rx, post_uplink)],
+            Duration::from_secs(CARRIER_GRACE_SECS),
+        );
+        assert!(uplink.is_some());
+        assert!(!health.is_degraded());
+
+        // The uplink dies: degraded, grace running. The merged channel stays open —
+        // see the previous test — so the death is what reports it.
+        drop(post_in_tx);
+        let dead = gone.recv().await.expect("the death is reported");
+        assert!(health.carrier_gone(dead.generation));
+        assert!(health.is_degraded());
+        assert!(health.deadline().is_some());
+
+        // A replacement binds onto the same session. It gets a *new* generation, and
+        // the session is whole again.
+        let (replacement_in_tx, replacement_in_rx) = mpsc::unbounded_channel();
+        let (replacement_uplink, _replacement_queue) = wsnet_session::outbound_lanes();
+        let generation = health.attach(true);
+        assert!(
+            source
+                .attach(
+                    CarrierIo::new(CarrierKind::Post, replacement_in_rx, replacement_uplink),
+                    generation
+                )
+                .is_some(),
+            "the replacement is uplink-capable"
+        );
+        assert!(
+            !health.is_degraded(),
+            "binding a replacement inside the grace recovers the session"
+        );
+        assert!(
+            health.deadline().is_none(),
+            "a recovered session has no grace running"
+        );
+
+        // And the replacement really carries: this is what makes "recovered" mean
+        // something rather than only the state flag having moved.
+        replacement_in_tx.send(vec![9]).unwrap();
+        assert_eq!(inbound.recv().await, Some(vec![9]));
+
+        // The dead carrier's *late* report must be harmless now: §5.3's recovery
+        // replaces a carrier, so the old one's task finishing afterwards cannot be
+        // allowed to clear the new uplink or restart the grace.
+        assert!(
+            !health.carrier_gone(dead.generation),
+            "a replaced carrier's death is not news"
+        );
+        assert!(
+            !health.is_degraded(),
+            "the old death must not un-recover the session"
+        );
+        assert!(
+            health.deadline().is_none(),
+            "and it must not start a grace for a session that has an uplink"
+        );
+    }
+
+    /// §5.3: no uplink means no new streams, answered at once.
+    ///
+    /// The alternative — accepting the `Open` and letting the session's own deadlines
+    /// clean it up — is not merely slower to report: it makes a session that cannot
+    /// carry anything look busy, and it spends a stream id on an operation that was
+    /// never going to run.
+    #[tokio::test]
+    async fn a_degraded_session_takes_no_new_stream() {
+        let operations = Arc::new(Mutex::new(OperationTable::new(OperationConfig::default())));
+        let (mut driver, _source) = test_driver(operations);
+
+        // The carrier's sender is dropped inside `test_driver`, so its death is
+        // already on the way. Nothing else can make this session degraded, which is
+        // the point: the state is *derived* from the carrier going away.
+        let gone = driver
+            .carriers_gone
+            .recv()
+            .await
+            .expect("the carrier's death is reported");
+        assert!(driver.health.carrier_gone(gone.generation));
+        assert!(driver.health.is_degraded());
+
+        let (reply_tx, reply_rx) = oneshot::channel();
+        driver.begin_open_or_refuse(
+            Destination::address("127.0.0.1", 443),
+            Proto::Tcp,
+            Vec::new(),
+            [0x55; 16],
+            reply_tx,
+        );
+        let answer = tokio::time::timeout(Duration::from_secs(2), reply_rx)
+            .await
+            .expect("a degraded session must answer at once instead of queueing the Open")
+            .expect("the reply channel must not be dropped");
+        assert!(
+            matches!(answer, Err(NodeError::CarrierClosed)),
+            "the refusal must be a carrier-closed error, got {:?}",
+            answer.as_ref().err()
+        );
+        assert!(
+            driver.streams.is_empty(),
+            "a refused Open must not register a stream"
+        );
+        assert!(
+            driver.outbound.try_recv().is_err(),
+            "a refused Open must not put an Open record on the session"
+        );
+    }
+
+    /// §5.3's grace expiring: pending operations are declared *unknown*, not failed.
+    ///
+    /// The distinction is the whole reason this path needs its own test. An operation
+    /// that may already have executed on the far side cannot be reported as a plain
+    /// failure, because §5.2 lets a caller retry inside the idempotency window and a
+    /// retry must not re-execute it. The verdict therefore has to reach the *table*,
+    /// or a retry would find no record and run a second time.
+    #[tokio::test]
+    async fn the_grace_expiry_declares_pending_operations_unknown() {
+        let operations = Arc::new(Mutex::new(OperationTable::new(OperationConfig::default())));
+        let request_id = [0x44u8; 16];
+        let hash = OperationHash::of(b"open 127.0.0.1:443");
+        assert!(matches!(
+            lock(&operations)
+                .begin(request_id, hash, 0)
+                .expect("the table admits the first attempt"),
+            Admit::Execute
+        ));
+
+        let (mut driver, _source) = test_driver(Arc::clone(&operations));
+        let gone = driver
+            .carriers_gone
+            .recv()
+            .await
+            .expect("the carrier's death is reported");
+        assert!(driver.health.carrier_gone(gone.generation));
+        driver.uplink = None;
+
+        let (tx, mut stream_rx) = mpsc::unbounded_channel();
+        let (reply_tx, reply_rx) = oneshot::channel();
+        driver.streams.insert(
+            7,
+            StreamSlot {
+                tx,
+                stream: None,
+                reply: Some(reply_tx),
+                request_id,
+                opened_at: Instant::now(),
+                queried_at: None,
+            },
+        );
+
+        driver.give_up_degraded();
+
+        assert!(
+            driver.streams.is_empty(),
+            "the grace expiry abandons every stream the session was tracking"
+        );
+        assert!(
+            matches!(
+                stream_rx.recv().await,
+                Some(StreamMsg::Reset(ResetReason::Timeout))
+            ),
+            "the local reader is told the stream is over rather than left waiting"
+        );
+        assert!(
+            matches!(reply_rx.await, Ok(Err(NodeError::OpenUnknown))),
+            "a pending Open is answered *unknown*: it may have executed"
+        );
+
+        let verdict = lock(&operations)
+            .begin(request_id, hash, now_ms())
+            .expect("the settled record is still in the table");
+        match verdict {
+            Admit::Cached(Outcome::Failed(bytes)) => assert_eq!(
+                bytes,
+                b"result unknown".to_vec(),
+                "the cached verdict must say unknown, so a retry is not answered as never-run"
+            ),
+            other => panic!("the retry must be answered from the cache, got {other:?}"),
+        }
+    }
+
+    /// §6.3: a degraded session recovers on the *fallback* carrier set.
+    ///
+    /// This is the property that makes `data_fallback` a live setting rather than a
+    /// parsed-and-ignored key: "WS 故障可同会话恢复" names a carrier set other than the
+    /// one that failed, so the recovery has to consult that set. The counters are what
+    /// make it observable — asserting only that the session recovered would also be
+    /// satisfied by asking the primary again, which is the behaviour being ruled out.
+    #[tokio::test]
+    async fn a_degraded_session_recovers_on_the_fallback_carrier_set() {
+        let operations = Arc::new(Mutex::new(OperationTable::new(OperationConfig::default())));
+        let primary = ScriptedTransport::new();
+        let fallback = ScriptedTransport::new();
+        let (recovered_in_tx, recovered_in_rx) = mpsc::unbounded_channel();
+        let (recovered_uplink, _recovered_queue) = wsnet_session::outbound_lanes();
+        fallback.arm(CarrierIo::new(
+            CarrierKind::Post,
+            recovered_in_rx,
+            recovered_uplink,
+        ));
+
+        let (driver, _source) = test_driver_with(
+            Arc::clone(&operations),
+            Arc::clone(&primary) as Arc<dyn HubTransport>,
+            Some(Arc::clone(&fallback) as Arc<dyn HubTransport>),
+            Duration::from_secs(CARRIER_GRACE_SECS),
+        );
+        let handle = driver.handle.clone();
+        let finished = tokio::spawn(driver.run());
+
+        // The driver's own carrier is already gone (the helper dropped its sender), so
+        // the first tick after the death starts a recovery. Waiting for `Ready` is the
+        // observable end of §5.3's "Degraded -> recovered inside the grace".
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while handle.state() != SessionState::Ready {
+            assert!(
+                Instant::now() < deadline,
+                "the session never recovered; state is {:?}, fallback calls {}, primary calls {}",
+                handle.state(),
+                fallback.calls(),
+                primary.calls()
+            );
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+
         assert_eq!(
-            tokio::time::timeout(Duration::from_secs(5), gone.recv())
-                .await
-                .expect("the last death must be reported")
-                .map(|event| event.kind),
-            Some(CarrierKind::Post)
+            fallback.calls(),
+            1,
+            "the recovery must consult the fallback set"
+        );
+        assert_eq!(
+            primary.calls(),
+            0,
+            "the set that just failed must not be asked first inside the grace"
+        );
+
+        // The recovered carrier is really carrying: a record handed to it reaches the
+        // session. Without this, "recovered" would only mean a state flag moved.
+        recovered_in_tx
+            .send(vec![0xaa, 0xbb])
+            .expect("the recovered carrier's channel is alive");
+
+        // The carrier dying again degrades the session again, and the search restarts
+        // from the fallback: a recovered session is whole, so the attempt counter is
+        // reset rather than left where the last search stopped.
+        drop(recovered_in_tx);
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while handle.state() != SessionState::Degraded {
+            assert!(
+                Instant::now() < deadline,
+                "the second death must be reported; state is {:?}",
+                handle.state()
+            );
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while fallback.calls() < 2 {
+            assert!(
+                Instant::now() < deadline,
+                "a new degraded period must start its own search"
+            );
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+
+        // And the numbers are the ones a *spaced* retry produces rather than a spin:
+        // with a one-second interval and a ten-second grace the primary is asked at
+        // most a handful of times, never hundreds.
+        assert!(
+            primary.calls() <= 5,
+            "the primary must be retried on an interval, not in a loop ({} calls)",
+            primary.calls()
+        );
+        finished.abort();
+    }
+
+    /// §5.3's grace expiring *in the loop*, which is where the deadline is checked.
+    ///
+    /// The state machine above can be right while the loop never consults it, and that
+    /// failure mode is invisible to any test that drives the state directly. So this
+    /// runs the real driver: the only carrier is already gone, no transport can supply
+    /// another, and the session must therefore end by itself, on its grace, with the
+    /// pending operation answered.
+    #[tokio::test]
+    async fn the_driver_ends_the_session_when_the_grace_expires() {
+        let operations = Arc::new(Mutex::new(OperationTable::new(OperationConfig::default())));
+        let request_id = [0x66u8; 16];
+        let hash = OperationHash::of(b"open example.com:443");
+        lock(&operations)
+            .begin(request_id, hash, 0)
+            .expect("the table admits the first attempt");
+
+        let (mut driver, _source) = test_driver(Arc::clone(&operations));
+        assert_eq!(
+            driver.health.grace,
+            Duration::from_millis(50),
+            "this test's deadline is the short one it constructed"
+        );
+        let (tx, mut stream_rx) = mpsc::unbounded_channel();
+        let (reply_tx, reply_rx) = oneshot::channel();
+        driver.streams.insert(
+            11,
+            StreamSlot {
+                tx,
+                stream: None,
+                reply: Some(reply_tx),
+                request_id,
+                opened_at: Instant::now(),
+                queried_at: None,
+            },
+        );
+
+        let finished = tokio::spawn(driver.run());
+
+        // The operation is answered, and answered as unknown.
+        assert!(
+            matches!(
+                tokio::time::timeout(Duration::from_secs(5), reply_rx)
+                    .await
+                    .expect("the grace must expire without anything else happening"),
+                Ok(Err(NodeError::OpenUnknown))
+            ),
+            "a pending Open is answered *unknown* when the grace runs out"
+        );
+        // The local reader learns the stream is over.
+        assert!(
+            matches!(
+                stream_rx.recv().await,
+                Some(StreamMsg::Reset(ResetReason::Timeout))
+            ),
+            "the stream the session was tracking is reset"
+        );
+        // And the loop really ended rather than merely answering once: a session that
+        // kept running would keep accepting commands and reporting `Ready`.
+        tokio::time::timeout(Duration::from_secs(5), finished)
+            .await
+            .expect("the driver must stop when the grace expires")
+            .expect("the driver task must not panic");
+
+        let verdict = lock(&operations)
+            .begin(request_id, hash, now_ms())
+            .expect("the settled record is still in the table");
+        assert!(
+            matches!(verdict, Admit::Cached(Outcome::Failed(_))),
+            "the loop's grace expiry must leave the same unknown verdict behind"
         );
     }
 }

@@ -265,6 +265,24 @@
 - **按跳扣减 TTL 的澄清**：会排队的那一跳（节点侧 SOCKS UDP 的 association 队列）本来就在发送时用 `remaining_ttl(now)` 扣掉自己的等待；UDP Local Forward 的 listener 在 `pop_ready` 里丢弃并计数自己队列中超时的数据报，所以不会迟到转发。**仍做不到精确传递**：forward 的 listener→pump 之间传的是裸 `Vec<u8>`（没有入队时刻），pump 只能授予一个新预算；Hub 中继那一跳只在一次同步事件分发内存在。要真正端到端递减，需要把入队时刻随载荷一起传下去。
 - **P07 的其余部分仍未做**：UDP 命名服务的真正实现（现在是在绑定前拒绝）、**节点侧**的逐跳 UDP 中继（Hub bridge 的那一段本轮已实现）、`datagram_id` 在 Hub 侧的同样抑制。
 
+**P06 进度（第二轮）：同会话换载体——`resume_grace_secs` 与 `data_fallback` 从死配置变成活配置**
+
+- **两块死配置，两个都补了**。`[transport] resume_grace_secs` 被解析、被校验（`1..=CARRIER_GRACE_SECS`），然后**没有任何调用方**；`data_fallback` 同理。于是 §5.3 的"grace 到期则停止接收该会话新流、所有 pending 明确失败"在代码里**一个字都没有**，而 §6.3 的"WS 故障可同会话恢复"也只是一句话：节点丢掉上行后仍然名义上 `Ready`，每个操作各自等到自己的期限才失败。
+- **载体设施必须活过载体**。原来的 `merge_carriers` 把 fan-in 的 sender 放在函数里，随第一个载体一起生、一起灭：**任何**载体一死，合并通道就关闭，`Wake::Inbound(None)` 直接把会话结束掉。现在 sender 由 `CarrierSource` 持有（挂在 `Driver` 上），所以"载体全没了"不再等于"通道关了"，而只能由 `CarrierGone` 逐条报告——这正是 grace 能被尊重的前提。**这个改动本身要诚实标注**：`Wake::Inbound(None)` 与 `Wake::CarrierGone(None)` 现在**不可达**（注释写明了原因，保留是因为删掉后一旦有人再把 sender 移走就会变成自旋）。
+- **按"代"记账，而不是按计数**。`CarrierHealth` 里是 `BTreeMap<代, 是否能上行>` 而不是 `usize live`：§5.3 的恢复是**替换**一个载体，死掉那个的任务会在替换装好之后才结束，于是同一代会被报告第二次——计数会因此减两次，会话看起来又少了它其实还握着的载体。旧代的死亡既不能清掉新上行，也不能重启 grace。
+- **§5.3 三条规则都落地了**：
+  - **无上行不收新流**：`begin_open_or_refuse` 立刻回 `CarrierClosed`，而不是排队等 Open 期限 + Query + Query grace 才说同一句话；同时不注册流、不往会话放 `Open` 记录。
+  - **grace 到期**：`StallCheck` 里检查（**必须**是定时器——没有载体的会话收不到任何东西，没有事件能唤醒循环）。到期时逐流 `Reset{Timeout}`、未答的 `Open` 回 `OpenUnknown`，并且把 `Outcome::Failed("result unknown")` **写进 operation table**。最后一条是要害：§5.2 允许调用方在幂等窗口内重试，如果表里没记录，重试会被当成"从没执行过"再跑一遍——而它可能已经在远端执行了。
+  - **恢复**：`spawn_rebind` 用 `Command::Rebound` 把结果回送给驱动，而不是在循环里 `await`——绑定是网络 IO，在循环里等会把幸存载体还在送的东西一起停住。同一次降级期间按 `REBIND_RETRY_INTERVAL`（1 秒）间隔重试，因为 grace 存在的意义就是允许不止一次尝试。
+- **`data_fallback` 现在决定用哪套载体恢复**：`spawn_rebind` 在 fallback 与 primary 之间**交替**（第 0、2、4 次用 fallback，第 1、3 次用 primary），恢复成功后计数归零。只试一次 fallback 是不够的，只试 primary 则等于去问刚刚失败的那套载体。
+- **fallback 规则抽成一个函数**（`node.rs::fallback_factory`），因为里面有一条容易写反的规则：fallback 是**与 primary 不同**的载体族，所以它只在 primary 是 WebSocket 时存在；`data_fallback = true` 但 primary 已经是 POST 对的部署**没有**另一个族可退——凭空造一个（比如退到 WebSocket）会把部署搬到它配置没选的载体族上。
+- **判定性（四条，都实测并还原）**：
+  1. `CarrierHealth::carrier_gone` 去掉"这不在此代中"的判断 → `a_carrier_ending_is_reported_without_ending_the_session` 失败在 `"a death reported twice is only news once"`。
+  2. `begin_open_or_refuse` 的降级判断短路成恒假 → `a_degraded_session_takes_no_new_stream` 失败在 `"a degraded session must answer at once instead of queueing the Open: Elapsed(())"`。
+  3. `give_up_degraded` 里不写 verdict → 两条测试失败，其中 `the_grace_expiry_declares_pending_operations_unknown` 给出 `"the retry must be answered from the cache, got AlreadyPending"`——**这正是"重试被当成从没执行过"那个失败模式的直接证据**。
+  4. 循环里的 `grace_expired` 短路成恒假 → `the_driver_ends_the_session_when_the_grace_expires` 失败在 `"the grace must expire without anything else happening: Elapsed(())"`；`spawn_rebind` 里 `use_fallback` 恒假 → `a_degraded_session_recovers_on_the_fallback_carrier_set` 失败并打印 `state is Degraded, fallback calls 0, primary calls 8`（也顺带证明了重试确实是按间隔而不是自旋）；`fallback_factory` 忽略 `data_fallback` → `the_fallback_carrier_set_follows_section_6_3` 失败在 `"data_fallback = false must remove the fallback carrier set"`。
+- **仍未做**：WS 黑洞时停止背景请求。
+
 **P07 进度（续六）：Hub 侧的 `datagram_id` 抑制——把 §7.4 的窗口收成一处**
 
 - **这一条在 README 里挂了好几轮**，而它值得做的理由不是"对称"：节点出口一直在做有界抑制，Hub 出口没做。这个不对称看起来很自然（"调用方总是会去重"），但问一句*在哪里去*就站不住了——会话层丢的是**重放的 envelope**（§4.2，按 `packet_no`），而一个 `datagram_id` 已被用过的数据报**根本不是重放的 envelope**：它是一条全新的、合法的记录，id 是它唯一在说"这条你看过了"的地方。§7.4 把这个含义放在 id 上，所以检查必须放在**数据报变成副作用**的每一处，Hub 出口正是这样一处。
