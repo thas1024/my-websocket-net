@@ -53,7 +53,7 @@
 
 ### 实测记录
 
-`cargo test --workspace` 为 **742 passed / 0 failed**（P07 续：UDP 队列 TTL 接通 Local Forward 之后；按提交号对应的 Linux 记录见下），`cargo clippy --workspace --all-targets -- -D warnings` 干净。
+`cargo test --workspace` 为 **751 passed / 0 failed**（P08 同主机共享 nonce 登记落地后；按提交号对应的 Linux 记录见下），`cargo clippy --workspace --all-targets -- -D warnings` 干净。
 
 **二进制产物**（P12 的一部分，两端都是 `cargo build --release --bin wsnet --bin wsnetd`，产物在各自的 `target/release/`，不随仓库提交）：
 
@@ -102,7 +102,7 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
 | T01 | 部分 | `wsnet-crypto` 方向密钥/AAD 单测 + `wsnet-hub` 断言派生的会话密钥能开 AuthOk 之后的记录；**没有独立固定的握手期望向量**，也没有换 epoch 的失败断言 |
 | T02 | 覆盖 | `PacketNo` 不可复用且禁止回绕、旧 epoch 会话失效都有单测；stream_id 分配改 CAS 后不会再回绕复用（新增边界回归） |
 | T03 | 覆盖 | `nonce.rs`：并发仅一次登记、满载不驱逐有效记录、窗口内重放始终被拒、未来 timestamp 覆盖整个可接受区间 |
-| T04 | **部分（同路径互斥 ≠ 同 hub_id 单副本；共享登记未实现）** | 重启拒重放已覆盖（持久日志 + Hub 测试）。`wsnet-auth-store` 的 `lock` 模块在打开持久 nonce 日志前对 `<log>.lock` 取得排他系统锁（Unix `libc::flock`；Windows 以 `share_mode(0)` 打开，**不是** `LockFileEx`），第二个持有者在 `Hub::new` 就拿到 `AuthStoreError::StoreLocked{path, holder}`。锁由内核在进程退出时释放，不留需手工清理的哨兵文件；持有者把 `pid` 写进独立文件 `<log>.holder`。**这条锁只保证"同一个日志路径不被两个进程打开"**，它既不限制不同路径或内存模式的同 `hub_id` 实例，也没有让多副本正确协作；§5.1 要求的强一致共享登记仍未实现。~~**另有一处未修缺陷**：日志损坏后的隔离期只存在内存（`nonce.rs` 的 `paused_until_ms`），而修整/替换日志是持久的，因此隔离期内再次重启会读到干净日志并可能重放已登记 nonce~~——**P01 已修**：隔离期现在落在 `<log>.state`（一行 CRC32 校验的记录，含 `initialized_at`/`quarantined_at`/`reason`），`open` 分三段走（先读状态决定是否隔离 → 重放并在任何修补**之前**记录 hold → 恢复之后再套用记录的 hold，因为 `NonceStore::restore` 会换掉整张表、把先前设的期限抹掉）。回归 `a_damaged_log_stays_on_hold_across_consecutive_restarts`（去掉状态持久化即在**第二次**重启上失败）与 `a_damaged_log_is_quarantined_before_it_is_replaced`。`docs/USAGE.md` §3.3 写明备份必须连日志一起、删除整个目录仍然无法与首次安装区分。跨 Hub 不共享 `hub_id` 的行为仍没有测试。这是本仓库唯一一处自有 `unsafe`（`libc::flock`，仅 Unix），为此本 crate 用 `deny(unsafe_code)` 而非 `forbid` |
+| T04 | **部分（同主机多实例共享登记已实现并跨进程验证；跨主机仍缺）** | 重启拒重放已覆盖（持久日志 + Hub 测试）。`wsnet-auth-store` 的 `lock` 模块在打开持久 nonce 日志前对 `<log>.lock` 取得排他系统锁（Unix `libc::flock`；Windows 以 `share_mode(0)` 打开，**不是** `LockFileEx`），第二个持有者在 `Hub::new` 就拿到 `AuthStoreError::StoreLocked{path, holder}`。锁由内核在进程退出时释放，不留需手工清理的哨兵文件；持有者把 `pid` 写进独立文件 `<log>.holder`。**这条锁只保证"同一个日志路径不被两个进程打开"**，它既不限制不同路径或内存模式的同 `hub_id` 实例，也没有让多副本正确协作。**§5.1 的共享登记现在有了同主机的实现**：`server.auth_nonce_db` 指向一个 SQLite 库（`wsnet-auth-store/src/shared.rs`），唯一性是 nonce 键 `(hub_id,key_id,node_id,nonce)`，窗口/时钟/容量检查与插入在同一个 `BEGIN IMMEDIATE` 事务里完成，`synchronous = FULL` 保证 `Ok` 只在提交之后、任何错误都拒绝（无内存回退），完整性检查失败则**启动失败**而不是当空库重建。跨进程验证在 `crates/wsnet-auth-store/tests/shared_processes.rs`：两个**独立子进程**争同一个 nonce 只有一个成功（另一个拿到 `Duplicate`）、`kill -9` 之后登记仍在、不可读的"数据库"是错误。~~隔离期只存在内存~~——**P01 已修**（见下方缺陷表）。**仍缺**：跨主机的权威端（PostgreSQL 或其等价物）没有实现，所以"同一 `hub_id` 跨主机只能有一个副本"仍不成立；两个键同时配置由校验拒绝。**测试覆盖的边界**：上面那两条跨进程测试证明的是跨进程可见性与拒绝种类，**没有**制造事务真正重叠的时序——把 `BEGIN IMMEDIATE` 换成 `DEFERRED` 后它们照样通过（已实测），因此 `IMMEDIATE` 是构造上的选择而非测试证明的性质。跨 Hub 不共享 `hub_id` 的行为仍没有测试。这是本仓库唯一一处自有 `unsafe`（`libc::flock`，仅 Unix），为此本 crate 用 `deny(unsafe_code)` 而非 `forbid` |
 | T05 | **部分** | 同 `request_id` 同内容只拨号一次、异内容 `conflict`、`QueryResult` 从表里回答已有测试；**节点侧"超时→查询→按有效结果决定"已实现并测试**（丢失 `OpenResult` 后查询一次、不重复拨号、拿不到答案时报告 `OpenUnknown`／"结果未知"）；仍缺**跨载体重试**与**跨 Hub 结果未知不自动补做**的端到端测试 |
 | T06 | 部分 | 候选 `attempt_id`/`CancelCandidate` 与预算常量已实现；候选竞争与落选释放有单测，端到端未专门测 |
 | T07 | **未验证** | 三种 profile 模板可逆、业务 `no-store`、WS 载体的字节往返有测试；**WS 黑洞时关闭背景请求 + 退回 POST+SSE 真实字节往返**没有测试，且载体是启动时二选一 |

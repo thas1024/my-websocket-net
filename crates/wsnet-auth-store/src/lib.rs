@@ -24,6 +24,7 @@ pub mod durable;
 pub mod lock;
 pub mod nonce;
 pub mod replay;
+pub mod shared;
 pub mod state;
 
 pub use durable::{DurableNonceStore, LOG_HEADER};
@@ -33,4 +34,5 @@ pub use nonce::{
     STORAGE_RECOVERY_MARGIN_SECS,
 };
 pub use replay::{ReplayError, ReplayWindow};
+pub use shared::{NonceAuthority, SharedNonceStore};
 pub use state::{StoreState, STATE_HEADER};

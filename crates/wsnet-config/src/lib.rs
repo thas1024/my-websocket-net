@@ -131,6 +131,12 @@ pub enum ConfigError {
         /// Field path.
         field: String,
     },
+    /// Two settings that cannot both decide the same thing were both given.
+    #[error("{}: these settings conflict; keep one", fields.join(" and "))]
+    ConflictingFields {
+        /// Field paths, in the order the operator should read them.
+        fields: Vec<String>,
+    },
     /// A name was used twice in one list.
     #[error("{field}: `{value}` appears more than once")]
     Duplicate {
@@ -758,6 +764,15 @@ pub struct ServerSection {
     /// Where nonce records are persisted, if they are.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auth_nonce_store: Option<PathBuf>,
+    /// A §5.1 *shared* registry several Hub instances authenticate against.
+    ///
+    /// Distinct from `auth_nonce_store`, and not a synonym for it: the log there
+    /// protects one instance (it takes an exclusive lock, so a second one refuses to
+    /// start), while this is a transactional database whose uniqueness unit is the
+    /// nonce key itself. Setting both would leave the operator with two authorities
+    /// and no rule for which one decides, so the schema refuses the combination.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth_nonce_db: Option<PathBuf>,
     /// Site served to unauthenticated or unrecognised requests.
     #[serde(default = "default_decoy_site")]
     pub decoy_site: String,
@@ -773,6 +788,7 @@ impl Default for ServerSection {
             auth_window_secs: default_auth_window(),
             auth_nonce_max_per_node: default_nonce_max(),
             auth_nonce_store: None,
+            auth_nonce_db: None,
             decoy_site: default_decoy_site(),
         }
     }
@@ -805,6 +821,24 @@ impl ServerSection {
                     field: "server.auth_nonce_store".to_string(),
                 });
             }
+        }
+        if let Some(db) = &self.auth_nonce_db {
+            if db.as_os_str().is_empty() {
+                return Err(ConfigError::EmptyField {
+                    field: "server.auth_nonce_db".to_string(),
+                });
+            }
+        }
+        // §5.1 has one authority per `hub_id`. A log *and* a shared registry would
+        // leave the operator with two, and no rule for which one decides, so the
+        // schema refuses the pair rather than picking one silently.
+        if self.auth_nonce_store.is_some() && self.auth_nonce_db.is_some() {
+            return Err(ConfigError::ConflictingFields {
+                fields: vec![
+                    "server.auth_nonce_store".to_string(),
+                    "server.auth_nonce_db".to_string(),
+                ],
+            });
         }
         check_non_empty("server.decoy_site", &self.decoy_site)
     }

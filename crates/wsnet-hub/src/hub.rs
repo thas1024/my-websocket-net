@@ -33,7 +33,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use axum::Router;
 use tokio::net::TcpListener;
-use wsnet_auth_store::{AuthStoreError, DurableNonceStore, NonceKey, NonceStoreConfig, Now};
+use wsnet_auth_store::{AuthStoreError, DurableNonceStore, NonceAuthority, NonceKey, NonceStoreConfig, Now, SharedNonceStore};
 use wsnet_config::{ServerConfig, ServerSection};
 use wsnet_crypto::Psk;
 use wsnet_limits::BIND_PROOF_TTL_SECS;
@@ -390,7 +390,7 @@ pub struct Hub {
     relay: RelayAllow,
     /// Section 9.3's egress guard, derived from the same ACL rules.
     egress: EgressPolicy,
-    nonces: Mutex<DurableNonceStore>,
+    nonces: Mutex<NonceAuthority>,
     binds: Mutex<BindProofRegistry>,
     registry: Mutex<Registry>,
     /// The newest authenticated session per node (§5.5).
@@ -462,9 +462,32 @@ impl Hub {
         // keeps the same behaviour it always had, and a restart reopens the
         // replay window the design accepts for a single-process deployment.
         let clock = Clock::new();
-        let nonces = match &config.server.auth_nonce_store {
-            Some(path) => DurableNonceStore::open(path, nonce_config, clock.now())?,
-            None => DurableNonceStore::in_memory(nonce_config)?,
+        // §5.1: the authority is chosen once, here. A log protects this one instance;
+        // a shared registry is what lets several instances authenticate against one
+        // authority, which is the case the path lock cannot cover.
+        let nonces = match (&config.server.auth_nonce_store, &config.server.auth_nonce_db) {
+            (Some(_), Some(_)) => {
+                // The schema refuses this pair, so reaching here means the Hub was
+                // built from a config that skipped validation.
+                return Err(HubStartError::NonceStore(AuthStoreError::Storage {
+                    path: "server.auth_nonce_store / server.auth_nonce_db".to_string(),
+                    message: "both a nonce log and a shared registry were configured"
+                        .to_string(),
+                }));
+            }
+            (Some(path), None) => NonceAuthority::Log(Box::new(DurableNonceStore::open(
+                path,
+                nonce_config,
+                clock.now(),
+            )?)),
+            (None, Some(path)) => NonceAuthority::Shared(Box::new(SharedNonceStore::open(
+                path,
+                nonce_config,
+                clock.now(),
+            )?)),
+            (None, None) => NonceAuthority::Log(Box::new(DurableNonceStore::in_memory(
+                nonce_config,
+            )?)),
         };
         if let Some(reason) = nonces.loss_reason() {
             // Authentication is closed for 2W + margin and reopens by itself;

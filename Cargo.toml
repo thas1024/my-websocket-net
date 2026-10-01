@@ -71,6 +71,10 @@ base64 = "0.22"
 bytes = "1"
 futures-util = "0.3"
 ipnet = "2"
+
+# §5.1's shared nonce registry: a real transactional store rather than a path lock.
+# `bundled` compiles SQLite itself, so a deployment needs no system library.
+rusqlite = { version = "0.32", features = ["bundled"] }
 url = "2"
 
 # async runtime and I/O
