@@ -59,7 +59,7 @@ enum Mode {
 /// Records every `open` call so a test can assert on dial counts.
 struct StubOpener {
     calls: AtomicUsize,
-    seen: Mutex<Vec<(Destination, Proto, Vec<String>)>>,
+    seen: Mutex<Vec<ForwardSpec>>,
     mode: Mode,
 }
 
@@ -76,23 +76,18 @@ impl StubOpener {
         self.calls.load(Ordering::SeqCst)
     }
 
-    fn seen(&self) -> Vec<(Destination, Proto, Vec<String>)> {
+    fn seen(&self) -> Vec<ForwardSpec> {
         self.seen.lock().expect("seen mutex").clone()
     }
 }
 
 impl ForwardOpener for StubOpener {
-    fn open(
-        &self,
-        destination: Destination,
-        proto: Proto,
-        via: Vec<String>,
-    ) -> BoxFuture<'static, Result<BoxDuplex, ForwardError>> {
+    fn open(&self, spec: &ForwardSpec) -> BoxFuture<'static, Result<BoxDuplex, ForwardError>> {
         self.calls.fetch_add(1, Ordering::SeqCst);
         self.seen
             .lock()
             .expect("seen mutex")
-            .push((destination, proto, via));
+            .push(spec.clone());
         let mode = self.mode.clone();
 
         Box::pin(async move {
@@ -268,11 +263,38 @@ async fn the_opener_receives_the_configured_destination() {
     let seen = opener.seen();
     assert_eq!(seen.len(), 1);
     assert_eq!(
-        seen[0].0,
+        seen[0].destination,
         Destination::node_address("client-a", "127.0.0.1", 22)
     );
-    assert_eq!(seen[0].1, Proto::Tcp);
-    assert_eq!(seen[0].2, vec!["client-b".to_string()]);
+    assert_eq!(seen[0].proto, Proto::Tcp);
+    assert_eq!(seen[0].via, vec!["client-b".to_string()]);
+}
+
+/// §8's Hub choice is a property of the forward, and the opener is the only place it
+/// can be acted on.
+///
+/// The stub records the whole spec it was handed, so this pins the interface change
+/// that made "two forwards on one destination, different Hubs" possible: the opener
+/// receives the forward, not just its destination.
+#[tokio::test]
+async fn the_opener_receives_the_whole_forward_spec() {
+    let opener = StubOpener::new(Mode::Serve);
+    let spec = service_spec("a-web").with_hub("hub-b");
+    let (_manager, _tx, addr) = running_manager(spec, Arc::clone(&opener)).await;
+    let _client = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(addr))
+        .await
+        .unwrap()
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(80)).await;
+
+    let seen = opener.seen();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].name, "a-web");
+    assert_eq!(
+        seen[0].hub, "hub-b",
+        "the Hub the operator chose must be visible to the opener"
+    );
+    assert_eq!(seen[0].destination, Destination::service("client-a", "web"));
 }
 
 /// USAGE.md section 7 step 1: the local socket is not read, and nothing is

@@ -10,24 +10,39 @@
 //!
 //! Fail-closed is again the whole design. Every error path returns an error and there is
 //! no in-memory fallback, because a local cache is exactly what the other instances
-//! cannot see. Two answers deserve naming because they are the ones that are easy to get
-//! wrong:
+//! cannot see. Three decisions deserve naming because each one is easy to get wrong:
 //!
 //! * **A commit whose outcome is unknown is a refusal.** If the connection dies while
 //!   `COMMIT` is in flight, this returns an error and the Hub refuses the
-//!   authentication. Treating that as success would answer an authentication whose
-//!   nonce may or may not be registered; treating it as "not registered" would let the
-//!   same `Auth` be replayed. Refusing costs an honest client one retry, which §5.2's
-//!   query flow already handles.
-//! * **A full registry refuses rather than evicts.** §5.1 wants a bounded set, and
-//!   evicting a live record to make room is the same as forgetting a replay.
+//!   authentication. Treating that as success would answer an authentication whose nonce
+//!   may or may not be registered; treating it as "not registered" would let the same
+//!   `Auth` be replayed. Refusing costs an honest client one retry, which §5.2's query
+//!   flow already handles.
+//! * **The connection lives on a thread of its own.** The synchronous `postgres` client
+//!   creates a Tokio runtime internally and calls `block_on` for every statement, and
+//!   `Runtime::block_on` **panics** when it is called from inside another runtime. A Hub
+//!   is an async program, so connecting from `Hub::new` or registering from a request
+//!   handler would panic on the first authentication: the backend would be unusable in
+//!   exactly the deployment it exists for. Every statement therefore runs on a
+//!   dedicated OS thread that owns the connection, and callers talk to it over a
+//!   channel. (This was found by the Linux acceptance run, not by reasoning: the
+//!   Windows suite skipped these cases because no server was configured.)
+//! * **Schema creation is serialised with an advisory lock.** Two instances starting at
+//!   the same instant both run `CREATE TABLE IF NOT EXISTS`, and PostgreSQL is not
+//!   required to make that atomic: one of them can fail with a duplicate-key error on a
+//!   system catalogue, which for these two instances means one Hub refuses to start.
+//!   `pg_advisory_xact_lock` on a fixed key makes the second wait for the first. This
+//!   was also found by the acceptance run — a child process exited 101 while its
+//!   sibling succeeded.
 //!
-//! Blocking is deliberate and stated: the driver is the synchronous `postgres` client,
-//! matching the SQLite backend and the Hub's existing admission path. A caller inside an
-//! async runtime must therefore budget for the connect and statement timeouts configured
-//! here rather than assuming the call is instant — [`NetworkedNonceStore::connect`]'s
-//! timeouts exist so a dead authority fails fast instead of hanging a Hub.
+//! Blocking is deliberate and stated: the caller's *thread* blocks while the worker
+//! answers, exactly as it does for the SQLite backend's `fsync`. The difference is that
+//! no runtime is created on the caller's thread, so an async caller is only slowed, not
+//! broken. An operator that needs the admission path to yield should size the runtime
+//! for it, or terminate the authority closer to the Hub.
 
+use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
+use std::thread::JoinHandle;
 use std::time::Duration;
 
 use postgres::{Client, NoTls};
@@ -48,14 +63,51 @@ pub const CONNECT_TIMEOUT_SECS: u64 = 5;
 /// rather than a throughput one, and exceeding it is a refusal.
 pub const STATEMENT_TIMEOUT_MS: u64 = 5_000;
 
+/// How long `connect` waits for the worker thread to report back.
+///
+/// The worker's own connect timeout is shorter, so this is the backstop for a worker
+/// that died before it could answer rather than the real deadline.
+const STARTUP_DEADLINE_SECS: u64 = CONNECT_TIMEOUT_SECS + 5;
+
+/// The advisory lock key that serialises schema creation.
+///
+/// `"wsnetnon"` as ASCII. Advisory locks are scoped to one database, so two authorities
+/// on one server do not contend, and the value is a constant rather than a hash of the
+/// DSN because every instance of one deployment must agree on it.
+const SCHEMA_LOCK_KEY: i64 = 0x7773_6e65_746e_6f6e;
+
+/// One request to the thread that owns the connection.
+enum Command {
+    Register {
+        key: NonceKey,
+        ts: i64,
+        now: Now,
+        reply: SyncSender<Result<(), AuthStoreError>>,
+    },
+    Purge {
+        now: Now,
+        reply: SyncSender<usize>,
+    },
+    Len {
+        reply: SyncSender<usize>,
+    },
+    Reachable {
+        reply: SyncSender<bool>,
+    },
+}
+
 /// A registry several Hub instances authenticate against, backed by PostgreSQL.
 ///
-/// `FOR UPDATE` on the single `store_state` row is what makes "check and register" one
-/// atomic step across *hosts*: every registration takes that row's lock first, so the
-/// capacity counts and the duplicate check cannot interleave, and the primary key is the
-/// second line of defence rather than the only one.
+/// The connection is owned by a thread this struct starts, not by the caller: see the
+/// module docs for why. `FOR UPDATE` on the single `store_state` row is what makes
+/// "check and register" one atomic step across *hosts* — every registration takes that
+/// row's lock first, so the capacity counts and the duplicate check cannot interleave,
+/// and the primary key is the second line of defence rather than the only one.
 pub struct NetworkedNonceStore {
-    client: Client,
+    /// The worker's mailbox. Dropping this is how the worker is told to stop.
+    commands: Sender<Command>,
+    /// The worker thread, joined on drop so no statement outlives the store.
+    worker: Option<JoinHandle<()>>,
     /// Where the authority is, for error messages. The DSN can contain a password, so
     /// only the host and database are kept — see [`redact_dsn`].
     endpoint: String,
@@ -64,9 +116,9 @@ pub struct NetworkedNonceStore {
 
 /// The hand-written `Debug` that keeps the connection string out of logs.
 ///
-/// `Client` has no `Debug`, and the derived impl would print the DSN's password if it
-/// did. This prints the redacted endpoint and the rules instead, which is what a
-/// diagnostic actually needs.
+/// The connection is on another thread and has no `Debug` at all, and the derived impl
+/// would print the DSN's password if it did. This prints the redacted endpoint and the
+/// rules instead, which is what a diagnostic actually needs.
 impl std::fmt::Debug for NetworkedNonceStore {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
@@ -85,59 +137,60 @@ impl NetworkedNonceStore {
     /// would silently discard the records standing between a replayed `Auth` and an
     /// accepted one. An unreachable or unauthorised authority is an error, never a
     /// fallback.
+    ///
+    /// The connection is opened on a dedicated thread, so this is safe to call from
+    /// inside a Tokio runtime — which is where a Hub calls it. See the module docs.
     pub fn connect(
         dsn: &str,
         config: NonceStoreConfig,
         now: Now,
     ) -> Result<Self, AuthStoreError> {
         let endpoint = redact_dsn(dsn);
-        let pg_config = dsn.parse::<postgres::Config>().map_err(|error| storage(&endpoint, &error))?;
-        let mut pg_config = pg_config;
-        pg_config.connect_timeout(Duration::from_secs(CONNECT_TIMEOUT_SECS));
-        // A dead authority must fail fast: a blocked admission path looks like a live
-        // listener that answers nothing, which is worse than a refusal.
-        let options = format!(
-            "-c statement_timeout={STATEMENT_TIMEOUT_MS} -c lock_timeout={STATEMENT_TIMEOUT_MS}"
-        );
-        pg_config.options(&options);
-        let mut client = pg_config
-            .connect(NoTls)
+        let (commands, mailbox) = mpsc::channel();
+        let (ready_tx, ready_rx) = mpsc::channel();
+        let thread_dsn = dsn.to_string();
+        let thread_endpoint = endpoint.clone();
+        // The worker owns its own copy of the rules: it applies them on its own thread,
+        // and this struct keeps one for diagnostics.
+        let thread_config = config.clone();
+        let worker = std::thread::Builder::new()
+            .name("wsnet-nonce-pg".to_string())
+            .spawn(move || {
+                worker_main(
+                    &thread_dsn,
+                    thread_config,
+                    now,
+                    thread_endpoint,
+                    &ready_tx,
+                    &mailbox,
+                )
+            })
             .map_err(|error| storage(&endpoint, &error))?;
 
-        client
-            .batch_execute(
-                "CREATE TABLE IF NOT EXISTS nonce (
-                     hub_id   TEXT    NOT NULL,
-                     key_id   TEXT    NOT NULL,
-                     node_id  TEXT    NOT NULL,
-                     nonce    BYTEA   NOT NULL,
-                     ts       BIGINT  NOT NULL,
-                     retain_until_wall BIGINT NOT NULL,
-                     PRIMARY KEY (hub_id, key_id, node_id, nonce)
-                 );
-                 CREATE INDEX IF NOT EXISTS nonce_expiry ON nonce (retain_until_wall);
-                 CREATE INDEX IF NOT EXISTS nonce_node ON nonce (hub_id, node_id);
-                 CREATE TABLE IF NOT EXISTS store_state (
-                     id             INTEGER PRIMARY KEY CHECK (id = 1),
-                     initialized_at BIGINT NOT NULL,
-                     last_wall_secs BIGINT NOT NULL
-                 );",
-            )
-            .map_err(|error| storage(&endpoint, &error))?;
-        client
-            .execute(
-                "INSERT INTO store_state (id, initialized_at, last_wall_secs)
-                 VALUES (1, $1, $2)
-                 ON CONFLICT (id) DO NOTHING",
-                &[&now.wall_secs, &now.wall_secs],
-            )
-            .map_err(|error| storage(&endpoint, &error))?;
-
-        Ok(NetworkedNonceStore {
-            client,
-            endpoint,
-            config,
-        })
+        // The worker reports whether the authority was reachable *before* this returns,
+        // because a Hub that cannot reach its registry must refuse to start rather than
+        // come up and then fail every authentication.
+        match ready_rx.recv_timeout(Duration::from_secs(STARTUP_DEADLINE_SECS)) {
+            Ok(Ok(())) => Ok(NetworkedNonceStore {
+                commands,
+                worker: Some(worker),
+                endpoint,
+                config,
+            }),
+            Ok(Err(error)) => {
+                let _ = worker.join();
+                Err(error)
+            }
+            Err(_) => {
+                let _ = worker.join();
+                Err(AuthStoreError::Storage {
+                    path: endpoint,
+                    message: format!(
+                        "the nonce authority did not answer within {STARTUP_DEADLINE_SECS} s"
+                    ),
+                })
+            }
+        }
     }
 
     /// Where the authority is, with any credentials removed.
@@ -145,155 +198,58 @@ impl NetworkedNonceStore {
         &self.endpoint
     }
 
+    /// The rules this registry enforces, for diagnostics.
+    pub fn config(&self) -> NonceStoreConfig {
+        self.config.clone()
+    }
+
+    /// Sends one command and waits for its answer.
+    ///
+    /// A dead worker is an error, never a default: "the connection thread went away" must
+    /// not read as "the nonce is free".
+    fn ask<T>(
+        &self,
+        build: impl FnOnce(SyncSender<T>) -> Command,
+    ) -> Result<T, AuthStoreError> {
+        let (reply, answer) = mpsc::sync_channel(1);
+        self.commands
+            .send(build(reply))
+            .map_err(|_| self.worker_gone())?;
+        answer.recv().map_err(|_| self.worker_gone())
+    }
+
+    /// The error for a worker that is no longer there.
+    fn worker_gone(&self) -> AuthStoreError {
+        AuthStoreError::Storage {
+            path: self.endpoint.clone(),
+            message: "the nonce authority's connection thread is gone".to_string(),
+        }
+    }
+
     /// Registers one nonce, or refuses.
     ///
-    /// Everything §5.1 asks for happens inside one transaction: the window check, the
-    /// clock check, the capacity budgets, the expiry sweep and the insert. A refusal
-    /// leaves the database exactly as it was, and `Ok` means the transaction
-    /// **committed** — which is what lets the caller answer the authentication.
-    pub fn register(
-        &mut self,
-        key: NonceKey,
-        ts: i64,
-        now: Now,
-    ) -> Result<(), AuthStoreError> {
-        let window_secs = self.config.window_secs;
-        let rollback_tolerance_secs = self.config.rollback_tolerance_secs;
-        let global_max = self.config.global_max;
-        let per_node_max = self.config.per_node_max;
-        let endpoint = self.endpoint.clone();
-
-        let mut tx = self
-            .client
-            .transaction()
-            .map_err(|error| storage(&endpoint, &error))?;
-
-        // The serialisation point. Every registration locks this one row for the whole
-        // transaction, so two instances on two hosts cannot both count the table, both
-        // find room, and both insert; the loser waits here and then sees the winner's
-        // row. `READ COMMITTED` (the default) re-reads this row after the wait, which is
-        // what makes the lock useful rather than decorative.
-        let last_wall: i64 = tx
-            .query_one(
-                "SELECT last_wall_secs FROM store_state WHERE id = 1 FOR UPDATE",
-                &[],
-            )
-            .map_err(|error| storage(&endpoint, &error))?
-            .get(0);
-
-        // The window rule is the in-memory store's, shared rather than restated: a
-        // timestamp too far from now is refused instead of stored, because storing it
-        // would create a record whose retention deadline is meaningless.
-        if !timestamp_acceptable(window_secs, ts, now.wall_secs) {
-            return Err(AuthStoreError::TimestampOutOfWindow {
-                ts,
-                now: now.wall_secs,
-                window: window_secs,
-            });
-        }
-        // A backwards wall clock makes every retention deadline suspect. The stored
-        // maximum is *not* moved backwards, so one rollback cannot shorten the life of
-        // records that are already committed.
-        if now.wall_secs < last_wall - rollback_tolerance_secs {
-            return Err(AuthStoreError::ClockRollback {
-                last: last_wall,
-                now: now.wall_secs,
-            });
-        }
-
-        // Only records whose entire acceptable interval has passed are dropped, and the
-        // deadline is wall-based because the registry outlives any one process's
-        // monotonic clock.
-        tx.execute(
-            "DELETE FROM nonce WHERE retain_until_wall <= $1",
-            &[&now.wall_secs],
-        )
-        .map_err(|error| storage(&endpoint, &error))?;
-
-        let existing: Option<i64> = tx
-            .query_opt(
-                "SELECT ts FROM nonce
-                 WHERE hub_id = $1 AND key_id = $2 AND node_id = $3 AND nonce = $4",
-                &[
-                    &key.hub_id,
-                    &key.key_id,
-                    &key.node_id,
-                    &key.nonce.as_slice(),
-                ],
-            )
-            .map_err(|error| storage(&endpoint, &error))?
-            .map(|row| row.get(0));
-        if existing.is_some() {
-            return Err(AuthStoreError::Duplicate);
-        }
-
-        let total: i64 = tx
-            .query_one("SELECT COUNT(*) FROM nonce", &[])
-            .map_err(|error| storage(&endpoint, &error))?
-            .get(0);
-        if total as usize >= global_max {
-            return Err(AuthStoreError::CapacityExceeded(CapacityScope::Global));
-        }
-        let per_node: i64 = tx
-            .query_one(
-                "SELECT COUNT(*) FROM nonce WHERE hub_id = $1 AND node_id = $2",
-                &[&key.hub_id, &key.node_id],
-            )
-            .map_err(|error| storage(&endpoint, &error))?
-            .get(0);
-        if per_node as usize >= per_node_max {
-            return Err(AuthStoreError::CapacityExceeded(CapacityScope::PerNode));
-        }
-
-        let retain_until_wall = retention_deadline_wall(window_secs, ts);
-        // `INSERT` rather than an upsert: a duplicate must fail, and the primary key is
-        // the authority on what a duplicate is. Two hosts racing here cannot both
-        // succeed — the loser either blocks on the state row above, or fails this
-        // constraint, and either way one of them is told `Duplicate`.
-        tx.execute(
-            "INSERT INTO nonce (hub_id, key_id, node_id, nonce, ts, retain_until_wall)
-             VALUES ($1, $2, $3, $4, $5, $6)",
-            &[
-                &key.hub_id,
-                &key.key_id,
-                &key.node_id,
-                &key.nonce.as_slice(),
-                &ts,
-                &retain_until_wall,
-            ],
-        )
-        .map_err(|error| unique_violation(&error).map_or_else(
-            || storage(&endpoint, &error),
-            |_| AuthStoreError::Duplicate,
-        ))?;
-
-        tx.execute(
-            "UPDATE store_state SET last_wall_secs = $1 WHERE id = 1",
-            &[&last_wall.max(now.wall_secs)],
-        )
-        .map_err(|error| storage(&endpoint, &error))?;
-
-        // The commit is the answer. An error here — including a connection lost with the
-        // outcome unknown — is a refusal, never a success: see the module docs.
-        tx.commit().map_err(|error| storage(&endpoint, &error))
+    /// Everything §5.1 asks for happens inside one transaction on the authority: the
+    /// window check, the clock check, the capacity budgets, the expiry sweep and the
+    /// insert. A refusal leaves the database exactly as it was, and `Ok` means the
+    /// transaction **committed** — which is what lets the caller answer the
+    /// authentication.
+    pub fn register(&mut self, key: NonceKey, ts: i64, now: Now) -> Result<(), AuthStoreError> {
+        self.ask(|reply| Command::Register {
+            key,
+            ts,
+            now,
+            reply,
+        })?
     }
 
     /// Drops records whose acceptable interval has passed. Returns how many went.
     pub fn purge_expired(&mut self, now: Now) -> usize {
-        self.client
-            .execute(
-                "DELETE FROM nonce WHERE retain_until_wall <= $1",
-                &[&now.wall_secs],
-            )
-            .map_or(0, |removed| removed as usize)
+        self.ask(|reply| Command::Purge { now, reply }).unwrap_or(0)
     }
 
     /// How many records the registry holds, for diagnostics and tests.
     pub fn len(&mut self) -> usize {
-        self.client
-            .query_one("SELECT COUNT(*) FROM nonce", &[])
-            .map(|row| row.get::<_, i64>(0) as usize)
-            .unwrap_or(0)
+        self.ask(|reply| Command::Len { reply }).unwrap_or(0)
     }
 
     /// Whether the registry holds any record at all.
@@ -307,16 +263,291 @@ impl NetworkedNonceStore {
     /// it only lets an operator tell "the registry is refusing this nonce" from "the
     /// registry is gone".
     pub fn is_reachable(&mut self) -> bool {
-        self.client.simple_query("SELECT 1").is_ok()
+        self.ask(|reply| Command::Reachable { reply }).unwrap_or(false)
     }
 }
 
+impl Drop for NetworkedNonceStore {
+    /// Stops the worker and waits for it.
+    ///
+    /// Dropping the mailbox is the signal; the join is what guarantees a statement
+    /// cannot still be committing after the store is gone. The worker answers nothing
+    /// once its caller is gone, so this cannot wait on a reply.
+    fn drop(&mut self) {
+        let (dead, _) = mpsc::channel();
+        // Replace the real mailbox with one that is dropped immediately, which
+        // disconnects the worker's `recv`.
+        let commands = std::mem::replace(&mut self.commands, dead);
+        drop(commands);
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
+    }
+}
+
+/// The thread that owns the connection and answers commands until the mailbox closes.
+fn worker_main(
+    dsn: &str,
+    config: NonceStoreConfig,
+    now: Now,
+    endpoint: String,
+    ready: &Sender<Result<(), AuthStoreError>>,
+    mailbox: &Receiver<Command>,
+) {
+    let mut client = match open_authority(dsn, &endpoint, now) {
+        Ok(client) => client,
+        Err(error) => {
+            let _ = ready.send(Err(error));
+            return;
+        }
+    };
+    if ready.send(Ok(())).is_err() {
+        return;
+    }
+
+    while let Ok(command) = mailbox.recv() {
+        match command {
+            Command::Register {
+                key,
+                ts,
+                now,
+                reply,
+            } => {
+                let outcome = register_once(&mut client, &config, &endpoint, key, ts, now);
+                if reply.send(outcome).is_err() {
+                    return;
+                }
+            }
+            Command::Purge { now, reply } => {
+                let removed = client
+                    .execute(
+                        "DELETE FROM nonce WHERE retain_until_wall <= $1",
+                        &[&now.wall_secs],
+                    )
+                    .map_or(0, |removed| removed as usize);
+                if reply.send(removed).is_err() {
+                    return;
+                }
+            }
+            Command::Len { reply } => {
+                let len = client
+                    .query_one("SELECT COUNT(*) FROM nonce", &[])
+                    .map(|row| row.get::<_, i64>(0) as usize)
+                    .unwrap_or(0);
+                if reply.send(len).is_err() {
+                    return;
+                }
+            }
+            Command::Reachable { reply } => {
+                let reachable = client.simple_query("SELECT 1").is_ok();
+                if reply.send(reachable).is_err() {
+                    return;
+                }
+            }
+        }
+    }
+}
+
+/// Opens the connection and makes sure the schema exists.
+fn open_authority(
+    dsn: &str,
+    endpoint: &str,
+    now: Now,
+) -> Result<Client, AuthStoreError> {
+    let pg_config = dsn
+        .parse::<postgres::Config>()
+        .map_err(|error| storage(endpoint, &error))?;
+    let mut pg_config = pg_config;
+    pg_config.connect_timeout(Duration::from_secs(CONNECT_TIMEOUT_SECS));
+    // A dead authority must fail fast: a blocked admission path looks like a live
+    // listener that answers nothing, which is worse than a refusal.
+    let options = format!(
+        "-c statement_timeout={STATEMENT_TIMEOUT_MS} -c lock_timeout={STATEMENT_TIMEOUT_MS}"
+    );
+    pg_config.options(&options);
+    let mut client = pg_config
+        .connect(NoTls)
+        .map_err(|error| storage(endpoint, &error))?;
+
+    // Two instances starting at the same instant would otherwise both run the DDL below,
+    // and `CREATE TABLE IF NOT EXISTS` is not atomic against itself: PostgreSQL can
+    // report a duplicate key on a system catalogue for the loser, which makes one Hub
+    // refuse to start. The advisory lock is transaction-scoped, so it is released by the
+    // commit rather than by anything this code has to remember to do.
+    let mut tx = client
+        .transaction()
+        .map_err(|error| storage(endpoint, &error))?;
+    tx.query_one("SELECT pg_advisory_xact_lock($1)", &[&SCHEMA_LOCK_KEY])
+        .map_err(|error| storage(endpoint, &error))?;
+    tx.batch_execute(
+        "CREATE TABLE IF NOT EXISTS nonce (
+             hub_id   TEXT    NOT NULL,
+             key_id   TEXT    NOT NULL,
+             node_id  TEXT    NOT NULL,
+             nonce    BYTEA   NOT NULL,
+             ts       BIGINT  NOT NULL,
+             retain_until_wall BIGINT NOT NULL,
+             PRIMARY KEY (hub_id, key_id, node_id, nonce)
+         );
+         CREATE INDEX IF NOT EXISTS nonce_expiry ON nonce (retain_until_wall);
+         CREATE INDEX IF NOT EXISTS nonce_node ON nonce (hub_id, node_id);
+         CREATE TABLE IF NOT EXISTS store_state (
+             id             INTEGER PRIMARY KEY CHECK (id = 1),
+             initialized_at BIGINT NOT NULL,
+             last_wall_secs BIGINT NOT NULL
+         );",
+    )
+    .map_err(|error| storage(endpoint, &error))?;
+    tx.commit().map_err(|error| storage(endpoint, &error))?;
+
+    client
+        .execute(
+            "INSERT INTO store_state (id, initialized_at, last_wall_secs)
+             VALUES (1, $1, $2)
+             ON CONFLICT (id) DO NOTHING",
+            &[&now.wall_secs, &now.wall_secs],
+        )
+        .map_err(|error| storage(endpoint, &error))?;
+
+    Ok(client)
+}
+
+/// One registration transaction, on the worker's thread.
+fn register_once(
+    client: &mut Client,
+    config: &NonceStoreConfig,
+    endpoint: &str,
+    key: NonceKey,
+    ts: i64,
+    now: Now,
+) -> Result<(), AuthStoreError> {
+    let window_secs = config.window_secs;
+    let rollback_tolerance_secs = config.rollback_tolerance_secs;
+    let global_max = config.global_max;
+    let per_node_max = config.per_node_max;
+
+    let mut tx = client
+        .transaction()
+        .map_err(|error| storage(endpoint, &error))?;
+
+    // The serialisation point. Every registration locks this one row for the whole
+    // transaction, so two instances on two hosts cannot both count the table, both find
+    // room, and both insert; the loser waits here and then sees the winner's row.
+    // `READ COMMITTED` (the default) re-reads this row after the wait, which is what
+    // makes the lock useful rather than decorative.
+    let last_wall: i64 = tx
+        .query_one(
+            "SELECT last_wall_secs FROM store_state WHERE id = 1 FOR UPDATE",
+            &[],
+        )
+        .map_err(|error| storage(endpoint, &error))?
+        .get(0);
+
+    // The window rule is the in-memory store's, shared rather than restated: a timestamp
+    // too far from now is refused instead of stored, because storing it would create a
+    // record whose retention deadline is meaningless.
+    if !timestamp_acceptable(window_secs, ts, now.wall_secs) {
+        return Err(AuthStoreError::TimestampOutOfWindow {
+            ts,
+            now: now.wall_secs,
+            window: window_secs,
+        });
+    }
+    // A backwards wall clock makes every retention deadline suspect. The stored maximum
+    // is *not* moved backwards, so one rollback cannot shorten the life of records that
+    // are already committed.
+    if now.wall_secs < last_wall - rollback_tolerance_secs {
+        return Err(AuthStoreError::ClockRollback {
+            last: last_wall,
+            now: now.wall_secs,
+        });
+    }
+
+    // Only records whose entire acceptable interval has passed are dropped, and the
+    // deadline is wall-based because the registry outlives any one process's monotonic
+    // clock.
+    tx.execute(
+        "DELETE FROM nonce WHERE retain_until_wall <= $1",
+        &[&now.wall_secs],
+    )
+    .map_err(|error| storage(endpoint, &error))?;
+
+    let existing: Option<i64> = tx
+        .query_opt(
+            "SELECT ts FROM nonce
+             WHERE hub_id = $1 AND key_id = $2 AND node_id = $3 AND nonce = $4",
+            &[
+                &key.hub_id,
+                &key.key_id,
+                &key.node_id,
+                &key.nonce.as_slice(),
+            ],
+        )
+        .map_err(|error| storage(endpoint, &error))?
+        .map(|row| row.get(0));
+    if existing.is_some() {
+        return Err(AuthStoreError::Duplicate);
+    }
+
+    let total: i64 = tx
+        .query_one("SELECT COUNT(*) FROM nonce", &[])
+        .map_err(|error| storage(endpoint, &error))?
+        .get(0);
+    if total as usize >= global_max {
+        return Err(AuthStoreError::CapacityExceeded(CapacityScope::Global));
+    }
+    let per_node: i64 = tx
+        .query_one(
+            "SELECT COUNT(*) FROM nonce WHERE hub_id = $1 AND node_id = $2",
+            &[&key.hub_id, &key.node_id],
+        )
+        .map_err(|error| storage(endpoint, &error))?
+        .get(0);
+    if per_node as usize >= per_node_max {
+        return Err(AuthStoreError::CapacityExceeded(CapacityScope::PerNode));
+    }
+
+    let retain_until_wall = retention_deadline_wall(window_secs, ts);
+    // `INSERT` rather than an upsert: a duplicate must fail, and the primary key is the
+    // authority on what a duplicate is. Two hosts racing here cannot both succeed — the
+    // loser either blocks on the state row above, or fails this constraint, and either
+    // way one of them is told `Duplicate`.
+    tx.execute(
+        "INSERT INTO nonce (hub_id, key_id, node_id, nonce, ts, retain_until_wall)
+         VALUES ($1, $2, $3, $4, $5, $6)",
+        &[
+            &key.hub_id,
+            &key.key_id,
+            &key.node_id,
+            &key.nonce.as_slice(),
+            &ts,
+            &retain_until_wall,
+        ],
+    )
+    .map_err(|error| {
+        if unique_violation(&error) {
+            AuthStoreError::Duplicate
+        } else {
+            storage(endpoint, &error)
+        }
+    })?;
+
+    tx.execute(
+        "UPDATE store_state SET last_wall_secs = $1 WHERE id = 1",
+        &[&last_wall.max(now.wall_secs)],
+    )
+    .map_err(|error| storage(endpoint, &error))?;
+
+    // The commit is the answer. An error here — including a connection lost with the
+    // outcome unknown — is a refusal, never a success: see the module docs.
+    tx.commit().map_err(|error| storage(endpoint, &error))
+}
+
 /// Whether the server refused the insert because the row already exists.
-fn unique_violation(error: &postgres::Error) -> Option<()> {
+fn unique_violation(error: &postgres::Error) -> bool {
     error
         .code()
-        .filter(|code| code.code() == "23505")
-        .map(|_| ())
+        .is_some_and(|code| code.code() == "23505")
 }
 
 /// Maps a driver error to the store's own error type.

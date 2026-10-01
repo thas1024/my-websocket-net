@@ -217,13 +217,17 @@ fn a_networked_registration_survives_its_process() {
     let wall = now().wall_secs;
 
     let mut first = spawn_child(&dsn, &hub, 5, wall, 0);
-    assert_eq!(wait(&mut first).0, 0, "the first child registers");
+    let (code, stderr) = wait(&mut first);
+    assert_eq!(
+        code, 0,
+        "the first child registers; it said: {stderr}"
+    );
 
     let mut second = spawn_child(&dsn, &hub, 5, wall, 0);
+    let (code, stderr) = wait(&mut second);
     assert_eq!(
-        wait(&mut second).0,
-        3,
-        "the nonce registered by the first process must still be a duplicate"
+        code, 3,
+        "the nonce registered by the first process must still be a duplicate; it said: {stderr}"
     );
 }
 

@@ -1292,11 +1292,55 @@ async fn two_hubs_on_a_networked_authority_accept_the_same_auth_only_once() {
     .await;
 }
 
+/// A Hub is an async program, and the networked authority must survive being opened
+/// from inside its runtime.
+///
+/// The synchronous `postgres` client creates a Tokio runtime internally and calls
+/// `block_on` for every statement, and `block_on` **panics** when it is called from
+/// inside another runtime. Connecting from `Hub::new` therefore used to panic rather
+/// than return an error — the backend was unusable in exactly the deployment it exists
+/// for, and the failure surfaced as a crash rather than as a refusal.
+///
+/// This test needs no server: an unreachable authority must be a *refusal*, and the
+/// panic it used to produce happened before any server could have been reached. That
+/// makes it the local half of the acceptance the Linux run found — the gated cases were
+/// skipped on Windows, which is how the defect reached the Linux box at all.
+#[tokio::test]
+async fn a_networked_authority_does_not_panic_inside_the_runtime() {
+    within(async {
+        let config = ServerConfig {
+            server: ServerSection {
+                hub_id: HUB_ID.to_string(),
+                listen: LISTEN.to_string(),
+                // Loopback and a closed port: the failure is "cannot connect", quickly,
+                // rather than a long network timeout.
+                auth_nonce_dsn: Some("postgresql://wsnet:secret@127.0.0.1:1/nonces".to_string()),
+                ..ServerSection::default()
+            },
+            nodes: Vec::new(),
+            acl: Vec::new(),
+        };
+        let secrets = NodeSecrets::new().with(NODE_ID, KEY_ID, psk());
+        let error = Hub::new(config, secrets).expect_err("an unreachable authority must refuse");
+        let message = error.to_string();
+        assert!(
+            message.contains("nonce") || message.contains("storage") || message.contains("1/"),
+            "the refusal must name the authority, got: {message}"
+        );
+        assert!(
+            !message.contains("secret"),
+            "the connection string's password must not reach the message: {message}"
+        );
+    })
+    .await;
+}
+
 /// A shared registry that cannot be opened is a startup failure, not a silent fall
 /// back to memory: a Hub that answers authentications from a local view is exactly
 /// what the operator asked it not to do.
 #[tokio::test]
-async fn a_hub_refuses_to_start_when_its_shared_registry_is_unusable() {    within(async {
+async fn a_hub_refuses_to_start_when_its_shared_registry_is_unusable() {
+    within(async {
         let dir = scratch_dir("broken-nonce-db");
         // A directory where the database should be.
         let db = dir.join("auth-nonces.db");

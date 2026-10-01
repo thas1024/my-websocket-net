@@ -23,7 +23,7 @@ use wsnet_forward::{
     UdpSession,
 };
 use wsnet_limits::{MAX_DATAGRAM_QUEUE, UDP_QUEUE_TTL_DEFAULT_MS};
-use wsnet_routing::{Destination, Proto};
+use wsnet_routing::Proto;
 use wsnet_session::DatagramFields;
 
 use crate::lock;
@@ -42,21 +42,22 @@ const FORWARD_ASSOCIATION_ID: u64 = 0;
 /// Opens Local Forward flows through hub sessions.
 pub struct ForwardBridge {
     opener: Arc<dyn FlowOpener>,
-    /// Per-destination Hub pin, because `ForwardOpener::open` carries no Hub.
+    /// Per-*forward* Hub pin.
     ///
-    /// The `hub` field of a `[[forwards]]` entry is validated by the forward
-    /// manager but never handed to the opener, so the node records the mapping
-    /// when it builds the listeners. That key is the whole reason a second
-    /// forward pinning the same destination to a *different* Hub is refused: the
-    /// map cannot hold both, and silently keeping one would send the other
-    /// forward's traffic to a Hub its operator did not choose.
-    hubs: Mutex<HashMap<Vec<u8>, (String, HubChoice)>>,
+    /// A `[[forwards]]` entry's `hub` field is validated by the forward manager and
+    /// handed to this opener with the rest of the spec, so the key is the forward's
+    /// own name. It used to be keyed by destination — the opener received nothing
+    /// else — which made two listeners on one service with different Hubs
+    /// impossible to honour: the map could hold only one, and silently keeping the
+    /// last would have sent one forward's traffic to a Hub its operator did not
+    /// choose. Keying by name is what lets both exist, each using its own Hub.
+    hubs: Mutex<HashMap<String, HubChoice>>,
 }
 
 impl core::fmt::Debug for ForwardBridge {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("ForwardBridge")
-            .field("pinned_destinations", &lock(&self.hubs).len())
+            .field("pinned_forwards", &lock(&self.hubs).len())
             .finish()
     }
 }
@@ -70,55 +71,37 @@ impl ForwardBridge {
         }
     }
 
-    /// Pins `destination` to `hub` on behalf of the forward named `name`.
+    /// Pins `name` to `hub`.
     ///
-    /// Refuses a second forward that wants a different Hub for the same
-    /// destination, because the opener is given a destination and cannot tell
-    /// the two apart (see [`ForwardError::AmbiguousHub`]).
-    pub fn with_hub(
-        self,
-        name: &str,
-        destination: &Destination,
-        hub: HubChoice,
-    ) -> Result<Self, ForwardError> {
-        let key = destination.canonical_bytes();
-        let mut hubs = lock(&self.hubs);
-        match hubs.get(&key) {
-            // The same Hub is the same configuration, so the first forward keeps
-            // ownership of the pin and the second is a no-op.
-            Some((_, existing)) if *existing == hub => {}
-            Some((first, _)) => {
-                return Err(ForwardError::AmbiguousHub {
-                    first: first.clone(),
-                    second: name.to_string(),
-                })
-            }
-            None => {
-                hubs.insert(key, (name.to_string(), hub));
-            }
-        }
-        drop(hubs);
-        Ok(self)
+    /// Infallible on purpose. Two forwards may name the same destination — that is
+    /// two listeners for one service, which is a configuration an operator may
+    /// legitimately want — and each one's Hub is now honoured because the opener is
+    /// told *which* forward it is opening for. The same name twice keeps the first
+    /// pin, since a name is the manager's own key and cannot be duplicated.
+    pub fn with_hub(self, name: &str, hub: HubChoice) -> Self {
+        lock(&self.hubs).entry(name.to_string()).or_insert(hub);
+        self
     }
 
-    /// The configured Hub choice for a destination.
-    pub fn hub_for(&self, destination: &Destination) -> HubChoice {
+    /// The configured Hub choice for one forward.
+    ///
+    /// An unknown name is `Auto`, which is also what an unnamed opener (a test
+    /// double, or a caller that never configured a Hub) gets.
+    pub fn hub_for(&self, forward: &str) -> HubChoice {
         lock(&self.hubs)
-            .get(&destination.canonical_bytes())
-            .map(|(_, hub)| hub.clone())
+            .get(forward)
+            .cloned()
             .unwrap_or_default()
     }
 }
 
 impl ForwardOpener for ForwardBridge {
-    fn open(
-        &self,
-        destination: Destination,
-        proto: Proto,
-        via: Vec<String>,
-    ) -> ForwardFuture<'static, Result<BoxDuplex, ForwardError>> {
+    fn open(&self, spec: &ForwardSpec) -> ForwardFuture<'static, Result<BoxDuplex, ForwardError>> {
         let opener = Arc::clone(&self.opener);
-        let hub = self.hub_for(&destination);
+        let hub = self.hub_for(&spec.name);
+        let destination = spec.destination.clone();
+        let proto = spec.proto;
+        let via = spec.via.clone();
         let open: BoxFuture<'static, Result<crate::SessionStream, NodeError>> =
             opener.open_flow(destination, proto, via, hub);
         Box::pin(async move {
@@ -144,7 +127,7 @@ impl ForwardOpener for ForwardBridge {
 /// will accept a `[[forwards]]` entry with `proto = "udp"` — without it the node
 /// refused to start, which is why it exists.
 pub struct ForwardUdpOpener {
-    /// The same bridge the TCP opener uses, so the per-destination `hub` pin and
+    /// The same bridge the TCP opener uses, so the per-forward `hub` pin and
     /// the shared `FlowOpener` are not duplicated.
     bridge: Arc<ForwardBridge>,
     /// §7.4's queue TTL, from `[client] udp_queue_ttl_ms`.
@@ -174,12 +157,13 @@ impl ForwardUdpOpener {
 impl UdpForwardOpener for ForwardUdpOpener {
     fn open_udp(
         &self,
-        destination: Destination,
-        via: Vec<String>,
+        spec: &ForwardSpec,
         _source: std::net::SocketAddr,
     ) -> ForwardFuture<'static, Result<UdpSession, ForwardError>> {
         let opener = Arc::clone(&self.bridge.opener);
-        let hub = self.bridge.hub_for(&destination);
+        let hub = self.bridge.hub_for(&spec.name);
+        let destination = spec.destination.clone();
+        let via = spec.via.clone();
         // The address the datagram metadata carries. The Hub's route is bound to
         // the destination the `Open` named, so this is what the answer will be
         // labelled with rather than where the datagram is delivered.
@@ -334,21 +318,27 @@ mod tests {
     use super::*;
     use crate::SessionStream;
     use std::sync::atomic::{AtomicUsize, Ordering};
+    use wsnet_routing::Destination;
+
+    /// One recorded `open_flow` call: the destination plus the Hub the forward chose.
+    type Recorded = (Destination, HubChoice);
 
     /// Records what the node was asked to open, so the mapping can be observed.
     struct Recorder {
-        destination: Mutex<Option<Destination>>,
-        choice: Mutex<Option<HubChoice>>,
+        opened: Mutex<Vec<Recorded>>,
         calls: AtomicUsize,
     }
 
     impl Recorder {
         fn new() -> Arc<Self> {
             Arc::new(Recorder {
-                destination: Mutex::new(None),
-                choice: Mutex::new(None),
+                opened: Mutex::new(Vec::new()),
                 calls: AtomicUsize::new(0),
             })
+        }
+
+        fn opened(&self) -> Vec<Recorded> {
+            lock(&self.opened).clone()
         }
     }
 
@@ -361,35 +351,83 @@ mod tests {
             choice: HubChoice,
         ) -> BoxFuture<'static, Result<SessionStream, NodeError>> {
             self.calls.fetch_add(1, Ordering::SeqCst);
-            *lock(&self.destination) = Some(destination);
-            *lock(&self.choice) = Some(choice);
+            lock(&self.opened).push((destination, choice));
             Box::pin(async { Err(NodeError::Offline("no hub".to_string())) })
         }
     }
 
-    /// Two forwards cannot pin one destination to different Hubs: the opener is
-    /// handed a destination, so one of them would silently use the other's Hub.
-    #[tokio::test]
-    async fn two_forwards_pinning_one_destination_to_different_hubs_are_refused() {
-        let recorder = Recorder::new();
-        let target = Destination::service("client-a", "web");
-        let bridge = ForwardBridge::new(recorder)
-            .with_hub("a-web", &target, HubChoice::Hub("hub-b".to_string()))
-            .expect("the first pin is fine");
-        // The same Hub again is the same configuration, not a conflict.
-        let bridge = bridge
-            .with_hub("b-web", &target, HubChoice::Hub("hub-b".to_string()))
-            .expect("the same hub is not ambiguous");
-        assert_eq!(bridge.hub_for(&target), HubChoice::Hub("hub-b".to_string()));
+    fn web_spec(name: &str, hub: &str) -> ForwardSpec {
+        ForwardSpec::new(
+            name,
+            "127.0.0.1:0",
+            Proto::Tcp,
+            Destination::service("client-a", "web"),
+        )
+        .with_hub(hub)
+    }
 
-        let error = bridge
-            .with_hub("c-web", &target, HubChoice::Hub("hub-c".to_string()))
-            .expect_err("a different hub for one destination must be refused");
-        assert!(
-            matches!(&error, ForwardError::AmbiguousHub { first, second }
-                if first == "a-web" && second == "c-web"),
-            "{error:?}"
+    /// §8's Hub selection is per *forward*, so two forwards may point at one
+    /// destination and pin different Hubs — and each must use its own.
+    ///
+    /// This is the case the old design could not honour. The opener was handed only a
+    /// destination, so the bridge keyed its pins by destination and the two
+    /// configurations were mutually exclusive: the node refused the pair at startup
+    /// rather than routing one of them wrongly. Refusing was the honest answer then,
+    /// but it is still a refusal of a configuration an operator may legitimately want
+    /// — two listeners for one service, deliberately reached through different Hubs.
+    /// Handing the opener the whole spec is what makes it work.
+    ///
+    /// The assertion is on *behaviour*: both forwards are opened for the same
+    /// destination, and each `open_flow` sees the Hub its own forward named. A test
+    /// that only compared the two specs would pass even if the opener ignored them.
+    #[tokio::test]
+    async fn two_forwards_on_one_destination_each_use_their_own_hub() {
+        let recorder = Recorder::new();
+        let bridge = ForwardBridge::new(recorder.clone())
+            .with_hub("a-web", HubChoice::Hub("hub-b".to_string()))
+            .with_hub("c-web", HubChoice::Hub("hub-c".to_string()));
+
+        for (name, hub) in [("a-web", "hub-b"), ("c-web", "hub-c")] {
+            let result = bridge.open(&web_spec(name, hub)).await;
+            // The recorder always refuses, so the verdict is `OFFLINE` — what matters
+            // is which Hub the attempt carried.
+            assert!(matches!(result, Err(ForwardError::Offline { .. })));
+        }
+
+        let opened = recorder.opened();
+        assert_eq!(opened.len(), 2, "one dial per forward");
+        assert_eq!(
+            opened[0].1,
+            HubChoice::Hub("hub-b".to_string()),
+            "the first forward must use the Hub it configured"
         );
+        assert_eq!(
+            opened[1].1,
+            HubChoice::Hub("hub-c".to_string()),
+            "the second forward must not inherit the first one's Hub"
+        );
+        // Both really went to the same destination, which is what makes the Hub the
+        // only thing distinguishing them.
+        assert_eq!(opened[0].0, opened[1].0);
+        assert_eq!(
+            opened[0].0,
+            Destination::service("client-a", "web"),
+            "the configured destination is unchanged"
+        );
+    }
+
+    /// A forward with no pin uses automatic selection, and an unknown name does too.
+    ///
+    /// `Auto` is the documented default (`hub = "auto"`), so a bridge that forgot to
+    /// record a pin must not invent one.
+    #[tokio::test]
+    async fn an_unpinned_forward_uses_automatic_selection() {
+        let recorder = Recorder::new();
+        let bridge = ForwardBridge::new(recorder.clone());
+        assert_eq!(bridge.hub_for("never-configured"), HubChoice::Auto);
+
+        let _ = bridge.open(&web_spec("a-web", "auto")).await;
+        assert_eq!(recorder.opened()[0].1, HubChoice::Auto);
     }
 
     /// Section 7.6: the configured `hub` and `via` reach the opener unchanged.
@@ -397,28 +435,18 @@ mod tests {
     async fn the_pinned_hub_reaches_the_opener() {
         let recorder = Recorder::new();
         let bridge = ForwardBridge::new(recorder.clone())
-            .with_hub(
-                "a-web",
-                &Destination::service("client-a", "web"),
-                HubChoice::Hub("hub-b".to_string()),
-            )
-            .expect("one forward may pin its own hub");
-        let result = bridge
-            .open(
-                Destination::service("client-a", "web"),
-                Proto::Tcp,
-                vec!["client-b".to_string()],
-            )
-            .await;
+            .with_hub("a-web", HubChoice::Hub("hub-b".to_string()));
+        let spec = web_spec("a-web", "hub-b").with_via(vec!["client-b".to_string()]);
+        let result = bridge.open(&spec).await;
         assert!(matches!(result, Err(ForwardError::Offline { .. })));
         assert_eq!(recorder.calls.load(Ordering::SeqCst), 1);
         assert_eq!(
-            lock(&recorder.choice).clone(),
-            Some(HubChoice::Hub("hub-b".to_string()))
+            recorder.opened()[0].1,
+            HubChoice::Hub("hub-b".to_string())
         );
         assert_eq!(
-            lock(&recorder.destination).clone(),
-            Some(Destination::service("client-a", "web"))
+            recorder.opened()[0].0,
+            Destination::service("client-a", "web")
         );
     }
 
@@ -434,11 +462,7 @@ mod tests {
             .unwrap();
         let error = runtime.block_on(async {
             bridge
-                .open(
-                    Destination::service("client-a", "web"),
-                    Proto::Tcp,
-                    Vec::new(),
-                )
+                .open(&web_spec("a-web", "auto"))
                 .await
                 .err()
                 .unwrap()
@@ -451,36 +475,41 @@ mod tests {
     #[tokio::test]
     async fn a_udp_forward_can_be_added_and_reaches_the_tunnel() {
         let recorder = Recorder::new();
-        let bridge = Arc::new(ForwardBridge::new(recorder.clone()));
+        let bridge = Arc::new(
+            ForwardBridge::new(recorder.clone())
+                .with_hub("a-udp", HubChoice::Hub("hub-b".to_string())),
+        );
         let udp = ForwardUdpOpener::new(Arc::clone(&bridge));
 
         let manager = wsnet_forward::ForwardManager::new(bridge.clone())
             .with_udp_opener(Arc::new(ForwardUdpOpener::new(Arc::clone(&bridge))));
-        let spec = wsnet_forward::ForwardSpec::new(
+        let spec = ForwardSpec::new(
             "a-udp",
             "127.0.0.1:0",
             Proto::Udp,
             Destination::address("127.0.0.1", 5353),
         );
         let handle = manager
-            .add(spec)
+            .add(spec.clone())
             .expect("a udp forward must be addable once its opener is wired");
         assert!(handle.listen_addr().port() > 0);
 
-        // The remote half really goes through the configured opener.
+        // The remote half really goes through the configured opener, carrying the
+        // forward's own Hub pin.
         let error = udp
-            .open_udp(
-                Destination::address("127.0.0.1", 5353),
-                Vec::new(),
-                "127.0.0.1:41234".parse().unwrap(),
-            )
+            .open_udp(&spec, "127.0.0.1:41234".parse().unwrap())
             .await
             .expect_err("the stub opener always fails");
         assert!(matches!(error, ForwardError::Offline { .. }), "{error:?}");
         assert_eq!(recorder.calls.load(Ordering::SeqCst), 1);
         assert_eq!(
-            lock(&recorder.destination).clone(),
-            Some(Destination::address("127.0.0.1", 5353))
+            recorder.opened()[0].1,
+            HubChoice::Hub("hub-b".to_string()),
+            "the UDP half reads the pin from the spec it was handed"
+        );
+        assert_eq!(
+            recorder.opened()[0].0,
+            Destination::address("127.0.0.1", 5353)
         );
     }
 

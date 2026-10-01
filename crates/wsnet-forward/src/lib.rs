@@ -89,17 +89,20 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 /// is where Hub selection, ACL evaluation, and the real `OpenResult`/`Ready`
 /// exchange happen.
 pub trait ForwardOpener: Send + Sync + 'static {
-    /// Opens one remote flow for `destination`.
+    /// Opens one remote flow for `spec`'s destination.
     ///
     /// The returned stream must not be considered usable until this future
     /// resolves successfully, which is what USAGE.md section 7 step 2-3 means by
     /// "warten auf OpenResult und Ready, dann weiterleiten".
-    fn open(
-        &self,
-        destination: Destination,
-        proto: Proto,
-        via: Vec<String>,
-    ) -> BoxFuture<'static, Result<BoxDuplex, ForwardError>>;
+    ///
+    /// **The whole spec is passed, not just the destination.** A forward's `hub`
+    /// and `via` are per-*forward*, and a destination is not: two listeners may
+    /// point at the same service while pinning different Hubs. An opener that
+    /// received only the destination could not tell them apart, so one listener's
+    /// traffic would go to the other's Hub — a routing decision the operator did
+    /// not make. Passing the spec is what makes "the configuration says what
+    /// happens" true for that case instead of merely refusing it.
+    fn open(&self, spec: &ForwardSpec) -> BoxFuture<'static, Result<BoxDuplex, ForwardError>>;
 }
 
 /// Errors from Local Forward validation, binding, and connection setup.
@@ -150,21 +153,6 @@ pub enum ForwardError {
     InvalidHub {
         /// The rejected text.
         hub: String,
-    },
-    /// Two forwards name the same destination but different Hubs.
-    ///
-    /// The opener is handed a destination, not a forward, so a per-destination
-    /// Hub pin cannot distinguish the two. Refusing the configuration is what
-    /// keeps one of them from silently using the other's Hub.
-    #[error(
-        "forwards `{first}` and `{second}` both target the same destination but name different \
-         hubs; the opener selects a Hub by destination, so this configuration cannot be honoured"
-    )]
-    AmbiguousHub {
-        /// The forward that already pinned this destination.
-        first: String,
-        /// The forward being added.
-        second: String,
     },
     /// No forward with this name is known.
     #[error("no forward named `{name}`")]
@@ -589,8 +577,7 @@ impl ForwardManager {
                 let listener = udp::UdpForwardListener::new(
                     socket,
                     udp_opener,
-                    spec.destination.clone(),
-                    spec.via.clone(),
+                    spec.clone(),
                     self.udp_limits,
                 )
                 .map_err(|source| ForwardError::Bind {
@@ -983,11 +970,7 @@ async fn serve_tcp(
     // USAGE.md section 7 step 1: the local socket is not read until the remote
     // `Open` is confirmed, so nothing is pipelined to a target that may not exist.
     entry.open_attempts.fetch_add(1, Ordering::Relaxed);
-    let attempt = opener.open(
-        entry.spec.destination.clone(),
-        entry.spec.proto,
-        entry.spec.via.clone(),
-    );
+    let attempt = opener.open(&entry.spec);
     let opened = tokio::time::timeout(Duration::from_secs(OPERATION_OPEN_TIMEOUT_SECS), attempt).await;
     let mut remote = match opened {
         Ok(Ok(remote)) => remote,

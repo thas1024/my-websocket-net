@@ -29,9 +29,7 @@ use wsnet_limits::{
     OPERATION_OPEN_TIMEOUT_SECS, UDP_ASSOCIATION_IDLE_SECS, UDP_MAX_PAYLOAD_DEFAULT,
     UDP_QUEUE_TTL_DEFAULT_MS,
 };
-use wsnet_routing::Destination;
-
-use crate::{lock, BoxFuture, ForwardError};
+use crate::{lock, BoxFuture, ForwardError, ForwardSpec};
 
 /// How often the receive loop sweeps expired datagrams and idle associations.
 ///
@@ -332,10 +330,13 @@ pub trait UdpForwardOpener: Send + Sync + 'static {
     /// `source` travels with the request so the remote side can apply the same
     /// per-source isolation and cleanup rules as the local listener
     /// (DESIGN.md section 7.4).
+    ///
+    /// The whole spec is passed for the same reason [`crate::ForwardOpener::open`]
+    /// takes one: `hub` and `via` belong to the forward, not to the destination, so
+    /// two datagram listeners on one service may pin different Hubs.
     fn open_udp(
         &self,
-        destination: Destination,
-        via: Vec<String>,
+        spec: &ForwardSpec,
         source: SocketAddr,
     ) -> BoxFuture<'static, Result<UdpSession, ForwardError>>;
 }
@@ -348,8 +349,12 @@ pub struct UdpForwardListener {
     socket: Mutex<Option<std::net::UdpSocket>>,
     addr: SocketAddr,
     opener: Arc<dyn UdpForwardOpener>,
-    destination: Destination,
-    via: Vec<String>,
+    /// The forward this listener was created for.
+    ///
+    /// The whole spec rather than just the destination: the opener has to be able to
+    /// tell two listeners on one destination apart by the Hub each pins, which is
+    /// exactly what the spec carries and a destination does not.
+    spec: ForwardSpec,
     limits: UdpLimits,
     /// The source allowlist of DESIGN.md section 9.3.
     ///
@@ -380,8 +385,7 @@ impl UdpForwardListener {
     pub fn new(
         socket: std::net::UdpSocket,
         opener: Arc<dyn UdpForwardOpener>,
-        destination: Destination,
-        via: Vec<String>,
+        spec: ForwardSpec,
         limits: UdpLimits,
     ) -> io::Result<Self> {
         let addr = socket.local_addr()?;
@@ -391,8 +395,7 @@ impl UdpForwardListener {
             socket: Mutex::new(Some(socket)),
             addr,
             opener,
-            destination,
-            via,
+            spec,
             limits,
             allow: Vec::new(),
             table: Mutex::new(UdpAssociationTable::new(limits)),
@@ -605,7 +608,8 @@ impl std::fmt::Debug for UdpForwardListener {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("UdpForwardListener")
             .field("addr", &self.addr)
-            .field("destination", &self.destination)
+            .field("forward", &self.spec.name)
+            .field("destination", &self.spec.destination)
             .field("associations", &self.associations())
             .finish_non_exhaustive()
     }
@@ -622,11 +626,7 @@ async fn run_association(
     source: SocketAddr,
     mut shutdown: watch::Receiver<bool>,
 ) {
-    let attempt = listener.opener.open_udp(
-        listener.destination.clone(),
-        listener.via.clone(),
-        source,
-    );
+    let attempt = listener.opener.open_udp(&listener.spec, source);
     let opened = tokio::time::timeout(Duration::from_secs(OPERATION_OPEN_TIMEOUT_SECS), attempt).await;
     let mut session = match opened {
         Ok(Ok(session)) => session,
@@ -686,6 +686,7 @@ async fn run_association(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use wsnet_routing::{Destination, Proto};
 
     fn limits(max_associations: usize, queued: usize, bytes: usize) -> UdpLimits {
         UdpLimits {
@@ -875,8 +876,7 @@ mod tests {
     impl UdpForwardOpener for CountingOpener {
         fn open_udp(
             &self,
-            _destination: Destination,
-            _via: Vec<String>,
+            _spec: &ForwardSpec,
             _source: SocketAddr,
         ) -> BoxFuture<'static, Result<UdpSession, ForwardError>> {
             self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -899,8 +899,7 @@ mod tests {
         let listener = UdpForwardListener::new(
             socket,
             opener.clone(),
-            Destination::address("192.0.2.10", 53),
-            Vec::new(),
+            udp_spec("a-udp", Destination::address("192.0.2.10", 53)),
             UdpLimits::default(),
         )
         .expect("a listener")
@@ -947,8 +946,7 @@ mod tests {
         let listener = UdpForwardListener::new(
             socket,
             opener.clone(),
-            Destination::address("192.0.2.10", 53),
-            Vec::new(),
+            udp_spec("a-udp", Destination::address("192.0.2.10", 53)),
             UdpLimits::default(),
         )
         .expect("a listener")
@@ -981,8 +979,7 @@ mod tests {
     impl UdpForwardOpener for EchoOpener {
         fn open_udp(
             &self,
-            _destination: Destination,
-            _via: Vec<String>,
+            _spec: &ForwardSpec,
             _source: SocketAddr,
         ) -> BoxFuture<'static, Result<UdpSession, ForwardError>> {
             let sent = Arc::clone(&self.sent);
@@ -1017,13 +1014,17 @@ mod tests {
         let listener = UdpForwardListener::new(
             socket,
             opener,
-            Destination::address("192.0.2.10", 53),
-            Vec::new(),
+            udp_spec("udp-test", Destination::address("192.0.2.10", 53)),
             limits,
         )
         .expect("a listener")
         .with_allow(vec!["127.0.0.0/8".parse().expect("a cidr")]);
         (Arc::new(listener), addr)
+    }
+
+    /// A one-line spec for the listener tests.
+    fn udp_spec(name: &str, destination: Destination) -> ForwardSpec {
+        ForwardSpec::new(name, "127.0.0.1:0", Proto::Udp, destination)
     }
 
     /// **One** datagram must reach the target, without waiting for a second.

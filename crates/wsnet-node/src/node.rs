@@ -988,10 +988,15 @@ impl Node {
     }
 
     /// Binds and serves every configured Local Forward listener.
+    ///
+    /// The manager is built even when nothing is configured. It used to be skipped
+    /// for an empty `[[forwards]]` list, which made `wsnet forward add` — the
+    /// documented way to add the *first* forward to a running node (USAGE.md
+    /// section 5) — impossible to use with the configuration that section 5.1
+    /// starts from: the daemon answered "the node has not started its forwards
+    /// yet" and there was no way to make it start. A manager with no listeners is
+    /// an empty table and a running loop, so there is no cost to having one.
     fn start_forwards(self: &Arc<Self>) -> Result<(), NodeError> {
-        if self.config.forwards.is_empty() {
-            return Ok(());
-        }
         let opener: Arc<dyn FlowOpener> = self.runtime.clone();
         let mut bridge = ForwardBridge::new(opener);
         let mut specs = Vec::with_capacity(self.config.forwards.len());
@@ -1001,7 +1006,7 @@ impl Node {
                     field: format!("forwards.{}.destination", forward.name),
                 })
             })?;
-            bridge = bridge.with_hub(&forward.name, &spec.destination, choice_of(&forward.hub))?;
+            bridge = bridge.with_hub(&forward.name, choice_of(&forward.hub));
             specs.push(spec);
         }
         // One bridge serves both halves: the TCP opener and the UDP opener share
