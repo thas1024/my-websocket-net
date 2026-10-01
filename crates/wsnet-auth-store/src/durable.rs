@@ -926,7 +926,7 @@ mod tests {
                 std::process::id()
             ));
             let _ = fs::remove_dir_all(&dir);
-            fs::create_dir_all(&dir).expect("scratch directory");
+            fs::create_dir_all(&dir).unwrap_or_else(|error| panic!("cannot create the scratch directory {}: {error}", dir.display()));
             Scratch { dir }
         }
 
