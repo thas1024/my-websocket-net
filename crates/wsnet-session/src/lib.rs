@@ -20,6 +20,7 @@
 #![forbid(unsafe_code)]
 
 pub mod bind;
+pub mod datagram;
 pub mod engine;
 pub mod handshake;
 pub mod message;
@@ -29,6 +30,7 @@ pub use bind::{
     BindProofRegistry, BindTarget, BIND_NONCE_MAX, BIND_PROOF_HEADER, BIND_PROOF_VERSION,
     MAX_PROOF_LIFETIME_SECS,
 };
+pub use datagram::DatagramWindow;
 
 pub use engine::{
     outbound_lanes, push_pending, Outbound, OutboundLane, OutboundQueue, OutboundSender,

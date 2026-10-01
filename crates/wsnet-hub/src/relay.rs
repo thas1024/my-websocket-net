@@ -31,7 +31,8 @@ use tokio::sync::mpsc;
 use wsnet_routing::{Destination, Proto};
 use wsnet_protocol::Canonical;
 use wsnet_session::{
-    DatagramFields, OpenFields, OpenResultFields, OpenStatus, ResetReason, SessionEvent,
+    DatagramFields, DatagramWindow, OpenFields, OpenResultFields, OpenStatus, ResetReason,
+    SessionEvent,
     SessionHandle,
 };
 
@@ -463,6 +464,21 @@ impl Bridge {
         let mut publisher_done = false;
         // Why the halves that are still open are being torn down.
         let mut reason = ResetReason::Canceled;
+        // §7.4's bounded duplicate suppression, one window per direction.
+        //
+        // Two windows rather than one, and that is not a detail: §7.4 scopes a
+        // `datagram_id` to one route, and this bridge carries two independent routes
+        // whose ids were allocated independently. Sharing a window would let a call on
+        // one leg suppress an unrelated datagram on the other — a real loss disguised
+        // as a duplicate.
+        //
+        // Deduplicating *here*, rather than only at the exits, is what keeps a
+        // duplicated record from being relayed twice over a chain: a datagram that is
+        // delivered twice at a Hub exit is caught there, but one that travels two hops
+        // would otherwise spend two hops' worth of queue budget and reach the target
+        // twice.
+        let mut caller_window = DatagramWindow::new();
+        let mut publisher_window = DatagramWindow::new();
 
         loop {
             // Hand over what arrived, then grant the source the credit it earned:
@@ -570,6 +586,14 @@ impl Bridge {
                             match relay_datagram(&metadata, self.caller_stream, publisher_stream)
                             {
                                 Some(fields) => {
+                                    if !caller_window.admit(fields.datagram_id) {
+                                        tracing::trace!(
+                                            stream_id = self.caller_stream,
+                                            datagram_id = fields.datagram_id,
+                                            "dropping a caller datagram the bridge already relayed"
+                                        );
+                                        continue;
+                                    }
                                     if self
                                         .publisher
                                         .handle
@@ -634,6 +658,14 @@ impl Bridge {
                             match relay_datagram(&metadata, publisher_stream, self.caller_stream)
                             {
                                 Some(fields) => {
+                                    if !publisher_window.admit(fields.datagram_id) {
+                                        tracing::trace!(
+                                            stream_id = publisher_stream,
+                                            datagram_id = fields.datagram_id,
+                                            "dropping a publisher datagram the bridge already relayed"
+                                        );
+                                        continue;
+                                    }
                                     if self
                                         .caller_handle
                                         .send_datagram(fields.to_canonical(), payload)

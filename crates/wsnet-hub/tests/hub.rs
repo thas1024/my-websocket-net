@@ -34,7 +34,8 @@ use wsnet_limits::{
 use wsnet_protocol::{Canonical, MessageKind, Record};
 use wsnet_routing::{AclAction, AclRule, Destination, Proto};
 use wsnet_session::{
-    auth_mac, session_keys, verify_authok, AuthFields, AuthOkFields, DataFields, HelloFields,
+    auth_mac, session_keys, verify_authok, AuthFields, AuthOkFields, DataFields, DatagramFields,
+    HelloFields,
     HelloOkFields, OpenFields, OpenResultFields, OpenStatus, ResumeFields, ServiceRegistration,
 };
 use wsnet_transport::{post, profile, sse};
@@ -2973,6 +2974,118 @@ async fn a_retried_open_on_a_second_carrier_is_answered_from_the_session_table()
             dials.load(Ordering::SeqCst),
             1,
             "a conflicting retry must not dial anything"
+        );
+
+        drop(socket);
+        end_hub(server).await;
+    })
+    .await;
+}
+
+/// §7.4's duplicate suppression at a **Hub exit**, which is where the rule was missing.
+///
+/// The node exit has suppressed repeated `datagram_id`s since the deduction work; the
+/// Hub exit did not, and the asymmetry is worth spelling out because "the caller must
+/// already dedupe" is the wrong answer in a way that is easy to miss. Nothing upstream
+/// *can*: the session layer drops a replayed **envelope** by `packet_no` (§4.2), but a
+/// datagram that arrives with an id already used is a fresh, valid record — its id is
+/// the only thing that says "you have seen this datagram", and §7.4 puts that meaning
+/// on the id rather than on the envelope. So the check belongs wherever a datagram
+/// becomes an effect, and a Hub exit is exactly that.
+///
+/// What makes the test decisive is the third datagram. Two records with the same id are
+/// only evidence of suppression if a *different* id still gets through: a route that
+/// delivered nothing at all would satisfy "the target saw it once" by accident. The
+/// `recv_from` count is therefore taken before and after, and the target echoes, so the
+/// datagram is known to have arrived rather than merely been sent.
+#[tokio::test]
+async fn a_hub_exit_delivers_a_repeated_datagram_id_once() {
+    within(async {
+        let echo = tokio::net::UdpSocket::bind("127.0.0.1:0")
+            .await
+            .expect("bind the udp echo");
+        let port = echo.local_addr().expect("echo addr").port();
+        let received = Arc::new(AtomicUsize::new(0));
+        let counted = Arc::clone(&received);
+        tokio::spawn(async move {
+            let mut buffer = vec![0u8; 2048];
+            while let Ok((len, from)) = echo.recv_from(&mut buffer).await {
+                counted.fetch_add(1, Ordering::SeqCst);
+                if echo.send_to(&buffer[..len], from).await.is_err() {
+                    break;
+                }
+            }
+        });
+
+        // The Hub is the exit here (`via` is empty), so the Hub dials the target and
+        // its own egress rules are the ones that must permit it.
+        let mut acl = rule(NODE_ID, AclAction::ConnectAddress, None, None);
+        acl.host_cidr = Some("127.0.0.1/32".to_string());
+        acl.ports = Some(vec![port]);
+        acl.proto = Some(Proto::Udp);
+        let server = start_with(vec![acl], Vec::new()).await;
+        let node = authenticate(&server).await;
+        node.register(&server, Vec::new(), 1).await;
+
+        let stream_id = 7u64;
+        let proof = node.proof("GET", "/w", b"", 0x40);
+        let mut socket = WebSocketClient::connect_bound(server.addr, "/w", &proof).await;
+        let open = OpenFields {
+            request_id: [0x77u8; 16],
+            stream_id,
+            proto: Proto::Udp,
+            destination: Destination::address("127.0.0.1", port),
+            via: Vec::new(),
+        };
+        socket
+            .send_binary(&node.seal(MessageKind::Open, open.to_canonical(), Vec::new()))
+            .await;
+        let answered = socket.read_open_result(&node, stream_id).await;
+        assert_eq!(answered.status, OpenStatus::Ok, "the route must open: {answered:?}");
+
+        // Each record is sealed separately, so the session layer sees two *different*
+        // envelopes and cannot be what refuses the second one.
+        let datagram = |datagram_id: u64, payload: &[u8]| {
+            let fields = DatagramFields {
+                stream_id,
+                association_id: 0x21,
+                datagram_id,
+                host: "127.0.0.1".to_string(),
+                port,
+                remaining_ttl_ms: 5_000,
+            };
+            node.seal(MessageKind::Datagram, fields.to_canonical(), payload.to_vec())
+        };
+
+        let wait_for = |wanted: usize| {
+            let received = Arc::clone(&received);
+            async move {
+                let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+                while received.load(Ordering::SeqCst) < wanted {
+                    assert!(
+                        tokio::time::Instant::now() < deadline,
+                        "the exit never delivered datagram {wanted} of the route"
+                    );
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            }
+        };
+
+        socket.send_binary(&datagram(1, b"one")).await;
+        wait_for(1).await;
+
+        // The same id again. §7.4's unit is the id, so this must not reach the target.
+        socket.send_binary(&datagram(1, b"one")).await;
+        // A different id, which must reach it — otherwise "the target saw it once" would
+        // also be satisfied by a route that delivers nothing.
+        socket.send_binary(&datagram(2, b"two")).await;
+        wait_for(2).await;
+        // Give a second delivery of id 1 time to arrive before concluding it did not.
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert_eq!(
+            received.load(Ordering::SeqCst),
+            2,
+            "the duplicate id must be suppressed: two ids, two datagrams at the target"
         );
 
         drop(socket);

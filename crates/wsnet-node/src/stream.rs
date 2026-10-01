@@ -27,10 +27,10 @@ use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::mpsc;
 
 use wsnet_limits::{
-    DATAGRAM_DEDUP_WINDOW, MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION, MAX_QUEUED_DATAGRAM_BYTES,
+    MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION, MAX_QUEUED_DATAGRAM_BYTES,
     STREAM_MAX_CREDIT,
 };
-use wsnet_session::{DatagramFields, ResetReason, SessionError, SessionHandle};
+use wsnet_session::{DatagramFields, DatagramWindow, ResetReason, SessionError, SessionHandle};
 use wsnet_stream::StreamError;
 
 /// One update the session driver hands to a single stream.
@@ -111,11 +111,11 @@ pub struct SessionStream {
     /// summing the queue on every arrival.
     datagram_bytes: usize,
     /// `datagram_id`s admitted recently, for §7.4's bounded duplicate suppression.
-    seen_datagram_ids: std::collections::HashSet<u64>,
-    /// The same ids in admission order, so the window can evict the oldest.
-    seen_datagram_order: VecDeque<u64>,
-    /// Datagrams dropped as duplicates of an id already admitted.
-    duplicate_datagrams_dropped: u64,
+    ///
+    /// The window itself lives in `wsnet-session` because §7.4's rule has to hold at
+    /// every place a datagram arrives — this route, a Hub exit, and both directions of a
+    /// relay bridge — and three copies of it would be three chances for one to drift.
+    window: DatagramWindow,
     /// Datagrams dropped because their remaining TTL was already spent.
     expired_datagrams_dropped: u64,
 }
@@ -140,9 +140,7 @@ impl SessionStream {
             write_closed: false,
             datagrams: VecDeque::new(),
             datagram_bytes: 0,
-            seen_datagram_ids: std::collections::HashSet::new(),
-            seen_datagram_order: VecDeque::new(),
-            duplicate_datagrams_dropped: 0,
+            window: DatagramWindow::new(),
             expired_datagrams_dropped: 0,
         }
     }
@@ -260,11 +258,9 @@ impl SessionStream {
             self.expired_datagrams_dropped += 1;
             return;
         }
-        if self.seen_datagram_ids.contains(&fields.datagram_id) {
-            self.duplicate_datagrams_dropped += 1;
+        if !self.window.admit(fields.datagram_id) {
             return;
         }
-        self.remember_datagram_id(fields.datagram_id);
         while self.datagrams.len() >= MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION
             || self.datagram_bytes + payload.len() > MAX_QUEUED_DATAGRAM_BYTES
         {
@@ -279,27 +275,9 @@ impl SessionStream {
         self.datagrams.push_back((fields, payload, admitted_at));
     }
 
-    /// Records one admitted `datagram_id`, evicting the oldest beyond the window.
-    ///
-    /// The window is bounded on purpose. §7.4 asks for *bounded* suppression inside
-    /// an epoch, not a perfect memory of every id ever seen: a duplicate old enough
-    /// to have fallen out is admitted again, and the alternative — remembering every
-    /// id for the session's life — is unbounded memory spent on a protocol that
-    /// promises no delivery in the first place.
-    fn remember_datagram_id(&mut self, datagram_id: u64) {
-        if self.seen_datagram_ids.insert(datagram_id) {
-            self.seen_datagram_order.push_back(datagram_id);
-        }
-        while self.seen_datagram_order.len() > DATAGRAM_DEDUP_WINDOW {
-            if let Some(oldest) = self.seen_datagram_order.pop_front() {
-                self.seen_datagram_ids.remove(&oldest);
-            }
-        }
-    }
-
     /// Datagrams dropped because their id had already been admitted (§7.4).
     pub fn duplicate_datagrams_dropped(&self) -> u64 {
-        self.duplicate_datagrams_dropped
+        self.window.duplicates_dropped()
     }
 
     /// Datagrams dropped because their remaining TTL was already spent (§7.4).
@@ -563,6 +541,7 @@ mod tests {
     use std::task::Waker;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use wsnet_crypto::{Psk, SessionKeys};
+    use wsnet_limits::DATAGRAM_DEDUP_WINDOW;
     use wsnet_session::{Session, SessionConfig, SessionState, Side};
 
     fn keys() -> SessionKeys {

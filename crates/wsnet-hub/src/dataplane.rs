@@ -29,7 +29,7 @@ use tokio::sync::mpsc;
 use wsnet_limits::{MAX_TCP_PAYLOAD, MAX_UDP_PAYLOAD, UDP_QUEUE_TTL_DEFAULT_MS};
 use wsnet_routing::{AclAction, AclQuery, Proto};
 use wsnet_session::{
-    DatagramFields, OpenFields, OpenResultFields, OpenStatus, ResetReason,
+    DatagramFields, DatagramWindow, OpenFields, OpenResultFields, OpenStatus, ResetReason,
     SessionEvent, SessionHandle,
 };
 
@@ -718,6 +718,19 @@ impl UdpExit {
         let mut buffer = vec![0u8; MAX_UDP_PAYLOAD];
         let mut association: Option<u64> = None;
         let mut next_id: u64 = 0;
+        // §7.4's bounded duplicate suppression, applied here as well as at a node exit.
+        //
+        // The node exit has done this since the deduction work, and this Hub exit did
+        // not — which is the kind of asymmetry that reads as "the caller must already
+        // dedupe" until someone asks *where*. Nothing upstream can: the session layer
+        // drops a replayed *envelope* (§4.2, by `packet_no`), and a datagram that
+        // arrives with an id already used is not a replayed envelope at all — it is a
+        // fresh, valid record whose id says "you have seen this datagram". §7.4 puts
+        // that meaning on the id, so the check belongs wherever a datagram is turned
+        // into an effect, and a Hub exit is exactly that: without this, the same
+        // datagram could reach the target twice when the Hub terminates the route and
+        // once when a node does.
+        let mut window = DatagramWindow::new();
 
         loop {
             tokio::select! {
@@ -800,6 +813,19 @@ impl UdpExit {
                             tracing::debug!(
                                 stream_id = self.stream_id,
                                 "dropping an expired datagram"
+                            );
+                            continue;
+                        }
+                        // §7.4's id rule, checked *after* the TTL rule on purpose: an
+                        // expired datagram is dropped without spending its id, so the
+                        // same record re-sent with a fresh budget is still refused as a
+                        // duplicate. The other order would let a spent TTL launder a
+                        // duplicate back into the target.
+                        if !window.admit(fields.datagram_id) {
+                            tracing::debug!(
+                                stream_id = self.stream_id,
+                                datagram_id = fields.datagram_id,
+                                "dropping a datagram whose id this route already delivered"
                             );
                             continue;
                         }
