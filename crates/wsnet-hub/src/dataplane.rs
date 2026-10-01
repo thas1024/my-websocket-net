@@ -1554,6 +1554,102 @@ pub(crate) mod tests {    use std::future::Future;
         .await;
     }
 
+    /// §7.6 and §6.4: a target that greets immediately must not be seen to greet
+    /// *before* the caller is told the open succeeded.
+    ///
+    /// Protocol banners are the ordinary case, not an edge case — SMTP, FTP, SSH and POP3
+    /// all write the moment they accept — and they are exactly the bytes that would make
+    /// an ordering bug visible to a user: a caller that reads a banner before it has been
+    /// told the open succeeded has been handed data it cannot attribute to anything. §7.6
+    /// also makes the `OpenResult` the barrier that turns a *pending* stream into an
+    /// established one, so bytes arriving "before Ready" are bytes on a stream the caller
+    /// has been told nothing about.
+    ///
+    /// The target here writes its banner the instant it accepts, so the two records race
+    /// in the driver unless the exit really does answer and flush before it starts reading.
+    /// The assertion is on the *sequence*, and the second half of the test reads the banner
+    /// afterwards — without that half, an implementation that simply dropped the banner
+    /// would pass.
+    ///
+    /// **判定性与边界（实测）**：把 `answer_ok()` 挪到 `pump` 之后 → 失败于
+    /// `the target's banner arrived before the open result: Some("220 wsnet-echo ready\r\n")`。
+    /// 但只删掉那次 `flush_outbound()`（顺序不变）**照样通过**：这条性质来自**排序**
+    /// ——答案先入队、之后才开始读 socket——而不是来自这次显式 flush。flush 是延迟与
+    /// 确定性上的选择（让答案不必等到下一次写才出去），不是这里被钉住的保证。写下来
+    /// 是为了避免下一轮误判：删掉 flush 并不等于破坏这条顺序保证，而顺序保证也不靠它。
+    #[tokio::test]
+    async fn a_target_banner_does_not_arrive_before_the_open_result() {
+        within(async {
+            let listener = TcpListener::bind("127.0.0.1:0")
+                .await
+                .expect("a loopback listener");
+            let port = listener.local_addr().expect("a bound address").port();
+            let banner: &[u8] = b"220 wsnet-echo ready\r\n";
+            tokio::spawn(async move {
+                let Ok((mut socket, _)) = listener.accept().await else {
+                    return;
+                };
+                // Written before the Hub could possibly have answered, so the record
+                // order is the Hub's choice and not the test's timing.
+                let _ = socket.write_all(banner).await;
+                let _ = socket.flush().await;
+                // Held open, so the banner is not followed by a `Fin` that would let a
+                // wrong implementation "finish" the stream before the answer.
+                tokio::time::sleep(Duration::from_secs(30)).await;
+            });
+
+            let mut pair = pair(vec![loopback_rule()]).await;
+            let stream_id = pair.open("127.0.0.1", port, [0x57; 16]);
+
+            // Read raw events in arrival order: the first event carrying this stream's
+            // bytes is the answer, and any `Data` before it is the failure.
+            let first_banner = loop {
+                match pair.next().await {
+                    SessionEvent::OpenResult(fields) if fields.stream_id == stream_id => {
+                        assert_eq!(
+                            fields.status,
+                            OpenStatus::Ok,
+                            "the banner target accepts, so the answer is Ok: {}",
+                            fields.detail
+                        );
+                        break None;
+                    }
+                    SessionEvent::Data {
+                        stream_id: id,
+                        payload,
+                        ..
+                    } if id == stream_id => break Some(payload),
+                    _ => {}
+                }
+            };
+            assert!(
+                first_banner.is_none(),
+                "the target's banner arrived before the open result: {:?}",
+                first_banner.as_deref().map(String::from_utf8_lossy)
+            );
+
+            // …and it does arrive after it, so the ordering assertion above is not
+            // satisfied by dropping the bytes.
+            let delivered = loop {
+                match pair.next().await {
+                    SessionEvent::Data {
+                        stream_id: id,
+                        payload,
+                        ..
+                    } if id == stream_id => break payload,
+                    _ => {}
+                }
+            };
+            assert_eq!(
+                delivered, banner,
+                "the banner must be delivered in full, once, after the answer"
+            );
+
+            pair.entry.handle.close_stream(stream_id);
+        })
+        .await;
+    }
+
     async fn bind_listener() -> (TcpListener, u16) {        let listener = TcpListener::bind("127.0.0.1:0")
             .await
             .expect("a loopback listener");
