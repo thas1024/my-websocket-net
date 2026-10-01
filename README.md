@@ -53,7 +53,7 @@
 
 ### 实测记录
 
-`cargo test --workspace` 为 **808 passed / 0 failed**（P08 第三轮负例落地后；按提交号对应的 Linux 记录见下），`cargo clippy --workspace --all-targets -- -D warnings` 干净。
+`cargo test --workspace` 为 **809 passed / 0 failed**（P08 第三轮负例落地后；按提交号对应的 Linux 记录见下），`cargo clippy --workspace --all-targets -- -D warnings` 干净。
 
 **二进制产物**（P12 的一部分，两端都是 `cargo build --release --bin wsnet --bin wsnetd`，产物在各自的 `target/release/`，不随仓库提交）：
 
@@ -87,7 +87,7 @@
 
 **Linux 实机回归**（root@192.168.100.71：Ubuntu 22.04.5 / x86_64 / 2 核 4 GB，Proxmox 容器；`rustc 1.98.1`；源码用 `git archive` 按提交号送过去，非本地工作树拷贝。最近一次是 `7eaec11`，即 P08 第二轮的 Hub 级端到端）；要点是这条流水线里每次提交都在两端跑同一套测试：
 
-- `cargo test --workspace --no-fail-fast` → **805 passed / 0 failed**（`8b5ab24`，`cargo exit: 0`，无失败 target）。与 Windows 的 807 相差一条，原因与前一轮相同且只有这一个：`crates/wsnet-auth-store/tests/shared_processes.rs` 里 `#[cfg(unix)]` 的 `kill -9` 用例需要 `kill` 命令，Windows 上不编译。这台机器上的记录点：`1560e2b` = 624、`ea5daa5` = 646、`aaf2317` = 649、`1619a34` = 651、`0009e66` = 652、`417d579` = 666、`36f1631` = 672、`228903a` = 673、`9c08414` = 698、`439b11f` = 701、`de4894e` = 719、`1887489` = 726、`1bf75c0` = 727、`a4f172a` = 728、`953ea0d` = 730、`e7eb7a3` = 732、`eca6204` = 733、`c44c878` = 735、`da219c1` = 736、`2564b4d` = 737、`cff95f4` = 738、`ffea2fb` = 739、`bc080dc` = 740、`f724609` = 740、`67411c7` = 741、`508885c` = 742、`331fddf` = 752、`7eaec11` = 754、`6ff48b5` = 755、`a14bdcf` = 757、`7f8b1f5` = 758、`f22d905` = 761、`0a4ebad` = 762、`57ae396` = 766、`2e63cc3` = 767、`bd09e7e` = 768、`ff162dc` = 772、`258e089` = 778、`712435b` = 786、`73e8e5e` = 792、`b46d7b6` = 801、`8b5ab24` = 805，四十二个点都没有失败。
+- `cargo test --workspace --no-fail-fast` → **809 passed / 0 failed**（`1d0f647`，`cargo exit: 0`，无失败 target）。与 Windows 的 809 **数目相同但构成不同**，两个已知差异方向相反：`crates/wsnet-auth-store/tests/shared_processes.rs` 里 `#[cfg(unix)]` 的 `kill -9` 用例需要 `kill` 命令，Windows 上不编译；而 4 条 PostgreSQL 门控用例在 Windows 上会打印 SKIPPED 却仍计入 `passed`。后者正是门控的代价，也是 Linux 这轮必须带 `WSNET_REQUIRE_PG=1` 实跑的原因——否则那 4 条会在两边都不干活却都算通过。这台机器上的记录点：`1560e2b` = 624、`ea5daa5` = 646、`aaf2317` = 649、`1619a34` = 651、`0009e66` = 652、`417d579` = 666、`36f1631` = 672、`228903a` = 673、`9c08414` = 698、`439b11f` = 701、`de4894e` = 719、`1887489` = 726、`1bf75c0` = 727、`a4f172a` = 728、`953ea0d` = 730、`e7eb7a3` = 732、`eca6204` = 733、`c44c878` = 735、`da219c1` = 736、`2564b4d` = 737、`cff95f4` = 738、`ffea2fb` = 739、`bc080dc` = 740、`f724609` = 740、`67411c7` = 741、`508885c` = 742、`331fddf` = 752、`7eaec11` = 754、`6ff48b5` = 755、`a14bdcf` = 757、`7f8b1f5` = 758、`f22d905` = 761、`0a4ebad` = 762、`57ae396` = 766、`2e63cc3` = 767、`bd09e7e` = 768、`ff162dc` = 772、`258e089` = 778、`712435b` = 786、`73e8e5e` = 792、`b46d7b6` = 801、`8b5ab24` = 805、`1d0f647` = 809，四十三个点都没有失败。
 - `cargo clippy --workspace --all-targets -- -D warnings` → 干净（1m17s）。
 - `cargo build --release`（工作区自带的 `lto = "thin"`、`codegen-units = 1`）→ 成功。最近一次是在 `8d2f0c7` 上重建：`wsnet` 9,769,096 B、`wsnetd` 5,821,624 B（此前 `aaf2317` 上是 9,705,072 / 5,821,616 B）。
 - 用 release 二进制跑明文 `ws` 回归 → PASS：SOCKS5 CONNECT 与 SOCKS5 UDP ASSOCIATE 都经 `ws://…/w` 往返，且 `carrier bindings seen: ws=1 post=0 sse=0`（这条断言是"确实走了 `GET /w`、没有悄悄退回 POST+SSE"的证据）。

@@ -291,3 +291,125 @@ fn an_unreachable_authority_refuses_rather_than_accepting() {
         );
     }
 }
+
+/// §5.1 and T04: an authority that drops the connection refuses, then recovers — without
+/// restarting the Hub.
+///
+/// The failure this covers is the one a networked authority introduces and a file-backed
+/// one does not: the connection is a *resource* that can go away while both ends are
+/// perfectly healthy. A synchronous `postgres::Client` does not reconnect by itself, so a
+/// Hub whose registry restarted, or whose connection was reaped by an idle timeout, used
+/// to refuse every authentication for the rest of its life even though the database was
+/// back. Fail-*closed* is the promise; fail-*forever* is a bug that looks like a
+/// security feature.
+///
+/// Three steps, and the middle one is what makes it a fail-closed test rather than a
+/// reconnect test:
+///
+/// 1. the authority drops this Hub's backend — located by its own pid, so the sibling
+///    tests' connections are untouched — and the test *waits until the server really has
+///    no such backend*, so the next step cannot be a race;
+/// 2. a registration is therefore **refused**, because a registration whose connection
+///    died has an unknown outcome and must never be reported as recorded;
+/// 3. the next registration succeeds on a **new** connection, and a freshly connected
+///    store sees it — so the recovery is the authority's, not a local cache's.
+#[test]
+fn a_dropped_connection_refuses_and_is_then_re_established() {
+    child_main();
+    let Some(dsn) = authority("a_dropped_connection_refuses_and_is_then_re_established") else {
+        return;
+    };
+    let hub = unique_hub("failover");
+    let wall = now().wall_secs;
+
+    let mut store = NetworkedNonceStore::connect(&dsn, config(), now())
+        .expect("the store connects to the authority");
+    assert!(
+        store.register(key(&hub, 21), wall, Now::new(wall, 0)).is_ok(),
+        "the first registration must work, or the test is not about a working store"
+    );
+
+    let pid = store
+        .backend_pid()
+        .expect("a reachable authority has a backend pid");
+    let mut admin = dsn
+        .parse::<postgres::Config>()
+        .expect("the test dsn parses")
+        .connect(postgres::NoTls)
+        .expect("an independent connection to the authority");
+
+    // Kill exactly this store's backend. `pg_terminate_backend` returns true when the
+    // signal was delivered, and the awaited `SELECT` proves the server processed it, so
+    // the connection is gone by the time the loop below returns.
+    let killed: bool = admin
+        .query_one("SELECT pg_terminate_backend($1)", &[&pid])
+        .expect("the termination must be accepted")
+        .get(0);
+    assert!(killed, "the authority must confirm it terminated backend {pid}");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        let remaining: i64 = admin
+            .query_one(
+                "SELECT COUNT(*) FROM pg_stat_activity WHERE pid = $1",
+                &[&pid],
+            )
+            .expect("the accounting query must run")
+            .get(0);
+        if remaining == 0 {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "backend {pid} was still alive after 10 s, so the refusal below would be a race"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+
+    // (2) Fail closed: the outcome of this registration is unknown, so it is refused.
+    let refused = store.register(key(&hub, 22), wall, Now::new(wall, 0));
+    assert!(
+        refused.is_err(),
+        "a registration on a dead connection must be refused, never reported as recorded"
+    );
+
+    // (3) Recover, with no restart and no new store: a later command opens a new
+    // connection. Polling is what makes this independent of how quickly the driver
+    // notices, and `is_reachable` is the command that attempts the reconnect.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    loop {
+        if store.is_reachable() {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the store never re-established its connection to the authority"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert!(
+        store.register(key(&hub, 23), wall, Now::new(wall, 0)).is_ok(),
+        "after the reconnect the authority must accept registrations again"
+    );
+
+    // The recovery is the authority's, not a local cache's: a store that connected *after*
+    // the reconnect — a second Hub instance, in production — sees the record and refuses
+    // the replay. Without this, a store that quietly kept a local set would pass step 3.
+    let mut fresh = NetworkedNonceStore::connect(&dsn, config(), now())
+        .expect("a second instance connects to the authority");
+    assert_eq!(
+        fresh.register(key(&hub, 23), wall, Now::new(wall, 0)),
+        Err(AuthStoreError::Duplicate),
+        "the reconnected store's record must be visible to another connection"
+    );
+    assert_eq!(
+        fresh.register(key(&hub, 21), wall, Now::new(wall, 0)),
+        Err(AuthStoreError::Duplicate),
+        "the record made before the connection was dropped must still be on the authority"
+    );
+    // And the refusal in step 2 really was a refusal: nonce 22 must never have been
+    // recorded, so it is still available.
+    assert!(
+        fresh.register(key(&hub, 22), wall, Now::new(wall, 0)).is_ok(),
+        "a refused registration must not have left a record behind"
+    );
+}

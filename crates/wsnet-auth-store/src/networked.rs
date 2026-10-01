@@ -94,6 +94,10 @@ enum Command {
     Reachable {
         reply: SyncSender<bool>,
     },
+    /// The server-side backend this connection is using, for diagnostics.
+    BackendPid {
+        reply: SyncSender<Option<i32>>,
+    },
 }
 
 /// A registry several Hub instances authenticate against, backed by PostgreSQL.
@@ -265,6 +269,18 @@ impl NetworkedNonceStore {
     pub fn is_reachable(&mut self) -> bool {
         self.ask(|reply| Command::Reachable { reply }).unwrap_or(false)
     }
+
+    /// The PostgreSQL backend pid this Hub is authenticated as, when reachable.
+    ///
+    /// Diagnostics only, and deliberately narrow: it is what lets an operator (or this
+    /// crate's own acceptance) look *this* connection up in `pg_stat_activity` and, if
+    /// they mean to, terminate exactly it — without touching the other instances' sockets
+    /// by name or by guessing. It answers `None` when the authority cannot be reached.
+    pub fn backend_pid(&mut self) -> Option<i32> {
+        self.ask(|reply| Command::BackendPid { reply })
+            .ok()
+            .flatten()
+    }
 }
 
 impl Drop for NetworkedNonceStore {
@@ -286,6 +302,19 @@ impl Drop for NetworkedNonceStore {
 }
 
 /// The thread that owns the connection and answers commands until the mailbox closes.
+///
+/// The connection is **re-established on demand**, never held as a precondition. A
+/// `postgres::Client` does not reconnect by itself, so an authority that restarts — or a
+/// network blip, or an idle-session timeout — used to leave the Hub refusing every
+/// authentication for the rest of its life while the database was perfectly healthy
+/// again. Nothing in the design wants that: the store's promise is fail-**closed**, not
+/// fail-**forever**. So a failed statement drops the connection, and the next command
+/// tries to open a new one; if that fails too, the command is still answered with a
+/// refusal.
+///
+/// Note what is *not* here: no retry of the *command* that failed. A registration whose
+/// connection died mid-transaction has an unknown outcome, and re-running it could turn a
+/// committed record into an `Ok` — the same rule the transaction itself follows.
 fn worker_main(
     dsn: &str,
     config: NonceStoreConfig,
@@ -313,39 +342,84 @@ fn worker_main(
                 now,
                 reply,
             } => {
-                let outcome = register_once(&mut client, &config, &endpoint, key, ts, now);
+                let outcome = match connected(&mut client, dsn, &endpoint, now) {
+                    Ok(client) => register_once(client, &config, &endpoint, key, ts, now),
+                    Err(error) => Err(error),
+                };
                 if reply.send(outcome).is_err() {
                     return;
                 }
             }
             Command::Purge { now, reply } => {
-                let removed = client
-                    .execute(
-                        "DELETE FROM nonce WHERE retain_until_wall <= $1",
-                        &[&now.wall_secs],
-                    )
-                    .map_or(0, |removed| removed as usize);
+                let removed = match connected(&mut client, dsn, &endpoint, now) {
+                    Ok(client) => client
+                        .execute(
+                            "DELETE FROM nonce WHERE retain_until_wall <= $1",
+                            &[&now.wall_secs],
+                        )
+                        .map_or(0, |removed| removed as usize),
+                    Err(_) => 0,
+                };
                 if reply.send(removed).is_err() {
                     return;
                 }
             }
             Command::Len { reply } => {
-                let len = client
-                    .query_one("SELECT COUNT(*) FROM nonce", &[])
-                    .map(|row| row.get::<_, i64>(0) as usize)
-                    .unwrap_or(0);
+                let len = match connected(&mut client, dsn, &endpoint, now) {
+                    Ok(client) => client
+                        .query_one("SELECT COUNT(*) FROM nonce", &[])
+                        .map(|row| row.get::<_, i64>(0) as usize)
+                        .unwrap_or(0),
+                    Err(_) => 0,
+                };
                 if reply.send(len).is_err() {
                     return;
                 }
             }
             Command::Reachable { reply } => {
-                let reachable = client.simple_query("SELECT 1").is_ok();
+                // This is where an operator's "is the authority back?" question is
+                // answered, so it is exactly where a reconnect must be attempted.
+                let reachable = match connected(&mut client, dsn, &endpoint, now) {
+                    Ok(client) => client.simple_query("SELECT 1").is_ok(),
+                    Err(_) => false,
+                };
                 if reply.send(reachable).is_err() {
+                    return;
+                }
+            }
+            Command::BackendPid { reply } => {
+                let pid = match connected(&mut client, dsn, &endpoint, now) {
+                    Ok(client) => client
+                        .query_one("SELECT pg_backend_pid()", &[])
+                        .ok()
+                        .map(|row| row.get::<_, i32>(0)),
+                    Err(_) => None,
+                };
+                if reply.send(pid).is_err() {
                     return;
                 }
             }
         }
     }
+}
+
+/// Returns a live connection, opening a new one if the old one is gone or closed.
+///
+/// A caller that sees `Err` must refuse. A caller that sees `Ok` may still see the
+/// statement fail, in which case the connection is dropped so the *next* command
+/// reconnects instead of inheriting a half-open socket.
+fn connected<'a>(
+    slot: &'a mut Client,
+    dsn: &str,
+    endpoint: &str,
+    now: Now,
+) -> Result<&'a mut Client, AuthStoreError> {
+    if !slot.is_closed() {
+        return Ok(slot);
+    }
+    let replacement = open_authority(dsn, endpoint, now)?;
+    *slot = replacement;
+    Ok(slot)
 }
 
 /// Opens the connection and makes sure the schema exists.
