@@ -130,6 +130,9 @@ async fn hello_ok_gates_ready_and_refuses_an_early_open() {
             inbound_policy: wsnet_node::InboundPolicy::deny_all(),
             capabilities: capabilities(),
             budgets: SessionBudgets::default(),
+            udp_queue_ttl: std::time::Duration::from_millis(
+                wsnet_limits::UDP_QUEUE_TTL_DEFAULT_MS,
+            ),
         },
         transport,
     ))
@@ -168,6 +171,9 @@ async fn hello_ok_gates_ready_and_refuses_an_early_open() {
             inbound_policy: wsnet_node::InboundPolicy::deny_all(),
             capabilities: capabilities(),
             budgets: SessionBudgets::default(),
+            udp_queue_ttl: std::time::Duration::from_millis(
+                wsnet_limits::UDP_QUEUE_TTL_DEFAULT_MS,
+            ),
         },
         transport,
     ))

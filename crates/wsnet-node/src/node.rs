@@ -316,6 +316,8 @@ pub struct NodeRuntime {
     hello_timeout: Duration,
     /// Section 7.5's outbound byte budgets for every Hub session this node opens.
     session_budgets: crate::hub::SessionBudgets,
+    /// §7.4's queue TTL for datagrams this node's exit sends (`[client] udp_queue_ttl_ms`).
+    udp_queue_ttl_ms: u64,
     hubs: Mutex<BTreeMap<String, Arc<HubSession>>>,
     /// Hubs that already have a supervisor, so one is never started twice.
     supervised: Mutex<BTreeSet<String>>,
@@ -399,6 +401,7 @@ impl NodeRuntime {
                 inbound_policy: self.inbound.clone(),
                 capabilities: self.capabilities.clone(),
                 budgets: self.session_budgets,
+                udp_queue_ttl: Duration::from_millis(self.udp_queue_ttl_ms),
             },
             transport,
         )
@@ -756,6 +759,9 @@ impl Node {
             // caller overrode them; taking them from the document is what stops
             // those two keys being inert configuration.
             session_budgets: options.session_budgets(&config.transport),
+            // §7.4's queue TTL is the operator's setting for the datagram paths,
+            // and the exit is one of them.
+            udp_queue_ttl_ms: config.client.udp_queue_ttl_ms,
             hubs: Mutex::new(BTreeMap::new()),
             supervised: Mutex::new(BTreeSet::new()),
             forwards: Mutex::new(None),

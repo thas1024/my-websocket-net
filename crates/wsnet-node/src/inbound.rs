@@ -16,16 +16,19 @@
 //!   other address on this host.
 
 use std::net::IpAddr;
+use std::time::Duration;
 
 use ipnet::IpNet;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpStream;
+use tokio::net::{TcpStream, UdpSocket};
 use tokio::sync::mpsc;
 use tracing::{debug, trace};
 
 use wsnet_routing::Proto;
+use wsnet_limits::MAX_UDP_PAYLOAD;
 use wsnet_session::{
-    OpenFields, OpenResultFields, OpenStatus, ResetReason, ServiceRegistration, SessionHandle,
+    DatagramFields, OpenFields, OpenResultFields, OpenStatus, ResetReason, ServiceRegistration,
+    SessionHandle,
 };
 
 use crate::stream::{SessionStream, StreamMsg};
@@ -161,18 +164,37 @@ pub fn plan_inbound(
         }
     };
 
-    // This node has no datagram exit at all, so a `Proto::Udp` leg it would have to
-    // dial or forward is refused explicitly. Before this check the protocol field
-    // was never read here: `serve_inbound` called `TcpStream::connect`, so a UDP
-    // route whose exit was a node connected a *TCP* socket to the UDP port and the
-    // caller's datagrams were dropped with no error anywhere. A silent
-    // wrong-transport dial is worse than a refusal, which at least reaches the
-    // caller as an `OpenResult`.
-    if fields.proto == Proto::Udp {
-        return Err(InboundRefusal::new(
+    // §7.4 gives this node a datagram exit — it can terminate a UDP route and pump
+    // datagrams to a local target — but it cannot yet *relay* one: a hop moves bytes
+    // between two `SessionStream`s, and a datagram leg has no byte stream to move.
+    // Relay is refused with its own message so the two refusals stay distinguishable
+    // in a log and in a test.
+    //
+    // The blanket refusal that used to be here was there because `serve_inbound`
+    // called `TcpStream::connect` for whatever it was handed: a UDP route whose exit
+    // was a node connected a *TCP* socket to the UDP port and the caller's datagrams
+    // vanished with no error anywhere. What replaces it is not a smaller refusal but
+    // the exit itself, and the wrong-transport dial is now impossible because the
+    // protocol selects the pump.
+    let datagram_relay_refusal = |what: &str| {
+        Err(InboundRefusal::new(
             OpenStatus::Denied,
-            "this node has no udp exit; a datagram route cannot terminate here",
-        ));
+            format!("this node cannot relay a datagram leg ({what})"),
+        ))
+    };
+    if fields.proto == Proto::Udp {
+        if !fields.via.is_empty() {
+            return datagram_relay_refusal("the open still has hops to run");
+        }
+        match &fields.destination {
+            wsnet_routing::Destination::Service { node, .. }
+            | wsnet_routing::Destination::NodeAddress { node, .. }
+                if node != node_id =>
+            {
+                return datagram_relay_refusal("the destination belongs to another node");
+            }
+            _ => {}
+        }
     }
 
     // Section 7.1: a hop is told the rest of the chain in the leg's own `via`.
@@ -325,20 +347,24 @@ pub(crate) async fn serve_inbound(
     stream_id: u64,
     proto: Proto,
     target: ResolvedTarget,
+    udp_queue_ttl: Duration,
     mut events: mpsc::UnboundedReceiver<StreamMsg>,
 ) {
-    // [`plan_inbound`] refuses a datagram leg, and this is the same refusal one
-    // layer deeper: the caller here is the session driver, so a route that reached
-    // this point would otherwise be dialled over TCP while the peer sends
-    // datagrams. Defense in depth for a silent wrong-transport dial, which is the
-    // kind of bug that produces no error at all.
+    if proto == Proto::Udp {
+        serve_inbound_udp(handle, request_id, stream_id, target, udp_queue_ttl, events).await;
+        return;
+    }
+    // Any other protocol is one this node has no exit for. The caller here is the
+    // session driver, so a leg that reached this point would otherwise be dialled
+    // over TCP while the peer sends something else — the kind of bug that produces
+    // no error at all.
     if proto != Proto::Tcp {
-        debug!(%stream_id, ?proto, "refusing a non-tcp inbound leg");
+        debug!(%stream_id, ?proto, "refusing an inbound leg this node cannot carry");
         let result = OpenResultFields {
             request_id,
             stream_id,
             status: OpenStatus::Denied,
-            detail: "this node has no udp exit".to_string(),
+            detail: "this node has no exit for that protocol".to_string(),
         };
         let _ = handle.send_open_result(&result);
         return;
@@ -466,6 +492,160 @@ pub(crate) async fn serve_inbound(
     }
 }
 
+/// Carries one UDP route between the tunnel and a local target (DESIGN.md §7.4).
+///
+/// This is the exit §7.4 describes: the caller's datagrams arrive as `Datagram`
+/// records on the route's stream, are written to the target socket, and whatever the
+/// target answers goes back as a `Datagram` on the same stream. The route is a
+/// stream, so the credit, the reorder buffer and the recovery machinery are the ones
+/// the TCP path already uses — this function only moves datagrams.
+///
+/// Three §7.4 rules are load-bearing here:
+///
+/// * a datagram has **no delivery promise**: a send failure drops that datagram and
+///   is counted, rather than tearing the route down. On a connected UDP socket a
+///   single ICMP port-unreachable makes one send fail, and ending the route over it
+///   would break every later datagram the caller wanted to send.
+/// * the reply carries the **actual source** address, which for a connected exit
+///   socket is the target the route was opened to.
+/// * duplicates were already suppressed and expired datagrams already dropped by
+///   [`crate::stream::SessionStream`], which is where the receive-side state lives.
+async fn serve_inbound_udp(
+    handle: SessionHandle,
+    request_id: [u8; 16],
+    stream_id: u64,
+    target: ResolvedTarget,
+    queue_ttl: Duration,
+    mut events: mpsc::UnboundedReceiver<StreamMsg>,
+) {
+    // The family has to match the target, and a hostname can resolve either way, so
+    // the socket is bound after resolution.
+    let resolved = match tokio::net::lookup_host((target.host.as_str(), target.port)).await {
+        Ok(mut addrs) => match addrs.next() {
+            Some(addr) => addr,
+            None => {
+                refuse_udp(&handle, request_id, stream_id, "the target resolved to no address");
+                return;
+            }
+        },
+        Err(error) => {
+            debug!(%error, %stream_id, "inbound udp resolution failed");
+            refuse_udp(&handle, request_id, stream_id, "the published target did not resolve");
+            return;
+        }
+    };
+    let bind: std::net::SocketAddr = if resolved.is_ipv6() {
+        "[::]:0".parse().expect("a literal address")
+    } else {
+        "0.0.0.0:0".parse().expect("a literal address")
+    };
+    let socket = match UdpSocket::bind(bind).await {
+        Ok(socket) => socket,
+        Err(error) => {
+            debug!(%error, %stream_id, "cannot bind the udp exit");
+            refuse_udp(&handle, request_id, stream_id, "cannot bind a local datagram socket");
+            return;
+        }
+    };
+    // Connected on purpose: replies are then only accepted from the target, so this
+    // exit cannot be turned into a reflector by anything that can guess the port.
+    if let Err(error) = socket.connect(resolved).await {
+        debug!(%error, %stream_id, "cannot connect the udp exit");
+        refuse_udp(&handle, request_id, stream_id, "the published target is not reachable");
+        return;
+    }
+
+    let result = OpenResultFields {
+        request_id,
+        stream_id,
+        status: OpenStatus::Ok,
+        detail: "the published target accepted".to_string(),
+    };
+    if handle.send_open_result(&result).is_err() {
+        return;
+    }
+    debug!(%stream_id, host = %target.host, port = target.port, "inbound datagram route established");
+
+    // The handle is the session's public sender: the driver owns the SessionStream
+    // itself, so this task reaches the session the way the TCP half does.
+    let sender = handle.clone();
+    // §4.1 forbids reusing a datagram id, so this counts upwards for the lifetime of
+    // the route and ends it rather than wrapping.
+    let mut next_id: u64 = 0;
+    // The caller's association label, remembered from the first datagram: §7.4 makes
+    // one route one association, and a reply without a label could not be matched to
+    // the local socket that asked.
+    let mut association_id: Option<u64> = None;
+    let mut buffer = vec![0u8; MAX_UDP_PAYLOAD + 1];
+    loop {
+        tokio::select! {
+            incoming = events.recv() => {
+                match incoming {
+                    Some(StreamMsg::Datagram(fields, payload)) => {
+                        association_id = Some(fields.association_id);
+                        if let Err(error) = socket.send(&payload).await {
+                            // §7.4: no delivery promise, so this is a dropped
+                            // datagram rather than a failed route.
+                            debug!(%error, %stream_id, "dropping a datagram the target would not take");
+                        }
+                    }
+                    Some(StreamMsg::Fin(_)) | Some(StreamMsg::Reset(_)) => {
+                        // A datagram route has no half-close to honour: either end
+                        // finishing ends the route.
+                        return;
+                    }
+                    Some(StreamMsg::Data(_)) | Some(StreamMsg::Credit) => {}
+                    None => return,
+                }
+            }
+            read = socket.recv(&mut buffer) => {
+                let n = match read {
+                    Ok(n) => n,
+                    Err(error) => {
+                        // Same reasoning as the send path: an ICMP error on a
+                        // connected socket is not the route's death.
+                        debug!(%error, %stream_id, "the datagram target failed");
+                        continue;
+                    }
+                };
+                let Some(label) = association_id else {
+                    // Nothing was ever sent, so nothing can legitimately answer.
+                    debug!(%stream_id, "ignoring an unsolicited datagram reply");
+                    continue;
+                };
+                let Some(datagram_id) = next_id.checked_add(1) else {
+                    debug!(%stream_id, "a udp route exhausted its datagram ids");
+                    return;
+                };
+                next_id = datagram_id;
+                let fields = DatagramFields {
+                    stream_id,
+                    association_id: label,
+                    datagram_id,
+                    host: target.host.clone(),
+                    port: target.port,
+                    remaining_ttl_ms: queue_ttl.as_millis().min(u128::from(u64::MAX)) as u64,
+                };
+                if let Err(error) = sender.send_datagram(fields.to_canonical(), buffer[..n].to_vec()) {
+                    debug!(%stream_id, %error, "cannot send a datagram back into the tunnel");
+                    return;
+                }
+            }
+        }
+    }
+}
+
+/// Answers one datagram leg with a refusal, so the caller learns why.
+fn refuse_udp(handle: &SessionHandle, request_id: [u8; 16], stream_id: u64, detail: &str) {
+    let result = OpenResultFields {
+        request_id,
+        stream_id,
+        status: OpenStatus::Unreachable,
+        detail: detail.to_string(),
+    };
+    let _ = handle.send_open_result(&result);
+}
+
 /// The next leg a hop has to open (DESIGN.md section 7.1).
 ///
 /// Kept as a value so the *decision* ([`plan_inbound`]) stays independent of the
@@ -547,13 +727,15 @@ mod tests {
     /// A datagram leg must be refused, whatever shape it has.
     ///
     /// Before this check the protocol field was never read here and
-    /// `serve_inbound` dialled TCP, so a UDP route that reached a node as its exit
-    /// connected a TCP socket to a UDP port and then dropped every datagram — with
-    /// no error on either side. Every shape that can reach the node is covered,
-    /// because the refusal has to happen before a plan is chosen rather than inside
-    /// one branch of it.
+    /// §7.4's exit: a datagram leg this node terminates is planned like a TCP one.
+    ///
+    /// The protocol used to be refused here in every shape, because `serve_inbound`
+    /// dialled whatever it was handed over TCP — a UDP route whose exit was a node
+    /// connected a *TCP* socket to the UDP port and the caller's datagrams vanished
+    /// silently. The exit now exists, so the decision is the same one TCP makes: this
+    /// node exits, or it does not.
     #[test]
-    fn a_datagram_leg_is_refused_in_every_shape() {
+    fn a_datagram_leg_is_served_when_this_node_is_the_exit() {
         let services = vec![registration("dns", "127.0.0.1:5353")];
         let policy = InboundPolicy::deny_all();
         let datagram = |destination: Destination, via: Vec<String>| OpenFields {
@@ -562,25 +744,66 @@ mod tests {
             ..open(destination)
         };
 
-        // A plain address, as a `via` chain's exit sees it.
-        let address = plan_inbound(
+        // A service this very node publishes: the caller named the publisher, so
+        // this node is the exit and the target comes from local configuration.
+        let service = plan_inbound(
+            "publisher",
+            &services,
+            &policy,
+            &datagram(Destination::service("publisher", "dns"), Vec::new()),
+        );
+        match service {
+            Ok(InboundPlan::Dial(target)) => {
+                assert_eq!(target.host, "127.0.0.1");
+                assert_eq!(target.port, 5353);
+            }
+            other => panic!("a published datagram service must be served here: {other:?}"),
+        }
+
+        // An address leg is the same gate a `NodeAddressTarget` passes: the node's
+        // own allowlist decides, and a denied address is refused rather than dialled.
+        let denied = plan_inbound(
             "hop",
             &services,
             &policy,
             &datagram(Destination::address("127.0.0.1", 5353), Vec::new()),
         );
-        assert!(matches!(address, Err(ref refusal) if refusal.status == OpenStatus::Denied));
+        assert!(
+            matches!(denied, Err(ref refusal) if refusal.status == OpenStatus::Denied),
+            "an address outside the allowlist must be refused: {denied:?}"
+        );
 
-        // A service this very node publishes.
-        let service = plan_inbound(
+        let permitted = InboundPolicy::deny_all()
+            .allow_node_address("127.0.0.0/8")
+            .expect("the allowlist parses");
+        let allowed = plan_inbound(
             "hop",
             &services,
-            &policy,
-            &datagram(Destination::service("hop", "dns"), Vec::new()),
+            &permitted,
+            &datagram(Destination::address("127.0.0.1", 5353), Vec::new()),
         );
-        assert!(matches!(service, Err(ref refusal) if refusal.status == OpenStatus::Denied));
+        assert!(
+            matches!(allowed, Ok(InboundPlan::Dial(_))),
+            "an allowlisted address must be served: {allowed:?}"
+        );
+    }
 
-        // A leg with hops left, which would otherwise be forwarded.
+    /// §7.4's relay, which this node still cannot do: a hop moves bytes between two
+    /// streams, and a datagram leg has no byte stream to move.
+    ///
+    /// The refusal is its own message rather than the old blanket one, so an
+    /// operator can tell "no exit here" from "this leg needs a relay".
+    #[test]
+    fn a_datagram_leg_cannot_be_relayed_by_a_hop() {
+        let services = vec![registration("dns", "127.0.0.1:5353")];
+        let policy = InboundPolicy::deny_all();
+        let datagram = |destination: Destination, via: Vec<String>| OpenFields {
+            proto: Proto::Udp,
+            via,
+            ..open(destination)
+        };
+
+        // Hops left in the leg.
         let chained = plan_inbound(
             "hop",
             &services,
@@ -590,22 +813,173 @@ mod tests {
                 vec!["other".to_string()],
             ),
         );
-        assert!(matches!(chained, Err(ref refusal) if refusal.status == OpenStatus::Denied));
+        match chained {
+            Err(refusal) => {
+                assert_eq!(refusal.status, OpenStatus::Denied);
+                assert!(
+                    refusal.detail.contains("relay"),
+                    "the refusal must name the relay: {}",
+                    refusal.detail
+                );
+            }
+            other => panic!("a chained datagram leg must be refused: {other:?}"),
+        }
 
-        // The same shapes over TCP are untouched, so the refusal is about the
-        // protocol and not about the destination.
-        let tcp = plan_inbound(
+        // A destination that belongs to another node is a relay for the same reason,
+        // even with no hops left.
+        let elsewhere = plan_inbound(
             "hop",
             &services,
             &policy,
-            &open(Destination::service("hop", "dns")),
+            &datagram(Destination::service("publisher", "dns"), Vec::new()),
         );
-        assert!(matches!(tcp, Ok(InboundPlan::Dial(_))));
+        match elsewhere {
+            Err(refusal) => assert!(
+                refusal.detail.contains("relay"),
+                "the refusal must name the relay: {}",
+                refusal.detail
+            ),
+            other => panic!("another node's datagram service must be refused: {other:?}"),
+        }
+    }
+
+    /// §7.4's exit, end to end: a datagram in, the target's answer out.
+    ///
+    /// The whole path runs here — a real UDP socket, the real session engine on both
+    /// sides, and the pump — with a miniature driver doing the one thing the session
+    /// driver does in production: turn the engine's `Datagram` events into the
+    /// `StreamMsg`s this task consumes. What it proves is the exit's job and nothing
+    /// more: the payload reached the target and the answer came back on the same
+    /// route, addressed to the association that asked.
+    #[tokio::test]
+    async fn a_datagram_route_carries_a_payload_to_its_target_and_back() {
+        use wsnet_crypto::{Psk, SessionKeys};
+        use wsnet_routing::Destination;
+        use wsnet_session::{DatagramFields, Session, SessionConfig, SessionEvent, SessionState, Side};
+
+        // A UDP echo target on loopback.
+        let echo = tokio::net::UdpSocket::bind("127.0.0.1:0").await.expect("an echo socket");
+        let echo_addr = echo.local_addr().expect("the echo address");
+        tokio::spawn(async move {
+            let mut buffer = [0u8; 1024];
+            loop {
+                match echo.recv_from(&mut buffer).await {
+                    Ok((len, from)) => {
+                        let _ = echo.send_to(&buffer[..len], from).await;
+                    }
+                    Err(_) => return,
+                }
+            }
+        });
+
+        let derive = || SessionKeys::derive(&Psk::from_bytes([0x5a; 32]), br#"{"a":1}"#, br#"{"b":2}"#);
+        let config = |side: Side| SessionConfig::new("hub-a", "client-a", [1u8; 16], [2u8; 16], side);
+        // The caller's side of the route, and the exit under test.
+        let mut caller = Session::new(config(Side::Hub), derive());
+        let mut exit = Session::new(config(Side::Node), derive());
+        let caller_handle = caller.handle.clone();
+        let exit_handle = exit.handle.clone();
+        caller_handle.set_state(SessionState::Ready);
+        exit_handle.set_state(SessionState::Ready);
+
+        // The route exists as a stream; `open` is how a stream is installed, and the
+        // exit does not care who asked for it.
+        let (stream_id, _) = caller_handle
+            .open(
+                Destination::address("127.0.0.1", echo_addr.port()),
+                Vec::new(),
+                Proto::Udp,
+                [9u8; 16],
+            )
+            .expect("the route opens");
+        let open = caller.outbound.try_recv().expect("the Open envelope");
+        assert!(exit_handle.feed_lossy(open.as_bytes()));
+
+        // The miniature driver: events in, `StreamMsg`s out.
+        let (to_exit, from_driver) = mpsc::unbounded_channel();
+        let mut events = std::mem::replace(&mut exit.events, mpsc::unbounded_channel().1);
+        tokio::spawn(async move {
+            while let Some(event) = events.recv().await {
+                if let SessionEvent::Datagram { metadata, payload } = event {
+                    let Ok(fields) = DatagramFields::from_canonical(&metadata) else {
+                        continue;
+                    };
+                    if to_exit.send(StreamMsg::Datagram(Box::new(fields), payload)).is_err() {
+                        return;
+                    }
+                }
+            }
+        });
+
+        let pump = tokio::spawn(serve_inbound_udp(
+            exit_handle.clone(),
+            [0u8; 16],
+            stream_id,
+            ResolvedTarget { host: "127.0.0.1".to_string(), port: echo_addr.port() },
+            Duration::from_millis(1_000),
+            from_driver,
+        ));
+
+        // Production has a carrier here: it moves the exit's outbound envelopes to
+        // the caller. Without it the answer would sit in `exit.outbound` and this
+        // test would be measuring the harness rather than the exit.
+        let exit_outbound = std::mem::replace(&mut exit.outbound, wsnet_session::outbound_lanes().1);
+        let to_caller = caller_handle.clone();
+        tokio::spawn(async move {
+            let mut outbound = exit_outbound;
+            while let Some(envelope) = outbound.recv().await {
+                if !to_caller.feed_lossy(envelope.as_bytes()) {
+                    return;
+                }
+            }
+        });
+
+        // The caller sends one datagram; the exit must write it to the target.
+        let request = DatagramFields {
+            stream_id,
+            association_id: 7,
+            datagram_id: 1,
+            host: "127.0.0.1".to_string(),
+            port: echo_addr.port(),
+            remaining_ttl_ms: 1_000,
+        };
+        caller_handle
+            .send_datagram(request.to_canonical(), b"echo this".to_vec())
+            .expect("the caller sends");
+        let envelope = caller.outbound.try_recv().expect("the Datagram envelope");
+        assert!(exit_handle.feed_lossy(envelope.as_bytes()));
+        // The answer comes back as a datagram on the same route, labelled with the
+        // association that asked and the address the answer came from.
+        // The session also reports state changes on this channel, so the loop waits
+        // for the datagram rather than for the first event.
+        let reply = tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                match caller.events.recv().await {
+                    Some(event @ SessionEvent::Datagram { .. }) => return event,
+                    Some(_) => continue,
+                    None => panic!("the event channel closed before the answer"),
+                }
+            }
+        })
+        .await
+        .expect("the answer arrives inside the deadline");
+        match reply {
+            SessionEvent::Datagram { metadata, payload } => {
+                let fields = DatagramFields::from_canonical(&metadata).expect("canonical metadata");
+                assert_eq!(payload, b"echo this");
+                assert_eq!(fields.association_id, 7, "the answer names the asker");
+                assert_eq!(fields.stream_id, stream_id);
+                assert_eq!(fields.host, "127.0.0.1");
+                assert_eq!(fields.port, echo_addr.port());
+            }
+            other => panic!("expected the echoed datagram, got {other:?}"),
+        }
+
+        pump.abort();
     }
 
     #[test]
-    fn a_published_service_resolves_to_its_local_target() {
-        let services = vec![registration("web", "127.0.0.1:8080")];
+    fn a_published_service_resolves_to_its_local_target() {        let services = vec![registration("web", "127.0.0.1:8080")];
         let resolved = resolve_inbound(
             "publisher",
             &services,

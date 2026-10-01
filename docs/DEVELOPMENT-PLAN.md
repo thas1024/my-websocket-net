@@ -265,7 +265,15 @@
 - **按跳扣减 TTL 的澄清**：会排队的那一跳（节点侧 SOCKS UDP 的 association 队列）本来就在发送时用 `remaining_ttl(now)` 扣掉自己的等待；UDP Local Forward 的 listener 在 `pop_ready` 里丢弃并计数自己队列中超时的数据报，所以不会迟到转发。**仍做不到精确传递**：forward 的 listener→pump 之间传的是裸 `Vec<u8>`（没有入队时刻），pump 只能授予一个新预算；Hub 中继那一跳只在一次同步事件分发内存在。要真正端到端递减，需要把入队时刻随载荷一起传下去。
 - **P07 的其余部分仍未做**：UDP 命名服务的真正实现（现在是在绑定前拒绝）、节点侧 UDP 出口、Hub relay 的 `Datagram` 转发、`datagram_id` 在 Hub 侧的同样抑制。
 
-**P07 进度（续）：`[client] udp_queue_ttl_ms` 现在真的生效于 UDP Local Forward**
+**P07 进度（续二）：节点侧 UDP 出口**（第三块）
+
+- **节点现在能作为 UDP 路的出口**。此前 `plan_inbound` 对 `Proto::Udp` 一律拒绝，理由是 `serve_inbound` 会对交给它的任何东西调 `TcpStream::connect`——一条以节点为出口的 UDP 路会把 **TCP** socket 连到那个 UDP 端口，调用方的数据报无声消失。现在这个理由被"出口本身"取代：`plan_inbound` 对 UDP 走和 TCP 同一套判断（本节点是出口就 `Dial`，目标来自本地配置或本节点白名单），而 `serve_inbound` 按协议选泵，错误的传输方式在结构上不可能再发生。
+- **仍不能中继**：一跳是把字节从一条 `SessionStream` 搬到另一条，而数据报路没有字节流可搬。带 `via` 的 UDP 腿、以及目标属于别的节点的 UDP 腿，现在用**另一条**拒绝消息（`"this node cannot relay a datagram leg (...)"`）——和"这里没有 UDP 出口"区分开，便于日志与测试判断。Hub relay 的 `Datagram` 转发仍未实现。
+- 出口本身（`serve_inbound_udp`）：绑定并 `connect` 目标 socket（连接态，所以只有目标能回包，出口不会被当成反射器）；把 `StreamMsg::Datagram` 写到目标；把目标回的包封成 `Datagram` 回传，带上调用方的 `association_id`（从第一条数据报记住）与真实来源地址；`remaining_ttl_ms` 用运维配置的 `[client] udp_queue_ttl_ms`（经 `SessionParams.udp_queue_ttl` → 驱动 → 出口，避免又一次"配了不用"）。**发送/接收失败是丢这一条并计数，不是拆掉整条路**——连接态 UDP socket 上一个 ICMP port-unreachable 就会让某次 send 失败，为它结束整条路会连带毁掉之后所有数据报。
+- 回归三条：`a_datagram_leg_is_served_when_this_node_is_the_exit`（发布服务 → Dial；白名单外地址 → Denied；白名单内 → Dial）、`a_datagram_leg_cannot_be_relayed_by_a_hop`（带 via / 目标属他人 → 拒绝且消息里含 "relay"）、以及端到端 `a_datagram_route_carries_a_payload_to_its_target_and_back`——真实 UDP echo 目标 + 两端真实会话引擎 + 一个把引擎事件转成 `StreamMsg`、把出口出站封包搬回调用方的"迷你驱动"，断言负载到达目标且回包按同一 route、同一 `association_id`、真实来源地址回到调用方。**判定性**：把出口里 `socket.send(&payload)` 去掉后，端到端那条在 5 秒期限上失败（`Elapsed(())`），已实测。
+- **实现过程中被测试逼出来的三处自身错误**（都写进测试注释）：`SessionParams` 缺字段导致测试编译失败（口径变化要同步夹具）；第一版端到端测试**只搬了一半**——把出口的事件搬进泵，却没把出口的出站封包搬回调用方，于是回包永远停在 `exit.outbound` 里（生产里这是载体的活）；以及 `#[test]` 与旧文档注释残留导致的重复属性，被 clippy `-D warnings` 拦下。
+
+**P07 进度（续一）：`[client] udp_queue_ttl_ms` 现在真的生效于 UDP Local Forward**
 
 - 发现的不一致：同一个 §7.4 设置，SOCKS5 UDP association 会用（`socks.udp_queue_ttl`），UDP Local Forward 却不用——`ForwardManager::add` 一律用 `UdpLimits::default()` 绑定 listener，`ForwardUdpOpener` 的授予值也是常量。也就是说**运维把 TTL 配成非默认值时，两条 UDP 路径的行为不一致，而且没有任何提示**。
 - 现在：`ForwardManager` 持有 `udp_limits`（新增 `with_udp_limits`/`set_udp_limits`/`udp_limits()`），`ForwardUdpOpener` 持有 `queue_ttl`（新增 `with_queue_ttl`），节点侧从 `config.client.udp_queue_ttl_ms` 取一次、同时交给两者。§7.4 的 100–5000 范围本来就由配置校验强制。

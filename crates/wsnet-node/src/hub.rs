@@ -169,6 +169,9 @@ pub struct SessionParams {
     pub capabilities: Vec<String>,
     /// Section 7.5's outbound byte budgets.
     pub budgets: SessionBudgets,
+    /// §7.4's queue TTL, which is the budget a datagram leaving this node's exit
+    /// may spend waiting, and therefore what its `remaining_ttl_ms` starts at.
+    pub udp_queue_ttl: Duration,
 }
 
 /// One live client session with a Hub.
@@ -212,6 +215,7 @@ impl HubSession {
             inbound_policy,
             capabilities,
             budgets,
+            udp_queue_ttl,
         } = params;
         let auth = AuthFields {
             version: PROTOCOL_VERSION,
@@ -322,6 +326,7 @@ impl HubSession {
             streams: HashMap::new(),
             services: services.clone(),
             policy: inbound_policy,
+            udp_queue_ttl,
             directory: Arc::clone(&directory),
             directory_changed: Arc::clone(&directory_changed),
             operations: Arc::clone(&operations),
@@ -544,6 +549,8 @@ struct Driver {
     services: Vec<ServiceRegistration>,
     /// What an inbound `Open` may reach beyond those services.
     policy: InboundPolicy,
+    /// §7.4's queue TTL, granted to datagrams this node's exit sends back.
+    udp_queue_ttl: Duration,
     directory: Arc<Mutex<ServiceDirectory>>,
     /// Woken whenever a `PeerList` is applied.
     ///
@@ -987,6 +994,7 @@ impl Driver {
                     fields.stream_id,
                     fields.proto,
                     target,
+                    self.udp_queue_ttl,
                     rx,
                 ));
             }
