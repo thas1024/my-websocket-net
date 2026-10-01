@@ -265,6 +265,13 @@
 - **按跳扣减 TTL 的澄清**：会排队的那一跳（节点侧 SOCKS UDP 的 association 队列）本来就在发送时用 `remaining_ttl(now)` 扣掉自己的等待；UDP Local Forward 的 listener 在 `pop_ready` 里丢弃并计数自己队列中超时的数据报，所以不会迟到转发。**仍做不到精确传递**：forward 的 listener→pump 之间传的是裸 `Vec<u8>`（没有入队时刻），pump 只能授予一个新预算；Hub 中继那一跳只在一次同步事件分发内存在。要真正端到端递减，需要把入队时刻随载荷一起传下去。
 - **P07 的其余部分仍未做**：UDP 命名服务的真正实现（现在是在绑定前拒绝）、节点侧 UDP 出口、Hub relay 的 `Datagram` 转发、`datagram_id` 在 Hub 侧的同样抑制。
 
+**P07 进度（续）：`[client] udp_queue_ttl_ms` 现在真的生效于 UDP Local Forward**
+
+- 发现的不一致：同一个 §7.4 设置，SOCKS5 UDP association 会用（`socks.udp_queue_ttl`），UDP Local Forward 却不用——`ForwardManager::add` 一律用 `UdpLimits::default()` 绑定 listener，`ForwardUdpOpener` 的授予值也是常量。也就是说**运维把 TTL 配成非默认值时，两条 UDP 路径的行为不一致，而且没有任何提示**。
+- 现在：`ForwardManager` 持有 `udp_limits`（新增 `with_udp_limits`/`set_udp_limits`/`udp_limits()`），`ForwardUdpOpener` 持有 `queue_ttl`（新增 `with_queue_ttl`），节点侧从 `config.client.udp_queue_ttl_ms` 取一次、同时交给两者。§7.4 的 100–5000 范围本来就由配置校验强制。
+- 回归 `the_configured_udp_queue_ttl_reaches_both_halves_of_the_udp_path`。**它覆盖的是映射与两个 setter，不是调用点**——更完整的版本（`Node::build` 起一个真节点再读回 manager）需要 Hub 条目与密钥文件，属于集成测试的地盘；这一点写在测试的文档注释里，而不是让读者以为它覆盖了全部。
+
+
 
 **范围**：node inbound/forward/udp/stream/select、Hub relay/dataplane/registry、forward/config及协议元数据。
 

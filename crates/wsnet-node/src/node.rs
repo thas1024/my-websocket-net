@@ -918,8 +918,17 @@ impl Node {
         // the per-destination `hub` pins the loop above recorded.
         let bridge = Arc::new(bridge);
         let tcp: Arc<dyn wsnet_forward::ForwardOpener> = bridge.clone();
+        // §7.4's queue TTL is an operator setting, and it has to reach both halves of
+        // the UDP path: the listener that queues locally, and the grant a datagram
+        // carries into the tunnel. Binding with a hard-coded default ignored
+        // `[client] udp_queue_ttl_ms` on this path while the SOCKS5 association
+        // honoured it — invisible until someone configured a non-default value.
+        let queue_ttl = Duration::from_millis(self.config.client.udp_queue_ttl_ms);
         let manager = ForwardManager::new(tcp)
-            .with_udp_opener(Arc::new(ForwardUdpOpener::new(Arc::clone(&bridge))));
+            .with_udp_opener(Arc::new(
+                ForwardUdpOpener::new(Arc::clone(&bridge)).with_queue_ttl(queue_ttl),
+            ))
+            .with_udp_limits(udp_limits_for(queue_ttl));
         for spec in specs {
             let handle = manager.add(spec)?;
             info!(forward = %handle.name(), listen = %handle.listen_addr(), "local forward bound");
@@ -979,6 +988,19 @@ fn build_socks_config(
             Err(NodeError::UnsafeSocksListen(address))
         }
         Err(other) => Err(NodeError::Socks(other)),
+    }
+}
+
+/// The §7.4 limits a UDP Local Forward listener is bound with.
+///
+/// Split out so the operator-setting-to-limit mapping is one testable place: the
+/// queue TTL comes from `[client] udp_queue_ttl_ms`, everything else from the
+/// documented defaults. §7.4's own bounds (100–5000 ms) are enforced by the config
+/// schema, so a value that reaches here has already been checked.
+pub(crate) fn udp_limits_for(queue_ttl: Duration) -> wsnet_forward::UdpLimits {
+    wsnet_forward::UdpLimits {
+        queue_ttl,
+        ..wsnet_forward::UdpLimits::default()
     }
 }
 

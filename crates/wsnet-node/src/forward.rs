@@ -13,6 +13,7 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use tokio::sync::mpsc;
 use tracing::debug;
@@ -146,12 +147,27 @@ pub struct ForwardUdpOpener {
     /// The same bridge the TCP opener uses, so the per-destination `hub` pin and
     /// the shared `FlowOpener` are not duplicated.
     bridge: Arc<ForwardBridge>,
+    /// §7.4's queue TTL, from `[client] udp_queue_ttl_ms`.
+    ///
+    /// The datagram grant used to be a 30-second constant, thirty times the
+    /// documented default. It is the budget a datagram may spend *waiting*, so it
+    /// belongs to the operator's setting, not to a number chosen here.
+    queue_ttl: Duration,
 }
 
 impl ForwardUdpOpener {
     /// Builds the opener from the bridge that already holds the Hub pins.
     pub fn new(bridge: Arc<ForwardBridge>) -> Self {
-        ForwardUdpOpener { bridge }
+        ForwardUdpOpener {
+            bridge,
+            queue_ttl: Duration::from_millis(UDP_QUEUE_TTL_DEFAULT_MS),
+        }
+    }
+
+    /// Uses the operator's §7.4 queue TTL for the datagram grant.
+    pub fn with_queue_ttl(mut self, queue_ttl: Duration) -> Self {
+        self.queue_ttl = queue_ttl;
+        self
     }
 }
 
@@ -177,6 +193,7 @@ impl UdpForwardOpener for ForwardUdpOpener {
             });
         };
 
+        let queue_ttl = self.queue_ttl;
         Box::pin(async move {
             let mut stream = opener
                 .open_flow(destination, Proto::Udp, via, hub)
@@ -192,7 +209,8 @@ impl UdpForwardOpener for ForwardUdpOpener {
             let (to_remote, mut outbound) = mpsc::channel(MAX_DATAGRAM_QUEUE);
             let (inbound, from_remote) = mpsc::channel(MAX_DATAGRAM_QUEUE);
             tokio::spawn(async move {
-                pump_forward_route(&mut stream, &mut outbound, &inbound, host, port).await;
+                pump_forward_route(&mut stream, &mut outbound, &inbound, host, port, queue_ttl)
+                    .await;
             });
             Ok(UdpSession {
                 to_remote,
@@ -209,6 +227,7 @@ async fn pump_forward_route(
     inbound: &mpsc::Sender<Vec<u8>>,
     host: String,
     port: u16,
+    queue_ttl: Duration,
 ) {
     let stream_id = stream.stream_id();
     let sender = stream.datagram_sender();
@@ -235,12 +254,12 @@ async fn pump_forward_route(
                     host: host.clone(),
                     port,
                     // §7.4: the grant is the queue budget this datagram may spend
-                    // waiting, so it starts at the *configured* queue TTL (1000 ms by
-                    // default, 100–5000 configurable) and each hop deducts its own
-                    // wait. It used to be a 30-second constant — thirty times the
-                    // documented default, which meant "expired" was unreachable in
-                    // practice and the field carried no information.
-                    remaining_ttl_ms: UDP_QUEUE_TTL_DEFAULT_MS,
+                    // waiting, so it is the operator's configured queue TTL
+                    // (`[client] udp_queue_ttl_ms`, 100–5000 ms) and each hop deducts
+                    // its own wait. It used to be a 30-second constant — thirty times
+                    // the documented default, which made "expired" unreachable in
+                    // practice and the field carry no information.
+                    remaining_ttl_ms: queue_ttl.as_millis().min(u128::from(u64::MAX)) as u64,
                 };
                 if let Err(error) = sender.send(fields, &payload) {
                     debug!(stream_id, %error, "forward: cannot send a datagram into the tunnel");
@@ -443,6 +462,44 @@ mod tests {
         assert_eq!(
             lock(&recorder.destination).clone(),
             Some(Destination::address("127.0.0.1", 5353))
+        );
+    }
+
+    /// §7.4: the operator's queue TTL reaches both halves of the UDP path.
+    ///
+    /// `[client] udp_queue_ttl_ms` is honoured by the SOCKS5 association, and it has
+    /// to reach the Local Forward path too: the listener that queues datagrams
+    /// locally *and* the grant a datagram carries into the tunnel. Binding with a
+    /// hard-coded default meant an operator's setting was silently ignored on one of
+    /// the two paths, which stays invisible until someone configures a non-default
+    /// value.
+    ///
+    /// What this covers is the mapping and the two setters; the call site in
+    /// `NodeRuntime::start_forwards` is one line that passes the same value to both.
+    /// It is stated this way rather than implied: the fuller version — build a node
+    /// through `Node::build` and read the manager back — needs a Hub entry and a key
+    /// file, and belongs with the integration tests.
+    #[test]
+    fn the_configured_udp_queue_ttl_reaches_both_halves_of_the_udp_path() {
+        let ttl = Duration::from_millis(250);
+        assert_eq!(
+            crate::node::udp_limits_for(ttl).queue_ttl,
+            ttl,
+            "the listener must be bound with the configured queue TTL"
+        );
+        assert_eq!(
+            crate::node::udp_limits_for(ttl).max_associations,
+            wsnet_forward::UdpLimits::default().max_associations,
+            "only the TTL is configured; the other bounds stay at their defaults"
+        );
+        let recorder = Recorder::new();
+        let bridge = Arc::new(ForwardBridge::new(recorder));
+        assert_eq!(
+            ForwardUdpOpener::new(bridge)
+                .with_queue_ttl(ttl)
+                .queue_ttl,
+            ttl,
+            "the datagram grant must be the same configured budget"
         );
     }
 

@@ -469,6 +469,14 @@ pub struct ForwardManager {
     opener: Arc<dyn ForwardOpener>,
     udp_opener: Option<Arc<dyn UdpForwardOpener>>,
     forwards: Mutex<BTreeMap<String, Arc<ForwardEntry>>>,
+    /// §7.4 limits a UDP listener is bound with.
+    ///
+    /// Held here because the manager is what binds the listener, and the queue TTL
+    /// is an operator setting (`[client] udp_queue_ttl_ms`, 100–5000 ms by §7.4).
+    /// Always binding with [`UdpLimits::default`] silently ignored that setting on
+    /// this path — while the SOCKS5 UDP association honoured it, which made the
+    /// difference invisible until someone configured a non-default value.
+    udp_limits: UdpLimits,
     /// Where `add` hands a listener that `run` has to start serving.
     ///
     /// `run` used to snapshot the registered forwards once and spawn a task per
@@ -486,6 +494,7 @@ impl ForwardManager {
             opener,
             udp_opener: None,
             forwards: Mutex::new(BTreeMap::new()),
+            udp_limits: UdpLimits::default(),
             starter: Mutex::new(None),
         }
     }
@@ -497,6 +506,22 @@ impl ForwardManager {
     pub fn with_udp_opener(mut self, opener: Arc<dyn UdpForwardOpener>) -> Self {
         self.udp_opener = Some(opener);
         self
+    }
+
+    /// Sets the §7.4 limits every UDP listener is bound with.
+    pub fn with_udp_limits(mut self, limits: UdpLimits) -> Self {
+        self.udp_limits = limits;
+        self
+    }
+
+    /// The same, for a manager that is already shared.
+    pub fn set_udp_limits(&mut self, limits: UdpLimits) {
+        self.udp_limits = limits;
+    }
+
+    /// The §7.4 limits this manager binds UDP listeners with.
+    pub fn udp_limits(&self) -> UdpLimits {
+        self.udp_limits
     }
 
     /// Sets the opener used by `Proto::Udp` forwards.
@@ -566,7 +591,7 @@ impl ForwardManager {
                     udp_opener,
                     spec.destination.clone(),
                     spec.via.clone(),
-                    UdpLimits::default(),
+                    self.udp_limits,
                 )
                 .map_err(|source| ForwardError::Bind {
                     listen: listen_addr.to_string(),
