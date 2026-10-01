@@ -79,6 +79,23 @@ struct TestServer {
     serve: Option<tokio::task::JoinHandle<()>>,
 }
 
+/// Where the Hub under test keeps its §5.1 nonce records.
+///
+/// The distinction that matters for the shared-registry cases: a log is a *path*
+/// lock (one instance at a time), a shared database is meant to be opened by several
+/// instances at once.
+#[derive(Clone, Default)]
+enum NoncePlacement {
+    /// In-memory: a restart reopens the replay window, as the design allows for a
+    /// single-process deployment.
+    #[default]
+    Memory,
+    /// The durable log, which takes an exclusive lock on the path.
+    Log(PathBuf),
+    /// The transactional registry several instances authenticate against.
+    SharedDb(PathBuf),
+}
+
 async fn start_with(acl: Vec<AclRule>, relay_allow: Vec<&str>) -> TestServer {
     start_hub(acl, relay_allow, None, None).await
 }
@@ -102,8 +119,27 @@ async fn start_hub(
     profiles: Option<ProfilePaths>,
     nonce_store: Option<PathBuf>,
 ) -> TestServer {
+    let placement = match nonce_store {
+        Some(path) => NoncePlacement::Log(path),
+        None => NoncePlacement::Memory,
+    };
+    start_hub_at(acl, relay_allow, profiles, placement).await
+}
+
+/// Starts a Hub with an explicit choice of §5.1 authority.
+async fn start_hub_at(
+    acl: Vec<AclRule>,
+    relay_allow: Vec<&str>,
+    profiles: Option<ProfilePaths>,
+    placement: NoncePlacement,
+) -> TestServer {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
+    let (nonce_store, nonce_db) = match placement {
+        NoncePlacement::Memory => (None, None),
+        NoncePlacement::Log(path) => (Some(path), None),
+        NoncePlacement::SharedDb(path) => (None, Some(path)),
+    };
     let config = ServerConfig {
         server: ServerSection {
             hub_id: HUB_ID.to_string(),
@@ -113,6 +149,7 @@ async fn start_hub(
                 .map(|node| node.to_string())
                 .collect(),
             auth_nonce_store: nonce_store,
+            auth_nonce_db: nonce_db,
             ..ServerSection::default()
         },
         nodes: Vec::new(),
@@ -815,6 +852,110 @@ async fn end_hub(server: TestServer) {
 }
 
 /// §5.1: when the operator names a nonce store, a restart must not reopen the
+/// The §5.1 acceptance for the shared registry, at the level the operator cares
+/// about: two *Hubs*, one authority, one authentication.
+///
+/// The durable log cannot do this — a second instance pointed at the same path
+/// fails to start, which `a_second_hub_cannot_share_a_nonce_log` pins. Here both
+/// start, both serve, and the nonce one registers is a replay at the other, in
+/// whichever order they are tried.
+#[tokio::test]
+async fn two_hubs_sharing_one_registry_accept_the_same_auth_only_once() {
+    within(async {
+        let dir = scratch_dir("shared-nonce-db");
+        let db = dir.join("auth-nonces.db");
+
+        // Both instances open the same registry. Neither is refused: that is the
+        // difference from the log, and it is the point of the backend.
+        let first = start_hub_at(
+            Vec::new(),
+            Vec::new(),
+            None,
+            NoncePlacement::SharedDb(db.clone()),
+        )
+        .await;
+        let second = start_hub_at(
+            Vec::new(),
+            Vec::new(),
+            None,
+            NoncePlacement::SharedDb(db.clone()),
+        )
+        .await;
+        assert!(db.exists(), "the registry must have been created");
+
+        let fields = auth_fields(NODE_ID, [0x77; 32]);
+        let mac = auth_mac(&psk(), &fields);
+        let record = Record::new(MessageKind::Auth, fields.to_canonical(&mac));
+        let body = encode_for_path("/m", &[record.encode().unwrap()]);
+
+        let accepted = http_request(first.addr, "POST", "/m", &[], &body).await;
+        assert_eq!(
+            accepted.status, 200,
+            "the first authentication must succeed: {accepted:?}"
+        );
+
+        // The same bytes at the other instance: it has never seen this
+        // authentication, and it must still refuse it.
+        let replayed = http_request(second.addr, "POST", "/m", &[], &body).await;
+        assert_eq!(
+            replayed.status, 404,
+            "an authentication the other instance registered is a replay here: {replayed:?}"
+        );
+        assert!(!second.hub.is_node_registered(NODE_ID));
+
+        // The reverse direction, so this is not an artefact of start order.
+        let other_fields = auth_fields(NODE_ID, [0x78; 32]);
+        let other_mac = auth_mac(&psk(), &other_fields);
+        let other_record = Record::new(MessageKind::Auth, other_fields.to_canonical(&other_mac));
+        let other_body = encode_for_path("/m", &[other_record.encode().unwrap()]);
+        let at_second = http_request(second.addr, "POST", "/m", &[], &other_body).await;
+        assert_eq!(
+            at_second.status, 200,
+            "the second Hub still serves: {at_second:?}"
+        );
+        let back_at_first = http_request(first.addr, "POST", "/m", &[], &other_body).await;
+        assert_eq!(
+            back_at_first.status, 404,
+            "and the first Hub refuses what the second registered: {back_at_first:?}"
+        );
+
+        end_hub(first).await;
+        end_hub(second).await;
+    })
+    .await;
+}
+
+/// A shared registry that cannot be opened is a startup failure, not a silent fall
+/// back to memory: a Hub that answers authentications from a local view is exactly
+/// what the operator asked it not to do.
+#[tokio::test]
+async fn a_hub_refuses_to_start_when_its_shared_registry_is_unusable() {
+    within(async {
+        let dir = scratch_dir("broken-nonce-db");
+        // A directory where the database should be.
+        let db = dir.join("auth-nonces.db");
+        std::fs::create_dir_all(&db).expect("a blocking directory");
+        let config = ServerConfig {
+            server: ServerSection {
+                hub_id: HUB_ID.to_string(),
+                listen: LISTEN.to_string(),
+                auth_nonce_db: Some(db),
+                ..ServerSection::default()
+            },
+            nodes: Vec::new(),
+            acl: Vec::new(),
+        };
+        let secrets = NodeSecrets::new().with(NODE_ID, KEY_ID, psk());
+        let error = Hub::new(config, secrets).expect_err("the Hub must not start");
+        let message = error.to_string();
+        assert!(
+            message.contains("nonce"),
+            "the reason must name the store, got: {message}"
+        );
+    })
+    .await;
+}
+
 /// replay window — an `Auth` accepted before it is still a replay after it.
 ///
 /// Without a store the same bytes are accepted again, which is the behaviour

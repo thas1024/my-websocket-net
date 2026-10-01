@@ -314,6 +314,13 @@
 - **诚实边界**（已写进 `docs/USAGE.md` §3.3.1 与 README 的 T04 行）：那两条测试证明的是**跨进程可见性**与拒绝的种类；把 `BEGIN IMMEDIATE` 换成 `BEGIN DEFERRED` 后它们**照样通过**（已实测），因为临界区在微秒级、进程调度抖动在毫秒级。`IMMEDIATE` 是构造上的选择（先取写锁再检查），主键是第二道防线，不是这两条测试证明的性质。
 - **仍未做**：跨主机的权威端（PostgreSQL 或其等价物）——所以"同一 `hub_id` 跨主机只能有一个副本"仍不成立，T04 仍是**部分**；未来 ts/容量/跨 Hub HMAC 的负例；Hub 级别的端到端（用 `auth_nonce_db` 起两个真 Hub 并争同一个 Auth）。
 
+**P08 进度（第二轮：Hub 级端到端，以及一条差点变成假通过的测试）**：
+
+- 新增 Hub 级验收 `two_hubs_sharing_one_registry_accept_the_same_auth_only_once`：用 `auth_nonce_db` 指向同一个库起**两个真 Hub**（两个监听端口、各自 serve），同一个 `Auth` 字节先给 A 再给 B——A 返回 200、B 返回 404（旧日志模式下 B 根本起不来），反向再验一次，排除"启动顺序造成的假象"。另有 `a_hub_refuses_to_start_when_its_shared_registry_is_unusable`：库路径不可用时**启动失败**而不是静默退回内存。测试夹具新增 `NoncePlacement`（Memory / Log / SharedDb），`start_hub` 保持原签名。
+- **一条差点变成假通过的测试，值得单独记**：两条新测试第一次跑"通过"了，但**测试体从未执行**——这个文件里的 `within(async { ... })` 是普通 async 函数，必须 `}).await;` 结尾，而我写成了 `});`。编译器其实报了 `unused implementer of Future: futures do nothing unless you .await or poll them`，而我按习惯只看了 `^error|^warning` 的前几行、没读到它；`cargo clippy --all-targets -- -D warnings` 会直接把它变成错误，这也是为什么"clippy 干净"是这套流程里不能省的一步。发现方式是给测试加 `eprintln!` 诊断后**完全没有输出**，于是回头看日志才看到那条 warning。
+- **判定性验证**：把 Hub 的 `(None, Some(path))` 分支改回 `DurableNonceStore::in_memory`（即"忽略共享库"）后，测试在 `assert!(db.exists())` 上失败（库根本没被创建）——已实测，随后已还原。
+
+
 
 ### P09：forward与控制面收尾
 
