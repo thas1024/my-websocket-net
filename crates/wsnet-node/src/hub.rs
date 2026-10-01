@@ -24,7 +24,7 @@ use tokio::sync::{mpsc, oneshot, Notify};
 use tracing::{debug, info, warn};
 
 use wsnet_crypto::Psk;
-use wsnet_limits::{HANDSHAKE_TIMEOUT_MS, KEEPALIVE_INTERVAL_SECS,
+use wsnet_limits::{HANDSHAKE_TIMEOUT_MS, KEEPALIVE_INTERVAL_SECS, NO_CONTROL_PROGRESS_DEGRADED_MS,
     OPERATION_OPEN_TIMEOUT_SECS,
     RETRANSMIT_TIMEOUT_MIN_MS,
 };
@@ -75,6 +75,14 @@ const KEEPALIVE_INTERVAL: Duration = Duration::from_secs(KEEPALIVE_INTERVAL_SECS
 /// Hub, so a Hub that is refusing or unreachable must not be asked at the loop's
 /// 500 ms tick rate for the whole grace.
 const REBIND_RETRY_INTERVAL: Duration = Duration::from_secs(1);
+
+/// How long an unanswered keepalive may stand before §5.3 calls it a black hole.
+///
+/// The design's own constant ([`NO_CONTROL_PROGRESS_DEGRADED_MS`]): the session may
+/// spend exactly as long without control progress as the design allows before it stops
+/// pretending to be healthy. It is deliberately *not* the keepalive interval, because
+/// the two answer different questions — how often to probe, and how long to wait.
+const BLACK_HOLE_AFTER: Duration = Duration::from_millis(NO_CONTROL_PROGRESS_DEGRADED_MS);
 
 /// How long an `Open` may stay unanswered before the client asks about it.
 ///
@@ -358,6 +366,7 @@ impl HubSession {
             last_rebind: None,
             bound: bound.clone(),
             rebinding: false,
+            ping_since: None,
             uplink,
             streams: HashMap::new(),
             services: services.clone(),
@@ -601,6 +610,13 @@ struct Driver {
     bound: BoundSession,
     /// Whether a re-bind is already in flight, so a burst of deaths starts one.
     rebinding: bool,
+    /// When the last unanswered keepalive was sent, for §5.3's black-hole rule.
+    ///
+    /// Set when a `Ping` goes out and cleared by *any* record coming back, because a
+    /// `Pong` is not the only proof of progress: a carrier that is delivering business
+    /// records is obviously not black-holing, and insisting on the `Pong` would declare
+    /// a busy session dead.
+    ping_since: Option<Instant>,
     uplink: Option<wsnet_session::OutboundSender>,
     streams: HashMap<u64, StreamSlot>,
     /// Services this node publishes, as registered in its `Hello`.
@@ -792,6 +808,27 @@ impl CarrierHealth {
     fn grace_expired(&self, now: Instant) -> bool {
         self.deadline().is_some_and(|deadline| now >= deadline)
     }
+
+    /// §5.3's second failure shape: the carriers are attached and making no progress.
+    ///
+    /// A black hole is not a dead carrier: a socket that stays open and never answers
+    /// is what a blocking middlebox produces, and it is *worse* than a broken one,
+    /// because the session stays nominally `Ready` and every operation fails by its own
+    /// deadline instead. The carriers are left attached — they may still be the ones
+    /// that work — but the session loses its uplink, which is the same state a dead
+    /// uplink produces and therefore the same recovery.
+    ///
+    /// Returns whether this is news, on the same terms as [`Self::carrier_gone`].
+    fn black_hole(&mut self) -> bool {
+        if self.uplink.is_none() {
+            return false;
+        }
+        self.uplink = None;
+        if self.degraded_since.is_none() {
+            self.degraded_since = Some(Instant::now());
+        }
+        true
+    }
 }
 
 impl Driver {
@@ -918,6 +955,14 @@ impl Driver {
                             "cannot send the keepalive"
                         );
                     }
+                    // §5.3's black-hole clock starts when a keepalive is *sent*. An
+                    // idle session has no traffic, so this is the only event that can
+                    // distinguish "quiet" from "silent"; a second Ping does not restart
+                    // the clock, because restarting it is exactly what would let a
+                    // black hole hide forever.
+                    if self.ping_since.is_none() {
+                        self.ping_since = Some(Instant::now());
+                    }
                     self.flush_uplink();
                 }
                 Wake::StallCheck => {
@@ -932,6 +977,37 @@ impl Driver {
                     if self.health.grace_expired(Instant::now()) {
                         self.give_up_degraded();
                         break;
+                    }
+                    // §5.3's black hole: a carrier that is attached and never answers
+                    // looks exactly like a healthy idle one, so the only way to tell
+                    // them apart is to stop taking silence for an answer. Without this
+                    // the session stays `Ready` while every operation spends its own
+                    // deadline discovering the same fact.
+                    //
+                    // The `Ping` is the clock and `KEEPALIVE_INTERVAL_SECS` (20 s) is
+                    // what makes the detection late by up to one interval — stated
+                    // rather than hidden, because a shorter clock would mean keepalive
+                    // traffic proportional to how quickly an operator wants to notice.
+                    if self
+                        .ping_since
+                        .is_some_and(|sent| sent.elapsed() >= BLACK_HOLE_AFTER)
+                    {
+                        // Declared once per occurrence: the clock is re-armed only by
+                        // real progress, so leaving it set would start a fresh recovery
+                        // on every 500 ms tick.
+                        self.ping_since = None;
+                        if self.health.black_hole() {
+                            warn!(
+                                hub = %self.handle.config().hub_id,
+                                carriers = self.health.live.len(),
+                                "no control progress; treating the carriers as a black hole"
+                            );
+                            self.uplink = None;
+                            self.handle.set_state(SessionState::Degraded);
+                            if !self.rebinding {
+                                self.spawn_rebind();
+                            }
+                        }
                     }
                     // §5.3's recovery is not a single shot: a carrier set that failed
                     // to bind a moment ago may bind now, and the grace exists to allow
@@ -1151,7 +1227,14 @@ impl Driver {
     /// deliveries (a health probe that came back carrying queued downlink)
     /// enter the session, so both are replay-checked and authenticated the same
     /// way.
-    fn feed_envelope(&self, envelope: &[u8]) {        if !self.handle.feed_lossy(envelope) {
+    fn feed_envelope(&mut self, envelope: &[u8]) {
+        if self.handle.feed_lossy(envelope) {
+            // §5.3's black-hole rule needs a definition of progress, and any
+            // authenticated record is one: a carrier delivering business records is
+            // obviously not a carrier that answers nothing, so insisting on the `Pong`
+            // would declare a busy session dead.
+            self.ping_since = None;
+        } else {
             // A forged or malformed envelope is counted, not ignored: the
             // session stays up, because a lossy carrier is allowed to deliver a
             // duplicate but never a forgery.
@@ -1760,7 +1843,7 @@ mod tests {
     /// place rather than waited for.
     fn test_driver(
         operations: Arc<Mutex<OperationTable>>,
-    ) -> (Driver, CarrierSource) {
+    ) -> (Driver, CarrierSource, mpsc::UnboundedSender<Vec<u8>>) {
         test_driver_with(
             operations,
             Arc::new(BarrenTransport),
@@ -1771,16 +1854,16 @@ mod tests {
 
     /// The same, with the transports a recovery would consult made explicit.
     ///
-    /// The session's own carrier is built here and its sender is dropped before this
-    /// returns, so the session starts life already degraded: that is the state a
-    /// recovery has to deal with, and waiting for a real socket to die would only add
-    /// a timing dependency to every test that needs it.
+    /// The carrier's sender is *returned* rather than dropped, so a caller decides
+    /// whether its carrier is alive: keeping it is how a test builds a session whose
+    /// carrier is attached and silent — a black hole — while dropping it is how every
+    /// test that wants a dead carrier gets one.
     fn test_driver_with(
         operations: Arc<Mutex<OperationTable>>,
         transport: Arc<dyn HubTransport>,
         fallback: Option<Arc<dyn HubTransport>>,
         grace: Duration,
-    ) -> (Driver, CarrierSource) {
+    ) -> (Driver, CarrierSource, mpsc::UnboundedSender<Vec<u8>>) {
         let keys = wsnet_crypto::SessionKeys::derive(
             &wsnet_crypto::Psk::from_bytes([0x5a; 32]),
             br#"{"a":1}"#,
@@ -1790,7 +1873,7 @@ mod tests {
             SessionConfig::new("hub-a", "client-a", [0x11; 16], [0x22; 16], Side::Node),
             keys,
         );
-        let (_in_tx, in_rx) = mpsc::unbounded_channel();
+        let (in_tx, in_rx) = mpsc::unbounded_channel();
         let (uplink, _queue) = wsnet_session::outbound_lanes();
         let (inbound, uplink, gone, source, health) =
             Driver::merge_carriers(vec![CarrierIo::new(CarrierKind::Post, in_rx, uplink)], grace);
@@ -1820,6 +1903,7 @@ mod tests {
                 bind_key: [0x33; 32],
             },
             rebinding: false,
+            ping_since: None,
             uplink,
             streams: HashMap::new(),
             services: Vec::new(),
@@ -1831,7 +1915,7 @@ mod tests {
             gone: Arc::new(Notify::new()),
             closed: Arc::new(AtomicBool::new(false)),
         };
-        (driver, source)
+        (driver, source, in_tx)
     }
 
     /// A transport that hands out carrier sets it was armed with, and counts calls.
@@ -2069,6 +2153,35 @@ mod tests {
         );
     }
 
+    /// §5.3's black-hole rule in the state machine, on its own.
+    ///
+    /// Two facts that the loop test cannot separate from the rest: losing the uplink
+    /// this way starts the grace rather than bypassing it, and it is news *once* —
+    /// otherwise a session that is already degraded would start a recovery on every
+    /// tick of a 500 ms loop.
+    #[test]
+    fn a_black_hole_degrades_the_session_once() {
+        let mut health = CarrierHealth::new(Duration::from_secs(CARRIER_GRACE_SECS));
+        health.attach(true);
+        assert!(!health.is_degraded());
+        assert!(health.deadline().is_none());
+
+        assert!(health.black_hole(), "an unanswered uplink is news");
+        assert!(health.is_degraded());
+        assert!(
+            health.deadline().is_some(),
+            "a black hole enters the same grace a dead carrier does, not a different one"
+        );
+
+        // The carriers are still attached — that is what makes a black hole a black
+        // hole rather than a death — so the session is degraded with carriers present.
+        assert_eq!(health.live.len(), 1);
+        assert!(
+            !health.black_hole(),
+            "the same black hole must not be reported twice"
+        );
+    }
+
     /// §5.3: no uplink means no new streams, answered at once.
     ///
     /// The alternative — accepting the `Open` and letting the session's own deadlines
@@ -2078,7 +2191,9 @@ mod tests {
     #[tokio::test]
     async fn a_degraded_session_takes_no_new_stream() {
         let operations = Arc::new(Mutex::new(OperationTable::new(OperationConfig::default())));
-        let (mut driver, _source) = test_driver(operations);
+        let (mut driver, _source, _alive) = test_driver(operations);
+        // The carrier is dropped here, so its death is what this test is about.
+        drop(_alive);
 
         // The carrier's sender is dropped inside `test_driver`, so its death is
         // already on the way. Nothing else can make this session degraded, which is
@@ -2137,7 +2252,9 @@ mod tests {
             Admit::Execute
         ));
 
-        let (mut driver, _source) = test_driver(Arc::clone(&operations));
+        let (mut driver, _source, _alive) = test_driver(Arc::clone(&operations));
+        // The carrier is dropped here, so its death is what this test is about.
+        drop(_alive);
         let gone = driver
             .carriers_gone
             .recv()
@@ -2211,7 +2328,7 @@ mod tests {
             recovered_uplink,
         ));
 
-        let (driver, _source) = test_driver_with(
+        let (driver, _source, alive) = test_driver_with(
             Arc::clone(&operations),
             Arc::clone(&primary) as Arc<dyn HubTransport>,
             Some(Arc::clone(&fallback) as Arc<dyn HubTransport>),
@@ -2220,9 +2337,10 @@ mod tests {
         let handle = driver.handle.clone();
         let finished = tokio::spawn(driver.run());
 
-        // The driver's own carrier is already gone (the helper dropped its sender), so
-        // the first tick after the death starts a recovery. Waiting for `Ready` is the
-        // observable end of §5.3's "Degraded -> recovered inside the grace".
+        // The driver's own carrier is gone — dropped here rather than by the helper —
+        // so the first tick after the death starts a recovery. Waiting for `Ready` is
+        // the observable end of §5.3's "Degraded -> recovered inside the grace".
+        drop(alive);
         let deadline = Instant::now() + Duration::from_secs(10);
         while handle.state() != SessionState::Ready {
             assert!(
@@ -2285,6 +2403,79 @@ mod tests {
         finished.abort();
     }
 
+    /// §5.3: a black hole is not a broken carrier, and it must not pass for an idle one.
+    ///
+    /// A socket that stays open and never answers is the shape a blocking middlebox
+    /// makes, and it is worse than a broken carrier precisely because nothing is
+    /// *observable*: the death channel never fires, the session stays `Ready`, and every
+    /// operation spends its whole deadline finding out. So this drives the real loop
+    /// with a carrier that is still attached and a keepalive that was sent and never
+    /// answered, and asserts that the session declares itself degraded and goes looking
+    /// for the fallback set.
+    #[tokio::test]
+    async fn a_black_holed_carrier_set_is_declared_degraded() {
+        let operations = Arc::new(Mutex::new(OperationTable::new(OperationConfig::default())));
+        let primary = ScriptedTransport::new();
+        let fallback = ScriptedTransport::new();
+        let (recovered_in_tx, recovered_in_rx) = mpsc::unbounded_channel();
+        let (recovered_uplink, _recovered_queue) = wsnet_session::outbound_lanes();
+        fallback.arm(CarrierIo::new(
+            CarrierKind::Post,
+            recovered_in_rx,
+            recovered_uplink,
+        ));
+
+        let (mut driver, _source, alive) = test_driver_with(
+            Arc::clone(&operations),
+            Arc::clone(&primary) as Arc<dyn HubTransport>,
+            Some(Arc::clone(&fallback) as Arc<dyn HubTransport>),
+            Duration::from_secs(CARRIER_GRACE_SECS),
+        );
+        assert!(
+            !driver.health.is_degraded(),
+            "the session starts with an uplink, which is the state a black hole hides in"
+        );
+        // The keepalive went out and nothing came back. Setting the clock directly is
+        // the point: the alternative is to wait 20 s for the real interval, which would
+        // test the interval rather than the rule. What is *not* faked is the
+        // consequence — the loop, the state and the recovery are all the production ones.
+        driver.ping_since = Some(Instant::now() - BLACK_HOLE_AFTER - Duration::from_millis(50));
+
+        let finished = tokio::spawn(driver.run());
+
+        // The observable is the recovery itself, not a state flag: a session that never
+        // noticed the black hole never asks anyone for a carrier, and this loop is what
+        // tells the two apart.
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while fallback.calls() == 0 {
+            assert!(
+                Instant::now() < deadline,
+                "the black hole was never noticed; fallback calls {}, primary calls {}",
+                fallback.calls(),
+                primary.calls()
+            );
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(
+            fallback.calls(),
+            1,
+            "a black hole recovers on the fallback carrier set"
+        );
+        assert_eq!(
+            primary.calls(),
+            0,
+            "the black-holed set must not be asked to recover itself first"
+        );
+
+        // And the recovered carrier carries: the state flag moving is not the claim.
+        recovered_in_tx.send(vec![1, 2, 3]).expect("alive");
+        // The black-holed carrier stayed attached and stayed silent for the whole test,
+        // which is the case itself: `alive` is held to the end so its death can never be
+        // mistaken for the failure under test.
+        drop(alive);
+        finished.abort();
+    }
+
     /// §5.3's grace expiring *in the loop*, which is where the deadline is checked.
     ///
     /// The state machine above can be right while the loop never consults it, and that
@@ -2301,7 +2492,9 @@ mod tests {
             .begin(request_id, hash, 0)
             .expect("the table admits the first attempt");
 
-        let (mut driver, _source) = test_driver(Arc::clone(&operations));
+        let (mut driver, _source, _alive) = test_driver(Arc::clone(&operations));
+        // The carrier is dropped here, so its death is what this test is about.
+        drop(_alive);
         assert_eq!(
             driver.health.grace,
             Duration::from_millis(50),

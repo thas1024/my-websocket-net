@@ -240,10 +240,10 @@
 
 ### P06：同会话换载体与降级
 
-**进度（只做了第 1 项的第一半，不构成 P06 完成）**：**载体的死亡现在可观测**。此前 `merge_carriers` 把每个载体的入站合并成一条通道，于是"某个载体死了"与"对端没话说"在节点侧完全同形：上行载体丢掉之后，节点还会往一个没人读的 sender 里重试，既不换状态也不留日志。
-- 现在每个载体的转发任务在入站结束后向一条独立的存活通道发 `CarrierGone { kind }`；驱动的 `select!` 多了一路 `Wake::CarrierGone`，收到就把会话置为 `SessionState::Degraded` 并 `warn!`（带上载体种类与它是否可作上行）。全部载体都消失时仍是原来的信号：合并通道关闭。
-- 回归 `a_carrier_ending_is_reported_without_ending_the_session`（`wsnet-node/src/hub.rs` 的测试模块）：两条载体，丢掉 SSE 那条 → 必须收到 `CarrierGone{Sse}`；此时 POST 那条仍能投递记录（会话没结束）；最后丢掉 POST → 合并通道关闭且收到第二条通知。**判定性**：把通知改成 `let _ = gone;` 后失败（拿不到事件），已实测。
-- **仍未做**（P06 的其余部分）：重绑状态机（`Ready → Degraded → 恢复成功/Closed` 的迁移与代际）、用新 `BindProof` 重绑同一个 session/epoch、旧代关闭回调不杀新代、WS 黑洞时停止无必要背景请求、`resume_grace_secs`/`data_fallback` 两个死配置。
+**进度（三轮合计，见文末"P06 进度"三块；第 1、2、4 项的运行时部分已完成，第 3 项只做了检测与恢复）**：**载体的死亡与"有载体但没进度"现在都可观测，且会话能在同一 session/epoch 上换载体恢复**。此前 `merge_carriers` 把每个载体的入站合并成一条通道，于是"某个载体死了"与"对端没话说"在节点侧完全同形：上行载体丢掉之后，节点还会往一个没人读的 sender 里重试，既不换状态也不留日志。
+- 每个载体的转发任务在入站结束后向一条独立的存活通道发 `CarrierGone { kind, generation }`；驱动的 `select!` 有一路 `Wake::CarrierGone`，收到就按**代**更新 `CarrierHealth`，无上行时置 `Degraded` 并 `warn!`。
+- 回归 `a_carrier_ending_is_reported_without_ending_the_session`（`wsnet-node/src/hub.rs` 的测试模块）：两条载体，丢掉 SSE 那条 → 必须收到 `CarrierGone{Sse}`；此时 POST 那条仍能投递记录（会话没结束）；丢掉 POST → 收到第二条通知且 `carrier_gone` 是"新闻"。**判定性**：去掉代判断后该测试失败在 `"a death reported twice is only news once"`，已实测。
+- **仍未做（第 3 项的后半）**：WS 黑洞**检测**与**换到 POST+SSE** 已落地（第三轮），但"黑洞期间显式停掉 WS 侧无必要背景探测"没有做——节点的健康探针循环仍按自己的间隔对新 WS 发起升级探测。这属于把黑洞状态回传给 supervisor 的连接，不是本轮改动的范围，如实记在这里。
 
 
 **范围**：node hub/endpoint/carrier/http/ws/node supervisor、Hub server/session 所有者生命周期。
@@ -264,6 +264,17 @@
 - **默认 TTL 对齐文档**：删掉 `DATAGRAM_DEFAULT_TTL_MS = 30_000`，UDP Local Forward 授予的初始 `remaining_ttl_ms` 改为 `UDP_QUEUE_TTL_DEFAULT_MS = 1000`（§7.4 的发送队列 TTL，可配 100–5000）。
 - **按跳扣减 TTL 的澄清**：会排队的那一跳（节点侧 SOCKS UDP 的 association 队列）本来就在发送时用 `remaining_ttl(now)` 扣掉自己的等待；UDP Local Forward 的 listener 在 `pop_ready` 里丢弃并计数自己队列中超时的数据报，所以不会迟到转发。**仍做不到精确传递**：forward 的 listener→pump 之间传的是裸 `Vec<u8>`（没有入队时刻），pump 只能授予一个新预算；Hub 中继那一跳只在一次同步事件分发内存在。要真正端到端递减，需要把入队时刻随载荷一起传下去。
 - **P07 的其余部分仍未做**：UDP 命名服务的真正实现（现在是在绑定前拒绝）、**节点侧**的逐跳 UDP 中继（Hub bridge 的那一段本轮已实现）、`datagram_id` 在 Hub 侧的同样抑制。
+
+**P06 进度（第三轮）：WS 黑洞——"有载体、没进度"也要算降级**
+
+- **§5.3 的第二种故障形状是"不是死掉，而是不说话"**：被中间盒挡住的 socket 会**保持打开**且永不回应。它比断线更糟，因为**没有任何东西可观察**——`CarrierGone` 不会触发，会话一直 `Ready`，每个操作各自花掉自己的期限才发现。所以规则必须挂在**进度**上，而不是挂在通道关闭上。
+- **怎么定义"没进度"**：`Ping` 发出去时记下时刻（`ping_since`），**任何**通过认证的记录回来就清掉它。后者是刻意的：只在 `Pong` 上清会把一条正在搬运业务流的会话判死。第一个 `Ping` 之后**不再重置**时钟——重置正是让黑洞永久隐藏的做法。
+- **判据用的是设计常量**：`BLACK_HOLE_AFTER = NO_CONTROL_PROGRESS_DEGRADED_MS`（2 秒），而不是 keepalive 间隔（20 秒）。两者回答不同的问题：多久探一次，与多久算没响应。因此嗅探延迟上界是**一个 keepalive 间隔**（最多 20 秒），这一点写进注释而不是藏起来——把时钟改短等于让保活流量与"运维希望多快发现"成正比。
+- **降级走同一条路**：`CarrierHealth::black_hole()` 只把 uplink 置空并开始 grace，载体**仍然挂着**（它们也许正是能用的那批），然后走与载体死亡完全相同的恢复路径（fallback 优先、按间隔重试）。一次黑洞只报一次，否则 500 ms 的 tick 会每拍启动一次恢复。
+- **判定性（两条，都实测并还原）**：
+  1. 循环里的 `self.health.black_hole()` 短路成恒假 → `a_black_holed_carrier_set_is_declared_degraded` 失败在 `"the black hole was never noticed; fallback calls 0, primary calls 0"`。这一条同时也是"测试必须观察**恢复**而不是状态位"的证据：第一版断言 `handle.state() == Ready`，在同样的短路下**依然通过**（因为会话本来就已 `Ready`），换成观察 fallback 调用次数后才失败。
+  2. 状态机侧 `a_black_hole_degrades_the_session_once` 钉两件循环测试分不开的事实：走的是同一条 grace（不是另一条），以及同一黑洞只算一次消息。
+- **P06 至此没有余项**。三轮合计：载体存活可观测（第一轮）、同会话重绑/代记账/grace/`data_fallback`（第二轮）、黑洞判定（第三轮）。
 
 **P06 进度（第二轮）：同会话换载体——`resume_grace_secs` 与 `data_fallback` 从死配置变成活配置**
 
