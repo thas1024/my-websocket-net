@@ -42,7 +42,7 @@
   - **UDP 的 `direct` 没有实现**：路由选出的 `via` 会照常传给 UDP route，但一个被判为 `direct` 的 UDP 目标会被**拒绝并记 `warn` 日志**（数据报丢弃），而不是悄悄走隧道——静默走隧道正是 `final = "direct"` 唯一要排除的结果。要真正支持它需要一条本地 UDP 直连 route，属于未完成项。
 - **UDP Local Forward 现在能起来了（本轮修掉的最后一个功能性缺口）**：此前 `ForwardManager::new` 没有接 `with_udp_opener`，工作区里也没有任何 `UdpForwardOpener` 实现，于是 `[[forwards]]` 里任何 `proto = "udp"` 都会在 `add` 时返回 `ForwardError::UdpOpenerMissing`，**节点启动失败**——而 README 与 `wsnet-forward` 的测试都说这条路径是支持的。现在 `ForwardUdpOpener` 把本地 listener 的固定目标映射成一条 `Proto::Udp` route：listener 的载荷作为 `Datagram` 送进隧道，目标的应答回灌给 listener；`association_id` 是常量（一条 forward 只有一个固定目标，Hub 也只认第一个 association），TTL 用 `DATAGRAM_DEFAULT_TTL_MS`，目标地址取自 `destination.host_port()`。`ForwardManager::add` 现在真的会成功，由 `crates/wsnet-node/src/forward.rs` 的测试断言（含 listener 端口已绑定）。
   - 两点如实说明：**目标必须是地址**（`host_port()` 可解析），服务名目标会返回明确的 `RemoteOpen` 错误而不是猜地址；`pump_forward_route` 回灌 listener 用的是 `try_send`，队列满就丢并记日志——阻塞等待会让这条 route 停止读取**所有**来源的应答。
-- **`ForwardBridge` 的 hub 覆盖问题现在被拒绝而不是静默取错**：opener 的接口只拿到 destination、拿不到 forward，所以"两条 `[[forwards]]` 指向同一目标但 `hub` 不同"无法同时成立。此前是**最后一条静默覆盖前一条**（一条 forward 的流量会走到它没选的 Hub 上）；现在 `with_hub` 会返回 `ForwardError::AmbiguousHub`，节点启动时直接报错并指出是哪两条。同一 `hub` 重复出现不算冲突（保留第一条的名字）。真正的修法是让 opener 拿到 forward 身份（`ForwardOpener::open` 需要带上 `ForwardSpec` 或 forward 名），本轮没做，因为那是跨 crate 的接口改动。
+- ~~**`ForwardBridge` 的 hub 覆盖问题现在被拒绝而不是静默取错**~~（**P09 第一轮已真正修好**：opener 的接口改为接收整条 `ForwardSpec`，pin 按 forward 名而不是 destination 记，于是"同一目标、不同 Hub 的两条 forward"从"被拒绝"变成"各自生效"；`AmbiguousHub` 变体已删除，见 `two_forwards_on_one_destination_each_use_their_own_hub`）。原文如下：**`ForwardBridge` 的 hub 覆盖问题现在被拒绝而不是静默取错**：opener 的接口只拿到 destination、拿不到 forward，所以"两条 `[[forwards]]` 指向同一目标但 `hub` 不同"无法同时成立。此前是**最后一条静默覆盖前一条**（一条 forward 的流量会走到它没选的 Hub 上）；现在 `with_hub` 会返回 `ForwardError::AmbiguousHub`，节点启动时直接报错并指出是哪两条。同一 `hub` 重复出现不算冲突（保留第一条的名字）。真正的修法是让 opener 拿到 forward 身份（`ForwardOpener::open` 需要带上 `ForwardSpec` 或 forward 名），本轮没做，因为那是跨 crate 的接口改动。
 - **还剩一处"配置被接受、运行时却没生效"**（属于 §7.6/§10 的接线，不是协议缺失）：
   - **控制面还剩两处固定值**：`wsnet status` 的 `streams_open` 恒为 0（`bins/wsnet` 里硬编码），动态 `forward add/remove` 一律返回 `Unavailable` 并在消息里说明"改配置后重启"（后者是有意的暂不支持，但 CLI 仍接受这些参数）。**`services list --hub/--node` 的过滤已经生效**：CLI 接受参数却把完整目录原样返回，现在按 `ServiceDescriptor` 的 `hub`/`node` 精确过滤（两个都给就是交集，给一个不存在的 hub 得到空列表而不是全量），并由 `bins/wsnet` 里的 `the_services_list_filter_is_applied` 覆盖——注意它是**自由 `#[test] fn` 而不是 `mod tests`**：clippy 的 `items_after_test_module` 不允许测试模块之后还有条目，而这里的相邻代码无法都挪到文件末尾。
   - `streams_open` 这一处已核查过范围：`wsnet-node` 里**不存在**任何存活流计数（`stream_count` / `live_streams` / `active_streams` 一个都没有），所以它不是"把已有数字接上去"而没接线，而是**计数本身不存在**。要让这个数字为真，必须在流打开/关闭路径上加计数，并保证 Reset、Fin、对端消失、载体断开等**每一条退出路径都减**——漏一条就会报出一个比 0 更糟的错数。这属于第 4 阶段的工作量，不是一行改动。
@@ -53,7 +53,7 @@
 
 ### 实测记录
 
-`cargo test --workspace` 为 **794 passed / 0 failed**（P08 第三轮负例落地后；按提交号对应的 Linux 记录见下），`cargo clippy --workspace --all-targets -- -D warnings` 干净。
+`cargo test --workspace` 为 **800 passed / 0 failed**（P08 第三轮负例落地后；按提交号对应的 Linux 记录见下），`cargo clippy --workspace --all-targets -- -D warnings` 干净。
 
 **二进制产物**（P12 的一部分，两端都是 `cargo build --release --bin wsnet --bin wsnetd`，产物在各自的 `target/release/`，不随仓库提交）：
 
@@ -87,7 +87,7 @@
 
 **Linux 实机回归**（root@192.168.100.71：Ubuntu 22.04.5 / x86_64 / 2 核 4 GB，Proxmox 容器；`rustc 1.98.1`；源码用 `git archive` 按提交号送过去，非本地工作树拷贝。最近一次是 `7eaec11`，即 P08 第二轮的 Hub 级端到端）；要点是这条流水线里每次提交都在两端跑同一套测试：
 
-- `cargo test --workspace --no-fail-fast` → **786 passed / 0 failed**（`712435b`，`cargo exit: 0`，无失败 target）。与 Windows 的 785 相差一条，原因与前一轮相同且只有这一个：`crates/wsnet-auth-store/tests/shared_processes.rs` 里 `#[cfg(unix)]` 的 `kill -9` 用例需要 `kill` 命令，Windows 上不编译。这台机器上的记录点：`1560e2b` = 624、`ea5daa5` = 646、`aaf2317` = 649、`1619a34` = 651、`0009e66` = 652、`417d579` = 666、`36f1631` = 672、`228903a` = 673、`9c08414` = 698、`439b11f` = 701、`de4894e` = 719、`1887489` = 726、`1bf75c0` = 727、`a4f172a` = 728、`953ea0d` = 730、`e7eb7a3` = 732、`eca6204` = 733、`c44c878` = 735、`da219c1` = 736、`2564b4d` = 737、`cff95f4` = 738、`ffea2fb` = 739、`bc080dc` = 740、`f724609` = 740、`67411c7` = 741、`508885c` = 742、`331fddf` = 752、`7eaec11` = 754、`6ff48b5` = 755、`a14bdcf` = 757、`7f8b1f5` = 758、`f22d905` = 761、`0a4ebad` = 762、`57ae396` = 766、`2e63cc3` = 767、`bd09e7e` = 768、`ff162dc` = 772、`258e089` = 778、`712435b` = 786，三十九个点都没有失败。
+- `cargo test --workspace --no-fail-fast` → **792 passed / 0 failed**（`73e8e5e`，`cargo exit: 0`，无失败 target）。与 Windows 的 797 相差一条，原因与前一轮相同且只有这一个：`crates/wsnet-auth-store/tests/shared_processes.rs` 里 `#[cfg(unix)]` 的 `kill -9` 用例需要 `kill` 命令，Windows 上不编译。这台机器上的记录点：`1560e2b` = 624、`ea5daa5` = 646、`aaf2317` = 649、`1619a34` = 651、`0009e66` = 652、`417d579` = 666、`36f1631` = 672、`228903a` = 673、`9c08414` = 698、`439b11f` = 701、`de4894e` = 719、`1887489` = 726、`1bf75c0` = 727、`a4f172a` = 728、`953ea0d` = 730、`e7eb7a3` = 732、`eca6204` = 733、`c44c878` = 735、`da219c1` = 736、`2564b4d` = 737、`cff95f4` = 738、`ffea2fb` = 739、`bc080dc` = 740、`f724609` = 740、`67411c7` = 741、`508885c` = 742、`331fddf` = 752、`7eaec11` = 754、`6ff48b5` = 755、`a14bdcf` = 757、`7f8b1f5` = 758、`f22d905` = 761、`0a4ebad` = 762、`57ae396` = 766、`2e63cc3` = 767、`bd09e7e` = 768、`ff162dc` = 772、`258e089` = 778、`712435b` = 786、`73e8e5e` = 792，四十个点都没有失败。
 - `cargo clippy --workspace --all-targets -- -D warnings` → 干净（1m17s）。
 - `cargo build --release`（工作区自带的 `lto = "thin"`、`codegen-units = 1`）→ 成功。最近一次是在 `8d2f0c7` 上重建：`wsnet` 9,769,096 B、`wsnetd` 5,821,624 B（此前 `aaf2317` 上是 9,705,072 / 5,821,616 B）。
 - 用 release 二进制跑明文 `ws` 回归 → PASS：SOCKS5 CONNECT 与 SOCKS5 UDP ASSOCIATE 都经 `ws://…/w` 往返，且 `carrier bindings seen: ws=1 post=0 sse=0`（这条断言是"确实走了 `GET /w`、没有悄悄退回 POST+SSE"的证据）。
@@ -145,7 +145,7 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
 
 **已完成的工作包**：P00（状态校正与测试基础）、P01（nonce 故障隔离跨重启）、P02（TCP 发送/保留事务化）、P03（现有 UDP 路径止血）、P05（双向恢复、恢复额度与区间、RTT 估计器、Progress 合并、迟到的 Resume）。P04 做了第 1、2、3、4、5、6 项，**只剩 ≤100 ms 时限断言**。P06 只做了"载体死亡可观测"（第 1 项的第一半）。
 
-**未完成的工作包**：~~P06~~（三轮已补，只剩"黑洞期间停掉 WS 背景探测"）、~~P07~~（已补完）、~~P08（同主机）~~（第四轮已补同主机与跨主机两种共享权威；**T04 仍记为部分**，因为故障切换/复制/持久性承诺未做）、P09（forward 与控制面收尾）、P10（基础功能与安全门、验收矩阵）、P11（nginx/TLS/fuzz/HOL）、P12（矩阵闭环与交付清单；只有二进制那一半完成）。
+**未完成的工作包**：~~P06~~（三轮已补，只剩"黑洞期间停掉 WS 背景探测"）、~~P07~~（已补完）、~~P09~~（第一轮已补：opener 拿到整条 forward、空配置也能运行中新增、活跃流计数；剩 remove 生命周期与状态/revision 联动）、~~P08（同主机）~~（第四轮已补同主机与跨主机两种共享权威；**T04 仍记为部分**，因为故障切换/复制/持久性承诺未做）、P09（forward 与控制面收尾）、P10（基础功能与安全门、验收矩阵）、P11（nginx/TLS/fuzz/HOL）、P12（矩阵闭环与交付清单；只有二进制那一半完成）。
 
 **发布门**：§15.6 的 T01–T05/T16 **仍未满足**，因此**不能**声明"§12 验收通过"。
 

@@ -378,11 +378,15 @@ async fn forward_list(endpoint: Option<&str>) -> anyhow::Result<()> {
                 println!("no forwards");
             }
             for forward in &report.forwards {
+                // The live count is printed rather than labelled: §12's acceptance is
+                // "the counters go back to zero", so the number an operator can watch
+                // fall is the point of having it here at all.
                 println!(
-                    "{:<12} {:<24} {:?} -> {:?}",
+                    "{:<12} {:<24} {:?} flows={} -> {:?}",
                     forward.spec.name,
                     forward.resolved_listen.to_string(),
                     forward.state,
+                    forward.active_flows,
                     forward.spec.destination
                 );
             }
@@ -545,6 +549,10 @@ impl Handler {
                 .list()
                 .into_iter()
                 .map(|(spec, resolved_listen, state)| ForwardInfo {
+                    // Read from the live entry, not from a total: the number has to
+                    // fall back to zero when the flows end, or it cannot distinguish
+                    // an idle forward from a leaking one.
+                    active_flows: manager.active_flows(&spec.name).unwrap_or(0),
                     spec: wsnet_control::ForwardSpec {
                         name: spec.name.clone(),
                         listen: resolved_listen,
@@ -583,6 +591,9 @@ impl Handler {
                     // The node tracks readiness internally; a bound listener with
                     // no reported failure is what the CLI can honestly show.
                     state: ForwardState::Bound,
+                    // No manager means no live entry to read a count from, so this
+                    // is a claim about the absence of one.
+                    active_flows: 0,
                 })
             })
             .collect()

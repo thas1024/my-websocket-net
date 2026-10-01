@@ -1240,15 +1240,17 @@ async fn two_hubs_on_a_networked_authority_accept_the_same_auth_only_once() {
         )
         .await;
 
-        // A nonce nothing else on this shared registry can have used.
+        // A nonce nothing else on this shared registry can have used. The registry is
+        // long-lived and shared between every run, so a constant here would collide with
+        // an earlier run's record and make the first assertion fail for the wrong reason.
         let mut nonce = [0u8; 32];
-        nonce[..8].copy_from_slice(&std::process::id().to_le_bytes());
+        nonce[..4].copy_from_slice(&std::process::id().to_le_bytes());
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .expect("the clock is after the epoch")
             .as_nanos()
             .to_le_bytes();
-        nonce[8..24].copy_from_slice(&stamp);
+        nonce[4..20].copy_from_slice(&stamp);
 
         let fields = auth_fields(NODE_ID, nonce);
         let mac = auth_mac(&psk(), &fields);

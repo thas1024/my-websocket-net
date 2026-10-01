@@ -494,6 +494,14 @@
 
 **验收**：从空配置启动真二进制；add/list/traffic/remove/restart闭环；不同Hub选择可观测；状态撤销/恢复与计数归零；不可见服务不出现在列表。
 
+**P09 进度（第一轮：opener 拿到整条 forward；空配置下也能运行中新增第一条；活跃流计数）**：
+
+- **接口改动**：`ForwardOpener::open` / `UdpForwardOpener::open_udp` 从 `(destination, proto, via)` 改成 `(&ForwardSpec)`，即"整条 forward"。理由是第 2 项：`hub` 与 `via` 属于 **forward**，不属于 destination。旧签名下"两条 listener 指向同一服务、各自 pin 不同 Hub"无法表达——opener 拿不到 forward 身份，只能按 destination 记 pin，第二条会静默用第一条的 Hub。上一轮的修法是**拒绝**（`ForwardError::AmbiguousHub`）；拒绝是诚实的，但仍然是拒绝了一个运维可以正当想要的配置。现在按 forward 名记 pin，两条都能生效，`AmbiguousHub` 随之删除。
+- **第 1 项**：`start_forwards` 不再因 `[[forwards]]` 为空而提前返回。旧行为让 USAGE §5 的第一条命令不可用：从 §5.1 的空配置启动的节点，`wsnet forward add` 得到"the node has not started its forwards yet"，且没有任何办法让它启动。空表 + 一个 run 循环没有成本，manager 总是建。
+- **第 6 项的一半（活跃流计数）**：`ForwardEntry::begin_flow()` 返回 drop guard，计数在 guard drop 时归还——用 guard 而不是各退出路径手写 `fetch_sub`，因为流的结束可能是正常关闭、重置、或任务被 drop，手写的计数器会在被忘记的那条路径上泄漏，而"计数归零"正是 §12 要看的东西。计数**在 open 成功之后**才开始：USAGE §7 step 1 规定 open 确认前不转发任何东西，那种连接是"待定尝试"而不是流量。UDP 侧读 listener 的关联数（一个关联就是一条流）。wire 上新增 `ForwardInfo.active_flows`（`#[serde(default)]`），CLI `forward list` 打印 `flows=N`。
+- **判定性（三条，都实测并还原）**：(1) `active_flows()` 改读只增不减的 `open_attempts` → `the_live_flow_count_returns_to_zero_when_a_connection_ends` 报 "the count never returned to zero: Some(2)"；(2) 增量从"open 之后"移到"accept 时" → `a_pending_open_is_not_counted_as_a_flow` 报 `left: Some(1), right: Some(0)`——**这一条是第一版漏掉的**：只写"结束后归零"的测试在 accept 计数下照样通过（guard 在离开时也会归还），必须有一条"open 还没解析时不计"的断言才能钉住位置；(3) `a_refused_connection_never_enters_the_flow_count` 钉住 open 失败不计入。
+- **仍未做**：第 4 项（remove 明确 socket 与现存 flow/association 的生命周期、动态项重启消失的端到端）；第 5 项（状态随 proto/revision/lease/ACL 准确变化，新连接跟新 revision、旧连接不复活）；第 1 项的真二进制闭环（单测覆盖 manager 的存在性，端到端留给 P12 的 `ws://` 实机验收）。
+
 ### P10：基础功能与安全门、建立最终验收矩阵
 
 完成实现后逐项检查已有测试是否真正覆盖需求；不单凭旧README“覆盖”标签免测。

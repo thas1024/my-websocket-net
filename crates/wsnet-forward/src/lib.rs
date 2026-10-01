@@ -426,6 +426,18 @@ impl ForwardHandle {
         self.entry.open_attempts.load(Ordering::Relaxed)
     }
 
+    /// How many flows this listener is carrying right now.
+    ///
+    /// "Right now" is the whole point, and it is why this is a live count rather than a
+    /// total: a forward whose listeners are all gone must report zero, or an operator
+    /// cannot tell a busy forward from a leaked one. It goes to zero on *every* exit
+    /// path — a clean close, a reset, a failed open, and a task dropped mid-copy —
+    /// because the decrement lives in a drop guard rather than in a list of paths
+    /// someone has to remember to update.
+    pub fn active_flows(&self) -> u64 {
+        self.entry.active_flows()
+    }
+
     /// The bounded local history of connection outcomes, oldest first.
     pub fn events(&self) -> Vec<ForwardEvent> {
         self.entry.events()
@@ -670,6 +682,16 @@ impl ForwardManager {
         Ok(state)
     }
 
+    /// How many flows one forward is carrying right now.
+    ///
+    /// `None` for an unknown name, which is not the same as zero: an unknown forward has
+    /// no count, and answering zero would make a typo look like an idle listener.
+    pub fn active_flows(&self, name: &str) -> Option<u64> {
+        lock(&self.forwards)
+            .get(name)
+            .map(|entry| entry.active_flows())
+    }
+
     /// Accepts connections on every registered listener until `shutdown` is true.
     ///
     /// Established connections are not torn down: each owns its sockets and ends
@@ -756,6 +778,14 @@ struct ForwardEntry {
     /// have to wait for the next connection to stop the listener.
     gone: Notify,
     open_attempts: AtomicU64,
+    /// Flows currently being carried, decremented by a drop guard.
+    ///
+    /// A drop guard rather than a pair of `fetch_add`/`fetch_sub` at the call sites: the
+    /// flow can end by a clean close, by a reset, or by its task being dropped, and a
+    /// counter maintained by hand would leak on whichever path was forgotten. The
+    /// counter must return to zero for an operator to be able to tell "idle" from
+    /// "leaked", so the guarantee has to be structural.
+    active_flows: AtomicU64,
 }
 
 /// The bound half of a forward, which `run` takes ownership of.
@@ -776,6 +806,7 @@ impl ForwardEntry {
             removed: AtomicBool::new(false),
             gone: Notify::new(),
             open_attempts: AtomicU64::new(0),
+            active_flows: AtomicU64::new(0),
         }
     }
 
@@ -795,6 +826,7 @@ impl ForwardEntry {
             removed: AtomicBool::new(false),
             gone: Notify::new(),
             open_attempts: AtomicU64::new(0),
+            active_flows: AtomicU64::new(0),
         }
     }
 
@@ -852,6 +884,42 @@ impl ForwardEntry {
             return self.listen_addr.ip().is_loopback();
         }
         self.allow.iter().any(|net| net.contains(&peer))
+    }
+
+    /// Counts one live flow and returns the guard that will release the count.
+    ///
+    /// The guard is what makes "every exit path" true: a clean close, a reset, a
+    /// failed open and a dropped task all end with the guard being dropped, so the
+    /// count cannot leak along whichever path was forgotten.
+    fn begin_flow(self: &Arc<Self>) -> ActiveFlow {
+        self.active_flows.fetch_add(1, Ordering::Relaxed);
+        ActiveFlow {
+            entry: Arc::clone(self),
+        }
+    }
+
+    /// How many flows this forward is carrying.
+    ///
+    /// A TCP forward's own counter; a UDP forward's live associations, read from the
+    /// listener, because there is no per-datagram flow to count (an association *is*
+    /// the flow). Both answer the same operator question, so both are exposed the same
+    /// way rather than one of them silently reporting zero.
+    fn active_flows(&self) -> u64 {
+        match &self.bound {
+            Bound::Tcp(_) => self.active_flows.load(Ordering::Relaxed),
+            Bound::Udp(listener) => listener.associations() as u64,
+        }
+    }
+}
+
+/// Releases one flow's place in a forward's live count when it ends, however it ends.
+struct ActiveFlow {
+    entry: Arc<ForwardEntry>,
+}
+
+impl Drop for ActiveFlow {
+    fn drop(&mut self) {
+        self.entry.active_flows.fetch_sub(1, Ordering::Relaxed);
     }
 }
 
@@ -993,6 +1061,12 @@ async fn serve_tcp(
     }
     entry.record(peer, ForwardOutcome::Opened);
     let name = entry.spec.name.clone();
+    // From here to the end of the function the forward is carrying one flow, and the
+    // guard is what makes that true no matter which of the paths below ends it. The
+    // count starts *after* the open rather than at the accept: USAGE.md section 7 step 1
+    // keeps a connection that has not been opened out of the forwarding path entirely,
+    // and counting it would report a flow that is only waiting on a `OpenResult`.
+    let _flow = entry.begin_flow();
     match tokio::io::copy_bidirectional(&mut local, &mut remote).await {
         Ok(_) => entry.record(peer, ForwardOutcome::Closed(None)),
         Err(error) => {

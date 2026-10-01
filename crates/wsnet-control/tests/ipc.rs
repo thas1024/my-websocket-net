@@ -548,6 +548,7 @@ fn every_response_variant_round_trips_through_the_codec() {
                 spec: spec("a-web"),
                 resolved_listen: "127.0.0.1:18080".parse().unwrap(),
                 state: ForwardState::Bound,
+                active_flows: 2,
             }],
         }),
         Response::ForwardAdded {

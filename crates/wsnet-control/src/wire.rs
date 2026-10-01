@@ -220,6 +220,15 @@ pub struct ForwardInfo {
     pub resolved_listen: SocketAddr,
     /// Current lifecycle state.
     pub state: ForwardState,
+    /// Flows this listener is carrying right now.
+    ///
+    /// §12's acceptance asks for "counting back to zero", and this is the number an
+    /// operator reads: a forward that is idle reports 0, and one whose flows have ended
+    /// reports 0 again whatever ended them. It defaults to 0 so a client built against
+    /// the older wire shape still decodes — a missing field is "unknown", which reads the
+    /// same as idle only because a forward with no count is a forward with no flows.
+    #[serde(default)]
+    pub active_flows: u64,
 }
 
 /// The reply to [`Request::ForwardList`].

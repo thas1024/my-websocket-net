@@ -546,3 +546,142 @@ async fn remove_stops_accepting_and_frees_the_name() {
     // And the name can be taken again after both removals.
     assert!(owned.add(service_spec("gone")).is_ok());
 }
+
+/// The live flow count goes up while a flow is carried and back to zero when it ends.
+///
+/// The count is what an operator reads to answer "is this forward busy, idle, or
+/// leaking?", so the property that matters is the *return* to zero rather than the
+/// number while it is busy. Two connections are held open at once, so a counter that
+/// merely recorded "something happened" would not pass either.
+#[tokio::test]
+async fn the_live_flow_count_returns_to_zero_when_a_connection_ends() {
+    let opener = StubOpener::new(Mode::Serve);
+    let (manager, _tx, addr) = running_manager(service_spec("counted"), Arc::clone(&opener)).await;
+    assert_eq!(
+        manager.active_flows("counted"),
+        Some(0),
+        "a fresh forward carries nothing"
+    );
+    assert_eq!(manager.active_flows("never-added"), None, "an unknown name has no count");
+
+    let mut first = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(addr))
+        .await
+        .unwrap()
+        .unwrap();
+    let mut second = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(addr))
+        .await
+        .unwrap()
+        .unwrap();
+    // Each connection is accepted and dialled, which is what the count follows; the
+    // echo peer answers, so both are genuinely carrying bytes.
+    first.write_all(b"one").await.unwrap();
+    second.write_all(b"two").await.unwrap();
+    let mut buffer = [0u8; 8];
+    assert_eq!(
+        timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), first.read(&mut buffer))
+            .await
+            .unwrap()
+            .unwrap(),
+        3
+    );
+    assert_eq!(
+        timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), second.read(&mut buffer))
+            .await
+            .unwrap()
+            .unwrap(),
+        3
+    );
+    assert_eq!(
+        manager.active_flows("counted"),
+        Some(2),
+        "both flows must be counted while they are open"
+    );
+
+    // Close them abruptly and cleanly: a dropped socket is the reset/error path, a
+    // shutdown is the clean one, and both have to give the count back.
+    first.shutdown().await.unwrap();
+    drop(second);
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(CONNECT_DEADLINE_SECS);
+    loop {
+        if manager.active_flows("counted") == Some(0) {
+            break;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the count never returned to zero: {:?}",
+            manager.active_flows("counted")
+        );
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+}
+
+/// A failed `Open` never counts as a flow, because no flow exists.
+///
+/// The tempting implementation is to increment when a connection is accepted and
+/// decrement at the end; that leaves the count at one for every refused connection,
+/// which is exactly the drift an operator would read as a leak.
+#[tokio::test]
+async fn a_refused_connection_never_enters_the_flow_count() {
+    let opener = StubOpener::new(Mode::Fail);
+    let (manager, _tx, addr) = running_manager(service_spec("refused"), Arc::clone(&opener)).await;
+
+    let mut client = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(addr))
+        .await
+        .unwrap()
+        .unwrap();
+    let mut buffer = [0u8; 4];
+    // The failed open closes the local connection, so this read returns 0 — waiting for
+    // it is what makes the assertion below about a *finished* attempt rather than one
+    // still in flight.
+    let _ = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), client.read(&mut buffer)).await;
+
+    assert_eq!(opener.calls(), 1, "the opener really was consulted");
+    assert_eq!(
+        manager.active_flows("refused"),
+        Some(0),
+        "a connection that never opened must not be counted"
+    );
+}
+
+/// A connection that has been accepted but whose `Open` has not resolved is not a flow
+/// yet, and must not be counted as one.
+///
+/// USAGE.md section 7 step 1 is the reason: nothing is forwarded until the remote side
+/// has confirmed the open, so a connection sitting in that state is a *pending attempt*,
+/// not traffic. Counting it would make "how many flows is this forward carrying?" depend
+/// on how quickly the remote side answers, and would tick up for every connection that
+/// is about to be refused.
+///
+/// This is what pins the increment to *after* the open. Moving it to the accept makes
+/// the count read 1 while the open is still pending, and this assertion is the one that
+/// notices — the "returns to zero afterwards" test cannot, since a guard placed at the
+/// accept also cleans up on the way out.
+#[tokio::test]
+async fn a_pending_open_is_not_counted_as_a_flow() {
+    let opener = StubOpener::new(Mode::ServeAfter(Duration::from_millis(500)));
+    let (manager, _tx, addr) = running_manager(service_spec("pending"), Arc::clone(&opener)).await;
+
+    let _client = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(addr))
+        .await
+        .unwrap()
+        .unwrap();
+    // Long enough for the accept to have happened and the open to still be in flight.
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    assert_eq!(opener.calls(), 1, "the accept happened and the open is pending");
+    assert_eq!(
+        manager.active_flows("pending"),
+        Some(0),
+        "a connection whose open has not resolved is not carrying a flow"
+    );
+
+    // And once it resolves, it is counted.
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(CONNECT_DEADLINE_SECS);
+    while manager.active_flows("pending") != Some(1) {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the resolved open was never counted: {:?}",
+            manager.active_flows("pending")
+        );
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+}
