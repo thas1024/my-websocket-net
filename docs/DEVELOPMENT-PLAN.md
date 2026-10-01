@@ -265,6 +265,21 @@
 - **按跳扣减 TTL 的澄清**：会排队的那一跳（节点侧 SOCKS UDP 的 association 队列）本来就在发送时用 `remaining_ttl(now)` 扣掉自己的等待；UDP Local Forward 的 listener 在 `pop_ready` 里丢弃并计数自己队列中超时的数据报，所以不会迟到转发。**仍做不到精确传递**：forward 的 listener→pump 之间传的是裸 `Vec<u8>`（没有入队时刻），pump 只能授予一个新预算；Hub 中继那一跳只在一次同步事件分发内存在。要真正端到端递减，需要把入队时刻随载荷一起传下去。
 - **P07 的其余部分仍未做**：UDP 命名服务的真正实现（现在是在绑定前拒绝）、**节点侧**的逐跳 UDP 中继（Hub bridge 的那一段本轮已实现）、`datagram_id` 在 Hub 侧的同样抑制。
 
+**P07 进度（续五）：逐跳 UDP 中继——`plan_inbound` 不再读协议**
+
+- **`plan_inbound` 里曾经有两代针对数据报的拒绝**，这个测试现在把两代都记下来。第一代是"只要是数据报腿就拒"，因为 `serve_inbound` 不管拿到什么都 `TcpStream::connect`：一条 UDP 路由的出口是某个节点时，它连的是**TCP** socket，调用方的数据报无声消失。第二代缩小到"只拒**中继**"，理由是"一跳搬的是两条 `SessionStream` 之间的字节，而数据报腿没有字节流可搬"。
+- **第二代拒绝的理由是关于被试过的那个泵，不是关于这条腿**。§7.4 的数据报本来就是**在两棵 `SessionStream` 之间流动**的——`recv_datagram`/`send_datagram` 存在的意义正是让一条路由不必经过字节层就能被搬运。所以这个判断现在和 TCP 完全一样，由下面的规则决定：本节点出口，或者交回 Hub。**`proto` 在这里一次都不读**，这正是"错协议拨号"不可能发生的方式：它不是一条可能被忘记的检查，而是结构上没有这个分支。
+- **换协议要改的是泵，而泵在泵所在的地方选**：新增 `relay_datagram_leg`（`wsnet-node/src/inbound.rs`），在 `recv_datagram`/`send_datagram` 层面桥接两条腿；选择发生在 `Node::relay_chain_leg`（`wsnet-node/src/hub.rs`）——**唯一一处**，所以一条 UDP 腿不可能被交到字节泵手上（`copy_bidirectional` 在数据报路由上会一个字节都不搬然后挂住，那是两头都最差的失败方式）。
+- **三条 §7.4 规则被带过跳**：
+  - **重写 `stream_id`**，因为两条腿各自分配 id，两侧寻址的是不同的流；其余元数据（`association_id`、`datagram_id`、地址字段、payload）一律保留——association 是调用方对自己那条 socket 的标签，datagram_id 是重复抑制的单位，改任何一个都会破坏跳不拥有的端到端语义。
+  - **跳自身的排队耗时被扣减**，而且这在这里是免费的：`recv_datagram` 本来就是这条节点上数据报**唯一真正等待**的地方，而它已经按实测等待时间扣减 `remaining_ttl_ms`。所以一跳不可能把已经花掉的 deadline 交给下一跳。
+  - **TTL 用尽不需要特殊处理**：`remaining_ttl_ms == 0` 由**接收队列**丢弃，那正是 §7.4 的规则（"过期丢弃，不迟到送达"）。
+- **端到端回归** `a_two_hop_chain_relays_a_datagram_leg_through_the_first_hop`（`crates/wsnet-node/tests/multihop.rs`）：`via = ["hop1","hop2"]` 的 UDP 链，走真实 Hub + 三个真实节点 + 真实 UDP echo，并且**`hop1` 完全没有 `allow_node_address`**——所以如果 `hop1` 把这条腿当成自己的出口，它会拒掉目标；一个数据报能回来，就只可能是被**中继**回来的。另外同一端口号上还挂着一个 TCP listener 数连接数：数据报腿被用 TCP 拨号是这条测试唯一不能误判成超时的失败。
+- **判定性（两条，都实测并还原）**：
+  1. 把第二代拒绝（`proto == Udp && !via.is_empty()` → `"this node cannot relay a datagram leg"`）放回去 → 端到端用例失败在 `"the datagram never came back through hop1: a hop must relay a datagram leg"`（25 s 期限）。
+  2. 在 `relay_datagram_leg` 里把两台腿之间的泵去掉（`return;`）→ 同一条断言以同样方式失败。所以"能过"既不是判定带来的、也不是泵恰好由别处代劳的。
+- **仍未做**：`datagram_id` 在 Hub 侧的同样抑制（节点侧在 P07 第一块已实现）。
+
 **P10 进度（续三）：T05 的跨载体重试**
 
 - **§5.2 的 at-most-once 单位是"一个 Hub + 一个 epoch 内的 `(request_id, content)`"**，也就是一个 **session**，而不是一个载体。§6.2 允许同一个 session 挂在多个载体上，所以"答案丢了、重试换了一个载体到达"是这条契约要覆盖的正常情形，而它此前没有端到端测试。

@@ -164,38 +164,29 @@ pub fn plan_inbound(
         }
     };
 
-    // §7.4 gives this node a datagram exit — it can terminate a UDP route and pump
-    // datagrams to a local target — but it cannot yet *relay* one: a hop moves bytes
-    // between two `SessionStream`s, and a datagram leg has no byte stream to move.
-    // Relay is refused with its own message so the two refusals stay distinguishable
-    // in a log and in a test.
+    // The protocol is deliberately *not* read here, and two earlier versions of this
+    // function are the reason both halves of that are worth keeping.
     //
-    // The blanket refusal that used to be here was there because `serve_inbound`
-    // called `TcpStream::connect` for whatever it was handed: a UDP route whose exit
-    // was a node connected a *TCP* socket to the UDP port and the caller's datagrams
-    // vanished with no error anywhere. What replaces it is not a smaller refusal but
-    // the exit itself, and the wrong-transport dial is now impossible because the
-    // protocol selects the pump.
-    let datagram_relay_refusal = |what: &str| {
-        Err(InboundRefusal::new(
-            OpenStatus::Denied,
-            format!("this node cannot relay a datagram leg ({what})"),
-        ))
-    };
-    if fields.proto == Proto::Udp {
-        if !fields.via.is_empty() {
-            return datagram_relay_refusal("the open still has hops to run");
-        }
-        match &fields.destination {
-            wsnet_routing::Destination::Service { node, .. }
-            | wsnet_routing::Destination::NodeAddress { node, .. }
-                if node != node_id =>
-            {
-                return datagram_relay_refusal("the destination belongs to another node");
-            }
-            _ => {}
-        }
-    }
+    // There used to be a blanket refusal for every datagram leg, because
+    // `serve_inbound` called `TcpStream::connect` for whatever it was handed: a UDP
+    // route whose exit was a node connected a *TCP* socket to the UDP port and the
+    // caller's datagrams vanished with no error anywhere. Then the refusal narrowed to
+    // *relaying* one — this node could terminate a UDP route but not pass it on,
+    // because a hop moved bytes between two `SessionStream`s and a datagram leg has no
+    // byte stream to move.
+    //
+    // Neither refusal survives, and the second one is the interesting lesson: "a
+    // datagram leg has no byte stream" was true of the *pump* that was tried, not of
+    // the leg. §7.4's datagrams do flow between two `SessionStream`s — through
+    // `recv_datagram`/`send_datagram`, which exist precisely so a route can be pumped
+    // without bytes. So the decision here is the same one TCP makes, by the same rules
+    // below: this node exits, or it hands the flow back to the Hub. Nothing about
+    // `proto` changes which of the two it is.
+    //
+    // What *did* have to change with the protocol is the pump, and that is selected
+    // where the pump lives (`relay_datagram_leg`), not here: keeping the decision free
+    // of the protocol is what makes "wrong-transport dial" impossible by construction
+    // rather than by a check that could be forgotten.
 
     // Section 7.1: a hop is told the rest of the chain in the leg's own `via`.
     if !fields.via.is_empty() {
@@ -682,6 +673,89 @@ pub struct ChainLeg {
 /// credit, backpressure, and half-close are the code the local entry points already
 /// use instead of a second implementation that could silently disagree with it.
 ///
+/// Relays one datagram chain leg in both directions (DESIGN.md §7.1, §7.4).
+///
+/// This is [`relay_leg`]'s datagram counterpart, and the difference is the whole
+/// reason it exists: `copy_bidirectional` moves *bytes*, while §7.4 keeps datagrams
+/// out of the byte path on purpose ("不与 TCP offset 混用"). A UDP route's payloads
+/// arrive as [`StreamMsg::Datagram`] and are read with `recv_datagram`, so a hop whose
+/// two legs are datagram routes has to bridge at that level. Before this, such a leg
+/// was refused rather than hung — which was honest, but it meant a UDP chain could not
+/// be built at all.
+///
+/// Three §7.4 rules are carried across:
+///
+/// * **`stream_id` is rewritten**, because each leg allocated its own id and the two
+///   sides address different streams. Everything else in the metadata —
+///   `association_id`, `datagram_id`, the address fields, and the payload — is kept:
+///   the association is the caller's label for its own socket and the datagram id is
+///   the unit of duplicate suppression, so rewriting either would break an end-to-end
+///   meaning the hop does not own.
+/// * **the hop's own queueing wait is deducted**, and this is where it costs nothing
+///   to do: `recv_datagram` is already the one place a datagram genuinely waits on
+///   this node, and it already reduces `remaining_ttl_ms` by the measured wait. So a
+///   hop cannot accidentally hand the next leg a deadline it has already spent.
+/// * **a spent TTL ends nothing special** — a zero-remaining datagram is dropped by
+///   the *receiving* queue, which is the rule §7.4 states ("过期丢弃，不迟到送达").
+///
+/// The answer to the leg's `Open` is produced here, after the next leg exists, for the
+/// same reason as the byte-stream version: §7.1 only permits a success once the far
+/// end can carry data.
+pub(crate) async fn relay_datagram_leg(
+    handle: SessionHandle,
+    request_id: [u8; 16],
+    stream_id: u64,
+    mut inbound: SessionStream,
+    mut next: SessionStream,
+) {
+    let result = OpenResultFields {
+        request_id,
+        stream_id,
+        status: OpenStatus::Ok,
+        detail: "the chain leg is ready".to_string(),
+    };
+    // `send_open_result` sends `Ready` itself on success.
+    if handle.send_open_result(&result).is_err() {
+        return;
+    }
+    debug!(%stream_id, "relaying a datagram chain leg");
+
+    // The sending halves are split out because one `&mut SessionStream` cannot appear
+    // in both halves of a `select!`; the same reason `datagram_sender` exists for a
+    // route handler.
+    let to_inbound = inbound.datagram_sender();
+    let to_next = next.datagram_sender();
+
+    // Either direction ending ends the leg: a datagram route has no half-close to
+    // honour, which is the rule the UDP exit already follows.
+    loop {
+        tokio::select! {
+            datagram = inbound.recv_datagram() => match datagram {
+                Some((mut fields, payload)) => {
+                    fields.stream_id = to_next.stream_id();
+                    if to_next.send(fields, &payload).is_err() {
+                        break;
+                    }
+                }
+                None => break,
+            },
+            datagram = next.recv_datagram() => match datagram {
+                Some((mut fields, payload)) => {
+                    fields.stream_id = to_inbound.stream_id();
+                    if to_inbound.send(fields, &payload).is_err() {
+                        break;
+                    }
+                }
+                None => break,
+            },
+        }
+    }
+    // §7.4 gives a datagram route no graceful close, so the caller's leg is ended
+    // explicitly rather than left to time out. `Unreachable` is the honest reason:
+    // what ended is the far side of the chain, not the caller's own request.
+    let _ = handle.send_reset(stream_id, ResetReason::Unreachable);
+}
+
 /// The answer to the leg's `Open` is produced here rather than before the bridge
 /// exists, because section 7.1 only permits a success once the far end can carry
 /// data: the next leg is `Ready` by the time this runs, which is what makes the
@@ -802,58 +876,76 @@ mod tests {
         );
     }
 
-    /// §7.4's relay, which this node still cannot do: a hop moves bytes between two
-    /// streams, and a datagram leg has no byte stream to move.
+    /// §7.1's relay, for a datagram leg: a hop hands the flow back to the Hub.
     ///
-    /// The refusal is its own message rather than the old blanket one, so an
-    /// operator can tell "no exit here" from "this leg needs a relay".
+    /// Two earlier refusals are gone and the test records both. A blanket one refused
+    /// every datagram leg because the exit dialled TCP whatever it was handed; a
+    /// narrower one refused *relaying* a datagram leg, on the theory that a hop moves
+    /// bytes and a datagram leg has none. That theory was about the pump that had been
+    /// tried rather than about the leg: §7.4's datagrams flow between two
+    /// `SessionStream`s through `recv_datagram`/`send_datagram`. So the plan is now the
+    /// one TCP makes, and the protocol is not consulted at all.
+    ///
+    /// The second half is what keeps the first from being a free pass: a hop with no
+    /// relay permission is still refused, and the refusal is the *generic* one, because
+    /// "this node does not relay for other callers" is the true reason.
     #[test]
-    fn a_datagram_leg_cannot_be_relayed_by_a_hop() {
+    fn a_datagram_leg_is_handed_back_to_the_hub_when_this_node_is_a_hop() {
         let services = vec![registration("dns", "127.0.0.1:5353")];
-        let policy = InboundPolicy::deny_all();
         let datagram = |destination: Destination, via: Vec<String>| OpenFields {
             proto: Proto::Udp,
             via,
             ..open(destination)
         };
 
-        // Hops left in the leg.
+        // Hops left in the leg: this node is a hop, not the exit.
         let chained = plan_inbound(
             "hop",
             &services,
-            &policy,
+            &InboundPolicy::deny_all().with_relay_forward(true),
             &datagram(
                 Destination::address("127.0.0.1", 5353),
                 vec!["other".to_string()],
             ),
         );
-        match chained {
-            Err(refusal) => {
-                assert_eq!(refusal.status, OpenStatus::Denied);
-                assert!(
-                    refusal.detail.contains("relay"),
-                    "the refusal must name the relay: {}",
-                    refusal.detail
-                );
-            }
-            other => panic!("a chained datagram leg must be refused: {other:?}"),
-        }
+        assert!(
+            matches!(chained, Ok(InboundPlan::Forward)),
+            "a chained datagram leg must be handed back to the Hub: {chained:?}"
+        );
 
         // A destination that belongs to another node is a relay for the same reason,
         // even with no hops left.
         let elsewhere = plan_inbound(
             "hop",
             &services,
-            &policy,
+            &InboundPolicy::deny_all().with_relay_forward(true),
             &datagram(Destination::service("publisher", "dns"), Vec::new()),
         );
-        match elsewhere {
-            Err(refusal) => assert!(
-                refusal.detail.contains("relay"),
-                "the refusal must name the relay: {}",
-                refusal.detail
+        assert!(
+            matches!(elsewhere, Ok(InboundPlan::Forward)),
+            "another node's datagram service must be handed back: {elsewhere:?}"
+        );
+
+        // Without relay permission the same two legs are refused, and by the generic
+        // rule rather than a datagram-specific one.
+        for leg in [
+            datagram(
+                Destination::address("127.0.0.1", 5353),
+                vec!["other".to_string()],
             ),
-            other => panic!("another node's datagram service must be refused: {other:?}"),
+            datagram(Destination::service("publisher", "dns"), Vec::new()),
+        ] {
+            match plan_inbound("hop", &services, &InboundPolicy::deny_all(), &leg) {
+                Err(refusal) => {
+                    assert_eq!(refusal.status, OpenStatus::Denied);
+                    assert!(
+                        refusal.detail.contains("does not relay"),
+                        "the refusal must be the relay-policy one: {}",
+                        refusal.detail
+                    );
+                }
+                other => panic!("a hop without relay permission must refuse: {other:?}"),
+            }
         }
     }
 

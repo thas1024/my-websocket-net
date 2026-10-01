@@ -1001,3 +1001,241 @@ via = ["hop"]
     let _ = std::fs::remove_file(&key_path);
     let _ = std::fs::remove_dir(&scratch);
 }
+
+/// A two-hop chain over UDP: `hop1` must *relay* a datagram leg, not exit it.
+///
+/// This is the datagram counterpart of `a_two_hop_chain_returns_through_the_hub_at_each_hop`,
+/// and it exists because a chain is the one path where a hop has to move a leg it did
+/// not originate. §7.4 keeps datagrams out of the byte path, so the byte pump a TCP hop
+/// uses moves nothing here: before `relay_datagram_leg`, a UDP leg with hops left was
+/// refused outright ("this node cannot relay a datagram leg"), which was honest but made
+/// a UDP chain impossible to build at all.
+///
+/// Two facts make the pass meaningful rather than decorative:
+///
+/// * `hop1` is given **no `allow_node_address` at all**, so if it treated the leg as its
+///   own exit it would refuse the target — the same construction the TCP test uses. A
+///   datagram that arrives therefore travelled as a *relayed* datagram.
+/// * `hop1` is the only node with `relay_forward = true`, so it is the node whose local
+///   consent this exercises, and the Hub cannot conscript it.
+#[tokio::test]
+async fn a_two_hop_chain_relays_a_datagram_leg_through_the_first_hop() {
+    init_tracing();
+    let scratch = scratch_dir("udp-two");
+    let key_path = scratch.join("shared.key");
+    std::fs::write(&key_path, psk_hex()).expect("write the shared key");
+    let key = toml_path(&key_path);
+
+    // A real UDP echo, plus a TCP listener on the same port number that counts
+    // connections: a TCP dial of a datagram leg is the one failure this test must not
+    // mistake for a timeout.
+    let udp_echo = tokio::net::UdpSocket::bind("127.0.0.1:0")
+        .await
+        .expect("bind the udp echo");
+    let target_port = udp_echo.local_addr().expect("echo addr").port();
+    tokio::spawn(async move {
+        let mut buffer = vec![0u8; 65_535];
+        while let Ok((len, from)) = udp_echo.recv_from(&mut buffer).await {
+            if udp_echo.send_to(&buffer[..len], from).await.is_err() {
+                break;
+            }
+        }
+    });
+    let tcp_probe = TcpListener::bind(("127.0.0.1", target_port))
+        .await
+        .expect("a tcp listener can share a port number with a udp socket");
+    let accepts = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&accepts);
+    tokio::spawn(async move {
+        while let Ok((socket, _)) = tcp_probe.accept().await {
+            counted.fetch_add(1, Ordering::SeqCst);
+            drop(socket);
+        }
+    });
+
+    let hub_listener = TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind hub");
+    let hub_port = hub_listener.local_addr().expect("hub addr").port();
+    let server_toml = format!(
+        r#"
+[server]
+hub_id = "hub-a"
+listen = "127.0.0.1:{hub_port}"
+relay_allow = ["hop1", "hop2"]
+
+[[nodes]]
+id = "caller"
+key_id = "call-1"
+secret_file = "{key}"
+
+[[nodes]]
+id = "hop1"
+key_id = "h1-1"
+secret_file = "{key}"
+
+[[nodes]]
+id = "hop2"
+key_id = "h2-1"
+secret_file = "{key}"
+
+# Every relay edge needs its own permit (section 7.6), including the one from the
+# first hop back to the Hub.
+[[acl]]
+caller = "caller"
+action = "relay"
+node = "hop1"
+allow = true
+
+[[acl]]
+caller = "caller"
+action = "relay"
+node = "hop2"
+allow = true
+
+[[acl]]
+caller = "hop1"
+action = "relay"
+node = "hop2"
+allow = true
+
+# The target is hop2's exit. `hop1` gets no address rule at all, so a datagram that
+# arrives can only have been relayed by it.
+[[acl]]
+caller = "caller"
+action = "connect_address"
+host_cidr = "127.0.0.1/32"
+ports = [{target_port}]
+proto = "udp"
+allow = true
+
+[[acl]]
+caller = "hop1"
+action = "connect_address"
+host_cidr = "127.0.0.1/32"
+ports = [{target_port}]
+proto = "udp"
+allow = true
+"#
+    );
+    let server_config = ServerConfig::from_toml(&server_toml).expect("the server must parse");
+    let secrets = NodeSecrets::from_server_config(&server_config).expect("the secrets must load");
+    let hub = Arc::new(Hub::new(server_config, secrets).expect("the Hub must start"));
+    let hub_task = tokio::spawn(Arc::clone(&hub).serve(hub_listener));
+
+    let hop1_socks = free_port().await;
+    let hop1 = start_node(&format!(
+        r#"
+[client]
+node_id = "hop1"
+socks_listen = "127.0.0.1:{hop1_socks}"
+relay_forward = true
+
+[[servers]]
+hub_id = "hub-a"
+url = "http://127.0.0.1:{hub_port}"
+key_id = "h1-1"
+secret_file = "{key}"
+priority = 1
+
+[router]
+final = "server"
+"#
+    ))
+    .await;
+
+    let hop2_socks = free_port().await;
+    let hop2 = start_node(&format!(
+        r#"
+[client]
+node_id = "hop2"
+socks_listen = "127.0.0.1:{hop2_socks}"
+allow_node_address = ["127.0.0.1/32"]
+
+[[servers]]
+hub_id = "hub-a"
+url = "http://127.0.0.1:{hub_port}"
+key_id = "h2-1"
+secret_file = "{key}"
+priority = 1
+
+[router]
+final = "server"
+"#
+    ))
+    .await;
+
+    let caller_socks = free_port().await;
+    let caller = start_node(&format!(
+        r#"
+[client]
+node_id = "caller"
+socks_listen = "127.0.0.1:{caller_socks}"
+udp_enabled = true
+
+[[servers]]
+hub_id = "hub-a"
+url = "http://127.0.0.1:{hub_port}"
+key_id = "call-1"
+secret_file = "{key}"
+priority = 1
+
+[router]
+final = "server"
+
+[[router.rules]]
+match = ["cidr:127.0.0.1/32"]
+via = ["hop1", "hop2"]
+"#
+    ))
+    .await;
+
+    let socks = caller.socks_addr().expect("the caller must have bound socks5");
+    let (control, bind) = udp_associate(socks)
+        .await
+        .expect("datagram inbound is enabled on the caller");
+    let client = tokio::net::UdpSocket::bind("127.0.0.1:0")
+        .await
+        .expect("client bind");
+    let payload = b"two hops by datagram";
+    let mut answered = false;
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(25);
+    while tokio::time::Instant::now() < deadline {
+        client
+            .send_to(
+                &udp_datagram(
+                    &SocksTarget::Ip("127.0.0.1".parse().expect("loopback")),
+                    target_port,
+                    payload,
+                ),
+                bind,
+            )
+            .await
+            .expect("send");
+        let mut buffer = vec![0u8; 2048];
+        match tokio::time::timeout(Duration::from_millis(500), client.recv_from(&mut buffer)).await {
+            Ok(Ok((len, _))) if buffer[..len].ends_with(payload) => {
+                answered = true;
+                break;
+            }
+            Ok(Ok(_)) | Ok(Err(_)) | Err(_) => {}
+        }
+    }
+    assert!(
+        answered,
+        "the datagram never came back through hop1: a hop must relay a datagram leg"
+    );
+    assert_eq!(
+        accepts.load(Ordering::SeqCst),
+        0,
+        "a datagram leg must never be dialled over tcp"
+    );
+
+    drop(control);
+    caller.shutdown();
+    hop1.shutdown();
+    hop2.shutdown();
+    hub_task.abort();
+    let _ = std::fs::remove_file(&key_path);
+    let _ = std::fs::remove_dir(&scratch);
+}

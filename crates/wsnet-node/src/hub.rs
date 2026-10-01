@@ -1034,10 +1034,24 @@ impl Driver {
 
         let handle = self.handle.clone();
         let inbound = SessionStream::new(handle.clone(), stream_id, inbound_rx);
+        let proto = leg.proto;
         tokio::spawn(async move {
             match answer.await {
                 Ok(Ok(next)) => {
-                    inbound::relay_leg(handle, request_id, stream_id, inbound, next).await;
+                    // §7.4 keeps datagrams out of the byte path, so the protocol picks
+                    // the pump rather than a flag inside one: `copy_bidirectional` would
+                    // move zero bytes on a datagram route and hang instead of failing,
+                    // which is the worst of both. This is the only place the choice is
+                    // made, so a UDP leg can never be handed the byte pump.
+                    match proto {
+                        wsnet_routing::Proto::Udp => {
+                            inbound::relay_datagram_leg(handle, request_id, stream_id, inbound, next)
+                                .await;
+                        }
+                        wsnet_routing::Proto::Tcp => {
+                            inbound::relay_leg(handle, request_id, stream_id, inbound, next).await;
+                        }
+                    }
                 }
                 Ok(Err(error)) => {
                     // The next leg could not be opened, so the caller's `Open` is
