@@ -18,6 +18,7 @@
 //! obtain this value from a successful open.
 
 use std::collections::VecDeque;
+use std::time::Instant;
 use std::io;
 use std::pin::Pin;
 use std::task::{Context, Poll};
@@ -37,8 +38,14 @@ use wsnet_stream::StreamError;
 pub(crate) enum StreamMsg {
     /// Ordered business bytes.
     Data(Vec<u8>),
-    /// One complete datagram on this stream's UDP route (section 7.4).
-    Datagram(Box<DatagramFields>, Vec<u8>),
+    /// One complete datagram on this stream's UDP route (section 7.4), with the
+    /// instant the driver admitted it.
+    ///
+    /// The instant travels with the message because the wait §7.4 charges this
+    /// hop starts when the record arrives, not when the stream happens to read it:
+    /// a stream that drains its channel late would otherwise under-report its own
+    /// queueing and hand the next hop a deadline that has already passed.
+    Datagram(Box<DatagramFields>, Vec<u8>, Instant),
     /// The peer raised the granted credit.
     Credit,
     /// The peer half-closed at this exclusive offset.
@@ -94,7 +101,12 @@ pub struct SessionStream {
     /// Section 7.4 keeps datagrams out of the byte path on purpose ("不与 TCP
     /// offset 混用"), so they queue here rather than in `read_buf`; the same section
     /// bounds the queue by count and by bytes.
-    datagrams: VecDeque<(DatagramFields, Vec<u8>)>,
+    /// Queued datagrams, each with the instant it was admitted.
+    ///
+    /// The instant is what makes §7.4's "逐跳扣除真实排队耗时" real rather than
+    /// nominal: this queue is the one place a datagram genuinely waits, so it is the
+    /// one place the remaining budget can be reduced by a measured amount.
+    datagrams: VecDeque<(DatagramFields, Vec<u8>, Instant)>,
     /// Bytes held in `datagrams`, so the section 7.4 byte budget is enforced without
     /// summing the queue on every arrival.
     datagram_bytes: usize,
@@ -208,7 +220,8 @@ impl SessionStream {
     fn absorb(&mut self, message: StreamMsg) {
         match message {
             StreamMsg::Data(payload) => self.read_buf.extend(payload),
-            StreamMsg::Datagram(fields, payload) => self.queue_datagram(*fields, payload),
+            StreamMsg::Datagram(fields, payload, admitted_at) =>
+                self.queue_datagram(*fields, payload, admitted_at),
             StreamMsg::Credit => {}
             StreamMsg::Fin(final_offset) => {
                 // Section 7.2: the offset, not the arrival order, decides when the
@@ -237,7 +250,12 @@ impl SessionStream {
     ///   "`datagram_id` 只用于同 epoch 的有界重复抑制";
     /// * a datagram whose `remaining_ttl_ms` is already zero spent its whole queue
     ///   budget upstream and is dropped rather than delivered late.
-    fn queue_datagram(&mut self, fields: DatagramFields, payload: Vec<u8>) {
+    fn queue_datagram(
+        &mut self,
+        fields: DatagramFields,
+        payload: Vec<u8>,
+        admitted_at: Instant,
+    ) {
         if fields.remaining_ttl_ms == 0 {
             self.expired_datagrams_dropped += 1;
             return;
@@ -250,7 +268,7 @@ impl SessionStream {
         while self.datagrams.len() >= MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION
             || self.datagram_bytes + payload.len() > MAX_QUEUED_DATAGRAM_BYTES
         {
-            let Some((_, dropped)) = self.datagrams.pop_front() else {
+            let Some((_, dropped, _)) = self.datagrams.pop_front() else {
                 break;
             };
             self.datagram_bytes -= dropped.len();
@@ -258,7 +276,7 @@ impl SessionStream {
         // A single payload larger than the whole budget was already refused by the
         // record layer, so this can only be reached with a legal payload.
         self.datagram_bytes += payload.len();
-        self.datagrams.push_back((fields, payload));
+        self.datagrams.push_back((fields, payload, admitted_at));
     }
 
     /// Records one admitted `datagram_id`, evicting the oldest beyond the window.
@@ -291,8 +309,14 @@ impl SessionStream {
 
     /// Removes the next queued datagram, if any.
     fn take_datagram(&mut self) -> Option<(DatagramFields, Vec<u8>)> {
-        let (fields, payload) = self.datagrams.pop_front()?;
+        let (mut fields, payload, admitted_at) = self.datagrams.pop_front()?;
         self.datagram_bytes -= payload.len();
+        // §7.4: the budget is per hop and starts at the first queue, so what this
+        // hop actually made the datagram wait is deducted here. `as_millis`
+        // truncates, which is the conservative direction for a deadline: a
+        // datagram is never handed on with more time than it really has.
+        let waited = admitted_at.elapsed().as_millis().min(u128::from(u64::MAX)) as u64;
+        fields.remaining_ttl_ms = fields.remaining_ttl_ms.saturating_sub(waited);
         Some((fields, payload))
     }
 
@@ -1020,17 +1044,17 @@ mod tests {
         // The same id three times: one delivery, two drops.
         for _ in 0..3 {
             let (fields, payload) = datagram(7, b"once");
-            tx.send(StreamMsg::Datagram(Box::new(fields), payload))
+            tx.send(StreamMsg::Datagram(Box::new(fields), payload, Instant::now()))
                 .unwrap();
         }
         // A different id is a different datagram.
         let (fields, payload) = datagram(8, b"twice");
-        tx.send(StreamMsg::Datagram(Box::new(fields), payload))
+        tx.send(StreamMsg::Datagram(Box::new(fields), payload, Instant::now()))
             .unwrap();
         // And one whose budget was spent upstream is dropped, not delivered late.
         let (mut spent, payload) = datagram(9, b"late");
         spent.remaining_ttl_ms = 0;
-        tx.send(StreamMsg::Datagram(Box::new(spent), payload))
+        tx.send(StreamMsg::Datagram(Box::new(spent), payload, Instant::now()))
             .unwrap();
 
         let first = stream.recv_datagram().await.expect("a queued datagram");
@@ -1064,12 +1088,12 @@ mod tests {
         let before = stream.duplicate_datagrams_dropped();
         for id in 0..(DATAGRAM_DEDUP_WINDOW as u64 + 2) {
             let (fields, payload) = datagram(10_000 + id, b"x");
-            tx.send(StreamMsg::Datagram(Box::new(fields), payload))
+            tx.send(StreamMsg::Datagram(Box::new(fields), payload, Instant::now()))
                 .unwrap();
         }
         let _ = stream.recv_datagram().await;
         let (fields, payload) = datagram(7, b"again");
-        tx.send(StreamMsg::Datagram(Box::new(fields), payload))
+        tx.send(StreamMsg::Datagram(Box::new(fields), payload, Instant::now()))
             .unwrap();
         let _ = stream.recv_datagram().await;
         assert_eq!(
@@ -1077,6 +1101,52 @@ mod tests {
             before,
             "an id that fell out of the bounded window must be admitted again"
         );
+    }
+
+    /// §7.4: "逐跳扣除真实排队耗时" — the budget a datagram leaves this hop with is
+    /// what it entered with, minus what this hop actually made it wait.
+    ///
+    /// The queue is the one place a datagram genuinely waits inside this node, so it
+    /// is the one place the deduction can be measured rather than nominal. Before
+    /// this, a datagram spent however long the queue held it and still went out
+    /// claiming its full `remaining_ttl_ms`: the budget was decoration, and a target
+    /// could be handed a datagram that had been queued far past its deadline.
+    #[tokio::test]
+    async fn a_queued_datagram_leaves_with_less_budget_than_it_arrived_with() {
+        let session: Session = Session::new(
+            SessionConfig::new("hub-a", "client-a", [1u8; 16], [2u8; 16], Side::Node),
+            keys(),
+        );
+        let (tx, rx) = mpsc::unbounded_channel();
+        let mut stream = SessionStream::new(session.handle, 1, rx);
+
+        let arrived_with = 5_000u64;
+        let (mut fields, payload) = datagram(1, b"queued");
+        fields.remaining_ttl_ms = arrived_with;
+        tx.send(StreamMsg::Datagram(Box::new(fields), payload, Instant::now()))
+            .unwrap();
+
+        // Long enough for the millisecond clock to have moved, short enough that the
+        // datagram is plainly still inside its budget.
+        tokio::time::sleep(std::time::Duration::from_millis(120)).await;
+
+        let (out, _) = stream.recv_datagram().await.expect("a queued datagram");
+        assert!(
+            out.remaining_ttl_ms < arrived_with,
+            "the wait must be deducted: arrived with {arrived_with}, left with {}",
+            out.remaining_ttl_ms
+        );
+        assert!(
+            out.remaining_ttl_ms >= arrived_with - 1_000,
+            "only the real wait may be deducted, got {}",
+            out.remaining_ttl_ms
+        );
+        // The deduction is a budget change and nothing else: identity is preserved,
+        // which is what keeps §7.4's association and duplicate suppression meaning
+        // the same thing at both ends of a chain.
+        assert_eq!(out.association_id, 2, "the association label is the caller's, not this hop's");
+        assert_eq!(out.datagram_id, 1);
+        assert_eq!(out.port, 53);
     }
 
     /// Section 7.4 bounds a queue by count *and* by bytes, and drops rather than
@@ -1096,7 +1166,7 @@ mod tests {
         let overflow = MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION + 8;
         for id in 0..overflow as u64 {
             let (fields, payload) = datagram(id, b"x");
-            tx.send(StreamMsg::Datagram(Box::new(fields), payload))
+            tx.send(StreamMsg::Datagram(Box::new(fields), payload, Instant::now()))
                 .unwrap();
         }
         let first = stream.recv_datagram().await.expect("a queued datagram");
@@ -1120,7 +1190,7 @@ mod tests {
         let chunk = vec![0u8; MAX_QUEUED_DATAGRAM_BYTES / 4];
         for id in 0..8u64 {
             let (fields, payload) = datagram(id, &chunk);
-            tx.send(StreamMsg::Datagram(Box::new(fields), payload))
+            tx.send(StreamMsg::Datagram(Box::new(fields), payload, Instant::now()))
                 .unwrap();
         }
         let first = stream.recv_datagram().await.expect("a queued datagram");
@@ -1157,7 +1227,7 @@ mod tests {
 
         let (fields, payload) = datagram(7, b"dgram");
         tx.send(StreamMsg::Data(b"bytes".to_vec())).unwrap();
-        tx.send(StreamMsg::Datagram(Box::new(fields.clone()), payload))
+        tx.send(StreamMsg::Datagram(Box::new(fields.clone()), payload, Instant::now()))
             .unwrap();
         tx.send(StreamMsg::Fin(5)).unwrap();
         drop(tx);

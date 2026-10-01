@@ -482,7 +482,7 @@ pub(crate) async fn serve_inbound(
                     // TCP route has no association it could belong to, so it is
                     // dropped rather than written into the byte stream as if it
                     // were ordered data.
-                    Some(StreamMsg::Datagram(_, _)) => {
+                    Some(StreamMsg::Datagram(_, _, _)) => {
                         debug!(%stream_id, "dropping a datagram on a tcp route");
                     }
                     None => return,
@@ -581,7 +581,7 @@ async fn serve_inbound_udp(
         tokio::select! {
             incoming = events.recv() => {
                 match incoming {
-                    Some(StreamMsg::Datagram(fields, payload)) => {
+                    Some(StreamMsg::Datagram(fields, payload, _)) => {
                         association_id = Some(fields.association_id);
                         if let Err(error) = socket.send(&payload).await {
                             // §7.4: no delivery promise, so this is a dropped
@@ -904,7 +904,7 @@ mod tests {
                     let Ok(fields) = DatagramFields::from_canonical(&metadata) else {
                         continue;
                     };
-                    if to_exit.send(StreamMsg::Datagram(Box::new(fields), payload)).is_err() {
+                    if to_exit.send(StreamMsg::Datagram(Box::new(fields), payload, std::time::Instant::now())).is_err() {
                         return;
                     }
                 }

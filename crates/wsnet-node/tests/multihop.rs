@@ -805,16 +805,19 @@ fn udp_datagram(target: &SocksTarget, port: u16, payload: &[u8]) -> Vec<u8> {
     out
 }
 
-/// A datagram chain that would have to exit at a node is refused, not TCP-dialled.
+/// A datagram chain exits at the node the route names — over UDP, never over TCP.
 ///
-/// This pins a real defect: `plan_inbound` never read `Open.proto`, and
-/// `serve_inbound` called `TcpStream::connect`, so a UDP route whose exit was a node
-/// connected a *TCP* socket to the UDP port and then dropped every datagram, with
-/// nothing reported anywhere. The anti-assertion here is the accept counter: the
-/// target is a UDP socket, so a TCP connection on that port number is proof the
-/// wrong transport was used.
+/// This test used to assert the opposite, and the history is the point. `plan_inbound`
+/// never read `Open.proto` and `serve_inbound` called `TcpStream::connect`, so a UDP
+/// route whose exit was a node connected a *TCP* socket to the UDP port and dropped
+/// every datagram with nothing reported anywhere. The refusal that pinned that defect
+/// is gone because the exit exists, so the test now asserts the end-to-end delivery
+/// that replaces it. The anti-assertion is kept exactly as it was, because it is the
+/// one that would catch a regression to a wrong-transport dial: the target is a UDP
+/// socket, so a TCP connection on that port number is proof the wrong transport was
+/// used. The counter must stay zero *while* the datagram round-trips.
 #[tokio::test]
-async fn a_udp_route_cannot_exit_at_a_node() {
+async fn a_udp_route_exits_at_a_node_over_udp_and_never_over_tcp() {
     init_tracing();
     let scratch = scratch_dir("udp-exit");
     let key_path = scratch.join("shared.key");
@@ -822,7 +825,7 @@ async fn a_udp_route_cannot_exit_at_a_node() {
     let key = toml_path(&key_path);
 
     // A real UDP echo, plus a TCP listener on the *same port number* that counts
-    // anything connecting to it. The counter is what fails without the refusal.
+    // anything connecting to it. The counter is what fails on a wrong-transport dial.
     let udp_echo = tokio::net::UdpSocket::bind("127.0.0.1:0")
         .await
         .expect("bind the udp echo");
@@ -951,28 +954,44 @@ via = ["hop"]
                 &udp_datagram(
                     &SocksTarget::Ip("127.0.0.1".parse().expect("loopback")),
                     target_port,
-                    b"must not be dialled",
+                    b"through the chain",
                 ),
                 bind,
             )
             .await
             .expect("send");
-        tokio::time::sleep(Duration::from_millis(200)).await;
+        // The same payload every time, so a late answer from an earlier attempt is
+        // not mistaken for the current one.
+        let mut buffer = vec![0u8; 2048];
+        let (len, _) = match tokio::time::timeout(Duration::from_secs(5), client.recv_from(&mut buffer)).await {
+            Ok(Ok(answer)) => answer,
+            Ok(Err(error)) => panic!("recv failed: {error}"),
+            Err(_) => {
+                // Reported with the counter, so a failure says *which* wrong thing
+                // happened: nothing came back, or something did over TCP.
+                assert_eq!(
+                    accepts.load(Ordering::SeqCst),
+                    0,
+                    "the hop dialled the udp target over tcp"
+                );
+                panic!("no datagram came back through the chain");
+            }
+        };
+        // The SOCKS5 reply header is variable length, so the payload is checked as
+        // the suffix: what this test is about is that the datagram came back through
+        // the chain at all, and the header shape is pinned where it is decoded
+        // (`udp_associate.rs`).
+        assert!(
+            buffer[..len].ends_with(b"through the chain"),
+            "the answer must be the echoed payload, got {:?}",
+            &buffer[..len]
+        );
+        tokio::time::sleep(Duration::from_millis(100)).await;
     }
-
-    // Nothing may come back, and above all the hop must never have opened a TCP
-    // connection to the UDP target.
-    let mut buffer = vec![0u8; 2048];
-    assert!(
-        tokio::time::timeout(Duration::from_secs(2), client.recv_from(&mut buffer))
-            .await
-            .is_err(),
-        "a udp route has no exit at a node, so nothing may be answered"
-    );
     assert_eq!(
         accepts.load(Ordering::SeqCst),
         0,
-        "the hop must refuse the leg instead of dialling the udp port over tcp"
+        "the hop must answer the leg over udp, never by dialling the udp port over tcp"
     );
 
     drop(control);

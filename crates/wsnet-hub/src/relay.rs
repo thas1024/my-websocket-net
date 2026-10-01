@@ -29,8 +29,9 @@ use std::time::Duration;
 
 use tokio::sync::mpsc;
 use wsnet_routing::{Destination, Proto};
+use wsnet_protocol::Canonical;
 use wsnet_session::{
-    OpenFields, OpenResultFields, OpenStatus, ResetReason, SessionEvent,
+    DatagramFields, OpenFields, OpenResultFields, OpenStatus, ResetReason, SessionEvent,
     SessionHandle,
 };
 
@@ -238,6 +239,46 @@ struct Bridge {
     via: Vec<String>,
     /// Protocol the `Open` named.
     proto: Proto,
+}
+
+/// Rewrites one relayed datagram for the other leg of a bridge (DESIGN.md §7.1, §7.4).
+///
+/// What a hop changes and what it must not:
+///
+/// * **`stream_id` is rewritten**, because each leg allocated its own id — the
+///   caller's stream is not the publisher's, and forwarding the id unchanged would
+///   address a stream that does not exist on the other side.
+/// * **`association_id`, `datagram_id`, the addresses and the payload are kept**:
+///   §7.4 makes the association the caller's label for its own socket and the
+///   datagram id the unit of duplicate suppression, so rewriting either would break
+///   the end-to-end meaning the caller relies on.
+/// * **a spent TTL is dropped rather than forwarded**: `remaining_ttl_ms == 0` means
+///   the budget was already consumed upstream, and §7.4 says a datagram past its TTL
+///   is dropped, never delivered late.
+///
+/// The Hub does **not** deduct its own wait, and that is a statement about this code
+/// rather than an omission: the relay happens in the same dispatch that received the
+/// event, so there is no queue to account for. The hop that really queues is the
+/// node's exit, and its own budget is what bounds the wait there.
+///
+/// Returns `None` for anything this leg should not forward.
+fn relay_datagram(
+    metadata: &Canonical,
+    from_stream: u64,
+    to_stream: u64,
+) -> Option<DatagramFields> {
+    let Ok(mut fields) = DatagramFields::from_canonical(metadata) else {
+        return None;
+    };
+    // A datagram addressed to another stream is not this bridge's to move.
+    if fields.stream_id != from_stream {
+        return None;
+    }
+    if fields.remaining_ttl_ms == 0 {
+        return None;
+    }
+    fields.stream_id = to_stream;
+    Some(fields)
 }
 
 impl Bridge {
@@ -520,6 +561,31 @@ impl Bridge {
                             to_publisher.extend_from_slice(&payload);
                         }
                         SessionEvent::Fin(_) => caller_fin = true,
+                        SessionEvent::Datagram { metadata, payload } => {
+                            // §7.1 makes a chain a chain for every protocol on it,
+                            // and §7.4 puts datagrams on their own route. A bridge
+                            // that only moved bytes dropped these on the floor: the
+                            // caller's datagrams reached the Hub and stopped there,
+                            // with no error at either end.
+                            match relay_datagram(&metadata, self.caller_stream, publisher_stream)
+                            {
+                                Some(fields) => {
+                                    if self
+                                        .publisher
+                                        .handle
+                                        .send_datagram(fields.to_canonical(), payload)
+                                        .is_err()
+                                    {
+                                        reason = ResetReason::Unreachable;
+                                        break;
+                                    }
+                                }
+                                None => tracing::trace!(
+                                    stream_id = self.caller_stream,
+                                    "dropping a caller datagram the bridge cannot relay"
+                                ),
+                            }
+                        }
                         SessionEvent::Reset(fields) => {
                             tracing::debug!(
                                 caller = %self.caller_node,
@@ -562,6 +628,27 @@ impl Bridge {
                             to_caller.extend_from_slice(&payload);
                         }
                         SessionEvent::Fin(_) => publisher_fin = true,
+                        SessionEvent::Datagram { metadata, payload } => {
+                            // The other direction, same rule: the answer travels back
+                            // on the route the caller opened.
+                            match relay_datagram(&metadata, publisher_stream, self.caller_stream)
+                            {
+                                Some(fields) => {
+                                    if self
+                                        .caller_handle
+                                        .send_datagram(fields.to_canonical(), payload)
+                                        .is_err()
+                                    {
+                                        reason = ResetReason::Unreachable;
+                                        break;
+                                    }
+                                }
+                                None => tracing::trace!(
+                                    stream_id = publisher_stream,
+                                    "dropping a publisher datagram the bridge cannot relay"
+                                ),
+                            }
+                        }
                         SessionEvent::Reset(fields) => {
                             tracing::debug!(
                                 caller = %self.caller_node,

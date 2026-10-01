@@ -263,9 +263,18 @@
 - **`datagram_id` 有界重复抑制**：接收侧在 `SessionStream::queue_datagram` 里实现（`DATAGRAM_DEDUP_WINDOW = MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION × 4` 的 FIFO 窗口；超出窗口的旧 id 重新接纳，因为 §7.4 要的是"有界"抑制而不是永久记忆）。同时 `remaining_ttl_ms == 0` 的数据报在入队前丢弃，不再迟到交付。两种丢弃分别计数（`duplicate_datagrams_dropped` / `expired_datagrams_dropped`）。回归 `a_duplicate_or_expired_datagram_is_not_delivered_twice`：同一 id 三次只交付一次、不同 id 照常、过期的那条不排队、窗口滑出后旧 id 重新被接纳。**判定性**：去掉两条规则后失败（`left: 7, right: 8`），已实测。
 - **默认 TTL 对齐文档**：删掉 `DATAGRAM_DEFAULT_TTL_MS = 30_000`，UDP Local Forward 授予的初始 `remaining_ttl_ms` 改为 `UDP_QUEUE_TTL_DEFAULT_MS = 1000`（§7.4 的发送队列 TTL，可配 100–5000）。
 - **按跳扣减 TTL 的澄清**：会排队的那一跳（节点侧 SOCKS UDP 的 association 队列）本来就在发送时用 `remaining_ttl(now)` 扣掉自己的等待；UDP Local Forward 的 listener 在 `pop_ready` 里丢弃并计数自己队列中超时的数据报，所以不会迟到转发。**仍做不到精确传递**：forward 的 listener→pump 之间传的是裸 `Vec<u8>`（没有入队时刻），pump 只能授予一个新预算；Hub 中继那一跳只在一次同步事件分发内存在。要真正端到端递减，需要把入队时刻随载荷一起传下去。
-- **P07 的其余部分仍未做**：UDP 命名服务的真正实现（现在是在绑定前拒绝）、节点侧 UDP 出口、Hub relay 的 `Datagram` 转发、`datagram_id` 在 Hub 侧的同样抑制。
+- **P07 的其余部分仍未做**：UDP 命名服务的真正实现（现在是在绑定前拒绝）、**节点侧**的逐跳 UDP 中继（Hub bridge 的那一段本轮已实现）、`datagram_id` 在 Hub 侧的同样抑制。
 
-**P07 进度（续二）：节点侧 UDP 出口**（第三块）
+**P07 进度（续三）：Hub bridge 的 `Datagram` 转发，以及逐跳 TTL 的真实扣减**（第四块）
+
+- **Hub 的 relay bridge 现在搬运数据报**。bridge 此前只认 `Data`/`Fin`/`Reset`/`Progress`：`Datagram` 事件落进 `other => trace!` 那一支，**调用方的数据报到达 Hub 就停了**，两端都没有任何错误。现在两个方向各接一支：调用方 → 发布节点、发布节点 → 调用方。
+- 改写规则（`relay_datagram`，逐条写进文档注释）：**`stream_id` 必须重写**（每条 leg 自己分配 id，原样转发会指向对端不存在的流）；**`association_id`、`datagram_id`、地址与载荷原样保留**（§7.4 里 association 是调用方给自己 socket 的标签、datagram id 是重复抑制的单位，改写任何一个都会破坏端到端的含义）；**`remaining_ttl_ms == 0` 的不转发**（§7.4：预算已用尽的数据报丢弃，绝不允许迟到送达）。Hub 自己不扣减等待时间，这一点是**关于这段代码的陈述而非遗漏**：转发就发生在收到事件的那次派发里，没有队列可记账——真正排队的是节点的出口队列。
+- **逐跳 TTL 现在真的扣减了**，扣在唯一会真正排队的地方（`SessionStream` 的数据报队列）。队列元素从 `(fields, payload)` 变成 `(fields, payload, Instant)`，时间戳在**驱动收到记录的那一刻**打上（`StreamMsg::Datagram` 因此带第三个字段），出队时 `remaining_ttl_ms -= 实际等待毫秒`（`saturating_sub`，`as_millis` 截断——对截止时间而言这是保守方向）。时间戳放在枚举里而不是在 `queue_datagram` 里取 `Instant::now()`，是因为一个来不及清空 channel 的流会**少报自己的排队时间**，把已经过期的截止时间交给下一跳。
+- 回归两条新增：`a_queued_datagram_leaves_with_less_budget_than_it_arrived_with`（等 120 ms 后出队，断言预算确实变小、且只少了真实等待，同时 `association_id`/`datagram_id`/`port` 原样保留）；`crates/wsnet-node/tests/multihop.rs` 的 `a_udp_route_exits_at_a_node_over_udp_and_never_over_tcp` **从"断言拒绝"改写成"断言送达"**（见下）。
+- **判定性（两条，都实测）**：(1) 把 `relay_datagram` 直接 `return None` → 多跳那条在 5 秒后失败（`no datagram came back through the chain`）；(2) 去掉 `saturating_sub(waited)` → 新 TTL 用例失败（`arrived with 5000, left with 5000`）。两条都已还原。
+- **一条测试从"钉住缺陷"变成"钉住修复"**：`a_udp_route_cannot_exit_at_a_node` 原本断言"什么都不能回来、且 TCP 计数必须为 0"——它钉住的正是"节点把 UDP 端口用 TCP 连过去"那个缺陷。出口存在之后这条断言必然失败（全量回归里正好一条失败，就是它）。改写成 `a_udp_route_exits_at_a_node_over_udp_and_never_over_tcp`：同一条链路上**真的**往返三次，而 TCP 计数**在往返成功的同时**必须保持 0——反断言原样保留，因为它是唯一能抓住"退回错误传输方式"的那一条。这轮改动同时让这条测试覆盖了 Hub bridge 与节点出口两段（数据报去程经 bridge、回程也经 bridge）。
+
+**P07 进度（续二）：节点侧 UDP 出口**（第三块，更早一轮）
 
 - **节点现在能作为 UDP 路的出口**。此前 `plan_inbound` 对 `Proto::Udp` 一律拒绝，理由是 `serve_inbound` 会对交给它的任何东西调 `TcpStream::connect`——一条以节点为出口的 UDP 路会把 **TCP** socket 连到那个 UDP 端口，调用方的数据报无声消失。现在这个理由被"出口本身"取代：`plan_inbound` 对 UDP 走和 TCP 同一套判断（本节点是出口就 `Dial`，目标来自本地配置或本节点白名单），而 `serve_inbound` 按协议选泵，错误的传输方式在结构上不可能再发生。
 - **仍不能中继**：一跳是把字节从一条 `SessionStream` 搬到另一条，而数据报路没有字节流可搬。带 `via` 的 UDP 腿、以及目标属于别的节点的 UDP 腿，现在用**另一条**拒绝消息（`"this node cannot relay a datagram leg (...)"`）——和"这里没有 UDP 出口"区分开，便于日志与测试判断。Hub relay 的 `Datagram` 转发仍未实现。

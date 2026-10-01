@@ -1089,7 +1089,7 @@ impl Driver {
                 // rather than guessed at (section 7.4 drops an unmapped datagram).
                 match wsnet_session::DatagramFields::from_canonical(&metadata) {
                     Ok(fields) => {
-                        self.deliver(fields.stream_id, StreamMsg::Datagram(Box::new(fields), payload));
+                        self.deliver(fields.stream_id, StreamMsg::Datagram(Box::new(fields), payload, Instant::now()));
                     }
                     Err(error) => {
                         debug!(%error, "dropping a datagram with unreadable metadata");
