@@ -15,6 +15,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use tokio::io::AsyncReadExt;
 use tokio::net::TcpListener;
 
 use wsnet_config::{ClientConfig, ServerConfig};
@@ -221,6 +222,201 @@ target = "127.0.0.1:{}"
     // the publisher withdraws again the forward stops accepting new connections.
     let _ = publisher.mark_hub_offline("hub-a");
     wait_for_forward(&caller, "a-web", "OFFLINE").await;
+
+    caller.shutdown();
+    publisher.shutdown();
+    hub_task.abort();
+    let _ = std::fs::remove_file(&key_path);
+    let _ = std::fs::remove_dir(&scratch);
+}
+
+/// A name advertised under **another protocol** is not a usable target for a forward.
+///
+/// `PeerList` entries carry the protocol the publisher registered, and the Hub keys a
+/// service by `(node, name)` rather than by protocol — so `publisher/web` published as UDP
+/// is a *single* entry that a TCP forward reads as "it is there". The old check was exactly
+/// that (`directory.contains`), so the listener reported `READY`, accepted connections, and
+/// then failed every one of them at the publisher, which refuses a TCP `Open` for a UDP
+/// service. That is the worst shape of wrong: the listener looks healthy, the refusal is
+/// remote and per-connection, and nothing on the caller's side says why.
+///
+/// The test drives the real Hub and two real nodes, and flips the publisher between the two
+/// protocols so both directions are covered — a version that only ever went UPSTREAM →
+/// OFFLINE would pass on a latch that never recovers.
+#[tokio::test]
+async fn a_service_advertised_under_another_protocol_leaves_the_forward_offline() {
+    let scratch = scratch_dir("proto-mismatch");
+    let key_path = scratch.join("shared.key");
+    std::fs::write(&key_path, psk_hex()).expect("write the shared key");
+    let key = toml_path(&key_path);
+    let target = spawn_echo_target().await;
+
+    let hub_listener = TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind hub");
+    let hub_port = hub_listener.local_addr().expect("hub addr").port();
+
+    let server_toml = format!(
+        r#"
+[server]
+hub_id = "hub-a"
+listen = "127.0.0.1:{hub_port}"
+relay_allow = []
+
+[[nodes]]
+id = "publisher"
+key_id = "pub-1"
+secret_file = "{key}"
+
+[[nodes]]
+id = "caller"
+key_id = "call-1"
+secret_file = "{key}"
+
+[[acl]]
+caller = "caller"
+action = "connect_service"
+node = "publisher"
+service = "web"
+allow = true
+"#
+    );
+    let server = ServerConfig::from_toml(&server_toml).expect("the server configuration must parse");
+    let mut secrets = NodeSecrets::new();
+    secrets.insert("publisher", "pub-1", wsnet_crypto::Psk::from_bytes(PSK));
+    secrets.insert("caller", "call-1", wsnet_crypto::Psk::from_bytes(PSK));
+    let hub = Arc::new(Hub::new(server, secrets).expect("the hub must build"));
+    let serving = Arc::clone(&hub);
+    let hub_task = tokio::spawn(async move {
+        let _ = serving.serve(hub_listener).await;
+    });
+
+    let listen = free_port().await;
+    let caller_socks = free_port().await;
+    // The caller's listener is TCP, so the `Open` it drives is TCP.
+    let caller = start_node(&format!(
+        r#"
+[client]
+node_id = "caller"
+socks_listen = "127.0.0.1:{caller_socks}"
+
+[[servers]]
+hub_id = "hub-a"
+url = "http://127.0.0.1:{hub_port}"
+key_id = "call-1"
+secret_file = "{key}"
+priority = 1
+
+[router]
+final = "server"
+
+[[forwards]]
+name = "a-web"
+listen = "127.0.0.1:{listen}"
+proto = "tcp"
+hub = "auto"
+destination = {{ type = "service", node = "publisher", name = "web" }}
+"#
+    ))
+    .await;
+
+    // The publisher registers `web` as UDP. The name is in the snapshot, and the caller's
+    // TCP listener must still not claim it.
+    let publisher_socks = free_port().await;
+    // `udp_enabled` is what lets a node *publish* a UDP service at all (the configuration
+    // layer refuses the combination otherwise), so it is part of the setup rather than an
+    // accident of it.
+    let publisher = start_node(&format!(
+        r#"
+[client]
+node_id = "publisher"
+socks_listen = "127.0.0.1:{publisher_socks}"
+udp_enabled = true
+
+[[servers]]
+hub_id = "hub-a"
+url = "http://127.0.0.1:{hub_port}"
+key_id = "pub-1"
+secret_file = "{key}"
+priority = 1
+
+[router]
+final = "server"
+
+[[services]]
+name = "web"
+proto = "udp"
+target = "127.0.0.1:{}"
+"#,
+        target.port()
+    ))
+    .await;
+
+    // The directory really did learn about the service — otherwise this test would pass
+    // because nothing arrived, not because the protocol was compared.
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(25);
+    loop {
+        let advertised = caller
+            .runtime()
+            .directory("hub-a")
+            .is_some_and(|directory| directory.contains("publisher", "web"));
+        if advertised {
+            break;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the stub never advertised the UDP service, so nothing was compared"
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(
+        forward_state(&caller, "a-web").as_deref(),
+        Some("OFFLINE"),
+        "a name published under another protocol must not make the listener usable"
+    );
+
+    // And a connection to it is refused locally, without dialling the publisher at all.
+    let mut client = tokio::net::TcpStream::connect(("127.0.0.1", listen))
+        .await
+        .expect("the listener is bound, so the socket connects");
+    let mut buffer = [0u8; 4];
+    let read = tokio::time::timeout(Duration::from_secs(15), client.read(&mut buffer))
+        .await
+        .expect("read timed out")
+        .expect("read failed");
+    assert_eq!(read, 0, "an unusable advertisement must close the connection");
+
+    // Now the publisher re-registers the same name as TCP. The forward has to recover,
+    // which is what makes this a comparison rather than a latch.
+    let _ = publisher.mark_hub_offline("hub-a");
+    publisher.shutdown();
+    let publisher_socks = free_port().await;
+    let publisher = start_node(&format!(
+        r#"
+[client]
+node_id = "publisher"
+socks_listen = "127.0.0.1:{publisher_socks}"
+
+[[servers]]
+hub_id = "hub-a"
+url = "http://127.0.0.1:{hub_port}"
+key_id = "pub-1"
+secret_file = "{key}"
+priority = 1
+
+[router]
+final = "server"
+
+[[services]]
+name = "web"
+proto = "tcp"
+target = "127.0.0.1:{}"
+"#,
+        target.port()
+    ))
+    .await;
+    wait_for_forward(&caller, "a-web", "BOUND").await;
 
     caller.shutdown();
     publisher.shutdown();

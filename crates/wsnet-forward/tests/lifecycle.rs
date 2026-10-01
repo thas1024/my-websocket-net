@@ -685,3 +685,165 @@ async fn a_pending_open_is_not_counted_as_a_flow() {
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
 }
+
+/// Removing a forward really closes its listener socket.
+///
+/// USAGE.md section 7 step 5 says a removal stops new connections; the stronger claim an
+/// operator needs is that the *port* is back, so the same address can be bound again by
+/// another process or another forward. The weaker "a fresh connect fails or is closed"
+/// assertion cannot tell "the listener is gone" from "the listener is still bound and
+/// refuses everything", and those differ for every port-conflict question an operator
+/// asks.
+///
+/// This uses a UDP forward because UDP has no `TIME_WAIT`: rebinding the exact address
+/// immediately after the removal must work on every platform, where a TCP port with
+/// recently accepted connections can legitimately stay reserved for a while. The
+/// assertion is the rebind itself, not a timing guess.
+#[tokio::test]
+async fn removing_a_forward_releases_its_socket() {
+    let opener = StubOpener::new(Mode::Serve);
+    let mut spec = service_spec("udp-gone");
+    spec.proto = Proto::Udp;
+    spec.destination = Destination::address("127.0.0.1", 5353);
+    let udp_opener: Arc<dyn wsnet_forward::UdpForwardOpener> = Arc::new(RefusingUdpOpener);
+
+    let manager = wsnet_forward::ForwardManager::new(Arc::clone(&opener) as Arc<dyn ForwardOpener>)
+        .with_udp_opener(udp_opener);
+    let manager = Arc::new(manager);
+    let handle = manager.add(spec).expect("the udp forward binds");
+    let addr = handle.listen_addr();
+    let (tx, rx) = watch::channel(false);
+    let runner = Arc::clone(&manager);
+    tokio::spawn(async move { runner.run(rx).await });
+    tokio::time::sleep(SETTLE).await;
+
+    // Bound while it exists: the address is taken.
+    assert!(
+        std::net::UdpSocket::bind(addr).is_err(),
+        "the listener holds {addr} while it is registered"
+    );
+
+    assert!(manager.remove("udp-gone").is_ok());
+    // The removal only *signals* the listener task, so the socket is released when that
+    // task observes the notification — which is why this polls instead of asserting on
+    // the next line.
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(CONNECT_DEADLINE_SECS);
+    loop {
+        match std::net::UdpSocket::bind(addr) {
+            Ok(replacement) => {
+                drop(replacement);
+                break;
+            }
+            Err(error) => {
+                assert!(
+                    tokio::time::Instant::now() < deadline,
+                    "the socket {addr} was never released after removal: {error}"
+                );
+                tokio::time::sleep(Duration::from_millis(25)).await;
+            }
+        }
+    }
+    drop(tx);
+}
+
+/// A stub UDP opener that always refuses, so the socket claim above needs no tunnel.
+struct RefusingUdpOpener;
+
+impl wsnet_forward::UdpForwardOpener for RefusingUdpOpener {
+    fn open_udp(
+        &self,
+        _spec: &ForwardSpec,
+        _source: std::net::SocketAddr,
+    ) -> BoxFuture<'static, Result<wsnet_forward::UdpSession, ForwardError>> {
+        Box::pin(async {
+            Err(ForwardError::RemoteOpen {
+                reason: "stub".to_string(),
+            })
+        })
+    }
+}
+
+/// A live flow is not disturbed by the forward's lifecycle: not by a removal, and not
+/// by an `OFFLINE`/`READY` cycle.
+///
+/// USAGE.md section 7 step 5 says established connections keep their sockets, and the
+/// state machine's "no new streams" rule (step 4, the `allows_open` gate) is about *new*
+/// connections. The failure this guards against is the plausible one: making the state
+/// check authoritative for a flow that is already running, which would turn a lease
+/// renewal or a service re-publication into a dropped download. The count is asserted
+/// too, because a flow that is silently torn down would show up as a count that fell.
+#[tokio::test]
+async fn a_live_flow_survives_a_removal_and_a_state_cycle() {
+    let opener = StubOpener::new(Mode::Serve);
+    let (manager, _tx, addr) = running_manager(service_spec("stable"), Arc::clone(&opener)).await;
+
+    let mut client = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(addr))
+        .await
+        .unwrap()
+        .unwrap();
+    let mut buffer = [0u8; 6];
+    client.write_all(b"before").await.unwrap();
+    timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), client.read_exact(&mut buffer))
+        .await
+        .expect("read timed out")
+        .expect("read failed");
+    assert_eq!(&buffer, b"before");
+    assert_eq!(manager.active_flows("stable"), Some(1));
+
+    // The forward stops taking new connections...
+    manager.set_state("stable", ForwardState::Offline).unwrap();
+    // ...and the flow that already exists is neither killed nor counted twice.
+    //
+    // The waiting is not padding. A version of this test that flipped the state and
+    // immediately used the flow passed even when the implementation tore live flows down
+    // on a state change, because the flow was used *before* any check could run. The
+    // offline window has to be at least as long as a plausible check interval for the
+    // assertion to mean anything, so this waits while the flow is idle. The state is
+    // re-read afterwards to prove the window really was open.
+    tokio::time::sleep(Duration::from_millis(250)).await;
+    assert_eq!(
+        manager.state("stable"),
+        Some(ForwardState::Offline),
+        "the offline window must be open for the next assertion to mean anything"
+    );
+    let mut buffer = [0u8; 6];
+    client.write_all(b"during").await.unwrap();
+    timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), client.read_exact(&mut buffer))
+        .await
+        .expect("read timed out after the state changed")
+        .expect("read failed");
+    assert_eq!(
+        &buffer, b"during",
+        "a flow that was already open must survive the forward going offline"
+    );
+    assert_eq!(manager.active_flows("stable"), Some(1));
+
+    // Recovering does not resurrect anything: the same flow is still the same one, and a
+    // new connection is a second flow.
+    manager.set_state("stable", ForwardState::Ready).unwrap();
+    let mut second = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(addr))
+        .await
+        .unwrap()
+        .unwrap();
+    let mut after = [0u8; 5];
+    second.write_all(b"after").await.unwrap();
+    timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), second.read_exact(&mut after))
+        .await
+        .expect("read timed out")
+        .expect("read failed");
+    assert_eq!(&after, b"after");
+    assert_eq!(manager.active_flows("stable"), Some(2));
+    assert_eq!(opener.calls(), 2, "the refused window dialled nothing extra");
+
+    // Removing the forward leaves both flows alone: they still carry bytes, and no new
+    // connection is dialled.
+    assert!(manager.remove("stable").is_ok());
+    client.write_all(b"after-remove").await.unwrap();
+    let mut longer = [0u8; 12];
+    timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), client.read_exact(&mut longer))
+        .await
+        .expect("read timed out after removal")
+        .expect("read failed");
+    assert_eq!(&longer, b"after-remove");
+    assert_eq!(opener.calls(), 2, "a removed forward must not dial again");
+}

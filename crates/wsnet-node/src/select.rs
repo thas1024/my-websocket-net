@@ -170,6 +170,18 @@ impl ServiceDirectory {
         self.services
             .contains_key(&(node.to_string(), name.to_string()))
     }
+
+    /// What the Hub says about one `(node, service)`, protocol and revision included.
+    ///
+    /// `None` means the snapshot does not mention it, which is not the same as "it is
+    /// there with no details": a lost lease and a revoked ACL both look like this, and so
+    /// does a name that was never published. Callers that need to distinguish "absent"
+    /// from "present but unusable" compare the returned [`Advertisement`] themselves.
+    pub fn advertisement(&self, node: &str, name: &str) -> Option<Advertisement> {
+        self.services
+            .get(&(node.to_string(), name.to_string()))
+            .copied()
+    }
 }
 
 /// One Hub's selection-relevant state, gathered by the node.

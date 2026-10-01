@@ -24,7 +24,7 @@ use tracing::{debug, info, warn};
 
 use wsnet_config::{ClientConfig, ConfigError, ForwardConfig};
 use wsnet_crypto::Psk;
-use wsnet_forward::{ForwardError, ForwardManager, ForwardState};
+use wsnet_forward::{ForwardError, ForwardManager, ForwardSpec, ForwardState};
 use wsnet_limits::{
     KEEPALIVE_INTERVAL_SECS, PSK_LEN, RECONNECT_BACKOFF_MAX_SECS, RECONNECT_BACKOFF_MIN_SECS,
 };
@@ -40,7 +40,7 @@ use wsnet_socks::{IpPrefix, Socks5Server, SocksConfig, SocksError, UserPass};
 use crate::endpoint::{HubEndpoint, HubTransport, TransportFactory};
 use crate::forward::{choice_of, spec_of, ForwardBridge, ForwardUdpOpener};
 use crate::hub::HubSession;
-use crate::select::{select_hub, Candidate, HubChoice};
+use crate::select::{select_hub, Advertisement, Candidate, HubChoice};
 use crate::socks::SocksBridge;
 use crate::stream::SessionStream;
 use crate::{lock, BoxFuture};
@@ -696,16 +696,34 @@ impl NodeRuntime {
         }
         for (spec, _listen, state) in manager.list() {
             let Destination::Service {
-                node,
-                name: service,
+                ref node,
+                ref name,
                 ..
             } = spec.destination
             else {
                 continue;
             };
+            let (node, service) = (node.clone(), name.clone());
             let name = spec.name.clone();
-            let advertised = directory.contains(&node, &service);
-            let wanted = match (advertised, state) {
+            let advertised = directory.advertisement(&node, &service);
+            // A name in the snapshot is not by itself enough to serve this listener: the
+            // entry carries the protocol its publisher registered, and a `client-a/web`
+            // published as UDP cannot serve a TCP listener. Treating the entry as enough
+            // left the listener reporting READY while every connection it accepted failed
+            // at the far end — a state an operator cannot tell from "the target is up but
+            // broken".
+            let usable = usable_advertisement(&spec, advertised);
+            if usable.is_none() && advertised.is_some() {
+                debug!(
+                    forward = %name,
+                    node = %node,
+                    service = %service,
+                    wanted = spec.proto.as_str(),
+                    advertised = advertised.and_then(|entry| entry.proto).map_or("none", Proto::as_str),
+                    "the service is advertised under another protocol; the forward cannot serve it"
+                );
+            }
+            let wanted = match (usable.is_some(), state) {
                 (true, ForwardState::Offline) => Some(ForwardState::Bound),
                 (false, ForwardState::Bound | ForwardState::Ready) => Some(ForwardState::Offline),
                 _ => None,
@@ -722,6 +740,38 @@ impl NodeRuntime {
                 }
             }
         }
+    }
+}
+
+/// Whether a Hub's advertisement can actually serve one Local Forward (DESIGN.md §8,
+/// USAGE.md §7).
+///
+/// Three answers, and the middle one is the defect this exists for:
+///
+/// * the snapshot does not mention the target — `None`, which is a lost lease or an ACL
+///   that no longer covers this caller, and the forward must go `OFFLINE`;
+/// * the snapshot mentions it under a **different protocol** — also `None`, because a
+///   `[[forwards]] proto = "tcp"` listener drives a TCP `Open`, and the publisher
+///   registered the name as UDP. The listener would accept and then fail every
+///   connection at the far end;
+/// * otherwise `Some`, including when the Hub carried no protocol at all. An older Hub
+///   that simply did not send the field leaves this node without evidence, and reading
+///   that absence as a mismatch would take every forward offline for a Hub that is
+///   correctly advertising the name.
+///
+/// The revision is deliberately *not* compared: `OpenFields` carries no revision, so a new
+/// connection always resolves to whatever the publisher publishes now. Pinning the
+/// revision this node happened to read would make a snapshot in flight able to freeze a
+/// forward onto a revision the publisher has already replaced.
+pub(crate) fn usable_advertisement(
+    spec: &ForwardSpec,
+    advertised: Option<Advertisement>,
+) -> Option<Advertisement> {
+    let advertised = advertised?;
+    match advertised.proto {
+        None => Some(advertised),
+        Some(proto) if proto == spec.proto => Some(advertised),
+        Some(_) => None,
     }
 }
 
@@ -1181,6 +1231,75 @@ mod tests {
         config.client.socks_listen = socks_listen.to_string();
         config.client.allow_from = allow_from;
         config
+    }
+
+    /// A Hub's advertisement decides whether a listener can serve a name, and the
+    /// protocol it carries is the part that is easy to drop.
+    ///
+    /// Every branch is asserted, because each one is a distinct way to get this wrong:
+    /// treating a name published under another protocol as usable (the listener accepts
+    /// and fails at the far end), treating an absent protocol as a mismatch (every
+    /// forward goes offline for a Hub that omits the field), and treating an absent entry
+    /// as usable (a lost lease keeps its listener accepting).
+    #[test]
+    fn an_advertisement_is_usable_only_under_the_forward_s_protocol() {
+        let tcp = ForwardSpec::new(
+            "a-web",
+            "127.0.0.1:0",
+            Proto::Tcp,
+            Destination::service("publisher", "web"),
+        );
+        let udp = ForwardSpec::new(
+            "a-dns",
+            "127.0.0.1:0",
+            Proto::Udp,
+            Destination::service("publisher", "dns"),
+        );
+
+        // Absent: a lost lease or a revoked ACL, and the forward must go offline.
+        assert_eq!(usable_advertisement(&tcp, None), None);
+
+        // A protocol the Hub did not carry leaves no evidence, so the entry is used. An
+        // older Hub must not take every forward offline by omission.
+        let bare = Advertisement::default();
+        assert_eq!(bare.proto, None, "the default really is \"no protocol\"");
+        assert_eq!(usable_advertisement(&tcp, Some(bare)), Some(bare));
+
+        // The matching protocol is usable, and so is the *other* forward's match: this is
+        // not a blanket "tcp is allowed".
+        let advertised_tcp = Advertisement {
+            proto: Some(Proto::Tcp),
+            revision: Some(4),
+        };
+        let advertised_udp = Advertisement {
+            proto: Some(Proto::Udp),
+            revision: Some(4),
+        };
+        assert_eq!(
+            usable_advertisement(&tcp, Some(advertised_tcp)),
+            Some(advertised_tcp)
+        );
+        assert_eq!(
+            usable_advertisement(&udp, Some(advertised_udp)),
+            Some(advertised_udp)
+        );
+
+        // The mismatch, both ways round. This is the case the state machine missed.
+        assert_eq!(usable_advertisement(&tcp, Some(advertised_udp)), None);
+        assert_eq!(usable_advertisement(&udp, Some(advertised_tcp)), None);
+
+        // The revision is carried through untouched and never gates usability: `OpenFields`
+        // pins no revision, so a new connection resolves to what the publisher publishes
+        // now rather than to the snapshot this node happened to read.
+        let old_revision = Advertisement {
+            proto: Some(Proto::Tcp),
+            revision: Some(1),
+        };
+        assert_eq!(
+            usable_advertisement(&tcp, Some(old_revision)),
+            Some(old_revision),
+            "a stale revision must not make the entry unusable"
+        );
     }
 
     /// §6.3: `data_fallback` decides whether a degraded session has a second carrier

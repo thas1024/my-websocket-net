@@ -502,6 +502,14 @@
 - **判定性（三条，都实测并还原）**：(1) `active_flows()` 改读只增不减的 `open_attempts` → `the_live_flow_count_returns_to_zero_when_a_connection_ends` 报 "the count never returned to zero: Some(2)"；(2) 增量从"open 之后"移到"accept 时" → `a_pending_open_is_not_counted_as_a_flow` 报 `left: Some(1), right: Some(0)`——**这一条是第一版漏掉的**：只写"结束后归零"的测试在 accept 计数下照样通过（guard 在离开时也会归还），必须有一条"open 还没解析时不计"的断言才能钉住位置；(3) `a_refused_connection_never_enters_the_flow_count` 钉住 open 失败不计入。
 - **仍未做**：第 4 项（remove 明确 socket 与现存 flow/association 的生命周期、动态项重启消失的端到端）；第 5 项（状态随 proto/revision/lease/ACL 准确变化，新连接跟新 revision、旧连接不复活）；第 1 项的真二进制闭环（单测覆盖 manager 的存在性，端到端留给 P12 的 `ws://` 实机验收）。
 
+**P09 进度（第二轮：remove 的 socket/流生命周期、服务广播的协议比对）**：
+
+- **第 4 项（remove 生命周期）**：此前只有"remove 之后新连接不再 dial"这一条断言，它无法区分"listener 已经关掉"和"listener 还在绑定、只是把一切都拒掉"——后者对运维关心的每一个端口冲突问题都是错的答案。新增 `removing_a_forward_releases_its_socket`：用 UDP forward（UDP 没有 `TIME_WAIT`，刚关闭的地址可立刻重绑；TCP 端口在有近期连接时会合法保留一段时间），断言 remove 之后**同一地址能被重新 bind**。判定性：去掉 `run_udp_listener` 里的 remove 通知分支 → 测试报 "the socket 127.0.0.1:62133 was never released after removal: (os error 10048)"。
+- **第 4 项另一半（现存流不被生命周期扰动）**：`a_live_flow_survives_a_removal_and_a_state_cycle` 让一条已建立的流穿过 OFFLINE→READY→remove 全过程继续传字节，活跃流计数不降。**判定过程本身暴露了一个测试缺陷**：第一版把状态翻成 OFFLINE 后立刻用这条流，在"状态变化就拆掉现存流"的假修复下**照样通过**（`FALSIFY=0`）——状态只在极短一瞬可观测为 OFFLINE，流在检查跑到之前就用完了。改成先 sleep 250 ms 再断言（并顺手断言此刻状态确实是 OFFLINE，证明窗口真的开着），同一假修复立刻失败（`ConnectionAborted`，os error 10053）。这是"通过了但没测到"的第四种形态：**时序断言也要放在能观测到目标行为的位置**。
+- **第 5 项的一半（新连接跟新 revision，旧连接不复活）**：新增 `usable_advertisement` 与 `Directory::advertisement`。此前 `reconcile_forwards` 用 `directory.contains(node, name)`，即"名字在快照里就算可用"。但 Hub 按 `(node, name)` 给服务做键、协议是条目里的字段：以 UDP 注册的 `publisher/web` 会被 TCP forward 读成"存在"，于是 listener 报 READY、接受连接、然后在出口端每条都失败（发布者拒绝为 UDP 服务开 TCP `Open`）。这是最坏的一种错：listener 看起来健康，拒绝发生在远端且逐条发生，调用侧看不到原因。三个分支都断言：条目不存在 → 不可用；协议不同 → 不可用；**Hub 没带协议字段 → 可用**（老 Hub 只是没发这个字段，把"没有证据"读成"不匹配"会让每条 forward 在正确广播的 Hub 上全部下线）。revision 刻意**不**参与判定：`OpenFields` 不带 revision，新连接本来就解析到发布者当前发布的版本，钉住本节点读到的快照 revision 反而会让飞行中的快照把 forward 冻在一个已被替换的版本上。
+- **判定性（三条，都实测并还原）**：(1) `usable_advertisement` 的协议比对改成恒 `Some` → 单测 `an_advertisement_is_usable_only_under_the_forward_s_protocol` 的协议不匹配分支失败；(2) 同上假修复 → 集测 `a_service_advertised_under_another_protocol_leaves_the_forward_offline` 失败于 `left: Some("BOUND"), right: Some("OFFLINE")`，该测试跑真 Hub + 两个真节点，先让发布者以 UDP 注册、断言 TCP forward 停在 OFFLINE 且本地连接被直接关闭（不 dial），再让发布者以 TCP 重新注册、断言 forward 恢复 BOUND——它钉的是"按协议比对"，不是"永远 OFFLINE 的闩锁"；(3) 另有一条断言目录**确实**学到了这个服务名，否则测试会因为"什么都没到"而通过。
+- **仍未做**：第 4 项的"动态项重启消失"端到端与 `:0` 真实地址的端到端闭环；第 5 项的 lease/ACL 驱动的状态迁移（协议这一半已做）；第 6 项的 services 枚举残留注释。第 1 项的真二进制闭环留给 P12。
+
 ### P10：基础功能与安全门、建立最终验收矩阵
 
 完成实现后逐项检查已有测试是否真正覆盖需求；不单凭旧README“覆盖”标签免测。

@@ -53,7 +53,7 @@
 
 ### 实测记录
 
-`cargo test --workspace` 为 **800 passed / 0 failed**（P08 第三轮负例落地后；按提交号对应的 Linux 记录见下），`cargo clippy --workspace --all-targets -- -D warnings` 干净。
+`cargo test --workspace` 为 **804 passed / 0 failed**（P08 第三轮负例落地后；按提交号对应的 Linux 记录见下），`cargo clippy --workspace --all-targets -- -D warnings` 干净。
 
 **二进制产物**（P12 的一部分，两端都是 `cargo build --release --bin wsnet --bin wsnetd`，产物在各自的 `target/release/`，不随仓库提交）：
 
@@ -87,7 +87,7 @@
 
 **Linux 实机回归**（root@192.168.100.71：Ubuntu 22.04.5 / x86_64 / 2 核 4 GB，Proxmox 容器；`rustc 1.98.1`；源码用 `git archive` 按提交号送过去，非本地工作树拷贝。最近一次是 `7eaec11`，即 P08 第二轮的 Hub 级端到端）；要点是这条流水线里每次提交都在两端跑同一套测试：
 
-- `cargo test --workspace --no-fail-fast` → **792 passed / 0 failed**（`73e8e5e`，`cargo exit: 0`，无失败 target）。与 Windows 的 797 相差一条，原因与前一轮相同且只有这一个：`crates/wsnet-auth-store/tests/shared_processes.rs` 里 `#[cfg(unix)]` 的 `kill -9` 用例需要 `kill` 命令，Windows 上不编译。这台机器上的记录点：`1560e2b` = 624、`ea5daa5` = 646、`aaf2317` = 649、`1619a34` = 651、`0009e66` = 652、`417d579` = 666、`36f1631` = 672、`228903a` = 673、`9c08414` = 698、`439b11f` = 701、`de4894e` = 719、`1887489` = 726、`1bf75c0` = 727、`a4f172a` = 728、`953ea0d` = 730、`e7eb7a3` = 732、`eca6204` = 733、`c44c878` = 735、`da219c1` = 736、`2564b4d` = 737、`cff95f4` = 738、`ffea2fb` = 739、`bc080dc` = 740、`f724609` = 740、`67411c7` = 741、`508885c` = 742、`331fddf` = 752、`7eaec11` = 754、`6ff48b5` = 755、`a14bdcf` = 757、`7f8b1f5` = 758、`f22d905` = 761、`0a4ebad` = 762、`57ae396` = 766、`2e63cc3` = 767、`bd09e7e` = 768、`ff162dc` = 772、`258e089` = 778、`712435b` = 786、`73e8e5e` = 792，四十个点都没有失败。
+- `cargo test --workspace --no-fail-fast` → **801 passed / 0 failed**（`b46d7b6`，`cargo exit: 0`，无失败 target）。与 Windows 的 802 相差一条，原因与前一轮相同且只有这一个：`crates/wsnet-auth-store/tests/shared_processes.rs` 里 `#[cfg(unix)]` 的 `kill -9` 用例需要 `kill` 命令，Windows 上不编译。这台机器上的记录点：`1560e2b` = 624、`ea5daa5` = 646、`aaf2317` = 649、`1619a34` = 651、`0009e66` = 652、`417d579` = 666、`36f1631` = 672、`228903a` = 673、`9c08414` = 698、`439b11f` = 701、`de4894e` = 719、`1887489` = 726、`1bf75c0` = 727、`a4f172a` = 728、`953ea0d` = 730、`e7eb7a3` = 732、`eca6204` = 733、`c44c878` = 735、`da219c1` = 736、`2564b4d` = 737、`cff95f4` = 738、`ffea2fb` = 739、`bc080dc` = 740、`f724609` = 740、`67411c7` = 741、`508885c` = 742、`331fddf` = 752、`7eaec11` = 754、`6ff48b5` = 755、`a14bdcf` = 757、`7f8b1f5` = 758、`f22d905` = 761、`0a4ebad` = 762、`57ae396` = 766、`2e63cc3` = 767、`bd09e7e` = 768、`ff162dc` = 772、`258e089` = 778、`712435b` = 786、`73e8e5e` = 792、`b46d7b6` = 801，四十一个点都没有失败。
 - `cargo clippy --workspace --all-targets -- -D warnings` → 干净（1m17s）。
 - `cargo build --release`（工作区自带的 `lto = "thin"`、`codegen-units = 1`）→ 成功。最近一次是在 `8d2f0c7` 上重建：`wsnet` 9,769,096 B、`wsnetd` 5,821,624 B（此前 `aaf2317` 上是 9,705,072 / 5,821,616 B）。
 - 用 release 二进制跑明文 `ws` 回归 → PASS：SOCKS5 CONNECT 与 SOCKS5 UDP ASSOCIATE 都经 `ws://…/w` 往返，且 `carrier bindings seen: ws=1 post=0 sse=0`（这条断言是"确实走了 `GET /w`、没有悄悄退回 POST+SSE"的证据）。
@@ -145,7 +145,7 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
 
 **已完成的工作包**：P00（状态校正与测试基础）、P01（nonce 故障隔离跨重启）、P02（TCP 发送/保留事务化）、P03（现有 UDP 路径止血）、P05（双向恢复、恢复额度与区间、RTT 估计器、Progress 合并、迟到的 Resume）。P04 做了第 1、2、3、4、5、6 项，**只剩 ≤100 ms 时限断言**。P06 只做了"载体死亡可观测"（第 1 项的第一半）。
 
-**未完成的工作包**：~~P06~~（三轮已补，只剩"黑洞期间停掉 WS 背景探测"）、~~P07~~（已补完）、~~P09~~（第一轮已补：opener 拿到整条 forward、空配置也能运行中新增、活跃流计数；剩 remove 生命周期与状态/revision 联动）、~~P08（同主机）~~（第四轮已补同主机与跨主机两种共享权威；**T04 仍记为部分**，因为故障切换/复制/持久性承诺未做）、P09（forward 与控制面收尾）、P10（基础功能与安全门、验收矩阵）、P11（nginx/TLS/fuzz/HOL）、P12（矩阵闭环与交付清单；只有二进制那一半完成）。
+**未完成的工作包**：~~P06~~（三轮已补，只剩"黑洞期间停掉 WS 背景探测"）、~~P07~~（已补完）、~~P09~~（第一、二轮已补：opener 拿到整条 forward、空配置也能运行中新增、活跃流计数、remove 释放 socket 与现存流不受扰动、服务广播按协议比对；剩动态项重启消失/`:0` 端到端与 lease/ACL 状态迁移）、~~P08（同主机）~~（第四轮已补同主机与跨主机两种共享权威；**T04 仍记为部分**，因为故障切换/复制/持久性承诺未做）、P09（forward 与控制面收尾）、P10（基础功能与安全门、验收矩阵）、P11（nginx/TLS/fuzz/HOL）、P12（矩阵闭环与交付清单；只有二进制那一半完成）。
 
 **发布门**：§15.6 的 T01–T05/T16 **仍未满足**，因此**不能**声明"§12 验收通过"。
 
