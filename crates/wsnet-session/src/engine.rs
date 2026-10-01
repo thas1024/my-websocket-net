@@ -528,7 +528,7 @@ impl Drop for BudgetPermit {
 #[derive(Debug)]
 pub struct OutboundQueue {
     control: mpsc::UnboundedReceiver<Outbound>,
-    data: mpsc::UnboundedReceiver<Outbound>,
+    data: DataLane,
 }
 
 impl OutboundQueue {
@@ -544,6 +544,14 @@ impl OutboundQueue {
                 Err(mpsc::error::TryRecvError::Empty) => {}
             }
             let control_open = !self.control.is_closed();
+            let data_open = !self.data.is_closed();
+            if !data_open {
+                // The producer is gone and `try_recv` above served everything it left,
+                // so there is nothing left to wait for. The two halves of an
+                // `OutboundSender` close together, so this cannot strand a control
+                // record that still has a sender.
+                return None;
+            }
             tokio::select! {
                 biased;
                 envelope = self.control.recv(), if control_open => {
@@ -551,7 +559,10 @@ impl OutboundQueue {
                         return envelope;
                     }
                 }
-                envelope = self.data.recv() => return envelope,
+                // A record the lane accepted still has to be served, so `fill` reports
+                // the arrival rather than the outcome: the loop's next `try_recv` takes
+                // the turn.
+                _ = self.data.fill() => {}
             }
         }
     }
@@ -592,10 +603,10 @@ impl OutboundQueue {
     pub fn split(self) -> (OutboundLane, OutboundLane) {
         (
             OutboundLane {
-                inner: self.control,
+                inner: LaneInner::Control(self.control),
             },
             OutboundLane {
-                inner: self.data,
+                inner: LaneInner::Data(self.data),
             },
         )
     }
@@ -605,30 +616,228 @@ impl OutboundQueue {
 ///
 /// Which lane this is follows from how it was obtained ([`OutboundQueue::split`]),
 /// and the two are not interchangeable: control is the accelerated one.
+///
+/// The data half is a [`DataLane`] rather than a plain receiver because §7.5's
+/// scheduler owes *streams* a fair share, not messages: with one FIFO, a stream that
+/// queued a hundred envelopes is served a hundred times before a second stream is
+/// served once, so a long transfer starves every short one behind it. Which lane this
+/// is stays an implementation detail, because the methods are the same either way.
 #[derive(Debug)]
 pub struct OutboundLane {
-    inner: mpsc::UnboundedReceiver<Outbound>,
+    inner: LaneInner,
+}
+
+#[derive(Debug)]
+enum LaneInner {
+    /// The accelerated lane: one FIFO, control first by construction.
+    Control(mpsc::UnboundedReceiver<Outbound>),
+    /// The payload lane, served round-robin per stream.
+    Data(DataLane),
 }
 
 impl OutboundLane {
     /// The next envelope on this lane.
     pub async fn recv(&mut self) -> Option<Outbound> {
-        self.inner.recv().await
+        match &mut self.inner {
+            LaneInner::Control(control) => control.recv().await,
+            LaneInner::Data(lane) => loop {
+                if let Ok(envelope) = lane.try_recv() {
+                    return Some(envelope);
+                }
+                if lane.fill().await.is_none() {
+                    // The channel is closed and drained, so anything left in the
+                    // per-stream queues was already handed out by the call above.
+                    return lane.try_recv().ok();
+                }
+            },
+        }
     }
 
     /// The next envelope on this lane if one is ready.
     pub fn try_recv(&mut self) -> Result<Outbound, mpsc::error::TryRecvError> {
-        self.inner.try_recv()
+        match &mut self.inner {
+            LaneInner::Control(control) => control.try_recv(),
+            LaneInner::Data(lane) => lane.try_recv(),
+        }
     }
 
     /// Whether this lane is empty.
     pub fn is_empty(&self) -> bool {
-        self.inner.is_empty()
+        match &self.inner {
+            LaneInner::Control(control) => control.is_empty(),
+            LaneInner::Data(lane) => lane.is_empty(),
+        }
     }
 
     /// How many envelopes are queued on this lane.
     pub fn len(&self) -> usize {
-        self.inner.len()
+        match &self.inner {
+            LaneInner::Control(control) => control.len(),
+            LaneInner::Data(lane) => lane.len(),
+        }
+    }
+}
+
+/// The payload lane's scheduler: one FIFO per stream, served round-robin.
+///
+/// §7.5 requires the *session* window to be shared "按流公平调度" rather than first-come
+/// first-served, and the difference is not cosmetic. One FIFO is fair per *envelope*,
+/// which is the wrong unit: a stream that handed over a 200 KiB burst is served two
+/// hundred times before a stream that queued one small record is served once, so on a
+/// busy session every short transfer waits behind whichever transfer happened to be
+/// large. Rotating the streams makes the unit "one turn each", and because the window
+/// is a byte budget as well, a stream cannot take more than its own share of turns
+/// while another has work waiting.
+///
+/// Three details are what make it work rather than merely look fair:
+///
+/// * **The channel is drained before every turn.** Records still sitting in the `mpsc`
+///   channel are invisible to the rotation, so a stream whose envelopes had not been
+///   absorbed yet would wait until the *existing* rotation emptied — which is exactly
+///   the starvation the rotation exists to prevent. `refill` is therefore not an
+///   optimisation but part of the rule.
+/// * **A stream keeps its place while it has more.** Taking one envelope and pushing the
+///   id to the back means a stream with a long queue is served once per round rather
+///   than once in total; dropping it from the rotation on the first turn would make a
+///   large transfer lose its remaining turns.
+/// * **A record with no stream is a rotation entry of its own.** `Fin`, `OpenResult`
+///   and `Ready` are payload-lane records (§7.5 puts them there because they are ordered
+///   against the stream's byte stream) but they are produced through entry points that
+///   do not name a stream. Serving them "first, in arrival order" would reorder them
+///   against the `Data` they belong with — a `Fin` overtaking the bytes it closes — so
+///   they share one queue that takes its turn like any stream. Order is preserved within
+///   that queue, and the fairness rule stays "one turn each" rather than "one class of
+///   producer goes first".
+#[derive(Debug)]
+struct DataLane {
+    /// The channel producers write to.
+    rx: mpsc::UnboundedReceiver<DataRecord>,
+    /// Rotation entries in service order; the front is next.
+    rotation: VecDeque<StreamKey>,
+    /// One FIFO per rotation entry, for the entries currently in the rotation.
+    queued: HashMap<StreamKey, VecDeque<Outbound>>,
+}
+
+/// What §7.5's rotation is fair between.
+///
+/// A stream that named itself, or the one shared queue for records that did not. The
+/// latter is a queue rather than a bypass because a payload-lane record with no stream
+/// is still ordered against the stream it belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum StreamKey {
+    /// One application stream.
+    Stream(u64),
+    /// Everything produced through an entry point that named no stream.
+    Unnamed,
+}
+
+/// One payload-lane record: an envelope and the stream it belongs to.
+///
+/// The tag exists so the scheduler can rotate by stream without parsing anything: the
+/// envelope is sealed, so the only place that knows the stream is the engine that
+/// built it.
+#[derive(Debug)]
+struct DataRecord {
+    /// The stream this envelope belongs to, when the producer named one.
+    stream: Option<u64>,
+    /// The sealed envelope.
+    outbound: Outbound,
+}
+
+impl DataLane {
+    fn new(rx: mpsc::UnboundedReceiver<DataRecord>) -> Self {
+        DataLane {
+            rx,
+            rotation: VecDeque::new(),
+            queued: HashMap::new(),
+        }
+    }
+
+    /// Absorbs one record from the channel into the rotation.
+    ///
+    /// Returns `None` once the channel is closed and drained, which is the only way a
+    /// caller learns the lane will produce nothing more.
+    async fn fill(&mut self) -> Option<()> {
+        let record = self.rx.recv().await?;
+        self.accept(record);
+        Some(())
+    }
+
+    /// Drains whatever the channel already holds, so no stream stays invisible.
+    fn refill(&mut self) {
+        while let Ok(record) = self.rx.try_recv() {
+            self.accept(record);
+        }
+    }
+
+    /// Files one record under its rotation entry.
+    fn accept(&mut self, record: DataRecord) {
+        let key = match record.stream {
+            Some(stream) => StreamKey::Stream(stream),
+            None => StreamKey::Unnamed,
+        };
+        let entry = self.queued.entry(key).or_insert_with(|| {
+            // First envelope for this entry: it joins the rotation at the back, so an
+            // entry that just woke up does not jump ahead of the ones already waiting.
+            self.rotation.push_back(key);
+            VecDeque::new()
+        });
+        entry.push_back(record.outbound);
+    }
+
+    /// Takes one envelope in fair order, if anything is buffered.
+    fn take_turn(&mut self) -> Option<Outbound> {
+        while let Some(key) = self.rotation.pop_front() {
+            let queue = self.queued.get_mut(&key)?;
+            let Some(envelope) = queue.pop_front() else {
+                // A rotation entry with nothing left: it should have been removed when
+                // its last envelope was handed out, so this is the safety net rather
+                // than the rule.
+                self.queued.remove(&key);
+                continue;
+            };
+            if queue.is_empty() {
+                self.queued.remove(&key);
+            } else {
+                // Still has work: it goes to the back of the rotation so every other
+                // entry gets its turn first.
+                self.rotation.push_back(key);
+            }
+            return Some(envelope);
+        }
+        None
+    }
+
+    fn try_recv(&mut self) -> Result<Outbound, mpsc::error::TryRecvError> {
+        loop {
+            self.refill();
+            if let Some(envelope) = self.take_turn() {
+                return Ok(envelope);
+            }
+            // Nothing is buffered any more. The channel decides the answer, and a record
+            // that arrived between `refill` and here is absorbed and served rather than
+            // reported as `Empty`. The `?` propagates `Disconnected`, which is the only
+            // way a caller learns the lane will produce nothing more.
+            let record = self.rx.try_recv()?;
+            self.accept(record);
+        }
+    }
+
+    /// Whether the producer end is gone.
+    ///
+    /// This is about the channel, not about the buffers: envelopes already accepted
+    /// into the rotation are still deliverable, which is why the callers ask this
+    /// *after* trying to take one.
+    fn is_closed(&self) -> bool {
+        self.rx.is_closed()
+    }
+
+    fn is_empty(&self) -> bool {
+        self.queued.values().all(VecDeque::is_empty) && self.rx.is_empty()
+    }
+
+    fn len(&self) -> usize {
+        self.queued.values().map(VecDeque::len).sum::<usize>() + self.rx.len()
     }
 }
 
@@ -642,7 +851,7 @@ impl OutboundLane {
 #[derive(Debug, Clone)]
 pub struct OutboundSender {
     control: mpsc::UnboundedSender<Outbound>,
-    data: mpsc::UnboundedSender<Outbound>,
+    data: mpsc::UnboundedSender<DataRecord>,
 }
 
 impl OutboundSender {
@@ -650,13 +859,41 @@ impl OutboundSender {
     ///
     /// Returns the envelope back when both lanes are closed, so the caller can
     /// tell "the session is over" from "queued".
+    ///
+    /// A bulk envelope sent this way carries **no stream tag**, so it shares the one
+    /// rotation entry reserved for unnamed payload records. That is the right default for
+    /// a caller with no stream in hand, and it stays ordered: a `Fin` sent this way
+    /// cannot overtake the `Data` it closes.
     pub fn send(&self, envelope: Outbound) -> Result<(), Outbound> {
-        let lane = if envelope.is_bulk() {
-            &self.data
+        if envelope.is_bulk() {
+            self.data
+                .send(DataRecord {
+                    stream: None,
+                    outbound: envelope,
+                })
+                .map_err(|error| error.0.outbound)
         } else {
-            &self.control
-        };
-        lane.send(envelope).map_err(|error| error.0)
+            self.control.send(envelope).map_err(|error| error.0)
+        }
+    }
+
+    /// Queues one bulk envelope under the stream it belongs to (§7.5's fairness unit).
+    ///
+    /// The tag is what lets the payload lane give each stream one turn rather than
+    /// serving envelopes in arrival order, which is the difference between a large
+    /// transfer and the small ones behind it each getting a share. A control envelope
+    /// has no stream to rotate, so it takes the same path as [`Self::send`].
+    pub fn send_on_stream(&self, stream_id: u64, envelope: Outbound) -> Result<(), Outbound> {
+        if envelope.is_bulk() {
+            self.data
+                .send(DataRecord {
+                    stream: Some(stream_id),
+                    outbound: envelope,
+                })
+                .map_err(|error| error.0.outbound)
+        } else {
+            self.send(envelope)
+        }
     }
 
     /// Whether both lanes are closed.
@@ -679,7 +916,7 @@ pub fn outbound_lanes() -> (OutboundSender, OutboundQueue) {
         },
         OutboundQueue {
             control: control_rx,
-            data: data_rx,
+            data: DataLane::new(data_rx),
         },
     )
 }
@@ -742,6 +979,20 @@ impl Outbound {
     /// clippy's `len_without_is_empty` does not have to be silenced.
     pub fn is_empty(&self) -> bool {
         self.envelope.is_empty()
+    }
+
+    /// Builds an envelope with a one-byte tag, for the scheduler tests.
+    ///
+    /// §7.5's fairness is about *order*, so a test has to be able to name the records it
+    /// queues and recognise them coming back; the permit is `None`, which the field
+    /// documents as the test-only shape.
+    #[cfg(test)]
+    fn tagged(tag: u8, is_bulk: bool) -> Outbound {
+        Outbound {
+            envelope: vec![tag],
+            _permit: None,
+            is_bulk,
+        }
     }
 }
 
@@ -1191,7 +1442,10 @@ impl SessionHandle {
     ) -> Result<(), SessionError> {
         let envelope = self.seal_message(kind, metadata, payload)?;
         let permit = self.reserve(kind, envelope.len())?;
-        self.enqueue(kind, envelope, permit)
+        // No stream: this entry point is for records that are not part of a stream's
+        // byte stream (a handshake, a `Ping`, an `Open`), so there is nothing for
+        // §7.5's rotation to be fair about.
+        self.enqueue(kind, envelope, permit, None)
     }
 
     /// Encodes, seals, and returns one envelope without taking any budget.
@@ -1230,23 +1484,30 @@ impl SessionHandle {
     /// here from the message kind, so a consumer never has to guess: bulk data goes
     /// to its own queue and everything else to control's, which is what lets a
     /// carrier serve `Progress` while the data queue is still draining.
+    ///
+    /// `stream` is the §7.5 fairness unit for a bulk record: the payload lane rotates
+    /// per stream, so the engine — the only place that knows which stream a sealed
+    /// envelope belongs to — has to say so when it queues one.
     fn enqueue(
         &self,
         kind: MessageKind,
         envelope: Vec<u8>,
         permit: tokio::sync::OwnedSemaphorePermit,
+        stream: Option<u64>,
     ) -> Result<(), SessionError> {
-        self.inner
-            .outbound
-            .send(Outbound {
-                envelope,
-                _permit: Some(BudgetPermit {
-                    _permit: permit,
-                    capacity: Arc::clone(&self.inner.capacity),
-                }),
-                is_bulk: is_bulk(kind),
-            })
-            .map_err(|_| SessionError::Closed)
+        let outbound = Outbound {
+            envelope,
+            _permit: Some(BudgetPermit {
+                _permit: permit,
+                capacity: Arc::clone(&self.inner.capacity),
+            }),
+            is_bulk: is_bulk(kind),
+        };
+        let queued = match stream {
+            Some(stream) => self.inner.outbound.send_on_stream(stream, outbound),
+            None => self.inner.outbound.send(outbound),
+        };
+        queued.map_err(|_| SessionError::Closed)
     }
 
     /// Takes the byte budget one envelope needs, or refuses.
@@ -1351,6 +1612,37 @@ impl SessionHandle {
         self.send(kind, metadata, Vec::new())
     }
 
+    /// Sends a payload-lane record under the stream it belongs to (§7.5).
+    ///
+    /// `Fin`, `OpenResult` and `Ready` are payload-lane records — they are ordered
+    /// against the stream's byte stream, so they must not be accelerated like control —
+    /// but they carry no payload of their own. Tagging them is what keeps §7.5's
+    /// rotation from reordering them against that stream's `Data`: without the tag they
+    /// would land in a queue of their own and a `Ready` could be served after the
+    /// records it readies, or a `Fin` before the bytes it closes. The order within the
+    /// stream's queue is the enqueue order, so the lane's promise holds.
+    fn send_tagged_control(
+        &self,
+        kind: MessageKind,
+        metadata: Canonical,
+        stream_id: u64,
+    ) -> Result<(), SessionError> {
+        self.send_tagged_data(kind, metadata, Vec::new(), stream_id)
+    }
+
+    /// The same, for a record that carries this stream's payload.
+    fn send_tagged_data(
+        &self,
+        kind: MessageKind,
+        metadata: Canonical,
+        payload: Vec<u8>,
+        stream_id: u64,
+    ) -> Result<(), SessionError> {
+        let envelope = self.seal_message(kind, metadata, payload)?;
+        let permit = self.reserve(kind, envelope.len())?;
+        self.enqueue(kind, envelope, permit, Some(stream_id))
+    }
+
     /// Sends `Hello`.
     pub fn send_hello(&self, hello: &HelloFields) -> Result<(), SessionError> {
         self.send_control(MessageKind::Hello, hello.to_canonical())
@@ -1405,7 +1697,7 @@ impl SessionHandle {
     /// halves are installed, so `Ready` is sent as part of the same operation
     /// rather than left to the caller to remember.
     pub fn send_open_result(&self, fields: &OpenResultFields) -> Result<(), SessionError> {
-        self.send_control(MessageKind::OpenResult, fields.to_canonical())?;
+        self.send_tagged_control(MessageKind::OpenResult, fields.to_canonical(), fields.stream_id)?;
         if fields.status == OpenStatus::Ok {
             self.send_ready(fields.stream_id)?;
         } else {
@@ -1416,9 +1708,10 @@ impl SessionHandle {
 
     /// Sends `Ready`.
     pub fn send_ready(&self, stream_id: u64) -> Result<(), SessionError> {
-        self.send_control(
+        self.send_tagged_control(
             MessageKind::Ready,
             ReadyFields { stream_id }.to_canonical(),
+            stream_id,
         )
     }
 
@@ -1542,7 +1835,7 @@ impl SessionHandle {
             entry.send_offset = offset + take as u64;
         }
         for (envelope, permit) in sealed.into_iter().zip(permits) {
-            self.enqueue(MessageKind::Data, envelope, permit)?;
+            self.enqueue(MessageKind::Data, envelope, permit, Some(stream_id))?;
         }
         Ok(take)
     }
@@ -1635,7 +1928,10 @@ impl SessionHandle {
         let mut resent = 0;
         for (offset, block) in blocks {
             let fields = DataFields { stream_id, offset };
-            self.send(MessageKind::Data, fields.to_canonical(), block)?;
+            // A re-send is this stream's data, so it queues on this stream's rotation
+            // entry: otherwise a recovered stream's replacement bytes could be served
+            // ahead of another stream's already-queued records on every attempt.
+            self.send_tagged_data(MessageKind::Data, fields.to_canonical(), block, stream_id)?;
             resent += 1;
         }
         Ok(resent)
@@ -1654,13 +1950,14 @@ impl SessionHandle {
             entry.fin_sent = true;
             entry.send_offset
         };
-        self.send_control(
+        self.send_tagged_control(
             MessageKind::Fin,
             FinFields {
                 stream_id,
                 final_offset,
             }
             .to_canonical(),
+            stream_id,
         )?;
         Ok(final_offset)
     }
@@ -3481,6 +3778,200 @@ mod tests {
         assert!(
             session.outbound.is_empty(),
             "the queue must report empty once both lanes are drained"
+        );
+    }
+
+    /// §7.5: the payload lane gives each stream a turn, not each envelope.
+    ///
+    /// One FIFO is fair per *envelope*, which is the wrong unit on the payload lane: a
+    /// stream that queued five records is served five times before a stream that queued
+    /// one is served once, so on a busy session every short transfer waits behind
+    /// whichever transfer happens to be large. The order asserted here is the whole
+    /// property — `a b a a a a` (one turn each, then back to the first) rather than the
+    /// arrival order `a a a a a b` a single FIFO produces.
+    ///
+    /// The test drives [`OutboundSender::send_on_stream`] against the real queue rather
+    /// than the private scheduler, so what it pins is the lane a carrier actually
+    /// drains.
+    #[test]
+    fn the_payload_lane_gives_each_stream_a_turn() {
+        let (sender, mut queue) = outbound_lanes();
+        for _ in 0..5 {
+            sender
+                .send_on_stream(1, Outbound::tagged(b'a', true))
+                .expect("the lane is open");
+        }
+        sender
+            .send_on_stream(2, Outbound::tagged(b'b', true))
+            .expect("the lane is open");
+
+        let mut order = Vec::new();
+        while let Ok(envelope) = queue.try_recv() {
+            order.push(envelope.as_bytes()[0]);
+        }
+        assert_eq!(
+            order,
+            b"abaaaa",
+            "a stream with one record must not wait behind another stream's burst"
+        );
+    }
+
+    /// One stream's records stay in their own order, whatever else is queued.
+    ///
+    /// This is the constraint that makes the rotation legal at all: §7.2 orders `Data`,
+    /// `Fin` and the `Ready` that readies them against one stream's byte stream, so a
+    /// scheduler that reordered *within* a stream would trade one bug for another. Two
+    /// streams with three records each must therefore come out `a b a b a b` — fair
+    /// between the streams and untouched within each.
+    #[test]
+    fn a_streams_own_records_keep_their_order() {
+        let (sender, mut queue) = outbound_lanes();
+        for tag in *b"abc" {
+            sender
+                .send_on_stream(4, Outbound::tagged(tag, true))
+                .expect("the lane is open");
+            sender
+                .send_on_stream(6, Outbound::tagged(tag.to_ascii_uppercase(), true))
+                .expect("the lane is open");
+        }
+
+        let mut order = Vec::new();
+        while let Ok(envelope) = queue.try_recv() {
+            order.push(envelope.as_bytes()[0]);
+        }
+        assert_eq!(
+            order,
+            b"aAbBcC",
+            "each stream keeps its own order while the lanes alternate"
+        );
+    }
+
+    /// The same rule where both streams have work: strictly alternating turns.
+    #[test]
+    fn the_payload_lane_alternates_between_waiting_streams() {
+        let (sender, mut queue) = outbound_lanes();
+        for _ in 0..3 {
+            sender
+                .send_on_stream(7, Outbound::tagged(b'x', true))
+                .expect("the lane is open");
+            sender
+                .send_on_stream(9, Outbound::tagged(b'y', true))
+                .expect("the lane is open");
+        }
+        let mut order = Vec::new();
+        while let Ok(envelope) = queue.try_recv() {
+            order.push(envelope.as_bytes()[0]);
+        }
+        assert_eq!(
+            order,
+            b"xyxyxy",
+            "two streams with work each take turns rather than draining in turn"
+        );
+    }
+
+    /// A payload record that names no stream still takes a turn and keeps its order.
+    ///
+    /// The engine now tags every stream-bound payload record (`Data`, `Fin`,
+    /// `OpenResult`, `Ready`), so this entry is what remains for a producer that writes
+    /// straight to the lane through [`OutboundSender::send`] — a datagram, whose ordering
+    /// against other streams §7.4 does not constrain, or a caller holding pre-sealed
+    /// bytes. It is a rotation entry rather than a bypass, so such records keep their own
+    /// arrival order and cannot overtake a stream that was already waiting.
+    #[test]
+    fn an_unnamed_payload_record_takes_its_turn_and_keeps_its_place() {
+        let (sender, mut queue) = outbound_lanes();
+        sender
+            .send_on_stream(3, Outbound::tagged(b'a', true))
+            .expect("the lane is open");
+        sender
+            .send(Outbound::tagged(b'f', true))
+            .expect("the lane is open");
+        sender
+            .send(Outbound::tagged(b'g', true))
+            .expect("the lane is open");
+        sender
+            .send_on_stream(3, Outbound::tagged(b'b', true))
+            .expect("the lane is open");
+
+        let mut order = Vec::new();
+        while let Ok(envelope) = queue.try_recv() {
+            order.push(envelope.as_bytes()[0]);
+        }
+        assert_eq!(
+            order,
+            b"afbg",
+            "the unnamed records keep their arrival order and take one turn each"
+        );
+    }
+
+    /// `recv` still ends when the producer is gone, and it ends *after* serving what the
+    /// rotation was holding.
+    ///
+    /// The scheduler buffers records outside the channel, so "the channel is closed" is
+    /// no longer the same statement as "there is nothing to read": a `recv` that returned
+    /// `None` as soon as the sender was dropped would drop whatever the rotation still
+    /// held, which on the data lane is a stream's last records.
+    #[tokio::test]
+    async fn recv_drains_the_rotation_before_reporting_the_end() {
+        let (sender, mut queue) = outbound_lanes();
+        for _ in 0..3 {
+            sender
+                .send_on_stream(5, Outbound::tagged(b'z', true))
+                .expect("the lane is open");
+        }
+        drop(sender);
+
+        let mut served = Vec::new();
+        while let Some(envelope) = queue.recv().await {
+            served.push(envelope.as_bytes()[0]);
+        }
+        assert_eq!(
+            served,
+            b"zzz",
+            "the queued records must still be delivered after the producer is gone"
+        );
+    }
+
+    /// A `Fin` may not overtake the bytes of its own stream.
+    ///
+    /// §7.2 makes the `Fin` declare the stream's final offset, and a receiver drops data
+    /// that arrives after it. The payload lane therefore has to keep a stream's records
+    /// in one queue: when the `Fin` was queued through an entry point of its own, the
+    /// rotation interleaved it between two `Data` records of the same stream — a lost
+    /// tail, silently, with the stream reported as cleanly finished.
+    ///
+    /// The records are sealed, so the test identifies them by size: two `Data` records of
+    /// 64 bytes and a `Fin` that carries no payload. The assertion is that the short one
+    /// comes last, which is the same statement as "the `Fin` follows its bytes".
+    #[test]
+    fn a_fin_cannot_overtake_its_own_streams_data() {
+        let session = Session::new(budgeted_config(Side::Node, 65536, 4096), keys());
+        let mut session = session;
+        let node = session.handle.clone();
+        node.set_state(SessionState::Ready);
+        let (stream_id, _) = node
+            .open(Destination::address("a", 1), vec![], Proto::Tcp, [1u8; 16])
+            .unwrap();
+        // The `Open` is control, queued before anything this test sets up.
+        let _ = session.outbound.try_recv().expect("the Open envelope");
+
+        node.send_data(stream_id, &[0x61; 64]).unwrap();
+        node.send_data(stream_id, &[0x62; 64]).unwrap();
+        node.send_fin(stream_id).expect("the Fin is admitted");
+
+        let mut sizes = Vec::new();
+        while let Ok(envelope) = session.outbound.try_recv() {
+            sizes.push(envelope.as_bytes().len());
+        }
+        assert_eq!(sizes.len(), 3, "two Data records and a Fin");
+        assert!(
+            sizes[2] < sizes[0],
+            "the Fin carries no payload, so it is the short one: {sizes:?}"
+        );
+        assert!(
+            sizes[2] < sizes[1],
+            "the Fin must come after both Data records of its stream, not between \
+             them: {sizes:?}"
         );
     }
 

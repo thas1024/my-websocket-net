@@ -53,7 +53,7 @@
 
 ### 实测记录
 
-`cargo test --workspace` 为 **779 passed / 0 failed**（P08 第三轮负例落地后；按提交号对应的 Linux 记录见下），`cargo clippy --workspace --all-targets -- -D warnings` 干净。
+`cargo test --workspace` 为 **785 passed / 0 failed**（P08 第三轮负例落地后；按提交号对应的 Linux 记录见下），`cargo clippy --workspace --all-targets -- -D warnings` 干净。
 
 **二进制产物**（P12 的一部分，两端都是 `cargo build --release --bin wsnet --bin wsnetd`，产物在各自的 `target/release/`，不随仓库提交）：
 
@@ -125,9 +125,9 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
 | T24 | **部分** | `[socks_service_namespace]` 现在真的生效：`svc.<node>.<service>.<suffix>` 映射为 `ServiceTarget`，形状非法或 slug 非法一律拒绝（不是退回地址），后缀必须有标签边界，关闭时完全不解释；**UDP 数据报的目标名仍是普通域名**，且"HTTPS 证书限制的明确诊断"没有做 |
 | T25 | **部分（UDP `direct` 主路径已有，生命周期与预算待返修）** | 已实现：非 loopback UDP forward 的来源白名单在收包前生效；`serve_direct_route` 在本机解析目标名、按地址族 bind 并 `connect` 后直接收发；那次拒绝不再被错记成 `UdpTargetLimitDropped`（新增 `udp_direct_failed` / `udp_direct_send_failed`）。**独立审查确认的缺口**：(1) `UdpForwardListener::ingest` 把首包入队并 spawn 任务，却**从不 notify**，而 `run_association` 先 `select!` 等远端回复/`notify_one` 才进入发送循环（`wsnet-forward/src/udp.rs:512-523`、`:608-638`）——因此一个刚打开的普通地址 UDP forward 连**第一个**数据报都发不出去，要等第二个包；现有测试只断言 opener 被调用，覆盖不到；(2) 读取缓冲为 60 KiB 且从不比较长度（`:459-485`），合法的更大数据报会被静默截断后当作有效短包转发；(3) direct route 用无界队列与脱管 `spawn`（`wsnet-node/src/udp.rs`），没有任务句柄/取消令牌，关闭 association 只 drop sender，DNS 解析、send、reply 的 `await` 都不与关闭竞争；(4) ~~**UDP 命名服务仍是"绑定成功然后黑洞"**~~——**已实现**（P07 第五块：§7.4 的 route-bound 元数据 + 协商能力 `datagram.route`，Hub 在两端都协商过时才规划；端到端回归见 `reverse_access.rs` 的 UDP 命名服务用例），三道绑定前拒绝已移除；(5) ~~无逐跳 TTL 扣减、默认 TTL 与文档不一致、无 `datagram_id` 业务去重~~——**前两条已处置、第三条已实现**（见下方"三条事实"）；(6) **节点侧 UDP 出口已实现**（P07 第三块：`plan_inbound` 对 UDP 走与 TCP 同一套判断、`serve_inbound_udp` 绑定并连接目标后双向搬运数据报，回归含一条真实 UDP echo 的端到端用例）；~~**节点侧的逐跳 UDP 中继仍拒绝**~~——**已实现**（P07 第六块：`plan_inbound` 不再读 `proto`，带 via 或目标属他人的 UDP 腿与 TCP 一样交回 Hub；新增 `relay_datagram_leg` 在 `recv_datagram`/`send_datagram` 层桥接两条腿，重写 `stream_id`、保留 association/datagram 标识与地址，排队耗时由接收队列既有的 TTL 扣减负责；端到端回归 `a_two_hop_chain_relays_a_datagram_leg_through_the_first_hop`：`hop1` **完全没有** `allow_node_address`，所以到达的 datagram 只可能是被中继的）。~~`datagram_id` 在 Hub 侧仍无抑制~~——**已实现**（P07 续六：§7.4 的有界抑制抽成 `wsnet_session::DatagramWindow` 一处实现，Hub 出口与 relay bridge 两个方向都接上；Hub 出口的回归 `a_hub_exit_delivers_a_repeated_datagram_id_once` 用"同 id 两次 + 另一个 id 一次，目标只应看到两条"判定，避免"什么都没送达"也通过）。阈值/预算：(2)(3) 仍是返修项。**已实现**：Hub relay bridge 的 `Datagram` 转发（两个方向；重写 `stream_id`，保留 association/datagram 标识与地址，`remaining_ttl_ms == 0` 的丢弃而不迟到转发），以及逐跳 TTL 的真实扣减（扣在 `SessionStream` 唯一真正排队的队列上，时间戳在驱动收到记录时打上）。下表另记具体缺陷 |
 
-**结论（不给"验收通过"的结论）**：§15.6 把 T01–T05/T16 定为进入发布评审的前置条件。当前 **T04 仍是部分**（同路径互斥不等于同 hub_id 单副本，§5.1 的强一致共享登记仍未实现；P01 修掉的隔离期跨重启丢失只是这条的一部分），**T05 的跨载体重试已补、跨 Hub"结果未知不补做"仍缺**，**T16 的 DNS 重绑定/特殊地址已补端到端对照、UDP 侧对照仍缺**，**T09 的双向恢复已完成、T10 的会话窗口与背压主干已完成，但两者都还有未做项**（T09：会话恢复总窗口的其余情形已覆盖，剩"同会话换载体"；T10：剩逐流公平调度与 ≤100 ms 时限断言），**T21/T25 存在已实现部分的返修项**（见各行），T07/T18/T20 未验证。当前**不具备**声明"§12 验收通过"的条件，也不具备把 T09/T10 记为"覆盖"的条件。
+**结论（不给"验收通过"的结论）**：§15.6 把 T01–T05/T16 定为进入发布评审的前置条件。当前 **T04 仍是部分**（同路径互斥不等于同 hub_id 单副本，§5.1 的强一致共享登记仍未实现；P01 修掉的隔离期跨重启丢失只是这条的一部分），**T05 的跨载体重试已补、跨 Hub"结果未知不补做"仍缺**，**T16 的 DNS 重绑定/特殊地址已补端到端对照、UDP 侧对照仍缺**，**T09 的双向恢复已完成、T10 的会话窗口与背压主干已完成，但两者都还有未做项**（T09：会话恢复总窗口的其余情形已覆盖，同会话换载体已在 P06 第二/三轮补上；T10：逐流公平调度已补（P04 第六轮），剩 ≤100 ms 时限断言），**T21/T25 存在已实现部分的返修项**（见各行），T07/T18/T20 未验证。当前**不具备**声明"§12 验收通过"的条件，也不具备把 T09/T10 记为"覆盖"的条件。
 
-**本轮之后仍缺的工作包**（按 [docs/DEVELOPMENT-PLAN.md](docs/DEVELOPMENT-PLAN.md) 的顺序）：~~**P04** 只剩逐流公平调度与 ≤100 ms 时限断言~~（仍未做）；~~**P06** 只做了"载体死亡可观测"~~——**已补**（P06 第二轮：`CarrierSource` 让载体设施活过单个载体、`CarrierHealth` 用**代（generation）**记账、`resume_grace_secs` 与 `data_fallback` 从死配置变成活配置；判据见下）；**P06 第三轮已补**：WS 黑洞（有载体、无控制进度）也判降级并按同一条 grace 换到 POST+SSE（`BLACK_HOLE_AFTER = NO_CONTROL_PROGRESS_DEGRADED_MS`，任何认证记录都算进度）——**仍未做**：黑洞期间显式停掉 WS 侧无必要背景探测（supervisor 的健康探针照旧）；**P07** ~~（UDP 命名服务与节点侧 UDP 出口、Hub relay 的 `Datagram` 转发）~~ **已补完**；**P08**（强一致共享 nonce 登记）、**P09**（forward 与控制面收尾）、**P10**（基础功能与安全门、验收矩阵）、**P11**（nginx/TLS/fuzz/HOL 等外部条件）基本未动；**P12** 只完成了"两端 release 二进制可构建且可运行"，矩阵闭环与交付清单未完成。
+**本轮之后仍缺的工作包**（按 [docs/DEVELOPMENT-PLAN.md](docs/DEVELOPMENT-PLAN.md) 的顺序）：~~**P04** 逐流公平调度~~（P04 第六轮已补：业务车道改成按流轮转，`the_payload_lane_gives_each_stream_a_turn`；**只剩** ≤100 ms 时限断言；顺带被实测纠正的一处是同一流的 `Fin` 曾越过自己的 `Data`，见 `a_fin_cannot_overtake_its_own_streams_data`）；~~**P06** 只做了"载体死亡可观测"~~——**已补**（P06 第二轮：`CarrierSource` 让载体设施活过单个载体、`CarrierHealth` 用**代（generation）**记账、`resume_grace_secs` 与 `data_fallback` 从死配置变成活配置；判据见下）；**P06 第三轮已补**：WS 黑洞（有载体、无控制进度）也判降级并按同一条 grace 换到 POST+SSE（`BLACK_HOLE_AFTER = NO_CONTROL_PROGRESS_DEGRADED_MS`，任何认证记录都算进度）——**仍未做**：黑洞期间显式停掉 WS 侧无必要背景探测（supervisor 的健康探针照旧）；**P07** ~~（UDP 命名服务与节点侧 UDP 出口、Hub relay 的 `Datagram` 转发）~~ **已补完**；**P08**（强一致共享 nonce 登记）、**P09**（forward 与控制面收尾）、**P10**（基础功能与安全门、验收矩阵）、**P11**（nginx/TLS/fuzz/HOL 等外部条件）基本未动；**P12** 只完成了"两端 release 二进制可构建且可运行"，矩阵闭环与交付清单未完成。
 
 **下一步执行计划见 [docs/DEVELOPMENT-PLAN.md](docs/DEVELOPMENT-PLAN.md)**（P00–P12；先返修上表缺陷，再补功能，最后做发布验收）。
 
@@ -143,7 +143,7 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
   - Linux（`root@192.168.100.71`，Ubuntu 22.04.5 / x86_64 / 2 核 4 GB，rustc 1.98.1）：同一命令 → 740 passed / 0 failed，`cargo exit: 0`，与 Windows 的逐条数字一致。投送方式见下方"Linux 实机回归"。
 - 二进制：`cargo build --release --bin wsnet --bin wsnetd` 在两端都成功，四个产物都以 `--help` 冒烟（退出码 0）。产物在各自的 `target/release/`，**不随仓库提交**。
 
-**已完成的工作包**：P00（状态校正与测试基础）、P01（nonce 故障隔离跨重启）、P02（TCP 发送/保留事务化）、P03（现有 UDP 路径止血）、P05（双向恢复、恢复额度与区间、RTT 估计器、Progress 合并、迟到的 Resume）。P04 做了第 1、2、3、4、6 项，**只剩逐流公平调度与 ≤100 ms 时限断言**。P06 只做了"载体死亡可观测"（第 1 项的第一半）。
+**已完成的工作包**：P00（状态校正与测试基础）、P01（nonce 故障隔离跨重启）、P02（TCP 发送/保留事务化）、P03（现有 UDP 路径止血）、P05（双向恢复、恢复额度与区间、RTT 估计器、Progress 合并、迟到的 Resume）。P04 做了第 1、2、3、4、5、6 项，**只剩 ≤100 ms 时限断言**。P06 只做了"载体死亡可观测"（第 1 项的第一半）。
 
 **未完成的工作包**：~~P06~~（三轮已补，只剩"黑洞期间停掉 WS 背景探测"）、~~P07~~（已补完）、P08（强一致共享 nonce 登记，对应发布门里的 T04）、P09（forward 与控制面收尾）、P10（基础功能与安全门、验收矩阵）、P11（nginx/TLS/fuzz/HOL）、P12（矩阵闭环与交付清单；只有二进制那一半完成）。
 
@@ -193,7 +193,7 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
 | `[socks_service_namespace]` 被解析但从不读取 | 现在真的映射 `svc.<node>.<service>.<suffix>`；形状/ slug 非法一律拒绝，后缀必须有标签边界，关闭时不解释；回归四条 |
 | 丢失的 `OpenResult` 让客户端直接放弃 | §5.2 的两段式：期限到就 `QueryResult`，答案仍走同一个 slot；再拿不到才报 `OpenUnknown`；回归用"故意不答"的 stub Hub |
 
-**仍未修复**（每一项都是独立闭环，范围与判据见 [docs/DEVELOPMENT-PLAN.md](docs/DEVELOPMENT-PLAN.md)）：~~nonce 隔离期跨重启丢失~~（P01 已修）、~~TCP 发送副作用与未确认块逐出~~（P02 已修）、**UDP 路由任务的取消信号与 `direct` route 的取消路径仍需补测**（P03 已修首包/截断/不支持组合，取消已实现但只有实现没有专属回归）、**端到端字节预算与 8 MiB 会话窗口**（P04 **进行中**：额度贯穿载体与 8 MiB 会话账本已落地并有判定性回归；独立优先控制队列、HTTP 独立控制请求路径、逐流公平调度、可等待容量通知**仍未开始**）、**双向 Resume 与恢复期限/Progress 存活性**（P05）、~~**同会话换载体**~~（P06 第二、三轮已补：载体设施活过单个载体、代记账、`resume_grace_secs` 与 `data_fallback` 变活配置、WS 黑洞判降级并换到 POST+SSE；仍剩"黑洞期间显式停掉 WS 背景探测"）、~~**UDP 命名服务与节点侧 UDP 出口及 relay `Datagram` 转发**~~（P07 已补完）、**多实例强一致共享 nonce 登记**（P08）。已完成但不等于整项通过：动态 forward 的运行中 add/remove（T21 主路径）、UDP `direct` 主路径（T25 地址/域名）、§7.3 的重传骨架（T09 下行方向）。
+**仍未修复**（每一项都是独立闭环，范围与判据见 [docs/DEVELOPMENT-PLAN.md](docs/DEVELOPMENT-PLAN.md)）：~~nonce 隔离期跨重启丢失~~（P01 已修）、~~TCP 发送副作用与未确认块逐出~~（P02 已修）、**UDP 路由任务的取消信号与 `direct` route 的取消路径仍需补测**（P03 已修首包/截断/不支持组合，取消已实现但只有实现没有专属回归）、**端到端字节预算与 8 MiB 会话窗口**（P04 **进行中**：额度贯穿载体与 8 MiB 会话账本已落地并有判定性回归；独立优先控制队列、HTTP 独立控制请求路径、可等待容量通知**仍未开始**；逐流公平调度已在 P04 第六轮补上）、**双向 Resume 与恢复期限/Progress 存活性**（P05）、~~**同会话换载体**~~（P06 第二、三轮已补：载体设施活过单个载体、代记账、`resume_grace_secs` 与 `data_fallback` 变活配置、WS 黑洞判降级并换到 POST+SSE；仍剩"黑洞期间显式停掉 WS 背景探测"）、~~**UDP 命名服务与节点侧 UDP 出口及 relay `Datagram` 转发**~~（P07 已补完）、**多实例强一致共享 nonce 登记**（P08）。已完成但不等于整项通过：动态 forward 的运行中 add/remove（T21 主路径）、UDP `direct` 主路径（T25 地址/域名）、§7.3 的重传骨架（T09 下行方向）。
 
 ### 本轮修掉的真实缺陷（都由新增测试暴露）
 
