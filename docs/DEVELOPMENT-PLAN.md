@@ -265,6 +265,21 @@
 - **按跳扣减 TTL 的澄清**：会排队的那一跳（节点侧 SOCKS UDP 的 association 队列）本来就在发送时用 `remaining_ttl(now)` 扣掉自己的等待；UDP Local Forward 的 listener 在 `pop_ready` 里丢弃并计数自己队列中超时的数据报，所以不会迟到转发。**仍做不到精确传递**：forward 的 listener→pump 之间传的是裸 `Vec<u8>`（没有入队时刻），pump 只能授予一个新预算；Hub 中继那一跳只在一次同步事件分发内存在。要真正端到端递减，需要把入队时刻随载荷一起传下去。
 - **P07 的其余部分仍未做**：UDP 命名服务的真正实现（现在是在绑定前拒绝）、**节点侧**的逐跳 UDP 中继（Hub bridge 的那一段本轮已实现）、`datagram_id` 在 Hub 侧的同样抑制。
 
+**P10 进度（续二）：T01 的固定握手向量**
+
+- **T01 缺的是"独立固定的期望向量"**，而它与"两端互相一致"是两回事：后者由既有的 Hub 测试覆盖，而两个**互相匹配的 bug** 也能做到互相一致。新增 `crates/wsnet-session/tests/handshake_vector.rs`。
+- **输入全部写死**：PSK 全 `6b`、`hub-a`/`k1`/`node-a`、`attempt_id = 0x11*16`、`ts = 1_700_000_000`、`nonce = 0x22*32`、capabilities `["flow.credit"]`、AuthOk 的 `server_nonce = 0x33*32`、`expires_at = 1_700_003_600`、`session_epoch = 0x44*16`、`session_id = 0x55*16`。写死的意义是"可复现"，不是"更真实"。
+- **两条不同性质的路径必须给出同一结果**：
+  - crate 自己的 `auth_mac` / `authok_mac` / `session_keys`；
+  - 本文件里按 §4.2/§5.1 的散文**重新抄写**的实现——canonical JSON 用字面量打出来、HMAC 输入按 `u32be(len)‖bytes` 逐字段拼（含 capabilities 的 `u32` 计数与逐项长度前缀）、HKDF 直接调 `hkdf`/`sha2`。
+  所以 canonical 编码、长度前缀规则、HKDF 标签、transcript 任何一处改动，都要在两处同时改才能通过。三处刻意用同一个 `sha2`/`hkdf` 版本，因为这里要检查的是**两份转写**而不是两套密码学库。
+- **最后一层是冻结的十六进制常量**：transcript `2eafb355…`、`K_c2s 3ad8a91b…`、`K_s2c ae24097d…`、`K_bind 33b733b5…`、Auth MAC `39eba054…`、AuthOk MAC `a5c0e318…`。这一层存在的理由只有一个：共享依赖换了实现（例如 `sha2`/`hkdf` 升版改了某个编码细节）时，两条路径会**一起**变，前面几层全都会通过。一份能无声漂移的线协议不是协议。
+- **判定性（两条，都实测并还原）**：
+  1. 把 `K_bind` 的 HKDF 标签改成 `wsnet/v1/bind2` → `the_frozen_vector_matches`（`K_bind changed`）与 `the_session_keys_are_the_hkdf_of_the_transcript_the_design_specifies` 同时失败。
+  2. 把 `Auth.ts` 从十进制字符串改成 JSON 数字（`Canonical::int`）→ 编码对照、transcript、冻结向量三条同时失败。
+- **边界如实写进文件头**：这组向量只证明"这次构建对这份输入算出这些字节"，**不证明设计本身无懈可击**；§4.2 的换 epoch 失败断言仍然没有。
+- 记录 Linux：`0a4ebad`（上一个提交）= 762 passed / 0 failed。
+
 **P10 进度（续一）：T16 的 DNS 重绑定/特殊地址端到端对照**
 
 - **T16 原来只有地址分类的单测**（`wsnet-hub/src/egress.rs` 里 `classify` 的单元测试），没有"名字解析进特殊地址空间会怎样"的端到端对照。现在有了：`a_name_resolving_into_special_space_needs_the_range_written_down`（`crates/wsnet-hub/tests/hub.rs`）。

@@ -30,3 +30,9 @@ sha2.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
+# The T01 vector re-derives the handshake from the design's prose rather than calling
+# the crate, so this file needs the primitives directly. Using the same versions the
+# implementation uses is deliberate: the point is to check two *transcriptions*, not
+# two crypto libraries.
+hkdf.workspace = true
+hmac.workspace = true

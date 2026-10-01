@@ -53,7 +53,7 @@
 
 ### 实测记录
 
-`cargo test --workspace` 为 **761 passed / 0 failed**（P08 第三轮负例落地后；按提交号对应的 Linux 记录见下），`cargo clippy --workspace --all-targets -- -D warnings` 干净。
+`cargo test --workspace` 为 **765 passed / 0 failed**（P08 第三轮负例落地后；按提交号对应的 Linux 记录见下），`cargo clippy --workspace --all-targets -- -D warnings` 干净。
 
 **二进制产物**（P12 的一部分，两端都是 `cargo build --release --bin wsnet --bin wsnetd`，产物在各自的 `target/release/`，不随仓库提交）：
 
@@ -87,7 +87,7 @@
 
 **Linux 实机回归**（root@192.168.100.71：Ubuntu 22.04.5 / x86_64 / 2 核 4 GB，Proxmox 容器；`rustc 1.98.1`；源码用 `git archive` 按提交号送过去，非本地工作树拷贝。最近一次是 `7eaec11`，即 P08 第二轮的 Hub 级端到端）；要点是这条流水线里每次提交都在两端跑同一套测试：
 
-- `cargo test --workspace --no-fail-fast` → **761 passed / 0 failed**（`f22d905`，`cargo exit: 0`，无失败 target）。与 Windows 的 760 相差一条，原因与前一轮相同且只有这一个：`crates/wsnet-auth-store/tests/shared_processes.rs` 里 `#[cfg(unix)]` 的 `kill -9` 用例需要 `kill` 命令，Windows 上不编译。这台机器上的记录点：`1560e2b` = 624、`ea5daa5` = 646、`aaf2317` = 649、`1619a34` = 651、`0009e66` = 652、`417d579` = 666、`36f1631` = 672、`228903a` = 673、`9c08414` = 698、`439b11f` = 701、`de4894e` = 719、`1887489` = 726、`1bf75c0` = 727、`a4f172a` = 728、`953ea0d` = 730、`e7eb7a3` = 732、`eca6204` = 733、`c44c878` = 735、`da219c1` = 736、`2564b4d` = 737、`cff95f4` = 738、`ffea2fb` = 739、`bc080dc` = 740、`f724609` = 740、`67411c7` = 741、`508885c` = 742、`331fddf` = 752、`7eaec11` = 754、`6ff48b5` = 755、`a14bdcf` = 757、`7f8b1f5` = 758、`f22d905` = 761，三十二个点都没有失败。
+- `cargo test --workspace --no-fail-fast` → **762 passed / 0 failed**（`0a4ebad`，`cargo exit: 0`，无失败 target）。与 Windows 的 764 相差一条，原因与前一轮相同且只有这一个：`crates/wsnet-auth-store/tests/shared_processes.rs` 里 `#[cfg(unix)]` 的 `kill -9` 用例需要 `kill` 命令，Windows 上不编译。这台机器上的记录点：`1560e2b` = 624、`ea5daa5` = 646、`aaf2317` = 649、`1619a34` = 651、`0009e66` = 652、`417d579` = 666、`36f1631` = 672、`228903a` = 673、`9c08414` = 698、`439b11f` = 701、`de4894e` = 719、`1887489` = 726、`1bf75c0` = 727、`a4f172a` = 728、`953ea0d` = 730、`e7eb7a3` = 732、`eca6204` = 733、`c44c878` = 735、`da219c1` = 736、`2564b4d` = 737、`cff95f4` = 738、`ffea2fb` = 739、`bc080dc` = 740、`f724609` = 740、`67411c7` = 741、`508885c` = 742、`331fddf` = 752、`7eaec11` = 754、`6ff48b5` = 755、`a14bdcf` = 757、`7f8b1f5` = 758、`f22d905` = 761、`0a4ebad` = 762，三十三个点都没有失败。
 - `cargo clippy --workspace --all-targets -- -D warnings` → 干净（1m17s）。
 - `cargo build --release`（工作区自带的 `lto = "thin"`、`codegen-units = 1`）→ 成功。最近一次是在 `8d2f0c7` 上重建：`wsnet` 9,769,096 B、`wsnetd` 5,821,624 B（此前 `aaf2317` 上是 9,705,072 / 5,821,616 B）。
 - 用 release 二进制跑明文 `ws` 回归 → PASS：SOCKS5 CONNECT 与 SOCKS5 UDP ASSOCIATE 都经 `ws://…/w` 往返，且 `carrier bindings seen: ws=1 post=0 sse=0`（这条断言是"确实走了 `GET /w`、没有悄悄退回 POST+SSE"的证据）。
@@ -99,7 +99,7 @@ DESIGN.md §12 的原文是"**均待实现后运行**……下列是计划，不
 
 | ID | 现状 | 依据 / 缺什么 |
 | --- | --- | --- |
-| T01 | 部分 | `wsnet-crypto` 方向密钥/AAD 单测 + `wsnet-hub` 断言派生的会话密钥能开 AuthOk 之后的记录；**没有独立固定的握手期望向量**，也没有换 epoch 的失败断言 |
+| T01 | **覆盖（固定握手向量 + 两条独立路径）** | `wsnet-crypto` 方向密钥/AAD 单测 + `wsnet-hub` 断言派生的会话密钥能开 AuthOk 之后的记录；**新增固定向量** `crates/wsnet-session/tests/handshake_vector.rs`：所有输入写死（PSK 全 `6b`、`hub-a`/`k1`/`node-a`、`attempt_id=0x11*16`、`ts=1700000000`、`nonce=0x22*32`、capabilities `["flow.credit"]`、`authok` 的 `server_nonce=0x33*32` 等），并且**两条不同性质的路径**必须给出同一结果：一条是 crate 自己的 `auth_mac`/`session_keys`，另一条是本文件里按 §4.2/§5.1 散文**重新抄写**的实现（canonical JSON 用字面量打出来、HMAC 输入按 `u32be(len)‖bytes` 逐字段拼、HKDF 直接调 `hkdf`/`sha2`）。因此 canonical 编码、长度前缀规则、HKDF 标签、transcript 任何一处改动都必须同时改两处才能过；最后一层是**冻结的十六进制常量**（transcript `2eafb355…`、`K_c2s 3ad8a91b…`、`K_s2c ae24097d…`、`K_bind 33b733b5…`、Auth MAC `39eba054…`、AuthOk MAC `a5c0e318…`），它负责抓住"共享依赖变了导致两条路径一起变"这种情况。判定性：把 `K_bind` 的 HKDF 标签改成 `wsnet/v1/bind2` → 冻结向量与独立推导两条同时失败（`K_bind changed`）；把 `Auth.ts` 从十进制字符串改成 JSON 数字 → 编码、transcript、冻结向量三条同时失败。都已实测还原。**这条向量的边界**：它只证明"这次构建对这份输入算出这些字节"，不证明设计本身无懈可击；换 epoch 的失败断言仍缺 |
 | T02 | 覆盖 | `PacketNo` 不可复用且禁止回绕、旧 epoch 会话失效都有单测；stream_id 分配改 CAS 后不会再回绕复用（新增边界回归） |
 | T03 | 覆盖 | `nonce.rs`：并发仅一次登记、满载不驱逐有效记录、窗口内重放始终被拒、未来 timestamp 覆盖整个可接受区间 |
 | T04 | **部分（同主机多实例共享登记已实现并跨进程验证；跨主机仍缺）** | 重启拒重放已覆盖（持久日志 + Hub 测试）。`wsnet-auth-store` 的 `lock` 模块在打开持久 nonce 日志前对 `<log>.lock` 取得排他系统锁（Unix `libc::flock`；Windows 以 `share_mode(0)` 打开，**不是** `LockFileEx`），第二个持有者在 `Hub::new` 就拿到 `AuthStoreError::StoreLocked{path, holder}`。锁由内核在进程退出时释放，不留需手工清理的哨兵文件；持有者把 `pid` 写进独立文件 `<log>.holder`。**这条锁只保证"同一个日志路径不被两个进程打开"**，它既不限制不同路径或内存模式的同 `hub_id` 实例，也没有让多副本正确协作。**§5.1 的共享登记现在有了同主机的实现**：`server.auth_nonce_db` 指向一个 SQLite 库（`wsnet-auth-store/src/shared.rs`），唯一性是 nonce 键 `(hub_id,key_id,node_id,nonce)`，窗口/时钟/容量检查与插入在同一个 `BEGIN IMMEDIATE` 事务里完成，`synchronous = FULL` 保证 `Ok` 只在提交之后、任何错误都拒绝（无内存回退），完整性检查失败则**启动失败**而不是当空库重建。跨进程验证在 `crates/wsnet-auth-store/tests/shared_processes.rs`：两个**独立子进程**争同一个 nonce 只有一个成功（另一个拿到 `Duplicate`）、`kill -9` 之后登记仍在、不可读的"数据库"是错误。~~隔离期只存在内存~~——**P01 已修**（见下方缺陷表）。**仍缺**：跨主机的权威端（PostgreSQL 或其等价物）没有实现，所以"同一 `hub_id` 跨主机只能有一个副本"仍不成立；两个键同时配置由校验拒绝。**测试覆盖的边界**：上面那两条跨进程测试证明的是跨进程可见性与拒绝种类，**没有**制造事务真正重叠的时序——把 `BEGIN IMMEDIATE` 换成 `DEFERRED` 后它们照样通过（已实测），因此 `IMMEDIATE` 是构造上的选择而非测试证明的性质。跨 Hub 不共享 `hub_id` 的行为仍没有测试。这是本仓库唯一一处自有 `unsafe`（`libc::flock`，仅 Unix），为此本 crate 用 `deny(unsafe_code)` 而非 `forbid` |
