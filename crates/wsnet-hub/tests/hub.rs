@@ -2552,3 +2552,198 @@ impl WebSocketClient {
         Some((opcode, payload))
     }
 }
+
+// ---------------------------------------------------------------------------
+// Section 9.3 end to end
+// ---------------------------------------------------------------------------
+
+/// Opens one address destination through a fresh Hub and returns the connection,
+/// the node, and the `OpenResult` the Hub produced for it.
+///
+/// A Hub exit answers from its own task rather than inside the POST that asked for
+/// it, so the answer is read off an SSE downlink installed *before* the `Open`:
+/// otherwise the record would be produced with no carrier waiting for it.
+async fn open_address_through_hub(
+    acl: Vec<AclRule>,
+    destination: Destination,
+    tag: u8,
+) -> (TestServer, NodeSession, RawConn, OpenResultFields) {
+    let server = start_with(acl, Vec::new()).await;
+    let node = authenticate(&server).await;
+    node.register(&server, Vec::new(), tag).await;
+
+    // A bind proof is single-use, so the proof gets its own nonce: reusing the
+    // registration's tag would be refused as a replay before any `Open` is read.
+    let proof = node.proof("GET", "/e", b"", tag.wrapping_add(0x40));
+    let mut conn = RawConn::connect(server.addr).await;
+    conn.write(
+        format!("GET /e HTTP/1.1\r\nHost: 127.0.0.1\r\n{BIND_PROOF_HEADER}: {proof}\r\n\r\n")
+            .as_bytes(),
+    )
+    .await;
+    let head = conn
+        .read_until(b"\r\n\r\n")
+        .await
+        .expect("the SSE head must arrive");
+    assert!(String::from_utf8_lossy(&head).starts_with("HTTP/1.1 200"));
+
+    let sequence = node.next_open.fetch_add(1, Ordering::SeqCst);
+    let mut request_id = [0x41u8; 16];
+    request_id[..8].copy_from_slice(&sequence.to_be_bytes());
+    let open = OpenFields {
+        request_id,
+        stream_id: 1,
+        proto: Proto::Tcp,
+        destination,
+        via: Vec::new(),
+    };
+    let response = node
+        .post_one(
+            &server,
+            node.seal(MessageKind::Open, open.to_canonical(), Vec::new()),
+        )
+        .await;
+    assert_eq!(response.status, 200);
+
+    // The answer can arrive either way and both are correct: a refusal is quick
+    // enough that the reply's own drain picks the record up, while a finished dial
+    // answers from the exit task after the reply has gone out. Accepting both is not
+    // laxness — the test is about *what* the answer says, and both carriers are the
+    // same session.
+    if let Some(fields) = node
+        .reply_records(&response)
+        .iter()
+        .find(|record| record.kind == MessageKind::OpenResult)
+        .map(|record| OpenResultFields::from_canonical(&record.metadata).expect("OpenResult"))
+    {
+        return (server, node, conn, fields);
+    }
+
+    // A *refused* `Open` can be answered by the exit task after the reply has already
+    // gone out, so the answer may arrive on the SSE downlink instead of in the POST
+    // that asked for it. Reading it off the subscription is not a workaround: it is
+    // how section 6.2 delivers anything an asynchronous task produces.
+    //
+    // The loop must *read the socket* between drains. Waiting on `b"\n\n"` does not
+    // work here and the reason is worth keeping: the SSE body's first item is the
+    // `: connected` comment, so the frame boundary this test would wait for is already
+    // in the buffer from the moment the subscription starts. `RawConn::wait_for`
+    // returns immediately, the drain sees nothing new, and the loop spins — which in a
+    // test would have shown up as nothing more informative than "no answer", because
+    // the answer was sitting unread on the socket the whole time.
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    loop {
+        tokio::time::timeout(Duration::from_millis(200), conn.fill())
+            .await
+            .unwrap_or(false);
+        for envelope in drain_sse_events(&mut conn) {
+            let record = node.open_envelope(&envelope);
+            if record.kind == MessageKind::OpenResult {
+                let fields =
+                    OpenResultFields::from_canonical(&record.metadata).expect("OpenResult");
+                return (server, node, conn, fields);
+            }
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the Hub never answered the Open, in the reply or on the downlink"
+        );
+    }
+}
+
+/// Section 9.3 at the two places a rebind would have to get through, end to end.
+///
+/// The first gate sees a *name*, which cannot be checked: `AclQuery::ip` is `None`
+/// while the destination is still `localhost`. The second gate sees each resolved
+/// candidate and classifies it. This test drives both with the same name and the
+/// same address, and the only difference between the two halves is whether the
+/// operator wrote the range down.
+///
+/// * A rule that names the host but no CIDR plans the route and is then refused at
+///   the resolved candidate, with the class named in the detail. That refusal is the
+///   point: a name resolving into loopback space is exactly how a rebind into a local
+///   service would look, and an allowlist entry that named the host must not be
+///   enough to reach it.
+/// * Adding a rule that writes `127.0.0.1/32` down admits the same name, and bytes
+///   actually flow. Without this half the first assertion would also pass for a Hub
+///   that simply could not dial at all, which is why both halves are here.
+#[tokio::test]
+async fn a_name_resolving_into_special_space_needs_the_range_written_down() {
+    within(async {
+        let echo = TcpListener::bind("127.0.0.1:0").await.expect("echo listener");
+        let port = echo.local_addr().expect("bound").port();
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut socket, _)) = echo.accept().await else {
+                    return;
+                };
+                tokio::spawn(async move {
+                    let (mut reader, mut writer) = socket.split();
+                    let _ = tokio::io::copy(&mut reader, &mut writer).await;
+                });
+            }
+        });
+
+        // (1) The host is named; no range is written down.
+        let mut by_name = rule(NODE_ID, AclAction::ConnectAddress, None, None);
+        by_name.ports = Some(vec![port]);
+        let (server, _node, _conn, refused) =
+            open_address_through_hub(vec![by_name.clone()], Destination::address("localhost", port), 1)
+                .await;
+        assert_eq!(
+            refused.status,
+            OpenStatus::Denied,
+            "a name that resolves into loopback space must not be dialled on a \
+             host-only rule: {refused:?}"
+        );
+        assert!(
+            refused.detail.contains("egress refused") && refused.detail.contains("loopback"),
+            "the refusal must name the address class it refused: {}",
+            refused.detail
+        );
+        end_hub(server).await;
+
+        // (2) The same name, plus a rule that writes the range down.
+        let mut range = rule(NODE_ID, AclAction::ConnectAddress, None, None);
+        range.host_cidr = Some("127.0.0.1/32".to_string());
+        range.ports = Some(vec![port]);
+        let (server, node, mut conn, admitted) = open_address_through_hub(
+            vec![by_name, range],
+            Destination::address("localhost", port),
+            2,
+        )
+        .await;
+        assert_eq!(
+            admitted.status,
+            OpenStatus::Ok,
+            "with the range written down the same name must be admitted: {admitted:?}"
+        );
+
+        // And the leg really carries bytes, so `Ok` is not just an answer shape.
+        let data = DataFields {
+            stream_id: 1,
+            offset: 0,
+        };
+        let response = node
+            .post_one(
+                &server,
+                node.seal(
+                    MessageKind::Data,
+                    data.to_canonical(),
+                    b"rebind shape".to_vec(),
+                ),
+            )
+            .await;
+        assert_eq!(response.status, 200);
+        let echoed = read_sse_data(&mut conn, &node, 1).await;
+        let opened = node.open_envelope(&echoed);
+        assert_eq!(
+            opened.payload.as_slice(),
+            b"rebind shape".as_slice(),
+            "the target echoed what was sent"
+        );
+
+        end_hub(server).await;
+    })
+    .await;
+}

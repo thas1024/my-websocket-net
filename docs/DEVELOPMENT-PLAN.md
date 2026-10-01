@@ -265,6 +265,17 @@
 - **按跳扣减 TTL 的澄清**：会排队的那一跳（节点侧 SOCKS UDP 的 association 队列）本来就在发送时用 `remaining_ttl(now)` 扣掉自己的等待；UDP Local Forward 的 listener 在 `pop_ready` 里丢弃并计数自己队列中超时的数据报，所以不会迟到转发。**仍做不到精确传递**：forward 的 listener→pump 之间传的是裸 `Vec<u8>`（没有入队时刻），pump 只能授予一个新预算；Hub 中继那一跳只在一次同步事件分发内存在。要真正端到端递减，需要把入队时刻随载荷一起传下去。
 - **P07 的其余部分仍未做**：UDP 命名服务的真正实现（现在是在绑定前拒绝）、**节点侧**的逐跳 UDP 中继（Hub bridge 的那一段本轮已实现）、`datagram_id` 在 Hub 侧的同样抑制。
 
+**P10 进度（续一）：T16 的 DNS 重绑定/特殊地址端到端对照**
+
+- **T16 原来只有地址分类的单测**（`wsnet-hub/src/egress.rs` 里 `classify` 的单元测试），没有"名字解析进特殊地址空间会怎样"的端到端对照。现在有了：`a_name_resolving_into_special_space_needs_the_range_written_down`（`crates/wsnet-hub/tests/hub.rs`）。
+- **它跑的是同一个名字两遍**，两遍之间只差一件事——操作员有没有把地址段写下来。名字是 `localhost`，它在这台机器上解析出 `::1` 和 `127.0.0.1`（实测），所以第一道门（看名字，`AclQuery::ip == None`，无法检查）通过，第二道门（看每个已解析候选，分类）必须挡住。
+  - 第一遍：`ConnectAddress` 规则写了 host 与 port，**没写 `host_cidr`** → `OpenResult{Denied}`，detail 里点名 `loopback`。这正是"一个没写地址段的 allowlist 条目不得够到 loopback 空间"。
+  - 第二遍：同一个名字，再加一条写死 `127.0.0.1/32` 的规则 → `OpenResult{Ok}`，并且**真的发了一个 `Data` 并收到目标回显**，所以 `Ok` 不只是回答的形状。
+  - 两半缺一不可：只有前半的话，一个"根本拨不出去"的 Hub 也能让断言通过。
+- **判定性（实测后还原）**：把第二道门从 `explicit`（只认写了 CIDR 的规则）换成 `all`（等于不再有第二道门），前半立刻失败在 `status: Ok`——也就是名字解析进 loopback 空间被真的拨了出去。恢复后通过。
+- **仍未做**：UDP 出口侧没有同类对照（Hub 的 UDP exit 走 `check`，但只有共享代码，没有端到端用例）；§9.3 "检查的地址与连接的地址必须是同一个"在 UDP 上没有对照。
+- **测试本身踩到并记下的一个坑**（写在注释里，因为它会伪装成"Hub 没回答案"）：SSE body 的第一项是 `: connected` 注释，所以 `wait_for(b"\n\n")` **在订阅建立的那一刻就已经满足**——它立刻返回、drain 什么也没看到、循环空转，而答案其实一直躺在 socket 上没被读。正确写法是每轮 `timeout(200ms, conn.fill())`，即真的读一次 socket。
+
 **P07 进度（续四）：UDP 命名服务真正实现——§7.4 的 route-bound 元数据**（第五块）
 
 - **"指向命名服务的 UDP forward"不再是拒绝，而是一个形态**。原状：`ForwardUdpOpener` 拒绝一切 `host_port() == None` 的目标（即一切 `ServiceTarget`），且配置/CLI/控制面三道都在**绑定之前**拒绝这种组合，因为当时唯一可能的结果是"listener 报 `BOUND`、每个数据报被丢弃"。现在数据报**可以不携带地址**：§7.4 的 route-bound 形态把 `host`/`port` 两个字段**都省略**（不是空值），由这条 route 的 `Open` 目标在出口处决定，出口按自己的配置解析。§7.6 有意不把发布方的本地目标放进目录，所以调用方本来就没有地址可写——写一个出来就是对一台它看不见的机器的断言。
