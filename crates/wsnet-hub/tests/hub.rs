@@ -1013,6 +1013,131 @@ async fn a_durable_nonce_store_rejects_an_auth_replayed_across_a_restart() {
     .await;
 }
 
+/// The §5.1 negatives, against the shared registry specifically: a timestamp from
+/// the future, a node that has spent its registration budget, and an `Auth` sealed
+/// for a different Hub.
+///
+/// The first two are the store's own rules, so what this adds is that they are
+/// reachable *through the Hub* — a store that refuses correctly is no use if the
+/// admission path never asks it. The third is the Hub's own check, and it is the one
+/// that keeps one Hub's keys from authenticating at another.
+#[tokio::test]
+async fn a_shared_registry_refuses_a_future_stamp_a_full_node_and_another_hub() {
+    within(async {
+        let dir = scratch_dir("shared-negatives");
+        let db = dir.join("auth-nonces.db");
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let window = 60;
+        let config = ServerConfig {
+            server: ServerSection {
+                hub_id: HUB_ID.to_string(),
+                listen: LISTEN.to_string(),
+                auth_window_secs: window,
+                // Two registrations per node, so the third is the capacity case.
+                auth_nonce_max_per_node: 2,
+                auth_nonce_db: Some(db.clone()),
+                ..ServerSection::default()
+            },
+            nodes: Vec::new(),
+            acl: Vec::new(),
+        };
+        let secrets = NodeSecrets::new().with(NODE_ID, KEY_ID, psk());
+        let hub = Arc::new(Hub::new(config, secrets).unwrap());
+        let serving = Arc::clone(&hub);
+        let serve = tokio::spawn(async move {
+            let _ = serving.serve(listener).await;
+        });
+        let server = TestServer {
+            hub,
+            addr,
+            serve: Some(serve),
+        };
+
+        // Seals one `Auth` and returns its body.
+        let attempt = |fields: AuthFields| {
+            let mac = auth_mac(&psk(), &fields);
+            let record = Record::new(MessageKind::Auth, fields.to_canonical(&mac));
+            encode_for_path("/m", &[record.encode().unwrap()])
+        };
+
+        // An `Auth` sealed for another Hub, with the same PSK: the record verifies,
+        // and the Hub still refuses it because it is not this Hub's.
+        //
+        // This comes *before* the budget cases on purpose. Run last, it would be
+        // refused by the capacity rule instead — the same 404 for a different reason,
+        // which is how the first version of this test passed while the check it meant
+        // to exercise was disabled.
+        let mut elsewhere = auth_fields(NODE_ID, [0x95; 32]);
+        elsewhere.hub_id = "hub-b".to_string();
+        let body = attempt(elsewhere);
+        let other = http_request(server.addr, "POST", "/m", &[], &body).await;
+        assert_eq!(
+            other.status, 404,
+            "an Auth for another Hub must not authenticate here: {other:?}"
+        );
+
+        // A timestamp past the whole acceptable interval: the record is well formed
+        // and correctly sealed, and it is still refused.
+        let mut future = auth_fields(NODE_ID, [0x91; 32]);
+        future.ts = now_secs() + window as i64 + 10;
+        let body = attempt(future);
+        let response = http_request(server.addr, "POST", "/m", &[], &body).await;
+        assert_eq!(
+            response.status, 404,
+            "a future timestamp must be refused rather than registered: {response:?}"
+        );
+
+        // The budget is two per node: the third distinct nonce is refused. Reaching
+        // this with the budget still free is what makes the two refusals above
+        // attributable to their own rules.
+        for nonce in [[0x92; 32], [0x93; 32]] {
+            let body = attempt(auth_fields(NODE_ID, nonce));
+            let response = http_request(server.addr, "POST", "/m", &[], &body).await;
+            assert_eq!(response.status, 200, "within the budget: {response:?}");
+        }
+        let body = attempt(auth_fields(NODE_ID, [0x94; 32]));
+        let full = http_request(server.addr, "POST", "/m", &[], &body).await;
+        assert_eq!(
+            full.status, 404,
+            "a node past its registration budget must be refused: {full:?}"
+        );
+        // §5.1: a full store does not evict valid records, so the earlier nonce is
+        // still a replay rather than having been dropped to make room.
+        let body = attempt(auth_fields(NODE_ID, [0x92; 32]));
+        let still_replay = http_request(server.addr, "POST", "/m", &[], &body).await;
+        assert_eq!(
+            still_replay.status, 404,
+            "the refused registration must not have evicted a valid one"
+        );
+
+        // An `Auth` sealed for another Hub, with the same PSK: the record verifies,
+        // and the Hub still refuses it because it is not this Hub's.
+        let mut elsewhere = auth_fields(NODE_ID, [0x95; 32]);
+        elsewhere.hub_id = "hub-b".to_string();
+        let body = attempt(elsewhere);
+        let other = http_request(server.addr, "POST", "/m", &[], &body).await;
+        assert_eq!(
+            other.status, 404,
+            "an Auth for another Hub must not authenticate here: {other:?}"
+        );
+        // The two accepted registrations are still the store's records: registering
+        // them did not register the node (that takes a `Hello`), so what this checks
+        // is that the refusals did not disturb what was already there.
+        let body = attempt(auth_fields(NODE_ID, [0x93; 32]));
+        let still_there = http_request(server.addr, "POST", "/m", &[], &body).await;
+        assert_eq!(
+            still_there.status, 404,
+            "an accepted nonce must still be a replay after the refusals"
+        );
+        assert!(
+            !server.hub.is_node_registered(NODE_ID),
+            "an Auth alone does not register a node; only its Hello does"
+        );
+    })
+    .await;
+}
+
 /// §5.1: a damaged store closes authentication for `2W + margin` without
 /// taking the Hub down, so an operator can still see the decoy site.
 #[tokio::test]

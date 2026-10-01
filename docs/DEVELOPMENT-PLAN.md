@@ -320,6 +320,13 @@
 - **一条差点变成假通过的测试，值得单独记**：两条新测试第一次跑"通过"了，但**测试体从未执行**——这个文件里的 `within(async { ... })` 是普通 async 函数，必须 `}).await;` 结尾，而我写成了 `});`。编译器其实报了 `unused implementer of Future: futures do nothing unless you .await or poll them`，而我按习惯只看了 `^error|^warning` 的前几行、没读到它；`cargo clippy --all-targets -- -D warnings` 会直接把它变成错误，这也是为什么"clippy 干净"是这套流程里不能省的一步。发现方式是给测试加 `eprintln!` 诊断后**完全没有输出**，于是回头看日志才看到那条 warning。
 - **判定性验证**：把 Hub 的 `(None, Some(path))` 分支改回 `DurableNonceStore::in_memory`（即"忽略共享库"）后，测试在 `assert!(db.exists())` 上失败（库根本没被创建）——已实测，随后已还原。
 
+**P08 进度（第三轮：Hub 级的三个负例，以及又一例"通过了但没测到"）**：
+
+- 新增 `a_shared_registry_refuses_a_future_stamp_a_full_node_and_another_hub`：同一个 Hub（`auth_nonce_db` + `auth_window_secs=60` + `auth_nonce_max_per_node=2`）上验三件事——超出窗口的未来 `ts` 被拒（记录本身格式正确、MAC 正确）；把预算用满后第三个不同 nonce 被拒，且**满载不驱逐**（先前那条仍是 replay）；用同一个 PSK 为**另一个 `hub_id`** 封的 `Auth` 被拒。
+- **又一例"通过了但没测到"（与上一轮的 `.await` 是同一类问题的另一种形态）**：这三个负例第一次写完就通过了，但把 Hub 里 `fields.hub_id != self.hub_id` 这条检查改成 `if false` 之后**测试照样通过**——因为"另一个 hub"那条排在容量用例**之后**，此时该节点的预算（2）已经用满，它被容量规则拒了，返回的是同一个 404。**一个负例排在耗资源的用例之后，会因为另一个原因通过。** 修法是把"另一个 hub"移到容量用例之前，并把理由写在测试里；此时再把那条检查改成 `if false`，测试立刻失败（`left: 200, right: 404`），已实测。
+- 这个坑与项目早先记录的"两个独立上限取最小值时，只断言'被拒绝了'的测试会退化成形状钉"是同一条教训的第三次出现：**负例要放在能让它只被目标规则拒绝的位置**。
+
+
 
 
 ### P09：forward与控制面收尾
