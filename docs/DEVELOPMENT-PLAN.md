@@ -518,17 +518,25 @@
 
 | 验收项 | 需要新增/补强的关键证据 | 主依赖 |
 | --- | --- | --- |
-| T01–T03 | 独立固定握手向量、AAD换Hub/epoch拒绝、计数/offset边界、并发与满载nonce | P01、P02、P08 |
+| T01–T03 | ~~独立固定握手向量、AAD换Hub/epoch拒绝~~（P10 第一轮已补换 epoch 的改标签断言）、计数/offset边界、并发与满载nonce | P01、P02、P08 |
 | T04 | 持久故障隔离、真实多进程共享原子登记、跨Hub Auth拒绝 | P01、P08 |
-| T05–T06 | 跨载体Open/QueryResult只拨一次，跨Hub unknown不补做；候选唯一赢家和落选资源释放 | P06 |
+| T05–T06 | ~~跨载体Open/QueryResult只拨一次~~（P06 已补），~~跨Hub unknown不补做~~（P10 第一轮已补）；候选唯一赢家和落选资源释放仍未端到端 | P06 |
 | T07–T10 | 真数据fallback、随机framing/Fin先到；冲突/越界显式Reset；双向恢复、共享预算和控制优先 | P02、P04–P06 |
 | T11–T12 | association关闭、来源/端口/FRAG/超长/截断/TTL/IPv6/多目标隔离；HOL数据记录 | P03、P07、P11 |
 | T13–T14 | banner不早于Ready，中间hop失败逆序回收；旧lease回调不能删新注册 | P06、P07、P09 |
-| T15–T17 | 错sid/BindProof隔离；DNS重绑定、混合解析地址和特殊地址；伪造来源头不绕限流、失败外观预算 | P01、P08及出口/HTTP安全测试 |
+| T15–T17 | 错sid/BindProof隔离；~~DNS重绑定、混合解析地址和特殊地址~~（P10 第一轮补了 UDP 侧；"连接已检查地址"在 UDP 上是结构性保证，见下）；伪造来源头不绕限流、失败外观预算 | P01、P08及出口/HTTP安全测试 |
 | T18–T20 | nginx H1/H2跨sid不混流、SSE flush/WS upgrade；TLS拒错误证书、PFS配置；parser fuzz和内存约束 | P11 |
 | T21–T25 | 真实CLI配置等价、重启/目录/revision；NodeAddress专属权限；虚拟域名/TLS诊断；UDP完整生命周期 | P03、P07、P09 |
 
 T16重点：可控DNS在查询之间切换为loopback/link-local等地址、同一答案含允许/拒绝地址；出口只连接已经检查的具体IP，不二次解析。测试使用受控本地目标，不做未经授权外部扫描。
+
+**P10 进度（第一轮：T01 换 epoch 失败断言、T05 跨 Hub 结果未知不补做、T16 UDP 侧二次检查）**：
+
+- **T01**：此前 `EpochMismatch` 是**解密前**在明文头上判的，所以它什么也没说明"头对上之后会怎样"。而明文头是路径上任何人都能改的：攻击者可以把另一 epoch 下产生的记录**改标签**成本会话的 epoch 再重放。新增断言：把另一 epoch 封出的记录的头改成当前 epoch，再用**同一把 key、同一上下文**去 `open`，必须仍然 `AuthFailed`（epoch 同时进 AAD 与密钥调度）；并断言那条记录在它自己的上下文里**有效**，所以上面的拒绝来自改标签而不是坏的 seal。判定性：从 AAD 里去掉 `session_epoch` → 失败于 `called Result::unwrap_err() on an Ok value: OpenedEnvelope { … }`。
+- **T05**：跨 Hub"结果未知不自动补做"是 T05 措辞里最后一条没有测试的。stub Hub 新增 `answer_queries: false`——`hold_open` 只模拟"记录丢了"（可恢复），这个开关模拟"对端没了"（必须失败），两者是不同故障所以是两个开关。新增 `an_unknown_open_outcome_is_not_retried_on_another_hub`：节点走完 §5.2 的期限+查询+宽限后必须报 `NodeError::OpenUnknown`，而第二个 Hub **健康且会立刻回 Ok**，所以"重试"这个错误实现是有吸引力的（会返回流）。判定性：在 `NodeRuntime::flow_opener` 里对 `OpenUnknown` 换 Hub 重开 → 失败于 `an unanswered open was reported as a carried flow (stream_id 1)`。**写这条测试时踩到两个坑**：(a) 第二个 stub 必须**以 hub-b 身份**握手，否则会话永远不是 Ready，"不该重试"就退化成"没有可重试的 Hub"，测试会因为错误的原因通过；(b) 就绪要**轮询等待**，不能在 `start()` 后立刻断言。
+- **T16**：UDP 侧的两个缺口都补了对照：`a_udp_route_connects_to_the_address_it_checked`（多候选名字 + 只写 `127.0.0.1/32`，数据报真的往返到那个地址）、`a_udp_route_whose_only_candidates_are_refused_is_refused`（第一道门放行名字、无 CIDR 规则 → 每个候选都被第二道门拒，拒绝信息点名 `loopback`）、`a_udp_route_uses_the_checked_candidate_not_a_fresh_lookup`（只写 `::1/128`）。判定性：候选循环改成只看第一个 → 第一条失败于 `the permitted candidate must be used: egress refused a loopback address`（`left: Denied, right: Ok`）。
+- **如实标注的边界**：把"连接已检查的候选"换成"连接时重新解析名字"→ 这些测试**照样通过**（这台机器的 `getaddrinfo` 对 UDP 先给 `127.0.0.1`，正好是被允许的候选；改测只允许 `::1/128` 也一样通过，因为重解析仍会拿到 `::1`）。没有解析器答案顺序的控制权，这个变异不可判定，所以这条性质在这里是**结构性**保证——连接点作用域内没有名字，只有刚被策略批准的 `SocketAddr`——而不是测试证明的性质。这一条写进了测试的文档注释与 README 行，避免下一轮把它当成已证性质。
+- **仍未做（P10 其余）**：T03 的并发/满载 nonce 补充、T06 候选竞争端到端、T07 的 WS 黑洞背景请求关闭、T08 的冲突重叠/超限显式 Reset、T11 多 association 交错、T13 "banner 不早于 Ready"、T14 旧 lease 回调、T15 的伪造来源头、T17/T19/T21/T22 的剩余子项、以及 T18/T20（外部条件，P11）。
 
 ### P11：外部条件与故障实测
 

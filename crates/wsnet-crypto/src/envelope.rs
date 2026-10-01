@@ -325,6 +325,33 @@ mod tests {
             open(&KEY, &other_epoch, Direction::ClientToServer, &envelope).unwrap_err(),
             EnvelopeError::EpochMismatch
         );
+
+        // **Swapping the epoch in the header is not enough.** The cleartext header is
+        // editable by anyone on the path, so a record produced under another epoch can be
+        // relabelled with this session's epoch before it is replayed. The epoch is also in
+        // the AAD *and* in the key schedule, so the relabelled record must still fail
+        // authentication rather than open — even though the receiver supplies the very
+        // same key it would have used. This is the half the `EpochMismatch` assertion above
+        // cannot see: that one is refused before decryption, so it says nothing about what
+        // happens when the header *does* match.
+        let epoch_b = [9u8; 16];
+        let ctx_b = EnvelopeContext::new("hub-a", [1u8; 16], epoch_b);
+        let sealed_b = seal(&KEY, &ctx_b, Direction::ClientToServer, n, b"business").unwrap();
+        let mut relabelled = sealed_b.clone();
+        relabelled[1..1 + SESSION_EPOCH_LEN].copy_from_slice(&ctx().session_epoch);
+        assert_eq!(
+            open(&KEY, &ctx(), Direction::ClientToServer, &relabelled).unwrap_err(),
+            EnvelopeError::AuthFailed,
+            "a record relabelled with this session's epoch must not open"
+        );
+        // The record is genuinely valid in its own context, so the refusal above is the
+        // relabelling and not a broken seal.
+        assert_eq!(
+            open(&KEY, &ctx_b, Direction::ClientToServer, &sealed_b)
+                .unwrap()
+                .plaintext,
+            b"business"
+        );
     }
 
     /// Distinct hub ids of different lengths must not collide in the AAD.

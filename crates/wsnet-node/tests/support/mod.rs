@@ -59,6 +59,14 @@ pub struct StubConfig {
     /// stub has to be able to lose one on purpose: it records the `Open`, says
     /// nothing, and answers only when the node's `QueryResult` arrives.
     pub hold_open: bool,
+    /// Whether the stub answers a `QueryResult` at all.
+    ///
+    /// `hold_open` alone models a *lost* answer, which is recoverable. Setting this to
+    /// false as well models an answer that never comes, which is what makes the node
+    /// reach the end of §5.2's sequence and report an unknown outcome. The two are
+    /// separate because they are different failures: "the record was dropped" must
+    /// recover, "the peer is gone" must fail closed.
+    pub answer_queries: bool,
     /// How many `QueryResult` records the stub received.
     pub queries: Arc<AtomicUsize>,
 }
@@ -75,6 +83,7 @@ impl Default for StubConfig {
             services: Vec::new(),
             echo: true,
             hold_open: false,
+            answer_queries: true,
             queries: Arc::new(AtomicUsize::new(0)),
         }
     }
@@ -85,6 +94,19 @@ impl StubConfig {
     pub fn losing_open_results() -> Self {
         StubConfig {
             hold_open: true,
+            ..StubConfig::default()
+        }
+    }
+
+    /// A stub that never answers an `Open` at all, not even when asked.
+    ///
+    /// This is the black-holed peer of §5.2: the node's `Open` is registered, the answer
+    /// never arrives, and the follow-up `QueryResult` is ignored. The node must end up
+    /// reporting an unknown outcome rather than a success it cannot back.
+    pub fn never_answers_an_open() -> Self {
+        StubConfig {
+            hold_open: true,
+            answer_queries: false,
             ..StubConfig::default()
         }
     }
@@ -378,6 +400,11 @@ async fn serve_connection(
             }
             SessionEvent::QueryResult(fields) => {
                 config.queries.fetch_add(1, Ordering::SeqCst);
+                if !config.answer_queries {
+                    // The peer is gone: the query is recorded and deliberately unanswered,
+                    // which is what makes the node's §5.2 sequence run out of patience.
+                    continue;
+                }
                 // The answer to a query is an ordinary `OpenResult` for the
                 // stream the query named.
                 let _ = handle.send_open_result(&OpenResultFields {

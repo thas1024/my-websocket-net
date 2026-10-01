@@ -1380,6 +1380,180 @@ pub(crate) mod tests {    use std::future::Future;
         .await;
     }
 
+    /// Section 9.3: the address that is *checked* is the address that is *connected*.
+    ///
+    /// The TCP half of this property is asserted end to end already; the UDP exit needed
+    /// its own check, because it is a separate candidate loop and the failure mode is
+    /// silent.
+    ///
+    /// `localhost` is the controlled name here, and it is deliberately one that answers
+    /// with both `::1` and `127.0.0.1` while only `127.0.0.1/32` is written down. The
+    /// datagram round trip is what makes the assertion observable: the echo target is bound
+    /// to `127.0.0.1` only, so a reply can only come from the address the policy permitted.
+    /// A loop that stopped at the first candidate — the DNS-rebinding-shaped defect §9.3
+    /// warns about — refuses this name outright, which is what the falsification showed
+    /// (`Denied` instead of `Ok`, because `::1` comes first and is not permitted).
+    ///
+    /// **What this test does not prove**, stated because the obvious mutation is invisible
+    /// here: re-resolving the name at connect time rather than connecting to the checked
+    /// candidate. That mutation passes, because this platform's `getaddrinfo` hands the
+    /// permitted family back first for a UDP socket, so a re-resolving implementation lands
+    /// on the same address by coincidence. No mutation of the name resolution is detectable
+    /// without control of the resolver's answer order. The connect site is instead a
+    /// *structural* guarantee: no name is in scope there at all, only the `SocketAddr` the
+    /// policy just approved.
+    #[tokio::test]
+    async fn a_udp_route_connects_to_the_address_it_checked() {
+        within(async {
+            let port = bind_udp_echo().await;
+            // Two rules, because section 9.3 has two gates and a name needs both: one rule
+            // names the target (which is what the ACL decides first, before any address
+            // exists) and one writes the range down, which is what makes a *special* address
+            // reachable at all. Without the first, the name is refused before resolution and
+            // the second gate would never run.
+            let mut pair = pair(vec![
+                rule(AclAction::ConnectAddress, None),
+                loopback_rule(),
+            ])
+            .await;
+
+            // What the resolver offered, recorded so the assertion below can say which
+            // candidates were on the table. `localhost` on this machine answers with at
+            // least `127.0.0.1`; the test does not depend on whether it also answers with
+            // `::1`, only on the fact that it is resolved before the policy runs.
+            let offered: Vec<std::net::SocketAddr> =
+                tokio::net::lookup_host(("localhost", port))
+                    .await
+                    .expect("the controlled name must resolve")
+                    .collect();
+            assert!(
+                offered.iter().any(|addr| addr.ip().is_loopback()),
+                "the test name must resolve into loopback space: {offered:?}"
+            );
+
+            let stream_id = pair.open_udp("localhost", port, [0x54; 16]);
+            let result = pair.open_result(stream_id).await;
+            assert_eq!(
+                result.status,
+                OpenStatus::Ok,
+                "the permitted candidate must be used: {}",
+                result.detail
+            );
+
+            // The address the reply carries is the one the socket is connected to, and the
+            // echo target only exists on the checked IPv4 loopback address.
+            pair.send_datagram(datagram_fields(stream_id, 4, 1, port, 1_000), b"checked");
+            let (fields, payload) = pair.read_datagram(stream_id).await;
+            assert_eq!(payload, b"checked", "the datagram must reach the checked address");
+            assert_eq!(
+                fields.host, "127.0.0.1",
+                "the reply must come from the address the policy permitted"
+            );
+            assert_eq!(fields.port, port);
+
+            pair.entry.handle.close_stream(stream_id);
+        })
+        .await;
+    }
+
+    /// The same property on the address family the resolver does **not** offer first.
+    ///
+    /// The IPv4 case above cannot tell "connected to the checked candidate" from
+    /// "re-resolved the name and got lucky": `getaddrinfo` for a UDP socket on this
+    /// platform hands back `127.0.0.1` first, which is also the permitted candidate, so a
+    /// re-resolving implementation lands on the same address and passes. Flipping which
+    /// family is permitted removes the coincidence: only `::1/128` is written down, the
+    /// echo target exists only on `::1`, and the resolver still offers both families. An
+    /// implementation that connects to the name again takes the IPv4 answer and never gets
+    /// a reply, while one that connects to the address it checked is answered.
+    #[tokio::test]
+    async fn a_udp_route_uses_the_checked_candidate_not_a_fresh_lookup() {
+        within(async {
+            let Some(port) = bind_udp_echo_v6().await else {
+                // No IPv6 loopback on this host. Skipping is stated rather than silent: the
+                // IPv4 case above still runs, and this test exists to remove a coincidence
+                // that case cannot.
+                eprintln!("SKIPPED: no IPv6 loopback on this host");
+                return;
+            };
+            let mut pair = pair(vec![
+                rule(AclAction::ConnectAddress, None),
+                rule(AclAction::ConnectAddress, Some("::1/128")),
+            ])
+            .await;
+
+            let stream_id = pair.open_udp("localhost", port, [0x56; 16]);
+            let result = pair.open_result(stream_id).await;
+            assert_eq!(
+                result.status,
+                OpenStatus::Ok,
+                "the IPv6 loopback candidate is explicitly permitted: {}",
+                result.detail
+            );
+
+            pair.send_datagram(datagram_fields(stream_id, 5, 1, port, 1_000), b"v6");
+            let (fields, payload) = pair.read_datagram(stream_id).await;
+            assert_eq!(payload, b"v6", "the datagram must reach the checked candidate");
+            assert_eq!(
+                fields.host, "::1",
+                "the reply must come from the candidate the policy permitted"
+            );
+
+            pair.entry.handle.close_stream(stream_id);
+        })
+        .await;
+    }
+
+    /// A loopback UDP echo on `[::1]`, or `None` when the host has no IPv6 loopback.
+    async fn bind_udp_echo_v6() -> Option<u16> {
+        let socket = UdpSocket::bind("[::1]:0").await.ok()?;
+        let port = socket.local_addr().ok()?.port();
+        tokio::spawn(async move {
+            let mut buffer = vec![0u8; MAX_UDP_PAYLOAD];
+            loop {
+                let Ok((len, from)) = socket.recv_from(&mut buffer).await else {
+                    return;
+                };
+                let _ = socket.send_to(&buffer[..len], from).await;
+            }
+        });
+        Some(port)
+    }
+
+    /// A name whose every candidate is refused is refused, and the refusal names the
+    /// address space rather than the name.
+    ///
+    /// This is the other half of "check every candidate": the loop must not stop at the
+    /// first refusal and report success because *a* candidate existed. The name resolves
+    /// only into loopback space here, the first gate permits the name, and no rule writes
+    /// the range down — so every candidate fails the second gate.
+    #[tokio::test]
+    async fn a_udp_route_whose_only_candidates_are_refused_is_refused() {
+        within(async {
+            let port = bind_udp_echo().await;
+            let mut pair = pair(vec![rule(AclAction::ConnectAddress, None)]).await;
+            let stream_id = pair.open_udp("localhost", port, [0x55; 16]);
+            let result = pair.open_result(stream_id).await;
+            assert_eq!(
+                result.status,
+                OpenStatus::Denied,
+                "every candidate is loopback here, so the route must be denied: {}",
+                result.detail
+            );
+            assert!(
+                result.detail.contains("loopback"),
+                "the refusal must name the class it refused: {}",
+                result.detail
+            );
+            assert_eq!(
+                pair.entry.handle.stream_count(),
+                0,
+                "a refused route must register nothing"
+            );
+        })
+        .await;
+    }
+
     async fn bind_listener() -> (TcpListener, u16) {        let listener = TcpListener::bind("127.0.0.1:0")
             .await
             .expect("a loopback listener");

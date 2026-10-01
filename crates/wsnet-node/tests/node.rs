@@ -340,6 +340,102 @@ async fn a_lost_open_result_is_recovered_by_querying_for_it() {
     node.shutdown();
 }
 
+/// §5.2 and §5.5: an **unknown outcome** is reported, never silently redone on another
+/// Hub.
+///
+/// This is the last piece of T05's wording that had no test. The two rules have to hold
+/// together, and each one alone is easy:
+///
+/// * §5.2 — when the `Open` deadline passes and the follow-up `QueryResult` is not
+///   answered, the caller is told the outcome is **unknown**. The `Open` may have reached
+///   the target, so reporting success would be a lie and reporting a plain failure invites
+///   exactly the retry the next rule forbids.
+/// * §5.5 — Hub selection is made **once per flow**. A second attempt on another Hub is a
+///   second dial for one caller request, and if the first attempt did reach the target,
+///   the target sees two connections for one request.
+///
+/// The test is built so the wrong behaviour is *attractive*: `hub-b` is fully healthy and
+/// would answer `Ok` immediately, so an implementation that retried would return a stream
+/// and this test would catch it at the `expect_err` — not at a timing assertion. `hub-a`
+/// is priority 1, which is where selection must stay.
+#[tokio::test]
+async fn an_unknown_open_outcome_is_not_retried_on_another_hub() {
+    let black_hole = StubConfig::never_answers_an_open();
+    let queries = Arc::clone(&black_hole.queries);
+    let hub_a = within(StubHub::start(black_hole)).await;
+    // A healthy second Hub that would happily carry the flow. It has to authenticate *as*
+    // hub-b: a stub that answered to another identity would leave the session un-ready, and
+    // then the assertion below would be about a Hub that was never usable rather than about
+    // selection.
+    let hub_b = within(StubHub::start(StubConfig {
+        hub_id: "hub-b".to_string(),
+        ..StubConfig::default()
+    }))
+    .await;
+
+    let network = Arc::new(StubNetwork::new(&[("hub-a", &hub_a), ("hub-b", &hub_b)]));
+    let client = client_config(
+        &[("hub-a", &hub_a.url()), ("hub-b", &hub_b.url())],
+        &socks_listen(),
+    );
+    let node = Node::build(client, options(network, Duration::from_secs(5))).unwrap();
+    within(node.start()).await.unwrap();
+    // Both hubs have to be `Ready` for the assertion to be about *selection*: if hub-b
+    // were not ready, an implementation that retried would have nothing to retry on, and
+    // this test would pass for the wrong reason.
+    wait_for(|| {
+        node.session("hub-a").is_some_and(|session| session.is_ready())
+            && node.session("hub-b").is_some_and(|session| session.is_ready())
+    })
+    .await;
+
+    // Automatic selection takes hub-a, whose answer never comes. The whole §5.2
+    // sequence (deadline + query grace) has to finish, so this needs its own deadline.
+    let opened = tokio::time::timeout(
+        Duration::from_secs(30),
+        node.open_flow(
+            Destination::service("client-a", "web"),
+            Proto::Tcp,
+            Vec::new(),
+        ),
+    )
+    .await
+    .expect("the §5.2 sequence must finish inside its deadline");
+    // `SessionStream` has no `Debug`, so the success case is named rather than printed: a
+    // stream here means the open was carried, which is the failure this test exists for.
+    let error = match opened {
+        Ok(stream) => panic!(
+            "an unanswered open was reported as a carried flow (stream_id {})",
+            stream.stream_id()
+        ),
+        Err(error) => error,
+    };
+    assert!(
+        matches!(error, NodeError::OpenUnknown),
+        "the caller must be told the outcome is unknown, got {error}"
+    );
+
+    assert_eq!(
+        queries.load(Ordering::SeqCst),
+        1,
+        "the node must ask exactly once about the unanswered open"
+    );
+    assert_eq!(
+        hub_a.observed.opens.lock().unwrap().len(),
+        1,
+        "the first hub must receive exactly one open"
+    );
+    assert_eq!(
+        hub_b.observed.opens.lock().unwrap().len(),
+        0,
+        "an unknown outcome must not be re-attempted on the second hub: \
+         selection is made once per flow, so a second dial here would be a second \
+         connection for one request"
+    );
+
+    node.shutdown();
+}
+
 /// Sections 7.6 and 5.5: a Local Forward reaches its service target, and once the
 /// Hub fails new connections fail explicitly instead of falling back.
 #[tokio::test]
