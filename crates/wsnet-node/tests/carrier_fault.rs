@@ -43,6 +43,7 @@ use wsnet_config::{ClientConfig, ServerConfig};
 use wsnet_hub::{Hub, NodeSecrets};
 use wsnet_limits::{CARRIER_GRACE_SECS, NO_CONTROL_PROGRESS_DEGRADED_MS};
 use wsnet_node::{HttpTransportFactory, Node, NodeOptions};
+use wsnet_session::liability::{PROOF_DUE_MS, PROOF_EXPIRY_MS};
 use wsnet_session::SessionState;
 
 const HUB_ID: &str = "hub-fault";
@@ -109,9 +110,25 @@ fn terminal_name(kind: u8) -> &'static str {
 
 /// Section 5.3's compiled carrier grace: ten real seconds, never overridden.
 const GRACE: Duration = Duration::from_secs(CARRIER_GRACE_SECS);
-/// The first keepalive is one full interval after the driver starts, and only a
-/// keepalive can start section 5.3's black-hole clock.
-const KEEPALIVE: Duration = Duration::from_secs(20);
+/// The frozen independent proof clock's 2 s due point (`PROOF_DUE_MS`), re-stated
+/// here as a `Duration` so every degradation bound below is anchored to it.
+const PROOF_DUE: Duration = Duration::from_millis(PROOF_DUE_MS);
+/// The frozen absolute proof expiry (`PROOF_EXPIRY_MS`, 2 s + the original 10 s).
+const PROOF_EXPIRY: Duration = Duration::from_millis(PROOF_EXPIRY_MS);
+/// One liability driver tick (`LIABILITY_TICK_INTERVAL` in the production Node
+/// driver). It is the resolution at which the proof clock's absolute due point is
+/// observed, so the *observed* `Degraded` transition can lag due by up to one tick.
+const LIABILITY_TICK: Duration = Duration::from_millis(250);
+/// Sampling tolerance of the 2 ms state observers below.
+const OBSERVE_TOLERANCE: Duration = Duration::from_millis(5);
+/// The lower bound for anything anchored to the absolute proof deadline.
+///
+/// The frozen bound is `PROOF_EXPIRY_MS - PROOF_DUE_MS` (the original 10 s grace)
+/// from the due point, but the fixture can only observe the transition at the
+/// driver tick that first saw due — up to one `LIABILITY_TICK` late. Subtracting
+/// that tick is not a shortened deadline: it is the exact observation granularity
+/// of a sample that is itself the tick. The deadline constants are untouched.
+const PROOF_GRACE_LOWER: Duration = Duration::from_millis(PROOF_EXPIRY_MS - PROOF_DUE_MS - 250 - 5);
 /// A backstop for the whole case; every individual wait below has its own
 /// tighter, evidence-bearing deadline.
 const CASE_LIMIT: Duration = Duration::from_secs(80);
@@ -982,6 +999,15 @@ final = "server"
         let _ = std::fs::remove_dir(&scratch);
         return;
     }
+    // The independent proof clock is what this fixture now has to observe, so the
+    // fault is injected on a session that is genuinely `Ready`: a `Degraded` here
+    // would mean the timeline started inside some earlier episode and the bound
+    // below would prove nothing about the wire fault.
+    assert_eq!(
+        session.state(),
+        SessionState::Ready,
+        "the wire fault must be injected on a healthy session"
+    );
     fault_tx.send(fault).expect("signal the fault");
 
     // A local observer: the SOCKS client must see EOF only after the grace.
@@ -997,13 +1023,12 @@ final = "server"
 
     // ---- the Node must degrade on its own, and must not false-recover ------
     //
-    // Section 5.3's first failure can only be declared after a keepalive has
-    // gone unanswered, so the bound is one keepalive interval plus the design's
-    // black-hole constant, with a bounded sampling margin on top.
-    let degraded_deadline = fault_at
-        + KEEPALIVE
-        + Duration::from_millis(NO_CONTROL_PROGRESS_DEGRADED_MS)
-        + Duration::from_secs(20);
+    // The frozen contract's first failure point is the independent proof round's
+    // 2 s due (`DESIGN` §308), so the bound is `PROOF_DUE` plus a bounded
+    // observation margin for the driver tick and a loaded runtime — far tighter
+    // than the pre-C3 "one keepalive plus the black-hole constant" bound, never
+    // looser.
+    let degraded_deadline = fault_at + PROOF_DUE + Duration::from_secs(5);
     let mut first_degraded = None;
     let mut timeline: Vec<String> = Vec::new();
     let mut next_sample = fault_at;
@@ -1047,6 +1072,15 @@ final = "server"
     };
     let degraded_elapsed = first_degraded.duration_since(fault_at);
     let owners_at_degraded = hub.carrier_owner_counts();
+    // The session was `Ready` at the fault and the uplink was never declared gone
+    // on this path, so the only thing that can declare it degraded inside
+    // `PROOF_DUE` + one driver tick is the independent proof round's due point.
+    assert!(
+        degraded_elapsed <= PROOF_DUE + LIABILITY_TICK + Duration::from_secs(1),
+        "Degraded landed {degraded_elapsed:?} after the wire fault, outside the 2 s proof \
+         clock's due point ({PROOF_DUE:?}) plus one driver tick: the degradation did not \
+         come from the independent proof round"
+    );
     rows.push(row(
         "degraded_naturally",
         started.elapsed().as_secs_f64() * 1000.0,
@@ -1171,12 +1205,12 @@ final = "server"
         Some(node_closed_at),
     ) = (local_eof.as_ref(), target_eof.as_ref(), closed_at)
     {
-        // Absolute grace: nothing terminal may precede the Node's own Degraded +
-        // the compiled grace. `first_degraded` is an *observed* sample of the
-        // transition, so the lower bound carries the same small tolerance the
-        // accepted carrier-grace gate uses; the compiled ten seconds is never
-        // shortened or configured.
-        let lower_grace = GRACE - Duration::from_millis(250);
+        // Absolute deadline: nothing terminal may precede the frozen proof bound.
+        // The proof clock's expiry is `PROOF_DUE + PROOF_GRACE` after the round was
+        // issued, and the observed `Degraded` sample is the driver tick that first
+        // saw the due point, so the same 10 s may appear as `PROOF_GRACE_LOWER`
+        // after that sample. `PROOF_EXPIRY_MS` / `PROOF_DUE_MS` are untouched.
+        let lower_grace = PROOF_GRACE_LOWER;
         for (name, at) in [("Node Closed", node_closed_at), ("local EOF", *local_at)] {
             let since_degraded = at.duration_since(first_degraded);
             assert!(
@@ -1188,9 +1222,9 @@ final = "server"
         // black-hole or rebind cycle must not re-anchor it (`degraded_since` keeps
         // its first value until an authenticated record ends the episode). The
         // wider observation margin used to leave the loop is only a backstop, so
-        // the anchor is asserted here explicitly. `give_up_degraded` runs on the
-        // 500 ms stall tick, hence the scheduling room.
-        let upper_grace = GRACE + Duration::from_secs(5);
+        // the anchor is asserted here explicitly. One driver tick of scheduling room
+        // on top of the frozen grace; the pre-C3 backstop was wider.
+        let upper_grace = GRACE + LIABILITY_TICK + Duration::from_secs(1);
         for (name, at) in [("Node Closed", node_closed_at), ("local EOF", *local_at)] {
             let since_degraded = at.duration_since(first_degraded);
             assert!(
@@ -1201,7 +1235,7 @@ final = "server"
             );
         }
         // The Hub's own grace is anchored to the wire fault that released its SSE
-        // owner, which is earlier than the Node's keepalive-driven Degraded.
+        // owner, which is earlier than the Node's proof-driven Degraded.
         assert_eq!(*target_error_kind, 0, "target did not observe natural EOF");
         assert!(
             target_at.duration_since(fault_at) >= lower_grace,
@@ -1845,6 +1879,13 @@ final = "server"
     }
 
     // ---- stage 1: the accepted Fake200 fault, byte for byte -----------------
+    // The same precondition as the D2 case: the proof clock may only be observed
+    // from a session that was healthy when the wire fault was injected.
+    assert_eq!(
+        session.state(),
+        SessionState::Ready,
+        "the Fake200 stage must start on a healthy session"
+    );
     let fault_at = Instant::now();
     let fault_at_std = std::time::Instant::now();
     fault_tx
@@ -1861,11 +1902,9 @@ final = "server"
         local_closed_tx.send((Instant::now(), remainder)).unwrap();
     });
 
-    // The Node must degrade on its own, at the same timing as the Fake200 case.
-    let degraded_deadline = fault_at
-        + KEEPALIVE
-        + Duration::from_millis(NO_CONTROL_PROGRESS_DEGRADED_MS)
-        + Duration::from_secs(20);
+    // The Node must degrade on its own, at the same proof-clock timing as the D2
+    // case: the frozen 2 s due point, plus the driver tick and a runtime margin.
+    let degraded_deadline = fault_at + PROOF_DUE + Duration::from_secs(5);
     let mut first_degraded = None;
     let mut timeline: Vec<String> = Vec::new();
     let mut next_sample = fault_at;
@@ -1900,6 +1939,14 @@ final = "server"
     };
     let degraded_elapsed = first_degraded.duration_since(fault_at);
     let owners_at_degraded = hub.carrier_owner_counts();
+
+    // Stage 1 started from a healthy session and the wire fault removed no uplink,
+    // so the transition can only be the proof clock's 2 s due point.
+    assert!(
+        degraded_elapsed <= PROOF_DUE + LIABILITY_TICK + Duration::from_secs(1),
+        "Degraded landed {degraded_elapsed:?} after the Fake200 stage, outside the 2 s \
+         proof clock's due point ({PROOF_DUE:?}) plus one driver tick"
+    );
 
     // ---- stage 2: the discriminator ----------------------------------------
     // Armed the moment the natural Degraded is observed, so the captured record is
@@ -2170,8 +2217,8 @@ final = "server"
             transitions.join(","),
             replay_proxy,
         );
-        let lower_grace = GRACE - Duration::from_millis(250);
-        let upper_grace = GRACE + Duration::from_secs(5);
+        let lower_grace = PROOF_GRACE_LOWER;
+        let upper_grace = GRACE + LIABILITY_TICK + Duration::from_secs(1);
         for (name, at) in [
             (
                 "Node Closed",
@@ -2230,8 +2277,8 @@ final = "server"
             opt(node_ms),
             transitions.join(","),
         );
-        let lower_grace = GRACE - Duration::from_millis(250);
-        let upper_grace = GRACE + Duration::from_secs(5);
+        let lower_grace = PROOF_GRACE_LOWER;
+        let upper_grace = GRACE + LIABILITY_TICK + Duration::from_secs(1);
         for (name, at) in [
             (
                 "Node Closed",
@@ -2633,6 +2680,13 @@ final = "server"
     let capture_body_sha = record.body_sha256.clone();
 
     // ---- the attached-carrier fault ---------------------------------------
+    // Same precondition as the D2 cases: the proof clock may only be observed from
+    // a session that was healthy when the wire fault was injected.
+    assert_eq!(
+        session.state(),
+        SessionState::Ready,
+        "the parked fault must be injected on a healthy session"
+    );
     let fault_at = Instant::now();
     let fault_at_std = std::time::Instant::now();
     fault_tx
@@ -2649,13 +2703,10 @@ final = "server"
         local_closed_tx.send((Instant::now(), remainder)).unwrap();
     });
 
-    // The Node can only declare this fault from the outstanding `Ping`, so the
-    // bound is one full keepalive interval plus the black-hole constant, with the
-    // accepted sampling margin on top.
-    let degraded_deadline = fault_at
-        + KEEPALIVE
-        + Duration::from_millis(NO_CONTROL_PROGRESS_DEGRADED_MS)
-        + Duration::from_secs(20);
+    // The attached carrier never dies, so the pre-C3 `Ping` black-hole clock (a
+    // full keepalive interval away) is not the first degradation point on the
+    // frozen contract any more: the independent proof round's 2 s due point is.
+    let degraded_deadline = fault_at + PROOF_DUE + Duration::from_secs(5);
     let mut first_degraded = None;
     let mut timeline: Vec<String> = Vec::new();
     let mut next_sample = fault_at;
@@ -2740,13 +2791,15 @@ final = "server"
          black hole was declared: {}",
         requests.parked_snapshot()
     );
-    // A carrier death cannot explain this: only a `Ping` that was actually sent can
-    // start the clock, and the first one is a full keepalive interval away.
-    let black_hole_bound = KEEPALIVE + Duration::from_millis(NO_CONTROL_PROGRESS_DEGRADED_MS);
+    // A carrier death cannot explain this, and neither can a pre-existing episode:
+    // the established SSE was never torn down (the Hub still owns it) and the
+    // session was `Ready` at the fault, so the only clock that can have declared
+    // `Degraded` is the independent proof round's 2 s due point. The bound is the
+    // due point plus one driver tick, never the C3-era keepalive bound.
     assert!(
-        degraded_elapsed >= black_hole_bound - Duration::from_secs(1),
-        "Degraded came before the outstanding Ping could have aged: {degraded_elapsed:?} after \
-         the fault, bound {black_hole_bound:?}"
+        degraded_elapsed <= PROOF_DUE + LIABILITY_TICK + Duration::from_secs(1),
+        "Degraded landed {degraded_elapsed:?} after the parked fault, outside the 2 s proof \
+         clock's due point ({PROOF_DUE:?}) plus one driver tick"
     );
 
     // ---- the absolute grace, Node-side retirement --------------------------
@@ -3038,8 +3091,8 @@ final = "server"
         transitions.join(","),
         requests.snapshot(),
     );
-    let lower_grace = GRACE - Duration::from_millis(250);
-    let upper_grace = GRACE + Duration::from_secs(5);
+    let lower_grace = PROOF_GRACE_LOWER;
+    let upper_grace = GRACE + LIABILITY_TICK + Duration::from_secs(1);
     for (name, at) in [
         (
             "Node Closed",
@@ -3093,16 +3146,32 @@ final = "server"
         target_ms.is_some_and(|ms| ms >= lower_grace.as_secs_f64() * 1000.0),
         "target EOF bypassed the Hub's own carrier grace: {target_ms:?}"
     );
-    // Anchored to the release, which is when the Hub's grace actually starts: the
-    // target must not be retired before the compiled ten seconds, and must be
-    // retired within it plus the sampling margin.
+    // The frozen contract moves the Hub's retirement anchor: the Node now closes
+    // itself on the proof clock's 12 s bound and announces it, so the Hub retires
+    // the target on that terminal close (or on its own carrier grace from the
+    // parked generation's release), never on a grace the test starts at its release.
+    // Pin both ends at the wire fault: not before the compiled grace, and inside
+    // the frozen proof expiry plus the observation margin — a Hub that only ever
+    // retired the target on the test's later release would be unbounded here.
     assert!(
-        release_to_target_ms.is_some_and(|ms| ms >= lower_grace.as_secs_f64() * 1000.0),
-        "the Hub retired the target before its own carrier grace had run: \
-         release_to_target_EOF={release_to_target_ms:?}, release_after_degraded={release_ms:?}, \
-         hub_sessions={}, owners={owners:?}, parked={parked_proxy_final}",
-        hub.session_count()
+        target_ms.is_some_and(|ms| ms <= PROOF_EXPIRY.as_secs_f64() * 1000.0 + 2_000.0),
+        "the Hub never retired the target inside the frozen proof expiry plus the observation \
+         margin: target_EOF_ms={target_ms:?}, release_after_degraded={release_ms:?}"
     );
+    // ... and the retirement is not spurious: it happens at or after the Node's own
+    // terminal close, not before the session ended.
+    assert!(
+        target_eof.as_ref().is_some_and(|(at, _)| {
+            *at + OBSERVE_TOLERANCE
+                >= closed_at.expect("a bounded local close has a Closed instant")
+        }),
+        "the Hub retired the target before the Node's own terminal close: \
+         target_EOF_ms={target_ms:?}, node_closed_ms={}, release_after_degraded={release_ms:?}",
+        opt(node_ms),
+    );
+    // Anchored to the release — the only point at which the test itself lets go of
+    // the parked generation — the Hub's own carrier grace still bounds it, so a
+    // retirement that comes from that grace cannot be unbounded either.
     assert!(
         release_to_target_ms
             .is_some_and(|ms| { ms <= (GRACE + PARKED_HUB_RETIRE_MARGIN).as_secs_f64() * 1000.0 }),
@@ -3223,7 +3292,7 @@ const WITHHELD_PREFAULT_WAIT: Duration = Duration::from_secs(5);
 /// Backstops for the two cases; every inner deadline below is tighter.
 const WITHHELD_ONE_SHOT_LIMIT: Duration = Duration::from_secs(220);
 const WITHHELD_CHAINED_LIMIT: Duration = Duration::from_secs(360);
-/// Observation margin past a window plan's keepalive cadence.
+/// Observation margin past the one absolute grace the drip phase may use.
 const WITHHELD_WINDOW_MARGIN: Duration = Duration::from_secs(15);
 /// Observation margin past the terminal release for the accepted grace close.
 const WITHHELD_TERMINAL_MARGIN: Duration = Duration::from_secs(12);
@@ -3243,7 +3312,9 @@ struct WithheldPlan {
     /// sends a second payload that the real target echoes, and the adapter keeps
     /// the resulting Hub→Node record instead of relaying it.
     withhold_before_fault: bool,
-    /// Drip one withheld record per natural `Degraded` window, up to this many.
+    /// Drip up to this many withheld records inside the one natural `Degraded`
+    /// episode the proof clock opens (a business record cannot complete a proof, so
+    /// the contract's single degraded episode is what the supply can fill).
     windows: usize,
 }
 
@@ -3529,6 +3600,13 @@ final = "server"
     }
 
     // ---- the withheld-fresh fault ------------------------------------------
+    // Same precondition as the other live cases: the proof clock episode must start
+    // from a session that was healthy when the adapter began withholding.
+    assert_eq!(
+        session.state(),
+        SessionState::Ready,
+        "the withheld-fresh fault must be injected on a healthy session"
+    );
     let fault_at = Instant::now();
     let fault_at_std = std::time::Instant::now();
     fault_tx
@@ -3545,13 +3623,10 @@ final = "server"
         local_closed_tx.send((Instant::now(), remainder)).unwrap();
     });
 
-    // The Node can only declare this fault from the outstanding `Ping`, so the
-    // bound is one full keepalive interval plus the black-hole constant, with the
-    // accepted sampling margin on top.
-    let degraded_deadline = fault_at
-        + KEEPALIVE
-        + Duration::from_millis(NO_CONTROL_PROGRESS_DEGRADED_MS)
-        + Duration::from_secs(20);
+    // The attached carrier never dies, so the pre-C3 `Ping` black-hole clock (a
+    // full keepalive interval away) is not the first degradation point on the
+    // frozen contract any more: the independent proof round's 2 s due point is.
+    let degraded_deadline = fault_at + PROOF_DUE + Duration::from_secs(5);
     let mut first_degraded = None;
     let mut timeline: Vec<String> = Vec::new();
     let mut next_sample = fault_at;
@@ -3647,21 +3722,31 @@ final = "server"
         "the Node's /m traffic must have been forwarded to the real Hub: {}",
         requests.withheld_snapshot()
     );
-    // A carrier death cannot explain this: only a `Ping` that was actually sent
-    // can start the clock, and the first one is a full keepalive interval after
-    // the driver started.
-    let black_hole_bound = KEEPALIVE + Duration::from_millis(NO_CONTROL_PROGRESS_DEGRADED_MS);
+    // A carrier death cannot explain this (the SSE is still attached and the Hub
+    // still owns it) and the session was `Ready` at the fault, so the degradation is
+    // the independent proof round's 2 s due point: never before the round could
+    // reach that due point, and inside one driver tick of it after the fault.
     assert!(
-        degraded_after_start >= black_hole_bound - Duration::from_secs(1),
-        "Degraded came before the outstanding Ping could have aged: {degraded_after_start:?} \
-         after the driver started, bound {black_hole_bound:?}"
+        degraded_after_start >= PROOF_DUE - Duration::from_secs(1),
+        "Degraded came before the proof round could have reached its due point: \
+         {degraded_after_start:?} after the driver started, due {PROOF_DUE:?}"
     );
     assert!(
-        degraded_after_start <= black_hole_bound + Duration::from_secs(20),
-        "Degraded landed outside the black-hole bound: {degraded_after_start:?}"
+        degraded_elapsed <= PROOF_DUE + LIABILITY_TICK + Duration::from_secs(1),
+        "Degraded landed {degraded_elapsed:?} after the withheld fault, outside the 2 s proof \
+         clock's due point ({PROOF_DUE:?}) plus one driver tick"
     );
 
-    // ---- the drip windows --------------------------------------------------
+    // ---- the drip phase ----------------------------------------------------
+    //
+    // On the frozen contract a `Degraded` episode ends only on a complete
+    // independent proof or on the 12 s proof expiry, and a withheld *business*
+    // record is neither: it cannot complete a proof round. So "one window per
+    // recovered Degraded" is no longer possible by construction. What this case
+    // still answers is the residual severity question — whether a renewable supply
+    // of genuine captured records can keep a false healthy state alive — and the
+    // supply is now released inside the single natural degraded episode the 2 s
+    // proof clock opens, until the frozen expiry closes the session.
     let mut local_eof: Option<(Instant, Vec<u8>)> = None;
     let mut target_eof: Option<(Instant, Vec<u8>)> = None;
     let mut closed_at: Option<Instant> = None;
@@ -3673,7 +3758,7 @@ final = "server"
     let mut timed_out = false;
 
     // Window 1 is the Degraded just observed: release the oldest withheld record
-    // and let the next `/m` (the rebind probe) carry it back.
+    // and let the next `/m` (a proof retry's own request) carry it back.
     if plan.windows > 0 {
         let release_at = Instant::now();
         capture.release_one();
@@ -3692,11 +3777,10 @@ final = "server"
         });
     }
 
-    // One keepalive cadence per planned window, plus one spare cadence for the
-    // rebind retries inside a window, plus the observation margin. The compiled
-    // keepalive and grace are never shortened.
-    let window_deadline =
-        first_degraded + KEEPALIVE * (plan.windows as u32 + 1) + WITHHELD_WINDOW_MARGIN;
+    // One absolute grace from the natural Degraded for the whole drip phase, plus
+    // the observation margin. That is shorter than the pre-C3 "one keepalive per
+    // window" cadence: the frozen proof bound is what bounds this phase now.
+    let window_deadline = first_degraded + GRACE + WITHHELD_WINDOW_MARGIN;
     loop {
         let state = session.state();
         if state != last_state {
@@ -3728,28 +3812,35 @@ final = "server"
                         }
                     }
                 }
-                SessionState::Degraded if windows.len() < plan.windows => {
-                    let release_at = Instant::now();
-                    capture.release_one();
-                    windows.push(WithheldWindow {
-                        index: windows.len() + 1,
-                        degraded_after_fault_ms: fault_at.elapsed().as_secs_f64() * 1000.0,
-                        degraded_after_start_ms: release_at
-                            .duration_since(node_started)
-                            .as_secs_f64()
-                            * 1000.0,
-                        supply_at_degraded: capture.withheld_total_distinct(),
-                        release_after_degraded_ms: Some(after_degraded_ms),
-                        hub_sessions_at_release: hub.session_count(),
-                        binds_at_release: probe.bind_count() as usize,
-                        owner_sse_at_release: hub.carrier_owner_counts().sse,
-                        ..WithheldWindow::default()
-                    });
-                }
                 SessionState::Degraded => {}
                 _ => {}
             }
             last_state = state;
+        }
+        // Release the next planned withheld record while the session is inside the
+        // one natural degraded episode the 2 s proof clock opens. Each release is
+        // answered by a later `/m`, so the drip is paced by the Node's own proof
+        // retries, not by the test.
+        if windows.len() < plan.windows
+            && state == SessionState::Degraded
+            && capture.withheld_distinct() > 0
+        {
+            let release_at = Instant::now();
+            capture.release_one();
+            windows.push(WithheldWindow {
+                index: windows.len() + 1,
+                degraded_after_fault_ms: fault_at.elapsed().as_secs_f64() * 1000.0,
+                degraded_after_start_ms: release_at.duration_since(node_started).as_secs_f64()
+                    * 1000.0,
+                supply_at_degraded: capture.withheld_total_distinct(),
+                release_after_degraded_ms: Some(
+                    release_at.duration_since(first_degraded).as_secs_f64() * 1000.0,
+                ),
+                hub_sessions_at_release: hub.session_count(),
+                binds_at_release: probe.bind_count() as usize,
+                owner_sse_at_release: hub.carrier_owner_counts().sse,
+                ..WithheldWindow::default()
+            });
         }
         if state == SessionState::Closed && closed_at.is_none() {
             closed_at = Some(Instant::now());
@@ -3784,11 +3875,11 @@ final = "server"
                 "the withheld fault replaced the original authenticated session handle"
             );
         }
-        let all_windows_recovered = windows.len() >= plan.windows
-            && windows
-                .iter()
-                .all(|window| window.ready_after_degraded_ms.is_some());
-        if all_windows_recovered {
+        // Every planned release happened and every one of them was answered: the
+        // drip phase has done its work and only the frozen close is left.
+        let all_windows_delivered =
+            windows.len() >= plan.windows && capture.delivered() >= windows.len();
+        if all_windows_delivered {
             break;
         }
         if local_eof.is_some() && closed_at.is_some() {
@@ -3802,33 +3893,24 @@ final = "server"
     }
 
     let window_phase_ms = Instant::now().duration_since(first_degraded).as_secs_f64() * 1000.0;
-    let window_closed = closed_at.is_some();
-    let window_local_eof = local_eof.is_some();
     let node_streams_after_windows = session.stream_count();
     let supply_after_windows = capture.withheld_total_distinct();
     let delivered_after_windows = capture.delivered();
-    let windows_completed = windows
-        .iter()
-        .filter(|window| window.ready_after_degraded_ms.is_some())
-        .count();
-    let bounded_close =
-        !timed_out && window_local_eof && window_closed && session.state() == SessionState::Closed;
+    // A window is completed when its released record really was delivered through a
+    // `/m` answer. `ready_after_degraded_ms` is recorded only if the session falsely
+    // returned to `Ready`, which a bare business record cannot justify.
+    let windows_completed = windows.len().min(delivered_after_windows);
 
     // ---- release the fault to its terminal state ---------------------------
-    // The plan requires a hard bound and a terminal state, so the withheld-fresh
-    // fault is released into the accepted `Fake200` shape (SSE torn down, `/m`
-    // answered bodyless) before the fixture's own deadline. From there the Node
-    // can only close on its own absolute grace; that close is recorded, never
-    // forced.
+    // Released while the session is still inside the frozen proof bound, so the
+    // established SSE is still attached and the terminal release is observable.
+    // From there the Node can only close on the proof clock's own absolute expiry;
+    // that close is recorded, never forced.
     let terminal_at = Instant::now();
     fault_tx
         .send(CarrierFault::Fake200)
         .expect("release the withheld fault to its terminal state");
-    let terminal_deadline = terminal_at
-        + KEEPALIVE
-        + Duration::from_millis(NO_CONTROL_PROGRESS_DEGRADED_MS)
-        + GRACE
-        + WITHHELD_TERMINAL_MARGIN;
+    let terminal_deadline = terminal_at + PROOF_EXPIRY + Duration::from_secs(5);
     let mut terminal_timed_out = false;
     while !(local_eof.is_some() && closed_at.is_some()) {
         let state = session.state();
@@ -3857,6 +3939,16 @@ final = "server"
     }
 
     // ---- the finding -------------------------------------------------------
+    // The frozen outcome is a bounded close, so it is asserted below rather than
+    // only labelled: `bounded_close` requires the Node's own terminal state and the
+    // caller's local EOF *inside the proof bound*, not merely "not timed out".
+    let window_closed = closed_at.is_some();
+    let window_local_eof = local_eof.is_some();
+    let bounded_close = !timed_out
+        && !terminal_timed_out
+        && window_local_eof
+        && window_closed
+        && session.state() == SessionState::Closed;
     let surviving = !window_closed && !window_local_eof;
     let finding = if plan.windows >= 3 {
         if windows_completed >= plan.windows && ready_reentries >= plan.windows && surviving {
@@ -3882,7 +3974,8 @@ final = "server"
     let tasks = hub.task_counts();
     let fault_to_degraded_ms = degraded_elapsed.as_secs_f64() * 1000.0;
     let degraded_after_start_ms = degraded_after_start.as_secs_f64() * 1000.0;
-    let black_hole_bound_ms = black_hole_bound.as_secs_f64() * 1000.0;
+    let black_hole_bound_ms = PROOF_DUE.as_secs_f64() * 1000.0;
+    let proof_expiry_ms = PROOF_EXPIRY.as_secs_f64() * 1000.0;
     let owners_at_degraded_sse = owners_at_degraded.sse;
     let owners_at_degraded_ws = owners_at_degraded.websocket;
     let windows_json = windows
@@ -3976,13 +4069,13 @@ final = "server"
     let json = format!(
         "{{\"fixture\":\"R06_withheld_fresh_residual\",\"case\":\"{label}\",\
          \"plan\":{{\"windows\":{windows_planned},\"withhold_before_fault\":{withhold_before_fault}}},\
-         \"grace_secs\":{grace_secs},\"keepalive_secs\":20,\"black_hole_ms\":{NO_CONTROL_PROGRESS_DEGRADED_MS},\
+         \"grace_secs\":{grace_secs},\"keepalive_secs\":20,\"proof_due_ms\":{black_hole_bound_ms:.3},\"proof_expiry_ms\":{proof_expiry_ms:.3},\
          \"prefault\":{{\"wait_ms\":{prefault_wait_ms:.3},\"distinct\":{prefault_distinct},\"captured_before_fault_ms\":{prefault_capture_text},\"identity\":{prefault_json}}},\
          \"withheld_at_degraded\":{{\"distinct\":{withheld_distinct_at_degraded},\"seen\":{withheld_seen_at_degraded},\
          \"events\":{withheld_events_at_degraded},\"event_bytes\":{withheld_event_bytes_at_degraded},\
          \"envelopes\":{withheld_envelopes_at_degraded},\"post_bodies\":{withheld_post_bodies_at_degraded}}},\
          \"fault_to_degraded_ms\":{fault_to_degraded_ms:.3},\"degraded_after_start_ms\":{degraded_after_start_ms:.3},\
-         \"black_hole_bound_ms\":{black_hole_bound_ms:.3},\
+         \"proof_due_bound_ms\":{black_hole_bound_ms:.3},\
          \"sse_killed_at_degraded\":{sse_killed_at_degraded},\
          \"sse_withheld_parked_at_fault\":{sse_withheld_parked_at_degraded},\
          \"owners_at_degraded\":{{\"sse\":{owners_at_degraded_sse},\"websocket\":{owners_at_degraded_ws}}},\
@@ -4034,13 +4127,35 @@ final = "server"
          withheld_proxy={withheld_proxy_json} proxy={proxy_json}"
     );
 
-    // ---- observation verdict: a finding, not a conformance claim -----------
-    // The withheld-fresh variant is the Level 2 residual recorded in
-    // `target/r06-liveness-review.md` §5. This fixture records whether the faked
-    // 200 built from a record the Node has never admitted clears the Degraded
-    // grace, and (in the chained case) whether that false state can be renewed.
-    // The assertions below are the probe's own mechanics — they are red when the
-    // probe did not execute, never because of the direction the observation went.
+    // ---- conformance verdict -----------------------------------------------
+    // Under the frozen contract the outcome is not an open finding: a business
+    // record cannot complete the independent proof round, so a withheld genuine
+    // record must never clear the proof-degraded state, and the proof clock's own
+    // 12 s expiry must close the session. Those facts are asserted here, not only
+    // labelled, so a regression cannot pass by reporting a different direction.
+    assert!(
+        bounded_close,
+        "the withheld-fresh fault did not end in the Node's own bounded close: \
+         timed_out={timed_out}, terminal_timed_out={terminal_timed_out}, state={:?}, \
+         local_EOF={window_local_eof}, closed={window_closed}, \
+         windows={windows_completed}/{windows_planned}, transitions=[{transitions_json}], \
+         proxy={withheld_proxy_json}",
+        session.state()
+    );
+    assert_eq!(
+        ready_reentries, 0,
+        "FALSE RECOVERY: a withheld business record returned the session to Ready without a \
+         complete independent proof: first_false_ready={first_false_ready_json}, \
+         transitions=[{transitions_json}], proxy={withheld_proxy_json}"
+    );
+    assert_eq!(
+        finding, "BOUNDED",
+        "the withheld-fresh supply was not bounded by the frozen proof expiry: finding={finding}, \
+         windows={windows_completed}/{windows_planned}, ready_reentries={ready_reentries}, \
+         transitions=[{transitions_json}]"
+    );
+    // The probe's own mechanics: red when the probe did not execute, never because
+    // of a direction the observation went.
     assert!(
         requests.sse_killed_at_fault.load(Ordering::SeqCst) >= 1,
         "the withheld fault must be released to its terminal state by the end: {}",
@@ -4091,12 +4206,12 @@ final = "server"
 
 /// R06/E minimal verification of the withheld-fresh residual: one genuine sealed
 /// record is captured while the carrier is still healthy and never relayed, then
-/// delivered as the body of the faked `200` inside the natural `Degraded` window.
+/// delivered as the body of the faked `200` inside the natural `Degraded` episode
+/// the frozen proof clock opens.
 ///
-/// The assertion is the finding, not a desired direction: the case records
-/// whether the withheld record cleared the grace (a false `Ready` with the
-/// caller's stream still resident) or whether the accepted bounded close
-/// survived, and writes both the raw numbers and the label to
+/// A business record cannot complete the independent proof round, so the frozen
+/// outcome is a bounded close and no false `Ready`: both are asserted, and the raw
+/// numbers plus the label are written to
 /// `target/r06-withheld-withheld_fresh_one_shot.json`.
 #[tokio::test]
 async fn a_withheld_fresh_record_delivered_as_the_faked_200_body_is_the_level_2_residual() {
@@ -4113,16 +4228,16 @@ async fn a_withheld_fresh_record_delivered_as_the_faked_200_body_is_the_level_2_
 }
 
 /// R06/E: the decisive severity question — can the intermediary SUSTAIN the
-/// false state? The Node's own keepalive traffic is forwarded to the real Hub so
-/// the Hub keeps emitting genuine records, the adapter withholds them, and one
-/// withheld record is dripped back per natural `Degraded`/grace window across
-/// three windows.
+/// false state? The Node's own retry traffic is forwarded to the real Hub so the
+/// Hub keeps emitting genuine records, the adapter withholds them, and up to three
+/// withheld records are dripped back inside the one natural `Degraded` episode the
+/// frozen 2 s proof clock opens.
 ///
-/// Hard bounded: three planned windows, and the fault is released to the
-/// accepted terminal `Fake200` state with its own deadline, so a regression can
-/// only report. The finding is `SUSTAINABLE`, `BOUNDED` or `UNDECIDED`, with the
-/// exact observed sequence, the supply's finiteness/renewability, and every
-/// counter, written to `target/r06-withheld-withheld_fresh_chained.json`.
+/// Hard bounded: the drip phase is one absolute grace, and the fault is released to
+/// the accepted terminal `Fake200` state with its own proof-expiry deadline. The
+/// finding is `SUSTAINABLE`, `BOUNDED` or `UNDECIDED`, with the exact observed
+/// sequence, the supply's finiteness/renewability, and every counter, written to
+/// `target/r06-withheld-withheld_fresh_chained.json`.
 #[tokio::test]
 async fn a_withheld_fresh_supply_chained_across_three_windows_is_sustainable_or_bounded() {
     timeout(

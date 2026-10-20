@@ -1363,6 +1363,19 @@ struct CarrierHealth {
     degraded_since: Option<Instant>,
     /// §5.3's recovery grace.
     grace: Duration,
+    /// The independent proof round (`LiabilityTick::degraded`) is past its 2 s
+    /// due point without a complete proof.
+    ///
+    /// This is deliberately **not** a second lifecycle and it is not carrier
+    /// damage: nothing here starts the carrier grace or asks for a replacement
+    /// carrier, because the proof clock carries its own absolute 2 s + 10 s
+    /// deadline and only a complete proof — or that deadline — can end it. What
+    /// it shares with a lost uplink is the one thing the observable state is
+    /// about: the session is not proven whole. So it joins
+    /// [`Self::is_degraded`], the driver has a single
+    /// `Degraded → Ready/Closed` transition to derive from health, and the
+    /// recovery receipt keeps its existing meaning.
+    proof_degraded: bool,
 }
 
 impl CarrierHealth {
@@ -1374,6 +1387,7 @@ impl CarrierHealth {
             uplink: None,
             degraded_since: None,
             grace,
+            proof_degraded: false,
         }
     }
 
@@ -1434,8 +1448,36 @@ impl CarrierHealth {
     }
 
     /// Whether the session currently has no carrier that can carry uplink data.
-    fn is_degraded(&self) -> bool {
+    ///
+    /// This is the *carrier* half of health, and it is the one the carrier grace
+    /// and the re-bind recovery are about. It is not the same question as
+    /// [`Self::is_degraded`], which also counts a proof that is past its due
+    /// point: a replacement carrier cannot complete a proof round, so a session
+    /// that still has its uplink must not start a re-bind just because the proof
+    /// clock is late.
+    fn carrier_degraded(&self) -> bool {
         self.uplink.is_none()
+    }
+
+    /// Whether the session is not proven whole right now.
+    ///
+    /// `Degraded` has two causes and one meaning: the uplink was lost, or the
+    /// independent proof round is past its 2 s due point (§308). `Ready` is
+    /// restored only when this is false again — a replacement carrier plus an
+    /// authenticated receipt for the carrier half, or a complete proof for the
+    /// proof half — so the lifecycle has one source of truth instead of one
+    /// state machine per cause.
+    fn is_degraded(&self) -> bool {
+        self.carrier_degraded() || self.proof_degraded
+    }
+
+    /// Hands in the liability driver's own verdict for the proof dimension.
+    ///
+    /// The proof clock is advanced by the driver tick, not here: this record is
+    /// only the boolean that tick reported, so health can never disagree with
+    /// the engine's 2 s due point.
+    fn set_proof_degraded(&mut self, degraded: bool) {
+        self.proof_degraded = degraded;
     }
 
     /// The moment §5.3's grace runs out, if the session is degraded.
@@ -1573,7 +1615,7 @@ impl Driver {
                     // The uplink half is dropped here as well as in the health record,
                     // or `flush_uplink` would keep writing into a sender nobody reads
                     // and the session would look alive while every record died.
-                    if self.health.is_degraded() {
+                    if self.health.carrier_degraded() {
                         self.uplink = None;
                     }
                     warn!(
@@ -1585,7 +1627,9 @@ impl Driver {
                         "a carrier ended; the session continues on the others"
                     );
                     if self.health.is_degraded() {
-                        self.handle.set_state(SessionState::Degraded);
+                        // One refresh derives `Degraded` from both health facts; a
+                        // proof that happens to be overdue is already the same state.
+                        self.refresh_lifecycle_state();
                         // §5.3's recovery: the same session and epoch may bind a fresh
                         // carrier inside the grace. Asking the transport is what turns
                         // "reported" into "recovered" instead of leaving the session
@@ -1656,7 +1700,7 @@ impl Driver {
                                 "no control progress; treating the carriers as a black hole"
                             );
                             self.uplink = None;
-                            self.handle.set_state(SessionState::Degraded);
+                            self.refresh_lifecycle_state();
                             if !self.rebinding {
                                 self.spawn_rebind();
                             }
@@ -1665,8 +1709,10 @@ impl Driver {
                     // §5.3's recovery is not a single shot: a carrier set that failed
                     // to bind a moment ago may bind now, and the grace exists to allow
                     // that. Attempts are spaced out so a Hub that is down is asked once
-                    // per interval rather than in a spin.
-                    if self.health.is_degraded() && !self.rebinding {
+                    // per interval rather than in a spin. Only the carrier half asks for
+                    // a replacement: a proof that is merely late is answered by the
+                    // peer, not by a new attachment.
+                    if self.health.carrier_degraded() && !self.rebinding {
                         let due = self
                             .last_rebind
                             .is_none_or(|at| at.elapsed() >= REBIND_RETRY_INTERVAL);
@@ -1747,7 +1793,7 @@ impl Driver {
                             // was attached (§5.3) without inferring it from bytes.
                             self.native_attachments
                                 .store(self.health.attached_total(), Ordering::Release);
-                            if recovering && !self.health.is_degraded() {
+                            if recovering && !self.health.carrier_degraded() {
                                 self.recovery_pending = true;
                                 if let Err(error) = self.handle.send_ping() {
                                     debug!(
@@ -1762,10 +1808,13 @@ impl Driver {
                                     "a replacement carrier is bound; the grace waits for \
                                      an authenticated receipt"
                                 );
-                            } else if !recovering && !self.health.is_degraded() {
+                            } else if !recovering && !self.health.carrier_degraded() {
                                 // Not a recovery: the session already had an uplink, so
-                                // there is no grace to end and nothing to prove.
-                                self.handle.set_state(SessionState::Ready);
+                                // there is no grace to end and nothing to prove. The
+                                // proof half still has to be whole before this can be
+                                // `Ready`, so the transition is the same refresh the
+                                // liability tick uses rather than a bare `set_state`.
+                                self.refresh_lifecycle_state();
                                 // A recovered session is whole again, so the next
                                 // degradation starts its own search for a carrier,
                                 // beginning with the fallback set.
@@ -1890,6 +1939,41 @@ impl Driver {
         );
     }
 
+    /// Derives the observable lifecycle from health: one `Degraded ↔ Ready` gate for
+    /// both of health's causes.
+    ///
+    /// `Degraded` is entered as soon as health says the session is not whole (lost
+    /// uplink or an overdue proof) and left only when health says it is whole again
+    /// *and* no recovery receipt is still owed. Nothing here changes a deadline or a
+    /// grace: this only mirrors `CarrierHealth`, which the liability tick and the
+    /// carrier events feed, so there is exactly one place where `Ready` comes back
+    /// instead of one per cause.
+    fn refresh_lifecycle_state(&mut self) {
+        let state = self.handle.state();
+        if state == SessionState::Closed {
+            return;
+        }
+        if self.health.is_degraded() || self.recovery_pending {
+            // `Degraded` is entered from any live state: a carrier can die while the
+            // session is still binding, and that must be visible rather than silently
+            // held. It is never entered twice, so a 250 ms tick does not re-announce it.
+            if state != SessionState::Degraded {
+                self.handle.set_state(SessionState::Degraded);
+            }
+            return;
+        }
+        if state == SessionState::Degraded {
+            // A whole session is ready again; the next degradation starts its own
+            // search for a carrier, beginning with the fallback set.
+            self.rebind_attempt = 0;
+            self.handle.set_state(SessionState::Ready);
+            info!(
+                hub = %self.handle.config().hub_id,
+                "the session is proven whole again; back to Ready"
+            );
+        }
+    }
+
     /// Asks the transport for a replacement carrier on the same session (§5.3).
     ///
     /// The result comes back as a command because binding is network I/O: awaiting it
@@ -1976,13 +2060,19 @@ impl Driver {
                 // treating a replay as recovery erases the deadline the caller is owed
                 // and restores the unbounded local hang. Only a first-time admission
                 // proves the peer is answering *now*.
-                if self.recovery_pending && !self.health.is_degraded() {
+                //
+                // The receipt ends the *carrier* episode; whether the session
+                // becomes `Ready` is health's decision, because a proof that is
+                // still past its due point keeps the session degraded. That is why
+                // the refresh below is the only transition: one `Degraded → Ready`
+                // gate for both causes instead of a second lifecycle.
+                if self.recovery_pending && !self.health.carrier_degraded() {
                     self.recovery_pending = false;
                     self.health.received_authenticated_record();
                     // A recovered session is whole again, so the next degradation starts
                     // its own search for a carrier, beginning with the fallback set.
                     self.rebind_attempt = 0;
-                    self.handle.set_state(SessionState::Ready);
+                    self.refresh_lifecycle_state();
                     info!(
                         hub = %self.handle.config().hub_id,
                         "an authenticated record ended the grace; the session recovered"
@@ -2105,6 +2195,16 @@ impl Driver {
             self.handle.liability_consume_terminal(stream_id);
         }
         self.deliver_ready_liability_terminals();
+        // §308: the independent proof round is one of the two facts health is made
+        // of. A round past its 2 s due point without a complete proof is recorded
+        // in health and then expressed through the one lifecycle refresh, exactly
+        // like a dead uplink is: `Degraded` now, and back to `Ready` only when the
+        // proof is whole again (a complete proof makes the next tick report
+        // `degraded == false`). It starts no carrier grace and asks for no
+        // replacement carrier — the proof clock's own 2 s + 10 s deadline above is
+        // the bound, and the peer is the only thing that can complete the round.
+        self.health.set_proof_degraded(tick.degraded);
+        self.refresh_lifecycle_state();
         if tick.blocks_new_open {
             debug!(
                 hub = %self.handle.config().hub_id,
@@ -4123,6 +4223,82 @@ mod tests {
             !health.black_hole(),
             "the same black hole must not be reported twice"
         );
+    }
+
+    /// §308 / DESIGN 188: the independent proof round is part of health, and it is a
+    /// **two-way** edge of the one lifecycle.
+    ///
+    /// Direction 1: a proof past its 2 s due point with the uplink fully present is
+    /// `Degraded`. It is not carrier damage, so it must not start the carrier grace
+    /// or ask for a replacement carrier — the proof clock's own expiry is the bound.
+    /// Direction 2: when the proof is whole again the session returns to `Ready`, so
+    /// the proof dimension cannot leave the session stranded in `Degraded` the way a
+    /// one-way flag would.
+    #[test]
+    fn a_proof_past_its_due_point_is_degraded_and_a_complete_proof_restores_ready() {
+        let mut health = CarrierHealth::new(Duration::from_secs(CARRIER_GRACE_SECS));
+        health.attach(true);
+        assert!(
+            !health.is_degraded(),
+            "a fresh session with an uplink is whole"
+        );
+        assert!(
+            !health.carrier_degraded(),
+            "the uplink is present, so nothing may ask for a replacement carrier"
+        );
+
+        health.set_proof_degraded(true);
+        assert!(
+            health.is_degraded(),
+            "a proof past its 2 s due point is the same observable degradation"
+        );
+        assert!(
+            !health.carrier_degraded(),
+            "an overdue proof is not carrier damage: no re-bind may be started for it"
+        );
+        assert!(
+            health.deadline().is_none(),
+            "the proof clock supplies its own 2 s/12 s bound; the carrier grace must not run"
+        );
+
+        health.set_proof_degraded(false);
+        assert!(
+            !health.is_degraded(),
+            "a complete proof makes the session whole again — the edge is two-way"
+        );
+        assert!(health.deadline().is_none());
+    }
+
+    /// The lifecycle mirror itself: health is the only input, and both directions of
+    /// the proof edge move the observable state.
+    #[tokio::test]
+    async fn the_lifecycle_mirror_follows_the_proof_edge_both_ways() {
+        let operations = Arc::new(Mutex::new(OperationTable::new(OperationConfig::default())));
+        let (mut driver, _source, _alive) = test_driver(operations);
+        driver.handle.set_state(SessionState::Ready);
+
+        driver.health.set_proof_degraded(true);
+        driver.refresh_lifecycle_state();
+        assert_eq!(
+            driver.handle.state(),
+            SessionState::Degraded,
+            "an overdue proof must be observable as Degraded"
+        );
+
+        // An authenticated receipt that ends a carrier episode must not promote the
+        // session while the proof is still overdue: that was the one-way bug.
+        driver.health.set_proof_degraded(false);
+        driver.refresh_lifecycle_state();
+        assert_eq!(
+            driver.handle.state(),
+            SessionState::Ready,
+            "a complete proof must restore Ready, not leave the session degraded"
+        );
+
+        // And it is idempotent: ticking again neither re-enters Degraded nor
+        // announces a second Ready.
+        driver.refresh_lifecycle_state();
+        assert_eq!(driver.handle.state(), SessionState::Ready);
     }
 
     /// §5.3: no uplink means no new streams, answered at once.

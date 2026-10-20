@@ -621,10 +621,32 @@ async fn a_withheld_h2n_proof_answer_closes_the_session_on_the_liability_bound()
 
     armed.store(true, Ordering::SeqCst);
     let armed_at = std::time::Instant::now();
+    // The frozen contract has two observable points, and this case now checks both
+    // instead of conflating them: the 2 s proof due point must be published as
+    // `Degraded` (DESIGN 308), and only the 2 s + 10 s expiry may close the
+    // session. Waiting for "not Ready" alone would accept a session that was closed
+    // early, and waiting for `Closed` alone would miss the missing Degraded stage.
     wait_for(
-        "the session to stop being Ready once the reverse proof is withheld",
-        Duration::from_secs(30),
+        "the session to leave Ready at the 2 s proof due point",
+        Duration::from_secs(10),
         || !rig.session().is_ready(),
+    )
+    .await;
+    let left_ready = armed_at.elapsed();
+    assert!(
+        left_ready <= Duration::from_secs(6),
+        "the session stayed Ready past the frozen 2 s due point (elapsed {left_ready:?}); a \
+         proof that is merely late must be published as Degraded, not held silently"
+    );
+    assert_eq!(
+        rig.session().state(),
+        wsnet_session::SessionState::Degraded,
+        "the 2 s proof due point must be published as Degraded, not skipped"
+    );
+    wait_for(
+        "the session to close on the frozen proof expiry",
+        Duration::from_secs(30),
+        || rig.session().state() == wsnet_session::SessionState::Closed,
     )
     .await;
     let elapsed = armed_at.elapsed();
