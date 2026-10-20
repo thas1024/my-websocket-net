@@ -27,6 +27,20 @@
 //!     binding itself still passes). The engine refuses at the MAC, *before* the
 //!     semantic parser, and that is counted as its own bucket rather than as
 //!     parser depth.
+//!
+//! The fixture is also a **real liability attestor**, because the Hub is a real
+//! challenger: `crates/wsnet-hub/src/hub.rs:2649-2701` issues a proof round from
+//! its own 250 ms supervisor tick and `hub.rs:2653-2659` closes a session whose
+//! round is not answered inside the frozen 12 s bound
+//! (`wsnet-session/src/liability.rs:46-51`). A peer that declares
+//! `LIABILITY_REQUIRED_CAPABILITIES` and then stays silent would therefore be
+//! closed for a reason that has nothing to do with the record under test. So
+//! every `/m` reply this fixture drains is also scanned for a typed
+//! `Ping`/`PingFields` challenge (`liability.rs:396-447`), and each one is
+//! answered with the record the shipped attestor would emit for *this* fixture's
+//! own responsibility pool: a real `Pong` carrying a complete `COMMIT`, sealed
+//! with the session's real uplink key and posted through the same bound `/m`
+//! carrier. Nothing in the product is called directly and no deadline moves.
 
 #![allow(dead_code)]
 #![allow(clippy::needless_range_loop)]
@@ -58,8 +72,9 @@ use wsnet_hub::{
 use wsnet_protocol::{MessageKind, Record};
 use wsnet_routing::{AclAction, AclRule, Destination, Proto};
 use wsnet_session::{
-    auth_mac, session_keys, verify_authok, AuthFields, AuthOkFields, HelloFields, OpenFields,
-    OpenResultFields, LIABILITY_REQUIRED_CAPABILITIES,
+    auth_mac, session_keys, verify_authok, AuthFields, AuthOkFields, CommitFields, HelloFields,
+    OpenFields, OpenResultFields, PingFields, PongFields, SnapshotId,
+    LIABILITY_REQUIRED_CAPABILITIES,
 };
 use wsnet_transport::post;
 
@@ -101,13 +116,46 @@ struct RawConn {
     buf: Vec<u8>,
 }
 
+/// How many times a loopback `connect` had to be retried after the kernel failed
+/// to establish it (reported in the summary, so the retries are visible).
+static CONNECT_RETRIES: AtomicUsize = AtomicUsize::new(0);
+
 impl RawConn {
+    /// Connects one HTTP/1.1 client to the Hub under test.
+    ///
+    /// Both ends of this carrier live on `127.0.0.1` in one process, so the
+    /// client's ephemeral source port can collide with a port this test's own
+    /// listeners are still holding in `TIME_WAIT`; the kernel then retries the SYN
+    /// and eventually reports `TimedOut` (WSAETIMEDOUT). That is a transport-level
+    /// artefact of loopback, not a Hub verdict, so the connect is retried a bounded
+    /// number of times on a *fresh* source port. Nothing else is retried: a Hub
+    /// that refuses (no listener, 404, 500) still fails the case exactly as before.
     async fn connect(addr: SocketAddr) -> Self {
-        let stream = TcpStream::connect(addr).await.expect("connect to the hub");
-        RawConn {
-            stream,
-            buf: Vec::new(),
+        // A per-attempt deadline keeps a dropped SYN cheap (the Windows default
+        // SYN retry takes ~21 s, which would eat a whole case budget).
+        let attempt_budget = Duration::from_secs(2);
+        for attempt in 0..5u32 {
+            match tokio::time::timeout(attempt_budget, TcpStream::connect(addr)).await {
+                Ok(Ok(stream)) => {
+                    return RawConn {
+                        stream,
+                        buf: Vec::new(),
+                    }
+                }
+                Ok(Err(error)) => panic!("connect to the hub: {error:?}"),
+                Err(_elapsed) => {
+                    CONNECT_RETRIES.fetch_add(1, Ordering::SeqCst);
+                    if attempt == 4 {
+                        panic!(
+                            "connect to the hub: timed out after 5 attempts of {attempt_budget:?} \
+                             each"
+                        );
+                    }
+                    tokio::time::sleep(Duration::from_millis(50 + 50 * u64::from(attempt))).await;
+                }
+            }
         }
+        unreachable!("the connect loop either returns or panics")
     }
 
     async fn write(&mut self, bytes: &[u8]) {
@@ -288,6 +336,20 @@ struct NodeSession {
     expires_at: i64,
     next_open: AtomicUsize,
     next_proof: AtomicUsize,
+    /// This fixture's own frozen-cut counter for the liability attestor side.
+    /// Starts at 1 (`SnapshotSender::new`, `liability.rs:1945-1956`) and only
+    /// increases, because `ProofClock::apply_complete` rejects a cut at or below
+    /// the challenger's already applied cut.
+    next_cut: AtomicUsize,
+    /// `(round, challenge)` of every round this fixture already answered.
+    ///
+    /// The Hub re-sends the *same* outstanding challenge on `PROMPT_MIN_MS`
+    /// spacing (`engine.rs:5226-5264`), and a re-send queued before this fixture's
+    /// COMMIT landed can still be drained afterwards. Answering it a second time
+    /// would be a duplicate proof for one round, which the Hub correctly counts as
+    /// stale; an attestor answers a round once, so this remembers which rounds are
+    /// already answered and leaves the retries alone.
+    answered: std::sync::Mutex<Vec<(u64, String)>>,
 }
 
 impl NodeSession {
@@ -329,12 +391,118 @@ impl NodeSession {
         Record::decode(&opened.plaintext).expect("the hub reply is a record")
     }
 
-    fn reply_records(&self, response: &HttpResponse) -> Vec<Record> {
+    /// Opens one `/m` reply into the records it carried.
+    ///
+    /// A non-200 reply is a refusal appearance with no POST batch (a damaged
+    /// `BindProof` is answered that way), so it yields no records instead of
+    /// pretending to parse an error page as one.
+    fn open_reply(&self, response: &HttpResponse) -> Vec<Record> {
+        if response.status != 200 {
+            return Vec::new();
+        }
         post::decode(&response.body)
             .expect("the reply is a POST batch")
             .iter()
             .map(|envelope| self.open_envelope(envelope))
             .collect()
+    }
+
+    /// Drains one `/m` reply and, as this fixture's real attestor, answers every
+    /// Hub liability Challenge it carried.
+    ///
+    /// The answer is a real wire record, not a product-API shortcut: the typed
+    /// `COMMIT` built by [`Self::attestor_commit`] is sealed with the session's
+    /// real uplink key and sent through the same bound `/m` carrier every other
+    /// record uses, so the Hub's frozen 2 s / 12 s bound is met by a real
+    /// round trip. The drained records are returned unchanged for the case's own
+    /// observations, and answering never dials, opens or answers business.
+    async fn reply_records(&self, server: &TestServer, response: &HttpResponse) -> Vec<Record> {
+        let records = self.open_reply(response);
+        let mut pending = hub_challenges(&records);
+        // While a round is in flight the Hub re-sends the same challenge on
+        // `PROMPT_MIN_MS` spacing (`engine.rs:5226-5264`), so answering one
+        // challenge can be followed by exactly one more. The bound keeps a drain
+        // finite even if a reply happens to echo several.
+        for _ in 0..4 {
+            if pending.is_empty() {
+                break;
+            }
+            let mut next = Vec::new();
+            for ping in pending.drain(..) {
+                if !self.note_answered(&ping) {
+                    // The same round was already answered; its retry needs no
+                    // second proof, and a duplicate would be a stale proof rather
+                    // than an answer.
+                    continue;
+                }
+                let answer = self.attestor_commit(&ping);
+                let body = post::encode(&[self.seal(&answer)]).unwrap();
+                let reply = self.post_bound(server, &body).await;
+                if reply.status == 200 {
+                    next.extend(hub_challenges(&self.open_reply(&reply)));
+                }
+            }
+            pending = next;
+        }
+        records
+    }
+
+    /// Remembers one answered round; `false` means this exact challenge was
+    /// already answered by this fixture.
+    ///
+    /// The identity is `(round, challenge)`, both taken from the Hub's own
+    /// `PingFields`: a *new* round always has a new number, and a challenge
+    /// rotated for the same round after an attachment change
+    /// (`ProofClock::on_attachment_change`, `liability.rs:1001-1010`) has new
+    /// bytes, so neither is ever silently skipped.
+    fn note_answered(&self, ping: &PingFields) -> bool {
+        let mut answered = self.answered.lock().expect("attestor answer log");
+        let key = (ping.round, ping.challenge.hex());
+        if answered.contains(&key) {
+            return false;
+        }
+        answered.push(key);
+        // Bounded: only recently answered rounds can be retried.
+        if answered.len() > 64 {
+            answered.remove(0);
+        }
+        true
+    }
+
+    /// The record the shipped attestor would emit for this fixture's own
+    /// responsibility pool at the challenge `ping`.
+    ///
+    /// This fixture commits no payload toward the Hub: every case body is an
+    /// `Open`/metadata record and the only real dial is the Hub's own
+    /// `spawn_hub_exit` connection to the target this test owns. A responsibility
+    /// pool therefore holds no row — `ResponsibilityPool::rows`
+    /// (`liability.rs:1416-1430`) lists a live row only once `sent > 0 || fin_sent`
+    /// and a terminal row only after a terminal was committed out — so the frozen
+    /// cut of this pool is genuinely empty, and an empty full snapshot is what
+    /// `SnapshotSender::begin`/`stage_next` (`liability.rs:1990-2108`) emits as a
+    /// single `COMMIT` with `np = 0`, `c = 0`. That is not a fabricated empty
+    /// page: a `PAGE` with zero rows is malformed by contract
+    /// (`liability.rs:513-515` rejects `empty_page`), so the only legal complete
+    /// proof for an obligation-free pool is this `COMMIT`. The Hub applies it as
+    /// `CommitVerdict::Applied` on the `commit.pages == 0` path
+    /// (`liability.rs:2489-2504`), which is a real complete proof, and
+    /// `ProofClock::apply_complete` (`liability.rs:1014-1056`) then consumes the
+    /// round.
+    ///
+    /// `cut` is this side's own frozen cut and must strictly increase; it never
+    /// has to match `ping.cut`, which is the *challenger's* applied cut and only
+    /// tells this side what it may retire.
+    fn attestor_commit(&self, ping: &PingFields) -> Record {
+        let cut = self.next_cut.fetch_add(1, Ordering::SeqCst) as u64;
+        let commit = CommitFields {
+            sid: SnapshotId::fresh(),
+            challenge: ping.challenge,
+            round: ping.round,
+            cut,
+            pages: 0,
+            count: 0,
+        };
+        Record::new(MessageKind::Pong, PongFields::Commit(commit).to_canonical())
     }
 
     fn proof(&self, body: &[u8], tag: u8, expires_at: i64) -> String {
@@ -512,6 +680,8 @@ async fn authenticate(server: &TestServer, tag: u8) -> NodeSession {
         expires_at: authok.expires_at,
         next_open: AtomicUsize::new(0),
         next_proof: AtomicUsize::new(0x80),
+        next_cut: AtomicUsize::new(1),
+        answered: std::sync::Mutex::new(Vec::new()),
     }
 }
 
@@ -621,6 +791,18 @@ struct G5Case {
     /// `OpenResult` only counts as this case's answer when its `request_id`
     /// matches.
     open_request: Option<[u8; 16]>,
+    /// The stream id this case opened on the wire.
+    ///
+    /// A case whose expectation is a real dial leaves one live exit stream behind
+    /// on the session, and the session's flow ledger funds each installed stream
+    /// with `STREAM_INITIAL_CREDIT` (256 KiB) out of `SESSION_WINDOW_BYTES`
+    /// (8 MiB) — `wsnet-limits/src/lib.rs:210,314`. Nothing in this harness ever
+    /// closed them, so a single session could fund only ~31 dials before
+    /// `engine.rs:6476-6521` honestly answered `OpenResult{Refused}` with
+    /// "session flow window cannot fund the stream's initial credit". The case
+    /// still asserts exactly the same thing; the fixture just releases the stream
+    /// it opened, with a real `Reset`, as a client that is done with it would.
+    stream_id: u64,
     /// Whether the session legitimately closing after this case is acceptable.
     ///
     /// True only where the case delivers a record whose metadata is deliberately
@@ -710,6 +892,20 @@ fn judge(case: &G5Case, before: &G5Observation, after: &G5Observation) -> Outcom
         return Outcome::Red("the corrupt case destroyed the live session".to_string());
     }
     Outcome::Accepted
+}
+
+/// The Hub's typed liability Challenges carried by one `/m` reply.
+///
+/// `PingFields::decode` (`liability.rs:422-447`) answers `None` for the empty
+/// legacy keep-alive object, so only a real four-field challenge
+/// (`ch`/`cut`/`rnd`/`seen`) becomes an obligation to answer. A malformed `Ping`
+/// is not guessed at here: it stays with the engine, which judges it.
+fn hub_challenges(records: &[Record]) -> Vec<PingFields> {
+    records
+        .iter()
+        .filter(|record| record.kind == MessageKind::Ping)
+        .filter_map(|record| PingFields::decode(&record.metadata).ok().flatten())
+        .collect()
 }
 
 /// The `OpenResult` in a reply that answers a specific `request_id`.
@@ -810,6 +1006,7 @@ fn build_case(
                 proof: None,
                 expect,
                 open_request: Some(request_id),
+                stream_id,
                 allow_session_close: false,
             }
         }
@@ -844,6 +1041,7 @@ fn build_case(
                 proof: None,
                 expect: Expect::RefusedNoAnswer,
                 open_request: Some(request_id),
+                stream_id,
                 allow_session_close: true,
             }
         }
@@ -873,6 +1071,7 @@ fn build_case(
                 proof: None,
                 expect: Expect::RefusedNoAnswer,
                 open_request: Some(request_id),
+                stream_id,
                 allow_session_close: false,
             }
         }
@@ -946,6 +1145,7 @@ fn build_case(
                 proof: Some(proof),
                 expect: Expect::RefusedNoAnswer,
                 open_request: Some(request_id),
+                stream_id,
                 allow_session_close: false,
             }
         }
@@ -987,6 +1187,7 @@ fn build_case(
                 proof: None,
                 expect: Expect::Dial,
                 open_request: Some(legal_request),
+                stream_id,
                 allow_session_close: false,
             }
         }
@@ -1025,6 +1226,13 @@ async fn r16_g5_authenticated_vertical() {
          parser; NOT counted as parser depth)"
             .to_string(),
     );
+    summary.notes.push(
+        "liability: the fixture is also a real attestor, so every Hub Challenge is answered with \
+         the complete COMMIT (np=0, c=0) the shipped sender emits for this fixture's own \
+         obligation-free pool, sealed with the session key and posted through the same bound /m \
+         carrier; the frozen 2 s/12 s proof bound is thus met by a real round trip"
+            .to_string(),
+    );
     summary.notes.push(format!(
         "not coverage-guided, not instrumented, not libFuzzer, not ASAN; wall_seconds includes \
          bounded minimisation (<= {MINIMIZE_BUDGET_SECS}s per red)"
@@ -1034,6 +1242,7 @@ async fn r16_g5_authenticated_vertical() {
     let mut case_index: u64 = 0;
     let mut stats: Vec<(&'static str, usize, usize, usize)> = Vec::new();
     let mut family_sessions = Vec::new();
+    let mut family_proofs: Vec<(&'static str, String)> = Vec::new();
 
     for (family_ordinal, family) in FAMILIES.iter().copied().enumerate() {
         // A fresh Hub and a fresh session per family.
@@ -1052,9 +1261,9 @@ async fn r16_g5_authenticated_vertical() {
             "family {family}: Hello must be accepted (status {})",
             hello.status
         );
+        let hello_reply = family_node.reply_records(&family_server, &hello).await;
         assert!(
-            family_node
-                .reply_records(&hello)
+            hello_reply
                 .iter()
                 .any(|record| record.kind == MessageKind::HelloOk),
             "family {family}: Hello must be answered with HelloOk"
@@ -1101,6 +1310,13 @@ async fn r16_g5_authenticated_vertical() {
                         ping_response.status
                     ));
                 }
+                // That reply is also this fixture's attestor pump: it is the only
+                // `/m` reply family D drains, so an unanswered Hub Challenge would
+                // close the session on the frozen 12 s bound instead of the cases
+                // under test.
+                let _ = family_node
+                    .reply_records(&family_server, &ping_response)
+                    .await;
             }
 
             let before = G5Observation {
@@ -1144,8 +1360,9 @@ async fn r16_g5_authenticated_vertical() {
             }
             watchdog.disarm();
 
+            let case_reply = family_node.reply_records(&family_server, &response).await;
             let open_result = if response.status == 200 {
-                open_result_of(&family_node.reply_records(&response), case.open_request)
+                open_result_of(&case_reply, case.open_request)
             } else {
                 None
             };
@@ -1187,6 +1404,35 @@ async fn r16_g5_authenticated_vertical() {
             case_index += 1;
             index += 1;
 
+            // Release the exit stream this case really dialled.
+            //
+            // The case's own observation is already taken, so this changes nothing
+            // any case asserts; it only stops the session's flow ledger from
+            // staying charged for a stream this harness is finished with. Without
+            // it a fixture can dial at most ~31 times on one session, because each
+            // installed stream is funded with `STREAM_INITIAL_CREDIT` (256 KiB,
+            // `wsnet-limits/src/lib.rs:210`) out of `SESSION_WINDOW_BYTES` (8 MiB,
+            // `lib.rs:314`), and the honest refusal is `engine.rs:6476-6521`'s
+            // `OpenResult{Refused}` — a product bound, not a corruption signal.
+            // `Reset` with `Canceled` is the real message a client sends when it
+            // abandons a stream it opened, and the Hub applies it to that stream
+            // only, so the session keeps running.
+            if case.expect.dials() {
+                let reset = Record::new(
+                    MessageKind::Reset,
+                    wsnet_session::ResetFields {
+                        stream_id: case.stream_id,
+                        reason: wsnet_session::ResetReason::Canceled,
+                    }
+                    .to_canonical(),
+                );
+                let reset_body = post::encode(&[family_node.seal(&reset)]).unwrap();
+                let reset_response = family_node.post_bound(&family_server, &reset_body).await;
+                let _ = family_node
+                    .reply_records(&family_server, &reset_response)
+                    .await;
+            }
+
             // §9 closes a session on a malformed semantic record. That is the
             // designed appearance, not corruption, but every later case would
             // only repeat the same derived failure, so the family ends here and
@@ -1198,6 +1444,30 @@ async fn r16_g5_authenticated_vertical() {
         }
         stats.push((family, family_cases, family_dials, family_refusals));
         family_sessions.push((family, session_closed_at));
+        // Read-only product counters of the same session, so "the proof was really
+        // applied" is a number from the Hub instead of an inference from the fact
+        // that the session is still alive: `applied_total` counts the complete
+        // proofs this Hub applied, and `expired_rounds`/`stale_proofs` staying zero
+        // is what rules out an answer that was merely late or refused.
+        let proof = family_server
+            .hub
+            .liability_counters(NODE_ID)
+            .map(|counters| {
+                format!(
+                    "completed_rounds={} applied_total={} expired_rounds={} stale_proofs={} \
+                     late_rounds={} matched_incomplete={} unavailable_total={} active_debts={}",
+                    counters.completed_rounds,
+                    counters.applied_total,
+                    counters.expired_rounds,
+                    counters.stale_proofs,
+                    counters.late_rounds,
+                    counters.matched_incomplete,
+                    counters.unavailable_total,
+                    counters.active_debts
+                )
+            })
+            .unwrap_or_else(|| "no live session".to_string());
+        family_proofs.push((family, proof));
         family_server.serve.abort();
         if deadline.expired() {
             break;
@@ -1214,6 +1484,12 @@ async fn r16_g5_authenticated_vertical() {
                 .notes
                 .push(format!("family {family}: the session survived every case")),
         }
+    }
+
+    for (family, counters) in &family_proofs {
+        summary.notes.push(format!(
+            "family {family}: Hub liability counters after its last case: {counters}"
+        ));
     }
 
     // The session must still work after every negative family: one final
@@ -1271,6 +1547,11 @@ async fn r16_g5_authenticated_vertical() {
     summary.corpus_persisted_bytes = corpus.bytes();
     summary.corpus_capped = corpus.capped();
     summary.notes.push(reds.note());
+    summary.notes.push(format!(
+        "loopback connect retries={} (a dropped SYN on 127.0.0.1, retried on a fresh source port; \
+         no request, verdict or expectation is retried)",
+        CONNECT_RETRIES.load(Ordering::SeqCst)
+    ));
     summary
         .notes
         .push(format!("watchdog kills in-process: {}", watchdog.kills()));
@@ -1359,6 +1640,9 @@ async fn r16_g5_diagnose_damaged_bindproof_does_not_end_the_session() {
         ));
         let ping_body = post::encode(&[ping]).unwrap();
         let ping_response = node.post_bound(&server, &ping_body).await;
+        // Same attestor pump as the group test: this reply is a real `/m` reply,
+        // so a Hub Challenge carried by it is answered instead of left to expire.
+        let _ = node.reply_records(&server, &ping_response).await;
         report.push(format!(
             "{label}: open_status={} dials_delta={} opens_delta={} session_count={} \
              follow_up_valid_post={}",
@@ -1403,7 +1687,8 @@ async fn r16_g5_diagnose_damaged_bindproof_does_not_end_the_session() {
     let dialled = wait_until(|| target.count() > before, POSITIVE_DIAL_BUDGET).await;
     assert_eq!(response.status, 200, "the undamaged proof must be accepted");
     assert!(dialled, "the authorised Open must dial the target");
-    let open_result = open_result_of(&node.reply_records(&response), Some(request_id));
+    let control_reply = node.reply_records(&server, &response).await;
+    let open_result = open_result_of(&control_reply, Some(request_id));
     report.push(format!(
         "control case with the undamaged proof: status={} dialled={} open_result={:?}",
         response.status, dialled, open_result
