@@ -31,14 +31,12 @@ use tokio::sync::mpsc;
 use wsnet_routing::{Destination, Proto};
 use wsnet_protocol::Canonical;
 use wsnet_session::{
-    DatagramFields, DatagramWindow, OpenFields, OpenResultFields, OpenStatus, ResetReason,
-    SessionEvent,
-    SessionHandle,
+    push_pending_business, DatagramFields, DatagramWindow, OpenFields, OpenResultFields, OpenStatus,
+    PushOutcome, ResetReason, SessionEvent, SessionHandle,
 };
 
-use crate::hub::Hub;
+use crate::hub::{Hub, HubTaskKind};
 use crate::session::SharedSession;
-use wsnet_session::{push_pending, PushOutcome};
 
 /// How long the publishing node may take to accept a bridged `Open`.
 ///
@@ -213,7 +211,11 @@ fn spawn_relay_with_via(
         hops_left = bridge.via.len(),
         "bridging a stream to the publishing node"
     );
-    runtime.spawn(async move { bridge.run(events).await });
+    let task = hub.track_task(HubTaskKind::Stream);
+    runtime.spawn(async move {
+        let _task = task;
+        bridge.run(events).await;
+    });
 }
 
 /// One bridged stream: everything its task needs after authorisation.
@@ -311,11 +313,15 @@ impl Bridge {
             )),
         };
         if let Some(failure) = failure {
-            // The caller's `Open` is answered exactly once: this return is the
-            // only answer on this path.
+            // R10 D1/D2: the local retirement order is the strict reverse of the
+            // mapping creation order. The publisher leg was opened *after* the
+            // caller leg, so it is reset and its local mapping/owner released
+            // first, and only then is the caller answered and released. Answering
+            // the caller is what makes the engine forget the caller's stream, so
+            // it must not happen before the later-created leg is gone.
+            self.release_publisher(publisher_stream);
             self.refuse_caller(failure);
             self.release_caller();
-            self.release_publisher(publisher_stream);
             return;
         }
 
@@ -529,14 +535,14 @@ impl Bridge {
             // Section 7.2: the half-close goes out only once every byte below it
             // was forwarded, so a `Fin` can never overtake its own payload.
             if caller_fin && !publisher_fin_sent && to_publisher.is_empty() {
-                if self.publisher.handle.send_fin(publisher_stream).is_err() {
+                if self.publisher.handle.send_fin_business(publisher_stream).is_err() {
                     reason = ResetReason::Unreachable;
                     break;
                 }
                 publisher_fin_sent = true;
             }
             if publisher_fin && !caller_fin_sent && to_caller.is_empty() {
-                if self.caller_handle.send_fin(self.caller_stream).is_err() {
+                if self.caller_handle.send_fin_business(self.caller_stream).is_err() {
                     reason = ResetReason::Unreachable;
                     break;
                 }
@@ -597,7 +603,7 @@ impl Bridge {
                                     if self
                                         .publisher
                                         .handle
-                                        .send_datagram(fields.to_canonical(), payload)
+                                        .send_datagram_business(fields.to_canonical(), payload)
                                         .is_err()
                                     {
                                         reason = ResetReason::Unreachable;
@@ -668,7 +674,7 @@ impl Bridge {
                                     }
                                     if self
                                         .caller_handle
-                                        .send_datagram(fields.to_canonical(), payload)
+                                        .send_datagram_business(fields.to_canonical(), payload)
                                         .is_err()
                                     {
                                         reason = ResetReason::Unreachable;
@@ -711,16 +717,21 @@ impl Bridge {
 
         // Tear down whichever half is still open and release both local mappings:
         // section 7.1 keeps the sessions and every other stream usable.
+        //
+        // R10 D1/D2: the resets and the local mapping/owner releases both run in the
+        // strict reverse of the creation order — the later-created publisher leg
+        // first, the earlier caller leg last — so the trace shows a LIFO retirement
+        // rather than "both sides happen to be zero".
         if !publisher_done {
             let _ = self.publisher.handle.send_reset(publisher_stream, reason);
         }
         if !caller_done {
             let _ = self.caller_handle.send_reset(self.caller_stream, reason);
         }
-        self.caller.unregister_stream(self.caller_stream);
-        self.caller_handle.close_stream(self.caller_stream);
         self.publisher.unregister_stream(publisher_stream);
         self.publisher.handle.close_stream(publisher_stream);
+        self.caller.unregister_stream(self.caller_stream);
+        self.caller_handle.close_stream(self.caller_stream);
         self.caller.flush_outbound();
         self.publisher.flush_outbound();
     }
@@ -738,7 +749,10 @@ impl Bridge {
         stream_id: u64,
         pending: &mut Vec<u8>,
     ) -> bool {
-        match push_pending(handle, stream_id, pending) {
+        // Typed producer: the bridge seals each accepted chunk as a retained
+        // business identity on the same session the Hub exit uses, so a relayed
+        // stream is accounted exactly like a direct Hub exit.
+        match push_pending_business(handle, stream_id, pending) {
             PushOutcome::Drained | PushOutcome::Backpressure => true,
             PushOutcome::Failed => {
                 tracing::debug!(
@@ -773,7 +787,7 @@ impl Bridge {
             status: failure.status,
             detail: failure.detail.to_string(),
         };
-        if let Err(error) = self.caller_handle.send_open_result(&result) {
+        if let Err(error) = self.caller_handle.send_open_result_business(&result) {
             tracing::debug!(
                 session = %hex::encode(self.caller.session_id),
                 stream_id = self.caller_stream,
@@ -808,7 +822,7 @@ impl Bridge {
             status: OpenStatus::Ok,
             detail: DETAIL_BRIDGED.to_string(),
         };
-        match self.caller_handle.send_open_result(&result) {
+        match self.caller_handle.send_open_result_business(&result) {
             Ok(()) => {
                 self.caller
                     .settle_open(self.caller_request, result.status, &result.detail);

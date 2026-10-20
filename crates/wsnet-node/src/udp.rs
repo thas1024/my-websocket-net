@@ -20,6 +20,7 @@
 
 use std::collections::BTreeMap;
 use std::net::{IpAddr, SocketAddr};
+use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -30,7 +31,7 @@ use wsnet_limits::{
     MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION, MAX_UDP_PAYLOAD, MAX_UDP_TARGETS_PER_ASSOCIATION,
 };
 use wsnet_routing::{FinalRoute, Proto, Router, RouterTable};
-use wsnet_session::DatagramFields;
+use wsnet_session::{DatagramFields, SessionError, SubmissionError};
 use wsnet_socks::{
     Counter, SocksRequest, SocksTarget, UdpControl, UdpDatagram, UdpReply, UdpReplySender,
 };
@@ -38,7 +39,7 @@ use wsnet_socks::{
 use crate::node::FlowOpener;
 use crate::select::HubChoice;
 use crate::socks::destination_for;
-use crate::stream::SessionStream;
+use crate::stream::{DatagramSender, SessionStream};
 
 /// How often idle routes are reaped.
 ///
@@ -48,6 +49,207 @@ use crate::stream::SessionStream;
 /// extra interval is a socket, while a per-datagram timer would be a timer per
 /// target.
 const SWEEP_INTERVAL: Duration = Duration::from_secs(5);
+
+/// Additive, read-only counters for the node's SOCKS5 UDP routes (R09 D5).
+///
+/// The stateful part of R09 — an association pinned to one Hub, a route producer
+/// that really exits, a queue that really drains — cannot be judged from "this
+/// tuple is on Hub B now". These counters are produced by the association and its
+/// route tasks themselves, so a case can show the actual placement, the actual
+/// queue depth, and the actual task exits. They are plain numbers: no queue, no
+/// permit, no callback, and no inner value is exposed or awaits behind a lock.
+#[derive(Debug, Default)]
+pub struct UdpRouteStats {
+    associations_started: AtomicU64,
+    hub_pinned: AtomicU64,
+    hub_selection_failed: AtomicU64,
+    routes_opened: AtomicU64,
+    routes_exited: AtomicU64,
+    routes_failed: AtomicU64,
+    live_routes: AtomicI64,
+    targets: AtomicI64,
+    queued: AtomicI64,
+    peak_queued: AtomicU64,
+    queue_overflow_dropped: AtomicU64,
+    ttl_expired: AtomicU64,
+    route_closed_dropped: AtomicU64,
+}
+
+impl UdpRouteStats {
+    /// An all-zero counter set.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// A point-in-time copy of every counter.
+    pub fn snapshot(&self) -> UdpRouteStatsSnapshot {
+        UdpRouteStatsSnapshot {
+            associations_started: self.associations_started.load(Ordering::Relaxed),
+            hub_pinned: self.hub_pinned.load(Ordering::Relaxed),
+            hub_selection_failed: self.hub_selection_failed.load(Ordering::Relaxed),
+            routes_opened: self.routes_opened.load(Ordering::Relaxed),
+            routes_exited: self.routes_exited.load(Ordering::Relaxed),
+            routes_failed: self.routes_failed.load(Ordering::Relaxed),
+            live_routes: self.live_routes.load(Ordering::Relaxed),
+            targets: self.targets.load(Ordering::Relaxed),
+            queued: self.queued.load(Ordering::Relaxed),
+            peak_queued: self.peak_queued.load(Ordering::Relaxed),
+            queue_overflow_dropped: self.queue_overflow_dropped.load(Ordering::Relaxed),
+            ttl_expired: self.ttl_expired.load(Ordering::Relaxed),
+            route_closed_dropped: self.route_closed_dropped.load(Ordering::Relaxed),
+        }
+    }
+
+    fn association_started(&self) {
+        self.associations_started.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn pinned(&self) {
+        self.hub_pinned.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn selection_failed(&self) {
+        self.hub_selection_failed.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn route_opened(&self) {
+        self.routes_opened.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn route_failed(&self) {
+        self.routes_failed.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn route_exited(&self) {
+        self.routes_exited.fetch_add(1, Ordering::Relaxed);
+        self.live_routes.fetch_sub(1, Ordering::Relaxed);
+    }
+
+    fn target_added(&self) {
+        self.targets.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn targets_removed(&self, count: usize) {
+        if count > 0 {
+            self.targets.fetch_sub(count as i64, Ordering::Relaxed);
+        }
+    }
+
+    fn enqueued(&self) {
+        let depth = self.queued.fetch_add(1, Ordering::Relaxed) + 1;
+        if depth > 0 {
+            let peak = depth as u64;
+            self.peak_queued.fetch_max(peak, Ordering::Relaxed);
+        }
+    }
+
+    fn dequeued(&self) {
+        self.queued.fetch_sub(1, Ordering::Relaxed);
+    }
+
+    fn queue_overflow(&self) {
+        self.queue_overflow_dropped.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn expired(&self) {
+        self.ttl_expired.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn route_closed(&self) {
+        self.route_closed_dropped.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// One read-only copy of [`UdpRouteStats`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct UdpRouteStatsSnapshot {
+    /// Associations created so far.
+    pub associations_started: u64,
+    /// Associations that pinned a Hub on their first legal datagram.
+    pub hub_pinned: u64,
+    /// Associations whose first legal datagram could not select a Hub.
+    pub hub_selection_failed: u64,
+    /// Route producer tasks started.
+    pub routes_opened: u64,
+    /// Route producer tasks that have ended, for any reason.
+    pub routes_exited: u64,
+    /// Route producer tasks that ended before serving, because the open failed.
+    pub routes_failed: u64,
+    /// Route producer tasks running right now.
+    pub live_routes: i64,
+    /// Targets currently mapped by an association.
+    pub targets: i64,
+    /// Datagrams sitting in route queues right now.
+    pub queued: i64,
+    /// Highest `queued` value seen.
+    pub peak_queued: u64,
+    /// Datagrams dropped because a route's bounded queue was full.
+    pub queue_overflow_dropped: u64,
+    /// Datagrams dropped because their queue TTL had passed.
+    pub ttl_expired: u64,
+    /// Datagrams dropped because the route's producer had already ended.
+    pub route_closed_dropped: u64,
+}
+
+/// Releases one route's live-task accounting when its producer ends.
+///
+/// A drop guard rather than a `fetch_add`/`fetch_sub` pair at the exit sites: a
+/// route task ends by a clean close, a cancellation, an open failure, or its task
+/// being dropped, and a hand-maintained counter would leak on whichever path was
+/// forgotten. `routes_exited` returning to `routes_opened` is what makes "the
+/// task really exited" observable instead of asserted.
+struct RouteLifetime {
+    stats: Arc<UdpRouteStats>,
+}
+
+impl RouteLifetime {
+    /// Counts one live route task.
+    ///
+    /// The guard is built *outside* the spawned future and moved into it, so it
+    /// is dropped — and the count released — even if the task is never polled.
+    fn new(stats: Arc<UdpRouteStats>) -> Self {
+        stats.live_routes.fetch_add(1, Ordering::Relaxed);
+        RouteLifetime { stats }
+    }
+}
+
+impl Drop for RouteLifetime {
+    fn drop(&mut self) {
+        self.stats.route_exited();
+    }
+}
+
+/// One route's datagrams, with the queue-depth gauge tied to the channel itself.
+///
+/// The gauge must follow the datagrams wherever they end — served, dropped as
+/// expired, dropped with a cancelled route, or never polled at all — so the
+/// receiver owns it and releases whatever is left when it is dropped. Counting
+/// only the paths the code happens to walk would leave `queued` above zero after a
+/// cancellation, which is exactly the number a lifecycle case has to trust.
+struct DatagramQueue {
+    datagrams: mpsc::Receiver<UdpDatagram>,
+    stats: Arc<UdpRouteStats>,
+}
+
+impl DatagramQueue {
+    fn new(datagrams: mpsc::Receiver<UdpDatagram>, stats: Arc<UdpRouteStats>) -> Self {
+        DatagramQueue { datagrams, stats }
+    }
+
+    async fn recv(&mut self) -> Option<UdpDatagram> {
+        let datagram = self.datagrams.recv().await?;
+        self.stats.dequeued();
+        Some(datagram)
+    }
+}
+
+impl Drop for DatagramQueue {
+    fn drop(&mut self) {
+        while self.datagrams.try_recv().is_ok() {
+            self.stats.dequeued();
+        }
+    }
+}
 
 /// One association's mapping from a client target to the route that serves it.
 pub struct UdpAssociation {
@@ -59,6 +261,25 @@ pub struct UdpAssociation {
     /// Section 9.3's rules. The default has no rules and `final = "server"`.
     router: Arc<RouterTable>,
     routes: BTreeMap<(String, u16), Route>,
+    /// The Hub this association is pinned to (R09 D1).
+    ///
+    /// `None` until the association's first legal datagram has run the real
+    /// section 5.5 selection. After that it is the concrete Hub, and every later
+    /// target — including targets added long after — uses it. Section 5.5's
+    /// "existing associations do not migrate" then holds per UDP association, not
+    /// merely per route: the primary Hub going away is a controlled failure of
+    /// this scope, never a silent re-selection of a backup inside it.
+    hub: Option<HubChoice>,
+    /// Whether the first legal datagram already tried — and failed — to select a
+    /// Hub.
+    ///
+    /// A failed selection is not "no selection yet": re-running `Auto` for a later
+    /// datagram would let the same scope end up on a backup Hub purely because the
+    /// primary was briefly unavailable during the first attempt, which is the
+    /// migration the contract forbids.
+    hub_selection_failed: bool,
+    /// Additive read-only counters for this node's UDP routes (R09 D5).
+    stats: Arc<UdpRouteStats>,
     /// Fires when the association ends, so a route task can stop *now*.
     ///
     /// Dropping the channel senders is not enough on its own: a route task parked
@@ -74,6 +295,17 @@ struct Route {
     /// accumulating them (§7.4's queue bound, applied to the node's own hand-off).
     datagrams: mpsc::Sender<UdpDatagram>,
     last_used: Instant,
+    /// The counter set the mapped-target gauge lives in.
+    stats: Arc<UdpRouteStats>,
+}
+
+impl Drop for Route {
+    /// Releases this route's mapped-target count wherever the route ends: an
+    /// idle reap, a closed producer, a failed open, or the whole mapping being
+    /// dropped when the association ends.
+    fn drop(&mut self) {
+        self.stats.targets_removed(1);
+    }
 }
 
 impl UdpAssociation {
@@ -82,8 +314,10 @@ impl UdpAssociation {
         control: &UdpControl,
         opener: Arc<dyn FlowOpener>,
         idle_timeout: Duration,
+        stats: Arc<UdpRouteStats>,
     ) -> Self {
         let (cancel, _) = tokio::sync::watch::channel(false);
+        stats.association_started();
         UdpAssociation {
             association_id: control.association_id(),
             opener,
@@ -94,6 +328,9 @@ impl UdpAssociation {
                     .expect("the default router has no patterns to reject"),
             ),
             routes: BTreeMap::new(),
+            hub: None,
+            hub_selection_failed: false,
+            stats,
             cancel,
         }
     }
@@ -107,6 +344,19 @@ impl UdpAssociation {
     /// Number of live routes, for tests and diagnostics.
     pub fn routes(&self) -> usize {
         self.routes.len()
+    }
+
+    /// The Hub this association is pinned to, once one was selected (R09 D1).
+    ///
+    /// `None` means no legal datagram has yet run section 5.5's selection, which
+    /// is the one state in which the association is still allowed to be lazy.
+    pub fn pinned_hub(&self) -> Option<&HubChoice> {
+        self.hub.as_ref()
+    }
+
+    /// A read-only snapshot of this path's counters (R09 D5).
+    pub fn stats(&self) -> UdpRouteStatsSnapshot {
+        self.stats.snapshot()
     }
 
     /// Serves the association until its control connection ends.
@@ -151,6 +401,9 @@ impl UdpAssociation {
             }
             match self.open_route(&datagram) {
                 Some(route) => {
+                    // The matching release is the route's own `Drop`, so every exit
+                    // path (reap, closed producer, association end) is covered once.
+                    self.stats.target_added();
                     self.routes.insert(key.clone(), route);
                 }
                 None => return,
@@ -159,11 +412,14 @@ impl UdpAssociation {
         if let Some(route) = self.routes.get_mut(&key) {
             route.last_used = Instant::now();
             match route.datagrams.try_send(datagram) {
-                Ok(()) => {}
+                Ok(()) => self.stats.enqueued(),
                 Err(mpsc::error::TrySendError::Closed(_)) => {
                     // The route task ended, which only happens when its tunnel stream
                     // did; dropping the mapping lets the next datagram open a new one
-                    // rather than blackholing this target.
+                    // rather than blackholing this target. The datagram that was
+                    // refused is dropped whole here and counted, because a silent drop
+                    // would make "delivered plus accounted" unprovable.
+                    self.stats.route_closed();
                     self.routes.remove(&key);
                 }
                 Err(mpsc::error::TrySendError::Full(_)) => {
@@ -173,6 +429,7 @@ impl UdpAssociation {
                     // reason this is acceptable: a datagram that waits here would be
                     // dropped as expired anyway.
                     self.replies.count(Counter::UdpQueueOverflowDropped);
+                    self.stats.queue_overflow();
                     debug!(
                         association = self.association_id,
                         host = %key.0,
@@ -190,7 +447,12 @@ impl UdpAssociation {
     /// stalls the association loop: datagrams for this target simply queue until
     /// the route is ready, and section 7.4's queue budgets are what bound that wait.
     /// A target that cannot be opened costs only its own datagrams.
-    fn open_route(&self, datagram: &UdpDatagram) -> Option<Route> {
+    ///
+    /// The association's Hub is selected here — synchronously, before the first
+    /// `Open` attempt and before the task exists — and then pinned for the whole
+    /// association (R09 D1). Selection is a pure snapshot decision, so it needs no
+    /// I/O and cannot reorder against the association loop.
+    fn open_route(&mut self, datagram: &UdpDatagram) -> Option<Route> {
         // Bounded: §7.4 gives a target a queue, not an unbounded buffer, and the
         // node hands off to the route on the datagram path rather than blocking it.
         let (tx, rx) = mpsc::channel(MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION);
@@ -215,46 +477,119 @@ impl UdpAssociation {
             // as the tunnel `Open` does, so a name lookup never stalls the
             // association loop.
             self.replies.count(Counter::UdpRelayed);
-            tokio::spawn(serve_direct_route(
-                rx,
-                replies,
-                target,
-                port,
-                association_id,
-                cancel,
-            ));
+            self.stats.route_opened();
+            let lifetime = RouteLifetime::new(Arc::clone(&self.stats));
+            let queue = DatagramQueue::new(rx, Arc::clone(&self.stats));
+            tokio::spawn(async move {
+                let mut datagrams = queue;
+                serve_direct_route(
+                    &mut datagrams,
+                    replies,
+                    target,
+                    port,
+                    association_id,
+                    cancel,
+                    &lifetime.stats,
+                )
+                .await;
+            });
             return Some(Route {
                 datagrams: tx,
                 last_used: Instant::now(),
+                stats: Arc::clone(&self.stats),
             });
         }
         let via = decision.via;
 
+        // R09 D1: the association's Hub is decided on its first legal datagram,
+        // before the first `Open` is attempted. A later target of the same
+        // association — a genuinely new route — reuses that Hub instead of asking
+        // `Auto` again, so a primary Hub that has gone away fails this scope
+        // rather than silently migrating it to a backup.
+        let choice = match self.hub.clone() {
+            Some(choice) => choice,
+            None if self.hub_selection_failed => {
+                self.stats.selection_failed();
+                debug!(
+                    association = self.association_id,
+                    "socks5: the association's hub selection already failed; not re-selecting"
+                );
+                return None;
+            }
+            None => {
+                // Marked before the call so a failed selection is not retried as if
+                // no selection had been attempted.
+                self.hub_selection_failed = true;
+                match self.opener.resolve_hub(&destination, HubChoice::Auto) {
+                    Ok(choice) => {
+                        self.hub_selection_failed = false;
+                        self.hub = Some(choice.clone());
+                        self.stats.pinned();
+                        debug!(
+                            association = self.association_id,
+                            choice = ?choice,
+                            "socks5: pinned the association to its selected hub"
+                        );
+                        choice
+                    }
+                    Err(error) => {
+                        self.stats.selection_failed();
+                        debug!(%error, "socks5: cannot select a hub for this udp association");
+                        return None;
+                    }
+                }
+            }
+        };
+
+        self.stats.route_opened();
+        let lifetime = RouteLifetime::new(Arc::clone(&self.stats));
+        // The queue's accounting is owned here, before the task exists, for the same
+        // reason `RouteLifetime` is: `dispatch` has already counted this datagram as
+        // queued, and the task can end through a cancelled open, a failed open, or by
+        // never being polled at all. `DatagramQueue::drop` releases whatever is left,
+        // so the depth a lifecycle case reads is the real one on every one of those
+        // exits instead of leaking on the paths that only happen to be forgotten.
+        let mut datagrams = DatagramQueue::new(rx, Arc::clone(&self.stats));
         tokio::spawn(async move {
             // The tunnel open is cancellable too: a Hub that never answers must not
             // keep the route alive past the association that owns it.
             let opened = tokio::select! {
                 biased;
-                () = cancelled(cancel.clone()) => return,
-                opened = opener.open_flow(destination, Proto::Udp, via, HubChoice::Auto) => opened,
+                () = cancelled(cancel.clone()) => {
+                    return;
+                }
+                opened = opener.open_flow(destination, Proto::Udp, via, choice) => opened,
             };
             let mut stream = match opened {
                 Ok(stream) => stream,
                 Err(error) => {
+                    lifetime.stats.route_failed();
                     debug!(%error, "socks5: cannot open a udp route");
                     return;
                 }
             };
-            serve_route(&mut stream, rx, &replies, association_id, target, port, cancel).await;
+            let context = RouteContext {
+                replies: &replies,
+                association_id,
+                target,
+                port,
+                cancel,
+                stats: &lifetime.stats,
+            };
+            serve_route(&mut stream, &mut datagrams, &context).await;
         });
 
         Some(Route {
             datagrams: tx,
             last_used: Instant::now(),
+            stats: Arc::clone(&self.stats),
         })
     }
 
     /// Drops routes that have gone unused for longer than the idle timeout.
+    ///
+    /// The mapped-target gauge is released by each dropped [`Route`], so the reap
+    /// does not have to know it happened.
     fn reap(&mut self) {
         let idle = self.idle_timeout;
         self.routes
@@ -299,6 +634,21 @@ async fn cancelled(mut cancel: tokio::sync::watch::Receiver<bool>) {
     }
 }
 
+/// What one route task needs to know besides its two halves.
+///
+/// Grouped rather than passed as six parameters: the identity of the route, the
+/// association it belongs to, the way it ends, and the counters it feeds all
+/// travel together, and a single value keeps the call sites and the signature
+/// readable.
+struct RouteContext<'a> {
+    replies: &'a UdpReplySender,
+    association_id: u64,
+    target: SocksTarget,
+    port: u16,
+    cancel: tokio::sync::watch::Receiver<bool>,
+    stats: &'a UdpRouteStats,
+}
+
 /// Moves one route's datagrams in both directions until either half ends.
 ///
 /// The two halves are the channel the association feeds and the tunnel stream, so
@@ -306,13 +656,19 @@ async fn cancelled(mut cancel: tokio::sync::watch::Receiver<bool>) {
 /// carries another association is dropped rather than delivered to this client.
 async fn serve_route(
     stream: &mut SessionStream,
-    mut datagrams: mpsc::Receiver<UdpDatagram>,
-    replies: &UdpReplySender,
-    association_id: u64,
-    target: SocksTarget,
-    port: u16,
-    cancel: tokio::sync::watch::Receiver<bool>,
+    datagrams: &mut DatagramQueue,
+    context: &RouteContext<'_>,
 ) {
+    let RouteContext {
+        replies,
+        association_id,
+        target,
+        port,
+        cancel,
+        stats,
+    } = context;
+    let association_id = *association_id;
+    let (target, port) = (target.clone(), *port);
     let stream_id = stream.stream_id();
     let sender = stream.datagram_sender();
     let mut next_id: u64 = 0;
@@ -334,6 +690,7 @@ async fn serve_route(
                     // Section 7.4: a datagram that spent its whole queue budget is
                     // dropped, never sent late.
                     replies.count(Counter::UdpTtlExpiredDropped);
+                    stats.expired();
                     continue;
                 }
                 let Some(datagram_id) = next_id.checked_add(1) else {
@@ -354,9 +711,19 @@ async fn serve_route(
                         .as_millis()
                         .min(u128::from(u64::MAX)) as u64,
                 };
-                if let Err(error) = sender.send(fields, &datagram.payload) {
-                    debug!(stream_id, %error, "socks5: cannot send a datagram into the tunnel");
-                    return;
+                match forward_datagram(&sender, fields, &datagram.payload, stats) {
+                    DatagramForward::Forwarded => {}
+                    DatagramForward::StagingRefused => {
+                        // R17 F2: the session's bounded staging cache is momentarily
+                        // full, which is a transient refusal rather than the end of
+                        // this route. The datagram is dropped whole and counted in the
+                        // existing overflow bucket, and the loop keeps serving; a
+                        // datagram has no delivery promise, so a counted drop is the
+                        // section 7.4 answer.
+                        replies.count(Counter::UdpQueueOverflowDropped);
+                        continue;
+                    }
+                    DatagramForward::Fatal => return,
                 }
             }
             incoming = stream.recv_datagram() => match incoming {
@@ -385,6 +752,53 @@ async fn serve_route(
     }
 }
 
+/// What one datagram hand-off to a route's tunnel stream settled on (R17 F2).
+enum DatagramForward {
+    /// The record is queued for the carrier; the route carries on.
+    Forwarded,
+    /// The session's bounded business staging cache is full: a transient refusal.
+    /// The datagram is dropped whole and counted in the existing overflow bucket,
+    /// and the route stays alive (section 7.4).
+    StagingRefused,
+    /// The tunnel stream really ended: the route ends.
+    Fatal,
+}
+
+/// Hands one datagram to the route's tunnel stream and classifies the outcome
+/// (R17 F2).
+///
+/// `SubmissionError::StagingFull` means the session's bounded set of unstarted
+/// business records is exhausted because the carrier has not rotated its queue
+/// out yet. That is the same transient saturation that makes the TCP producer
+/// backpressure (R17 F1), not a protocol error and not this route's end: §7.4
+/// gives a datagram no delivery promise, so the right answer is one whole drop
+/// counted in the existing overflow bucket while the route keeps serving. Every
+/// other refusal keeps the pre-R17 behaviour — the stream is really gone and the
+/// route ends.
+fn forward_datagram(
+    sender: &DatagramSender,
+    fields: DatagramFields,
+    payload: &[u8],
+    stats: &UdpRouteStats,
+) -> DatagramForward {
+    let stream_id = fields.stream_id;
+    match sender.send(fields, payload) {
+        Ok(()) => DatagramForward::Forwarded,
+        Err(SessionError::Submission(SubmissionError::StagingFull)) => {
+            stats.queue_overflow();
+            debug!(
+                stream_id,
+                "socks5: the tunnel's staging cache is full; dropped one datagram"
+            );
+            DatagramForward::StagingRefused
+        }
+        Err(error) => {
+            debug!(stream_id, %error, "socks5: cannot send a datagram into the tunnel");
+            DatagramForward::Fatal
+        }
+    }
+}
+
 /// Serves one `direct` route: a local UDP socket towards the target, with no
 /// tunnel involved.
 ///
@@ -396,12 +810,13 @@ async fn serve_route(
 /// The socket is `connect`ed rather than used unconnected, which is what makes
 /// `send`/`recv` enough and keeps unrelated senders from injecting replies.
 async fn serve_direct_route(
-    mut datagrams: mpsc::Receiver<UdpDatagram>,
+    datagrams: &mut DatagramQueue,
     replies: UdpReplySender,
     target: SocksTarget,
     port: u16,
     association_id: u64,
     cancel: tokio::sync::watch::Receiver<bool>,
+    stats: &UdpRouteStats,
 ) {
     // Section 7.1 resolves once: a name that answers with several addresses uses
     // the first, and every later datagram on this route goes to the same peer.
@@ -459,6 +874,7 @@ async fn serve_direct_route(
                     // Section 7.4's queue budget applies to a direct route too: a
                     // datagram that waited out its TTL is dropped, never sent late.
                     replies.count(Counter::UdpTtlExpiredDropped);
+                    stats.expired();
                     continue;
                 }
                 // The write is raced against the association ending as well: a socket
@@ -521,5 +937,128 @@ mod tests {
         assert_ne!(route_key(&domain, 53), route_key(&address, 53));
         // The port is part of the key, so one host on two ports is two routes.
         assert_ne!(route_key(&address, 53), route_key(&address, 5353));
+    }
+
+    /// R17 F2: a staging refusal drops exactly one datagram into the existing
+    /// overflow bucket, and the route stays alive for the next datagram.
+    ///
+    /// The route loop no longer ends on `SubmissionError::StagingFull`: it is the
+    /// same transient saturation that makes the TCP producer backpressure (R17
+    /// F1), so the datagram is dropped whole and counted, and the `continue` keeps
+    /// serving the target. A carrier hand-off frees a staged identity, which is
+    /// what lets the next datagram through.
+    #[tokio::test]
+    async fn a_staging_refusal_drops_one_datagram_counted_and_keeps_the_route() {
+        let keys = wsnet_crypto::SessionKeys::derive(
+            &wsnet_crypto::Psk::from_bytes([0x5a; 32]),
+            br#"{"a":1}"#,
+            br#"{"b":2}"#,
+        );
+        let session: wsnet_session::Session = wsnet_session::Session::new(
+            wsnet_session::SessionConfig::new(
+                "hub-a",
+                "client-a",
+                [1u8; 16],
+                [2u8; 16],
+                wsnet_session::Side::Node,
+            ),
+            keys,
+        );
+        let handle = session.handle.clone();
+        handle.set_state(wsnet_session::SessionState::Ready);
+        let (stream_id, _) = handle
+            .open(
+                wsnet_routing::Destination::address("192.0.2.7", 53),
+                Vec::new(),
+                wsnet_routing::Proto::Udp,
+                [7u8; 16],
+            )
+            .expect("a udp route stream");
+        // No pump: the stalled carrier is the point, exactly as on the TCP side.
+        let (driver, rx) = mpsc::unbounded_channel();
+        let mut owner = session;
+        let stream = SessionStream::new(handle.clone(), stream_id, rx);
+        let sender = stream.datagram_sender();
+        let _driver = driver;
+        let stats = Arc::new(UdpRouteStats::new());
+        let payload = vec![0x33u8; 1024];
+        let fields = |id: u64| DatagramFields {
+            stream_id,
+            association_id: 9,
+            datagram_id: id,
+            host: "192.0.2.7".to_string(),
+            port: 53,
+            remaining_ttl_ms: 5_000,
+        };
+
+        let staged = handle.submission().staged_business_capacity();
+        for id in 1..=staged as u64 {
+            assert!(
+                matches!(
+                    forward_datagram(&sender, fields(id), &payload, &stats),
+                    DatagramForward::Forwarded
+                ),
+                "datagram {id} must fit the staging cache"
+            );
+        }
+        assert_eq!(
+            handle.submission().live_business_instances(),
+            staged,
+            "the case must bind the staging cache, not another budget"
+        );
+
+        let dropped_before = stats.snapshot().queue_overflow_dropped;
+        assert!(
+            matches!(
+                forward_datagram(&sender, fields(0), &payload, &stats),
+                DatagramForward::StagingRefused
+            ),
+            "a full staging cache must be a counted refusal, not the end of the route"
+        );
+        assert_eq!(
+            stats.snapshot().queue_overflow_dropped,
+            dropped_before + 1,
+            "exactly one datagram must be counted, in the existing overflow bucket"
+        );
+        assert_eq!(
+            handle.submission().live_business_instances(),
+            staged,
+            "the refusal must not consume or reset a staged identity"
+        );
+
+        // The carrier takes queued records until one *business* one is dropped, so
+        // the next datagram fits: the same route loop continues instead of ending
+        // the route. The route's own `Open` is a control record and releases no
+        // business staging slot, so it is skipped rather than mistaken for the one
+        // that frees capacity.
+        let before_take = handle.submission().live_business_instances();
+        let mut freed = false;
+        for _ in 0..(before_take + 8) {
+            let envelope = match owner.outbound.recv().await {
+                Some(envelope) => envelope,
+                None => break,
+            };
+            drop(envelope);
+            if handle.submission().live_business_instances() < before_take {
+                freed = true;
+                break;
+            }
+        }
+        assert!(
+            freed,
+            "a business record must be queued to free a staging slot"
+        );
+        assert!(
+            matches!(
+                forward_datagram(&sender, fields(101), &payload, &stats),
+                DatagramForward::Forwarded
+            ),
+            "the route must continue after a counted staging refusal"
+        );
+        assert_eq!(
+            stats.snapshot().queue_overflow_dropped,
+            dropped_before + 1,
+            "a served datagram must not add to the overflow counter"
+        );
     }
 }

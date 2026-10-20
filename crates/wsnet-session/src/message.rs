@@ -181,6 +181,8 @@ pub struct AuthFields {
     pub node_id: String,
     /// Candidate identity, so losers can be cancelled (§6.7).
     pub attempt_id: [u8; 16],
+    /// Candidate group shared by attempts belonging to one logical connection.
+    pub candidate_group_id: [u8; 16],
     /// UTC Unix seconds.
     pub ts: i64,
     /// 32-byte CSPRNG nonce.
@@ -197,6 +199,7 @@ impl AuthFields {
     pub fn signing_canonical(&self) -> Canonical {
         Canonical::object([
             ("attempt_id", Canonical::str(hex_encode(&self.attempt_id))),
+            ("candidate_group_id", Canonical::str(hex_encode(&self.candidate_group_id))),
             ("capabilities", str_array(&self.capabilities)),
             ("hub_id", Canonical::str(self.hub_id.clone())),
             ("key_id", Canonical::str(self.key_id.clone())),
@@ -228,6 +231,7 @@ impl AuthFields {
             key_id: string_field(value, "key_id", KIND)?,
             node_id: string_field(value, "node_id", KIND)?,
             attempt_id: hex_field::<16>(value, "attempt_id", KIND)?,
+            candidate_group_id: hex_field::<16>(value, "candidate_group_id", KIND)?,
             // `ts` is signature-relevant, so section 4.1 carries it as a decimal
             // string and it must be read back the same way.
             ts: decimal_field(value, "ts", KIND)? as i64,
@@ -996,6 +1000,8 @@ impl ResumeFields {
 /// `CancelCandidate` metadata (§6.7).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CancelCandidateFields {
+    /// Shared arbitration identity for the sender and loser.
+    pub candidate_group_id: [u8; 16],
     /// The losing candidate.
     pub attempt_id: [u8; 16],
 }
@@ -1003,12 +1009,16 @@ pub struct CancelCandidateFields {
 impl CancelCandidateFields {
     /// Builds the metadata.
     pub fn to_canonical(&self) -> Canonical {
-        Canonical::object([("attempt_id", Canonical::str(hex_encode(&self.attempt_id)))])
+        Canonical::object([
+            ("attempt_id", Canonical::str(hex_encode(&self.attempt_id))),
+            ("candidate_group_id", Canonical::str(hex_encode(&self.candidate_group_id))),
+        ])
     }
 
     /// Parses the metadata.
     pub fn from_canonical(value: &Canonical) -> Result<Self, MessageError> {
         Ok(CancelCandidateFields {
+            candidate_group_id: hex_field::<16>(value, "candidate_group_id", "CancelCandidate")?,
             attempt_id: hex_field::<16>(value, "attempt_id", "CancelCandidate")?,
         })
     }
@@ -1059,7 +1069,17 @@ pub fn empty_metadata() -> Canonical {
 /// such a datagram, which is why the name is a constant rather than a literal.
 pub const CAPABILITY_DATAGRAM_ROUTE: &str = "datagram.route";
 
-pub const SUPPORTED_CAPABILITIES: [&str; 7] = [
+/// R06 approved capability: the peer can carry the independent proof challenge
+/// (Ping `{ch,cut,rnd,seen}`) and answer it inside the session.
+pub const CAPABILITY_RECOVERY_CHALLENGE: &str = "recovery.challenge";
+
+/// R06 approved capability: the peer can exchange the typed transport-liability
+/// shapes (PAGE/COMMIT/UNAVAILABLE). It implies `recovery.challenge`; a peer that
+/// lacks either capability is refused before business `Ready` rather than being
+/// silently downgraded to the legacy receipt path.
+pub const CAPABILITY_TRANSPORT_LIABILITY: &str = "transport.liability";
+
+pub const SUPPORTED_CAPABILITIES: [&str; 9] = [
     "carrier.ws",
     "carrier.post",
     "carrier.sse",
@@ -1072,6 +1092,11 @@ pub const SUPPORTED_CAPABILITIES: [&str; 7] = [
     // peer that does not offer this must never be handed one, which is what the Hub
     // checks before it plans a datagram exit for a service destination.
     CAPABILITY_DATAGRAM_ROUTE,
+    // R06 approved liability contract: independent proof challenge plus the typed
+    // PAGE/COMMIT/UNAVAILABLE transport-responsibility shapes. Advertising them is
+    // what makes the Ready gate possible; the peer must expose both or be refused.
+    CAPABILITY_RECOVERY_CHALLENGE,
+    CAPABILITY_TRANSPORT_LIABILITY,
 ];
 
 /// Capabilities that a peer must not omit.
@@ -1112,6 +1137,7 @@ mod tests {
             key_id: "a-1".into(),
             node_id: "client-a".into(),
             attempt_id: [7u8; 16],
+            candidate_group_id: [8u8; 16],
             ts: 1_700_000_000,
             nonce: [9u8; 32],
             capabilities: vec!["carrier.ws".into()],
@@ -1484,13 +1510,17 @@ mod tests {
     fn hex_fields_reject_the_wrong_width() {
         let value = Canonical::object([
             ("attempt_id", Canonical::str(hex_encode(&[0u8; 8]))),
+            ("candidate_group_id", Canonical::str(hex_encode(&[0u8; 16]))),
         ]);
         assert!(matches!(
             CancelCandidateFields::from_canonical(&value).unwrap_err(),
             MessageError::BadHex { expected: 16, .. }
         ));
 
-        let value = Canonical::object([("attempt_id", Canonical::str("zz"))]);
+        let value = Canonical::object([
+            ("attempt_id", Canonical::str("zz")),
+            ("candidate_group_id", Canonical::str(hex_encode(&[0u8; 16]))),
+        ]);
         assert!(matches!(
             CancelCandidateFields::from_canonical(&value).unwrap_err(),
             MessageError::BadHex { .. }

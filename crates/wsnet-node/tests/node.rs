@@ -7,17 +7,18 @@
 mod support;
 
 use std::path::PathBuf;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpStream;
+use tokio::net::{TcpListener, TcpStream};
 
 use support::{free_port, wait_for, within, StubConfig, StubHub, StubNetwork};
 
 use wsnet_config::{ClientConfig, ForwardConfig, ServerEntry, ServiceConfig};
 use wsnet_crypto::Psk;
+use wsnet_forward::ForwardSpec;
 use wsnet_node::{HubSession, Node, NodeError, NodeOptions, SessionBudgets, SessionParams};
 use wsnet_routing::{Destination, Proto};
 use wsnet_session::{HandshakeError, SessionState, SUPPORTED_CAPABILITIES};
@@ -101,6 +102,65 @@ async fn the_node_registers_with_a_stub_hub_using_the_same_keys() {
     node.shutdown();
 }
 
+/// Section 6.7: the real Node hedge starts an independent Auth after 250 ms,
+/// keeps only the fast candidate, and sends a wire-level cancellation for its sibling.
+#[tokio::test]
+async fn node_hedges_auth_after_250ms_and_cancels_the_loser() {
+    let config = StubConfig {
+        candidate_auth_delays_ms: vec![600, 0],
+        ..StubConfig::default()
+    };
+    let hub = within(StubHub::start(config)).await;
+    let client = client_config(&[("hub-a", &hub.url())], &socks_listen());
+    let node = Node::build(client, single_hub_options(&hub)).unwrap();
+
+    let started = Instant::now();
+    within(node.start()).await.unwrap();
+    let elapsed = started.elapsed();
+    let session = node.session("hub-a").expect("hedged session becomes ready");
+    wait_for(|| hub.observed.candidate_auths.lock().unwrap().len() == 2).await;
+    wait_for(|| hub.observed.candidate_cancellations.lock().unwrap().len() == 1).await;
+
+    let auths = hub.observed.candidate_auths.lock().unwrap().clone();
+    wait_for(|| {
+        hub.observed
+            .candidate_reply_write_failures
+            .lock()
+            .unwrap()
+            .contains(&auths[0].1)
+    })
+    .await;
+    assert_eq!(
+        auths[0].0, auths[1].0,
+        "candidates share one arbitration group"
+    );
+    assert_ne!(
+        auths[0].1, auths[1].1,
+        "each candidate has an independent attempt id"
+    );
+    assert_ne!(
+        auths[0].2, auths[1].2,
+        "each candidate has an independent nonce"
+    );
+    assert!(
+        elapsed >= Duration::from_millis(200),
+        "hedge fired too early: {elapsed:?}"
+    );
+    assert!(
+        elapsed < Duration::from_millis(600),
+        "fast hedge did not win promptly: {elapsed:?}"
+    );
+    assert_eq!(
+        hub.observed.hello_attempts.lock().unwrap().as_slice(),
+        &[auths[1].1]
+    );
+    let cancellations = hub.observed.candidate_cancellations.lock().unwrap();
+    assert_eq!(cancellations[0].candidate_group_id, auths[0].0);
+    assert_eq!(cancellations[0].attempt_id, auths[0].1);
+    assert_eq!(session.state(), SessionState::Ready);
+    node.shutdown();
+}
+
 /// Section 6.7: an `AuthOk` whose MAC does not verify must not create a session.
 #[tokio::test]
 async fn a_bad_authok_mac_is_refused() {
@@ -134,6 +194,11 @@ async fn hello_ok_gates_ready_and_refuses_an_early_open() {
                 wsnet_limits::UDP_QUEUE_TTL_DEFAULT_MS,
             ),
             resume_grace: std::time::Duration::from_secs(wsnet_limits::CARRIER_GRACE_SECS),
+            // R15 section 6.8 stays off in this suite: padding and background are
+            // exercised by tests/r15_front.rs, not by the stub-Hub wiring tests.
+            padding: wsnet_session::PaddingPolicy::disabled(),
+            extra_budget: std::sync::Arc::new(wsnet_session::ExtraBudget::new(1)),
+            padding_observation: None,
         },
         transport,
         // The stub Hub has one carrier set, so there is nothing to fall back to;
@@ -179,6 +244,11 @@ async fn hello_ok_gates_ready_and_refuses_an_early_open() {
                 wsnet_limits::UDP_QUEUE_TTL_DEFAULT_MS,
             ),
             resume_grace: std::time::Duration::from_secs(wsnet_limits::CARRIER_GRACE_SECS),
+            // R15 section 6.8 stays off in this suite: padding and background are
+            // exercised by tests/r15_front.rs, not by the stub-Hub wiring tests.
+            padding: wsnet_session::PaddingPolicy::disabled(),
+            extra_budget: std::sync::Arc::new(wsnet_session::ExtraBudget::new(1)),
+            padding_observation: None,
         },
         transport,
         // The stub Hub has one carrier set, so there is nothing to fall back to;
@@ -436,6 +506,112 @@ async fn an_unknown_open_outcome_is_not_retried_on_another_hub() {
     node.shutdown();
 }
 
+/// R03: one dynamic Auto Local Forward must not retry after an unknown Open.
+///
+/// Hub A's protocol-faithful stub makes a real TCP connection to the live target,
+/// then withholds OpenResult and QueryResult. Hub B is Ready and advertises the same
+/// service, so a retry would succeed there and produce a second Open for one request.
+#[tokio::test]
+async fn unknown_open_local_forward_does_not_redial_on_another_hub() {
+    // Opt-in observation only: retain all protocol and cleanup assertions.
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("off")),
+        )
+        .with_ansi(false)
+        .with_test_writer()
+        .try_init();
+    let target_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let target_addr = target_listener.local_addr().unwrap();
+    let target_accepts = Arc::new(AtomicUsize::new(0));
+    let target_closes = Arc::new(AtomicUsize::new(0));
+    let accepts = Arc::clone(&target_accepts);
+    let closes = Arc::clone(&target_closes);
+    let target_task = tokio::spawn(async move {
+        while let Ok((mut socket, _)) = target_listener.accept().await {
+            accepts.fetch_add(1, Ordering::SeqCst);
+            let closes = Arc::clone(&closes);
+            tokio::spawn(async move {
+                let mut byte = [0u8; 1];
+                if matches!(socket.read(&mut byte).await, Ok(0)) {
+                    closes.fetch_add(1, Ordering::SeqCst);
+                }
+            });
+        }
+    });
+
+    let hub_a_config = StubConfig {
+        hub_id: "hub-a".to_string(),
+        hold_open: true,
+        answer_queries: false,
+        open_tcp_target: Some(target_addr),
+        ..StubConfig::advertising(&[("client-a", "web")])
+    };
+    let queries = Arc::clone(&hub_a_config.queries);
+    let hub_a = within(StubHub::start(hub_a_config)).await;
+    let hub_b = within(StubHub::start(StubConfig {
+        hub_id: "hub-b".to_string(),
+        ..StubConfig::advertising(&[("client-a", "web")])
+    }))
+    .await;
+    let network = Arc::new(StubNetwork::new(&[("hub-a", &hub_a), ("hub-b", &hub_b)]));
+    let config = client_config(
+        &[("hub-a", &hub_a.url()), ("hub-b", &hub_b.url())],
+        &socks_listen(),
+    );
+    let node = Node::build(config, options(network, Duration::from_secs(5))).unwrap();
+    within(node.start()).await.unwrap();
+    wait_for(|| {
+        ["hub-a", "hub-b"].into_iter().all(|hub_id| {
+            node.runtime()
+                .directory(hub_id)
+                .is_some_and(|directory| directory.contains("client-a", "web"))
+        })
+    })
+    .await;
+
+    let manager = node
+        .runtime()
+        .forwards()
+        .expect("running node's forward manager");
+    let forward = manager
+        .add(ForwardSpec::new(
+            "unknown-auto",
+            "127.0.0.1:0",
+            Proto::Tcp,
+            Destination::service("client-a", "web"),
+        ))
+        .expect("dynamically add Auto forward");
+    let mut local = within(TcpStream::connect(forward.listen_addr()))
+        .await
+        .unwrap();
+    within(local.write_all(b"one-request-one-open"))
+        .await
+        .unwrap();
+    let mut byte = [0u8; 1];
+    let closed = tokio::time::timeout(Duration::from_secs(30), local.read(&mut byte))
+        .await
+        .expect("unknown Open must resolve within the protocol retry deadline");
+    assert!(
+        matches!(closed, Ok(0) | Err(_)),
+        "unknown Open stayed live: {closed:?}"
+    );
+
+    wait_for(|| target_accepts.load(Ordering::SeqCst) >= 1).await;
+    wait_for(|| !hub_a.observed.opens.lock().unwrap().is_empty()).await;
+    wait_for(|| queries.load(Ordering::SeqCst) >= 1).await;
+
+    node.shutdown();
+    wait_for(|| target_closes.load(Ordering::SeqCst) == 1).await;
+    assert_eq!(hub_a.observed.opens.lock().unwrap().len(), 1);
+    assert_eq!(hub_b.observed.opens.lock().unwrap().len(), 0);
+    assert_eq!(target_accepts.load(Ordering::SeqCst), 1);
+    assert_eq!(target_closes.load(Ordering::SeqCst), 1);
+    assert_eq!(queries.load(Ordering::SeqCst), 1);
+    target_task.abort();
+}
+
 /// Sections 7.6 and 5.5: a Local Forward reaches its service target, and once the
 /// Hub fails new connections fail explicitly instead of falling back.
 #[tokio::test]
@@ -539,6 +715,83 @@ async fn auto_selection_skips_a_hub_without_the_publisher() {
         0,
         "auto selection used a Hub that does not advertise the service"
     );
+    node.shutdown();
+}
+
+/// R03: live Local Forwards preserve their own selection against two Hub directories.
+///
+/// The first Hub has a known-empty service directory, while the second advertises
+/// the requested service. Auto must use the second Hub despite the empty snapshot;
+/// an explicitly pinned forward must still use only its named Hub. Echoed payloads
+/// and each Hub's authenticated Open log expose both the carried bytes and identity.
+#[tokio::test]
+async fn dynamic_forwards_select_and_pin_across_two_hub_directories() {
+    let hub_a = within(StubHub::start(StubConfig {
+        hub_id: "hub-a".to_string(),
+        echo: true,
+        ..StubConfig::advertising(&[])
+    }))
+    .await;
+    let hub_b = within(StubHub::start(StubConfig {
+        hub_id: "hub-b".to_string(),
+        echo: true,
+        ..StubConfig::advertising(&[("client-a", "web")])
+    }))
+    .await;
+    let config = client_config(
+        &[("hub-a", &hub_a.url()), ("hub-b", &hub_b.url())],
+        &socks_listen(),
+    );
+    let network = Arc::new(StubNetwork::new(&[("hub-a", &hub_a), ("hub-b", &hub_b)]));
+    let node = Node::build(config, options(network, Duration::from_secs(5))).unwrap();
+    within(node.start()).await.unwrap();
+
+    wait_for(|| {
+        node.runtime()
+            .directory("hub-a")
+            .is_some_and(|directory| directory.is_known() && directory.is_empty())
+            && node.runtime()
+                .directory("hub-b")
+                .is_some_and(|directory| directory.contains("client-a", "web"))
+    })
+    .await;
+    let manager = node.runtime().forwards().expect("running node starts an empty manager");
+
+    let auto = manager
+        .add(ForwardSpec::new(
+            "auto-live",
+            "127.0.0.1:0",
+            Proto::Tcp,
+            Destination::service("client-a", "web"),
+        ))
+        .expect("dynamic auto forward binds");
+    let mut client = within(TcpStream::connect(auto.listen_addr())).await.unwrap();
+    within(client.write_all(b"auto-to-hub-b")).await.unwrap();
+    let mut echoed = [0u8; 13];
+    within(client.read_exact(&mut echoed)).await.unwrap();
+    assert_eq!(&echoed, b"auto-to-hub-b");
+    assert_eq!(hub_a.observed.opens.lock().unwrap().len(), 0);
+    assert_eq!(hub_b.observed.opens.lock().unwrap().len(), 1);
+
+    let pinned = manager
+        .add(
+            ForwardSpec::new(
+                "pinned-live",
+                "127.0.0.1:0",
+                Proto::Tcp,
+                Destination::service("client-a", "web"),
+            )
+            .with_hub("hub-a"),
+        )
+        .expect("dynamic pinned forward binds");
+    let mut client = within(TcpStream::connect(pinned.listen_addr())).await.unwrap();
+    within(client.write_all(b"pinned-to-hub-a")).await.unwrap();
+    let mut echoed = [0u8; 15];
+    within(client.read_exact(&mut echoed)).await.unwrap();
+    assert_eq!(&echoed, b"pinned-to-hub-a");
+    assert_eq!(hub_a.observed.opens.lock().unwrap().len(), 1);
+    assert_eq!(hub_b.observed.opens.lock().unwrap().len(), 1);
+
     node.shutdown();
 }
 

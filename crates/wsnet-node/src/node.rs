@@ -16,7 +16,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tokio::net::TcpListener;
 use tokio::sync::watch;
@@ -32,17 +32,20 @@ use wsnet_operation::OperationError;
 use wsnet_protocol::CanonError;
 use wsnet_routing::{Destination, Proto};
 use wsnet_session::{
-    HandshakeError, MessageError, OpenStatus, ServiceRegistration, SessionError, SessionState,
-    SUPPORTED_CAPABILITIES,
+    fresh_attempt_id, fresh_session_id, HandshakeError, MessageError, OpenStatus,
+    ServiceRegistration, SessionError, SessionState, SUPPORTED_CAPABILITIES,
 };
-use wsnet_socks::{IpPrefix, Socks5Server, SocksConfig, SocksError, UserPass};
+use wsnet_socks::{
+    IpPrefix, Socks5Server, SocksConfig, SocksError, SocksStats, StatsHandle, UserPass,
+};
 
 use crate::endpoint::{HubEndpoint, HubTransport, TransportFactory};
-use crate::forward::{choice_of, spec_of, ForwardBridge, ForwardUdpOpener};
+use crate::forward::{spec_of, ForwardBridge, ForwardUdpOpener};
 use crate::hub::HubSession;
 use crate::select::{select_hub, Advertisement, Candidate, HubChoice};
 use crate::socks::SocksBridge;
 use crate::stream::SessionStream;
+use crate::udp::{UdpRouteStats, UdpRouteStatsSnapshot};
 use crate::{lock, BoxFuture};
 
 /// Everything that can stop the node from running.
@@ -177,6 +180,26 @@ pub trait FlowOpener: Send + Sync + 'static {
         via: Vec<String>,
         choice: HubChoice,
     ) -> BoxFuture<'static, Result<SessionStream, NodeError>>;
+
+    /// Resolves `choice` to the concrete Hub section 5.5 selects for
+    /// `destination`, without opening anything.
+    ///
+    /// Section 5.5 fixes the Hub *before* the first `Open` is attempted, and a
+    /// stateful association has to keep every later route on the Hub its first
+    /// legal datagram selected: an association that re-ran selection per route
+    /// would migrate a live UDP scope to a backup Hub the moment the primary
+    /// stopped answering. Resolving the choice separately from opening is what
+    /// lets a caller pin that Hub (SOCKS5 UDP ASSOCIATE) while the default
+    /// implementation returns `choice` unchanged, so a stub opener and a caller
+    /// with nothing to pin behave exactly as before.
+    fn resolve_hub(
+        &self,
+        destination: &Destination,
+        choice: HubChoice,
+    ) -> Result<HubChoice, NodeError> {
+        let _ = destination;
+        Ok(choice)
+    }
 }
 
 /// Where one Hub's pre-shared key comes from.
@@ -207,6 +230,23 @@ pub struct NodeOptions {
     pub psk_overrides: HashMap<String, Psk>,
     /// How the node reaches each Hub. Defaults to the HTTP carrier set.
     pub transport: Arc<dyn TransportFactory>,
+    /// Whether the carrier set must still be derived from the document (R15).
+    ///
+    /// `true` on a default-built options value means "derive the carrier set from
+    /// the document", which is what makes `[transport] extra_ca_files`,
+    /// `profiles`, `user_agent` and `padding_max_bytes` live configuration rather
+    /// than inert fields. Only [`Self::with_transport`] — the explicit test/embedding
+    /// seam — sets this to `false`, and then its factory is used exactly as before.
+    /// [`Self::with_carrier`] records a *family* and deliberately leaves this `true`,
+    /// because the CLI passes the document's own carrier and must not thereby opt out
+    /// of every other `[transport]` key.
+    pub transport_from_config: bool,
+    /// The carrier family a caller explicitly selected (R15).
+    ///
+    /// `None` means "use `[client] carrier` from the document". Both values reach
+    /// the same construction path, so the CLI and a library caller cannot drift in
+    /// which keys they honour.
+    pub carrier_override: Option<wsnet_config::ClientCarrier>,
     /// Section 6.3's fallback carrier set: what a degraded session binds when the
     /// primary carrier dies inside the grace.
     ///
@@ -222,6 +262,8 @@ pub struct NodeOptions {
     /// Control's reserved share of `session_window_bytes`, in bytes.
     /// `0` means "take the deployment's `[transport]` value".
     pub control_queue_bytes: usize,
+    /// R15's bounded measurement handles; default: none, so nothing is counted.
+    pub r15_metering: crate::transport_policy::R15Metering,
 }
 
 impl Default for NodeOptions {
@@ -231,8 +273,13 @@ impl Default for NodeOptions {
             psk_overrides: HashMap::new(),
             // The shipped carrier pair, chosen through the same mapping the
             // configuration uses so `Auto` cannot drift between the two call
-            // sites (DESIGN.md section 6.1).
+            // sites (DESIGN.md section 6.1). R15: this is only the placeholder a
+            // document-less caller gets; `Node::build` replaces it with the
+            // configuration's own carrier set while `transport_from_config` is
+            // true.
             transport: crate::ws::factory_for(wsnet_config::ClientCarrier::Auto),
+            transport_from_config: true,
+            carrier_override: None,
             // No fallback unless the deployment asks for one, so a node built
             // without a document behaves exactly as it did before section 6.3's
             // fallback became a real carrier set.
@@ -242,6 +289,7 @@ impl Default for NodeOptions {
             // values are the default, and only the builder may override them.
             session_window_bytes: 0,
             control_queue_bytes: 0,
+            r15_metering: crate::transport_policy::R15Metering::default(),
         }
     }
 }
@@ -250,6 +298,9 @@ impl NodeOptions {
     /// Replaces the transport factory.
     pub fn with_transport(mut self, transport: Arc<dyn TransportFactory>) -> Self {
         self.transport = transport;
+        // An explicit factory is the caller's decision: the document no longer
+        // decides the carrier set (R15).
+        self.transport_from_config = false;
         self
     }
 
@@ -282,6 +333,7 @@ impl NodeOptions {
     fn session_budgets(&self, transport: &wsnet_config::TransportSection) -> crate::hub::SessionBudgets {
         let configured = crate::hub::SessionBudgets::from_transport(transport);
         crate::hub::SessionBudgets {
+            flow_window: configured.flow_window,
             session_window_bytes: if self.session_window_bytes == 0 {
                 configured.session_window_bytes
             } else {
@@ -300,8 +352,16 @@ impl NodeOptions {
     /// DESIGN.md section 6.1 lets a deployment move both directions onto the
     /// `GET /w` WebSocket, so the choice belongs to configuration rather than to
     /// a caller that would have to know a transport type.
-    pub fn with_carrier(self, carrier: wsnet_config::ClientCarrier) -> Self {
-        self.with_transport(crate::ws::factory_for(carrier))
+    ///
+    /// R15: this records the *family* only. The factory is still built from the
+    /// document — with the configured extra CAs, profile list, `User-Agent` and
+    /// padding — because otherwise the CLI's own `with_carrier(config.client.carrier)`
+    /// call would opt the whole deployment out of those keys. Only
+    /// [`Self::with_transport`] replaces the factory outright.
+    pub fn with_carrier(mut self, carrier: wsnet_config::ClientCarrier) -> Self {
+        self.carrier_override = Some(carrier);
+        self.transport = crate::ws::factory_for(carrier);
+        self
     }
 
     /// Sets the RFC 1929 credentials for the SOCKS5 listener.
@@ -321,9 +381,60 @@ impl NodeOptions {
         self.hello_timeout = timeout;
         self
     }
+
+    /// Installs R15's bounded measurement handles (R15).
+    ///
+    /// Leave it at its default — no handles — and nothing is counted: the pad
+    /// producer and the background producer exist either way, they just do not
+    /// publish numbers. This grants nothing and changes no decision.
+    pub fn with_r15_metering(mut self, metering: crate::transport_policy::R15Metering) -> Self {
+        self.r15_metering = metering;
+        self
+    }
 }
 
 use crate::inbound::InboundPolicy;
+
+/// Builds the carrier set the document asks for (R15).
+///
+/// Both branches get the *same* additional roots, so one `transport.extra_ca_files`
+/// list reaches the HTTPS carrier and the WebSocket carrier alike — which is the
+/// asymmetry R14 left open. `[transport] profiles` reaches the HTTP carrier, where
+/// the selected profile decides the request path and the body codec together.
+fn configured_transport(
+    carrier: wsnet_config::ClientCarrier,
+    transport: &wsnet_config::TransportSection,
+    trust: &crate::tls::TrustConfig,
+    user_agent: Option<reqwest::header::HeaderValue>,
+) -> Result<Arc<dyn TransportFactory>, NodeError> {
+    let mut roots = Vec::with_capacity(trust.extra_ca_pem().len());
+    for pem in trust.extra_ca_pem() {
+        roots.push(pem.clone());
+    }
+    match carrier {
+        wsnet_config::ClientCarrier::Ws => {
+            let mut factory = crate::ws::WsTransportFactory::new();
+            for pem in &roots {
+                factory = factory.with_root_certificate(pem)?;
+            }
+            if let Some(agent) = user_agent {
+                factory = factory.with_user_agent(agent);
+            }
+            Ok(Arc::new(factory))
+        }
+        wsnet_config::ClientCarrier::Auto | wsnet_config::ClientCarrier::Post => {
+            let profiles = crate::transport_policy::ProfilePlan::from_names(&transport.profiles)?;
+            let mut factory = crate::http::HttpTransportFactory::new().with_profiles(profiles);
+            for pem in &roots {
+                factory = factory.with_root_certificate(pem)?;
+            }
+            if let Some(agent) = user_agent {
+                factory = factory.with_user_agent(agent);
+            }
+            Ok(Arc::new(factory))
+        }
+    }
+}
 
 /// Section 6.3's fallback carrier set for one Hub session.
 ///
@@ -334,19 +445,33 @@ use crate::inbound::InboundPolicy;
 /// the POST pair has nothing distinct to fall back to, and inventing one (say, the
 /// WebSocket) would move a deployment onto a carrier family its configuration did not
 /// choose.
+///
+/// R15: the fallback belongs to the *same deployment*, so it is built by the same
+/// [`configured_transport`] call as the primary — same configured extra CAs, same
+/// `[transport] profiles`, same stable `User-Agent`. Building it from a bare
+/// `factory_for(Post)` (a default factory) is what let a private-CA `carrier = "ws"`
+/// deployment authenticate on WSS and then fall back onto a POST carrier that trusted
+/// only the compiled public roots.
 fn fallback_factory(
     explicit: &Option<Arc<dyn TransportFactory>>,
     transport: &wsnet_config::TransportSection,
     carrier: wsnet_config::ClientCarrier,
-) -> Option<Arc<dyn TransportFactory>> {
+    trust: &crate::tls::TrustConfig,
+    user_agent: Option<reqwest::header::HeaderValue>,
+) -> Result<Option<Arc<dyn TransportFactory>>, NodeError> {
     match explicit {
         // A caller that named a set gets that set: it is the only thing that can know
         // what "the fallback" means outside a document.
-        Some(factory) => Some(Arc::clone(factory)),
-        None if transport.data_fallback && carrier == wsnet_config::ClientCarrier::Ws => {
-            Some(crate::ws::factory_for(wsnet_config::ClientCarrier::Post))
-        }
-        None => None,
+        Some(factory) => Ok(Some(Arc::clone(factory))),
+        None if transport.data_fallback && carrier == wsnet_config::ClientCarrier::Ws => Ok(Some(
+            configured_transport(
+                wsnet_config::ClientCarrier::Post,
+                transport,
+                trust,
+                user_agent,
+            )?,
+        )),
+        None => Ok(None),
     }
 }
 
@@ -370,11 +495,30 @@ pub struct NodeRuntime {
     /// have no uplink before it is closed and its pending operations are declared
     /// unknown.
     resume_grace: Duration,
+    /// R15: the process-wide extra-byte budget shared by padding and background
+    /// requests (DESIGN.md section 6.8). One instance serves every Hub session of
+    /// this node, which is what makes the bound global rather than per session.
+    extra_budget: Arc<wsnet_session::ExtraBudget>,
+    /// R15: the padding policy every node-side session is built with.
+    ///
+    /// Default `disabled`, and the Hub side never receives it: the first cut
+    /// enables padding on the client's C2S seal path only, and the report must not
+    /// claim both directions.
+    padding: wsnet_session::PaddingPolicy,
+    /// R15's bounded measurement handles (empty by default).
+    r15_metering: crate::transport_policy::R15Metering,
+    /// R15's background producer settings; `None` when `[decoy] enabled = false`.
+    background: Option<Arc<crate::background::BackgroundSettings>>,
     hubs: Mutex<BTreeMap<String, Arc<HubSession>>>,
     /// Hubs that already have a supervisor, so one is never started twice.
     supervised: Mutex<BTreeSet<String>>,
     forwards: Mutex<Option<Arc<ForwardManager>>>,
     socks_addr: Mutex<Option<SocketAddr>>,
+    /// A cloneable handle on the inbound SOCKS5 server's counters, so the UDP
+    /// drop/association/FRAG/TTL numbers the server already keeps stay readable
+    /// after the server task has taken ownership of itself (R09 D5). Read-only:
+    /// it exposes no queue, permit, or callback.
+    socks_stats: Mutex<Option<StatsHandle>>,
     shutdown: watch::Sender<bool>,
 }
 
@@ -405,6 +549,16 @@ impl NodeRuntime {
     /// The Local Forward manager, once the node started.
     pub fn forwards(&self) -> Option<Arc<ForwardManager>> {
         lock(&self.forwards).clone()
+    }
+
+    /// A read-only snapshot of the inbound SOCKS5 counters, once the listener is
+    /// running.
+    ///
+    /// `None` before [`crate::Node::start`] bound the listener: an unknown count
+    /// is not zero, and answering zero would make "not started yet" look like
+    /// "nothing happened".
+    pub fn socks_stats(&self) -> Option<SocksStats> {
+        lock(&self.socks_stats).as_ref().map(StatsHandle::snapshot)
     }
 
     /// A receiver that resolves to `true` when the node is asked to stop.
@@ -444,42 +598,123 @@ impl NodeRuntime {
             .clone();
         let psk = self.load_psk(&plan)?;
         let transport: Arc<dyn HubTransport> = self.transport.open(&plan.endpoint).await?;
-        // §6.3: a transport belongs to one session, so the fallback carrier set is
-        // opened per Hub as well rather than being shared. A failure to open it is
-        // not fatal — the session still has its primary carrier — so it is reported
-        // and the session runs without a fallback instead of refusing to start.
+        // §6.3: each candidate owns independent transports. The normal fallback
+        // belongs only to candidate one; a hedge starts with a clean primary.
         let fallback: Option<Arc<dyn HubTransport>> = match &self.fallback {
             Some(factory) => match factory.open(&plan.endpoint).await {
                 Ok(fallback) => Some(fallback),
                 Err(error) => {
-                    tracing::debug!(
-                        hub = %plan.endpoint.hub_id,
-                        %error,
-                        "cannot open the fallback carrier; the session will recover on its primary"
-                    );
+                    tracing::debug!(hub = %plan.endpoint.hub_id, %error,
+                        "cannot open fallback transport; candidate one uses its primary only");
                     None
                 }
             },
             None => None,
         };
-        let session = HubSession::connect(
-            plan.endpoint.clone(),
-            psk,
-            crate::hub::SessionParams {
-                node_id: self.node_id.clone(),
-                services: self.services.clone(),
-                inbound_policy: self.inbound.clone(),
-                capabilities: self.capabilities.clone(),
-                budgets: self.session_budgets,
-                udp_queue_ttl: Duration::from_millis(self.udp_queue_ttl_ms),
-                resume_grace: self.resume_grace,
-            },
-            transport,
-            fallback,
-        )
-        .await?;
+        let params = crate::hub::SessionParams {
+            node_id: self.node_id.clone(),
+            services: self.services.clone(),
+            inbound_policy: self.inbound.clone(),
+            capabilities: self.capabilities.clone(),
+            budgets: self.session_budgets,
+            udp_queue_ttl: Duration::from_millis(self.udp_queue_ttl_ms),
+            resume_grace: self.resume_grace,
+            padding: self.padding,
+            extra_budget: Arc::clone(&self.extra_budget),
+            padding_observation: self.r15_metering.padding.clone(),
+        };
+        let group_id = fresh_session_id();
+        let first_attempt = fresh_attempt_id();
+        let second_attempt = fresh_attempt_id();
+        let started = Instant::now();
+        let mut first = Box::pin(HubSession::connect_candidate(
+            plan.endpoint.clone(), psk.clone(), params.clone(), transport, fallback,
+            group_id, first_attempt,
+        ));
+
+        let first_early = tokio::select! {
+            result = &mut first => Some(result),
+            _ = tokio::time::sleep(Duration::from_millis(250)) => None,
+        };
+        let session = match first_early {
+            Some(Ok(session)) => {
+                tracing::info!(hub = %plan.endpoint.hub_id, candidate_count = 1,
+                    hedge_after_ms = 250, elapsed_ms = started.elapsed().as_millis() as u64,
+                    "Auth candidate bound before hedge");
+                session
+            }
+            early => {
+                if matches!(&early, Some(Err(_))) {
+                    tracing::debug!(hub = %plan.endpoint.hub_id, "first Auth candidate failed; launching independent retry");
+                }
+                let second_endpoint = plan.endpoint.clone();
+                let second_psk = psk.clone();
+                let second_params = params.clone();
+                let second_factory = Arc::clone(&self.transport);
+                let second = async move {
+                    let transport = second_factory.open(&second_endpoint).await?;
+                    HubSession::connect_candidate(
+                        second_endpoint, second_psk, second_params, transport, None,
+                        group_id, second_attempt,
+                    ).await
+                };
+                let mut second = Box::pin(second);
+                let first_error = match early { Some(Err(error)) => Some(error), _ => None };
+                let winner = tokio::select! {
+                    result = &mut first, if first_error.is_none() => match result {
+                        Ok(session) => (session, second_attempt),
+                        Err(error) => {
+                            let second_result = second.await;
+                            match second_result {
+                                Ok(session) => (session, first_attempt),
+                                Err(_) => return Err(error),
+                            }
+                        }
+                    },
+                    result = &mut second => match result {
+                        Ok(session) => (session, first_attempt),
+                        Err(second_error) => {
+                            if let Some(first_error) = first_error {
+                                tracing::debug!(hub = %plan.endpoint.hub_id,
+                                    first = %first_error, second = %second_error,
+                                    "both Auth candidates failed");
+                                return Err(second_error);
+                            }
+                            match first.await {
+                                Ok(session) => (session, second_attempt),
+                                Err(first_error) => {
+                                    tracing::debug!(hub = %plan.endpoint.hub_id,
+                                        first = %first_error, second = %second_error,
+                                        "both Auth candidates failed");
+                                    return Err(second_error);
+                                }
+                            }
+                        }
+                    }
+                };
+                let (winner, loser_attempt) = winner;
+                let _ = winner.cancel_candidate(loser_attempt);
+                tracing::info!(hub = %plan.endpoint.hub_id, candidate_count = 2,
+                    hedge_after_ms = 250, elapsed_ms = started.elapsed().as_millis() as u64,
+                    winner_attempt = %hex::encode(winner.attempt_id()),
+                    loser_cancelled = true, "Auth candidate arbitration settled");
+                winner
+            }
+        };
         session.wait_ready(self.hello_timeout).await?;
         lock(&self.hubs).insert(hub_id.to_string(), Arc::clone(&session));
+        // R15: start this session's background producer, if the deployment enabled
+        // it and the engine's session id is known. The task holds a `Weak` handle
+        // and the node's shutdown receiver, so it ends with either the session or
+        // the node and never keeps a finished session alive.
+        if let Some(settings) = self.background.as_ref() {
+            crate::background::spawn(
+                Arc::clone(settings),
+                Arc::downgrade(&session),
+                session.engine_session_id(),
+                self.subscribe(),
+            );
+        }
         Ok(session)
     }
 
@@ -538,7 +773,12 @@ impl NodeRuntime {
                         // `Closed` alone would leave a Hub that accepts nothing
                         // sitting in selection indefinitely.
                         if !session.health().is_healthy() {
-                            warn!(hub = %hub_id, "hub is unhealthy; reconnecting");
+                            warn!(hub = %hub_id, "hub is unhealthy; closing the retired session before reconnecting");
+                            // The supervisor's health verdict is separate from the
+                            // carrier driver's recovery state. Close explicitly so
+                            // outstanding streams fail even if a carrier task remains
+                            // alive or an external Arc keeps this session reachable.
+                            session.close("supervisor retired unhealthy Hub session");
                             break;
                         }
                     }
@@ -627,6 +867,39 @@ impl NodeRuntime {
         rand::thread_rng().gen_range(0..=(backoff / 4).max(1))
     }
 
+    /// The Hub section 5.5 selects for `destination` under automatic choice.
+    ///
+    /// This is the selection half of [`NodeRuntime::session_for`], split out so
+    /// that a caller can learn the concrete Hub that *would* serve a flow without
+    /// opening one — which is what pins a stateful association to the Hub its
+    /// first legal datagram selected.
+    fn selected_hub(&self, destination: &Destination) -> Result<String, NodeError> {
+        let candidates: Vec<Candidate> = self
+            .plans
+            .iter()
+            .map(|plan| {
+                let session = self.hub(&plan.endpoint.hub_id);
+                Candidate {
+                    hub_id: plan.endpoint.hub_id.clone(),
+                    ready: session.as_ref().is_some_and(|hub| hub.is_ready()),
+                    healthy: session
+                        .as_ref()
+                        .is_some_and(|hub| hub.health().is_healthy()),
+                    // A directory that is merely empty because no
+                    // `PeerList` arrived yet must stay `None`, so that
+                    // absence of evidence is not read as evidence of
+                    // absence.
+                    directory: session
+                        .as_ref()
+                        .map(|hub| hub.directory())
+                        .filter(|directory| directory.is_known()),
+                }
+            })
+            .collect();
+        let chosen = select_hub(&candidates, destination).ok_or_else(|| offline_error(destination))?;
+        Ok(chosen.hub_id.clone())
+    }
+
     /// The session a flow must use, applying section 5.5 selection.
     fn session_for(
         &self,
@@ -638,31 +911,8 @@ impl NodeRuntime {
                 hub_id: hub_id.clone(),
             }),
             HubChoice::Auto => {
-                let candidates: Vec<Candidate> = self
-                    .plans
-                    .iter()
-                    .map(|plan| {
-                        let session = self.hub(&plan.endpoint.hub_id);
-                        Candidate {
-                            hub_id: plan.endpoint.hub_id.clone(),
-                            ready: session.as_ref().is_some_and(|hub| hub.is_ready()),
-                            healthy: session
-                                .as_ref()
-                                .is_some_and(|hub| hub.health().is_healthy()),
-                            // A directory that is merely empty because no
-                            // `PeerList` arrived yet must stay `None`, so that
-                            // absence of evidence is not read as evidence of
-                            // absence.
-                            directory: session
-                                .as_ref()
-                                .map(|hub| hub.directory())
-                                .filter(|directory| directory.is_known()),
-                        }
-                    })
-                    .collect();
-                let chosen = select_hub(&candidates, destination)
-                    .ok_or_else(|| offline_error(destination))?;
-                self.hub(&chosen.hub_id).ok_or(NodeError::NoHub)
+                let hub_id = self.selected_hub(destination)?;
+                self.hub(&hub_id).ok_or(NodeError::NoHub)
             }
         }
     }
@@ -792,6 +1042,24 @@ impl FlowOpener for NodeRuntime {
         // target.
         Box::pin(async move { session.open(destination, proto, via).await })
     }
+
+    /// Resolves an automatic choice to the concrete Hub section 5.5 selects.
+    ///
+    /// Section 5.5 makes the Hub a decision of the local caller, so an explicit
+    /// pin passes through unchanged; only `Auto` is resolved, and it is resolved
+    /// by the same `select_hub` snapshot `open_flow` uses. This is the hook a
+    /// stateful UDP association calls *before* its first `Open` attempt, so the
+    /// Hub it pins is the Hub that attempt would have used.
+    fn resolve_hub(
+        &self,
+        destination: &Destination,
+        choice: HubChoice,
+    ) -> Result<HubChoice, NodeError> {
+        match choice {
+            HubChoice::Hub(hub_id) => Ok(HubChoice::Hub(hub_id)),
+            HubChoice::Auto => Ok(HubChoice::Hub(self.selected_hub(destination)?)),
+        }
+    }
 }
 
 /// The running client, built from a [`ClientConfig`].
@@ -800,6 +1068,13 @@ pub struct Node {
     runtime: Arc<NodeRuntime>,
     socks_listen: SocketAddr,
     socks_config: SocksConfig,
+    /// Additive, read-only counters for the node's SOCKS5 UDP routes (R09 D5).
+    ///
+    /// Held here rather than in the bridge so the counters survive a rebuilt
+    /// entry point and are readable from the node handle; the bridge only clones
+    /// the `Arc`. They are pure numbers, with no queue, permit, or callback
+    /// exposed.
+    udp_route_stats: Arc<UdpRouteStats>,
 }
 
 impl Node {
@@ -865,6 +1140,43 @@ impl Node {
         // its own decision, separate from the Hub's per-edge `relay` permit.
         let inbound = inbound.with_relay_forward(config.client.relay_forward);
 
+        // R15: one trust configuration feeds both carriers, and the configured
+        // carrier family then builds its factory on top of it. An explicitly
+        // supplied transport (the test seams, `with_transport`) keeps its exact
+        // behaviour.
+        let effective_carrier = options.carrier_override.unwrap_or(config.client.carrier);
+        let trust = crate::tls::TrustConfig::from_paths(&config.transport.extra_ca_files)?;
+        let user_agent = Some(crate::transport_policy::user_agent_value(
+            config.transport.user_agent.as_deref(),
+        )?);
+        let transport: Arc<dyn TransportFactory> = if options.transport_from_config {
+            configured_transport(
+                effective_carrier,
+                &config.transport,
+                &trust,
+                user_agent.clone(),
+            )?
+        } else {
+            Arc::clone(&options.transport)
+        };
+        // R15: section 6.8's one extra-byte budget for this process. Padding and
+        // background requests share it; it is independent of recovery, credit and
+        // the session windows by construction.
+        let extra_budget = Arc::new(wsnet_session::ExtraBudget::new(
+            config.decoy.max_bytes_per_sec.max(1),
+        ));
+        let padding = wsnet_session::PaddingPolicy::bounded(
+            config.transport.padding_max_bytes.min(u16::MAX as u64) as u16,
+        );
+        let background = crate::background::BackgroundSettings::from_config(
+            &config.decoy,
+            &trust,
+            config.transport.user_agent.as_deref(),
+            Arc::clone(&extra_budget),
+            options.r15_metering.background.clone(),
+        )?
+        .map(Arc::new);
+
         let (shutdown, _receiver) = watch::channel(false);
         let runtime = Arc::new(NodeRuntime {
             node_id: config.client.node_id.clone(),
@@ -875,13 +1187,17 @@ impl Node {
                 .map(|capability| (*capability).to_string())
                 .collect(),
             plans,
-            transport: Arc::clone(&options.transport),
-            // §6.3's fallback carrier set for a degraded session.
+            transport,
+            // §6.3's fallback carrier set for a degraded session. R15: built from the
+            // same trust/profile/User-Agent configuration as the primary, because a
+            // fallback that dropped them would be a second, weaker deployment.
             fallback: fallback_factory(
                 &options.fallback,
                 &config.transport,
-                config.client.carrier,
-            ),
+                effective_carrier,
+                &trust,
+                user_agent.clone(),
+            )?,
             hello_timeout: options.hello_timeout,
             // The `[transport]` budgets the configuration asked for, unless the
             // caller overrode them; taking them from the document is what stops
@@ -896,10 +1212,15 @@ impl Node {
             // uplink — it stayed nominally ready and every operation failed by its
             // own deadline instead of the session failing once.
             resume_grace: Duration::from_secs(config.transport.resume_grace_secs),
+            extra_budget,
+            padding,
+            r15_metering: options.r15_metering.clone(),
+            background,
             hubs: Mutex::new(BTreeMap::new()),
             supervised: Mutex::new(BTreeSet::new()),
             forwards: Mutex::new(None),
             socks_addr: Mutex::new(None),
+            socks_stats: Mutex::new(None),
             shutdown,
         });
 
@@ -908,6 +1229,7 @@ impl Node {
             runtime,
             socks_listen,
             socks_config,
+            udp_route_stats: Arc::new(UdpRouteStats::new()),
         }))
     }
 
@@ -978,6 +1300,23 @@ impl Node {
         self.runtime.socks_addr()
     }
 
+    /// A read-only snapshot of the inbound SOCKS5 server counters, once started.
+    pub fn socks_stats(&self) -> Option<SocksStats> {
+        self.runtime.socks_stats()
+    }
+
+    /// A read-only snapshot of the node's SOCKS5 UDP route counters (R09 D5).
+    ///
+    /// The numbers are produced by the UDP association/route path itself: how
+    /// many associations pinned a Hub, how many routes were opened, how many
+    /// producer tasks have exited, the current and peak queue depth, and the
+    /// drop/expiry counts. They exist so a lifecycle case can be judged from
+    /// what the producer did rather than from a report that "the same tuple is on
+    /// B now".
+    pub fn udp_route_stats(&self) -> UdpRouteStatsSnapshot {
+        self.udp_route_stats.snapshot()
+    }
+
     /// The bound address of one Local Forward, including an OS-assigned port.
     pub fn forward_addr(&self, name: &str) -> Option<SocketAddr> {
         self.runtime
@@ -1023,11 +1362,16 @@ impl Node {
             listener,
             SocksBridge::new(opener)
                 .with_router(router)
-                .with_service_namespace(&self.config.socks_service_namespace),
+                .with_service_namespace(&self.config.socks_service_namespace)
+                .with_udp_route_stats(Arc::clone(&self.udp_route_stats)),
             self.socks_config.clone(),
         )?;
         let local = server.local_addr()?;
         *lock(&self.runtime.socks_addr) = Some(local);
+        // Retain the read-only counter handle before the server task takes the
+        // server, so the UDP drop/FRAG/TTL numbers the server already keeps stay
+        // observable from the node handle (R09 D5).
+        *lock(&self.runtime.socks_stats) = Some(server.stats_handle());
         info!(listen = %local, "socks5 listener started");
         tokio::spawn(async move {
             if let Err(error) = server.run().await {
@@ -1048,7 +1392,7 @@ impl Node {
     /// an empty table and a running loop, so there is no cost to having one.
     fn start_forwards(self: &Arc<Self>) -> Result<(), NodeError> {
         let opener: Arc<dyn FlowOpener> = self.runtime.clone();
-        let mut bridge = ForwardBridge::new(opener);
+        let bridge = ForwardBridge::new(opener);
         let mut specs = Vec::with_capacity(self.config.forwards.len());
         for forward in &self.config.forwards {
             let spec = spec_of(forward).ok_or_else(|| {
@@ -1056,11 +1400,10 @@ impl Node {
                     field: format!("forwards.{}.destination", forward.name),
                 })
             })?;
-            bridge = bridge.with_hub(&forward.name, choice_of(&forward.hub));
             specs.push(spec);
         }
-        // One bridge serves both halves: the TCP opener and the UDP opener share
-        // the per-destination `hub` pins the loop above recorded.
+        // One bridge serves both halves; both read the Hub choice from the
+        // ForwardSpec supplied by the manager, including dynamic additions.
         let bridge = Arc::new(bridge);
         let tcp: Arc<dyn wsnet_forward::ForwardOpener> = bridge.clone();
         // §7.4's queue TTL is an operator setting, and it has to reach both halves of
@@ -1124,6 +1467,13 @@ fn build_socks_config(
     socks.udp_enabled = config.client.udp_enabled;
     socks.max_udp_payload = config.client.udp_max_payload_bytes;
     socks.udp_queue_ttl = Duration::from_millis(config.client.udp_queue_ttl_ms);
+    // DESIGN.md section 7.4: a multi-homed or NAT deployment may name the address
+    // its UDP relay is reachable at, because a wildcard bind is not a reachable
+    // target for every client. The configured address only replaces the address
+    // half — the port stays the real bound one — and `validate_for` refuses a
+    // family that does not match the listener, so this cannot advertise an
+    // address on another protocol family.
+    socks.udp_advertise = config.client.socks_udp_advertise_addr()?;
     socks.userpass = options.socks_userpass.clone();
     socks.source_allowlist = allowlist?;
     match socks.validate_for(listen) {
@@ -1316,28 +1666,80 @@ mod tests {
             transport.data_fallback,
             "DESIGN.md section 6.4 makes `data_fallback = true` the v1 default"
         );
+        let trust = crate::tls::TrustConfig::default();
 
         // The WebSocket primary has a distinct fallback: the POST pair.
         assert!(
-            fallback_factory(&None, &transport, wsnet_config::ClientCarrier::Ws).is_some(),
+            fallback_factory(
+                &None,
+                &transport,
+                wsnet_config::ClientCarrier::Ws,
+                &trust,
+                None
+            )
+            .expect("the fallback must build")
+            .is_some(),
             "a WS session must have the POST pair to recover on"
+        );
+
+        // R15: the fallback is built by the *same* configured construction as the
+        // primary, so `[transport] profiles` reaches it. A profile the codec plan does
+        // not know is therefore an error here, where the old bare
+        // `factory_for(ClientCarrier::Post)` silently built a default factory and
+        // ignored the document entirely.
+        let mut bogus = transport.clone();
+        bogus.profiles = vec!["not-a-profile".to_string()];
+        assert!(
+            fallback_factory(
+                &None,
+                &bogus,
+                wsnet_config::ClientCarrier::Ws,
+                &trust,
+                None
+            )
+            .is_err(),
+            "the fallback must consume `[transport] profiles`, not ignore the document"
         );
 
         // The POST pair itself is the fallback, so as a primary there is nothing to
         // fall back *to* — and choosing the WebSocket here would move a deployment
         // onto a carrier family its configuration never selected.
         assert!(
-            fallback_factory(&None, &transport, wsnet_config::ClientCarrier::Auto).is_none()
+            fallback_factory(
+                &None,
+                &transport,
+                wsnet_config::ClientCarrier::Auto,
+                &trust,
+                None
+            )
+            .expect("no fallback is not an error")
+            .is_none()
         );
         assert!(
-            fallback_factory(&None, &transport, wsnet_config::ClientCarrier::Post).is_none()
+            fallback_factory(
+                &None,
+                &transport,
+                wsnet_config::ClientCarrier::Post,
+                &trust,
+                None
+            )
+            .expect("no fallback is not an error")
+            .is_none()
         );
 
         // Turning the setting off turns the fallback off, even on the WebSocket: the
         // key has to be able to decide something.
         transport.data_fallback = false;
         assert!(
-            fallback_factory(&None, &transport, wsnet_config::ClientCarrier::Ws).is_none(),
+            fallback_factory(
+                &None,
+                &transport,
+                wsnet_config::ClientCarrier::Ws,
+                &trust,
+                None
+            )
+            .expect("no fallback is not an error")
+            .is_none(),
             "`data_fallback = false` must remove the fallback carrier set"
         );
 
@@ -1346,8 +1748,15 @@ mod tests {
         let explicit: Arc<dyn TransportFactory> =
             crate::ws::factory_for(wsnet_config::ClientCarrier::Post);
         assert!(
-            fallback_factory(&Some(explicit), &transport, wsnet_config::ClientCarrier::Auto)
-                .is_some(),
+            fallback_factory(
+                &Some(explicit),
+                &transport,
+                wsnet_config::ClientCarrier::Auto,
+                &trust,
+                None
+            )
+            .expect("an explicit fallback is not an error")
+            .is_some(),
             "an explicit fallback is honoured even where the default rule says none"
         );
     }

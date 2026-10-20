@@ -28,7 +28,7 @@
 //!   unknown field and therefore a parse error, never a silently ignored one.
 
 use std::fs;
-use std::net::IpAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 
 use ipnet::IpNet;
@@ -36,7 +36,7 @@ use serde::{Deserialize, Serialize};
 use wsnet_limits::{
     AUTH_NONCE_PER_NODE_MAX, AUTH_WINDOW_DEFAULT_SECS, AUTH_WINDOW_MAX_SECS, AUTH_WINDOW_MIN_SECS,
     BACKGROUND_BUDGET_BYTES_PER_SEC, BACKGROUND_JITTER_MAX_SECS, BACKGROUND_JITTER_MIN_SECS,
-    CARRIER_GRACE_SECS, CONTROL_QUEUE_BYTES, FLOW_WINDOW_BYTES, MAX_AUTH_CANDIDATES,
+    CARRIER_GRACE_SECS, CONTROL_QUEUE_BYTES, FLOW_WINDOW_BYTES, MAX_AUTH_CANDIDATES, MAX_PADDING,
     MAX_UDP_PAYLOAD, SESSION_WINDOW_BYTES, UDP_MAX_PAYLOAD_DEFAULT, UDP_QUEUE_TTL_DEFAULT_MS,
     UDP_QUEUE_TTL_MAX_MS, UDP_QUEUE_TTL_MIN_MS,
 };
@@ -103,6 +103,14 @@ pub enum ConfigError {
         /// Offending value.
         value: String,
     },
+    /// A setting that must be an IP socket address was not one.
+    #[error("{field}: `{value}` is not a usable `address:port` socket address")]
+    InvalidSocketAddr {
+        /// Field path.
+        field: String,
+        /// Offending value.
+        value: String,
+    },
     /// An `allow_from` entry was not a CIDR.
     #[error("{field}: `{value}` is not a valid CIDR")]
     InvalidCidr {
@@ -122,6 +130,12 @@ pub enum ConfigError {
     /// A required string was empty.
     #[error("{field}: must not be empty")]
     EmptyField {
+        /// Field path.
+        field: String,
+    },
+    /// A setting required by another configured option was omitted.
+    #[error("{field}: is required by the configured nonce authority")]
+    RequiredField {
         /// Field path.
         field: String,
     },
@@ -212,6 +226,16 @@ pub enum ConfigError {
         min: u64,
         /// Configured maximum.
         max: u64,
+    },
+    /// A configured User-Agent was not a legal, stable HTTP header value (R15).
+    #[error("{field}: `{value}` is not a usable User-Agent value ({reason})")]
+    InvalidUserAgent {
+        /// Field path.
+        field: String,
+        /// Offending value.
+        value: String,
+        /// Why it was refused.
+        reason: String,
     },
     /// The UDP payload bound was unusable.
     #[error("{field}: {value} is outside 1..={max}")]
@@ -413,6 +437,43 @@ fn default_priority() -> u32 {
 
 /// Carrier profiles DESIGN.md section 6.4 gives a bounded encoding for.
 const SUPPORTED_PROFILES: [&str; 5] = ["binary", "json", "html", "js", "css"];
+
+/// Largest number of additional CA files one document may name (R15).
+const MAX_EXTRA_CA_FILES: usize = 8;
+/// Longest path one `transport.extra_ca_files` entry may carry (R15).
+const MAX_TRUST_PATH_BYTES: usize = 4096;
+/// Longest legal User-Agent value (R15).
+///
+/// A header value, not a place for data: DESIGN.md section 6.6 asks for a stable
+/// application identifier and nothing here fabricates a browser fingerprint.
+const MAX_USER_AGENT_BYTES: usize = 128;
+
+/// Validates the optional `transport.user_agent` (R15).
+///
+/// A wire-visible header value may not carry CR/LF or any other control
+/// character, so a document cannot use it to inject a second header line.
+fn validate_user_agent(value: &str) -> Result<(), ConfigError> {
+    let field = "transport.user_agent".to_string();
+    if value.trim().is_empty() {
+        return Err(ConfigError::EmptyField { field });
+    }
+    if value.len() > MAX_USER_AGENT_BYTES {
+        return Err(ConfigError::OutOfRange {
+            field,
+            value: value.len() as u64,
+            min: 1,
+            max: MAX_USER_AGENT_BYTES as u64,
+        });
+    }
+    if let Some(bad) = value.chars().find(|c| c.is_control()) {
+        return Err(ConfigError::InvalidUserAgent {
+            field,
+            value: value.to_string(),
+            reason: format!("contains control character U+{:04X}", bad as u32),
+        });
+    }
+    Ok(())
+}
 
 // ---------------------------------------------------------------------------
 // Field-level helpers
@@ -780,9 +841,33 @@ pub struct ServerSection {
     /// with no rule for which one decides.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auth_nonce_dsn: Option<String>,
+    /// Per-Hub-host persistent witness for the PostgreSQL nonce authority.
+    ///
+    /// Required with `auth_nonce_dsn`. This path must live in a durable local state
+    /// directory and be unique per Hub host; it must survive Hub and machine restarts.
+    /// SQLite stores its recovery witness beside `auth_nonce_db` automatically.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth_nonce_witness: Option<PathBuf>,
     /// Site served to unauthenticated or unrecognised requests.
     #[serde(default = "default_decoy_site")]
     pub decoy_site: String,
+    /// Per-stream flow-control window for the sessions this Hub serves, in bytes.
+    ///
+    /// The Hub is the receiving side of the node's business `Open`s, and DESIGN.md
+    /// section 7.5 makes that a budget decision on both ends: a session ledger that
+    /// cannot fund a stream's initial credit must refuse the `Open` rather than
+    /// install a stream the peer's legal data would overrun. The default is the
+    /// shipped [`FLOW_WINDOW_BYTES`], so an unchanged document keeps today's
+    /// behaviour; widening it (or the session window below) is an operator
+    /// capacity choice, never a protocol change.
+    #[serde(default = "default_flow_window")]
+    pub flow_window_bytes: u64,
+    /// Session-wide flow ledger for the sessions this Hub serves, in bytes.
+    ///
+    /// The sum of concurrently granted flow windows may not exceed this minus the
+    /// control reserve. The default is the shipped [`SESSION_WINDOW_BYTES`].
+    #[serde(default = "default_session_window")]
+    pub session_window_bytes: u64,
 }
 
 impl Default for ServerSection {
@@ -797,7 +882,10 @@ impl Default for ServerSection {
             auth_nonce_store: None,
             auth_nonce_db: None,
             auth_nonce_dsn: None,
+            auth_nonce_witness: None,
             decoy_site: default_decoy_site(),
+            flow_window_bytes: default_flow_window(),
+            session_window_bytes: default_session_window(),
         }
     }
 }
@@ -844,7 +932,14 @@ impl ServerSection {
                 });
             }
         }
-        // §5.1 has one authority per `hub_id`. Two of them would leave the operator
+        if let Some(witness) = &self.auth_nonce_witness {
+            if witness.as_os_str().is_empty() {
+                return Err(ConfigError::EmptyField {
+                    field: "server.auth_nonce_witness".to_string(),
+                });
+            }
+        }
+        // §5.1 has one authority per `hub_id`.  Two of them would leave the operator
         // with no rule for which one decides, so the schema refuses the combination
         // rather than picking one silently. Stated as "at most one of the set" rather
         // than as a pair per combination: with three keys the pairwise spelling is
@@ -864,6 +959,35 @@ impl ServerSection {
                 fields: authorities,
             });
         }
+        if self.auth_nonce_dsn.is_some() && self.auth_nonce_witness.is_none() {
+            return Err(ConfigError::RequiredField {
+                field: "server.auth_nonce_witness".to_string(),
+            });
+        }
+        if self.auth_nonce_dsn.is_none() && self.auth_nonce_witness.is_some() {
+            return Err(ConfigError::ConflictingFields {
+                fields: vec![
+                    "server.auth_nonce_witness".to_string(),
+                    "server.auth_nonce_dsn".to_string(),
+                ],
+            });
+        }
+        // DESIGN.md section 7.5's two windows are one decision on the Hub too. A
+        // zero session ledger would make every honest inbound `Open` a refusal, and
+        // a flow window outside its session ledger is not a budget anyone means to
+        // write, so the same window arithmetic the node's `[transport]` uses is
+        // enforced here.
+        if self.session_window_bytes == 0 {
+            return Err(ConfigError::NotPositive {
+                field: "server.session_window_bytes".to_string(),
+                value: 0,
+            });
+        }
+        check_window(
+            "server.flow_window_bytes",
+            self.flow_window_bytes,
+            self.session_window_bytes,
+        )?;
         check_non_empty("server.decoy_site", &self.decoy_site)
     }
 }
@@ -1125,6 +1249,17 @@ pub struct ClientSection {
     /// Remaining TTL for a queued datagram.
     #[serde(default = "default_udp_queue_ttl")]
     pub udp_queue_ttl_ms: u64,
+    /// Address the UDP relay reports as `BND.ADDR` in a `UDP ASSOCIATE` reply.
+    ///
+    /// DESIGN.md section 7.4 returns the address the client must actually send
+    /// datagrams to. The default (absent) keeps the shipped behaviour: the TCP
+    /// `accept`ed local address with the real bound UDP port, so a client never
+    /// has to interpret `0.0.0.0`/`::`. A multi-homed or NAT deployment whose
+    /// reachable address is none of those sets this field; only the address is
+    /// replaced, the port is always the real bound port, and the family must
+    /// match the listener.
+    #[serde(default)]
+    pub socks_udp_advertise: Option<String>,
 }
 
 impl Default for ClientSection {
@@ -1139,11 +1274,31 @@ impl Default for ClientSection {
             relay_forward: false,
             udp_max_payload_bytes: default_udp_max_payload(),
             udp_queue_ttl_ms: default_udp_queue_ttl(),
+            socks_udp_advertise: None,
         }
     }
 }
 
 impl ClientSection {
+    /// The configured `BND.ADDR` override for UDP associations, if any.
+    ///
+    /// The value is parsed here so a load-time typo is reported as a
+    /// configuration error rather than failing an association later, and so the
+    /// node and the schema agree on exactly one parse. A bare port is not
+    /// accepted: the field replaces the address half, and its port is ignored
+    /// because §7.4 always advertises the real bound port.
+    pub fn socks_udp_advertise_addr(&self) -> Result<Option<SocketAddr>, ConfigError> {
+        match &self.socks_udp_advertise {
+            None => Ok(None),
+            Some(text) => text.parse::<SocketAddr>().map(Some).map_err(|_| {
+                ConfigError::InvalidSocketAddr {
+                    field: "client.socks_udp_advertise".to_string(),
+                    value: text.clone(),
+                }
+            }),
+        }
+    }
+
     /// Validates the node's identity, local listener, and datagram budgets.
     pub fn validate(&self) -> Result<(), ConfigError> {
         check_slug("client.node_id", &self.node_id)?;
@@ -1175,7 +1330,12 @@ impl ClientSection {
             self.udp_queue_ttl_ms,
             UDP_QUEUE_TTL_MIN_MS,
             UDP_QUEUE_TTL_MAX_MS,
-        )
+        )?;
+        // A `BND.ADDR` override that cannot be parsed is a load-time error, not a
+        // surprise at the first `UDP ASSOCIATE`: the operator asked for a
+        // reachable address, and silently ignoring the field would hand the
+        // client an address they cannot use.
+        self.socks_udp_advertise_addr().map(|_| ())
     }
 }
 
@@ -1388,8 +1548,39 @@ pub struct TransportSection {
     pub control_reserve_bytes: usize,
     /// Carrier profiles this deployment serves. Each enabled profile needs a
     /// matching front-end location (DESIGN.md section 6.4).
+    ///
+    /// R15 makes these live configuration on the node side: the node selects
+    /// exactly ONE of them per session and keeps that choice for the session's
+    /// whole lifetime, so the profile path and the body codec cannot drift apart
+    /// per request.
     #[serde(default = "default_profiles")]
     pub profiles: Vec<String>,
+    /// Additional PEM CA roots trusted by **both** the HTTPS and the WSS carrier,
+    /// on top of the stack's default public roots (R15).
+    ///
+    /// A deployment behind its own CA — the common shape with a private nginx —
+    /// is unreachable while the node trusts only public roots. This widens the
+    /// set of trusted *roots* and nothing else: hostname, expiry and chain
+    /// verification stay on for both carriers, and no key here disables them.
+    #[serde(default)]
+    pub extra_ca_files: Vec<String>,
+    /// The User-Agent the node sends (R15).
+    ///
+    /// `None` uses this build's own stable application identifier. When set, one
+    /// value is used for the session's whole lifetime: DESIGN.md section 6.6
+    /// forbids per-request browser-header churn, and nothing here fabricates a
+    /// browser fingerprint.
+    #[serde(default)]
+    pub user_agent: Option<String>,
+    /// Upper bound of the per-record padding sample, in bytes; `0` disables
+    /// padding (R15, DESIGN.md section 6.8).
+    ///
+    /// The sample is drawn from `0..=padding_max_bytes` by the session's seal
+    /// path only, is bounded by [`MAX_PADDING`], and is charged against the
+    /// shared extra-byte budget of section 6.8 rather than against the recovery
+    /// or credit budgets.
+    #[serde(default)]
+    pub padding_max_bytes: u64,
 }
 
 impl Default for TransportSection {
@@ -1402,6 +1593,9 @@ impl Default for TransportSection {
             session_window_bytes: default_session_window(),
             control_reserve_bytes: default_control_reserve(),
             profiles: default_profiles(),
+            extra_ca_files: Vec::new(),
+            user_agent: None,
+            padding_max_bytes: 0,
         }
     }
 }
@@ -1460,6 +1654,52 @@ impl TransportSection {
             }
             seen.push(profile.as_str());
         }
+
+        // R15: the one trust set both carriers apply. The list is bounded so a
+        // document cannot ask the loader to open an unbounded number of files, and
+        // an empty path is refused rather than skipped: a root the operator named
+        // and the loader silently ignored would be a trust downgrade.
+        if self.extra_ca_files.len() > MAX_EXTRA_CA_FILES {
+            return Err(ConfigError::OutOfRange {
+                field: "transport.extra_ca_files".to_string(),
+                value: self.extra_ca_files.len() as u64,
+                min: 0,
+                max: MAX_EXTRA_CA_FILES as u64,
+            });
+        }
+        let mut seen_roots: Vec<&str> = Vec::with_capacity(self.extra_ca_files.len());
+        for (index, path) in self.extra_ca_files.iter().enumerate() {
+            let field = format!("transport.extra_ca_files[{index}]");
+            if path.trim().is_empty() {
+                return Err(ConfigError::EmptyField { field });
+            }
+            if path.len() > MAX_TRUST_PATH_BYTES {
+                return Err(ConfigError::OutOfRange {
+                    field,
+                    value: path.len() as u64,
+                    min: 1,
+                    max: MAX_TRUST_PATH_BYTES as u64,
+                });
+            }
+            if seen_roots.contains(&path.as_str()) {
+                return Err(ConfigError::Duplicate {
+                    field,
+                    value: path.clone(),
+                });
+            }
+            seen_roots.push(path.as_str());
+        }
+
+        if let Some(agent) = self.user_agent.as_deref() {
+            validate_user_agent(agent)?;
+        }
+
+        check_range(
+            "transport.padding_max_bytes",
+            self.padding_max_bytes,
+            0,
+            MAX_PADDING as u64,
+        )?;
         Ok(())
     }
 }
@@ -1862,8 +2102,7 @@ allow = true
         let default = ClientConfig::from_toml("").expect("an empty document must parse");
         assert_eq!(default.client.carrier, ClientCarrier::Auto);
 
-        let ws =
-            ClientConfig::from_toml("[client]\ncarrier = \"ws\"\n").expect("carrier = \"ws\"");
+        let ws = ClientConfig::from_toml("[client]\ncarrier = \"ws\"\n").expect("carrier = \"ws\"");
         assert_eq!(ws.client.carrier, ClientCarrier::Ws);
 
         let post =
@@ -2606,6 +2845,69 @@ listen = "127.0.0.1:18080"
         );
     }
 
+    /// R09 D4: the one optional `BND.ADDR` field, its downward compatibility, and
+    /// the family/typo refusals.
+    #[test]
+    fn socks_udp_advertise_is_optional_and_validated() {
+        // Absent is the shipped behaviour, and the accessor says so explicitly
+        // rather than inventing a default address.
+        let default = ClientConfig::from_toml("[client]\nnode_id = \"client-a\"\n")
+            .expect("a minimal client document");
+        assert_eq!(default.client.socks_udp_advertise, None);
+        assert_eq!(
+            default
+                .client
+                .socks_udp_advertise_addr()
+                .expect("no override parses"),
+            None
+        );
+
+        let configured =
+            "[client]\nnode_id = \"client-a\"\nsocks_udp_advertise = \"127.0.0.5:0\"\n";
+        let config = ClientConfig::from_toml(configured).expect("a configured advertise address");
+        assert_eq!(
+            config
+                .client
+                .socks_udp_advertise_addr()
+                .expect("a valid address parses"),
+            Some("127.0.0.5:0".parse::<SocketAddr>().expect("a socket address"))
+        );
+        // IPv6 is spelled the same way the listener is.
+        let v6 = "[client]\nnode_id = \"client-a\"\nsocks_udp_advertise = \"[::1]:0\"\n";
+        assert_eq!(
+            ClientConfig::from_toml(v6)
+                .expect("an IPv6 advertise address")
+                .client
+                .socks_udp_advertise_addr()
+                .expect("a valid IPv6 address parses"),
+            Some("[::1]:0".parse::<SocketAddr>().expect("a socket address"))
+        );
+
+        // A bare port is not an address: the field replaces the address half and
+        // the port always comes from the real bound socket.
+        assert_eq!(
+            client_err("[client]\nnode_id = \"client-a\"\nsocks_udp_advertise = \"1080\"\n"),
+            ConfigError::InvalidSocketAddr {
+                field: "client.socks_udp_advertise".into(),
+                value: "1080".into(),
+            }
+        );
+        assert_eq!(
+            client_err(
+                "[client]\nnode_id = \"client-a\"\nsocks_udp_advertise = \"not-an-address\"\n"
+            ),
+            ConfigError::InvalidSocketAddr {
+                field: "client.socks_udp_advertise".into(),
+                value: "not-an-address".into(),
+            }
+        );
+        // A hostname would need DNS at load time and is not a `BND.ADDR`.
+        assert!(matches!(
+            client_err("[client]\nnode_id = \"client-a\"\nsocks_udp_advertise = \"example.com:0\"\n"),
+            ConfigError::InvalidSocketAddr { .. }
+        ));
+    }
+
     // ------------------------------------------------------------ transport
 
     #[test]
@@ -2713,26 +3015,57 @@ listen = "127.0.0.1:18080"
         }
 
         // Each one alone is fine, which is what makes the conflict meaningful.
-        assert!(server("[server]\nhub_id = \"hub-a\"\nauth_nonce_store = \"/tmp/n.log\"\n").is_ok());
+        assert!(
+            server("[server]\nhub_id = \"hub-a\"\nauth_nonce_store = \"/tmp/n.log\"\n").is_ok()
+        );
         assert!(server("[server]\nhub_id = \"hub-a\"\nauth_nonce_db = \"/tmp/n.db\"\n").is_ok());
         assert!(server(
-            "[server]\nhub_id = \"hub-a\"\nauth_nonce_dsn = \"postgresql://db/nonces\"\n"
+            "[server]\nhub_id = \"hub-a\"\nauth_nonce_dsn = \"postgresql://db/nonces\"\n\
+             auth_nonce_witness = \"/var/lib/wsnet/auth-nonce.state\"\n"
         )
         .is_ok());
+        assert_eq!(
+            server("[server]\nhub_id = \"hub-a\"\nauth_nonce_dsn = \"postgresql://db/nonces\"\n"),
+            Err(ConfigError::RequiredField {
+                field: "server.auth_nonce_witness".into(),
+            })
+        );
+        assert_eq!(
+            server("[server]\nhub_id = \"hub-a\"\nauth_nonce_witness = \"/var/lib/wsnet/witness.state\"\n"),
+            Err(ConfigError::ConflictingFields {
+                fields: vec![
+                    "server.auth_nonce_witness".into(),
+                    "server.auth_nonce_dsn".into(),
+                ],
+            })
+        );
         assert!(server("[server]\nhub_id = \"hub-a\"\n").is_ok());
 
         // Every pair is refused, and the message names both keys.
         for (first, second) in [
-            ("auth_nonce_store = \"/tmp/n.log\"", "auth_nonce_db = \"/tmp/n.db\""),
-            ("auth_nonce_store = \"/tmp/n.log\"", "auth_nonce_dsn = \"postgresql://db/n\""),
-            ("auth_nonce_db = \"/tmp/n.db\"", "auth_nonce_dsn = \"postgresql://db/n\""),
+            (
+                "auth_nonce_store = \"/tmp/n.log\"",
+                "auth_nonce_db = \"/tmp/n.db\"",
+            ),
+            (
+                "auth_nonce_store = \"/tmp/n.log\"",
+                "auth_nonce_dsn = \"postgresql://db/n\"",
+            ),
+            (
+                "auth_nonce_db = \"/tmp/n.db\"",
+                "auth_nonce_dsn = \"postgresql://db/n\"",
+            ),
         ] {
             let toml = format!("[server]\nhub_id = \"hub-a\"\n{first}\n{second}\n");
             match server(&toml) {
                 Err(ConfigError::ConflictingFields { fields }) => {
                     assert_eq!(fields.len(), 2, "both keys must be named: {fields:?}");
-                    assert!(fields.iter().any(|field| toml_key(first).contains(field.as_str())));
-                    assert!(fields.iter().any(|field| toml_key(second).contains(field.as_str())));
+                    assert!(fields
+                        .iter()
+                        .any(|field| toml_key(first).contains(field.as_str())));
+                    assert!(fields
+                        .iter()
+                        .any(|field| toml_key(second).contains(field.as_str())));
                 }
                 other => panic!("expected a conflict for {first} + {second}, got {other:?}"),
             }
@@ -2770,7 +3103,8 @@ listen = "127.0.0.1:18080"
     }
 
     #[test]
-    fn decoy_bounds_are_enforced() {        let min = "[client]\nnode_id = \"client-a\"\n\n[decoy]\ninterval_min_secs = 1\n";
+    fn decoy_bounds_are_enforced() {
+        let min = "[client]\nnode_id = \"client-a\"\n\n[decoy]\ninterval_min_secs = 1\n";
         assert_eq!(
             client_err(min),
             ConfigError::OutOfRange {

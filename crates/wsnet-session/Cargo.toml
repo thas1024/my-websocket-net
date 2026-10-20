@@ -20,6 +20,11 @@ tokio.workspace = true
 tokio-util.workspace = true
 futures-util.workspace = true
 bytes.workspace = true
+# The owned audited POST adapter must implement the same body trait the HTTP
+# stack consumes, so a signed batch can be handed over without a copy or an
+# arbitrary callback. This is a trait-only crate (MSRV 1.61) already in the
+# workspace lock; it adds no new dependency to the build graph.
+http-body.workspace = true
 base64.workspace = true
 rand.workspace = true
 thiserror.workspace = true

@@ -39,6 +39,9 @@
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(0);
 
 use crate::durable::{crc32, sync_dir};
 use crate::nonce::AuthStoreError;
@@ -199,8 +202,8 @@ impl StoreState {
         let reason = if reason_text.is_empty() {
             None
         } else {
-            let bytes =
-                hex::decode(reason_text).map_err(|_| "reason field is not hexadecimal".to_string())?;
+            let bytes = hex::decode(reason_text)
+                .map_err(|_| "reason field is not hexadecimal".to_string())?;
             if bytes.len() > MAX_REASON_BYTES {
                 return Err(format!("reason field is {} bytes", bytes.len()));
             }
@@ -223,7 +226,8 @@ impl StoreState {
     pub fn save(&self, log_path: &Path) -> Result<(), AuthStoreError> {
         let path = Self::path(log_path);
         let mut temp = path.as_os_str().to_os_string();
-        temp.push(".tmp");
+        let unique = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
+        temp.push(format!(".tmp-{}-{unique}", std::process::id()));
         let temp = PathBuf::from(temp);
 
         let reason = self
@@ -292,7 +296,12 @@ mod tests {
             std::thread::current().id()
         ));
         let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap_or_else(|error| panic!("cannot create the scratch directory {}: {error}", dir.display()));
+        fs::create_dir_all(&dir).unwrap_or_else(|error| {
+            panic!(
+                "cannot create the scratch directory {}: {error}",
+                dir.display()
+            )
+        });
         dir
     }
 
@@ -300,7 +309,10 @@ mod tests {
     fn a_missing_state_file_is_absence_rather_than_damage() {
         let dir = scratch("missing");
         let log = dir.join("nonces.log");
-        assert_eq!(StoreState::load(&log).expect("absence is not an error"), None);
+        assert_eq!(
+            StoreState::load(&log).expect("absence is not an error"),
+            None
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -379,16 +391,28 @@ mod tests {
         let path = StoreState::path(&log);
 
         fs::write(&path, b"not a state file\n").expect("write");
-        assert!(StoreState::load(&log).is_err(), "a bad header must be refused");
+        assert!(
+            StoreState::load(&log).is_err(),
+            "a bad header must be refused"
+        );
 
         // A well-formed header with a corrupted record is refused too.
-        fs::write(&path, format!("{STATE_HEADER}\n1000\t-\t\tdeadbeef\n").as_bytes())
-            .expect("write");
-        assert!(StoreState::load(&log).is_err(), "a bad checksum must be refused");
+        fs::write(
+            &path,
+            format!("{STATE_HEADER}\n1000\t-\t\tdeadbeef\n").as_bytes(),
+        )
+        .expect("write");
+        assert!(
+            StoreState::load(&log).is_err(),
+            "a bad checksum must be refused"
+        );
 
         // And a torn write, which is the shape a crash leaves.
         fs::write(&path, format!("{STATE_HEADER}\n1000\t-").as_bytes()).expect("write");
-        assert!(StoreState::load(&log).is_err(), "a torn record must be refused");
+        assert!(
+            StoreState::load(&log).is_err(),
+            "a torn record must be refused"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 

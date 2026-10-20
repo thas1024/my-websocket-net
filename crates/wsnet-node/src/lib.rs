@@ -31,6 +31,7 @@
 use std::future::Future;
 use std::pin::Pin;
 
+pub mod background;
 pub mod carrier;
 pub mod endpoint;
 pub mod forward;
@@ -42,14 +43,25 @@ pub mod node;
 pub mod select;
 pub mod socks;
 pub mod stream;
+pub mod tls;
+pub mod transport_policy;
 pub mod udp;
 pub mod ws;
 
-pub use carrier::{CarrierIo, CarrierKind};
-pub use endpoint::{BoundSession, HubEndpoint, HubTransport, TransportFactory};
+pub use background::{BackgroundObservation, BackgroundRound};
+pub use carrier::{
+    CarrierIo, CarrierKind, CarrierRecord, InboundBudget, InboundCharge, InboundResidency,
+    IngressError, IngressSender, IngressTryError, PostLaneCounts, PostLaneId, StagedRecord,
+    CONTROL_HEADROOM_BYTES, MAX_ENVELOPE_BYTES, SESSION_INBOUND_BYTES, SESSION_INBOUND_RECORDS,
+    STAGED_BYTES_CAPACITY, STAGED_RECORDS_CAPACITY, STAGED_RESPONSE_BYTES, STAGED_RESPONSE_RECORDS,
+};
+pub use endpoint::{BoundSession, CarrierAccounting, HubEndpoint, HubTransport, TransportFactory};
 pub use forward::ForwardBridge;
 pub use health::HealthTracker;
-pub use http::{HttpTransport, HttpTransportFactory};
+pub use http::{
+    HttpTransport, HttpTransportFactory, MAX_PARKED_POST_BATCHES, MAX_PARKED_PROBE_BATCHES,
+    MAX_RESPONSE_BODY_BYTES, MAX_RETAINED_POST_RECORDS,
+};
 pub use hub::{HubSession, SessionBudgets, SessionParams};
 pub use inbound::{
     plan_inbound, resolve_inbound, ChainLeg, InboundPlan, InboundPolicy, InboundRefusal,
@@ -59,7 +71,12 @@ pub use node::{FlowOpener, Node, NodeError, NodeOptions, NodeRuntime};
 pub use select::{select_hub, Candidate, HubChoice, ServiceDirectory};
 pub use socks::{destination_for, SocksBridge};
 pub use stream::{DatagramSender, SessionStream};
-pub use udp::UdpAssociation;
+pub use tls::{certificates_from_pem, client_config, compiled_public_root_count, TrustConfig};
+pub use transport_policy::{
+    carrier_for_profile, path_for_carrier, user_agent_value, ProfilePlan, R15Metering,
+    BINARY_PATH, DEFAULT_USER_AGENT, JSON_PATH, PAGE_PATH, SCRIPT_PATH, STYLE_PATH,
+};
+pub use udp::{UdpAssociation, UdpRouteStats, UdpRouteStatsSnapshot};
 pub use ws::{factory_for, WsTransport, WsTransportFactory};
 
 /// A boxed, `Send`, borrowing future.

@@ -16,27 +16,121 @@
 //! transport. That limitation is deliberate and is reported rather than papered
 //! over by silently downgrading to a direct connection.
 
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::StreamExt;
-use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, CONTENT_TYPE};
+use bytes::Bytes;
+use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, CONTENT_TYPE, USER_AGENT};
 use reqwest::Client;
 use tokio::sync::mpsc;
 use tokio::time::{interval_at, Instant, MissedTickBehavior};
 use tracing::{debug, warn};
 
 use wsnet_limits::{
-    BIND_PROOF_TTL_SECS, HANDSHAKE_TIMEOUT_MS, MAX_POST_BATCH_BYTES, MAX_POST_BATCH_RECORDS,
+    BIND_PROOF_TTL_SECS, HANDSHAKE_TIMEOUT_MS, MAX_HTTP_BODY, MAX_POST_BATCH_BYTES,
+    MAX_POST_BATCH_RECORDS,
 };
-use wsnet_session::{binding_mac, body_hash, BindProof, BindTarget, BIND_PROOF_HEADER};
-use wsnet_transport::{post, SseDecoder};
+use wsnet_session::{
+    binding_mac, body_hash, AccountedPostBody, BindProof, BindTarget, BusinessRecord, Outbound,
+    OutboundPayload, SubmissionError, BIND_PROOF_HEADER,
+};
+use wsnet_transport::{post, Carrier, SseDecoder};
 
-use crate::carrier::{CarrierIo, CarrierKind};
-use crate::endpoint::{BoundSession, HubEndpoint, HubTransport, TransportFactory};
+use crate::carrier::{
+    CarrierIo, CarrierKind, IngressSender, IngressTryError, PostLaneEvent, PostLaneId,
+    StagedRecord, STAGED_BYTES_CAPACITY, STAGED_RECORDS_CAPACITY, STAGED_RESPONSE_BYTES,
+    STAGED_RESPONSE_RECORDS,
+};
+use crate::endpoint::{
+    BoundSession, CarrierAccounting, HubEndpoint, HubTransport, TransportFactory,
+};
 use crate::node::NodeError;
+use crate::transport_policy::{path_for_carrier, ProfilePlan};
+use crate::ws::wait_budget_deadline;
 use crate::BoxFuture;
+
+/// The largest HTTP response body this node will buffer, from the shipped cap on an
+/// encoded carrier body (`MAX_HTTP_BODY`).
+///
+/// R08 repair-3: `reqwest::Response::bytes()` has **no local bound**, so a peer or a
+/// misconfigured proxy could make the node buffer an arbitrary body. Every response
+/// read goes through [`read_bounded_response`] with this cap instead. The Hub frames
+/// at most one carrier batch per response (`MAX_POST_BATCH_BYTES` of decoded records)
+/// and the workspace const asserts the encoded body can never exceed `MAX_HTTP_BODY`,
+/// so the cap admits every legal response and refuses only an over-limit one.
+///
+/// Public and read-only so R08 E1's residence account can carry this
+/// application-owned pool as its own term instead of excluding it: one bounded
+/// response read per shipped POST lane (`MAX_IN_FLIGHT_DATA_POSTS`), nothing more.
+pub const MAX_RESPONSE_BODY_BYTES: usize = MAX_HTTP_BODY;
+
+/// Why one bounded response read did not produce a body.
+#[derive(Debug)]
+enum ResponseReadError {
+    /// The transport failed mid-body.
+    Transport(String),
+    /// The declared/actual body is larger than the node's bound. The partial bytes
+    /// are discarded and the caller must not treat the response as a batch.
+    TooLarge {
+        /// Bytes observed once the cap was crossed (a lower bound on the real size).
+        observed: usize,
+        /// The enforced cap.
+        cap: usize,
+    },
+}
+
+impl core::fmt::Display for ResponseReadError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Transport(error) => write!(f, "response read failed: {error}"),
+            Self::TooLarge { observed, cap } => write!(
+                f,
+                "response body exceeded the {cap}-byte bound (at least {observed} bytes)"
+            ),
+        }
+    }
+}
+
+/// Reads one HTTP response body under a hard byte cap.
+///
+/// The body is streamed and accumulated, and the moment the cap would be crossed the
+/// read stops with [`ResponseReadError::TooLarge`] rather than continuing to buffer.
+/// This bounds the application-owned response staging without touching the wire
+/// contract: a legal Hub response (≤ `MAX_HTTP_BODY` by the workspace's own
+/// assertion) is read in full and decoded exactly as before, so signatures, body
+/// immutability and control-lane ordering are unaffected.
+async fn read_bounded_response(
+    response: reqwest::Response,
+    cap: usize,
+) -> Result<Bytes, ResponseReadError> {
+    // A declared length past the cap is refused before reading a single body byte.
+    if response
+        .content_length()
+        .is_some_and(|len| len > cap as u64)
+    {
+        return Err(ResponseReadError::TooLarge {
+            observed: cap.saturating_add(1),
+            cap,
+        });
+    }
+    let mut stream = response.bytes_stream();
+    let mut body = Vec::new();
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|error| ResponseReadError::Transport(error.to_string()))?;
+        let next = body.len().saturating_add(chunk.len());
+        if next > cap {
+            return Err(ResponseReadError::TooLarge {
+                observed: next,
+                cap,
+            });
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(Bytes::from(body))
+}
 
 /// Builds the HTTP carrier set for every Hub.
 pub struct HttpTransportFactory {
@@ -46,6 +140,14 @@ pub struct HttpTransportFactory {
     /// session, which is the only place the settings are needed.
     roots: Vec<reqwest::Certificate>,
     request_timeout: Duration,
+    /// The configured profile list (R15, DESIGN.md section 6.4).
+    ///
+    /// Until R15 `[transport] profiles` was parsed, validated and never read; the
+    /// node picks one entry per transport instance here, which is exactly one Hub
+    /// session.
+    profiles: ProfilePlan,
+    /// The stable application identifier sent on every request (DESIGN.md 6.6).
+    user_agent: Option<HeaderValue>,
 }
 
 impl Default for HttpTransportFactory {
@@ -53,6 +155,8 @@ impl Default for HttpTransportFactory {
         HttpTransportFactory {
             roots: Vec::new(),
             request_timeout: Duration::from_millis(HANDSHAKE_TIMEOUT_MS),
+            profiles: ProfilePlan::default(),
+            user_agent: None,
         }
     }
 }
@@ -66,6 +170,18 @@ impl HttpTransportFactory {
     /// Overrides the deadline applied to each individual HTTP request.
     pub fn with_request_timeout(mut self, timeout: Duration) -> Self {
         self.request_timeout = timeout;
+        self
+    }
+
+    /// Sets the configured carrier profile list (R15).
+    pub fn with_profiles(mut self, profiles: ProfilePlan) -> Self {
+        self.profiles = profiles;
+        self
+    }
+
+    /// Sends one stable application identifier on every request (R15).
+    pub fn with_user_agent(mut self, user_agent: HeaderValue) -> Self {
+        self.user_agent = Some(user_agent);
         self
     }
 
@@ -89,12 +205,21 @@ impl HttpTransportFactory {
     /// A client that cannot be built is reported rather than replaced by an
     /// unconfigured one: silently dropping the operator's roots would be a
     /// downgrade.
+    ///
+    /// Redirects are explicitly disabled. The frozen submission-accounting
+    /// contract requires it: a `BindProof` covers the method, the canonical path
+    /// and the exact signed body, so a one-shot POST body must never be replayed
+    /// by the HTTP stack onto another origin, and a 3xx has to be observed and
+    /// retried by this carrier like any other refusal. reqwest exposes no
+    /// request-retry knob, and this says nothing about hyper-util's separate
+    /// unstarted-connection retry.
     fn client(&self) -> Result<Client, NodeError> {
         let mut builder = Client::builder();
         for root in &self.roots {
             builder = builder.add_root_certificate(root.clone());
         }
         builder
+            .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|error| NodeError::Transport(format!("cannot build the http client: {error}")))
     }
@@ -108,11 +233,20 @@ impl TransportFactory for HttpTransportFactory {
         let client = self.client();
         let base = endpoint.url.trim_end_matches('/').to_string();
         let request_timeout = self.request_timeout;
+        // R15: one profile per transport instance. A transport instance belongs to
+        // exactly one Hub session, so this is the session's stable choice — the path
+        // and the codec are decided together and can never drift per request.
+        let carrier = self.profiles.select(&endpoint.hub_id, &endpoint.url);
+        let path = path_for_carrier(carrier).unwrap_or(crate::transport_policy::BINARY_PATH);
+        let user_agent = self.user_agent.clone();
         Box::pin(async move {
             let transport = HttpTransport {
                 client: client?,
                 base,
                 request_timeout,
+                carrier,
+                path,
+                user_agent,
             };
             Ok(Arc::new(transport) as Arc<dyn HubTransport>)
         })
@@ -127,18 +261,49 @@ pub struct HttpTransport {
     client: Client,
     base: String,
     request_timeout: Duration,
+    /// The one profile this session uses (R15).
+    carrier: Carrier,
+    /// The path that profile is served on; the `BindProof` covers exactly this.
+    path: &'static str,
+    /// The stable application identifier, when one was configured.
+    user_agent: Option<HeaderValue>,
 }
 
 impl HttpTransport {
-    /// The `POST /m` endpoint, which DESIGN.md section 4.4 reserves for the
-    /// bootstrap before authentication and for protected bodies afterwards.
+    /// The configured profile's POST endpoint, which DESIGN.md section 4.4 reserves
+    /// for the bootstrap before authentication and for protected bodies afterwards.
     fn message_url(&self) -> String {
-        format!("{}/m", self.base)
+        format!("{}{}", self.base, self.path)
     }
 
     /// The `GET /e` endpoint, the SSE downlink of section 6.2.
     fn events_url(&self) -> String {
         format!("{}/e", self.base)
+    }
+
+    /// The one stable application identifier, defaulted to this build's own.
+    fn user_agent(&self) -> HeaderValue {
+        self.user_agent.clone().unwrap_or_else(|| {
+            crate::transport_policy::user_agent_value(None).expect("a static value")
+        })
+    }
+
+    /// The body of an *empty* carrier request on this session's profile (R15).
+    ///
+    /// `Carrier::Post` keeps the shipped zero-length body verbatim. A profile
+    /// carrier cannot: every profile path is decoded with the profile's own codec
+    /// on the Hub side, and a zero-length body is not a document, so the
+    /// response-only poll and the bind-acceptance probe would be refused as
+    /// malformed. The encoding of zero envelopes is the profile's own well-formed
+    /// empty document, which decodes back to zero records — the same meaning as an
+    /// empty POST, expressed in the codec the path is served with.
+    fn empty_body(&self) -> Result<Vec<u8>, NodeError> {
+        match self.carrier {
+            Carrier::Post => Ok(Vec::new()),
+            profile => profile
+                .encode(&[])
+                .map_err(|error| NodeError::Transport(error.to_string())),
+        }
     }
 
     /// Builds the `BindProof` header for one request.
@@ -206,17 +371,23 @@ impl HubTransport for HttpTransport {
         let client = self.client.clone();
         let url = self.message_url();
         let timeout = self.request_timeout;
+        // The configured profile's own codec, identical to the Hub carrier serving
+        // this path; for the `binary` profile that is the shipped POST framing.
+        let carrier = self.carrier;
+        let user_agent = self.user_agent();
         Box::pin(async move {
             // Section 4.3 fixes the POST body as a carrier batch, so the `Auth`
             // record is length-prefixed rather than sent bare, and the reply is
             // read back through the same framing. The record itself stays
             // unsealed: section 4.4 reserves unauthenticated `/m` for the
             // bootstrap, where no session key exists yet.
-            let body = wsnet_transport::post::encode(std::slice::from_ref(&auth))
+            let body = carrier
+                .encode(std::slice::from_ref(&auth))
                 .map_err(|error| NodeError::Transport(error.to_string()))?;
             let response = client
                 .post(url)
                 .header(CONTENT_TYPE, "application/octet-stream")
+                .header(USER_AGENT, user_agent)
                 .timeout(timeout)
                 .body(body)
                 .send()
@@ -228,11 +399,11 @@ impl HubTransport for HttpTransport {
                     "the hub answered the Auth bootstrap with {status}"
                 )));
             }
-            let bytes = response
-                .bytes()
+            let bytes = read_bounded_response(response, MAX_RESPONSE_BODY_BYTES)
                 .await
                 .map_err(|error| NodeError::Transport(error.to_string()))?;
-            let mut envelopes = wsnet_transport::post::decode(&bytes)
+            let mut envelopes = carrier
+                .decode(&bytes)
                 .map_err(|error| NodeError::Transport(error.to_string()))?;
             if envelopes.len() != 1 {
                 return Err(NodeError::Transport(format!(
@@ -244,29 +415,67 @@ impl HubTransport for HttpTransport {
         })
     }
 
-    fn bind(&self, session: BoundSession) -> BoxFuture<'static, Result<Vec<CarrierIo>, NodeError>> {
+    fn bind(
+        &self,
+        session: BoundSession,
+        accounting: CarrierAccounting,
+    ) -> BoxFuture<'static, Result<Vec<CarrierIo>, NodeError>> {
+        // Local POST/SSE channels are not evidence of a working uplink. A failed
+        // asynchronous POST can otherwise keep its channel alive indefinitely
+        // and falsely cancel the driver's original carrier-grace deadline.
+        let acceptance = self.health(session.clone());
         let client = self.client.clone();
         let message_url = self.message_url();
         let events_url = self.events_url();
         let timeout = self.request_timeout;
+        let profile_carrier = self.carrier;
+        let user_agent = self.user_agent();
         Box::pin(async move {
+            // One authenticated empty POST per bind attempt establishes actual
+            // HTTP acceptance before any carrier is reported as attached.
+            let initial_downlink = acceptance.await?;
             let (uplink_tx, uplink_rx) = wsnet_session::outbound_lanes();
             // The POST response is the bounded fallback when SSE is unavailable;
             // polling while SSE is healthy would be needless background traffic.
             let (post_tx, post_rx) = mpsc::unbounded_channel();
             let (sse_tx, sse_rx) = mpsc::unbounded_channel();
+            let ingress = accounting.ingress().clone();
+            // Both HTTP producers charge the session's own inbound ledger (R08 E2),
+            // so a peer pushing response bodies or SSE events faster than the
+            // session can authenticate stops at the response read rather than
+            // growing an unaccounted staging channel.
+            let post_ingress = IngressSender::new(post_tx, ingress.clone());
+            let sse_ingress = IngressSender::new(sse_tx, ingress);
             let sse_active = Arc::new(AtomicBool::new(false));
+            // The acceptance response may have removed queued sealed records
+            // from the Hub. Preserve their order in the ordinary POST inbound
+            // lane so the engine still authenticates and replay-checks them.
+            for envelope in initial_downlink {
+                if post_ingress.send(envelope).await.is_err() {
+                    break;
+                }
+            }
 
-            spawn_post_carrier(
-                client.clone(),
-                message_url,
+            spawn_post_carrier(PostCarrierConfig {
+                client: client.clone(),
+                url: message_url,
                 timeout,
-                session.clone(),
-                uplink_rx,
-                post_tx,
-                Arc::clone(&sse_active),
+                session: session.clone(),
+                uplink: uplink_rx,
+                inbound: post_ingress,
+                sse_active: Arc::clone(&sse_active),
+                accounting,
+                carrier: profile_carrier,
+                user_agent: user_agent.clone(),
+            });
+            spawn_sse_carrier(
+                client,
+                events_url,
+                session,
+                sse_ingress,
+                sse_active,
+                user_agent,
             );
-            spawn_sse_carrier(client, events_url, session, sse_tx, sse_active);
 
             Ok(vec![
                 CarrierIo::new(CarrierKind::Post, post_rx, uplink_tx),
@@ -282,7 +491,26 @@ impl HubTransport for HttpTransport {
         let client = self.client.clone();
         let url = self.message_url();
         let timeout = self.request_timeout;
-        let headers = Self::bind_headers(&session, "POST", "/m", &[]);
+        // The proof covers the configured profile's own path, and the response is
+        // decoded with that profile's codec — a proof for `/m` would not verify on a
+        // profile path, and the Hub's carrier for this path is what framed the body.
+        let path = self.path;
+        let carrier = self.carrier;
+        let user_agent = self.user_agent();
+        // The probe must be a well-formed request *on this path's codec*, so its
+        // body is the profile's empty document rather than a bare zero-length body
+        // (see `empty_body`). A codec that cannot express zero records fails the
+        // probe as a transport error rather than sending a body the Hub would
+        // refuse.
+        let probe_body = match self.empty_body() {
+            Ok(body) => body,
+            Err(error) => return Box::pin(async move { Err(error) }),
+        };
+        // The proof is computed over the bytes actually sent: a profile probe whose
+        // signature covered `&[]` while the body was an empty document would be a
+        // body-hash mismatch and would come back as the ordinary failure
+        // appearance, exactly like a forged request.
+        let headers = Self::bind_headers(&session, "POST", path, &probe_body);
         Box::pin(async move {
             // Section 5.5 forbids treating a static page as proof of a working
             // proxy, so the check is an authenticated POST into the session
@@ -290,8 +518,9 @@ impl HubTransport for HttpTransport {
             let response = client
                 .post(url)
                 .headers(headers)
+                .header(USER_AGENT, user_agent)
                 .timeout(timeout)
-                .body(Vec::new())
+                .body(probe_body)
                 .send()
                 .await
                 .map_err(|error| NodeError::Transport(error.to_string()))?;
@@ -301,8 +530,7 @@ impl HubTransport for HttpTransport {
                     "the hub answered the health check with {status}"
                 )));
             }
-            let body = response
-                .bytes()
+            let body = read_bounded_response(response, MAX_RESPONSE_BODY_BYTES)
                 .await
                 .map_err(|error| NodeError::Transport(error.to_string()))?;
             if body.is_empty() {
@@ -312,9 +540,28 @@ impl HubTransport for HttpTransport {
             // the session's queued downlink in it and removed it from the queue.
             // The records must reach the session driver; dropping them here
             // would lose exactly the bytes a response-only session depends on.
-            wsnet_transport::post::decode(&body)
+            carrier
+                .decode(&body)
                 .map_err(|error| NodeError::Transport(error.to_string()))
         })
+    }
+}
+
+/// The decoded-payload budget one POST batch may carry for `carrier` (R15).
+///
+/// The binary carrier frames each envelope behind a four-byte length prefix, which
+/// is exactly what the shipped `MAX_POST_BATCH_BYTES` bounds. A profile carrier
+/// carries the same envelopes base64-encoded inside a document, so the encoded body
+/// is larger than the sum of the envelopes; using the binary cap unchanged could
+/// build a batch the profile codec's own `MAX_HTTP_BODY` bound then refuses. The
+/// profile budget is therefore the binary cap divided by three — base64 expands by
+/// 4/3 and the JSON/template framing adds a little more — so every batch stays far
+/// inside `MAX_HTTP_BODY`. This is an admission bound, never an encoded-length
+/// promise; the codec's own check remains the authority.
+fn batch_budget(carrier: Carrier) -> usize {
+    match carrier {
+        Carrier::Post => MAX_POST_BATCH_BYTES,
+        _ => MAX_POST_BATCH_BYTES / 3,
     }
 }
 
@@ -333,11 +580,10 @@ fn append_post_envelope<E: AsRef<[u8]>>(
     batch: &mut Vec<E>,
     wire_bytes: &mut usize,
     envelope: E,
+    budget: usize,
 ) -> Result<(), E> {
     let framed = envelope.as_ref().len().saturating_add(4);
-    if batch.len() >= MAX_POST_BATCH_RECORDS
-        || wire_bytes.saturating_add(framed) > MAX_POST_BATCH_BYTES
-    {
+    if batch.len() >= MAX_POST_BATCH_RECORDS || wire_bytes.saturating_add(framed) > budget {
         return Err(envelope);
     }
     *wire_bytes += framed;
@@ -347,10 +593,9 @@ fn append_post_envelope<E: AsRef<[u8]>>(
 
 /// The uplink view a POST batch is filled from.
 ///
-/// A trait rather than a concrete receiver because the session's outbound half is
-/// a two-lane queue ([`wsnet_session::OutboundQueue`], control first) while some
-/// tests feed a plain channel. The batch helpers only ever need "give me the next
-/// record", so this is all the abstraction they take on.
+/// A trait rather than a concrete receiver because the shipped session lane and the
+/// tests' plain channels only ever need "give me the next record", so this is all
+/// the abstraction the batch helpers take on.
 trait UplinkSource<E> {
     /// The next record, or `None` when nothing is ready.
     fn try_next(&mut self) -> Option<E>;
@@ -362,15 +607,85 @@ impl<E> UplinkSource<E> for mpsc::UnboundedReceiver<E> {
     }
 }
 
-impl UplinkSource<wsnet_session::Outbound> for wsnet_session::OutboundQueue {
-    fn try_next(&mut self) -> Option<wsnet_session::Outbound> {
-        self.try_recv().ok()
+/// One uplink record and the §7.5 rotation entry it was queued under.
+///
+/// The entry is the tag the *engine* already attached when the producer named a
+/// stream (`send_on_stream`) or left it unnamed; it is read-only metadata, not a
+/// second buffer and not a re-decision about the record. A POST lane needs it for
+/// one reason: when the shared allowance refuses a batch, the lane must be able to
+/// serve records of *other* entries without passing a later record of the refused
+/// one (R08 F1). `None` is the shared "unnamed" entry that `Fin`/`OpenResult`/
+/// `Ready` and the untagged sender use.
+#[derive(Debug)]
+struct LaneRecord {
+    entry: Option<u64>,
+    envelope: Outbound,
+}
+
+impl LaneRecord {
+    /// The sealed bytes this record carries.
+    fn bytes(&self) -> &[u8] {
+        self.envelope.as_bytes()
     }
 }
 
-impl UplinkSource<wsnet_session::Outbound> for wsnet_session::OutboundLane {
-    fn try_next(&mut self) -> Option<wsnet_session::Outbound> {
-        self.try_recv().ok()
+/// The §7.5 rotation entry one batch record belongs to.
+///
+/// The batch helpers are generic over the record type so the raw-byte path (the
+/// legacy/`Vec<u8>` batch builders) and the typed [`LaneRecord`] path share one
+/// implementation. Rotation entries only exist on the typed path; a raw byte record
+/// reports the shared "unnamed" entry, which is exactly what it would be queued
+/// under.
+trait RotationEntry {
+    /// The entry this record's rotation belongs to.
+    fn rotation_entry(&self) -> Option<u64>;
+}
+
+impl RotationEntry for LaneRecord {
+    fn rotation_entry(&self) -> Option<u64> {
+        self.entry
+    }
+}
+
+#[cfg(test)]
+impl RotationEntry for Vec<u8> {
+    fn rotation_entry(&self) -> Option<u64> {
+        None
+    }
+}
+
+impl From<(Option<u64>, Outbound)> for LaneRecord {
+    fn from((entry, envelope): (Option<u64>, Outbound)) -> Self {
+        LaneRecord { entry, envelope }
+    }
+}
+
+impl AsRef<[u8]> for LaneRecord {
+    fn as_ref(&self) -> &[u8] {
+        self.bytes()
+    }
+}
+
+/// The POST lane's view of the session's outbound half.
+///
+/// Wraps [`wsnet_session::OutboundLane`] so the lane keeps the rotation entry the
+/// engine attached to each hand-out. It owns no queue and copies nothing: the tag
+/// already travelled with the record inside the engine, and this only names the
+/// pair `recv_tagged`/`try_recv_tagged` return.
+struct TaggedUplink {
+    lane: wsnet_session::OutboundLane,
+}
+
+impl TaggedUplink {
+    /// The next record with its rotation entry.
+    async fn recv(&mut self) -> Option<LaneRecord> {
+        self.lane.recv_tagged().await.map(LaneRecord::from)
+    }
+}
+
+impl UplinkSource<LaneRecord> for TaggedUplink {
+    fn try_next(&mut self) -> Option<LaneRecord> {
+        self.lane.try_recv_tagged().ok().map(LaneRecord::from)
     }
 }
 
@@ -380,6 +695,7 @@ fn fill_post_batch<E: AsRef<[u8]>, U: UplinkSource<E>>(
     wire_bytes: &mut usize,
     pending: &mut Option<E>,
     uplink: &mut U,
+    budget: usize,
 ) {
     while batch.len() < MAX_POST_BATCH_RECORDS {
         let envelope = match pending.take() {
@@ -389,7 +705,7 @@ fn fill_post_batch<E: AsRef<[u8]>, U: UplinkSource<E>>(
                 None => return,
             },
         };
-        match append_post_envelope(batch, wire_bytes, envelope) {
+        match append_post_envelope(batch, wire_bytes, envelope, budget) {
             Ok(()) => {}
             Err(envelope) => {
                 *pending = Some(envelope);
@@ -417,14 +733,15 @@ fn fill_post_batch<E: AsRef<[u8]>, U: UplinkSource<E>>(
 fn retained_post_batch<E: AsRef<[u8]>, U: UplinkSource<E>>(
     pending: &mut Option<E>,
     uplink: &mut U,
+    budget: usize,
 ) -> Option<Result<Vec<E>, E>> {
     let first = pending.take()?;
     let mut batch = Vec::new();
     let mut wire_bytes = 0usize;
-    if let Err(envelope) = append_post_envelope(&mut batch, &mut wire_bytes, first) {
+    if let Err(envelope) = append_post_envelope(&mut batch, &mut wire_bytes, first, budget) {
         return Some(Err(envelope));
     }
-    fill_post_batch(&mut batch, &mut wire_bytes, pending, uplink);
+    fill_post_batch(&mut batch, &mut wire_bytes, pending, uplink, budget);
     Some(Ok(batch))
 }
 
@@ -455,15 +772,19 @@ impl Drop for SseActiveGuard {
 /// each caller its own retained batch), so two concurrent requests are safe; each
 /// signs its own one-shot bind proof. The control loop is also the one that runs
 /// the response-only poll, because it is the loop that cannot be blocked by data.
-fn spawn_post_carrier(
-    client: Client,
-    url: String,
-    timeout: Duration,
-    session: BoundSession,
-    uplink: wsnet_session::OutboundQueue,
-    inbound: mpsc::UnboundedSender<Vec<u8>>,
-    sse_active: Arc<AtomicBool>,
-) {
+fn spawn_post_carrier(carrier_config: PostCarrierConfig) {
+    let PostCarrierConfig {
+        client,
+        url,
+        timeout,
+        session,
+        uplink,
+        inbound,
+        sse_active,
+        accounting,
+        carrier,
+        user_agent,
+    } = carrier_config;
     let (control, data) = uplink.split();
     let control_inbound = inbound.clone();
     // The control lane plus the response-only poll.
@@ -472,24 +793,64 @@ fn spawn_post_carrier(
         POST_RESPONSE_POLL_INTERVAL,
     );
     polls.set_missed_tick_behavior(MissedTickBehavior::Delay);
-    tokio::spawn(run_post_lane(
-        client.clone(),
-        url.clone(),
+    tokio::spawn(run_post_lane(PostLane {
+        client: client.clone(),
+        url: url.clone(),
         timeout,
-        session.clone(),
-        control,
-        control_inbound,
-        PostPoll::Bounded(polls, Arc::clone(&sse_active)),
-    ));
-    tokio::spawn(run_post_lane(
+        session: session.clone(),
+        uplink: TaggedUplink { lane: control },
+        inbound: control_inbound,
+        polls: PostPoll::Bounded(polls, Arc::clone(&sse_active)),
+        accounting: accounting.clone(),
+        carrier,
+        user_agent: user_agent.clone(),
+    }));
+    tokio::spawn(run_post_lane(PostLane {
         client,
         url,
         timeout,
         session,
-        data,
+        uplink: TaggedUplink { lane: data },
         inbound,
-        PostPoll::UplinkDriven,
-    ));
+        polls: PostPoll::UplinkDriven,
+        accounting,
+        carrier,
+        user_agent,
+    }));
+}
+
+/// Everything one POST carrier pair is built from.
+struct PostCarrierConfig {
+    client: Client,
+    url: String,
+    timeout: Duration,
+    session: BoundSession,
+    uplink: wsnet_session::OutboundQueue,
+    inbound: IngressSender,
+    sse_active: Arc<AtomicBool>,
+    /// The session's physical-start authority: an accounted batch is charged
+    /// there at its first DATA handoff.
+    accounting: CarrierAccounting,
+    /// The one profile codec this session's path is served with (R15).
+    carrier: Carrier,
+    /// The stable application identifier (R15).
+    user_agent: HeaderValue,
+}
+
+/// Everything one POST lane loop is built from.
+struct PostLane {
+    client: Client,
+    url: String,
+    timeout: Duration,
+    session: BoundSession,
+    uplink: TaggedUplink,
+    inbound: IngressSender,
+    polls: PostPoll,
+    accounting: CarrierAccounting,
+    /// The one profile codec this session's path is served with (R15).
+    carrier: Carrier,
+    /// The stable application identifier (R15).
+    user_agent: HeaderValue,
 }
 
 /// How a POST lane decides to send an empty request when it has no uplink work.
@@ -501,40 +862,570 @@ enum PostPoll {
     UplinkDriven,
 }
 
-/// One POST lane's loop: batch, send, retry, feed the response back.
-async fn run_post_lane(
-    client: Client,
-    url: String,
-    timeout: Duration,
-    session: BoundSession,
-    mut uplink: wsnet_session::OutboundLane,
-    inbound: mpsc::UnboundedSender<Vec<u8>>,
-    mut polls: PostPoll,
+/// Whether one more record can be held in the lane's bounded carry (R08 F1).
+///
+/// The carry is the single `pending` slot plus `retained`, so the fixed bound of
+/// *held records* per lane is [`MAX_RETAINED_POST_RECORDS`]` + 1` and never grows
+/// with the peer or with the application.
+fn can_hold_more<E>(pending: &Option<E>, retained: &VecDeque<E>) -> bool {
+    (pending.is_none() && retained.is_empty()) || retained.len() < MAX_RETAINED_POST_RECORDS
+}
+
+/// Keeps one record for a later batch, in arrival order (R08 F1).
+///
+/// `pending` is always the oldest not-yet-batched record: the first record goes
+/// there and everything later goes behind it in `retained`. Returns `false` when the
+/// fixed carry is full; a caller must then stop reading the uplink (backpressure)
+/// rather than drop the record.
+fn hold_record<E>(pending: &mut Option<E>, retained: &mut VecDeque<E>, record: E) -> bool {
+    if pending.is_none() && retained.is_empty() {
+        *pending = Some(record);
+        true
+    } else if retained.len() < MAX_RETAINED_POST_RECORDS {
+        retained.push_back(record);
+        true
+    } else {
+        false
+    }
+}
+
+/// Moves the records the uplink already has into the lane's bounded carry.
+///
+/// Non-blocking by construction: it stops at the carry's fixed bound, so a stream
+/// that keeps writing while its rotation entry waits cannot turn this into an
+/// unaccounted queue.
+fn absorb_uplink<E, U: UplinkSource<E>>(
+    pending: &mut Option<E>,
+    retained: &mut VecDeque<E>,
+    uplink: &mut U,
 ) {
-    let mut pending = None;
+    while can_hold_more(pending, retained) {
+        match uplink.try_next() {
+            Some(record) => {
+                if !hold_record(pending, retained, record) {
+                    break;
+                }
+            }
+            None => break,
+        }
+    }
+}
+
+/// What one non-blocking batch attempt found in the lane's carry (R08 F1).
+enum LaneBatch<E> {
+    /// Records no parked body covers, in wire order.
+    Ready(Vec<E>),
+    /// Nothing independent is buffered; a caller must wait (or serve a parked body).
+    Idle,
+    /// The oldest available record cannot fit any POST batch at all. Every
+    /// engine-minted envelope is ≤ [`wsnet_limits::MAX_CARRIER_RECORD`], far below
+    /// [`MAX_POST_BATCH_BYTES`], so this is defensive parity with the raw-record
+    /// path's own report rather than a reachable production state; it ends the lane
+    /// instead of retrying forever, exactly as `retained_post_batch` did. Only the
+    /// size is carried, because the caller's next act is to stop the lane: the
+    /// record itself is dropped, as the old path's fatal report did.
+    Unfittable { bytes: usize },
+}
+
+/// Builds one batch from the records no parked body covers (R08 F1).
+///
+/// Returns [`LaneBatch::Idle`] when nothing independent is ready. A record whose
+/// rotation entry a parked body covers is put back into the carry **in its original
+/// order**, so it can never be sent ahead of that entry's parked prefix and is never
+/// dropped. The batch is drawn from the carry and from whatever the uplink already
+/// has; nothing is awaited here, because a caller that finds nothing independent must
+/// be free to serve the parked body instead.
+fn take_independent_batch<E: AsRef<[u8]> + RotationEntry, U: UplinkSource<E>>(
+    pending: &mut Option<E>,
+    retained: &mut VecDeque<E>,
+    uplink: &mut U,
+    covered: &[Option<u64>],
+    budget: usize,
+) -> LaneBatch<E> {
+    absorb_uplink(pending, retained, uplink);
+    let mut batch: Vec<E> = Vec::new();
+    let mut wire_bytes = 0usize;
+    let mut withheld: VecDeque<E> = VecDeque::new();
+    let mut outcome = LaneBatch::Idle;
     loop {
-        let batch = match retained_post_batch(&mut pending, &mut uplink) {
+        let record = match pending.take() {
+            Some(record) => record,
+            None => match retained.pop_front() {
+                Some(record) => record,
+                None => break,
+            },
+        };
+        if covered.contains(&record.rotation_entry()) {
+            withheld.push_back(record);
+            continue;
+        }
+        match append_post_envelope(&mut batch, &mut wire_bytes, record, budget) {
+            Ok(()) => {}
+            Err(record) => {
+                if batch.is_empty() {
+                    // Nothing batched and this record can never fit: that is the
+                    // old retained-record report, not something to retry forever.
+                    let bytes = record.as_ref().len();
+                    drop(record);
+                    outcome = LaneBatch::Unfittable { bytes };
+                    break;
+                }
+                withheld.push_back(record);
+                break;
+            }
+        }
+        if batch.len() >= MAX_POST_BATCH_RECORDS {
+            break;
+        }
+    }
+    // The withheld records go back in front, in the order they arrived.
+    for record in withheld.into_iter().rev() {
+        retained.push_front(record);
+    }
+    match outcome {
+        LaneBatch::Idle if !batch.is_empty() => LaneBatch::Ready(batch),
+        other => other,
+    }
+}
+
+/// One lane's bounded hold of bodies the shared allowance refused (R08 F1).
+///
+/// Two owners, both fixed shipped caps, and the split is the repair-11 point:
+///
+/// * `parked` is the retry queue, oldest first, bounded by
+///   [`MAX_PARKED_POST_BATCHES`] — the bodies an ordinary retry owns;
+/// * `probe` is the single body a **fresh** attempt produced while `parked` was
+///   already full, bounded by [`MAX_PARKED_PROBE_BATCHES`]. It exists so the fresh
+///   attempt is never gated by the retry queue's length; a refused probe is kept,
+///   not dropped, and retried like any other refused body.
+///
+/// The total is what the caller checks before building fresh work, so the park can
+/// never grow past `MAX_PARKED_POST_BATCHES + MAX_PARKED_PROBE_BATCHES` bodies while
+/// each body stays the same immutable signed bytes and the same retained
+/// identities. Nothing here re-encodes, re-seals, refunds or reorders a record.
+#[derive(Default)]
+struct PostPark {
+    /// Bodies refused by the shared allowance, oldest first.
+    parked: VecDeque<ParkedPostBatch>,
+    /// The body a fresh probe parked while the retry queue was full.
+    probe: Option<ParkedPostBatch>,
+}
+
+impl PostPark {
+    fn new() -> Self {
+        PostPark::default()
+    }
+
+    /// Bodies held right now, the fresh-probe slot included.
+    fn held(&self) -> usize {
+        self.parked.len() + usize::from(self.probe.is_some())
+    }
+
+    /// The fixed bound on [`Self::held`].
+    fn cap() -> usize {
+        MAX_PARKED_POST_BATCHES + MAX_PARKED_PROBE_BATCHES
+    }
+
+    /// The rotation entries the held bodies already cover (R08 F1).
+    ///
+    /// A held body owns a prefix of its entries' records; a later record of one of
+    /// those entries must wait for it rather than overtake it. Both owners count.
+    fn entries(&self) -> Vec<Option<u64>> {
+        let mut covered = Vec::new();
+        for batch in self.parked.iter().chain(self.probe.iter()) {
+            for entry in &batch.entries {
+                if !covered.contains(entry) {
+                    covered.push(*entry);
+                }
+            }
+        }
+        covered
+    }
+
+    /// Takes the oldest held body for a retry, reporting whether it was the probe.
+    fn take_oldest(&mut self) -> Option<(ParkedPostBatch, bool)> {
+        match self.parked.pop_front() {
+            Some(batch) => Some((batch, false)),
+            None => self.probe.take().map(|batch| (batch, true)),
+        }
+    }
+
+    /// Returns a retried body to the owner it came from, without reordering the rest.
+    fn put_back(&mut self, batch: ParkedPostBatch, from_probe: bool) {
+        if from_probe {
+            debug_assert!(self.probe.is_none(), "the probe slot was not reused");
+            self.probe = Some(batch);
+        } else {
+            self.parked.push_front(batch);
+        }
+    }
+
+    /// Parks a body the allowance just refused, into the first free fixed slot.
+    ///
+    /// The caller only builds fresh work while [`Self::held`] is below [`Self::cap`],
+    /// and only one task owns this park, so one of the two owners always has room
+    /// here. That invariant is stated as `unreachable!` rather than a silent drop:
+    /// dropping a refused body would release business bytes the application already
+    /// handed over without any refund path, which is exactly what this fix must not
+    /// do, and the arm is unreachable for the shipped lane.
+    fn park_refused(&mut self, batch: ParkedPostBatch) {
+        if self.parked.len() < MAX_PARKED_POST_BATCHES {
+            self.parked.push_back(batch);
+        } else if self.probe.is_none() {
+            self.probe = Some(batch);
+        } else {
+            unreachable!("the park checked its own room before building fresh work");
+        }
+    }
+}
+
+/// The immutable per-lane facts one POST attempt is made with (R08 F1).
+///
+/// Grouped rather than passed as five separate arguments so the attempt helpers
+/// stay inside the workspace's lint bar; it owns nothing, clones nothing and is
+/// copyable, and every field is the same value the lane was built from.
+#[derive(Clone, Copy)]
+struct PostAttemptContext<'a> {
+    client: &'a Client,
+    url: &'a str,
+    timeout: Duration,
+    session: &'a BoundSession,
+    accounting: &'a CarrierAccounting,
+    /// The one profile codec this session's path is served with (R15).
+    ///
+    /// For the `binary` profile this is `Carrier::Post`, whose framing is the
+    /// shipped POST framing; a profile carrier frames the same envelopes as a
+    /// document, which is exactly what the Hub's `carrier_for_path` decodes.
+    carrier: Carrier,
+    /// The stable application identifier sent on every attempt.
+    user_agent: &'a HeaderValue,
+}
+
+/// Sends one built batch and applies the attempt's outcome (R08 F1).
+///
+/// Returns `false` only when the lane must stop. A refused body is parked **as the
+/// same immutable bytes and the same retained identities** — its charge is still the
+/// first DATA handoff's, so a later attempt is a new physical attempt of the same
+/// originals and nothing was refunded, re-sealed or counted twice. The body is never
+/// pruned or re-encoded while parked.
+async fn send_batch(
+    ctx: &PostAttemptContext<'_>,
+    feed: &mut PostInbound,
+    batch: Vec<LaneRecord>,
+    park: &mut PostPark,
+    retry_delay: &mut Duration,
+) -> bool {
+    // The rotation entries this body owns are captured before the records are moved
+    // into the body, so the parked body keeps them for as long as it is parked.
+    let entries: Vec<Option<u64>> = batch.iter().map(|record| record.entry).collect();
+    // R15: the batch is framed with the codec of the profile this session's path is
+    // served with, which is the same codec the Hub's `carrier_for_path` decodes. The
+    // `binary` profile keeps the shipped POST framing verbatim (and its borrow of the
+    // retained identities); a profile carrier base64-encodes the same envelope bytes
+    // inside a document, which is why its batch budget is the smaller one
+    // `batch_budget` returns. The copies are of the already-sealed envelope bytes
+    // only: no record is re-sealed, re-encoded or re-charged.
+    let encoded = match ctx.carrier {
+        Carrier::Post => post::encode(&batch),
+        profile => {
+            let envelopes: Vec<Vec<u8>> = batch
+                .iter()
+                .map(|record| record.envelope.as_ref().to_vec())
+                .collect();
+            profile.encode(&envelopes)
+        }
+    };
+    let encoded = match encoded {
+        Ok(body) => body,
+        Err(error) => {
+            // Admission and encoding share the same bounds; if they ever drift,
+            // fail the carrier rather than consume and silently drop subsequent
+            // uplink records.
+            warn!(%error, "admitted post batch failed encoding; ending carrier");
+            return false;
+        }
+    };
+    // The signed bytes are framed ONCE, here, and never re-encoded afterwards.
+    let body = PostBody::for_batch(
+        batch.into_iter().map(|record| record.envelope).collect(),
+        encoded,
+    );
+    let (outcome, next_delay) = post_attempt(ctx, feed, &body, *retry_delay).await;
+    *retry_delay = next_delay;
+    match outcome {
+        AttemptOutcome::Delivered => true,
+        AttemptOutcome::Stop => false,
+        AttemptOutcome::BudgetDenied => {
+            // The caller only builds fresh work while the park is below its fixed
+            // cap, so one of the two owners has room for the refused body here.
+            park.park_refused(ParkedPostBatch { body, entries });
+            true
+        }
+    }
+}
+
+/// One POST lane's loop: batch, send, retry, feed the response back.
+///
+/// R08 F1 changes which work the loop can serve, not what a batch is. A batch the
+/// shared allowance refuses used to hold the whole lane inside `post_batch`'s wait,
+/// so a later, independent batch on the same lane could not be sent at all. The loop
+/// now keeps the refused body (unchanged bytes and identities) in a bounded park and
+/// serves independent fresh work first; when nothing independent is ready it waits on
+/// the allowance exactly as before. §7.5's per-entry order is preserved by never
+/// sending a record whose rotation entry a parked body covers.
+async fn run_post_lane(lane: PostLane) {
+    let PostLane {
+        client,
+        url,
+        timeout,
+        session,
+        mut uplink,
+        inbound,
+        mut polls,
+        accounting,
+        carrier,
+        user_agent,
+    } = lane;
+    // The oldest not-yet-batched record, then the newer ones behind it (R08 F1).
+    let mut pending: Option<LaneRecord> = None;
+    let mut retained: VecDeque<LaneRecord> = VecDeque::new();
+    // Bodies the shared allowance refused (R08 F1): the retry queue plus the one
+    // fresh-probe slot, whose combined bound is a shipped constant.
+    let mut park = PostPark::new();
+    let mut retry_delay = Duration::from_millis(100);
+    // Envelopes this lane has decoded but not yet charged to the session ledger.
+    //
+    // This is a refinement of an already-read response body, not a second buffer:
+    // `reqwest` read the whole body before `post::decode` saw it, so the residue
+    // only decides *when* each already-resident envelope is charged. It exists so a
+    // lane that also carries control is never parked by ingress backpressure:
+    // measured on this path, a control/response-only lane that awaited the ledger
+    // mid-response delayed the next `Ping` by 1.1–1.6 s while three consumers were
+    // paused. The lane stops issuing an empty downlink poll while the residue is
+    // non-empty, so the residue cannot grow without uplink work to pay for it.
+    // R08 F1 lane observation: the two POST lanes are told apart by their poll
+    // shape, which is the same fact `spawn_post_carrier` uses to build them, so a
+    // decision count cannot be attributed to the wrong lane.
+    let lane = match &polls {
+        PostPoll::Bounded(..) => PostLaneId::Control,
+        PostPoll::UplinkDriven => PostLaneId::Data,
+    };
+    let mut feed = PostInbound::new(inbound, lane);
+    // The lane's immutable attempt facts, borrowed for the whole loop.
+    let ctx = &PostAttemptContext {
+        client: &client,
+        url: &url,
+        timeout,
+        session: &session,
+        accounting: &accounting,
+        carrier,
+        user_agent: &user_agent,
+    };
+    loop {
+        // Publish the lane's current held-body depth (R08 F1 repair-11): a gauge, read
+        // back by tests, that no decision consults.
+        feed.note_park_depth(park.held());
+        if !feed.drain() {
+            feed.note(PostLaneEvent::FatalStop);
+            return;
+        }
+        if !feed.has_room_for_a_response() {
+            // The ledger is spent AND the decoded residue has reached the fixed
+            // staging bound (R08 E1/E2). Issuing another request could only turn
+            // the bound into an unaccounted queue, so this lane parks on a returned
+            // charge instead of growing: real backpressure to the Hub, and no
+            // decoded envelope is ever discarded to get there. The lane's own
+            // outbound work is released the moment the ledger has room again.
+            tokio::select! {
+                biased;
+                () = feed.capacity_returned() => continue,
+                () = feed.closed() => {
+                    feed.note(PostLaneEvent::FatalStop);
+                    return;
+                }
+            }
+        }
+
+        // R08 F1: a refused body must not block independent fresh work on the same
+        // lane. The oldest refused body is retried first — a freeze refusal costs no
+        // I/O and no charge — and when it is still refused the lane serves what no
+        // held body covers. Only when fresh work would exceed the park's fixed bound
+        // does it wait on the shared allowance.
+        if park.held() > 0 {
+            let (batch, from_probe) = park.take_oldest().expect("the park reported a held body");
+            let (outcome, next_delay) =
+                post_attempt(ctx, &mut feed, &batch.body, retry_delay).await;
+            retry_delay = next_delay;
+            match outcome {
+                AttemptOutcome::Delivered => continue,
+                AttemptOutcome::Stop => {
+                    feed.note(PostLaneEvent::FatalStop);
+                    return;
+                }
+                AttemptOutcome::BudgetDenied => {
+                    // The retried body goes back to the owner it came from, so a
+                    // later record of its entries still cannot overtake it.
+                    park.put_back(batch, from_probe);
+                    // Independent fresh work, whenever the park is below its fixed
+                    // **total** bound — the retry queue's own cap is deliberately not
+                    // the gate, so a full retry queue still gets a fresh attempt.
+                    if park.held() < PostPark::cap() {
+                        if park.parked.len() >= MAX_PARKED_POST_BATCHES {
+                            // This is the repair-11 decision: a fresh attempt while
+                            // the retry park was already full.
+                            feed.note(PostLaneEvent::FreshProbe);
+                        }
+                        let covered = park.entries();
+                        match take_independent_batch(
+                            &mut pending,
+                            &mut retained,
+                            &mut uplink,
+                            &covered,
+                            batch_budget(carrier),
+                        ) {
+                            LaneBatch::Ready(batch) => {
+                                if !send_batch(ctx, &mut feed, batch, &mut park, &mut retry_delay)
+                                    .await
+                                {
+                                    feed.note(PostLaneEvent::FatalStop);
+                                    return;
+                                }
+                                continue;
+                            }
+                            LaneBatch::Unfittable { bytes } => {
+                                warn!(bytes, "a single envelope exceeds the POST batch cap");
+                                feed.note(PostLaneEvent::FatalStop);
+                                return;
+                            }
+                            LaneBatch::Idle => {}
+                        }
+                    }
+                    // Nothing independent: wait for a returned charge (or new uplink
+                    // work) without letting a parked body block the lane's progress.
+                    let mut budget_change = accounting.submission().subscribe_budget_change();
+                    let deadline = accounting.submission().next_budget_change();
+                    let room_for_more = can_hold_more(&pending, &retained);
+                    tokio::select! {
+                        biased;
+                        change = budget_change.changed() => {
+                            if change.is_err() {
+                                feed.note(PostLaneEvent::FatalStop);
+                                return;
+                            }
+                        }
+                        () = wait_budget_deadline(deadline) => {}
+                        item = uplink.recv(), if room_for_more => match item {
+                            Some(record) => {
+                                let held = hold_record(&mut pending, &mut retained, record);
+                                debug_assert!(held, "the carry checked its own room");
+                            }
+                            None => {
+                                feed.note(PostLaneEvent::FatalStop);
+                                return;
+                            }
+                        },
+                        () = feed.closed() => {
+                            feed.note(PostLaneEvent::FatalStop);
+                            return;
+                        }
+                        _ = tokio::time::sleep(retry_delay) => {}
+                    }
+                    retry_delay = retry_delay.saturating_mul(2).min(Duration::from_secs(2));
+                    feed.note(PostLaneEvent::Retry);
+                    continue;
+                }
+            }
+        }
+
+        // R08 F1: a withheld record re-joins the ordinary path once no held body
+        // covers its entry, and it is older than anything the carry still holds, so
+        // the carry is drained in arrival order before anything new.
+        match take_independent_batch(
+            &mut pending,
+            &mut retained,
+            &mut uplink,
+            &[],
+            batch_budget(carrier),
+        ) {
+            LaneBatch::Ready(batch) => {
+                if !send_batch(ctx, &mut feed, batch, &mut park, &mut retry_delay).await {
+                    feed.note(PostLaneEvent::FatalStop);
+                    return;
+                }
+                continue;
+            }
+            LaneBatch::Unfittable { bytes } => {
+                warn!(bytes, "a single envelope exceeds the POST batch cap");
+                feed.note(PostLaneEvent::FatalStop);
+                return;
+            }
+            LaneBatch::Idle => {}
+        }
+
+        let batch = match retained_post_batch(&mut pending, &mut uplink, batch_budget(carrier)) {
             // A retained record is the oldest work: send it now rather than
             // waiting for an uplink item that may never arrive.
             Some(Ok(batch)) => batch,
             Some(Err(envelope)) => {
-                warn!(bytes = envelope.len(), "a single envelope exceeds the POST batch cap");
+                warn!(
+                    bytes = envelope.as_ref().len(),
+                    "a single envelope exceeds the POST batch cap"
+                );
+                feed.note(PostLaneEvent::FatalStop);
                 return;
             }
             None => {
                 let first = match &mut polls {
-                    PostPoll::UplinkDriven => match uplink.recv().await {
-                        Some(envelope) => Some(envelope),
-                        None => return,
-                    },
+                    PostPoll::UplinkDriven => {
+                        if !feed.is_waiting() {
+                            match uplink.recv().await {
+                                Some(envelope) => Some(envelope),
+                                None => {
+                                    feed.note(PostLaneEvent::FatalStop);
+                                    return;
+                                }
+                            }
+                        } else {
+                            // Business backpressure stalls the *downlink poll*; it
+                            // is never allowed to stall this lane's own outbound
+                            // work, so the select still takes uplink records
+                            // (including control) and still drains the residue the
+                            // moment a charge comes back.
+                            tokio::select! {
+                                biased;
+                                item = uplink.recv() => match item {
+                                    Some(envelope) => Some(envelope),
+                                    None => {
+                                        feed.note(PostLaneEvent::FatalStop);
+                                        return;
+                                    }
+                                },
+                                () = feed.capacity_returned() => continue,
+                                () = feed.closed() => {
+                                    feed.note(PostLaneEvent::FatalStop);
+                                    return;
+                                }
+                            }
+                        }
+                    }
                     PostPoll::Bounded(polls, sse_active) => tokio::select! {
                         biased;
                         item = uplink.recv() => match item {
                             Some(envelope) => Some(envelope),
-                            None => return,
+                            None => {
+                                feed.note(PostLaneEvent::FatalStop);
+                                return;
+                            }
                         },
-                        _ = polls.tick(), if !sse_active.load(Ordering::Acquire) => None,
-                        _ = inbound.closed() => return,
+                        _ = polls.tick(),
+                            if !sse_active.load(Ordering::Acquire)
+                                && !feed.is_waiting() => None,
+                        () = feed.capacity_returned(),
+                            if feed.is_waiting() => continue,
+                        () = feed.closed() => {
+                            feed.note(PostLaneEvent::FatalStop);
+                            return;
+                        }
                     },
                 };
                 let mut batch = Vec::new();
@@ -543,108 +1434,524 @@ async fn run_post_lane(
                 // fallback: a request with no records, which still carries
                 // downlink back.
                 if let Some(first) = first {
-                    if let Err(envelope) = append_post_envelope(&mut batch, &mut wire_bytes, first) {
+                    if let Err(envelope) =
+                        append_post_envelope(&mut batch, &mut wire_bytes, first, batch_budget(carrier))
+                    {
                         warn!(
-                            bytes = envelope.len(),
+                            bytes = envelope.as_ref().len(),
                             "a single envelope exceeds the POST batch cap"
                         );
+                        feed.note(PostLaneEvent::FatalStop);
                         return;
                     }
-                    fill_post_batch(&mut batch, &mut wire_bytes, &mut pending, &mut uplink);
+                    fill_post_batch(
+                        &mut batch,
+                        &mut wire_bytes,
+                        &mut pending,
+                        &mut uplink,
+                        batch_budget(carrier),
+                    );
                 }
                 batch
             }
         };
 
-        let body = match post::encode(&batch) {
-            Ok(body) => body,
+        if !send_batch(ctx, &mut feed, batch, &mut park, &mut retry_delay).await {
+            feed.note(PostLaneEvent::FatalStop);
+            return;
+        }
+    }
+}
+
+/// One decoded envelope this lane holds until the ledger can charge it, together
+/// with the fixed staging guard that keeps it visible in the residence account.
+struct StagedEnvelope {
+    envelope: Vec<u8>,
+    staged: StagedRecord,
+}
+
+/// One lane's inbound feed: the ledger-bound sender plus any residue it has
+/// decoded but not yet charged.
+///
+/// The residue exists for one reason and is deliberately per lane rather than per
+/// body: a POST body must be fully read before it can be decoded, so a body that
+/// arrives while the ledger is spent cannot be left in the transport. Holding the
+/// decoded envelopes here keeps the peer's order, keeps every envelope owned by
+/// something that will eventually charge it, and — because the drain uses
+/// [`IngressSender::try_send`] — never parks the lane's own outbound work behind
+/// business backpressure.
+///
+/// R08 E1 makes the residue **accounted and bounded**: every staged envelope owns a
+/// [`StagedRecord`] guard (so the residence is visible from the session ledger) and
+/// the lane only issues another request while the residue has room for one whole
+/// response ([`PostInbound::has_room_for_a_response`]). Without that gate the residue
+/// would be an unbounded `Vec` that grows with the peer's answers.
+struct PostInbound {
+    sender: IngressSender,
+    /// Which of the two POST lanes this feed belongs to (R08 F1 observation).
+    lane: PostLaneId,
+    pending: VecDeque<StagedEnvelope>,
+    /// Framed wire bytes the residue holds, the four-byte prefix included.
+    pending_bytes: usize,
+}
+
+impl PostInbound {
+    fn new(sender: IngressSender, lane: PostLaneId) -> Self {
+        PostInbound {
+            sender,
+            lane,
+            pending: VecDeque::new(),
+            pending_bytes: 0,
+        }
+    }
+
+    /// Records one decision of this lane (R08 F1 lane observation).
+    ///
+    /// Read-only accounting: it takes no permit and touches no budget, so the
+    /// counts describe the lane's decisions without being able to change them.
+    fn note(&self, event: PostLaneEvent) {
+        self.sender.budget().note_post_lane(self.lane, event);
+    }
+
+    /// Publishes this lane's current held refused-body depth (R08 F1 repair-11).
+    ///
+    /// Read-only like [`Self::note`]: the gauge exists so a test can tell "two
+    /// refused bodies were held while an eligible fresh entry was served" from a
+    /// count of denials, which a lane waiting on one body can also produce.
+    fn note_park_depth(&self, depth: usize) {
+        self.sender.budget().note_post_park_depth(self.lane, depth);
+    }
+
+    /// Whether anything is still waiting for a charge.
+    fn is_waiting(&self) -> bool {
+        !self.pending.is_empty()
+    }
+
+    /// Whether this lane may issue another request within its fixed staging bound.
+    ///
+    /// One POST response is at most [`STAGED_RESPONSE_BYTES`] framed bytes and
+    /// [`STAGED_RESPONSE_RECORDS`] records — the Hub's own batch admission — so the
+    /// residue must have that much room *before* the request goes out. When it does
+    /// not, the lane stops issuing requests and waits for a returned charge: that is
+    /// real backpressure to the Hub, and it is what makes the staging a fixed bound
+    /// instead of a `Vec` that grows with the peer's answers. No decoded envelope is
+    /// ever dropped to satisfy it.
+    fn has_room_for_a_response(&self) -> bool {
+        self.pending_bytes.saturating_add(STAGED_RESPONSE_BYTES) <= STAGED_BYTES_CAPACITY
+            && self.pending.len().saturating_add(STAGED_RESPONSE_RECORDS)
+                <= STAGED_RECORDS_CAPACITY
+    }
+
+    /// Resolves when the ledger returns room, for a lane that is waiting.
+    async fn capacity_returned(&self) {
+        self.sender.capacity_returned().await
+    }
+
+    /// Resolves when the receiving half of the carrier is gone.
+    async fn closed(&self) {
+        self.sender.closed().await
+    }
+
+    /// Charges and queues every envelope this lane holds, in order.
+    ///
+    /// Returns `false` when the carrier must stop. A refusal stops the drain and
+    /// keeps the envelope (and everything behind it) for the next attempt: the order
+    /// the peer framed is the order the session sees, so a residue is never
+    /// reordered and never discarded.
+    fn drain(&mut self) -> bool {
+        while let Some(entry) = self.pending.pop_front() {
+            let StagedEnvelope { envelope, staged } = entry;
+            let framed = envelope.len().saturating_add(4);
+            match self.sender.try_send(envelope) {
+                Ok(()) => {
+                    // The record now holds a real ledger charge; the staging guard
+                    // returns the moment the charge replaces it.
+                    self.pending_bytes = self.pending_bytes.saturating_sub(framed);
+                    drop(staged);
+                }
+                Err(IngressTryError::Parked(envelope)) => {
+                    self.pending.push_front(StagedEnvelope { envelope, staged });
+                    return true;
+                }
+                Err(IngressTryError::Refused(refused)) => {
+                    warn!(
+                        ?refused,
+                        "a downlink record is larger than the inbound ledger; ending the carrier"
+                    );
+                    self.pending_bytes = self.pending_bytes.saturating_sub(framed);
+                    drop(staged);
+                    return false;
+                }
+                Err(IngressTryError::Closed) => {
+                    self.pending_bytes = self.pending_bytes.saturating_sub(framed);
+                    drop(staged);
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    /// Appends one decoded response in wire order and drains what now fits.
+    ///
+    /// Each envelope is registered in the session's fixed staging account as it
+    /// arrives, so the residence a spent ledger leaves behind is visible next to
+    /// the ledger itself rather than hidden in this `VecDeque`.
+    fn accept(&mut self, envelopes: Vec<Vec<u8>>) -> bool {
+        let budget = self.sender.budget().clone();
+        for envelope in envelopes {
+            let framed = envelope.len().saturating_add(4);
+            self.pending_bytes = self.pending_bytes.saturating_add(framed);
+            let staged = budget.stage(framed);
+            self.pending.push_back(StagedEnvelope { envelope, staged });
+        }
+        self.drain()
+    }
+}
+
+/// The most refused POST bodies one lane keeps for a later attempt (R08 F1).
+///
+/// One is the oldest refused batch; the second lets the lane try one independent
+/// fresh batch without dropping newly refused records. The cap is what makes the
+/// pending-retry service bounded: at the cap the lane waits for the shared
+/// allowance instead of accumulating bodies. Nothing is ever re-encoded, re-sealed,
+/// refunded or dropped to satisfy it. Public so the E1 residence account can carry
+/// the pool as its own fixed term.
+pub const MAX_PARKED_POST_BATCHES: usize = 2;
+
+/// The additional refused body one lane may hold **only** when its retry park was
+/// already full and independent fresh work was attempted anyway (R08 F1
+/// repair-11).
+///
+/// The retry cap alone was a head-of-line gate, not a bound: at two refused bodies
+/// the lane stopped trying fresh work altogether, so a later entry whose own batch
+/// the allowance *would* fund waited behind two bodies it has nothing to do with.
+/// The fix is not a bigger retry depth — the same gate would simply sit one slot
+/// later — it is that the fresh attempt no longer depends on the retry queue's
+/// length, with the one body a refused probe produces held in this fixed,
+/// separately named slot instead of being dropped (its bytes and identities are the
+/// same immutable body, so it is retried later like any other parked body).
+///
+/// The total held-body bound per lane is therefore the shipped
+/// `MAX_PARKED_POST_BATCHES + MAX_PARKED_PROBE_BATCHES`, plus the one body in
+/// flight, and that product is the E1 term. Public so the residence account and its
+/// tests bind the shipped number rather than a literal.
+pub const MAX_PARKED_PROBE_BATCHES: usize = 1;
+
+/// The most records one lane retains because a parked body covers their rotation
+/// entry (R08 F1).
+///
+/// §7.5 makes one stream's order a contract, so a record of a refused entry may not
+/// overtake it. The carry is the lane's own bounded hold for exactly those records;
+/// at the cap the lane stops reading the uplink, so a stream that keeps writing
+/// while its entry waits backpressures against this fixed bound instead of growing
+/// an unaccounted queue. Together with the lane's single `pending` slot the fixed
+/// bound of held records per lane is this value plus one. Public so the E1 residence
+/// account can carry the pool as its own fixed term.
+pub const MAX_RETAINED_POST_RECORDS: usize = MAX_POST_BATCH_RECORDS;
+
+/// One POST body the shared allowance refused, kept for a later attempt (R08 F1).
+///
+/// The body is the *same* immutable signed bytes and the *same* retained identities
+/// as its first attempt: parking neither re-seals, re-encodes, re-charges nor
+/// refunds anything, so a retry stays a new physical attempt of the same originals
+/// and a refusal stays "not started". `entries` are the rotation entries its records
+/// belong to, so a later record of one of them is never sent ahead of it.
+struct ParkedPostBatch {
+    body: PostBody,
+    entries: Vec<Option<u64>>,
+}
+
+/// The body of one POST attempt.
+///
+/// The two variants differ in accounting, never in the wire bytes: both carry
+/// exactly what `wsnet_transport::post::encode` produced.
+enum PostBody {
+    /// Explicitly unaccounted legacy/control bytes.
+    Legacy(Bytes),
+    /// The exact signed bytes of an accounted batch plus the retained identities
+    /// the FIRST DATA handoff charges.
+    ///
+    /// The unstarted pre-reservations are released first and re-established by
+    /// each freeze, so a retry is a new physical attempt of the SAME originals
+    /// and never a hidden second credit.
+    Accounted {
+        bytes: Bytes,
+        records: Vec<BusinessRecord>,
+    },
+}
+
+impl PostBody {
+    /// The exact signed bytes, identical for the body's whole life.
+    fn bytes(&self) -> &[u8] {
+        match self {
+            PostBody::Legacy(bytes) => bytes,
+            PostBody::Accounted { bytes, .. } => bytes,
+        }
+    }
+
+    /// Clones the immutable owner-backed bytes into a physical request body.
+    fn owned_bytes(&self) -> Bytes {
+        match self {
+            PostBody::Legacy(bytes) => bytes.clone(),
+            PostBody::Accounted { bytes, .. } => bytes.clone(),
+        }
+    }
+
+    /// Splits one admitted batch into its wire bytes and its retained identities.
+    ///
+    /// A batch with no accounted record is the explicitly unaccounted legacy path
+    /// and is sent as plain bytes. An accounted record releases only its
+    /// unstarted pre-reservation: the frozen batch is the representation that
+    /// charges it, and the ciphertext, packet number and business identity are
+    /// unchanged.
+    fn for_batch(batch: Vec<Outbound>, encoded: Vec<u8>) -> Self {
+        let mut records = Vec::new();
+        let mut holds = Vec::with_capacity(batch.len());
+        for envelope in batch {
+            if let Some(record) = envelope.record() {
+                records.push(record.clone());
+            }
+            // Carry every source envelope owner through the separately encoded
+            // signed POST bytes. This includes liability controls as well as data;
+            // it is not a prepared-instance conversion or a logical-ACK release.
+            holds.push(envelope.into_payload());
+        }
+        let owned_bytes = OutboundPayload::encoded(encoded, holds).into_bytes();
+        if records.is_empty() {
+            return PostBody::Legacy(owned_bytes);
+        }
+        PostBody::Accounted {
+            bytes: owned_bytes,
+            records,
+        }
+    }
+
+    /// Builds the owned body for ONE physical attempt.
+    ///
+    /// An accounted batch is frozen here, which mints this attempt's capability
+    /// over the exact retained bytes; the charge happens at the first DATA
+    /// handoff under the sender gate. A freeze refusal means nothing started and
+    /// nothing was charged. `Ok(None)` is the legacy path, whose bytes are sent
+    /// unchanged.
+    fn fresh_body(
+        &self,
+        accounting: &CarrierAccounting,
+    ) -> Result<Option<AccountedPostBody>, SubmissionError> {
+        match self {
+            PostBody::Legacy(_) => Ok(None),
+            PostBody::Accounted { bytes, records } => {
+                let batch = accounting.freeze_post_batch(bytes.clone(), records.clone())?;
+                Ok(Some(batch.into_body()))
+            }
+        }
+    }
+}
+
+/// The outcome of one POST attempt (R08 F1).
+///
+/// The distinction that matters is [`Self::BudgetDenied`]: nothing was started,
+/// charged, re-encoded or re-sealed, so the caller may keep the exact same body and
+/// either retry it or serve independent fresh work first. It is *not* a carrier
+/// failure, and it is *not* proof that the allowance's algorithm is wrong: it is the
+/// shared window's own refusal.
+enum AttemptOutcome {
+    /// The batch was delivered and its response was charged; the lane continues.
+    Delivered,
+    /// The shared allowance refused the freeze; nothing was started or charged.
+    BudgetDenied,
+    /// The carrier must stop: the inbound half is gone, or the body can never be
+    /// frozen again.
+    Stop,
+}
+
+/// One POST attempt: sign, freeze, send, read and decode.
+///
+/// Returns [`AttemptOutcome::BudgetDenied`] **without waiting** when the shared
+/// allowance refuses the freeze, so a caller that can serve independent work first
+/// is free to do it. [`post_batch`] keeps the original blocking contract on top of
+/// this, so the lane that has nothing else to do still waits exactly as before.
+///
+/// A network/status/decode failure is still retried inside this call with the
+/// lane's bounded backoff, because the same retained identities must go out and
+/// nothing else can make progress for them. Every retry re-signs a fresh bind proof
+/// over the SAME immutable bytes and re-freezes the SAME retained identities as a
+/// new physical attempt. The (possibly grown) backoff is returned so a caller keeps
+/// pacing across attempts.
+async fn post_attempt(
+    ctx: &PostAttemptContext<'_>,
+    feed: &mut PostInbound,
+    body: &PostBody,
+    mut retry_delay: Duration,
+) -> (AttemptOutcome, Duration) {
+    loop {
+        // Bind nonces are one-shot, so every network retry signs a fresh
+        // proof over the exact same retained body. The proof covers the configured
+        // profile's own path, which is where the request is actually sent.
+        let proof_path =
+            path_for_carrier(ctx.carrier).unwrap_or(crate::transport_policy::BINARY_PATH);
+        let headers = HttpTransport::bind_headers(ctx.session, "POST", proof_path, body.bytes());
+        // The owned body for THIS attempt: an accounted batch is frozen here, so
+        // the charge happens at the first DATA handoff and an attempt whose body
+        // is never polled (connection refused, cancelled, stale, closed gate)
+        // costs zero start and zero charge.
+        let owned = match body.fresh_body(ctx.accounting) {
+            Ok(owned) => owned,
+            // An allowance denial is a Pending wait, not a carrier failure: the
+            // SAME retained identities may be funded once the shared window frees,
+            // and no other body may borrow against them. The caller decides whether
+            // to wait on the allowance or serve independent fresh work first.
+            Err(SubmissionError::Budget(error)) => {
+                debug!(?error, "the accounted post batch is not funded yet");
+                feed.note(PostLaneEvent::BudgetWait);
+                return (AttemptOutcome::BudgetDenied, retry_delay);
+            }
             Err(error) => {
-                // Admission and encoding share the same bounds; if they ever
-                // drift, fail the carrier rather than consume and silently drop
-                // subsequent uplink records.
-                warn!(%error, "admitted post batch failed encoding; ending carrier");
-                return;
+                debug!(
+                    %error,
+                    "the accounted post batch can no longer be frozen; ending carrier"
+                );
+                return (AttemptOutcome::Stop, retry_delay);
             }
         };
-        if !post_batch(&client, &url, timeout, &session, &inbound, &body).await {
-            return;
+        let request = ctx
+            .client
+            .post(ctx.url)
+            .headers(headers)
+            .header(USER_AGENT, ctx.user_agent.clone())
+            .timeout(ctx.timeout);
+        let request = match owned {
+            // The owned accounted body: the first DATA handoff commits the whole
+            // surviving batch exactly once, and a body that is never polled
+            // (connection refused, cancelled, stale, closed gate) costs zero start
+            // and zero charge.
+            Some(owned) => request.body(reqwest::Body::wrap(owned)),
+            // Retain the exact owner-backed encoded bytes through reqwest's request
+            // body rather than copying them into an unowned Vec.
+            None => request.body(reqwest::Body::from(body.owned_bytes())),
+        };
+        feed.note(PostLaneEvent::Request);
+        let response = request.send().await;
+        let response = match response {
+            Ok(response) if response.status().is_success() => response,
+            Ok(response) => {
+                debug!(status = %response.status(), "post carrier was refused; retaining batch");
+                feed.note(PostLaneEvent::SendError);
+                tokio::select! {
+                    _ = tokio::time::sleep(retry_delay) => {},
+                    () = feed.closed() => return (AttemptOutcome::Stop, retry_delay),
+                }
+                retry_delay = retry_delay.saturating_mul(2).min(Duration::from_secs(2));
+                feed.note(PostLaneEvent::Retry);
+                continue;
+            }
+            Err(error) => {
+                debug!(%error, "post carrier request failed; retaining batch");
+                feed.note(PostLaneEvent::SendError);
+                tokio::select! {
+                    _ = tokio::time::sleep(retry_delay) => {},
+                    () = feed.closed() => return (AttemptOutcome::Stop, retry_delay),
+                }
+                retry_delay = retry_delay.saturating_mul(2).min(Duration::from_secs(2));
+                feed.note(PostLaneEvent::Retry);
+                continue;
+            }
+        };
+        let response_body = match read_bounded_response(response, MAX_RESPONSE_BODY_BYTES).await {
+            Ok(body) => body,
+            Err(ResponseReadError::TooLarge { observed, cap }) => {
+                // An over-limit response is a protocol violation, not a batch. The
+                // lane stops with its batch retained (the caller's `PostBody` still
+                // owns it) instead of decoding a truncated body or silently dropping
+                // TCP business.
+                debug!(
+                    observed,
+                    cap, "post response exceeds the node's bounded read; stopping the lane"
+                );
+                return (AttemptOutcome::Stop, retry_delay);
+            }
+            Err(error @ ResponseReadError::Transport(_)) => {
+                debug!(%error, "post response read failed; retaining batch");
+                tokio::time::sleep(retry_delay).await;
+                retry_delay = retry_delay.saturating_mul(2).min(Duration::from_secs(2));
+                feed.note(PostLaneEvent::Retry);
+                continue;
+            }
+        };
+        if response_body.is_empty() {
+            feed.note(PostLaneEvent::ResponseOk);
+            return (AttemptOutcome::Delivered, retry_delay);
+        }
+        match ctx.carrier.decode(&response_body) {
+            Ok(envelopes) => {
+                // The batch is appended in wire order and charged from the front, so
+                // the session sees exactly the sequence the peer framed. A residue
+                // that does not fit yet stays here — bounded by this lane's own
+                // response bodies, and the lane stops polling for more while it is
+                // non-empty — instead of parking the lane's outbound work.
+                feed.note(PostLaneEvent::ResponseOk);
+                return (
+                    if feed.accept(envelopes) {
+                        AttemptOutcome::Delivered
+                    } else {
+                        AttemptOutcome::Stop
+                    },
+                    retry_delay,
+                );
+            }
+            Err(error) => {
+                debug!(%error, "post response was malformed; retaining batch");
+                tokio::time::sleep(retry_delay).await;
+                retry_delay = retry_delay.saturating_mul(2).min(Duration::from_secs(2));
+                feed.note(PostLaneEvent::Retry);
+            }
         }
     }
 }
 
 /// Sends one encoded batch, retrying with backoff until it is delivered.
 ///
-/// Returns `false` when the carrier must stop: the session's inbound half is gone.
+/// This is the **blocking** contract: an allowance denial keeps the lane waiting on
+/// the shared window instead of returning. The shipped lane no longer uses it — a
+/// lane that blocks here cannot serve independent fresh work, which is exactly the
+/// head-of-line failure R08 F1 removes — so it is kept as the unit-test face of that
+/// wait: `an_unfunded_post_batch_waits_instead_of_ending_the_carrier` asserts the
+/// lane is *waiting* rather than stopped, while [`run_post_lane`] exercises the
+/// non-blocking [`post_attempt`] path that parks the body and serves fresh work.
 ///
-/// The body is borrowed for the whole call, retries included: the envelopes in
-/// `batch` hold section 7.5's queue budget, and the caller keeps them until this
-/// returns, so a request being retried still counts against the budget.
-async fn post_batch(
-    client: &Client,
-    url: &str,
-    timeout: Duration,
-    session: &BoundSession,
-    inbound: &mpsc::UnboundedSender<Vec<u8>>,
-    body: &[u8],
-) -> bool {
+/// Returns `false` when the carrier must stop: the session's inbound half is gone,
+/// or an accounted batch can no longer be frozen.
+#[cfg(test)]
+async fn post_batch(ctx: &PostAttemptContext<'_>, feed: &mut PostInbound, body: &PostBody) -> bool {
     let mut retry_delay = Duration::from_millis(100);
     loop {
-        // Bind nonces are one-shot, so every network retry signs a fresh
-        // proof over the exact same retained body.
-        let headers = HttpTransport::bind_headers(session, "POST", "/m", body);
-        let response = client
-            .post(url)
-            .headers(headers)
-            .timeout(timeout)
-            .body(body.to_vec())
-            .send()
-            .await;
-        let response = match response {
-            Ok(response) if response.status().is_success() => response,
-            Ok(response) => {
-                debug!(status = %response.status(), "post carrier was refused; retaining batch");
+        let (outcome, next_delay) = post_attempt(ctx, feed, body, retry_delay).await;
+        retry_delay = next_delay;
+        match outcome {
+            AttemptOutcome::Delivered => return true,
+            AttemptOutcome::Stop => return false,
+            AttemptOutcome::BudgetDenied => {
+                // Nothing was started or charged. Subscribe BEFORE rechecking, then
+                // wake on a real budget change or the budget's own finite
+                // next-expiry deadline. Nothing is re-encoded, re-sealed or
+                // refunded, and the retry re-runs the fresh authoritative gate. The
+                // established bounded backoff stays as an extra arm so the lane can
+                // never park forever on a budget that has no self-driven change
+                // left.
+                let mut budget_change = ctx.accounting.submission().subscribe_budget_change();
+                let deadline = ctx.accounting.submission().next_budget_change();
                 tokio::select! {
-                    _ = tokio::time::sleep(retry_delay) => {},
-                    _ = inbound.closed() => return false,
-                }
-                retry_delay = retry_delay.saturating_mul(2).min(Duration::from_secs(2));
-                continue;
-            }
-            Err(error) => {
-                debug!(%error, "post carrier request failed; retaining batch");
-                tokio::select! {
-                    _ = tokio::time::sleep(retry_delay) => {},
-                    _ = inbound.closed() => return false,
-                }
-                retry_delay = retry_delay.saturating_mul(2).min(Duration::from_secs(2));
-                continue;
-            }
-        };
-        let response_body = match response.bytes().await {
-            Ok(body) => body,
-            Err(error) => {
-                debug!(%error, "post response read failed; retaining batch");
-                tokio::time::sleep(retry_delay).await;
-                retry_delay = retry_delay.saturating_mul(2).min(Duration::from_secs(2));
-                continue;
-            }
-        };
-        if response_body.is_empty() {
-            return true;
-        }
-        match post::decode(&response_body) {
-            Ok(envelopes) => {
-                for envelope in envelopes {
-                    if inbound.send(envelope).is_err() {
-                        return false;
+                    change = budget_change.changed() => {
+                        if change.is_err() {
+                            return false;
+                        }
                     }
+                    () = wait_budget_deadline(deadline) => {}
+                    () = feed.closed() => return false,
+                    _ = tokio::time::sleep(retry_delay) => {}
                 }
-                return true;
-            }
-            Err(error) => {
-                debug!(%error, "post response was malformed; retaining batch");
-                tokio::time::sleep(retry_delay).await;
                 retry_delay = retry_delay.saturating_mul(2).min(Duration::from_secs(2));
+                feed.note(PostLaneEvent::Retry);
             }
         }
     }
@@ -660,8 +1967,9 @@ fn spawn_sse_carrier(
     client: Client,
     url: String,
     session: BoundSession,
-    inbound: mpsc::UnboundedSender<Vec<u8>>,
+    inbound: IngressSender,
     sse_active: Arc<AtomicBool>,
+    user_agent: HeaderValue,
 ) {
     tokio::spawn(async move {
         // A `GET` carries no body, so the proof commits to the hash of an empty
@@ -671,6 +1979,7 @@ fn spawn_sse_carrier(
             .get(&url)
             .headers(headers)
             .header(ACCEPT, "text/event-stream")
+            .header(USER_AGENT, user_agent)
             .send()
             .await;
         let response = match request {
@@ -695,18 +2004,43 @@ fn spawn_sse_carrier(
                 debug!("sse carrier ended with a transport error");
                 return;
             };
-            match decoder.feed(&chunk) {
-                Ok(envelopes) => {
-                    for envelope in envelopes {
-                        if inbound.send(envelope).is_err() {
-                            return;
+            // R08 repair-3: the decoder appends the whole slice it is handed before
+            // it enforces its own per-event bound, so its residue would otherwise be
+            // as large as one transport read. Feeding it in `MAX_SSE_EVENT` slices
+            // makes the node's own accumulated decoder state
+            // `MAX_SSE_EVENT (residue) + MAX_SSE_EVENT (slice)` regardless of the
+            // chunk size, and it is byte-identical for a legal stream: a partial
+            // line is retained and continued by the next slice exactly as it was by
+            // the next chunk. An illegal event still ends the carrier.
+            //
+            // The chunk `Bytes` itself is the HTTP client's own read buffer, a fixed
+            // framework allocation that is dropped at the end of this iteration; it
+            // is not a node-owned accumulating pool and no number is invented for
+            // it.
+            let mut rest: &[u8] = &chunk;
+            let mut refused = false;
+            while !rest.is_empty() {
+                let take = rest.len().min(wsnet_limits::MAX_SSE_EVENT);
+                match decoder.feed(&rest[..take]) {
+                    Ok(envelopes) => {
+                        for envelope in envelopes {
+                            // Charged before it is queued; the SSE read pauses when
+                            // the session's inbound ledger is spent (R08 E2).
+                            if inbound.send(envelope).await.is_err() {
+                                return;
+                            }
                         }
                     }
+                    Err(error) => {
+                        debug!(%error, "sse carrier refused an event");
+                        refused = true;
+                        break;
+                    }
                 }
-                Err(error) => {
-                    debug!(%error, "sse carrier refused an event");
-                    return;
-                }
+                rest = &rest[take..];
+            }
+            if refused {
+                return;
             }
         }
         debug!("sse carrier ended");
@@ -716,6 +2050,564 @@ fn spawn_sse_carrier(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn bind_session() -> BoundSession {
+        BoundSession {
+            hub_id: "bind-acceptance".into(),
+            node_id: "bind-node".into(),
+            session_id: [0x11; 16],
+            session_epoch: [0x22; 16],
+            bind_key: [0x33; 32],
+        }
+    }
+
+    async fn bind_response(
+        status: &'static str,
+        records: Vec<Vec<u8>>,
+    ) -> (
+        HttpTransport,
+        tokio::task::JoinHandle<tokio::net::TcpListener>,
+    ) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut head = Vec::new();
+            while !head.ends_with(b"\r\n\r\n") {
+                assert!(head.len() < 16 * 1024, "bounded request head");
+                let mut byte = [0];
+                socket.read_exact(&mut byte).await.unwrap();
+                head.push(byte[0]);
+            }
+            let head = String::from_utf8(head).unwrap();
+            assert!(
+                head.starts_with("POST /m HTTP/1.1\r\n"),
+                "the accepted POST must precede creation of the SSE carrier"
+            );
+            let encoded = head
+                .lines()
+                .filter_map(|line| line.split_once(':'))
+                .find(|(name, _)| name.eq_ignore_ascii_case(BIND_PROOF_HEADER))
+                .expect("the bind acceptance request must carry a proof")
+                .1
+                .trim();
+            let proof = BindProof::parse(encoded).unwrap();
+            let session = bind_session();
+            let target = BindTarget {
+                method: "POST",
+                path: "/m",
+                hub_id: &session.hub_id,
+                session_id: session.session_id,
+                session_epoch: session.session_epoch,
+                channel_id: proof.channel_id,
+                bind_nonce: proof.bind_nonce,
+                body_hash: body_hash(b""),
+                expires_at: proof.expires_at,
+            };
+            assert_eq!(proof.session_id, session.session_id);
+            assert_eq!(proof.mac, binding_mac(&session.bind_key, &target));
+            let body = post::encode(&records).unwrap();
+            let response = format!("HTTP/1.1 {status}\r\ncontent-type: application/octet-stream\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", body.len());
+            socket.write_all(response.as_bytes()).await.unwrap();
+            socket.write_all(&body).await.unwrap();
+            socket.flush().await.unwrap();
+            listener
+        });
+        (
+            HttpTransport {
+                client: Client::new(),
+                base: format!("http://{address}"),
+                request_timeout: Duration::from_secs(2),
+                carrier: Carrier::Post,
+                path: crate::transport_policy::BINARY_PATH,
+                user_agent: None,
+            },
+            server,
+        )
+    }
+
+    /// A carrier accounting authority over a throwaway session.
+    ///
+    /// The bind-acceptance tests only observe that the accepted POST precedes any
+    /// carrier, so the authority is never asked to start anything; it exists
+    /// because the real carrier path requires one.
+    fn test_accounting() -> CarrierAccounting {
+        use wsnet_crypto::{Psk, SessionKeys};
+        use wsnet_session::{Session, SessionConfig, Side};
+        let keys = SessionKeys::derive(&Psk::from_bytes([9; 32]), b"auth", b"authok");
+        let session = Session::new(
+            SessionConfig::new("hub-a", "node-a", [1u8; 16], [2u8; 16], Side::Node),
+            keys,
+        );
+        CarrierAccounting::new(session.handle.clone())
+    }
+
+    // --- D: the POST outlet's owned, exact, immutable body -------------------
+    //
+    // The signature is computed over the frozen bytes, so a retry must re-sign
+    // exactly those bytes and a new physical attempt must freeze a fresh batch of
+    // the SAME retained identities. A body that is never polled (connection
+    // refused, cancelled, stale, closed gate) must cost zero start and zero
+    // charge, and re-freezing must never create a hidden second credit.
+
+    /// A node session whose business authority is the real engine's.
+    fn outlet_session() -> wsnet_session::Session {
+        use wsnet_crypto::{Psk, SessionKeys};
+        use wsnet_session::{Session, SessionConfig, Side};
+        let keys = SessionKeys::derive(&Psk::from_bytes([3; 32]), b"auth", b"authok");
+        Session::new(
+            SessionConfig::new("hub-a", "node-a", [1u8; 16], [2u8; 16], Side::Node),
+            keys,
+        )
+    }
+
+    /// One typed Data record as the driver hands it to the outlet, with the
+    /// session's own physical-start authority.
+    fn accounted_outlet_body() -> (CarrierAccounting, PostBody, Vec<u8>) {
+        use wsnet_routing::{Destination, Proto};
+        let session = outlet_session();
+        let handle = session.handle.clone();
+        let (stream_id, _) = handle
+            .open(
+                Destination::Address {
+                    host: "127.0.0.1".to_string(),
+                    port: 9,
+                },
+                Vec::new(),
+                Proto::Tcp,
+                [0x21; 16],
+            )
+            .expect("a stream");
+        handle
+            .send_data_business(stream_id, b"post outlet payload")
+            .expect("typed data");
+        let mut queue = session.outbound;
+        let mut batch = Vec::new();
+        while let Ok(envelope) = queue.try_recv() {
+            if envelope.record().is_some() {
+                batch.push(envelope);
+            }
+        }
+        assert_eq!(batch.len(), 1, "one typed Data record in the batch");
+        let encoded = post::encode(&batch).expect("the batch encodes");
+        let body = PostBody::for_batch(batch, encoded.clone());
+        (CarrierAccounting::new(handle), body, encoded)
+    }
+
+    /// A staged liability lease remains owned by real encoded POST/request bytes
+    /// through refreezing, request-body clones, and drops of all original envelopes.
+    #[test]
+    fn liability_http_request_owners_hold_actual_snapshot_resources_until_last_drop() {
+        use wsnet_session::{Challenge, PingFields, LIABILITY_REQUIRED_CAPABILITIES};
+
+        let mut session = outlet_session();
+        let handle = session.handle.clone();
+        let capabilities = LIABILITY_REQUIRED_CAPABILITIES
+            .iter()
+            .map(|capability| (*capability).to_string())
+            .collect::<Vec<_>>();
+        assert!(handle.liability_activate(capabilities.clone(), capabilities));
+        let (stream_id, _) = handle
+            .open(
+                wsnet_routing::Destination::Address {
+                    host: "127.0.0.1".to_string(),
+                    port: 9,
+                },
+                Vec::new(),
+                wsnet_routing::Proto::Tcp,
+                [0x21; 16],
+            )
+            .expect("real session stream");
+        handle.send_data_business(stream_id, b"owned HTTP liability").expect("typed data");
+        handle
+            .liability_service_attestor(
+                1,
+                &PingFields { challenge: Challenge::from_bytes([0x33; 16]), round: 1, cut: 0, seen: 0 },
+            )
+            .expect("real attestor queues its staged output");
+
+        let before = handle.liability_ownership_snapshot();
+        assert!(before.staged_snapshot_instances > 0, "the real producer holds a staged snapshot lease");
+        assert!(before.queued_control_bytes > 0, "the real staged bytes are charged");
+        handle
+            .liability_service_attestor(
+                2,
+                &PingFields { challenge: Challenge::from_bytes([0x34; 16]), round: 2, cut: 0, seen: 0 },
+            )
+            .expect("a held snapshot is a normal wait for a later round");
+        assert_eq!(handle.liability_ownership_snapshot().staged_snapshot_instances,
+            before.staged_snapshot_instances,
+            "a later round cannot replace the snapshot still owned by the carrier");
+        assert_eq!(before.staged_total_instances,
+            before.staged_snapshot_instances + before.staged_ordinary_control_instances);
+        assert!(before.core_control_capacity >= before.core_live_control_identities,
+            "core capacity is a separate ceiling, not the snapshot slot count");
+
+        let mut batch = Vec::new();
+        while let Ok(envelope) = session.outbound.try_recv() {
+            batch.push(envelope);
+        }
+        assert!(batch.iter().any(|envelope| envelope.record().is_some()), "batch has real business identity");
+        let encoded = post::encode(&batch).expect("production POST encoding");
+        let body = PostBody::for_batch(batch, encoded.clone());
+        assert_eq!(body.bytes(), &encoded[..]);
+        let accounting = CarrierAccounting::new(handle.clone());
+        let retry = body.fresh_body(&accounting).expect("refreeze for retry").expect("accounted body");
+        assert_eq!(&retry.bytes()[..], &encoded[..]);
+
+        // Production-compatible signed bytes are shared into reqwest Body/Request;
+        // dropping the retry and PostBody must not release the other cloned owners.
+        let bytes = body.owned_bytes();
+        let request_body = reqwest::Body::from(bytes.clone());
+        let request = reqwest::Client::new()
+            .post("http://127.0.0.1:9/m")
+            .body(request_body)
+            .build()
+            .expect("reqwest request body is built without a socket");
+        let retained_clone = bytes.clone();
+        drop(bytes);
+        drop(body);
+        drop(retry);
+        let held = handle.liability_ownership_snapshot();
+        assert_eq!(held.staged_snapshot_instances, before.staged_snapshot_instances);
+        assert_eq!(held.queued_control_bytes, before.queued_control_bytes);
+        drop(retained_clone);
+        let still_held = handle.liability_ownership_snapshot();
+        assert_eq!(still_held.staged_snapshot_instances, before.staged_snapshot_instances,
+            "dropping one clone does not release the request's owner share");
+        drop(request);
+        let released = handle.liability_ownership_snapshot();
+        assert_eq!(released.staged_snapshot_instances, 0, "last request owner returns actual snapshot slots");
+        assert_eq!(released.queued_control_bytes, 0, "last request owner returns charged bytes");
+    }
+
+    /// Two non-empty snapshot pages remain separately owned by real HTTP bodies.
+    #[test]
+    fn liability_http_two_real_snapshot_pages_are_independent_request_owners() {
+        use wsnet_crypto::{Psk, SessionKeys};
+        use wsnet_session::{
+            Challenge, OpenResultFields, OpenStatus, PingFields, Session, SessionConfig, SessionState, Side,
+            LIABILITY_REQUIRED_CAPABILITIES,
+        };
+        use wsnet_routing::{Destination, Proto};
+
+        let keys_node = SessionKeys::derive(&Psk::from_bytes([3; 32]), b"auth", b"authok");
+        let keys_hub = SessionKeys::derive(&Psk::from_bytes([3; 32]), b"auth", b"authok");
+        let mut node = Session::new(
+            SessionConfig::new("hub-a", "node-a", [1; 16], [2; 16], Side::Node),
+            keys_node,
+        );
+        let mut hub = Session::new(
+            SessionConfig::new("hub-a", "node-a", [1; 16], [2; 16], Side::Hub),
+            keys_hub,
+        );
+        let handle = node.handle.clone();
+        handle.set_state(SessionState::Ready);
+        hub.handle.set_state(SessionState::Ready);
+        let caps = LIABILITY_REQUIRED_CAPABILITIES.iter().map(|c| (*c).to_string()).collect::<Vec<_>>();
+        assert!(handle.liability_activate(caps.clone(), caps));
+        let (stream_id, request_id) = handle.open(
+            Destination::Address { host: "127.0.0.1".into(), port: 9 },
+            Vec::new(), Proto::Tcp, [0x21; 16],
+        ).expect("real Open");
+        let open = node.outbound.try_recv().expect("Open envelope");
+        hub.handle.feed(open.as_bytes()).expect("peer accepts authenticated Open");
+        hub.handle.send_open_result(&OpenResultFields {
+            request_id, stream_id, status: OpenStatus::Ok, detail: String::new(),
+        }).expect("peer accepts stream");
+        let accepted = hub.outbound.try_recv().expect("OpenResult envelope");
+        handle.feed(accepted.as_bytes()).expect("node receives accepted OpenResult");
+        handle.send_data_business(stream_id, b"responsible payload").expect("accepted stream Data");
+
+        let ping = PingFields { challenge: Challenge::from_bytes([0x33; 16]), round: 1, cut: 0, seen: 0 };
+        handle.liability_service_attestor(1, &ping).expect("production attestor pump");
+        let mut bodies = Vec::new();
+        while let Ok(envelope) = node.outbound.try_recv() {
+            let encoded = post::encode(std::slice::from_ref(&envelope)).expect("encode actual attestor record");
+            let body = PostBody::for_batch(vec![envelope], encoded);
+            let request = reqwest::Client::new().post("http://127.0.0.1:9/m")
+                .body(reqwest::Body::from(body.owned_bytes())).build().expect("request body");
+            bodies.push((body, request));
+        }
+        let two = handle.liability_ownership_snapshot();
+        assert_eq!(two.staged_snapshot_instances, 2, "non-empty PAGE + COMMIT must yield two actual staged owners");
+        assert!(two.queued_control_bytes > 0);
+        handle.liability_service_attestor(2, &PingFields { round: 2, challenge: Challenge::from_bytes([0x34; 16]), cut: 0, seen: 0 })
+            .expect("third snapshot attempt is bounded");
+        assert_eq!(handle.liability_ownership_snapshot().staged_snapshot_instances, 2,
+            "third owner is held back while two real owners remain");
+        assert!(bodies.len() >= 2, "both staged records have independent HTTP body owners");
+        let (first_body, first_request) = bodies.remove(0);
+        drop(first_body);
+        drop(first_request);
+        assert_eq!(handle.liability_ownership_snapshot().staged_snapshot_instances, 1,
+            "dropping one HTTP owner leaves the other PAGE/COMMIT lease");
+        drop(bodies);
+        assert_eq!(handle.liability_ownership_snapshot().staged_snapshot_instances, 0,
+            "last request/body owner returns the staged slots");
+        handle.liability_service_attestor(3, &PingFields { round: 3, challenge: Challenge::from_bytes([0x35; 16]), cut: 0, seen: 0 })
+            .expect("attestor resumes after owner release");
+    }
+
+    /// The outlet's body always exposes exactly the bytes the signature commits
+    /// to, and a batch with no accounted record stays on the legacy byte path.
+    #[test]
+    fn a_legacy_post_body_is_its_encoded_bytes_and_none_to_freeze() {
+        let encoded = vec![1u8, 2, 3, 4];
+        let body = PostBody::Legacy(Bytes::from(encoded.clone()));
+        assert_eq!(body.bytes(), &encoded[..]);
+        let accounting = CarrierAccounting::new(outlet_session().handle);
+        assert!(
+            body.fresh_body(&accounting)
+                .expect("the legacy path never needs a freeze")
+                .is_none(),
+            "unaccounted bytes must not be frozen as business"
+        );
+    }
+
+    /// An accounted batch is frozen over the SAME immutable bytes every attempt,
+    /// and an attempt whose body is never polled charges nothing — including on a
+    /// second, re-frozen attempt.
+    #[test]
+    fn an_unpolled_accounted_post_body_charges_nothing_across_retries() {
+        let (accounting, body, encoded) = accounted_outlet_body();
+        assert_eq!(body.bytes(), &encoded[..], "the signed bytes are immutable");
+
+        let first = body
+            .fresh_body(&accounting)
+            .expect("an accounted batch freezes")
+            .expect("the accounted variant owns a body");
+        assert_eq!(&first.bytes()[..], &encoded[..]);
+        // The request never reached the transport: zero start, zero charge.
+        drop(first);
+        assert_eq!(accounting.submission().attempts(), 0);
+        assert_eq!(accounting.submission().snapshot().original_payload, 0);
+
+        // An ordinary retry is a NEW physical attempt of the same identities: it
+        // never re-seals, and re-freezing creates no hidden credit of its own.
+        let second = body
+            .fresh_body(&accounting)
+            .expect("the retry freezes too")
+            .expect("the accounted variant owns a body");
+        assert_eq!(&second.bytes()[..], &encoded[..]);
+        drop(second);
+        assert_eq!(
+            accounting.submission().attempts(),
+            0,
+            "re-freezing must not itself count as a physical attempt"
+        );
+        assert_eq!(accounting.submission().snapshot().original_payload, 0);
+    }
+
+    /// One typed POST body the shared allowance can no longer fund.
+    ///
+    /// The allowance is spent with REAL committed repeats of ONE retained
+    /// original, which is what the recovery budget funds: a first submission of a
+    /// new original establishes the 20% denominator and costs nothing, while a
+    /// repeat (a legal Data recovery of the same identity, exactly what an
+    /// ordinary POST retry carries) spends the window's rolling 20% and then the
+    /// one-time 64 KiB lifetime supplement. When both are gone the next repeat is
+    /// refused by the budget at freeze time.
+    fn unfunded_retry_body() -> (CarrierAccounting, PostBody) {
+        use wsnet_session::{AuditedSink, BusinessLane, RawStart, StartOutcome};
+
+        struct AcceptingSink;
+
+        impl AuditedSink for AcceptingSink {
+            fn start(&mut self, _envelope: &[u8]) -> RawStart {
+                RawStart::Accepted
+            }
+        }
+
+        let session = outlet_session();
+        let handle = session.handle.clone();
+        let core = handle.submission();
+        let plaintext = [0u8; 4096];
+        let record = core.new_business_record(plaintext.len() as u64);
+        // The first physical submission of the original commits it, so every
+        // later recover() of the same identity is a charged repeat.
+        let first = core
+            .prepare(&record, BusinessLane::Data, &plaintext)
+            .expect("a prepared original");
+        assert_eq!(
+            core.start(first, &mut AcceptingSink).outcome,
+            StartOutcome::Accepted
+        );
+
+        let mut repeats = 0usize;
+        // The wire bytes of the LAST cached repeat that still had credit: this is
+        // exactly what an ordinary POST retry of the same original carries, and
+        // it is kept because a recovery minted after exhaustion is refused by the
+        // budget before it can even produce an envelope.
+        let mut retry_wire: Option<Bytes> = None;
+        loop {
+            let Ok(prepared) = core.recover(&record, BusinessLane::Data, &plaintext) else {
+                break;
+            };
+            let wire = prepared.bytes().clone();
+            if core.start(prepared, &mut AcceptingSink).outcome != StartOutcome::Accepted {
+                break;
+            }
+            retry_wire = Some(wire);
+            repeats += 1;
+            assert!(repeats < 64, "the recovery allowance never exhausted");
+        }
+        assert!(repeats > 0, "the fixture must spend real recovery credit");
+
+        // The retry body: the SAME original's cached envelope, exactly what an
+        // ordinary POST retry carries.
+        let wire = retry_wire.expect("a charged repeat produced its envelope");
+        let encoded = post::encode(&[wire]).expect("the batch encodes");
+        let body = PostBody::Accounted {
+            bytes: Bytes::from(encoded),
+            records: vec![record],
+        };
+        let accounting = CarrierAccounting::new(handle);
+        assert!(
+            matches!(
+                body.fresh_body(&accounting),
+                Err(SubmissionError::Budget(_))
+            ),
+            "the fixture must be genuinely unfunded, not merely slow"
+        );
+        (accounting, body)
+    }
+
+    /// An allowance denial at freeze is a Pending wait, not a carrier stop: the
+    /// lane is still running where the previous implementation returned `false`.
+    #[tokio::test]
+    async fn an_unfunded_post_batch_waits_instead_of_ending_the_carrier() {
+        let (accounting, body) = unfunded_retry_body();
+        let (inbound, inbound_rx) = mpsc::unbounded_channel();
+        let ingress = IngressSender::new(
+            inbound,
+            crate::carrier::InboundBudget::session_default(),
+        );
+        let mut feed = PostInbound::new(ingress.clone(), PostLaneId::Data);
+        let ctx = PostAttemptContext {
+            client: &Client::new(),
+            url: "http://127.0.0.1:9/m",
+            timeout: Duration::from_millis(50),
+            session: &session(),
+            accounting: &accounting,
+            carrier: Carrier::Post,
+            user_agent: &crate::transport_policy::user_agent_value(None)
+                .expect("the build's own identifier is a legal header value"),
+        };
+        let outcome = tokio::time::timeout(
+            Duration::from_millis(300),
+            post_batch(&ctx, &mut feed, &body),
+        )
+        .await;
+        assert!(
+            outcome.is_err(),
+            "an allowance denial must wait, not end the carrier: {outcome:?}"
+        );
+        assert!(
+            !feed.is_waiting(),
+            "a request that never got a response must leave no residue"
+        );
+        drop(ingress);
+        drop(inbound_rx);
+    }
+
+    /// R08 E2: the response residue keeps the peer's framed order, is never
+    /// discarded, and never parks the lane that has to send the next control
+    /// record. This is the synchronous half of that property; the live half is
+    /// `r08_peer_flood_with_paused_consumers_is_bounded_at_the_producer_and_loses_nothing`.
+    #[tokio::test]
+    async fn a_spent_ledger_residues_response_records_in_wire_order_without_losing_any() {
+        let budget = crate::carrier::InboundBudget::new(8, 4);
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        // Four records, only one of which fits the ledger: the residue must keep the
+        // rest, in order, and report that it is still waiting rather than dropping.
+        let mut feed = PostInbound::new(IngressSender::new(tx, budget.clone()), PostLaneId::Data);
+        assert!(feed.accept(vec![
+            vec![1u8; 8],
+            vec![2u8; 8],
+            vec![3u8; 8],
+            vec![4u8; 8]
+        ]));
+        let residue: Vec<Vec<u8>> = feed
+            .pending
+            .iter()
+            .map(|entry| entry.envelope.clone())
+            .collect();
+        assert_eq!(
+            residue,
+            vec![vec![2u8; 8], vec![3u8; 8], vec![4u8; 8]],
+            "the residue keeps the wire order and loses nothing"
+        );
+        // R08 E1: the residue is visible in the session's fixed staging account,
+        // not hidden inside this lane's `VecDeque`.
+        assert_eq!(budget.residency().staged_records, 3);
+        assert_eq!(budget.residency().staged_bytes, 3 * 12);
+        assert!(feed.has_room_for_a_response(), "three small records leave room");
+        assert_eq!(budget.residency().in_flight_records, 1);
+        // Taking the record out of the channel is what returns its charge, and the
+        // very next record then goes through.
+        let first = rx.recv().await.expect("the first record");
+        assert_eq!(first.envelope(), &[1u8; 8]);
+        drop(first);
+        assert!(feed.drain());
+        assert_eq!(feed.pending.len(), 2);
+        let second = rx.recv().await.expect("the second record");
+        assert_eq!(second.envelope(), &[2u8; 8]);
+    }
+
+    #[tokio::test]
+    async fn http_bind_refuses_unaccepted_post_before_spawning_any_carrier() {
+        let (transport, server) = bind_response("503 Service Unavailable", vec![]).await;
+        let result = transport.bind(bind_session(), test_accounting()).await;
+        assert!(
+            matches!(result, Err(NodeError::Transport(ref error)) if error.contains("503")),
+            "a local POST channel must not stand in for accepted HTTP binding"
+        );
+        let listener = server.await.unwrap();
+        assert!(
+            tokio::time::timeout(Duration::from_millis(150), listener.accept())
+                .await
+                .is_err(),
+            "a refused bind must not start an SSE GET or POST retry task"
+        );
+    }
+
+    #[tokio::test]
+    async fn http_bind_preserves_every_record_consumed_by_acceptance() {
+        // Opaque carrier records here: cryptographic validation is still the
+        // driver's responsibility, covered by real authenticated fallback tests.
+        let expected = vec![vec![1, 3, 5, 7], vec![2, 4, 6, 8, 10]];
+        let (transport, server) = bind_response("200 OK", expected.clone()).await;
+        let mut carriers = transport.bind(bind_session(), test_accounting()).await.unwrap();
+        let listener = server.await.unwrap();
+        assert_eq!(carriers.len(), 2);
+        let post = carriers
+            .iter_mut()
+            .find(|carrier| carrier.kind == CarrierKind::Post)
+            .unwrap();
+        for record in expected {
+            assert_eq!(
+                tokio::time::timeout(Duration::from_secs(1), post.inbound.recv())
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    .envelope(),
+                record
+            );
+        }
+        assert!(
+            matches!(
+                post.inbound.try_recv(),
+                Err(mpsc::error::TryRecvError::Empty)
+            ),
+            "acceptance records must be delivered once, in order"
+        );
+        // No later reply is served by this fixture; pending network attempts and
+        // both receivers are dropped only after the initial batch was observed.
+        drop(carriers);
+        drop(listener);
+    }
 
     /// When the next individually legal record crosses the remaining batch budget,
     /// it must begin the next batch rather than being consumed and lost.
@@ -737,18 +2629,21 @@ mod tests {
         let mut batch = vec![first.clone()];
         let mut bytes = first.len() + 4;
         let mut pending = None;
-        fill_post_batch(&mut batch, &mut bytes, &mut pending, &mut rx);
+        fill_post_batch(&mut batch, &mut bytes, &mut pending, &mut rx, MAX_POST_BATCH_BYTES);
 
         assert_eq!(batch, vec![first, second]);
         assert!(bytes <= MAX_POST_BATCH_BYTES);
-        assert!(post::encode(&batch).is_ok(), "the admitted batch must encode");
+        assert!(
+            post::encode(&batch).is_ok(),
+            "the admitted batch must encode"
+        );
         assert_eq!(pending, Some(expected_third.clone()));
 
         // The non-fitting record is the first record of the next batch, not a
         // record lost to the failed encoding of the previous one.
         let mut next = vec![pending.take().unwrap()];
         let mut next_bytes = next[0].len() + 4;
-        fill_post_batch(&mut next, &mut next_bytes, &mut pending, &mut rx);
+        fill_post_batch(&mut next, &mut next_bytes, &mut pending, &mut rx, MAX_POST_BATCH_BYTES);
         assert_eq!(next, vec![expected_third]);
         assert!(next_bytes <= MAX_POST_BATCH_BYTES);
         assert!(post::encode(&next).is_ok());
@@ -766,7 +2661,7 @@ mod tests {
         let mut batch = vec![rx.try_recv().unwrap()];
         let mut bytes = batch[0].len() + 4;
         let mut pending = None;
-        fill_post_batch(&mut batch, &mut bytes, &mut pending, &mut rx);
+        fill_post_batch(&mut batch, &mut bytes, &mut pending, &mut rx, MAX_POST_BATCH_BYTES);
         assert_eq!(batch.len(), MAX_POST_BATCH_RECORDS);
         assert!(bytes <= MAX_POST_BATCH_BYTES);
         let extra = rx.try_recv().expect("the excess record must remain queued");
@@ -786,7 +2681,7 @@ mod tests {
         tx.send(vec![3]).unwrap();
         let mut pending = Some(vec![1]);
 
-        let batch = retained_post_batch(&mut pending, &mut rx)
+        let batch = retained_post_batch(&mut pending, &mut rx, MAX_POST_BATCH_BYTES)
             .expect("there is a retained record")
             .expect("it fits a batch");
         assert_eq!(
@@ -798,7 +2693,7 @@ mod tests {
 
         // With no retained record the carrier waits for new work instead of
         // building an empty batch, so it cannot block on a record it never sent.
-        assert!(retained_post_batch(&mut pending, &mut rx).is_none());
+        assert!(retained_post_batch(&mut pending, &mut rx, MAX_POST_BATCH_BYTES).is_none());
     }
 
     /// A retained record that cannot fit any batch ends the carrier rather than
@@ -807,11 +2702,307 @@ mod tests {
     fn an_unfittable_retained_record_is_reported() {
         let (_tx, mut rx) = mpsc::unbounded_channel();
         let mut pending = Some(vec![0u8; MAX_POST_BATCH_BYTES + 1]);
-        let outcome = retained_post_batch(&mut pending, &mut rx).expect("a retained record");
+        let outcome = retained_post_batch(&mut pending, &mut rx, MAX_POST_BATCH_BYTES).expect("a retained record");
         assert!(outcome.is_err(), "an unfittable record must be reported");
         assert!(
             pending.is_none(),
             "the carrier is ending, so the record is not left for a retry"
+        );
+    }
+
+    /// Builds `count` typed Data envelopes on `count` real streams, as the engine
+    /// hands them to a carrier. Each carries a distinct retained identity, so a test
+    /// can tell records apart by `BusinessRecord::id` instead of by bytes.
+    fn outlet_envelopes(count: usize) -> Vec<Outbound> {
+        use wsnet_routing::{Destination, Proto};
+        let session = outlet_session();
+        let handle = session.handle.clone();
+        for index in 0..count {
+            let (stream_id, _) = handle
+                .open(
+                    Destination::Address {
+                        host: "127.0.0.1".to_string(),
+                        port: 9,
+                    },
+                    Vec::new(),
+                    Proto::Tcp,
+                    [0x30 + index as u8; 16],
+                )
+                .expect("a stream");
+            handle
+                .send_data_business(stream_id, b"lane record payload")
+                .expect("typed data");
+        }
+        let mut queue = session.outbound;
+        let mut envelopes = Vec::new();
+        while let Ok(envelope) = queue.try_recv() {
+            if envelope.record().is_some() {
+                envelopes.push(envelope);
+            }
+        }
+        assert_eq!(envelopes.len(), count, "one typed record per stream");
+        envelopes
+    }
+
+    /// The retained identity of one lane record, so order can be asserted exactly.
+    fn record_id(record: &LaneRecord) -> u64 {
+        record
+            .envelope
+            .record()
+            .expect("a typed business record")
+            .id()
+    }
+
+    /// R08 F1: a record whose rotation entry a parked body covers is never sent ahead
+    /// of that body, keeps its arrival order in the lane's bounded carry, and is then
+    /// served **before** any newer record once the park is gone.
+    ///
+    /// This is the whole per-entry ordering rule of the fix. A per-stream byte order
+    /// that could be reordered by parking would trade the head-of-line bug for a
+    /// protocol bug; the assertion is on retained identities, not on bytes, so a
+    /// re-sealed or re-encoded record cannot pass it.
+    #[test]
+    fn a_parked_entry_is_never_overtaken_and_its_records_stay_in_order() {
+        let envelopes = outlet_envelopes(3);
+        let ids: Vec<u64> = envelopes
+            .iter()
+            .map(|envelope| envelope.record().expect("typed").id())
+            .collect();
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        for (index, envelope) in envelopes.into_iter().enumerate() {
+            // The first two records belong to stream 7 and the third to stream 9.
+            let entry = if index < 2 { Some(7u64) } else { Some(9u64) };
+            tx.send(LaneRecord { entry, envelope })
+                .expect("the test channel accepts");
+        }
+        let mut pending = None;
+        let mut retained = VecDeque::new();
+
+        // A parked body covers stream 7, so only stream 9's record may go out now.
+        let batch =
+            match take_independent_batch(&mut pending, &mut retained, &mut rx, &[Some(7u64)], MAX_POST_BATCH_BYTES) {
+                LaneBatch::Ready(batch) => batch,
+                LaneBatch::Idle => {
+                    panic!("an independent record of another entry must be serviceable")
+                }
+                LaneBatch::Unfittable { bytes } => {
+                    panic!("a legal envelope cannot exceed the batch cap: {bytes}")
+                }
+            };
+        assert_eq!(batch.len(), 1, "only the independent entry is served");
+        assert_eq!(record_id(&batch[0]), ids[2], "stream 9's record went out");
+        assert!(
+            pending.is_none(),
+            "the withheld records belong in the bounded carry"
+        );
+        let carried: Vec<u64> = retained.iter().map(record_id).collect();
+        assert_eq!(
+            carried,
+            vec![ids[0], ids[1]],
+            "stream 7's records wait in arrival order, not reversed or merged"
+        );
+
+        // With no parked body left, the carry is served oldest first and completely.
+        let batch = match take_independent_batch(&mut pending, &mut retained, &mut rx, &[], MAX_POST_BATCH_BYTES) {
+            LaneBatch::Ready(batch) => batch,
+            _ => panic!("the carry was ready"),
+        };
+        let served: Vec<u64> = batch.iter().map(record_id).collect();
+        assert_eq!(
+            served,
+            vec![ids[0], ids[1]],
+            "the parked entry's records are served in order after the park"
+        );
+        assert!(retained.is_empty(), "the carry released what it served");
+    }
+
+    /// R08 F1: the lane's hold on withheld records is a fixed bound, and past it the
+    /// lane stops accepting rather than growing an unaccounted queue.
+    #[test]
+    fn the_lane_record_carry_is_bounded_and_refuses_past_its_cap() {
+        // One record past the whole carry: the first is the single `pending` slot and
+        // `MAX_RETAINED_POST_RECORDS` fill the deque, so the next must be refused. The
+        // raw-byte record type is enough here; the bound is about record count.
+        let mut pending: Option<Vec<u8>> = None;
+        let mut retained: VecDeque<Vec<u8>> = VecDeque::new();
+        for index in 0..=MAX_RETAINED_POST_RECORDS + 1 {
+            let held = hold_record(&mut pending, &mut retained, vec![index as u8; 8]);
+            if index <= MAX_RETAINED_POST_RECORDS {
+                assert!(held, "the carry admits its fixed bound of held records");
+            } else {
+                assert_eq!(
+                    index,
+                    MAX_RETAINED_POST_RECORDS + 1,
+                    "the carry is exactly one record past its fixed bound"
+                );
+                assert!(!held, "the carry must refuse rather than grow");
+            }
+        }
+        assert_eq!(
+            retained.len(),
+            MAX_RETAINED_POST_RECORDS,
+            "the deque stops at its fixed bound"
+        );
+        assert!(
+            !can_hold_more(&pending, &retained),
+            "a full carry reports no room, which is what makes the lane stop reading"
+        );
+    }
+
+    /// R08 F1 repair-11: with the retry park already **full**, an eligible fresh entry
+    /// is still served — and the body that attempt parks lands in the separately named
+    /// probe slot instead of being dropped or growing the retry queue.
+    ///
+    /// This is the exact structural gap repair-10 left: the fresh attempt was gated on
+    /// `parked.len() < MAX_PARKED_POST_BATCHES`, so two unfundable bodies stopped the
+    /// lane from trying any other entry at all. The assertions are on retained
+    /// identities and on the shipped caps, so a lane that merely waits longer, drops a
+    /// body, or re-seals one cannot pass.
+    #[test]
+    fn a_full_retry_park_still_serves_an_eligible_fresh_entry_within_a_fixed_cap() {
+        // Two refused bodies covering entries 7 and 9: the retry park is full.
+        let park_body = |entry: u64| ParkedPostBatch {
+            body: PostBody::Legacy(Bytes::from(vec![0xA5; 32])),
+            entries: vec![Some(entry)],
+        };
+        let mut park = PostPark::new();
+        park.park_refused(park_body(7));
+        park.park_refused(park_body(9));
+        assert_eq!(
+            park.parked.len(),
+            MAX_PARKED_POST_BATCHES,
+            "the retry queue is at its shipped cap"
+        );
+        assert!(
+            park.held() < PostPark::cap(),
+            "a full retry queue must leave the fresh-probe slot available"
+        );
+
+        // A third entry's record is real engine-minted business work; it is not one of
+        // the parked entries, so it is serviceable now even though the queue is full.
+        let envelopes = outlet_envelopes(1);
+        let fresh = envelopes.into_iter().next().expect("one envelope");
+        let fresh_id = fresh.record().expect("a typed business record").id();
+        let (tx, mut uplink) = mpsc::unbounded_channel();
+        tx.send(LaneRecord {
+            entry: Some(11),
+            envelope: fresh,
+        })
+        .expect("the test channel accepts");
+        let mut pending = None;
+        let mut retained = VecDeque::new();
+        let covered = park.entries();
+        assert!(
+            !covered.contains(&Some(11)),
+            "the fresh record's entry is not covered by any held body"
+        );
+        let batch = match take_independent_batch(&mut pending, &mut retained, &mut uplink, &covered, MAX_POST_BATCH_BYTES)
+        {
+            LaneBatch::Ready(batch) => batch,
+            _ => panic!("an eligible fresh entry must still be served with a full retry park"),
+        };
+        assert_eq!(record_id(&batch[0]), fresh_id);
+
+        // The refused probe parks into the probe slot: held bodies stay inside the
+        // combined shipped cap and the retry queue itself never grows past its own.
+        park.park_refused(ParkedPostBatch {
+            body: PostBody::Legacy(Bytes::from(vec![0x5A; 32])),
+            entries: vec![Some(11)],
+        });
+        assert_eq!(
+            park.parked.len(),
+            MAX_PARKED_POST_BATCHES,
+            "the retry queue keeps its own cap"
+        );
+        assert!(
+            park.probe.is_some(),
+            "the refused probe is held, not dropped"
+        );
+        assert_eq!(
+            park.held(),
+            MAX_PARKED_POST_BATCHES + MAX_PARKED_PROBE_BATCHES,
+            "the combined bound is the two shipped caps"
+        );
+        assert!(
+            park.entries().contains(&Some(11)),
+            "a held probe covers its entry like any refused body"
+        );
+        // Order is pinned by *consuming* the park the way the shipped lane does when
+        // an attempt completes (`Delivered` returns without `put_back`): the retry
+        // queue's own FIFO drains first — entries 7, then 9 — and only then does the
+        // probe's body come out. The earlier sequence put every body straight back and
+        // so never drained the retry queue at all, which made the "probe last" step
+        // unreachable. Putting the taken bodies back afterwards must restore the same
+        // three owners in the same order, with nothing dropped or duplicated.
+        let (first, from_probe) = park.take_oldest().expect("the oldest body");
+        assert!(!from_probe, "the retry queue is drained before the probe");
+        assert_eq!(
+            first.entries,
+            vec![Some(7)],
+            "the oldest refused body is retried first"
+        );
+        let (second, from_probe) = park.take_oldest().expect("the second body");
+        assert!(
+            !from_probe,
+            "the probe is only reached once the retry queue is empty"
+        );
+        assert_eq!(
+            second.entries,
+            vec![Some(9)],
+            "the retry queue keeps its own arrival order"
+        );
+        let (probed, from_probe) = park.take_oldest().expect("the probe is the last body");
+        assert!(
+            from_probe,
+            "the probe is retried after the retry queue drains"
+        );
+        assert_eq!(
+            probed.entries,
+            vec![Some(11)],
+            "the probe carries the refused fresh body it parked"
+        );
+        assert_eq!(park.held(), 0, "consuming the park empties it");
+        // Return every body to the owner it came from: the retry queue first (the
+        // newer body pushed back in front of the older one's turn restores the FIFO),
+        // the probe last.
+        park.put_back(second, false);
+        park.put_back(first, false);
+        park.put_back(probed, true);
+        assert_eq!(
+            park.held(),
+            MAX_PARKED_POST_BATCHES + MAX_PARKED_PROBE_BATCHES,
+            "nothing was dropped or duplicated"
+        );
+        assert_eq!(
+            park.entries(),
+            vec![Some(7), Some(9), Some(11)],
+            "every body returned to its own owner in the arrival order, retry FIFO then probe"
+        );
+    }
+
+    /// R08 F1: a record that cannot fit any batch is reported instead of being
+    /// retried forever, exactly as the retained-record path did.
+    ///
+    /// The raw-byte record type is used here because an engine-minted envelope is
+    /// capped at `MAX_CARRIER_RECORD` and so cannot reach this branch: the arm is
+    /// defensive parity, and this pins its behaviour — report the size and hand the
+    /// lane the stop, rather than hold the record and retry it.
+    #[test]
+    fn an_unfittable_lane_record_is_reported_rather_than_retried() {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        tx.send(vec![0u8; MAX_POST_BATCH_BYTES + 1])
+            .expect("the test channel accepts");
+        let mut pending = None;
+        let mut retained = VecDeque::new();
+        match take_independent_batch(&mut pending, &mut retained, &mut rx, &[], MAX_POST_BATCH_BYTES) {
+            LaneBatch::Unfittable { bytes } => {
+                assert_eq!(bytes, MAX_POST_BATCH_BYTES + 1);
+            }
+            _ => panic!("an over-cap record must be reported, not batched or held"),
+        }
+        assert!(
+            pending.is_none() && retained.is_empty(),
+            "the reported record is not silently requeued for the same failure"
         );
     }
 
@@ -869,6 +3060,9 @@ mod tests {
             client: HttpTransportFactory::new().client().expect("a client"),
             base: format!("http://{addr}"),
             request_timeout: Duration::from_secs(5),
+            carrier: Carrier::Post,
+            path: crate::transport_policy::BINARY_PATH,
+            user_agent: None,
         };
         let records = transport
             .health(session())
@@ -880,6 +3074,65 @@ mod tests {
             "records the answer carried must reach the session, not be dropped"
         );
         serving.await.expect("the test server finished");
+    }
+
+    /// The frozen submission-accounting contract requires redirects to be
+    /// explicitly disabled: a signed one-shot body is bound to `POST <path>` and
+    /// must never be replayed by the HTTP stack onto another origin.
+    #[tokio::test]
+    async fn the_http_client_does_not_follow_a_redirect() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let target = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("a target listener");
+        let target_addr = target.local_addr().expect("a target address");
+        let redirect = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("a redirect listener");
+        let redirect_addr = redirect.local_addr().expect("a redirect address");
+
+        let serving = tokio::spawn(async move {
+            let (mut socket, _) = redirect.accept().await.expect("a connection");
+            let mut head = Vec::new();
+            let mut byte = [0u8; 1];
+            while !head.ends_with(b"\r\n\r\n") {
+                match socket.read(&mut byte).await {
+                    Ok(0) | Err(_) => return,
+                    Ok(_) => head.push(byte[0]),
+                }
+            }
+            let response = format!(
+                "HTTP/1.1 302 Found\r\nLocation: http://{target_addr}/m\r\n\
+                 Content-Length: 0\r\nConnection: close\r\n\r\n"
+            );
+            let _ = socket.write_all(response.as_bytes()).await;
+            let _ = socket.flush().await;
+        });
+
+        let transport = HttpTransport {
+            client: HttpTransportFactory::new().client().expect("a client"),
+            base: format!("http://{redirect_addr}"),
+            request_timeout: Duration::from_secs(5),
+            carrier: Carrier::Post,
+            path: crate::transport_policy::BINARY_PATH,
+            user_agent: None,
+        };
+        let error = transport
+            .health(session())
+            .await
+            .expect_err("a 302 is not an accepted probe");
+        assert!(
+            error.to_string().contains("302"),
+            "the redirect itself must be the observed answer: {error}"
+        );
+        serving.await.expect("the test server finished");
+        assert!(
+            tokio::time::timeout(Duration::from_millis(200), target.accept())
+                .await
+                .is_err(),
+            "a redirect must never be followed onto another origin"
+        );
     }
 
     /// An answer with no records is still a healthy probe, and yields nothing.
@@ -895,8 +3148,221 @@ mod tests {
             client: HttpTransportFactory::new().client().expect("a client"),
             base: format!("http://{addr}"),
             request_timeout: Duration::from_secs(5),
+            carrier: Carrier::Post,
+            path: crate::transport_policy::BINARY_PATH,
+            user_agent: None,
         };
         assert!(transport.health(session()).await.unwrap().is_empty());
         serving.await.expect("the test server finished");
+    }
+
+    /// R08 repair-3: the largest **decodable** response is still read in full.
+    ///
+    /// The node's read cap is `MAX_HTTP_BODY`, deliberately looser than the transport's
+    /// own `MAX_POST_BATCH_BYTES` batch cap that `post::decode` enforces, so a response
+    /// the node can decode can never be refused by the read bound. This fixture is a
+    /// full batch at the transport cap: it must come back complete and in order.
+    #[tokio::test]
+    async fn a_response_at_the_transport_batch_cap_is_read_in_full() {
+        let per_record = 4 * 1024;
+        let records: Vec<Vec<u8>> = (0..60).map(|id| vec![id as u8; per_record]).collect();
+        let body = post::encode(&records).expect("a legal carrier batch");
+        assert!(body.len() <= MAX_POST_BATCH_BYTES);
+        // Both sides are shipped constants, so this containment is stated once at
+        // compile time: same strength as the old runtime `assert!`, no run-time
+        // assertion on constants.
+        const _: () = assert!(
+            MAX_RESPONSE_BODY_BYTES > MAX_POST_BATCH_BYTES,
+            "the read cap must admit every decodable batch"
+        );
+        let expected = records.clone();
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("a listener");
+        let addr = listener.local_addr().expect("a bound address");
+        let serving = tokio::spawn(answer_one_request(listener, body));
+
+        let transport = HttpTransport {
+            client: HttpTransportFactory::new().client().expect("a client"),
+            base: format!("http://{addr}"),
+            request_timeout: Duration::from_secs(10),
+            carrier: Carrier::Post,
+            path: crate::transport_policy::BINARY_PATH,
+            user_agent: None,
+        };
+        let decoded = transport
+            .health(session())
+            .await
+            .expect("a legal response must be read in full");
+        assert_eq!(
+            decoded, expected,
+            "every legal record survives the bounded read, in order and unmodified"
+        );
+        serving.await.expect("the test server finished");
+    }
+
+    /// R08 repair-3: a declared response past the node's cap is refused **before** its
+    /// body is buffered.
+    ///
+    /// The declaration alone is the trigger: `Content-Length` past `MAX_HTTP_BODY` is
+    /// rejected without reading the body, so a peer cannot make the node allocate the
+    /// over-limit document.
+    #[tokio::test]
+    async fn a_declared_response_past_the_bound_is_refused_without_buffering_it() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("a listener");
+        let addr = listener.local_addr().expect("a bound address");
+        let serving = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.expect("a connection");
+            let mut head = Vec::new();
+            let mut byte = [0u8; 1];
+            while !head.ends_with(b"\r\n\r\n") {
+                match socket.read(&mut byte).await {
+                    Ok(0) | Err(_) => return,
+                    Ok(_) => head.push(byte[0]),
+                }
+            }
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n\
+                 Content-Length: {}\r\nConnection: close\r\n\r\n",
+                MAX_HTTP_BODY + 1
+            );
+            let _ = socket.write_all(response.as_bytes()).await;
+            let _ = socket.flush().await;
+        });
+
+        let transport = HttpTransport {
+            client: HttpTransportFactory::new().client().expect("a client"),
+            base: format!("http://{addr}"),
+            request_timeout: Duration::from_secs(10),
+            carrier: Carrier::Post,
+            path: crate::transport_policy::BINARY_PATH,
+            user_agent: None,
+        };
+        let error = transport
+            .health(session())
+            .await
+            .expect_err("an over-limit response must not be accepted");
+        assert!(
+            error.to_string().contains("bound"),
+            "the refusal must be the bounded-read error, not a status or decode error: {error}"
+        );
+        serving.await.expect("the test server finished");
+    }
+
+    /// R08 repair-3: the **streamed** path stops as soon as the accumulated body
+    /// crosses the cap, so an undeclared over-limit answer cannot be drained into
+    /// memory either.
+    ///
+    /// A chunked answer carries no `Content-Length`, so the only way to refuse it is to
+    /// count bytes as they arrive. The fixture sends one full-cap chunk and then one
+    /// more byte; the node must stop at the crossing.
+    #[tokio::test]
+    async fn a_streamed_response_past_the_bound_is_refused_mid_stream() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("a listener");
+        let addr = listener.local_addr().expect("a bound address");
+        let serving = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.expect("a connection");
+            let mut head = Vec::new();
+            let mut byte = [0u8; 1];
+            while !head.ends_with(b"\r\n\r\n") {
+                match socket.read(&mut byte).await {
+                    Ok(0) | Err(_) => return,
+                    Ok(_) => head.push(byte[0]),
+                }
+            }
+            let response = b"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n\
+                             Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n";
+            if socket.write_all(response).await.is_err() {
+                return;
+            }
+            // Chunk 1: exactly the cap. Chunk 2: the byte that must not be buffered.
+            let first = vec![0x5Au8; MAX_HTTP_BODY];
+            let framed = format!("{:x}\r\n", first.len());
+            if socket.write_all(framed.as_bytes()).await.is_err()
+                || socket.write_all(&first).await.is_err()
+                || socket.write_all(b"\r\n").await.is_err()
+            {
+                return;
+            }
+            if socket.write_all(b"1\r\n\x7f\r\n").await.is_err() {
+                return;
+            }
+            let _ = socket.write_all(b"0\r\n\r\n").await;
+            let _ = socket.flush().await;
+        });
+
+        let transport = HttpTransport {
+            client: HttpTransportFactory::new().client().expect("a client"),
+            base: format!("http://{addr}"),
+            request_timeout: Duration::from_secs(10),
+            carrier: Carrier::Post,
+            path: crate::transport_policy::BINARY_PATH,
+            user_agent: None,
+        };
+        let error = transport
+            .health(session())
+            .await
+            .expect_err("an over-limit streamed response must not be accepted");
+        assert!(
+            error.to_string().contains("bound"),
+            "the refusal must be the bounded-read error: {error}"
+        );
+        let _ = serving.await;
+    }
+
+    /// R08 F1 lane observation: the two POST lanes' decision counts are separate.
+    ///
+    /// The whole point of the counters is to attribute a bulk-lane stall to the bulk
+    /// lane, so a mis-wired `PostInbound` (both feeds reporting as one lane) would turn
+    /// the future diagnosis into a wrong root cause. This pins the wiring: the control
+    /// feed and the bulk feed write disjoint slots, and a budget wait on one is not
+    /// visible as a request on the other. Pure counting — no budget, no request, no
+    /// permit is touched.
+    #[test]
+    fn the_two_post_lanes_keep_separate_decision_counts() {
+        let budget = crate::carrier::InboundBudget::new(8, 4);
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let control = PostInbound::new(
+            IngressSender::new(tx.clone(), budget.clone()),
+            PostLaneId::Control,
+        );
+        let data = PostInbound::new(IngressSender::new(tx, budget.clone()), PostLaneId::Data);
+        assert_eq!(
+            budget.post_lane_counts(),
+            crate::carrier::PostLaneCounts::default()
+        );
+
+        control.note(PostLaneEvent::Request);
+        control.note(PostLaneEvent::ResponseOk);
+        data.note(PostLaneEvent::BudgetWait);
+        data.note(PostLaneEvent::BudgetWait);
+        data.note(PostLaneEvent::FatalStop);
+
+        let counts = budget.post_lane_counts();
+        assert_eq!(
+            (counts.control_requests, counts.control_responses_ok),
+            (1, 1)
+        );
+        assert_eq!(counts.data_budget_waits, 2);
+        assert_eq!(counts.data_fatal_stops, 1);
+        assert_eq!(
+            (counts.data_requests, counts.data_responses_ok),
+            (0, 0),
+            "a bulk-lane budget wait must not be attributed to a request: {counts:?}"
+        );
+        assert_eq!(
+            (counts.control_budget_waits, counts.control_fatal_stops),
+            (0, 0),
+            "the control lane must not inherit the bulk lane's stop: {counts:?}"
+        );
     }
 }

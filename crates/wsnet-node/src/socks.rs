@@ -26,7 +26,7 @@ use wsnet_socks::{
 
 use crate::node::{FlowOpener, NodeError};
 use crate::select::HubChoice;
-use crate::udp::UdpAssociation;
+use crate::udp::{UdpAssociation, UdpRouteStats, UdpRouteStatsSnapshot};
 
 /// The `Open` destination a SOCKS5 request asks for.
 ///
@@ -118,6 +118,11 @@ pub struct SocksBridge {
     namespace: Option<ServiceNamespace>,
     /// How long one UDP route may go unused before it is reclaimed (section 7.4).
     udp_idle_timeout: Duration,
+    /// Additive, read-only counters for the UDP routes this bridge owns (R09 D5).
+    ///
+    /// Shared with the node handle so the numbers stay readable after the server
+    /// task has taken the bridge.
+    udp_route_stats: Arc<UdpRouteStats>,
 }
 
 impl SocksBridge {
@@ -131,7 +136,22 @@ impl SocksBridge {
             ),
             namespace: None,
             udp_idle_timeout: Duration::from_secs(wsnet_limits::UDP_ASSOCIATION_IDLE_SECS),
+            udp_route_stats: Arc::new(UdpRouteStats::new()),
         }
+    }
+
+    /// Shares an existing UDP route counter set with this bridge.
+    ///
+    /// The node owns one set and hands the same `Arc` to the listener, so the
+    /// counters survive the server task and remain readable from the node handle.
+    pub fn with_udp_route_stats(mut self, stats: Arc<UdpRouteStats>) -> Self {
+        self.udp_route_stats = stats;
+        self
+    }
+
+    /// A read-only snapshot of this bridge's UDP route counters (R09 D5).
+    pub fn udp_route_stats(&self) -> UdpRouteStatsSnapshot {
+        self.udp_route_stats.snapshot()
     }
 
     /// Applies `[socks_service_namespace]` (USAGE.md section 10).
@@ -232,10 +252,14 @@ impl SocksHandler for SocksBridge {
     /// which ends this future and, with it, every route it opened.
     ///
     /// §9.3's rules apply here too, with one difference the design does not settle
-    /// and this implementation states instead of hiding: a `direct` decision has no
-    /// implementation for datagrams yet, so a route the router sends direct is
-    /// **refused and logged** rather than quietly tunnelled. Silently tunnelling it
-    /// would be the one outcome the operator's `final = "direct"` rules out.
+    /// and this implementation states instead of hiding: a `direct` decision is
+    /// served locally by the route task (`serve_direct_route`), so a datagram the
+    /// router sends direct leaves from this host and is never quietly tunnelled.
+    /// The route is per target, exactly as a tunnelled one is.
+    ///
+    /// The association's Hub is chosen once, on its first legal datagram, and
+    /// pinned for every later target it maps (R09 D1): an association is the unit
+    /// DESIGN.md section 5.5's "existing associations do not migrate" applies to.
     fn udp_associate(
         &self,
         control: UdpControl,
@@ -244,6 +268,7 @@ impl SocksHandler for SocksBridge {
             &control,
             Arc::clone(&self.opener),
             self.udp_idle_timeout,
+            Arc::clone(&self.udp_route_stats),
         )
         .with_router(Arc::clone(&self.router));
         Box::pin(async move {

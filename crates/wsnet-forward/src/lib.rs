@@ -32,7 +32,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener as StdTcpListener};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ipnet::IpNet;
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
@@ -48,7 +48,7 @@ pub mod udp;
 
 pub use udp::{
     UdpAssociationStats, UdpAssociationTable, UdpDisposition, UdpForwardListener, UdpForwardOpener,
-    UdpLimits, UdpSession, UdpSweep,
+    UdpForwardStats, UdpLimits, UdpSession, UdpSweep,
 };
 
 /// How many local connection outcomes one forward keeps for diagnostics.
@@ -692,6 +692,32 @@ impl ForwardManager {
             .map(|entry| entry.active_flows())
     }
 
+    /// A read-only snapshot of one UDP forward's listener bookkeeping (R09 D5).
+    ///
+    /// `None` for an unknown name or a TCP forward: a TCP listener has no
+    /// datagram associations, and answering zero for one would read as an idle
+    /// UDP listener.
+    pub fn udp_stats(&self, name: &str) -> Option<UdpForwardStats> {
+        lock(&self.forwards)
+            .get(name)
+            .and_then(|entry| entry.udp_listener())
+            .map(|listener| listener.udp_stats())
+    }
+
+    /// A read-only snapshot of one source tuple of a UDP forward, generation
+    /// included (R09 D2/D5).
+    pub fn udp_association_stats(
+        &self,
+        name: &str,
+        source: SocketAddr,
+        now: Instant,
+    ) -> Option<UdpAssociationStats> {
+        lock(&self.forwards)
+            .get(name)
+            .and_then(|entry| entry.udp_listener())
+            .and_then(|listener| listener.association_stats(source, now))
+    }
+
     /// Accepts connections on every registered listener until `shutdown` is true.
     ///
     /// Established connections are not torn down: each owns its sockets and ends
@@ -834,6 +860,17 @@ impl ForwardEntry {
         *lock(&self.state)
     }
 
+    /// The UDP listener behind this entry, when it is a datagram forward.
+    ///
+    /// Read-only access for observability: it exposes the listener's counters and
+    /// nothing that can accept, dial, or send.
+    fn udp_listener(&self) -> Option<Arc<UdpForwardListener>> {
+        match &self.bound {
+            Bound::Udp(listener) => Some(Arc::clone(listener)),
+            Bound::Tcp(_) => None,
+        }
+    }
+
     fn set_state(&self, state: ForwardState) {
         *lock(&self.state) = state;
         if let Bound::Udp(listener) = &self.bound {
@@ -932,6 +969,45 @@ impl fmt::Debug for ForwardEntry {
     }
 }
 
+/// Converts a bound standard listener into the runtime's listener.
+///
+/// This is the production conversion, and it is the only place a forward can
+/// reach [`ForwardState::Error`]: `add` reports a bind or configuration failure
+/// as an `Err` before any entry exists, so there is no state to observe. An
+/// already-bound socket registers on every platform this project targets, so the
+/// failure branch is practically unreachable — which is why the R11 test drives
+/// the *existing* branch through a private `cfg(test)` seam instead of setting
+/// the state directly.
+fn register_listener(std_listener: StdTcpListener) -> io::Result<TcpListener> {
+    #[cfg(test)]
+    if let Some(error) = controlled_listener_registration_failure() {
+        return Err(error);
+    }
+    TcpListener::from_std(std_listener)
+}
+
+// R11 E4 private seam: a deterministic failure for `register_listener`.
+//
+// `cfg(test)` and module-local. It injects no error into a public API, is not a
+// state setter (the production branch in `accept_loop` still decides the state),
+// and cannot be reached from a released binary or an integration test.
+//
+// Per *thread* rather than global: each `#[tokio::test]` drives its own
+// current-thread runtime on its own test thread, so arming it cannot leak into
+// another test that the harness runs in parallel.
+#[cfg(test)]
+thread_local! {
+    static CONTROLLED_LISTENER_FAILURE: std::cell::Cell<Option<io::ErrorKind>> =
+        const { std::cell::Cell::new(None) };
+}
+
+#[cfg(test)]
+fn controlled_listener_registration_failure() -> Option<io::Error> {
+    CONTROLLED_LISTENER_FAILURE
+        .with(std::cell::Cell::get)
+        .map(|kind| io::Error::new(kind, "controlled: listener registration refused"))
+}
+
 /// Accepts local TCP connections until the forward is removed or the node stops.
 async fn accept_loop(
     entry: Arc<ForwardEntry>,
@@ -947,7 +1023,7 @@ async fn accept_loop(
         debug!(forward = %entry.spec.name, "listener already started");
         return;
     };
-    let listener = match TcpListener::from_std(std_listener) {
+    let listener = match register_listener(std_listener) {
         Ok(listener) => listener,
         Err(error) => {
             entry.set_state(ForwardState::Error);
@@ -1196,4 +1272,261 @@ fn local_addr(bound: &BoundListener) -> io::Result<SocketAddr> {
 /// case is one stale event record.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|poison| poison.into_inner())
+}
+
+#[cfg(test)]
+mod live_count_tests {
+    use super::*;
+    use tokio::io::duplex;
+    use tokio::sync::watch;
+
+    struct HoldingOpener {
+        peer: Mutex<Option<tokio::io::DuplexStream>>,
+    }
+
+    impl ForwardOpener for HoldingOpener {
+        fn open(&self, _spec: &ForwardSpec) -> BoxFuture<'static, Result<BoxDuplex, ForwardError>> {
+            let (local, peer) = duplex(64);
+            *lock(&self.peer) = Some(peer);
+            Box::pin(async move { Ok(Box::new(local) as BoxDuplex) })
+        }
+    }
+
+    struct FailingOpener;
+
+    impl ForwardOpener for FailingOpener {
+        fn open(&self, _spec: &ForwardSpec) -> BoxFuture<'static, Result<BoxDuplex, ForwardError>> {
+            Box::pin(async {
+                Err(ForwardError::RemoteOpen {
+                    reason: "injected failure".to_string(),
+                })
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn failed_open_never_increments_the_live_flow_count() {
+        let manager = Arc::new(ForwardManager::new(Arc::new(FailingOpener)));
+        let handle = manager
+            .add(ForwardSpec::new(
+                "failed-count",
+                "127.0.0.1:0",
+                Proto::Tcp,
+                Destination::address("127.0.0.1", 9),
+            ))
+            .expect("loopback listener binds");
+        let (shutdown_tx, shutdown_rx) = watch::channel(false);
+        let running = tokio::spawn(Arc::clone(&manager).run(shutdown_rx));
+        let client = TcpStream::connect(handle.listen_addr()).await.expect("connect listener");
+        let mut one_byte = [0u8; 1];
+        tokio::time::timeout(Duration::from_secs(2), client.readable())
+            .await
+            .expect("failed Open closes promptly")
+            .expect("client socket remains valid");
+        let _ = client.try_read(&mut one_byte);
+        assert_eq!(handle.open_attempts(), 1);
+        assert_eq!(handle.active_flows(), 0, "a failed Open is not a live flow");
+
+        let _ = shutdown_tx.send(true);
+        running.await.expect("manager task joins");
+    }
+
+    #[tokio::test]
+    async fn established_flow_count_survives_listener_state_change_and_remove_then_returns_to_zero() {
+        let opener = Arc::new(HoldingOpener { peer: Mutex::new(None) });
+        let manager = Arc::new(ForwardManager::new(opener.clone()));
+        let handle = manager
+            .add(ForwardSpec::new(
+                "live-count",
+                "127.0.0.1:0",
+                Proto::Tcp,
+                Destination::address("127.0.0.1", 9),
+            ))
+            .expect("loopback listener binds");
+        let (shutdown_tx, shutdown_rx) = watch::channel(false);
+        let running = tokio::spawn(Arc::clone(&manager).run(shutdown_rx));
+        let client = TcpStream::connect(handle.listen_addr()).await.expect("connect listener");
+
+        tokio::time::timeout(Duration::from_secs(2), async {
+            while handle.active_flows() != 1 {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("successful Open is counted");
+        assert_eq!(manager.active_flows("live-count"), Some(1));
+
+        manager
+            .set_state("live-count", ForwardState::Offline)
+            .expect("listener state changes independently");
+        assert_eq!(handle.active_flows(), 1, "changing state cannot decrement an existing flow");
+        assert_eq!(manager.list().len(), 1, "the live manager is the list source");
+
+        manager.remove("live-count").expect("remove listener");
+        assert_eq!(handle.active_flows(), 1, "removal leaves the existing flow alive");
+        drop(lock(&opener.peer).take());
+        drop(client);
+        tokio::time::timeout(Duration::from_secs(2), async {
+            while handle.active_flows() != 0 {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("flow drop returns count to zero");
+
+        let _ = shutdown_tx.send(true);
+        running.await.expect("manager task joins");
+    }
+
+    /// R11 E4 (Q2, user's chosen option): the *existing* runtime conversion
+    /// failure is the only production producer of `ForwardState::Error`.
+    ///
+    /// The seam only makes `register_listener` fail; the production branch in
+    /// `accept_loop` still decides the state, so this is not a state setter and
+    /// not a second ERROR source. The recovery is the state machine's own: a
+    /// runtime `ERROR` does not resurrect when a Hub becomes Ready — the forward
+    /// is removed and added again under a corrected condition, and the new
+    /// listener really completes a local connection.
+    #[tokio::test]
+    async fn the_existing_runtime_registration_failure_sets_error_and_recovers_after_remove_and_add() {
+        let opener = Arc::new(HoldingOpener {
+            peer: Mutex::new(None),
+        });
+        let manager = Arc::new(ForwardManager::new(opener.clone()));
+        let spec = ForwardSpec::new(
+            "runtime-error",
+            "127.0.0.1:0",
+            Proto::Tcp,
+            Destination::address("127.0.0.1", 9),
+        );
+        let handle = manager.add(spec.clone()).expect("the local listener binds");
+        let listen = handle.listen_addr();
+
+        // Arm the private seam for the production conversion the accept loop uses.
+        CONTROLLED_LISTENER_FAILURE.with(|slot| slot.set(Some(io::ErrorKind::PermissionDenied)));
+        let (shutdown_tx, shutdown_rx) = watch::channel(false);
+        let running = tokio::spawn(Arc::clone(&manager).run(shutdown_rx));
+        tokio::time::timeout(Duration::from_secs(2), async {
+            while handle.state() != ForwardState::Error {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the runtime conversion failure must set ERROR");
+        assert_eq!(handle.state(), ForwardState::Error);
+        // The failed conversion dropped the bound socket with the error, so the
+        // forward holds no listener that could admit anything.
+        assert!(
+            TcpStream::connect(listen).await.is_err(),
+            "an ERROR forward must not hold a usable listener"
+        );
+
+        // Recovery: remove the entry and add it again with the condition correct.
+        manager
+            .remove("runtime-error")
+            .expect("the ERROR forward is removed");
+        CONTROLLED_LISTENER_FAILURE.with(|slot| slot.set(None));
+        let recovered = manager
+            .add(spec)
+            .expect("the corrected forward binds again");
+        assert_eq!(recovered.state(), ForwardState::Bound);
+        let client = TcpStream::connect(recovered.listen_addr())
+            .await
+            .expect("the recovered listener accepts a local connection");
+        tokio::time::timeout(Duration::from_secs(2), async {
+            while recovered.active_flows() != 1 {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("a real local connection reaches the opener after recovery");
+        assert_eq!(recovered.open_attempts(), 1);
+
+        let _ = shutdown_tx.send(true);
+        drop(client);
+        drop(lock(&opener.peer).take());
+        running.await.expect("manager task joins");
+    }
+
+    /// R11 E4 (Q2): `add` reports a local configuration/bind failure as an `Err`
+    /// with **no entry at all** — a different producer from the runtime `ERROR`
+    /// branch above, and not a substitute for it.
+    ///
+    /// The positive half is what makes the atomic rejection meaningful: once the
+    /// holder releases the address, the same explicit listen address binds, and
+    /// after `remove` the address is usable again, so no socket leaked from any
+    /// rejected attempt.
+    #[test]
+    fn a_rejected_add_leaves_no_entry_and_releases_the_socket() {
+        let manager = ForwardManager::new(Arc::new(FailingOpener));
+        let holder = StdTcpListener::bind("127.0.0.1:0").expect("hold the address");
+        let held = holder.local_addr().expect("held address");
+
+        let error = manager
+            .add(ForwardSpec::new(
+                "held",
+                held.to_string(),
+                Proto::Tcp,
+                Destination::address("127.0.0.1", 9),
+            ))
+            .unwrap_err();
+        assert!(matches!(error, ForwardError::Bind { .. }), "{error:?}");
+        assert!(manager.list().is_empty(), "a failed add registers nothing");
+        assert!(
+            manager.state("held").is_none(),
+            "a failed add has no observable state"
+        );
+
+        // Correct the condition: the address becomes available.
+        drop(holder);
+        let bound = manager
+            .add(ForwardSpec::new(
+                "held",
+                held.to_string(),
+                Proto::Tcp,
+                Destination::address("127.0.0.1", 9),
+            ))
+            .expect("the released address binds");
+        assert_eq!(bound.state(), ForwardState::Bound);
+        let listen = bound.listen_addr();
+
+        // Name and listen collisions are atomic: neither adds an entry.
+        let error = manager
+            .add(ForwardSpec::new(
+                "held",
+                "127.0.0.1:0",
+                Proto::Tcp,
+                Destination::address("127.0.0.1", 9),
+            ))
+            .unwrap_err();
+        assert!(matches!(error, ForwardError::DuplicateName { .. }), "{error:?}");
+        let error = manager
+            .add(ForwardSpec::new(
+                "other",
+                listen.to_string(),
+                Proto::Tcp,
+                Destination::address("127.0.0.1", 9),
+            ))
+            .unwrap_err();
+        assert!(
+            matches!(error, ForwardError::DuplicateListen { .. }),
+            "{error:?}"
+        );
+        assert_eq!(manager.list().len(), 1, "no rejected attempt added an entry");
+
+        // The removed entry's own handle still owns the bound socket, so drop it
+        // first: `remove` unregisters the forward, it does not close a socket a
+        // caller is still watching.
+        drop(bound);
+        manager.remove("held").expect("remove the listener");
+        let reused = manager
+            .add(ForwardSpec::new(
+                "reused",
+                listen.to_string(),
+                Proto::Tcp,
+                Destination::address("127.0.0.1", 9),
+            ))
+            .expect("removal released the socket for the same address");
+        assert_eq!(reused.listen_addr(), listen);
+    }
 }

@@ -56,6 +56,18 @@ enum Command {
         config: PathBuf,
     },
     /// Run the node, its SOCKS5 listener, and its local forwards.
+    ///
+    /// Names are resolved by the exit node, not here (remote DNS). A client that
+    /// resolves a name to an address itself cannot have that name recovered by
+    /// wsnet afterwards.
+    ///
+    /// `[socks_service_namespace]` adds exactly one virtual shape —
+    /// `svc.<node>.<service>.<suffix>` — and only for a SOCKS5 request that
+    /// carries it as a domain name (`ATYP=DOMAIN`, remote DNS). It is not a DNS
+    /// server and no certificate contains those names: a forwarded HTTPS flow is
+    /// opaque TCP whose certificate is only ever observed by the local
+    /// application, and TLS verification still runs and is never bypassed
+    /// (USAGE.md section 10).
     Run {
         /// Path to `client.toml`.
         #[arg(long, value_name = "FILE")]
@@ -325,6 +337,18 @@ async fn status(endpoint: Option<&str>) -> anyhow::Result<()> {
             println!("  streams open      : {}", report.counters.streams_open);
             println!("  forwards active   : {}", report.counters.forwards_active);
             println!("  services published: {}", report.counters.services_published);
+            // `control_requests` is a real count of the management requests this
+            // daemon has answered, so it belongs next to the other three live
+            // numbers rather than staying inside the wire format.
+            println!("  control requests  : {}", report.counters.control_requests);
+            // The control wire carries `bytes_sent` / `bytes_received`, but no
+            // producer increments them: the daemon fills both from
+            // `Counters::default()`, so they are a hard zero. Printing that zero
+            // would report fabricated traffic. The fields are called out as
+            // unavailable instead, and R12's traffic evidence is `forward list`
+            // `flows=N` plus the bytes counted at the real TCP/UDP target
+            // (USAGE.md sections 2 and 5).
+            println!("  bytes counters    : not wired (no carrier byte accounting in this build)");
             Ok(())
         }
         Response::Error(error) => anyhow::bail!("{} ({:?})", error.message, error.code),
@@ -442,12 +466,13 @@ async fn forward_remove(endpoint: Option<&str>, name: &str) -> anyhow::Result<()
 
 /// Answers management requests from the live node.
 ///
-/// One answer is deliberately narrower than the wire format allows:
+/// The answers come from what the running node can actually observe:
 ///
-/// * `services list` reports the services *this* node publishes. The node crate's
-///   `ServiceDirectory` supports membership queries (`contains`) but not
-///   enumeration, so a remote directory listing cannot be produced faithfully and
-///   is not faked.
+/// * `services list` enumerates each Hub's advertised directory
+///   (`ServiceDirectory::advertisements`, the Hub's own ACL-filtered `PeerList`)
+///   and merges this node's configured `[[services]]` for a Hub that has not
+///   spoken yet, so the listing is the node's real view rather than a guess
+///   (USAGE.md section 8).
 struct Handler {
     node: Arc<Node>,
     node_id: String,
@@ -517,11 +542,28 @@ impl Handler {
             })
             .collect();
 
-        let active = self
-            .forwards
+        // The live manager includes forwards added at runtime and excludes ones
+        // removed at runtime. The config fallback is only reachable before the
+        // manager is started.
+        let active = self.manager().map_or_else(
+            || {
+                self.forwards
+                    .iter()
+                    .filter(|forward| self.node.forward_addr(&forward.name).is_some())
+                    .count() as u64
+            },
+            |manager| manager.list().len() as u64,
+        );
+        // Session stream slots are the global source of truth, rather than the
+        // subset of local forwards. Their owning session releases each slot on
+        // Fin, Reset, carrier loss, or task drop.
+        let streams_open: u64 = self
+            .node
+            .hub_ids()
             .iter()
-            .filter(|forward| self.node.forward_addr(&forward.name).is_some())
-            .count() as u64;
+            .filter_map(|hub_id| self.node.session(hub_id))
+            .map(|session| session.stream_count() as u64)
+            .sum();
 
         StatusReport {
             daemon: DaemonState::Running,
@@ -529,7 +571,7 @@ impl Handler {
             uptime_secs: self.started.elapsed().as_secs(),
             hubs,
             counters: Counters {
-                streams_open: 0,
+                streams_open,
                 forwards_active: active,
                 services_published: self.services.len() as u64,
                 control_requests: self.requests.load(Ordering::Relaxed),

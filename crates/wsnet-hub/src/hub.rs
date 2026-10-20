@@ -25,14 +25,22 @@
 //! reported as a refusal that names itself instead of being hidden behind a
 //! silent success.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
-use std::sync::atomic::Ordering;
+use std::pin::Pin;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use axum::Router;
+use bytes::Bytes;
+use hyper_util::rt::{TokioExecutor, TokioIo};
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::TcpListener;
+use tokio::task::JoinSet;
+use tower_service::Service;
+use wsnet_auth_store::shared::NonceAuthoritySnapshot;
 use wsnet_auth_store::{
     AuthStoreError, DurableNonceStore, NetworkedNonceStore, NonceAuthority, NonceKey,
     NonceStoreConfig, Now, SharedNonceStore,
@@ -46,21 +54,98 @@ use wsnet_registry::{PeerList, Registry};
 use wsnet_routing::{validate_chain, AclQuery, AclTable, Destination, RelayAllow, RouteError};
 use wsnet_session::{
     authok_mac, fresh_epoch, fresh_nonce, fresh_session_id, negotiate_capabilities,
-    open_operation_bytes, session_keys,
-    verify_auth, AuthFields, AuthOkFields, DatagramFields, HelloFields, HelloOkFields, OpenFields,
+    open_operation_bytes, session_keys, verify_auth, AuthFields, AuthOkFields, DatagramFields,
+    HelloFields, HelloOkFields, IssueKind, OpenFields, OpenResultFields, OpenStatus, ResetReason,
+    ResumeFields, Session, SessionConfig, SessionError, SessionState, Side,
     CAPABILITY_DATAGRAM_ROUTE,
-    OpenResultFields, OpenStatus, ResetReason, ResumeFields, Session, SessionConfig, SessionError, SessionState,
-    Side,
 };
 use wsnet_site::{FailureStage, Response as SiteResponse, Site, StageResponse};
 use wsnet_transport::Carrier;
 
 use crate::bind::{verify_binding_mac, BindProof, BindProofError, BindProofRegistry, BindTarget};
+use crate::dataplane::{system_resolver, AddressResolver};
 use crate::egress::EgressPolicy;
 use crate::error::HubStartError;
-use crate::guard::{DosGuards, GuardError, UnauthenticatedConnection};
+use crate::guard::{
+    AcceptPermit, BodyReadPermit, DosGuards, EntryAdmission, EntryLimits, EntryRefusal, GuardError,
+    PreauthSnapshot, ResponsePermit, UnauthenticatedConnection,
+};
 use crate::server;
 use crate::session::{state_name, SessionEntry, Sessions, SharedSession};
+
+/// One accepted socket together with the accepted-connection charge it holds.
+///
+/// The charge is carried by the socket's IO rather than by the connection task
+/// because hyper **moves** the IO into `Upgraded` when a request upgrades: a
+/// WebSocket connection is still one open socket, so it must still be inside the
+/// accepted-connection bound. `Drop` therefore runs exactly when the last owner
+/// of the socket — the HTTP connection, or the upgraded protocol that took it
+/// over — releases it, and that is when the charge returns.
+#[derive(Debug)]
+struct ChargedStream {
+    stream: tokio::net::TcpStream,
+    _permit: AcceptPermit,
+}
+
+impl ChargedStream {
+    fn new(stream: tokio::net::TcpStream, permit: AcceptPermit) -> Self {
+        ChargedStream {
+            stream,
+            _permit: permit,
+        }
+    }
+}
+
+impl AsyncRead for ChargedStream {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.stream).poll_read(cx, buf)
+    }
+}
+
+impl AsyncWrite for ChargedStream {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<std::io::Result<usize>> {
+        Pin::new(&mut self.stream).poll_write(cx, buf)
+    }
+
+    /// Forwards the inner stream's vectored-write capability.
+    ///
+    /// This is not cosmetic. hyper picks its HTTP/1 write strategy from exactly this
+    /// method (`hyper::proto::h1::io::Buffered::new`): vectored IO queues the caller's
+    /// buffers and writes them as-is, while a non-vectored IO is *flattened* into
+    /// hyper's own header buffer — a copy that drops the caller's buffer immediately.
+    /// R13's response budget rides on the response bytes themselves
+    /// (`server::build_permitted`), so a wrapper that silently reports `false` would
+    /// release the charge as soon as the bytes were copied, and a peer that stopped
+    /// reading would never be reflected in the budget. The wrapper must therefore
+    /// report and forward what the socket can actually do.
+    fn is_write_vectored(&self) -> bool {
+        self.stream.is_write_vectored()
+    }
+
+    fn poll_write_vectored(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        bufs: &[std::io::IoSlice<'_>],
+    ) -> Poll<std::io::Result<usize>> {
+        Pin::new(&mut self.stream).poll_write_vectored(cx, bufs)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.stream).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.stream).poll_shutdown(cx)
+    }
+}
 
 /// How often the Hub's supervisor looks for a stalled stream.
 const RECOVERY_SUPERVISOR_INTERVAL_MS: u64 = 250;
@@ -199,6 +284,8 @@ pub(crate) enum AuthFailure {
     UnsupportedCapability,
     /// The source exceeded the authentication rate.
     RateLimited,
+    /// This candidate group already has a winner or reached its two-attempt limit.
+    CandidateUnavailable,
 }
 
 impl AuthFailure {
@@ -214,6 +301,7 @@ impl AuthFailure {
             AuthFailure::Nonce(error) => format!("nonce refused: {error}"),
             AuthFailure::UnsupportedCapability => "unsupported required capability".to_string(),
             AuthFailure::RateLimited => "authentication rate budget exhausted".to_string(),
+            AuthFailure::CandidateUnavailable => "authentication candidate group is settled or full".to_string(),
         }
     }
 }
@@ -382,6 +470,294 @@ impl Clock {
     }
 }
 
+/// Server-side arbitration state for one client-selected group of at most two Auth attempts.
+struct CandidateGroup {
+    expires_at_ms: u64,
+    candidates: HashMap<[u8; 16], [u8; 16]>, // attempt_id -> session_id
+    cancelled: HashSet<[u8; 16]>,
+    winner: Option<[u8; 16]>,
+}
+
+/// Snapshot of current authenticated WebSocket and SSE owner counts.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct CarrierOwnerCounts {
+    /// Sessions whose bootstrap WebSocket currently owns the session.
+    pub websocket: usize,
+    /// Sessions whose current SSE subscription owns the session.
+    pub sse: usize,
+}
+
+/// Cumulative Auth/Open callbacks observed by this Hub process.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct AuthOpenCounts {
+    /// Calls entering Hub authentication, including attempts later rejected.
+    pub auth_attempts: usize,
+    /// Decoded Open records dispatched to Hub open handling.
+    pub opens_received: usize,
+}
+
+/// What one [`Hub::feed_records`] call established about the envelopes it saw.
+///
+/// This is the Hub's trusted-ingestion receipt and nothing else: it carries no
+/// decrypted content, no key material, no permit and no budget. It is what a
+/// carrier may use as section 5.3's carrier barrier — never the raw frame bytes,
+/// an HTTP 101, a Pong or a local flush — so it is deliberately a fact about the
+/// engine's own verdict rather than anything the peer asserts.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct FeedReceipt {
+    /// Set when at least one envelope was opened under THIS session's receive key
+    /// and handled as a genuinely new record for the session: either admitted for
+    /// dispatch or explicitly answered as an unknown stream. A duplicate, a
+    /// forgery, a malformed frame, a cross-session envelope and a full event FIFO
+    /// all leave it unset.
+    authenticated_record: bool,
+}
+
+impl FeedReceipt {
+    /// Whether this batch proved its sender is a carrier of this very session.
+    pub(crate) fn authenticated_record(self) -> bool {
+        self.authenticated_record
+    }
+}
+
+/// Snapshot of manually spawned Hub-owned background tasks.
+///
+/// The three fields are loaded independently, so this is not one globally atomic
+/// snapshot. Axum-managed HTTP carrier handlers are intentionally not included.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct HubTaskCounts {
+    /// Live TCP, UDP, and relay data-plane task futures.
+    pub stream_tasks: usize,
+    /// Live recovery supervisors started by `Hub::serve`.
+    pub recovery_supervisors: usize,
+    /// Live carrier-grace session-close timers.
+    pub carrier_grace_timers: usize,
+}
+
+/// Read-only residence figures for one live Hub-side node session.
+///
+/// R08's end-to-end account has to combine the Hub's own record owners with the
+/// engine's byte pools for the *same* session, and this value is that composition:
+/// every field comes from an existing counter or semaphore, so reading it neither
+/// grants, reserves, refunds nor advances budget, credit, admission or carrier
+/// state. It holds no permit, ticket, callback or session reference, and no Hub
+/// lock is held across the read: the engine snapshot is taken from a cloned
+/// [`wsnet_session::SessionHandle`] after the registry/session/pump locks are
+/// released.
+///
+/// The numbers are owners, not RSS. A shared alias is reported once, where it
+/// lives: `session.downlink_records` is the fan-out ring shared by every
+/// subscriber, and `session.post_pending_*` is the response-only queue. Sealed
+/// bytes still inside a carrier's kernel socket buffer, TLS records and allocator
+/// overhead are outside this process's own accounting and are excluded honestly
+/// rather than folded into the engine's byte pools.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct HubResidency {
+    /// The engine's byte/record pools for this session and direction.
+    pub engine: wsnet_session::QueueResidency,
+    /// The Hub's own record owners for this session.
+    pub session: crate::SessionResidency,
+    /// Manually spawned Hub-owned task futures at the same instant.
+    pub tasks: HubTaskCounts,
+    /// Sessions whose bootstrap WebSocket currently owns them.
+    pub websocket_owners: usize,
+    /// Sessions whose current SSE subscription owns them.
+    pub sse_owners: usize,
+}
+
+#[derive(Debug, Default)]
+struct HubTaskCounters {
+    stream_tasks: AtomicUsize,
+    recovery_supervisors: AtomicUsize,
+    carrier_grace_timers: AtomicUsize,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum HubTaskKind {
+    Stream,
+    RecoverySupervisor,
+    CarrierGraceTimer,
+}
+
+pub(crate) struct HubTaskGuard {
+    counters: Arc<HubTaskCounters>,
+    kind: HubTaskKind,
+}
+
+impl HubTaskCounters {
+    fn track(self: &Arc<Self>, kind: HubTaskKind) -> HubTaskGuard {
+        self.counter(kind).fetch_add(1, Ordering::SeqCst);
+        HubTaskGuard {
+            counters: Arc::clone(self),
+            kind,
+        }
+    }
+
+    fn counter(&self, kind: HubTaskKind) -> &AtomicUsize {
+        match kind {
+            HubTaskKind::Stream => &self.stream_tasks,
+            HubTaskKind::RecoverySupervisor => &self.recovery_supervisors,
+            HubTaskKind::CarrierGraceTimer => &self.carrier_grace_timers,
+        }
+    }
+
+    fn snapshot(&self) -> HubTaskCounts {
+        HubTaskCounts {
+            stream_tasks: self.stream_tasks.load(Ordering::SeqCst),
+            recovery_supervisors: self.recovery_supervisors.load(Ordering::SeqCst),
+            carrier_grace_timers: self.carrier_grace_timers.load(Ordering::SeqCst),
+        }
+    }
+}
+
+impl Drop for HubTaskGuard {
+    fn drop(&mut self) {
+        let previous = self.counters.counter(self.kind).fetch_sub(1, Ordering::SeqCst);
+        debug_assert!(previous > 0, "Hub task counter underflow");
+    }
+}
+
+/// The deployment's immutable HTTP pre-authentication failure page.
+///
+/// §9.1 requires one appearance for every pre-auth failure and §9.2 caps it at
+/// 16 KiB; the Hub freezes exactly one of these and every failure path shares it,
+/// so an over-budget failure is byte-identical to a low-load one and its bytes
+/// are counted once rather than once per request.
+#[derive(Debug, Clone)]
+pub(crate) struct FailurePage {
+    /// HTTP status of the failure appearance.
+    pub(crate) status: u16,
+    /// `Content-Type` of the failure appearance.
+    pub(crate) content_type: &'static str,
+    /// `Cache-Control` of the failure appearance (`no-store`).
+    pub(crate) cache_control: &'static str,
+    /// The bounded body, held once behind a reference-counted handle.
+    pub(crate) body: Bytes,
+}
+
+/// How many closed-session leg snapshots one Hub retains (R10 F1 close).
+///
+/// The retention is a fixed number, never a growth knob: a deployment that tears
+/// sessions down continuously holds at most this many records, and the oldest is
+/// evicted and counted instead of the queue growing.
+const CLOSED_LEG_SNAPSHOT_SLOTS: usize = 8;
+
+/// The bounded, numeric residue of one session's own per-leg release (R10 F1 close).
+///
+/// The Hub's live observation surfaces resolve a session through
+/// `Hub::session_for_node`, which answers `None` from the instant a session leaves
+/// the table — including in the very same synchronous teardown that first released
+/// the session's legs through the engine's own release edge. This record is a
+/// **numeric copy** of that release, taken at the write point inside
+/// `Hub::close_session`, so the `Retired` edges stay observable after the session
+/// is unresolvable: the fact was never absent, only unreadable.
+///
+/// Every field is data: no `SessionHandle`, no `SharedSession`, no lease, permit,
+/// ticket or `Arc<Hub>` is reachable through it, and no callback is stored. It
+/// grants, reserves, refunds and advances nothing, and nothing in the Hub consults
+/// it.
+struct ClosedLegSnapshot {
+    /// The node the closed session belonged to (R10 F1 close).
+    node_id: String,
+    /// The engine's own numeric ids of the legs this teardown really retired, in
+    /// the engine's own sequence — which is the reverse of their installation
+    /// order, because that is the order `release_installed_streams_reverse`
+    /// releases them in.
+    ///
+    /// This is a *selection* of the `Retired` records the copied trace holds, taken
+    /// above the sequence the last pre-release read had reached: an older release
+    /// still sitting in the bounded ring is never attributed to this teardown, and
+    /// no id, phase or sequence is ever written by hand.
+    retired_stream_ids: Vec<u64>,
+    /// The engine's bounded phase trace as copied on the release edge.
+    trace: wsnet_session::StreamPhaseTrace,
+    /// The engine's lifecycle counters as copied on the release edge.
+    counts: wsnet_session::StreamLifecycleCounts,
+    /// The engine's own bounded byte/record pools as copied on the release edge
+    /// (R10 E2-d).
+    ///
+    /// The same read-only `queue_residency()` numbers the live observation uses,
+    /// taken at the same write point as the trace above: after the existing
+    /// `release_installed_streams_reverse()` has really run and before the session
+    /// leaves the table. It is a `Copy` numeric value with no handle, permit,
+    /// lease or callback in it, and it is never set by hand: whatever the engine
+    /// reports is what is retained, including a non-zero figure.
+    residency: wsnet_session::QueueResidency,
+}
+
+/// R11 E2: the test-only hold for one production `close_session` → `Registry::unregister`
+/// attempt (§5.5's stale-teardown guard, reordered on purpose).
+///
+/// The subject of the hold is an *action the producer really reached*: [`Hub::close_session`]
+/// captures the node id and the `(session_id, epoch)` of the session its own teardown is
+/// about to release and, while this gate is armed for exactly that identity, returns
+/// before the mutation. Nothing here is a public injection surface — no callback, ticket,
+/// permit, `Inner`, feature flag or URI — and the whole item is absent from a non-test
+/// build, so the production path keeps its immediate unregister semantics byte for byte.
+///
+/// The state is per-`Hub`: `bounded` is one pending action at most, the pending record holds
+/// only the pure identity (`node_id`, `session_id`, `epoch`) plus the registry revision that
+/// was current when the producer reached the point, and it never holds a strong `Hub`,
+/// session, lease, ticket, permit or `Inner`. The mutex is never held across an `await`, and
+/// the resume takes the pending record and drops the lock before touching the registry.
+#[cfg(test)]
+struct CloseSessionGate {
+    /// The identity this gate holds, or `None` while disarmed.
+    expected: Option<([u8; 16], [u8; 16])>,
+    /// Whether the identity has been seen, so a second teardown of the same id is not held.
+    hit: bool,
+    /// The single deferred unregister the producer captured (capacity one).
+    pending: Option<DeferredUnregister>,
+    /// How many real producer attempts this gate held.
+    hit_count: u64,
+    /// How many times the held action was resumed through the production entry point.
+    resume_attempted: u64,
+    /// Registry `unregister_refused_stale` delta observed across the resumed attempt.
+    resume_refused_delta: u64,
+    /// Registry `unregister_applied` delta observed across the resumed attempt.
+    resume_applied_delta: u64,
+    /// Whether the resumed attempt found the node's lease gone (`NodeNotRegistered`).
+    resume_not_registered: bool,
+}
+
+/// The pure identity of one deferred `close_session` teardown.
+#[cfg(test)]
+struct DeferredUnregister {
+    node_id: String,
+    session_id: [u8; 16],
+    epoch: [u8; 16],
+    /// Registry revision immediately before the ordinary unregister would have run.
+    lease_revision_before: u64,
+}
+
+#[cfg(test)]
+impl CloseSessionGate {
+    fn new() -> Self {
+        CloseSessionGate {
+            expected: None,
+            hit: false,
+            pending: None,
+            hit_count: 0,
+            resume_attempted: 0,
+            resume_refused_delta: 0,
+            resume_applied_delta: 0,
+            resume_not_registered: false,
+        }
+    }
+
+    /// Arms the gate for one real `(session_id, epoch)` and clears the previous observation.
+    fn arm(&mut self, session_id: [u8; 16], epoch: [u8; 16]) {
+        self.expected = Some((session_id, epoch));
+        self.hit = false;
+        self.pending = None;
+        self.hit_count = 0;
+        self.resume_attempted = 0;
+        self.resume_refused_delta = 0;
+        self.resume_applied_delta = 0;
+        self.resume_not_registered = false;
+    }
+}
+
 /// The Hub: one process, one `hub_id`, one loopback listener.
 pub struct Hub {
     config: ServerConfig,
@@ -394,6 +770,8 @@ pub struct Hub {
     relay: RelayAllow,
     /// Section 9.3's egress guard, derived from the same ACL rules.
     egress: EgressPolicy,
+    /// Resolver used by every Hub-exit TCP and UDP dial.
+    resolver: Arc<dyn AddressResolver>,
     nonces: Mutex<NonceAuthority>,
     binds: Mutex<BindProofRegistry>,
     registry: Mutex<Registry>,
@@ -404,10 +782,39 @@ pub struct Hub {
     /// authenticates — before it has said `Hello` — is what makes the *older*
     /// session's later `Hello` refusable.
     active_sessions: Mutex<BTreeMap<String, [u8; 16]>>,
+    /// Pending/settled candidate groups, retained for the ten-second loser TTL.
+    candidate_groups: Mutex<HashMap<(String, [u8; 16]), CandidateGroup>>,
     sessions: Sessions,
+    /// The bounded numeric residue of the release edges closed sessions really
+    /// performed (R10 F1 close).
+    ///
+    /// Fixed at [`CLOSED_LEG_SNAPSHOT_SLOTS`]: a full queue evicts its oldest entry
+    /// and counts the eviction rather than growing, so continuous teardown cannot
+    /// leak. See [`ClosedLegSnapshot`] for what is (and is not) retained.
+    closed_leg_snapshots: Mutex<VecDeque<ClosedLegSnapshot>>,
+    /// How many closed-session leg snapshots the bounded retention above evicted
+    /// (R10 F1 close). A number, never a policy.
+    closed_leg_snapshots_evicted: AtomicU64,
+    auth_attempts: AtomicUsize,
+    opens_received: AtomicUsize,
+    task_counters: Arc<HubTaskCounters>,
     guards: Arc<DosGuards>,
+    /// R13's entry-resource boundary: the process-wide one by default, so every
+    /// Hub and listener in this process shares the same caps.
+    admission: Arc<EntryAdmission>,
+    /// The deployment's HTTP pre-auth failure page, frozen at construction.
+    ///
+    /// §9.1 requires one appearance for every pre-auth failure, and §9.2 caps it
+    /// at 16 KiB. Freezing the status, headers and bytes here means an
+    /// over-budget failure response is byte-identical to a low-load one *and*
+    /// shares this single buffer, so serving more concurrent failures cannot grow
+    /// the failure footprint and no failure path allocates a second copy.
+    failure_page: FailurePage,
     clock: Clock,
     session_ttl_secs: i64,
+    /// R11 E2: the private per-Hub hold for one real teardown (test builds only).
+    #[cfg(test)]
+    gate: Mutex<CloseSessionGate>,
 }
 
 impl core::fmt::Debug for Hub {
@@ -432,11 +839,64 @@ impl Hub {
         Hub::with_profiles(config, secrets, ProfilePaths::default())
     }
 
+    /// Builds a Hub with an explicit R13 entry-resource policy.
+    ///
+    /// The rule is deliberately one line: **the approved default policy is one
+    /// process-wide boundary**, so passing [`EntryLimits::default`] shares the
+    /// caps that every other default Hub in this process uses, and a process can
+    /// never end up with two quotas each claiming to be its hard limit. Any
+    /// *different* policy is an explicit, isolated boundary — which is what lets
+    /// a test drive small deterministic capacities without starving the rest of
+    /// the process, and what lets an embedder choose a boundary rather than
+    /// inherit one.
+    pub fn with_entry_limits(
+        config: ServerConfig,
+        secrets: NodeSecrets,
+        limits: EntryLimits,
+    ) -> Result<Self, HubStartError> {
+        Self::with_profiles_and_limits(
+            config,
+            secrets,
+            ProfilePaths::default(),
+            system_resolver(),
+            limits,
+        )
+    }
+
     /// Builds a Hub with an explicit set of profile paths (section 6.4).
     pub fn with_profiles(
         config: ServerConfig,
         secrets: NodeSecrets,
         profiles: ProfilePaths,
+    ) -> Result<Self, HubStartError> {
+        Self::with_profiles_and_resolver(config, secrets, profiles, system_resolver())
+    }
+
+    /// Builds a Hub with an injected resolver for deterministic data-plane tests.
+    #[cfg(test)]
+    pub(crate) fn with_resolver(
+        config: ServerConfig,
+        secrets: NodeSecrets,
+        resolver: Arc<dyn AddressResolver>,
+    ) -> Result<Self, HubStartError> {
+        Self::with_profiles_and_resolver(config, secrets, ProfilePaths::default(), resolver)
+    }
+
+    fn with_profiles_and_resolver(
+        config: ServerConfig,
+        secrets: NodeSecrets,
+        profiles: ProfilePaths,
+        resolver: Arc<dyn AddressResolver>,
+    ) -> Result<Self, HubStartError> {
+        Self::with_profiles_and_limits(config, secrets, profiles, resolver, EntryLimits::default())
+    }
+
+    fn with_profiles_and_limits(
+        config: ServerConfig,
+        secrets: NodeSecrets,
+        profiles: ProfilePaths,
+        resolver: Arc<dyn AddressResolver>,
+        limits: EntryLimits,
     ) -> Result<Self, HubStartError> {
         let listen = parse_listen(&config.server.listen)?;
         config.validate().map_err(HubStartError::Config)?;
@@ -448,6 +908,23 @@ impl Hub {
         for (path, _) in profiles.entries() {
             site.reserve_path(path);
         }
+        // R13: freeze the failure page before the site is moved into the Hub. It
+        // is the same page `Hub::http_failure_response` produces, bounded by
+        // §9.2's 16 KiB.
+        let failure_page = match site.failure(FailureStage::HttpPreAuth) {
+            StageResponse::Http(response) => FailurePage {
+                status: response.status,
+                content_type: response.content_type,
+                cache_control: response.cache_control,
+                body: Bytes::from(response.body),
+            },
+            _ => FailurePage {
+                status: 404,
+                content_type: "text/html; charset=utf-8",
+                cache_control: "no-store",
+                body: Bytes::new(),
+            },
+        };
 
         let acl = config.acl_table()?;
         let relay = config.relay_allow();
@@ -514,23 +991,44 @@ impl Hub {
                      PostgreSQL or keep the authority on a trusted network"
                 );
             }
-            NonceAuthority::Networked(Box::new(NetworkedNonceStore::connect(
+            // Each Hub host keeps an explicit durable local witness even though the
+            // nonce authority itself is remote. Config validation requires this path
+            // to be set alongside the DSN.
+            let witness = config
+                .server
+                .auth_nonce_witness
+                .as_ref()
+                .expect("validated PostgreSQL witness path");
+            NonceAuthority::Networked(Box::new(NetworkedNonceStore::connect_with_witness(
                 dsn,
                 nonce_config,
                 clock.now(),
+                witness,
             )?))
         } else {
             NonceAuthority::Log(Box::new(DurableNonceStore::in_memory(nonce_config)?))
         };
-        if let Some(reason) = nonces.loss_reason() {
+        if let Some(reason) = nonces.loss_reason(clock.now().wall_secs) {
             // Authentication is closed for 2W + margin and reopens by itself;
-            // the operator still needs to know the log was damaged.
+            // the operator still needs to know the nonce authority was lost.
             tracing::warn!(
-                path = %nonces.path().unwrap_or_else(|| std::path::Path::new("")).display(),
-                "authentication nonce log is unusable: {reason}; refusing new \
+                path = ?nonces.path(),
+                endpoint = ?nonces.endpoint(),
+                "authentication nonce authority is quarantined: {reason}; refusing new \
                  authentications until the hold expires (§5.1)"
             );
         }
+
+        // R13: one process-wide entry-resource boundary unless this Hub was
+        // built with explicit limits. Two default Hubs therefore share the same
+        // 64 body slots, the same 64 site responses and the same 64 failure
+        // responses, instead of each creating a quota that only looks like a
+        // process hard limit.
+        let admission = if limits == EntryLimits::default() {
+            EntryAdmission::process_shared()
+        } else {
+            Arc::new(EntryAdmission::new(limits))
+        };
 
         Ok(Hub {
             hub_id: config.server.hub_id.clone(),
@@ -541,15 +1039,26 @@ impl Hub {
             acl,
             relay,
             egress,
+            resolver,
             nonces: Mutex::new(nonces),
             binds: Mutex::new(BindProofRegistry::new()),
             registry: Mutex::new(Registry::new(config.server.hub_id.clone())),
             active_sessions: Mutex::new(BTreeMap::new()),
+            candidate_groups: Mutex::new(HashMap::new()),
             sessions: Sessions::new(),
-            guards: Arc::new(DosGuards::new()),
+            closed_leg_snapshots: Mutex::new(VecDeque::new()),
+            closed_leg_snapshots_evicted: AtomicU64::new(0),
+            auth_attempts: AtomicUsize::new(0),
+            opens_received: AtomicUsize::new(0),
+            task_counters: Arc::new(HubTaskCounters::default()),
+            guards: Arc::new(DosGuards::with_source_cap(limits.max_source_buckets)),
+            admission,
+            failure_page,
             clock,
             session_ttl_secs: DEFAULT_SESSION_TTL_SECS,
             config,
+            #[cfg(test)]
+            gate: Mutex::new(CloseSessionGate::new()),
         })
     }
 
@@ -596,9 +1105,61 @@ impl Hub {
         &self.egress
     }
 
+    /// Resolver used for Hub-exit targets; cloned into each dialing task.
+    pub(crate) fn address_resolver(&self) -> Arc<dyn AddressResolver> {
+        Arc::clone(&self.resolver)
+    }
+
     /// Number of live sessions.
     pub fn session_count(&self) -> usize {
         self.sessions.len()
+    }
+
+    /// Snapshot the number of registered Hub data-plane stream tasks.
+    ///
+    /// Each TCP/UDP exit or relay task claims one per-session stream slot before it
+    /// starts and unregisters it when it ends. This is not a count of HTTP carrier
+    /// handlers or Hub-wide timer tasks; the aggregate is not globally atomic while
+    /// sessions are changing.
+    pub fn active_stream_task_count(&self) -> usize {
+        self.sessions
+            .snapshot()
+            .into_iter()
+            .map(|entry| entry.live_streams())
+            .sum()
+    }
+
+    /// Snapshot manually spawned Hub-owned task futures.
+    pub fn task_counts(&self) -> HubTaskCounts {
+        self.task_counters.snapshot()
+    }
+
+    pub(crate) fn track_task(&self, kind: HubTaskKind) -> HubTaskGuard {
+        self.task_counters.track(kind)
+    }
+
+    /// Snapshot the number of current WebSocket and SSE session owners.
+    ///
+    /// Each entry's two flags are read under one pump lock; the entire set is not
+    /// globally atomic while sessions or carriers change concurrently.
+    pub fn carrier_owner_counts(&self) -> CarrierOwnerCounts {
+        self.sessions.snapshot().into_iter().fold(
+            CarrierOwnerCounts::default(),
+            |mut counts, entry| {
+                let (websocket, sse) = entry.carrier_owner_flags();
+                counts.websocket += usize::from(websocket);
+                counts.sse += usize::from(sse);
+                counts
+            },
+        )
+    }
+
+    /// Cumulative authentication and Open callbacks since this Hub was created.
+    pub fn auth_open_counts(&self) -> AuthOpenCounts {
+        AuthOpenCounts {
+            auth_attempts: self.auth_attempts.load(Ordering::SeqCst),
+            opens_received: self.opens_received.load(Ordering::SeqCst),
+        }
     }
 
     /// Node ids with a live lease, sorted.
@@ -612,6 +1173,19 @@ impl Hub {
     /// Number of nodes with a live lease.
     pub fn registered_node_count(&self) -> usize {
         self.registry.lock().expect("registry mutex").node_count()
+    }
+
+    /// R11 E2: a read-only scalar snapshot of the registry's mutation history.
+    ///
+    /// Observation only — no caller feeds a counter back into a decision. It is
+    /// what lets a test show that a late callback from a superseded
+    /// `(session_id, epoch)` really reached the registry and was refused there,
+    /// instead of only asserting that the newer lease happened to survive.
+    pub fn registry_snapshot(&self) -> wsnet_registry::RegistryMutationCounts {
+        self.registry
+            .lock()
+            .expect("registry mutex")
+            .mutation_counts()
     }
 
     /// Service names one node currently publishes, sorted.
@@ -643,6 +1217,216 @@ impl Hub {
         Some(entry)
     }
 
+    /// Read-only observation of one live node session's sending-direction recovery budget.
+    ///
+    /// The entry is resolved with the same registry-lease/session-table lookup the
+    /// Hub already uses for a node's session, so a missing, closed, or replaced
+    /// session resolves to `None` instead of to a stale entry; a returned snapshot
+    /// can therefore never describe a different session's or epoch's accounting.
+    ///
+    /// The session handle is cloned and every Hub lock (registry, session table, pump)
+    /// has already been released before the core is read, so this observation holds no
+    /// Hub lock across the query and creates no strong reference from the session back
+    /// to the Hub.
+    ///
+    /// This is an observation only. It never grants, reserves, refunds, resets, or
+    /// advances budget, admission, clocks, or carrier state, and a snapshot's optimistic
+    /// pending aggregates must not be read as an admission decision.
+    pub fn submission_snapshot(
+        &self,
+        node_id: &str,
+    ) -> Option<wsnet_session::RecoveryBudgetSnapshot> {
+        // The temporary `SharedSession` is dropped at the end of this statement, so the
+        // registry and session-table locks are gone and no `Hub` lock is held below.
+        let handle = self.session_for_node(node_id)?.handle.clone();
+        Some(handle.submission().snapshot())
+    }
+
+    /// Read-only residence figures for one live node session.
+    ///
+    /// The session is resolved with the same registry-lease/session-table lookup the
+    /// Hub already uses, so a missing, closed or replaced session resolves to `None`
+    /// instead of a stale entry. Every lock (registry, session table, pump) is
+    /// released before the engine snapshot is taken, so the read holds no Hub lock
+    /// across the query, creates no strong reference from the session back to the
+    /// Hub, and never runs a callback under a lock.
+    ///
+    /// This is an observation only: it grants, reserves, refunds and advances
+    /// nothing. Because the engine and session figures are read in two separate
+    /// steps, a session changing concurrently can make them differ by the traffic in
+    /// between; that is why a caller reads it twice and treats equality as a
+    /// quiescence check rather than as an atomic total.
+    pub fn residency_snapshot(&self, node_id: &str) -> Option<HubResidency> {
+        let entry = self.session_for_node(node_id)?;
+        let engine = entry.handle.clone();
+        let session = entry.residency_snapshot();
+        let owners = self.carrier_owner_counts();
+        Some(HubResidency {
+            engine: engine.queue_residency(),
+            session,
+            tasks: self.task_counts(),
+            websocket_owners: owners.websocket,
+            sse_owners: owners.sse,
+        })
+    }
+
+    /// The live stream ids of one node session's engine (R10 D5-d, read-only).
+    ///
+    /// The session is resolved through the same registry-lease/session-table lookup
+    /// [`Self::residency_snapshot`] uses, so a missing, closed or replaced session
+    /// resolves to `None` rather than a stale entry, and every Hub lock is released
+    /// before the engine is read. These are the engine's own ids: the per-leg
+    /// association a session-wide total cannot give. The call grants, reserves and
+    /// refunds nothing and exposes no handle, permit or callback.
+    pub fn stream_ids(&self, node_id: &str) -> Option<Vec<u64>> {
+        let handle = self.session_for_node(node_id)?.handle.clone();
+        Some(handle.stream_ids())
+    }
+
+    /// Read-only numeric counters of one live node session's responsibility pool.
+    ///
+    /// The session is resolved through the same registry-lease/session-table
+    /// lookup as [`Self::stream_ids`], so a missing, closed or replaced session is
+    /// `None` rather than a stale reading. These are the pool's own existing
+    /// counters and occupancy; the call grants, refuses, retires and evicts
+    /// nothing.
+    pub fn liability_pool_counters(
+        &self,
+        node_id: &str,
+    ) -> Option<wsnet_session::LiabilityPoolCounters> {
+        let handle = self.session_for_node(node_id)?.handle.clone();
+        Some(handle.liability_pool_counters())
+    }
+
+    /// Read-only numeric sizes of one live node session's applied-receiver tables.
+    ///
+    /// Same resolution and same limits as [`Self::liability_pool_counters`]:
+    /// lengths and watermarks of bounded tables the session already owns, with no
+    /// table created, dropped or mutated.
+    pub fn liability_receiver_table_sizes(
+        &self,
+        node_id: &str,
+    ) -> Option<wsnet_session::ReceiverTableSizes> {
+        let handle = self.session_for_node(node_id)?.handle.clone();
+        Some(handle.liability_receiver_table_sizes())
+    }
+
+    /// Read-only liability counters of one live node session's engine (R06).
+    pub fn liability_counters(
+        &self,
+        node_id: &str,
+    ) -> Option<wsnet_session::LiabilityCounters> {
+        let handle = self.session_for_node(node_id)?.handle.clone();
+        Some(handle.liability_counters())
+    }
+
+    /// One live stream's numeric engine figures in one node session (R10 D5-d).
+    ///
+    /// `None` when the session is gone or the stream is no longer live. Read-only
+    /// observation of the engine's own counters; it is not an admission decision.
+    pub fn stream_numbers(
+        &self,
+        node_id: &str,
+        stream_id: u64,
+    ) -> Option<wsnet_session::StreamNumbers> {
+        let handle = self.session_for_node(node_id)?.handle.clone();
+        handle.stream_numbers(stream_id)
+    }
+
+    /// One node session's read-only stream lifecycle counters (R10 D5-d).
+    pub fn stream_lifecycle_counts(
+        &self,
+        node_id: &str,
+    ) -> Option<wsnet_session::StreamLifecycleCounts> {
+        let handle = self.session_for_node(node_id)?.handle.clone();
+        Some(handle.stream_lifecycle_counts())
+    }
+
+    /// One node session's bounded read-only phase trace (R10 D5-d).
+    ///
+    /// The fixed numeric `(stream_id, phase, seq)` ring of that session's engine,
+    /// plus its overflow count. Session-scoped on purpose: the Hub builds a chain
+    /// from several sessions, and a single per-session sequence is what makes
+    /// "which leg was created first and retired first" an integer comparison inside
+    /// one engine instead of a guess across engines.
+    pub fn stream_phase_trace(&self, node_id: &str) -> Option<wsnet_session::StreamPhaseTrace> {
+        let handle = self.session_for_node(node_id)?.handle.clone();
+        Some(handle.stream_phase_trace())
+    }
+
+    /// The retained numeric release record of the most recently closed session for
+    /// `node_id` (R10 F1 close, read-only).
+    ///
+    /// [`Self::stream_phase_trace`] resolves its session through
+    /// [`Self::session_for_node`], so it stops answering the instant the session
+    /// leaves the Hub's table — including in the one synchronous teardown that
+    /// first released the session's legs through the engine's own release edge.
+    /// This accessor is the bounded residue of that same release: the engine's own
+    /// phase trace, copied at the write point inside `Hub::close_session`, so the
+    /// `Retired` edges remain observable after the session is unresolvable.
+    ///
+    /// It returns the most recent snapshot retained for this node id, or `None`
+    /// when no teardown was retained. It copies numbers only, holds no Hub lock
+    /// across a query, takes no engine lock across an `await`, creates no strong
+    /// reference from a session back to the Hub, and does not change what
+    /// [`Self::session_for_node`] resolves — relay and data-plane behaviour are
+    /// untouched.
+    pub fn retained_closed_stream_phase_trace(
+        &self,
+        node_id: &str,
+    ) -> Option<wsnet_session::StreamPhaseTrace> {
+        let snapshots = self
+            .closed_leg_snapshots
+            .lock()
+            .expect("closed leg snapshots mutex");
+        snapshots
+            .iter()
+            .rev()
+            .find(|snapshot| snapshot.node_id == node_id)
+            .map(|snapshot| snapshot.trace.clone())
+    }
+
+    /// The engine's own owned-pool numbers as copied at the same real release edge
+    /// [`Self::retained_closed_stream_phase_trace`] reads (R10 E2-d, read-only).
+    ///
+    /// Same shape and the same bounds as that accessor: the most recent retained row
+    /// for this node id, copied numbers only, no Hub lock held across a query, no
+    /// engine lock across an `await`, and no strong reference back to a session. A
+    /// missing or evicted row is `None`, which must never be read as zero: the
+    /// distinction is printed and asserted separately by its callers.
+    pub fn retained_closed_stream_residency(
+        &self,
+        node_id: &str,
+    ) -> Option<wsnet_session::QueueResidency> {
+        let snapshots = self
+            .closed_leg_snapshots
+            .lock()
+            .expect("closed leg snapshots mutex");
+        snapshots
+            .iter()
+            .rev()
+            .find(|snapshot| snapshot.node_id == node_id)
+            .map(|snapshot| snapshot.residency)
+    }
+
+    /// How many closed-session leg snapshots the bounded retention evicted so far
+    /// (R10 F1 close, read-only number). Non-zero means more teardowns were retained
+    /// than [`CLOSED_LEG_SNAPSHOT_SLOTS`] holds and the oldest record was dropped
+    /// rather than the retention growing.
+    pub fn closed_leg_snapshot_evictions(&self) -> u64 {
+        self.closed_leg_snapshots_evicted.load(Ordering::Acquire)
+    }
+
+    /// How many closed-session leg snapshots the bounded retention currently holds
+    /// (R10 F1 close, read-only number, never more than
+    /// [`CLOSED_LEG_SNAPSHOT_SLOTS`]).
+    pub fn closed_leg_snapshots_retained(&self) -> usize {
+        self.closed_leg_snapshots
+            .lock()
+            .expect("closed leg snapshots mutex")
+            .len()
+    }
+
     /// The stage-appropriate failure response for a request that was never
     /// upgraded and never started SSE (section 9.1).
     pub fn http_failure_response(&self) -> SiteResponse {
@@ -651,6 +1435,16 @@ impl Hub {
             // `Site::failure` only returns the other stages for the other stages.
             _ => SiteResponse::no_store(404, "text/html; charset=utf-8", Vec::new()),
         }
+    }
+
+    /// The Hub's immutable pre-auth failure page, bounded by §9.2's 16 KiB.
+    ///
+    /// This is the exact page [`Hub::http_failure_response`] builds, frozen once
+    /// so an over-budget failure response is byte-identical to a low-load one and
+    /// shares this single buffer instead of allocating another copy. The cloned
+    /// `Bytes` is a reference-counted handle to that one buffer.
+    pub(crate) fn failure_page(&self) -> FailurePage {
+        self.failure_page.clone()
     }
 
     /// The WebSocket close code a pre-authentication failure must use (section
@@ -663,11 +1457,65 @@ impl Hub {
     }
 
     /// Charges one unauthenticated connection to `ip` (section 9.2).
+    ///
+    /// The charge is taken *before* a POST body is collected, so the per-source
+    /// cap protects the read itself and not merely the decode that follows it.
     pub(crate) fn begin_unauthenticated(
         &self,
         ip: IpAddr,
     ) -> Result<UnauthenticatedConnection, GuardError> {
-        self.guards.begin_unauthenticated(ip)
+        self.guards
+            .begin_unauthenticated(ip, self.clock.now().monotonic_ms)
+    }
+
+    /// Charges one body read against the process-wide body budget (R13).
+    pub(crate) fn begin_body_read(&self) -> Result<BodyReadPermit, EntryRefusal> {
+        self.admission.begin_body_read()
+    }
+
+    /// Charges one normal-site response against the process-wide budget (R13).
+    pub(crate) fn begin_site_response(&self) -> Result<ResponsePermit, EntryRefusal> {
+        self.admission.begin_site_response()
+    }
+
+    /// Charges one failure-appearance response against its own budget (R13).
+    pub(crate) fn begin_failure_response(&self) -> Result<ResponsePermit, EntryRefusal> {
+        self.admission.begin_failure_response()
+    }
+
+    /// Records one body read that ended at the existing handshake deadline.
+    pub(crate) fn note_body_timeout(&self) {
+        self.admission.note_body_timeout();
+    }
+
+    /// A read-only numeric snapshot of the R13 entry budgets.
+    ///
+    /// This is an observation only: it grants, reserves, refunds and advances
+    /// nothing. It reports owner counts, byte reservations, capacities and
+    /// cumulative refusals/timeouts — never a secret, a nonce, a permit, a
+    /// ticket, an engine `Inner` or a callback. The per-source half comes from
+    /// this Hub's own table; the global half comes from the shared boundary, so
+    /// two Hubs in one process report the same body/site/failure numbers.
+    ///
+    /// The accepted-connection numbers come from the same boundary that
+    /// [`Hub::serve`] charges *before* `accept()`, so a socket that has not sent
+    /// a header is included. `accepted_connections_current` counts owned sockets
+    /// while `accept_reservations_current` counts policy slots that have not
+    /// become a socket yet (an idle accept loop holds one): the sum is the hard
+    /// bound, and only the former is the socket gauge.
+    pub fn preauth_snapshot(&self) -> PreauthSnapshot {
+        self.admission.snapshot_with(&self.guards)
+    }
+
+    /// A read-only numeric snapshot of the §5.1 nonce authority.
+    ///
+    /// Pure counts and capacities only: the record count, the per-node and
+    /// global caps, whether authentication is on hold, and the configured hold
+    /// window. No key, nonce, credential or record is read out, and the call
+    /// neither registers, purges nor advances anything.
+    pub fn nonce_snapshot(&self) -> NonceAuthoritySnapshot {
+        let now = self.clock.now();
+        self.nonces.lock().expect("nonce mutex").snapshot(now)
     }
 
     /// The router serving every endpoint (section 11).
@@ -679,6 +1527,24 @@ impl Hub {
     ///
     /// Connection information is required for section 9.2's per-source budgets, so
     /// the service is built with connect info rather than a bare make-service.
+    ///
+    /// # R13: the accepted-connection bound is enforced before `accept()`
+    ///
+    /// This loop is the same accept →
+    /// `auto::Builder::serve_connection_with_upgrades` shape `axum::serve` uses
+    /// (`axum-0.7.9/src/serve.rs`), with the two changes §719 requires:
+    ///
+    /// * the charge is a **reservation taken before `accept()`**, so a peer that
+    ///   connects and never sends a header owns a charged socket, no socket is
+    ///   ever owned uncharged, and `reservations + owned <= max_accepted_connections`;
+    /// * every connection task is owned by this `JoinSet`, so cancelling `serve`
+    ///   aborts and releases the tasks (and their charges) instead of detaching
+    ///   them with no owner.
+    ///
+    /// At the bound the loop takes **no socket at all**: the pending peer waits in
+    /// the kernel accept queue (or the kernel drops it when that queue is full).
+    /// There is no request at that point, so no HTTP bytes — and therefore no 404
+    /// — are written for a refused connection.
     pub async fn serve(self: Arc<Self>, listener: TcpListener) -> std::io::Result<()> {
         let router = self.router();
         // One supervisor for the whole Hub rather than a task per session: the work
@@ -691,13 +1557,103 @@ impl Hub {
         // what the restart tests measure, and a strong reference here made them fail.
         {
             let hub = Arc::downgrade(&self);
-            tokio::spawn(async move { Self::supervise_recovery(hub).await });
+            let task = self.track_task(HubTaskKind::RecoverySupervisor);
+            tokio::spawn(async move {
+                let _task = task;
+                Self::supervise_recovery(hub).await;
+            });
         }
-        axum::serve(
-            listener,
-            router.into_make_service_with_connect_info::<SocketAddr>(),
-        )
-        .await
+
+        let mut connections: JoinSet<()> = JoinSet::new();
+        loop {
+            // A finished task has already returned its charge; reaping it here just
+            // drops the handle so the set does not accumulate them.
+            while let Some(joined) = connections.try_join_next() {
+                let _ = joined;
+            }
+
+            // Reserve before accepting: this is the hard bound on owned sockets.
+            let permit = match self.admission.reserve_accept() {
+                Ok(permit) => permit,
+                Err(EntryRefusal::Connections) => {
+                    // At the bound: accept nothing. A slot can only come back from
+                    // an owned connection task, so wait for one to finish. When
+                    // the set is empty the capacity is held outside this loop and
+                    // the only safe thing left is to yield rather than spin.
+                    if connections.is_empty() {
+                        tokio::task::yield_now().await;
+                    } else {
+                        let _ = connections.join_next().await;
+                    }
+                    continue;
+                }
+                Err(_) => unreachable!("only the connection budget refuses a reservation"),
+            };
+
+            let (tcp_stream, remote_addr) = match listener.accept().await {
+                Ok(accepted) => accepted,
+                Err(error) => {
+                    drop(permit);
+                    // The policy axum's accept loop applies: transient socket
+                    // errors are retried immediately, anything else is reported
+                    // and retried after a second.
+                    if !matches!(
+                        error.kind(),
+                        std::io::ErrorKind::ConnectionRefused
+                            | std::io::ErrorKind::ConnectionAborted
+                            | std::io::ErrorKind::ConnectionReset
+                    ) {
+                        tracing::error!(error = %error, "accept error");
+                        tokio::time::sleep(Duration::from_secs(1)).await;
+                    }
+                    continue;
+                }
+            };
+
+            let permit = permit.bind();
+            let token = permit.task_token();
+            let connection_router = router.clone();
+            connections.spawn(async move {
+                // The charge travels *inside* the socket wrapper, so it follows
+                // the socket even when hyper hands it to an upgraded protocol
+                // (an upgraded connection therefore stays inside the bound for as
+                // long as its socket is open). The token is this task's own
+                // classification handle: it counts `retired` if the task reaches
+                // the end of its own IO, `cancelled` if this task is aborted.
+                let socket = ChargedStream::new(tcp_stream, permit);
+                // `ConnectInfo` is what section 9.2's per-source budget reads, and
+                // it is the *socket* peer address. This inserts the same
+                // `ConnectInfo::<SocketAddr>` extension
+                // `Router::into_make_service_with_connect_info` inserts, using
+                // public API only (`IncomingStream` has private fields).
+                let service = hyper::service::service_fn(
+                    move |mut request: axum::http::Request<hyper::body::Incoming>| {
+                        let mut router = connection_router.clone();
+                        request
+                            .extensions_mut()
+                            .insert(axum::extract::ConnectInfo(remote_addr));
+                        // `Router`'s own future already resolves to
+                        // `Ok(Response)`; the trait's `Error` is `Infallible`.
+                        async move { router.call(request).await }
+                    },
+                );
+                let result = hyper_util::server::conn::auto::Builder::new(TokioExecutor::new())
+                    // upgrades are needed for websockets
+                    .serve_connection_with_upgrades(TokioIo::new(socket), service)
+                    .await;
+                // The task reached the end of its own IO (EOF, error or a
+                // completed upgrade): classify it as retired rather than
+                // cancelled.
+                token.finished();
+                match result {
+                    Ok(()) => {}
+                    Err(_error) => {
+                        // This is what a client that connects and leaves without
+                        // sending a request looks like.
+                    }
+                }
+            });
+        }
     }
 
     /// §7.3's recovery and §7.4's deadline, for every session, on a timer.
@@ -718,6 +1674,7 @@ impl Hub {
                 // The Hub is gone; so is everything this task could act on.
                 return;
             };
+            hub.reap_candidate_groups();
             for entry in hub.sessions.snapshot() {
                 if entry.is_closed() {
                     continue;
@@ -727,6 +1684,13 @@ impl Hub {
                 // late exactly when a stream is stalled.
                 if entry.handle.flush_progress() > 0 {
                     entry.flush_outbound();
+                }
+                // Liability clocks and the Hub→node proof challenge: on this
+                // independent timer, so a peer that stops sending is still judged
+                // on the frozen 2 s due / 12 s expiry instead of being believed.
+                hub.liability_tick(&entry);
+                if entry.is_closed() {
+                    continue;
                 }
                 entry.resume_stalled_streams();
                 hub.fail_unrecoverable_streams(&entry);
@@ -752,10 +1716,11 @@ impl Hub {
                 stream_id,
                 "a receive gap outlived its recovery window; failing the stream"
             );
-            if let Err(error) = entry
-                .handle
-                .send_reset(stream_id, wsnet_session::ResetReason::Timeout)
-            {
+            if let Err(error) = entry.handle.send_reset_observed(
+                stream_id,
+                wsnet_session::ResetReason::Timeout,
+                "hub_fail_unrecoverable_timeout",
+            ) {
                 tracing::debug!(%error, "cannot reset an unrecoverable stream");
             }
             self.on_stream_event(
@@ -797,6 +1762,78 @@ impl Hub {
             // A newer epoch already owns this id; nothing to tear down.
             return;
         }
+        // R10 F1/G1: section 5.3 tears this session down without waiting for its
+        // peer, and section 7.1 gives every leg its own local mapping — so each leg
+        // this session still has installed is released through the engine's own
+        // release edge, in the strict reverse of the order the legs were installed.
+        // That is the local teardown order the account fixes, and it runs before
+        // the session is removed from the table or its stream tasks lose their
+        // sinks, so a leg is never released only as a side effect of a task ending.
+        // The order comes from the session's own installation record and never from
+        // numeric stream ids, which are allocated per direction.
+        // The sequence the engine's bounded ring had reached *before* the release.
+        // It is the border that separates the `Retired` records this teardown is
+        // about to publish from an earlier release that is still in the ring, so
+        // the retained record below can never attribute an old edge to this
+        // session's teardown.
+        let release_border = entry
+            .handle
+            .stream_phase_trace()
+            .entries
+            .iter()
+            .map(|event| event.seq)
+            .max()
+            .unwrap_or(0);
+        entry.release_installed_streams_reverse();
+        // R10 F1 close: the release this teardown just performed must stay
+        // observable after the session leaves the table, because every live
+        // observation surface (`stream_phase_trace`, `stream_ids`,
+        // `stream_lifecycle_counts`, ...) resolves through `session_for_node`,
+        // which stops answering at `remove_if_epoch` below. What is retained is a
+        // pure numeric copy — the engine's own bounded trace and counters, plus the
+        // ids of the `Retired` records the release itself published — so a `Retired`
+        // edge is only ever the engine's own record for a real numeric stream id.
+        // Nothing is fabricated, no sequence is filled in, and nothing here grants,
+        // reserves, refunds or advances any budget, credit, deadline or admission.
+        let release_trace = entry.handle.stream_phase_trace();
+        let release_counts = entry.handle.stream_lifecycle_counts();
+        // R10 E2-d: the engine's own owned-pool numbers on the same real release
+        // edge. Copied, never recomputed and never forced to zero, so a retained
+        // row that is non-zero is an honest non-zero reading.
+        let release_residency = entry.handle.queue_residency();
+        let retired_stream_ids: Vec<u64> = release_trace
+            .entries
+            .iter()
+            .filter(|event| {
+                event.phase == wsnet_session::StreamPhase::Retired && event.seq > release_border
+            })
+            .map(|event| event.stream_id)
+            .collect();
+        let snapshot = ClosedLegSnapshot {
+            node_id: entry.node_id.clone(),
+            retired_stream_ids,
+            trace: release_trace,
+            counts: release_counts,
+            residency: release_residency,
+        };
+        tracing::debug!(
+            node_id = %snapshot.node_id,
+            reason,
+            released_legs = snapshot.retired_stream_ids.len(),
+            close_stream_calls = snapshot.counts.close_stream_calls,
+            ring_overflow = snapshot.trace.overflow,
+            "retaining the closed session's per-leg release record (bounded, numeric)"
+        );
+        // The push is the only mutation, it is bounded, and it holds no `await`:
+        // a full queue evicts its oldest entry and counts the eviction.
+        if let Ok(mut snapshots) = self.closed_leg_snapshots.lock() {
+            while snapshots.len() >= CLOSED_LEG_SNAPSHOT_SLOTS {
+                snapshots.pop_front();
+                self.closed_leg_snapshots_evicted
+                    .fetch_add(1, Ordering::AcqRel);
+            }
+            snapshots.push_back(snapshot);
+        }
         if !self.sessions.remove_if_epoch(session_id, epoch) {
             return;
         }
@@ -806,13 +1843,7 @@ impl Hub {
         // task loses its sink and frees its target socket.
         entry.close_streams();
         let node_id = entry.node_id.clone();
-        let released = matches!(
-            self.registry
-                .lock()
-                .expect("registry mutex")
-                .unregister(&node_id, session_id, epoch),
-            Ok(true)
-        );
+        let released = self.lease_unregister_attempt(&node_id, session_id, epoch);
         match released {
             true => tracing::debug!(%node_id, reason, "node lease released"),
             false => tracing::debug!(
@@ -826,6 +1857,108 @@ impl Hub {
         if released {
             self.broadcast_peer_lists();
         }
+    }
+
+    /// The one production entry point that releases a node lease for a teardown (§5.5).
+    ///
+    /// Every teardown path — the ordinary one and the test-only deferred resume, which
+    /// re-enters *this* function with the identity the producer captured — releases the
+    /// lease here, so the registry's own `(session_id, epoch)` guard is the only thing
+    /// that decides whether the mutation applies.
+    fn lease_unregister_attempt(
+        &self,
+        node_id: &str,
+        session_id: &[u8; 16],
+        epoch: &[u8; 16],
+    ) -> bool {
+        #[cfg(test)]
+        if self.hold_deferred_unregister(node_id, session_id, epoch) {
+            // The producer really reached its unregister stage for this identity;
+            // the action is held (bounded, capacity one) so the caller's next
+            // generation can register first. The registry is untouched here, its
+            // mutex is not held, and no lock is held across an `await`.
+            return false;
+        }
+        let mut registry = self.registry.lock().expect("registry mutex");
+        matches!(
+            registry.unregister(node_id, session_id, epoch),
+            Ok(true)
+        )
+    }
+
+    /// R11 E2: holds one real teardown for the identity the test armed.
+    ///
+    /// Returns `true` only for the first attempt that matches exactly the armed
+    /// `(session_id, epoch)`: the producer's own `node_id` and identity are recorded
+    /// as the pending action (pure fields, capacity one) and the ordinary unregister
+    /// is skipped. A later resume re-enters [`Hub::lease_unregister_attempt`] with the
+    /// same identity, and this returns `false` so the real guard runs.
+    #[cfg(test)]
+    fn hold_deferred_unregister(
+        &self,
+        node_id: &str,
+        session_id: &[u8; 16],
+        epoch: &[u8; 16],
+    ) -> bool {
+        let mut gate = self.gate.lock().expect("close-session gate mutex");
+        if gate.hit || gate.expected != Some((*session_id, *epoch)) {
+            return false;
+        }
+        let lease_revision_before = self.registry_revision();
+        gate.hit = true;
+        gate.hit_count += 1;
+        gate.pending = Some(DeferredUnregister {
+            node_id: node_id.to_string(),
+            session_id: *session_id,
+            epoch: *epoch,
+            lease_revision_before,
+        });
+        true
+    }
+
+    /// R11 E2: the registry revision the deferred action observed.
+    #[cfg(test)]
+    fn registry_revision(&self) -> u64 {
+        self.registry
+            .lock()
+            .expect("registry mutex")
+            .mutation_counts()
+            .revision
+    }
+
+    /// R11 E2: resumes the single held teardown through [`Hub::lease_unregister_attempt`].
+    ///
+    /// The pending action is taken out and the gate lock is dropped before the registry
+    /// is touched, so the resume never waits while holding a Hub lock. The before/after
+    /// registry snapshots describe what the real guard did with the *old* identity: an
+    /// applied delta of zero with a refused-stale delta of one is the stale refusal.
+    #[cfg(test)]
+    fn resume_deferred_unregister(&self) -> Option<DeferredUnregister> {
+        let pending = {
+            let mut gate = self.gate.lock().expect("close-session gate mutex");
+            gate.pending.take()?
+        };
+        {
+            let mut gate = self.gate.lock().expect("close-session gate mutex");
+            gate.resume_attempted += 1;
+        }
+        let before = self.registry_snapshot();
+        let released =
+            self.lease_unregister_attempt(&pending.node_id, &pending.session_id, &pending.epoch);
+        let after = self.registry_snapshot();
+        {
+            let mut gate = self.gate.lock().expect("close-session gate mutex");
+            gate.resume_refused_delta = after
+                .unregister_refused_stale
+                .saturating_sub(before.unregister_refused_stale);
+            gate.resume_applied_delta = after
+                .unregister_applied
+                .saturating_sub(before.unregister_applied);
+            gate.resume_not_registered = !released
+                && !self.is_node_registered(&pending.node_id)
+                && after.unregister_applied == before.unregister_applied;
+        }
+        Some(pending)
     }
 
     /// Sends every ready session the `PeerList` snapshot it is entitled to see
@@ -875,6 +2008,7 @@ impl Hub {
         record: &Record,
         peer: IpAddr,
     ) -> Result<AuthSuccess, AuthFailure> {
+        self.auth_attempts.fetch_add(1, Ordering::SeqCst);
         if record.kind != MessageKind::Auth || !record.payload.is_empty() {
             return Err(AuthFailure::Malformed);
         }
@@ -882,6 +2016,7 @@ impl Hub {
             AuthFields::from_canonical(&record.metadata).map_err(|_| AuthFailure::Malformed)?;
 
         let now = self.clock.now();
+        self.reap_candidate_groups();
         self.guards
             .spend_auth_token(peer, now.monotonic_ms)
             .map_err(|_| AuthFailure::RateLimited)?;
@@ -919,13 +2054,43 @@ impl Hub {
 
         let session_id = fresh_session_id();
         let session_epoch = fresh_epoch();
-        // §5.5: this is now the node's session of record. Recording it here,
-        // rather than when `Hello` arrives, is what lets a session that a newer
-        // authentication has already replaced be refused its `Hello`.
-        self.active_sessions
-            .lock()
-            .expect("active session mutex")
-            .insert(fields.node_id.clone(), session_id);
+        // Auth only stages a candidate. Ownership changes later, atomically, after
+        // the candidate proves a carrier binding (or completes WS bootstrap).
+        let group_key = (fields.node_id.clone(), fields.candidate_group_id);
+        {
+            let mut groups = self.candidate_groups.lock().expect("candidate group mutex");
+            if !groups.contains_key(&group_key)
+                && groups.iter().any(|((node, _), group)| {
+                    node == &fields.node_id
+                        && group.winner.is_none()
+                        && group.expires_at_ms > now.monotonic_ms
+                })
+            {
+                return Err(AuthFailure::CandidateUnavailable);
+            }
+            let group = groups.entry(group_key).or_insert_with(|| CandidateGroup {
+                expires_at_ms: now.monotonic_ms.saturating_add(10_000),
+                candidates: HashMap::new(),
+                cancelled: HashSet::new(),
+                winner: None,
+            });
+            if group.expires_at_ms <= now.monotonic_ms {
+                *group = CandidateGroup {
+                    expires_at_ms: now.monotonic_ms.saturating_add(10_000),
+                    candidates: HashMap::new(),
+                    cancelled: HashSet::new(),
+                    winner: None,
+                };
+            }
+            if group.winner.is_some()
+                || group.cancelled.contains(&fields.attempt_id)
+                || group.candidates.len() >= 2
+                || group.candidates.contains_key(&fields.attempt_id)
+            {
+                return Err(AuthFailure::CandidateUnavailable);
+            }
+            group.candidates.insert(fields.attempt_id, session_id);
+        }
         let authok = AuthOkFields {
             session_id,
             session_epoch,
@@ -938,20 +2103,34 @@ impl Hub {
         let authok_record = Record::new(MessageKind::AuthOk, authok.to_canonical(&mac));
 
         let keys = Arc::new(session_keys(psk, &fields, &authok));
-        let config = SessionConfig::new(
-            self.hub_id.clone(),
-            fields.node_id.clone(),
-            session_id,
-            session_epoch,
-            Side::Hub,
-        );
+        let config = SessionConfig {
+            // A's wiring: the Hub's §7.5 windows are the configured ones. The
+            // defaults of both keys are the shipped constants, so an unchanged
+            // document keeps exactly `SessionConfig::new`'s budgets.
+            flow_window: self.config.server.flow_window_bytes,
+            session_window_bytes: self.config.server.session_window_bytes,
+            ..SessionConfig::new(
+                self.hub_id.clone(),
+                fields.node_id.clone(),
+                session_id,
+                session_epoch,
+                Side::Hub,
+            )
+        };
         let session = Session::new(config, session_keys(psk, &fields, &authok));
+        // Strict liability gate, phase one: the accepted `Auth` capability list is
+        // installed before `Hello`; the accepted `Hello` list completes it and a
+        // peer without both mandatory capabilities is refused at the Ready
+        // barrier instead of being silently served by the legacy path.
+        session.handle.liability_activate(authok.capabilities.clone(), Vec::new());
         session.handle.set_state(SessionState::Binding);
         let entry = Arc::new(SessionEntry::new(
             session_id,
             session_epoch,
             fields.node_id.clone(),
             fields.key_id.clone(),
+            fields.attempt_id,
+            fields.candidate_group_id,
             authok.expires_at,
             keys,
             session,
@@ -967,6 +2146,129 @@ impl Hub {
             entry,
             authok: authok_record,
         })
+    }
+
+    /// Promotes the first successfully bound candidate and releases its loser.
+    pub(crate) fn claim_candidate(&self, entry: &SharedSession) -> Result<(), BindFailure> {
+        // Arbitration expires independently of the winning session. A fresh carrier
+        // may bind its established winner after the group's tombstone is reaped,
+        // but a closed or stale epoch must never regain ownership through this path.
+        if entry.is_closed()
+            || !self.sessions.get(&entry.session_id).is_some_and(|current| {
+                current.epoch == entry.epoch && !current.is_closed()
+            })
+        {
+            return Err(BindFailure::CandidateLost);
+        }
+        if self.is_active_session(&entry.node_id, &entry.session_id) {
+            return Ok(());
+        }
+        let now = self.clock.now().monotonic_ms;
+        let key = (entry.node_id.clone(), entry.candidate_group_id);
+        let loser_sessions = {
+            let mut groups = self.candidate_groups.lock().expect("candidate group mutex");
+            let group = groups.get_mut(&key).ok_or(BindFailure::CandidateLost)?;
+            if group.expires_at_ms <= now || group.cancelled.contains(&entry.attempt_id) {
+                return Err(BindFailure::CandidateLost);
+            }
+            if group.candidates.get(&entry.attempt_id) != Some(&entry.session_id) {
+                return Err(BindFailure::CandidateLost);
+            }
+            match group.winner {
+                Some(winner) if winner != entry.session_id => return Err(BindFailure::CandidateLost),
+                Some(_) => Vec::new(),
+                None => {
+                    group.winner = Some(entry.session_id);
+                    let losers = group.candidates
+                        .iter()
+                        .filter_map(|(attempt, session)| {
+                            (*attempt != entry.attempt_id).then_some((*attempt, *session))
+                        })
+                        .collect::<Vec<_>>();
+                    for (attempt, _) in &losers {
+                        group.cancelled.insert(*attempt);
+                    }
+                    group.candidates.retain(|attempt, _| *attempt == entry.attempt_id);
+                    losers.into_iter().map(|(_, session)| session).collect::<Vec<_>>()
+                }
+            }
+        };
+
+        let previous = self
+            .active_sessions
+            .lock()
+            .expect("active session mutex")
+            .insert(entry.node_id.clone(), entry.session_id);
+        if let Some(previous) = previous.filter(|session_id| *session_id != entry.session_id) {
+            if let Some(old) = self.sessions.get(&previous) {
+                self.close_session(&old.session_id, &old.epoch, "candidate replaced active session");
+            }
+        }
+        for session_id in loser_sessions {
+            if let Some(loser) = self.sessions.get(&session_id) {
+                self.close_session(&loser.session_id, &loser.epoch, "lost Auth candidate arbitration");
+            }
+        }
+        tracing::info!(
+            node = %entry.node_id,
+            winner_attempt = %hex::encode(entry.attempt_id),
+            group = %hex::encode(entry.candidate_group_id),
+            "Auth candidate won after carrier binding"
+        );
+        Ok(())
+    }
+
+    /// Applies the ten-second candidate reclamation deadline.
+    fn reap_candidate_groups(&self) {
+        let now = self.clock.now().monotonic_ms;
+        let expired = {
+            let mut groups = self.candidate_groups.lock().expect("candidate group mutex");
+            let keys = groups
+                .iter()
+                .filter_map(|(key, group)| (group.expires_at_ms <= now).then_some(key.clone()))
+                .collect::<Vec<_>>();
+            keys.into_iter()
+                .filter_map(|key| groups.remove(&key))
+                .flat_map(|group| {
+                    let winner = group.winner;
+                    group.candidates
+                        .into_values()
+                        .filter(move |session| Some(*session) != winner)
+                })
+                .collect::<Vec<_>>()
+        };
+        for session_id in expired {
+            if let Some(entry) = self.sessions.get(&session_id) {
+                self.close_session(&entry.session_id, &entry.epoch, "candidate TTL expired");
+            }
+        }
+    }
+
+    /// Cancels the target attempt only when the sender is this group's active winner.
+    fn cancel_candidate(&self, winner: &SharedSession, attempt_id: [u8; 16]) {
+        let key = (winner.node_id.clone(), winner.candidate_group_id);
+        let target = {
+            let mut groups = self.candidate_groups.lock().expect("candidate group mutex");
+            let Some(group) = groups.get_mut(&key) else { return };
+            if group.winner != Some(winner.session_id) || attempt_id == winner.attempt_id {
+                return;
+            }
+            if group.cancelled.len() < 2 {
+                group.cancelled.insert(attempt_id);
+            }
+            group.candidates.remove(&attempt_id)
+        };
+        if let Some(session_id) = target {
+            if let Some(loser) = self.sessions.get(&session_id) {
+                self.close_session(&loser.session_id, &loser.epoch, "CancelCandidate received");
+            }
+        }
+        tracing::info!(
+            node = %winner.node_id,
+            winner_attempt = %hex::encode(winner.attempt_id),
+            cancelled_attempt = %hex::encode(attempt_id),
+            "Auth loser cancellation processed"
+        );
     }
 
     // -----------------------------------------------------------------------
@@ -1030,6 +2332,7 @@ impl Hub {
         {
             return Err(BindFailure::Replayed);
         }
+        self.claim_candidate(&entry)?;
         Ok(entry)
     }
 
@@ -1038,32 +2341,50 @@ impl Hub {
     // -----------------------------------------------------------------------
 
     /// Feeds sealed envelopes into a session and arbitrates whatever they produce.
-    pub(crate) fn feed_records(&self, entry: &SharedSession, envelopes: &[Vec<u8>]) {
+    ///
+    /// The returned [`FeedReceipt`] is the trusted-ingestion receipt for this
+    /// batch. It is the only thing a carrier may use as the section 5.3 carrier
+    /// barrier: the bytes themselves prove nothing, and neither does an HTTP 101,
+    /// a Pong or a local flush.
+    pub(crate) fn feed_records(
+        &self,
+        entry: &SharedSession,
+        envelopes: &[Vec<u8>],
+    ) -> FeedReceipt {
+        let mut receipt = FeedReceipt::default();
         for envelope in envelopes {
             match entry.handle.feed(envelope) {
-                Ok(()) => {}
+                Ok(()) => receipt.authenticated_record = true,
                 // Section 4.2 and section 7.3: a duplicated envelope is normal on
                 // a lossy carrier, so it is dropped rather than treated as an
-                // attack, and the rest of the batch still counts.
+                // attack, and the rest of the batch still counts. It is NOT an
+                // authentication proof for a carrier: the peer is echoing an
+                // envelope this session already consumed.
                 Err(SessionError::Replay(_)) => tracing::trace!(
                     session = %hex::encode(entry.session_id),
                     "dropping a replayed envelope"
                 ),
                 // Section 8: an unknown stream is refused explicitly. The engine
                 // has already declined to create anything for it, so this is an
-                // answer, never a new dial.
+                // answer, never a new dial. The envelope was still opened under
+                // this session's receive key and passed the replay window, so it
+                // is a genuine same-session record and counts as a carrier proof.
                 Err(SessionError::UnknownStream(stream_id)) => {
+                    receipt.authenticated_record = true;
                     tracing::debug!(
                         session = %hex::encode(entry.session_id),
                         stream_id,
                         "resetting a record for an unknown stream"
                     );
-                    let _ = entry
-                        .handle
-                        .send_reset(stream_id, ResetReason::ProtocolError);
+                    let _ = entry.handle.send_reset_observed(
+                        stream_id,
+                        ResetReason::ProtocolError,
+                        "hub_feed_unknown_stream",
+                    );
                 }
                 // Section 9.1: a forged or malformed record is counted and
-                // dropped; it never reaches business state.
+                // dropped; it never reaches business state. It is also not a
+                // carrier proof.
                 Err(_) => tracing::debug!(
                     session = %hex::encode(entry.session_id),
                     "dropping an unauthenticated envelope"
@@ -1080,6 +2401,7 @@ impl Hub {
         // out-of-order records and emitted no events at all. What the peer keeps
         // sending is the carrier's requests, so that is where the look belongs.
         entry.resume_stalled_streams();
+        receipt
     }
 
     /// Moves engine output to the downlink fan-out and handles the events a Hub
@@ -1087,6 +2409,23 @@ impl Hub {
     pub(crate) fn pump_session(&self, entry: &SharedSession) {
         for _ in 0..MAX_PUMP_ROUNDS {
             let round = entry.drain();
+            // The accounted business backlog is a bounded single-owner ledger; a
+            // refused push is recorded rather than silently dropped, and the session
+            // must fail loudly instead of continuing with a lost unstarted copy.
+            // This is the one place every carrier path passes through, so a
+            // WebSocket-only session cannot hide the overflow from a later POST.
+            if entry.accounted_backlog_overflowed() {
+                tracing::warn!(
+                    session = %hex::encode(entry.session_id),
+                    "accounted business backlog exceeded its frozen bound; closing the session"
+                );
+                self.close_session(
+                    &entry.session_id,
+                    &entry.epoch,
+                    "accounted business backlog overflow",
+                );
+                return;
+            }
             if round.events.is_empty() && !entry.needs_pump() {
                 return;
             }
@@ -1103,16 +2442,72 @@ impl Hub {
         );
     }
 
+    /// Re-check proof-applied terminals after delivery progress and supervisor ticks.
+    /// Missing Fin prefixes remain in the existing bounded receiver responsibility slot;
+    /// the original debt clock, not the first proof, decides eventual failure.
+    fn deliver_ready_liability_terminals(&self, entry: &SharedSession) {
+        for (stream_id, kind, frontier) in entry.handle.liability_takeover_terminals() {
+            match kind {
+                wsnet_session::RowKind::TermFin
+                    if entry.handle.liability_delivered(stream_id) < frontier => {}
+                wsnet_session::RowKind::TermFin => {
+                    // R06 E2: this terminal is synthetic, and the guard above has
+                    // already proved the full prefix reached the local stream task
+                    // (`liability_delivered >= frontier`). A natural retirement
+                    // unregisters the stream task before the engine releases the
+                    // core, so when this row is settled the route is frequently
+                    // gone; the old unknown-stream fallback then answered with a
+                    // ProtocolError Reset — a peer-visible kill of a stream the
+                    // peer had already legally finished, which the Node adopted as
+                    // `failed_unresolved`. Routing it directly preserves the live
+                    // owner's delivery; with no live owner the synthetic terminal
+                    // produces no peer-visible event, and the responsibility is
+                    // still settled by `liability_consume_terminal` below. Real
+                    // unknown Data/Fin/Ready/OpenResult events do not come through
+                    // this path and keep their Reset fallback unchanged.
+                    let event = wsnet_session::SessionEvent::Fin(wsnet_session::FinFields {
+                        stream_id,
+                        final_offset: frontier,
+                    });
+                    if !entry.route_stream_event(stream_id, event) {
+                        tracing::trace!(
+                            session = %hex::encode(entry.session_id),
+                            stream_id,
+                            "dropping a synthetic terminal for a stream that already retired"
+                        );
+                    }
+                    entry.handle.liability_consume_terminal(stream_id);
+                }
+                _ => {
+                    self.on_stream_event(
+                        entry,
+                        wsnet_session::SessionEvent::Reset(wsnet_session::ResetFields {
+                            stream_id,
+                            reason: ResetReason::Timeout,
+                        }),
+                    );
+                    entry.handle.liability_consume_terminal(stream_id);
+                }
+            }
+        }
+    }
+
     fn on_session_event(&self, entry: &SharedSession, event: wsnet_session::SessionEvent) {
         use wsnet_session::SessionEvent as Event;
         match event {
             Event::Hello(fields) => self.on_hello(entry, fields),
             Event::Open(fields) => self.on_open(entry, fields),
+            Event::CancelCandidate(fields) => {
+                if fields.candidate_group_id == entry.candidate_group_id {
+                    self.cancel_candidate(entry, fields.attempt_id);
+                }
+            }
             Event::Ping => {
                 if entry.handle.send_pong().is_err() {
                     tracing::debug!(session = %hex::encode(entry.session_id), "cannot answer Ping");
                 }
             }
+            Event::LiabilityPing(fields) => self.on_liability_ping(entry, fields),
             Event::Bye(fields) => {
                 tracing::debug!(session = %hex::encode(entry.session_id), reason = %fields.reason, "peer said Bye");
                 self.close_session(&entry.session_id, &entry.epoch, "bye");
@@ -1147,6 +2542,18 @@ impl Hub {
                     ),
                 }
             }
+            Event::LiabilityProofApplied { round, cut } => {
+                tracing::debug!(
+                    session = %hex::encode(entry.session_id),
+                    round,
+                    cut,
+                    "a complete node proof was applied atomically"
+                );
+                // The complete proof has applied, but a missing FIN prefix is still
+                // recoverable. Keep it in the receiver's bounded terminal slot until
+                // Data progress or the original debt deadline resolves it.
+                self.deliver_ready_liability_terminals(entry);
+            }
             Event::StateChanged(state) => {
                 tracing::trace!(
                     session = %hex::encode(entry.session_id),
@@ -1165,6 +2572,88 @@ impl Hub {
                     event = ?other,
                     "unhandled session event"
                 );
+            }
+        }
+    }
+
+    /// One typed liability round from the node: answer it with the frozen-cut
+    /// snapshot of what the Hub really committed, on the same engine code the node
+    /// challenger uses.
+    ///
+    /// The clocks themselves are advanced by [`Self::supervise_recovery`], because
+    /// the Hub has no per-session loop and a missing *uplink* means no `Ping` will
+    /// arrive at all — a ping-driven tick would miss exactly the failure it has to
+    /// detect. This handler therefore does no deadline work of its own.
+    fn on_liability_ping(&self, entry: &SharedSession, fields: wsnet_session::PingFields) {
+        let now = entry.handle.liability_now_ms();
+        if let Err(reason) = entry.handle.liability_service_attestor(now, &fields) {
+            tracing::debug!(
+                session = %hex::encode(entry.session_id),
+                reason,
+                "the Hub attestor could not complete this round yet"
+            );
+        }
+        entry.flush_outbound();
+    }
+
+    /// Advances one session's liability clocks and acts on them (Hub side).
+    ///
+    /// Called from the Hub's own supervisor timer, so the outcome does not depend
+    /// on the peer sending anything: that is what makes a missing uplink (no proof
+    /// answers, no attestor snapshots) fail on the frozen 2 s/12 s bound instead of
+    /// hanging, and a missing downlink (peer's challenges and its attestor
+    /// snapshots never arrive) fail on the same bound from this side.
+    fn liability_tick(&self, entry: &SharedSession) {
+        let now = entry.handle.liability_now_ms();
+        let tick = entry.handle.liability_tick(now);
+
+        if tick.proof_expired {
+            tracing::warn!(
+                session = %hex::encode(entry.session_id),
+                "the independent liability proof scope expired"
+            );
+            self.close_session(&entry.session_id, &entry.epoch, "liability proof expired");
+            return;
+        }
+        for stream_id in tick.expired_debts {
+            tracing::warn!(
+                session = %hex::encode(entry.session_id),
+                stream_id,
+                "the first full delivery-debt window expired without contiguous progress"
+            );
+            let _ = entry.handle.send_reset_observed(
+                stream_id,
+                ResetReason::Timeout,
+                "hub_debt_expired",
+            );
+            self.on_stream_event(
+                entry,
+                wsnet_session::SessionEvent::Reset(wsnet_session::ResetFields {
+                    stream_id,
+                    reason: ResetReason::Timeout,
+                }),
+            );
+            entry.handle.liability_clear_debt(stream_id);
+            entry.handle.liability_consume_terminal(stream_id);
+        }
+        self.deliver_ready_liability_terminals(entry);
+        // The Hub is a challenger too: same clock, same 2 s due / 12 s expiry, one
+        // round in flight. This is the reverse direction the earlier report left as
+        // a RESIDUAL; here it is a real periodic driver on an independent timer.
+        // While a round is outstanding its same challenge is re-sent on the bounded
+        // retry spacing, because the attestor emits a frozen cut through the shared
+        // staged-instance cap a few records at a time and needs one pump per record.
+        if entry.handle.liability_active() && !tick.proof_expired {
+            let sent = if entry.handle.liability_current_round().is_none() {
+                entry
+                    .handle
+                    .liability_issue_round(now, IssueKind::Prompt)
+                    .is_ok()
+            } else {
+                entry.handle.liability_retry_round(now).is_ok()
+            };
+            if sent {
+                entry.flush_outbound();
             }
         }
     }
@@ -1243,7 +2732,7 @@ impl Hub {
                     status,
                     detail,
                 };
-                if let Err(error) = entry.handle.send_open_result(&result) {
+                if let Err(error) = entry.handle.send_open_result_business(&result) {
                     tracing::debug!(
                         session = %hex::encode(entry.session_id),
                         %error,
@@ -1271,7 +2760,12 @@ impl Hub {
     /// event; the difference is only that the stream id has to be read out of the
     /// datagram's metadata first, because a `Datagram` record carries no `Data`
     /// style envelope of its own.
-    fn route_datagram(&self, entry: &SharedSession, stream_id: u64, event: wsnet_session::SessionEvent) {
+    fn route_datagram(
+        &self,
+        entry: &SharedSession,
+        stream_id: u64,
+        event: wsnet_session::SessionEvent,
+    ) {
         if entry.route_stream_event(stream_id, event) {
             return;
         }
@@ -1302,7 +2796,40 @@ impl Hub {
             _ => return,
         };
         let was_reset = matches!(event, Event::Reset(_));
+        let is_data = matches!(&event, Event::Data { .. });
+        let is_progress = matches!(&event, Event::Progress(_));
+        let liability_progress = match &event {
+            Event::Data {
+                stream_id,
+                offset,
+                payload,
+                ..
+            } => Some((*stream_id, offset.saturating_add(payload.len() as u64))),
+            _ => None,
+        };
+        // Observation only: the kind label is captured before the event is moved
+        // into the route below, so a failed route can tag the reset it causes.
+        let unowned_kind: &'static str = match &event {
+            Event::Data { .. } => "data",
+            Event::Fin(_) => "fin",
+            Event::Progress(_) => "progress",
+            Event::Ready(_) => "ready",
+            Event::OpenResult(_) => "openresult",
+            _ => "other",
+        };
         if entry.route_stream_event(stream_id, event) {
+            // The event has entered the owning stream task's bounded queue. This
+            // endpoint is the receiver of the peer's committed prefix too: report
+            // only the contiguous same-stream frontier actually handed to that
+            // consumer, so the peer's attestor gets symmetric delivery evidence.
+            if let Some((stream_id, contiguous_end)) = liability_progress {
+                entry
+                    .handle
+                    .liability_note_delivered(stream_id, contiguous_end);
+            }
+            if is_data {
+                self.deliver_ready_liability_terminals(entry);
+            }
             return;
         }
         if was_reset {
@@ -1313,14 +2840,48 @@ impl Hub {
             );
             return;
         }
+        if is_progress {
+            // R06 post-retirement Reset root cause: a late cumulative `Progress`
+            // for a stream this session no longer owns is the same benign race as
+            // a late `Reset` or `Resume`, not an unknown-stream protocol violation.
+            // §7.5 requires duplicate/out-of-date `Progress` to be tolerated and
+            // only a legal cumulative value taken; with no live stream there is no
+            // value to take, so it is dropped. Answering it with a `Reset` (the
+            // old fallback) killed a stream the peer had already legally finished
+            // and could never recover credit. Dropped progress creates nothing,
+            // grants nothing and refunds nothing.
+            tracing::trace!(
+                session = %hex::encode(entry.session_id),
+                stream_id,
+                "dropping a progress for a stream that is already gone"
+            );
+            return;
+        }
         tracing::debug!(
             session = %hex::encode(entry.session_id),
             stream_id,
             "resetting an event for an unknown stream"
         );
+        // Observation only: the bounded trace's ResetSent tag keeps the kind of
+        // event that found no live owner and whether the session's own engine
+        // still held the stream. Both are read-only; neither changes the reset.
+        let core_live = entry.handle.stream_numbers(stream_id).is_some();
+        let cause = match (unowned_kind, core_live) {
+            ("data", true) => "hub_unowned_data_core_live",
+            ("data", false) => "hub_unowned_data_core_gone",
+            ("fin", true) => "hub_unowned_fin_core_live",
+            ("fin", false) => "hub_unowned_fin_core_gone",
+            ("progress", true) => "hub_unowned_progress_core_live",
+            ("progress", false) => "hub_unowned_progress_core_gone",
+            ("ready", true) => "hub_unowned_ready_core_live",
+            ("ready", false) => "hub_unowned_ready_core_gone",
+            ("openresult", true) => "hub_unowned_openresult_core_live",
+            ("openresult", false) => "hub_unowned_openresult_core_gone",
+            _ => "hub_stream_event_unowned",
+        };
         let _ = entry
             .handle
-            .send_reset(stream_id, ResetReason::ProtocolError);
+            .send_reset_observed(stream_id, ResetReason::ProtocolError, cause);
         entry.flush_outbound();
     }
 
@@ -1404,6 +2965,22 @@ impl Hub {
         }
 
         entry.handle.set_state(SessionState::HelloPending);
+        // Strict liability gate, phase two: both accepted lists must carry both
+        // mandatory capabilities, or the Hub refuses the session instead of
+        // lifting the business barrier onto the legacy path.
+        if entry.handle.liability_gate_installed()
+            && !entry.handle.liability_confirm_hello(accepted.clone())
+        {
+            tracing::warn!(
+                node = %entry.node_id,
+                "refusing to lift the business barrier: the peer lacks the liability capabilities"
+            );
+            let _ = entry
+                .handle
+                .send_bye("liability capabilities are not available on this peer");
+            self.close_session(&entry.session_id, &entry.epoch, "liability capabilities");
+            return;
+        }
         // The negotiated list is remembered so a later route can ask whether *this*
         // peer understands it (§7.4's route-bound datagrams, see `on_open`).
         entry.set_capabilities(accepted.clone());
@@ -1438,6 +3015,7 @@ impl Hub {
     /// star-shaped return path of section 7.1 work: the hop hands the flow back
     /// here rather than dialling the target itself.
     fn on_open(&self, entry: &SharedSession, fields: OpenFields) {
+        self.opens_received.fetch_add(1, Ordering::SeqCst);
         // Section 5.2 is arbitrated here, before anything is dialled: the table
         // is what turns "the node resends the same `Open` because the answer was
         // lost" into zero extra dials instead of two connections to the target.
@@ -1505,7 +3083,10 @@ impl Hub {
                 // that can see both ends of the route, so the check lives here rather
                 // than being assumed at either end.
                 if fields.proto == wsnet_routing::Proto::Udp
-                    && matches!(fields.destination, wsnet_routing::Destination::Service { .. })
+                    && matches!(
+                        fields.destination,
+                        wsnet_routing::Destination::Service { .. }
+                    )
                 {
                     let caller_ready = entry.has_capability(CAPABILITY_DATAGRAM_ROUTE);
                     let publisher_ready = self
@@ -1573,7 +3154,7 @@ impl Hub {
             status,
             detail: detail.to_string(),
         };
-        if let Err(error) = entry.handle.send_open_result(&result) {
+        if let Err(error) = entry.handle.send_open_result_business(&result) {
             tracing::debug!(
                 session = %hex::encode(entry.session_id),
                 %error,
@@ -1775,6 +3356,8 @@ pub(crate) enum BindFailure {
     BadMac,
     /// The `bind_nonce` was already spent.
     Replayed,
+    /// Another candidate in this group already won or this attempt was cancelled.
+    CandidateLost,
 }
 
 impl BindFailure {
@@ -1786,6 +3369,7 @@ impl BindFailure {
             BindFailure::Expired => "expired bind proof".to_string(),
             BindFailure::BadMac => "bind mac mismatch".to_string(),
             BindFailure::Replayed => "replayed bind nonce".to_string(),
+            BindFailure::CandidateLost => "candidate was cancelled or lost arbitration".to_string(),
         }
     }
 }
@@ -1845,8 +3429,12 @@ pub(crate) fn handshake_budget() -> Duration {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Read as _;
+    use wsnet_crypto::{Direction, EnvelopeContext, PacketNoAllocator, SessionKeys};
     use wsnet_limits::{MAX_CHAIN_HOPS, PSK_LEN};
+    use wsnet_protocol::Canonical;
     use wsnet_routing::{AclAction, AclRule, Proto as RouteProto};
+    use wsnet_session::DataFields;
 
     const SID: [u8; 16] = [0x51; 16];
     const EPOCH: [u8; 16] = [0x6E; 16];
@@ -1886,6 +3474,33 @@ mod tests {
         Hub::new(config, NodeSecrets::new().with("client-a", "a-1", psk())).unwrap()
     }
 
+    #[tokio::test]
+    async fn recovery_supervisor_retires_after_the_hub_is_dropped() {
+        let hub = Arc::new(hub_with(vec![], vec![]));
+        let counters = Arc::clone(&hub.task_counters);
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let serve = tokio::spawn(Arc::clone(&hub).serve(listener));
+
+        tokio::time::timeout(Duration::from_secs(2), async {
+            while counters.snapshot().recovery_supervisors != 1 {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("Hub::serve starts one recovery supervisor");
+
+        serve.abort();
+        let _ = serve.await;
+        drop(hub);
+        tokio::time::timeout(Duration::from_secs(2), async {
+            while counters.snapshot().recovery_supervisors != 0 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("the weakly-owned recovery supervisor retires after Hub drop");
+    }
+
     fn open(destination: Destination, via: Vec<&str>) -> OpenFields {
         OpenFields {
             request_id: [1u8; 16],
@@ -1894,6 +3509,580 @@ mod tests {
             destination,
             via: via.into_iter().map(|s| s.to_string()).collect(),
         }
+    }
+
+    fn candidate_auth(group: [u8; 16], attempt: [u8; 16], nonce: [u8; 32]) -> Record {
+        candidate_auth_fields(group, attempt, nonce).0
+    }
+
+    /// The same real `Auth` together with the fields it signed.
+    ///
+    /// The derived `SessionKeys` come from `session_keys(psk, fields, authok)`, so a
+    /// fixture that wants to seal records as this session needs both halves rather than
+    /// just the record it posts.
+    fn candidate_auth_fields(
+        group: [u8; 16],
+        attempt: [u8; 16],
+        nonce: [u8; 32],
+    ) -> (Record, AuthFields) {
+        let fields = AuthFields {
+            version: 1,
+            hub_id: "hub-a".into(),
+            key_id: "a-1".into(),
+            node_id: "client-a".into(),
+            attempt_id: attempt,
+            candidate_group_id: group,
+            ts: SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .expect("system time")
+                .as_secs() as i64,
+            nonce,
+            capabilities: vec!["flow.credit".into()],
+        };
+        let mac = wsnet_session::auth_mac(&psk(), &fields);
+        (
+            Record::new(MessageKind::Auth, fields.to_canonical(&mac)),
+            fields,
+        )
+    }
+
+    #[test]
+    fn concurrent_auth_candidates_have_one_bound_winner_and_release_the_loser() {
+        let hub = Arc::new(hub_with(vec![], vec![]));
+        let group = [0x31; 16];
+        let barrier = Arc::new(std::sync::Barrier::new(2));
+        let handles = [[0x41; 16], [0x42; 16]].map(|attempt| {
+            let hub = Arc::clone(&hub);
+            let barrier = Arc::clone(&barrier);
+            std::thread::spawn(move || {
+                let auth = candidate_auth(group, attempt, [attempt[0]; 32]);
+                barrier.wait();
+                hub.authenticate(&auth, IpAddr::from([127, 0, 0, 1]))
+                    .expect("both distinct Auth attempts should stage")
+            })
+        });
+        let mut successes = handles.into_iter().map(|handle| handle.join().unwrap());
+        let first = successes.next().unwrap();
+        let second = successes.next().unwrap();
+        assert_ne!(first.entry.attempt_id, second.entry.attempt_id);
+        assert_ne!(first.entry.session_id, second.entry.session_id);
+        assert_eq!(hub.session_count(), 2, "both Auth sessions are staged");
+        assert_eq!(
+            hub.candidate_groups
+                .lock()
+                .expect("candidate group mutex")
+                .get(&("client-a".into(), group))
+                .expect("candidate group")
+                .candidates
+                .len(),
+            2,
+            "both independent attempts are concurrently registered"
+        );
+        let excess = candidate_auth(group, [0x43; 16], [0x43; 32]);
+        assert!(matches!(
+            hub.authenticate(&excess, IpAddr::from([127, 0, 0, 1])),
+            Err(AuthFailure::CandidateUnavailable)
+        ));
+        assert_eq!(hub.session_count(), 2, "a third candidate is never staged");
+
+        hub.claim_candidate(&first.entry)
+            .expect("the first bound candidate becomes the unique winner");
+        assert!(matches!(
+            hub.claim_candidate(&second.entry),
+            Err(BindFailure::CandidateLost)
+        ));
+        assert_eq!(hub.session_count(), 1, "the unbound loser is reclaimed");
+        assert_eq!(
+            hub.candidate_groups
+                .lock()
+                .expect("candidate group mutex")
+                .get(&("client-a".into(), group))
+                .and_then(|candidate_group| candidate_group.winner),
+            Some(first.entry.session_id)
+        );
+    }
+
+    fn bind_candidate_for_test(
+        hub: &Hub,
+        entry: &SharedSession,
+        nonce: u8,
+    ) -> Result<SharedSession, BindFailure> {
+        let target = BindTarget {
+            method: "POST",
+            path: "/m",
+            hub_id: &hub.hub_id,
+            session_id: entry.session_id,
+            session_epoch: entry.epoch,
+            channel_id: [nonce; 16],
+            bind_nonce: [nonce; 16],
+            body_hash: [0; 32],
+            expires_at: (hub.clock.now().wall_secs + 20).min(entry.expires_at),
+        };
+        let proof = BindProof {
+            session_id: target.session_id,
+            channel_id: target.channel_id,
+            bind_nonce: target.bind_nonce,
+            expires_at: target.expires_at,
+            mac: crate::bind::binding_mac(entry.keys.bind_key(), &target),
+        };
+        hub.verify_binding("POST", "/m", &proof.encode(), target.body_hash)
+    }
+
+    /// The one generation of the same real node id a fixture drives.
+    ///
+    /// The keys come from the Hub's own `AuthOk` answer (`session_keys`), so every
+    /// record sealed through this struct is a record the session's engine really
+    /// authenticates — no fixture-only key material and no bypass of `feed_records`.
+    struct SessionSegment {
+        entry: SharedSession,
+        keys: SessionKeys,
+        ctx: EnvelopeContext,
+        alloc: PacketNoAllocator,
+    }
+
+    impl SessionSegment {
+        /// Authenticates one real generation and binds it through the production
+        /// `verify_binding` → `claim_candidate` path (the teardown producer's own caller).
+        fn establish(hub: &Hub, group: [u8; 16], attempt: [u8; 16], nonce: [u8; 32]) -> Self {
+            let (record, fields) = candidate_auth_fields(group, attempt, nonce);
+            let success = hub
+                .authenticate(&record, IpAddr::from([127, 0, 0, 1]))
+                .expect("the real Auth must be accepted");
+            let (authok, _) = AuthOkFields::from_canonical(&success.authok.metadata)
+                .expect("AuthOk metadata");
+            let keys = session_keys(&psk(), &fields, &authok);
+            let ctx = EnvelopeContext::new(
+                hub.hub_id.clone(),
+                success.entry.session_id,
+                success.entry.epoch,
+            );
+            bind_candidate_for_test(hub, &success.entry, attempt[0])
+                .expect("the real binding must claim the candidate");
+            SessionSegment {
+                entry: success.entry,
+                keys,
+                ctx,
+                alloc: PacketNoAllocator::new(),
+            }
+        }
+
+        fn seal(&self, kind: MessageKind, metadata: Canonical, payload: Vec<u8>) -> Vec<u8> {
+            let record = if payload.is_empty() && !kind.carries_payload() {
+                Record::new(kind, metadata)
+            } else {
+                Record::with_payload(kind, metadata, payload)
+            };
+            let packet_no = self.alloc.allocate().expect("packet numbers");
+            wsnet_crypto::seal(
+                self.keys.message_key(Direction::ClientToServer),
+                &self.ctx,
+                Direction::ClientToServer,
+                packet_no,
+                &record.encode().expect("an encodable record"),
+            )
+            .expect("the record must seal under the session keys")
+        }
+    }
+
+    #[test]
+    fn hub_advances_delivered_frontier_only_after_owner_accepts_data() {
+        let hub = hub_with(vec![], vec![]);
+        let segment = SessionSegment::establish(&hub, [0x31; 16], [0x41; 16], [0x41; 32]);
+        let stream_id = 17;
+        let (owner_tx, mut owner_rx) = tokio::sync::mpsc::unbounded_channel();
+        assert!(segment.entry.claim_stream(stream_id, owner_tx));
+        segment.entry.handle.liability_note_delivered(stream_id, 11);
+
+        let payload = vec![0xA5; 7];
+        hub.on_session_event(
+            &segment.entry,
+            wsnet_session::SessionEvent::Data {
+                stream_id,
+                offset: 11,
+                payload: payload.clone(),
+            },
+        );
+        match owner_rx.try_recv().expect("accepted Data is queued to its owner") {
+            wsnet_session::SessionEvent::Data {
+                stream_id: actual_stream,
+                offset,
+                payload: actual_payload,
+            } => {
+                assert_eq!(actual_stream, stream_id);
+                assert_eq!(offset, 11);
+                assert_eq!(actual_payload, payload);
+            }
+            event => panic!("owner received {event:?}, expected Data"),
+        }
+        assert_eq!(segment.entry.handle.liability_delivered(stream_id), 18);
+
+        hub.on_session_event(
+            &segment.entry,
+            wsnet_session::SessionEvent::Fin(wsnet_session::FinFields {
+                stream_id,
+                final_offset: 18,
+            }),
+        );
+        assert!(matches!(
+            owner_rx.try_recv().expect("Fin is queued to its owner"),
+            wsnet_session::SessionEvent::Fin(wsnet_session::FinFields {
+                stream_id: actual_stream,
+                final_offset: 18,
+            }) if actual_stream == stream_id
+        ));
+        assert_eq!(segment.entry.handle.liability_delivered(stream_id), 18);
+
+        let closed_owner_stream = 19;
+        let (closed_owner_tx, closed_owner_rx) = tokio::sync::mpsc::unbounded_channel();
+        assert!(segment.entry.claim_stream(closed_owner_stream, closed_owner_tx));
+        segment
+            .entry
+            .handle
+            .liability_note_delivered(closed_owner_stream, 5);
+        drop(closed_owner_rx);
+        hub.on_session_event(
+            &segment.entry,
+            wsnet_session::SessionEvent::Data {
+                stream_id: closed_owner_stream,
+                offset: 5,
+                payload: vec![0x5A; 3],
+            },
+        );
+        assert_eq!(
+            segment
+                .entry
+                .handle
+                .liability_delivered(closed_owner_stream),
+            5,
+            "rejected queue delivery must not advance the receipt frontier"
+        );
+    }
+
+    #[test]
+    fn an_established_winner_binds_after_candidate_expiry_and_reaping() {
+        let hub = hub_with(vec![], vec![]);
+        let group = [0x31; 16];
+        let winner = hub.authenticate(
+            &candidate_auth(group, [0x41; 16], [0x41; 32]),
+            IpAddr::from([127, 0, 0, 1]),
+        ).unwrap();
+        let loser = hub.authenticate(
+            &candidate_auth(group, [0x42; 16], [0x42; 32]),
+            IpAddr::from([127, 0, 0, 1]),
+        ).unwrap();
+        bind_candidate_for_test(&hub, &winner.entry, 1).unwrap();
+        hub.candidate_groups.lock().unwrap()
+            .get_mut(&("client-a".into(), group)).unwrap().expires_at_ms = 0;
+        bind_candidate_for_test(&hub, &winner.entry, 2)
+            .expect("the winner's session outlives its candidate deadline");
+        assert!(matches!(hub.claim_candidate(&loser.entry), Err(BindFailure::CandidateLost)));
+        hub.reap_candidate_groups();
+        assert!(hub.candidate_groups.lock().unwrap().is_empty());
+        assert_eq!(hub.session_count(), 1);
+        bind_candidate_for_test(&hub, &winner.entry, 3)
+            .expect("fresh authenticated binding does not need the reaped arbitration group");
+        assert!(matches!(hub.claim_candidate(&loser.entry), Err(BindFailure::CandidateLost)));
+    }
+
+    #[test]
+    fn an_unbound_candidate_is_refused_at_expiry_and_reclaimed() {
+        let hub = hub_with(vec![], vec![]);
+        let group = [0x31; 16];
+        let pending = hub.authenticate(
+            &candidate_auth(group, [0x41; 16], [0x41; 32]),
+            IpAddr::from([127, 0, 0, 1]),
+        ).unwrap();
+        hub.candidate_groups.lock().unwrap()
+            .get_mut(&("client-a".into(), group)).unwrap().expires_at_ms = 0;
+        assert!(matches!(bind_candidate_for_test(&hub, &pending.entry, 1), Err(BindFailure::CandidateLost)));
+        hub.reap_candidate_groups();
+        assert_eq!(hub.session_count(), 0);
+        assert!(pending.entry.is_closed());
+        assert!(matches!(hub.claim_candidate(&pending.entry), Err(BindFailure::CandidateLost)));
+    }
+
+    #[test]
+    fn a_stale_winner_epoch_cannot_bypass_candidate_arbitration() {
+        let hub = hub_with(vec![], vec![]);
+        let first = hub.authenticate(
+            &candidate_auth([0x31; 16], [0x41; 16], [0x41; 32]),
+            IpAddr::from([127, 0, 0, 1]),
+        ).unwrap();
+        hub.claim_candidate(&first.entry).unwrap();
+        let mut newer = hub.authenticate(
+            &candidate_auth([0x32; 16], [0x42; 16], [0x42; 32]),
+            IpAddr::from([127, 0, 0, 1]),
+        ).unwrap();
+        // Model the registry's epoch guard independently of normal replacement,
+        // which also closes the old entry and would mask a missing epoch check.
+        assert!(hub.sessions.remove_if_epoch(&newer.entry.session_id, &newer.entry.epoch));
+        Arc::get_mut(&mut newer.entry).unwrap().session_id = first.entry.session_id;
+        assert_ne!(newer.entry.epoch, first.entry.epoch);
+        hub.sessions.insert(Arc::clone(&newer.entry));
+        assert!(!first.entry.is_closed());
+        assert!(hub.is_active_session("client-a", &first.entry.session_id));
+        assert!(matches!(hub.claim_candidate(&first.entry), Err(BindFailure::CandidateLost)));
+        assert_eq!(hub.sessions.get(&first.entry.session_id).unwrap().epoch, newer.entry.epoch);
+    }
+
+    #[test]
+    fn a_closed_or_superseded_winner_cannot_reclaim_active_ownership() {
+        let hub = hub_with(vec![], vec![]);
+        let first = hub.authenticate(
+            &candidate_auth([0x31; 16], [0x41; 16], [0x41; 32]),
+            IpAddr::from([127, 0, 0, 1]),
+        ).unwrap();
+        hub.claim_candidate(&first.entry).unwrap();
+        let replacement = hub.authenticate(
+            &candidate_auth([0x32; 16], [0x42; 16], [0x42; 32]),
+            IpAddr::from([127, 0, 0, 1]),
+        ).unwrap();
+        hub.claim_candidate(&replacement.entry).unwrap();
+        assert!(first.entry.is_closed());
+        assert!(matches!(hub.claim_candidate(&first.entry), Err(BindFailure::CandidateLost)));
+        assert!(hub.is_active_session("client-a", &replacement.entry.session_id));
+        hub.close_session(&replacement.entry.session_id, &replacement.entry.epoch, "test close");
+        assert!(hub.is_active_session("client-a", &replacement.entry.session_id),
+            "the retained active identity alone must not authorize a closed entry");
+        assert!(matches!(hub.claim_candidate(&replacement.entry), Err(BindFailure::CandidateLost)));
+        assert_eq!(hub.session_count(), 0);
+    }
+
+    /// R11 E2's required row, on the real Hub producer: a teardown the producer really
+    /// reached is held, the next generation registers Ready and publishes, and the held
+    /// attempt then resumes through the *same* production entry point and is refused as
+    /// stale, leaving the newest lease and its directory entry alive and reachable.
+    ///
+    /// The hold is not a fabricated callback: `SessionSegment::establish` binds through
+    /// the production `verify_binding` → `claim_candidate`, so the held action is exactly
+    /// the `close_session` → `Registry::unregister` attempt the Hub performs when a new
+    /// candidate replaces the active session. Nothing in the fixture calls
+    /// `Registry::unregister` itself, invents an epoch or node id, or resets the registry.
+    #[tokio::test]
+    async fn a_deferred_real_teardown_resumes_after_the_new_lease_is_ready_and_is_refused_stale() {
+        // A real loopback target the Hub is authorised to dial. It accepts, counts the
+        // accepted socket and records the bytes that reach it.
+        let target = std::net::TcpListener::bind("127.0.0.1:0").expect("bind a real target");
+        let target_address = target.local_addr().expect("the target address");
+        let (bytes_tx, mut bytes_rx) = tokio::sync::mpsc::unbounded_channel::<Vec<u8>>();
+        let (accept_tx, mut accept_rx) = tokio::sync::mpsc::unbounded_channel::<()>();
+        std::thread::spawn(move || {
+            for incoming in target.incoming().take(1) {
+                let _ = accept_tx.send(());
+                let Ok(mut socket) = incoming else { continue };
+                let mut buffer = [0u8; 64];
+                if let Ok(size) = socket.read(&mut buffer) {
+                    let _ = bytes_tx.send(buffer[..size].to_vec());
+                }
+            }
+        });
+
+        let mut acl = [
+            rule("client-a", AclAction::ConnectService, Some("client-a"), Some("web")),
+            rule("client-a", AclAction::ConnectAddress, None, None),
+        ]
+        .to_vec();
+        acl[1].host_cidr = Some("127.0.0.1/32".to_string());
+        acl[1].ports = Some(vec![target_address.port()]);
+        let hub = hub_with(acl, vec![]);
+
+        // Generation 1: a real Auth and binding, then the real §5.3 registration that
+        // publishes `web` at the Hub's own service path (the same `on_hello` a carrier
+        // drives), so a live lease exists for the hold to defer.
+        let generation_one = SessionSegment::establish(&hub, [0x31; 16], [0x41; 16], [0x41; 32]);
+        let hello = HelloFields {
+            request_id: [0x31; 16],
+            services: vec![wsnet_session::ServiceRegistration {
+                name: "web".into(),
+                proto: RouteProto::Tcp,
+                target: "127.0.0.1:1".into(),
+            }],
+            capabilities: vec!["flow.credit".into()],
+        };
+        hub.feed_records(
+            &generation_one.entry,
+            &[generation_one.seal(MessageKind::Hello, hello.to_canonical(), Vec::new())],
+        );
+        assert!(hub.is_node_registered("client-a"));
+        assert_eq!(hub.registered_services("client-a"), vec!["web".to_string()]);
+
+        // Arm the private per-Hub hold for exactly the identity generation 1 really owns.
+        let old_session = generation_one.entry.session_id;
+        let old_epoch = generation_one.entry.epoch;
+        hub.gate.lock().expect("close-session gate mutex").arm(old_session, old_epoch);
+        let before_hold = hub.registry_snapshot();
+
+        // Generation 2: a real Auth, and its real binding replaces the active session.
+        // That is the production `close_session` → unregister stage the hold intercepts.
+        let generation_two = SessionSegment::establish(&hub, [0x32; 16], [0x42; 16], [0x42; 32]);
+        let held = {
+            let gate = hub.gate.lock().expect("close-session gate mutex");
+            gate.pending
+                .as_ref()
+                .map(|pending| (pending.node_id.clone(), pending.session_id, pending.epoch, pending.lease_revision_before))
+        };
+        let (pending_node, pending_session, pending_epoch, lease_revision_before) = held
+            .clone()
+            .expect("the producer's own teardown must have been held");
+        // Every printed field is emitted before the assertions it describes, so the raw
+        // log is evidence about the run itself rather than a summary reconstructed after
+        // a green result: a red run still shows the identity the producer really held.
+        let held_hit_count = {
+            let gate = hub.gate.lock().expect("close-session gate mutex");
+            gate.hit_count
+        };
+        println!(
+            "OLD_NODEID={pending_node} SID_EPOCH={} oldLEASE_REV={lease_revision_before} HIT_PENDING/HOLD=true HIT_COUNT={held_hit_count}",
+            hex::encode(old_epoch)
+        );
+        {
+            let gate = hub.gate.lock().expect("close-session gate mutex");
+            assert_eq!(gate.hit_count, 1, "exactly one real teardown attempt is held");
+            assert!(gate.pending.is_some(), "capacity one: the action is still pending");
+        }
+        assert_eq!(pending_node, "client-a");
+        assert_eq!(pending_session, old_session);
+        assert_eq!(pending_epoch, old_epoch);
+        // The two phases are distinct and both real: the old *session* teardown ran
+        // (the entry is closed and out of the session table), while the *lease*
+        // unregister this same producer was about to perform is the held action.
+        assert!(
+            generation_one.entry.is_closed(),
+            "the old session teardown still ran; only the lease mutation is deferred"
+        );
+        assert!(hub.sessions.get(&old_session).is_none());
+
+        // The hold did not touch the registry: the old lease and its service are still
+        // the directory's current truth while the new generation registers.
+        assert!(hub.is_node_registered("client-a"));
+        assert_eq!(hub.registered_services("client-a"), vec!["web".to_string()]);
+        assert_eq!(hub.registry_snapshot(), before_hold);
+
+        // Generation 2 registers Ready and publishes its own service revision.
+        let hello_two = HelloFields {
+            request_id: [0x32; 16],
+            services: vec![wsnet_session::ServiceRegistration {
+                name: "web".into(),
+                proto: RouteProto::Tcp,
+                target: "127.0.0.1:2".into(),
+            }],
+            capabilities: vec!["flow.credit".into()],
+        };
+        hub.feed_records(
+            &generation_two.entry,
+            &[generation_two.seal(MessageKind::Hello, hello_two.to_canonical(), Vec::new())],
+        );
+        let after_new_ready = hub.registry_snapshot();
+        println!(
+            "NEW_AUTH_EPOCH={} REGISTERED_READY={} SERVICE_REV={}",
+            hex::encode(generation_two.entry.epoch),
+            after_new_ready.register_ready,
+            after_new_ready.revision
+        );
+        assert_eq!(after_new_ready.register_ready, 2, "both generations registered");
+        assert_eq!(after_new_ready.unregister_applied, 0, "the hold suppressed the mutation");
+        assert_eq!(after_new_ready.unregister_refused_stale, 0);
+
+        // Resume the held action through the production entry point with the identity the
+        // producer captured: the registry's own `(session_id, epoch)` guard refuses it.
+        let resumed = hub
+            .resume_deferred_unregister()
+            .expect("the held action is resumed exactly once");
+        assert_eq!(resumed.session_id, old_session);
+        assert_eq!(resumed.epoch, old_epoch);
+        let after_resume = hub.registry_snapshot();
+        let (resume_attempted, refused_delta, applied_delta) = {
+            let gate = hub.gate.lock().expect("close-session gate mutex");
+            (gate.resume_attempted, gate.resume_refused_delta, gate.resume_applied_delta)
+        };
+        println!(
+            "RESUME expectedOld={} REFUSED_DELTA={refused_delta} APPLIED_DELTA={applied_delta} counts_before=({}, {}) counts_after=({}, {})",
+            hex::encode(old_epoch),
+            after_new_ready.unregister_refused_stale,
+            after_new_ready.unregister_applied,
+            after_resume.unregister_refused_stale,
+            after_resume.unregister_applied
+        );
+        assert_eq!(resume_attempted, 1);
+        assert_eq!(refused_delta, 1, "the stale teardown really reached the guard");
+        assert_eq!(applied_delta, 0, "the stale teardown applied nothing");
+        assert_eq!(after_resume.unregister_applied, after_new_ready.unregister_applied);
+        assert_eq!(
+            after_resume.unregister_refused_stale,
+            after_new_ready.unregister_refused_stale + 1
+        );
+        println!(
+            "ACTUAL_CURRENT_SID_EPOCH={} serviceRev={} listed={:?}",
+            hex::encode(generation_two.entry.epoch),
+            after_resume.revision,
+            hub.registered_services("client-a")
+        );
+        assert!(hub.is_node_registered("client-a"));
+        assert_eq!(hub.registered_services("client-a"), vec!["web".to_string()]);
+        assert_eq!(
+            hub.session_for_node("client-a").map(|session| (session.session_id, session.epoch)),
+            Some((generation_two.entry.session_id, generation_two.entry.epoch)),
+            "the newest lease still owns the node"
+        );
+        assert!(after_resume.revision >= after_new_ready.revision, "revision never rolls back");
+
+        // Real reachability after the stale refusal: generation 2 opens a real local
+        // target through the Hub's egress data plane and the target records the bytes
+        // that reached it. This is the new generation's own delivery leg, not a
+        // component count: the Hub dials the target and the payload arrives.
+        let open = OpenFields {
+            request_id: [0x71; 16],
+            stream_id: 7,
+            proto: RouteProto::Tcp,
+            destination: Destination::address(
+                target_address.ip().to_string(),
+                target_address.port(),
+            ),
+            via: Vec::new(),
+        };
+        hub.feed_records(
+            &generation_two.entry,
+            &[generation_two.seal(MessageKind::Open, open.to_canonical(), Vec::new())],
+        );
+        let payload = b"E2-STALE-REFUSED-TARGET-BYTE".to_vec();
+        hub.feed_records(
+            &generation_two.entry,
+            &[generation_two.seal(
+                MessageKind::Data,
+                DataFields {
+                    stream_id: open.stream_id,
+                    offset: 0,
+                }
+                .to_canonical(),
+                payload.clone(),
+            )],
+        );
+        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
+        let accepted = loop {
+            match accept_rx.try_recv() {
+                Ok(()) => break true,
+                Err(_) if tokio::time::Instant::now() < deadline => {
+                    tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+                }
+                Err(_) => break false,
+            }
+        };
+        assert!(accepted, "the Hub must dial the real target");
+        let served = tokio::time::timeout(std::time::Duration::from_secs(5), bytes_rx.recv())
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or_default();
+        println!(
+            "TARGET_ACCEPTS={} SERVED_BYTES={} NEW_TAG={} target={target_address}",
+            u8::from(accepted),
+            served.len(),
+            String::from_utf8_lossy(&served)
+        );
+        assert_eq!(
+            served, payload,
+            "the new generation's bytes must reach the real target"
+        );
     }
 
     #[test]
@@ -2245,7 +4434,14 @@ mod tests {
             let mut registry = hub.registry.lock().expect("registry mutex");
             assert!(!registry.register_ready("client-a", SID, EPOCH));
             registry
-                .publish("client-a", &SID, &EPOCH, "web", RouteProto::Tcp, "127.0.0.1:80")
+                .publish(
+                    "client-a",
+                    &SID,
+                    &EPOCH,
+                    "web",
+                    RouteProto::Tcp,
+                    "127.0.0.1:80",
+                )
                 .expect("the service must publish");
         }
 

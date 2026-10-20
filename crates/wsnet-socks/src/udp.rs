@@ -419,6 +419,17 @@ pub(crate) async fn run<H: SocksHandler>(association: UdpAssociation<H>, stream:
                         }
                     }
                     Err(error) => {
+                        if is_datagram_too_large(&error) {
+                            // Windows answers a datagram that did not fit the read
+                            // buffer with `WSAEMSGSIZE` instead of a short read, and
+                            // §7.4 says such a datagram is dropped whole. Ending the
+                            // association here instead would let any client tear down
+                            // its own scope with one oversized datagram, and would make
+                            // the whole-drop rule unobservable on this platform.
+                            counters.inc(Counter::UdpOversizedDropped);
+                            debug!(%error, "socks5: udp datagram did not fit the read buffer and was dropped whole");
+                            continue;
+                        }
                         debug!(%error, "socks5: UDP association socket failed");
                         break;
                     }
@@ -436,13 +447,24 @@ pub(crate) async fn run<H: SocksHandler>(association: UdpAssociation<H>, stream:
     debug!(peer = %peer, association = association.association_id, "socks5: UDP association ended");
 }
 
+/// Whether a receive error means "the datagram was larger than the read buffer".
+///
+/// POSIX hands back a truncated datagram, Windows answers `WSAEMSGSIZE`; §7.4
+/// drops such a datagram whole, so both spellings have to be recognised as the
+/// same non-fatal event. `io::ErrorKind` has no stable variant for this, so the
+/// platform code is what identifies it.
+fn is_datagram_too_large(error: &std::io::Error) -> bool {
+    /// `WSAEMSGSIZE`: the message was larger than the supplied buffer.
+    const WSAEMSGSIZE: i32 = 10040;
+    error.raw_os_error() == Some(WSAEMSGSIZE)
+}
+
 /// Binds the association's UDP socket.
 ///
 /// The default is the address the client already reached us on, so the returned
 /// `BND.ADDR` is reachable without the client having to guess what a wildcard
 /// bind means (section 7.4).
-async fn bind_udp(config: &SocksConfig, local: SocketAddr) -> std::io::Result<UdpSocket> {
-    if let Some(advertise) = config.udp_advertise {
+async fn bind_udp(config: &SocksConfig, local: SocketAddr) -> std::io::Result<UdpSocket> {    if let Some(advertise) = config.udp_advertise {
         if let Ok(socket) = UdpSocket::bind(advertise).await {
             return Ok(socket);
         }

@@ -22,6 +22,22 @@ wsnet-config.workspace = true
 wsnet-session.workspace = true
 axum.workspace = true
 tokio.workspace = true
+# R13 §5.1/§719: `Hub::serve` owns its accept loop so the accepted-connection
+# budget is charged *before* a socket is accepted. The three crates below are
+# already in the lock through axum (`hyper 1.11.1`, `hyper-util 0.1.20`,
+# `tower-service 0.3.3`); this adds only the direct edges the new code needs.
+hyper.workspace = true
+hyper-util.workspace = true
+tower-service.workspace = true
+# R06 task15/C: the WebSocket route hands already-authorized frames to the inner
+# sink and classifies the locked 0.24 error enum by downcasting through
+# `axum::Error`. This is the same workspace `tokio-tungstenite` 0.24.0 the Node
+# carriers already use, so it adds no new package to the lock.
+tokio-tungstenite.workspace = true
+# The accounted POST response body must implement the same `Body` trait the HTTP
+# stack consumes; the trait-only `http-body` crate is already in the lock through
+# `wsnet-session`.
+http-body.workspace = true
 futures-util.workspace = true
 bytes.workspace = true
 thiserror.workspace = true

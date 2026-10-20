@@ -96,6 +96,15 @@ tokio = { version = "1", features = [
 tokio-util = { version = "0.7", features = ["codec", "io"] }
 axum = { version = "0.7", features = ["ws", "http1"] }
 hyper = { version = "1", features = ["http1", "server", "client"] }
+# R13 accept-level connection budget: the Hub drives its own accept loop so the
+# 512-socket bound is charged before any socket is owned. `hyper-util` is the
+# same crate and feature set axum 0.7.9 already builds (`tokio`, `server`,
+# `service`, plus `http1` from axum's `http1` feature), so this adds an edge, not
+# a capability; `tower-service` is the trait-only minimal `Service`, not the
+# capability-bearing `tower` facade.
+hyper-util = { version = "0.1", features = ["tokio", "server", "service", "http1"] }
+tower-service = "0.3"
+http-body = "1"
 http-body-util = "0.1"
 reqwest = { version = "0.12", default-features = false, features = [
     "rustls-tls-webpki-roots",

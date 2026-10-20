@@ -108,6 +108,15 @@ async fn wait_for_forward(node: &Arc<Node>, name: &str, wanted: &str) {
 
 #[tokio::test]
 async fn a_forward_recovers_when_its_service_is_published_again() {
+    // Opt-in observation only: retain startup ordering and the original deadline.
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("off")),
+        )
+        .with_ansi(false)
+        .with_test_writer()
+        .try_init();
     let scratch = scratch_dir("recovery");
     let key_path = scratch.join("shared.key");
     std::fs::write(&key_path, psk_hex()).expect("write the shared key");

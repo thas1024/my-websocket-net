@@ -14,7 +14,10 @@
 //! the supervisor, in the health accounting, or in selection fails these tests
 //! rather than passing a unit test of a policy in isolation.
 
+use std::fs::OpenOptions;
 use std::path::PathBuf;
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -164,6 +167,116 @@ impl Drop for HubProcess {
     }
 }
 
+const HUB_CHILD_CONFIG_ENV: &str = "WSNET_SUPERVISOR_HUB_CHILD_CONFIG";
+
+/// The same test binary can host a Hub in a separate OS process. The parent
+/// launches only this exact test with a config path; in ordinary test runs it is
+/// a no-op. Killing this child terminates the actual process that owns the Hub's
+/// runtime and sockets, rather than merely replacing a runtime in the parent.
+#[test]
+fn hub_process_child() {
+    let Ok(config_path) = std::env::var(HUB_CHILD_CONFIG_ENV) else {
+        return;
+    };
+    init_tracing();
+    let runtime = Runtime::new().expect("the child Hub runtime");
+    runtime.block_on(async move {
+        let config = ServerConfig::load_from_path(std::path::Path::new(&config_path))
+            .expect("the child Hub configuration must load");
+        let secrets = NodeSecrets::from_server_config(&config)
+            .expect("the child Hub secrets must load");
+        let hub = Arc::new(Hub::new(config, secrets).expect("the child Hub must start"));
+        let listener = TcpListener::bind(hub.listen())
+            .await
+            .expect("the child Hub must bind");
+        eprintln!(
+            "HUB_OS_PROCESS_READY pid={} listen={}",
+            std::process::id(),
+            listener.local_addr().expect("child Hub listener address")
+        );
+        hub.serve(listener)
+            .await
+            .expect("the child Hub server must remain healthy");
+    });
+}
+
+/// A Hub running in a distinct OS process, restarted by terminating and
+/// respawning the test binary's child-mode test.
+struct OsHubProcess {
+    config_path: PathBuf,
+    log_path: PathBuf,
+    child: Option<Child>,
+}
+
+impl OsHubProcess {
+    fn start(server_toml: &str, scratch: &std::path::Path) -> Self {
+        let config_path = scratch.join("server.toml");
+        std::fs::write(&config_path, server_toml).expect("write the child Hub config");
+        let log_path = std::env::current_dir()
+            .expect("workspace current directory")
+            .join("target/r06-hub-os-process-child.log");
+        if let Some(parent) = log_path.parent() {
+            std::fs::create_dir_all(parent).expect("create child Hub log directory");
+        }
+        std::fs::write(&log_path, "").expect("reset child Hub process log");
+        let mut process = Self {
+            config_path,
+            log_path,
+            child: None,
+        };
+        process.spawn();
+        process
+    }
+
+    fn spawn(&mut self) {
+        let log = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.log_path)
+            .expect("open child Hub process log");
+        let stderr = log.try_clone().expect("clone child Hub log handle");
+        let child = Command::new(std::env::current_exe().expect("the supervisor test binary"))
+            .arg("--exact")
+            .arg("hub_process_child")
+            .arg("--nocapture")
+            .env(HUB_CHILD_CONFIG_ENV, &self.config_path)
+            .stdout(Stdio::from(log))
+            .stderr(Stdio::from(stderr))
+            .spawn()
+            .expect("spawn the Hub OS process");
+        self.child = Some(child);
+    }
+
+    /// Force-terminates the Hub process and waits for the OS to reap it. Returns
+    /// false if it had already exited, which makes an unexpected child failure
+    /// visible at the acceptance call site.
+    fn kill(&mut self) -> bool {
+        let Some(mut child) = self.child.take() else {
+            return false;
+        };
+        if child.try_wait().expect("check child Hub process").is_some() {
+            return false;
+        }
+        child.kill().expect("force-terminate the Hub OS process");
+        let status = child.wait().expect("reap the Hub OS process");
+        assert!(!status.success(), "force-terminated Hub exited successfully");
+        true
+    }
+}
+
+impl Drop for OsHubProcess {
+    fn drop(&mut self) {
+        if let Some(child) = self.child.as_mut() {
+            if child.try_wait().ok().flatten().is_none() {
+                let _ = child.kill();
+            }
+        }
+        if let Some(child) = self.child.as_mut() {
+            let _ = child.wait();
+        }
+    }
+}
+
 async fn wait_until_ready(node: &Arc<Node>, hub_id: &str, what: &str) {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(60);
     loop {
@@ -220,6 +333,38 @@ async fn spawn_echo_target() -> std::net::SocketAddr {
         }
     });
     addr
+}
+
+/// A persistent, counted echo target for proving that a live stream is not redialed.
+async fn spawn_counted_echo_target() -> (std::net::SocketAddr, Arc<AtomicUsize>) {
+    let listener = TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind counted echo target");
+    let addr = listener.local_addr().expect("target addr");
+    let accepts = Arc::new(AtomicUsize::new(0));
+    let task_accepts = Arc::clone(&accepts);
+    tokio::spawn(async move {
+        loop {
+            let Ok((mut socket, _)) = listener.accept().await else {
+                break;
+            };
+            task_accepts.fetch_add(1, Ordering::SeqCst);
+            tokio::spawn(async move {
+                let mut buffer = [0u8; 4096];
+                loop {
+                    match socket.read(&mut buffer).await {
+                        Ok(0) | Err(_) => break,
+                        Ok(read) => {
+                            if socket.write_all(&buffer[..read]).await.is_err() {
+                                break;
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    });
+    (addr, accepts)
 }
 
 /// A Hub whose only job is to accept one node, with no ACL rules at all.
@@ -325,9 +470,13 @@ async fn a_dead_hub_is_reconnected_by_the_supervisor() {
     std::fs::write(&key_path, psk_hex()).expect("write the shared key");
     let key = toml_path(&key_path);
 
+    let (target, target_accepts) = spawn_counted_echo_target().await;
     let port = free_port().await;
-    let server_toml = bare_hub_toml("hub-a", port, "client-a", "a-1", &key);
-    let mut hub = HubProcess::start(port, server_toml.clone());
+    let server_toml = format!(
+        "{}\n[[acl]]\ncaller = \"client-a\"\naction = \"connect_address\"\nhost_cidr = \"127.0.0.1/32\"\nallow = true\n",
+        bare_hub_toml("hub-a", port, "client-a", "a-1", &key)
+    );
+    let mut hub = OsHubProcess::start(&server_toml, &scratch);
     wait_for_listener(port).await;
 
     let socks = free_port().await;
@@ -354,8 +503,29 @@ final = "server"
     wait_until_ready(&node, "hub-a", "before the Hub is killed").await;
     let first = node.session("hub-a").expect("a live session");
 
+    let destination = Destination::address("127.0.0.1", target.port());
+    let mut established = tokio::time::timeout(
+        Duration::from_secs(20),
+        node.open_flow(destination, wsnet_routing::Proto::Tcp, Vec::new()),
+    )
+    .await
+    .expect("opening the pre-restart TCP stream must finish")
+    .expect("the Hub must establish the pre-restart TCP stream");
+    let before_restart = b"old-stream-before-hub-restart";
+    established
+        .write_all(before_restart)
+        .await
+        .expect("write through the established pre-restart stream");
+    let mut echoed = vec![0u8; before_restart.len()];
+    tokio::time::timeout(Duration::from_secs(10), established.read_exact(&mut echoed))
+        .await
+        .expect("the pre-restart echo must arrive")
+        .expect("read the pre-restart echo");
+    assert_eq!(echoed, before_restart);
+    assert_eq!(target_accepts.load(Ordering::SeqCst), 1);
+
     // --- kill the Hub --------------------------------------------------------
-    hub.kill();
+    assert!(hub.kill(), "the original Hub OS process must be running before termination");
     wait_for_listener_to_close(port).await;
 
     // The supervisor's health accounting must retire the Hub. Waiting for the
@@ -392,9 +562,27 @@ final = "server"
         "the reconnected session must be Ready and healthy"
     );
 
+    let mut retired_byte = [0u8; 1];
+    let retired =
+        tokio::time::timeout(Duration::from_secs(20), established.read(&mut retired_byte))
+            .await
+            .expect("the old stream must settle after Hub restart");
+    match retired {
+        Ok(0) => {}
+        Err(_) => {}
+        Ok(read) => panic!("the old stream unexpectedly resumed with {read} bytes"),
+    }
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(
+        target_accepts.load(Ordering::SeqCst),
+        1,
+        "recovery may establish a session but must not redial the old target stream"
+    );
+
     node.shutdown();
-    hub.kill();
+    assert!(hub.kill(), "the restarted Hub OS process must still be running");
     let _ = std::fs::remove_file(&key_path);
+    let _ = std::fs::remove_file(&hub.config_path);
     let _ = std::fs::remove_dir(&scratch);
 }
 

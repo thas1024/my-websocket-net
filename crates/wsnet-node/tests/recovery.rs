@@ -30,6 +30,7 @@ use wsnet_config::{ClientConfig, ServerConfig};
 use wsnet_hub::{Hub, NodeSecrets};
 use wsnet_node::{Node, NodeOptions};
 
+
 /// The shared secret both sides load from the same file.
 const PSK: [u8; 32] = [0x5A; 32];
 
@@ -313,4 +314,970 @@ final = "server"
     hub_task.abort();
     let _ = std::fs::remove_file(&key_path);
     let _ = std::fs::remove_dir(&scratch);
+}
+
+// ---------------------------------------------------------------------------
+// R06: the real bidirectional liability contract over the shipped carriers.
+//
+// These two cases are direction-specific and both run the real node, the real
+// Hub, the real SOCKS/HTTP/SSE carriers and a real TCP target. They are not
+// in-process mirrors of the session kernel:
+//
+// * `n2h_...`: the node's committed data never reaches the Hub (every data-sized
+//   uplink POST is swallowed, retransmissions included) while control still
+//   flows. The Hub can only learn about the missing prefix from the node's typed
+//   attestor snapshot; its delivery-debt clock must fail that stream inside the
+//   frozen 10 s window without closing the whole session.
+// * `h2n_...`: after a healthy session and a real byte round trip, the node's
+//   typed proof answers are swallowed on the uplink, so the Hub's own challenge
+//   (the reverse direction) can never complete. The Hub's independent supervisor
+//   clock must close the session on the frozen 2 s + 10 s bound instead of
+//   believing an unproven peer.
+// ---------------------------------------------------------------------------
+
+/// A real Hub on loopback with the key file a node uses to reach it.
+struct LiabilityHub {
+    hub: Arc<Hub>,
+    task: tokio::task::JoinHandle<std::io::Result<()>>,
+    address: std::net::SocketAddr,
+    scratch: PathBuf,
+    key_path: PathBuf,
+}
+
+impl LiabilityHub {
+    async fn start(name: &str) -> Self {
+        let scratch = scratch_dir(name);
+        let key_path = scratch.join("client-a.key");
+        std::fs::write(&key_path, psk_hex()).expect("write the shared key");
+
+        let hub_listener = bound_loopback().await;
+        let hub_port = hub_listener.local_addr().expect("hub addr").port();
+        let server_toml = format!(
+            r#"
+[server]
+hub_id = "hub-a"
+listen = "127.0.0.1:{hub_port}"
+relay_allow = []
+
+[[nodes]]
+id = "client-a"
+key_id = "a-1"
+secret_file = "{key}"
+
+[[acl]]
+caller = "client-a"
+action = "connect_address"
+host_cidr = "127.0.0.1/32"
+allow = true
+"#,
+            key = toml_path(&key_path)
+        );
+        let server_config =
+            ServerConfig::from_toml(&server_toml).expect("the server configuration must parse");
+        let secrets =
+            NodeSecrets::from_server_config(&server_config).expect("the node secrets must load");
+        let hub = Arc::new(Hub::new(server_config, secrets).expect("the Hub must start"));
+        let task = tokio::spawn(Arc::clone(&hub).serve(hub_listener));
+        let address = format!("127.0.0.1:{hub_port}")
+            .parse()
+            .expect("hub address");
+        LiabilityHub {
+            hub,
+            task,
+            address,
+            scratch,
+            key_path,
+        }
+    }
+}
+
+/// The real Node bound to `proxy_port`, which fronts a [`LiabilityHub`].
+struct LiabilityRig {
+    node: Arc<Node>,
+    socks: std::net::SocketAddr,
+    hub: LiabilityHub,
+}
+
+impl LiabilityRig {
+    async fn start(name: &str, proxy_port: u16, hub: LiabilityHub) -> Self {
+        let socks_port = free_port().await;
+        let client_toml = format!(
+            r#"
+[client]
+node_id = "client-a"
+socks_listen = "127.0.0.1:{socks_port}"
+udp_enabled = false
+
+[[servers]]
+hub_id = "hub-a"
+url = "http://127.0.0.1:{proxy_port}"
+key_id = "a-1"
+secret_file = "{key}"
+priority = 1
+
+[router]
+final = "server"
+"#,
+            key = toml_path(&hub.key_path)
+        );
+        let client_config =
+            ClientConfig::from_toml(&client_toml).expect("the client configuration must parse");
+        let node = Node::build(client_config, NodeOptions::default())
+            .unwrap_or_else(|error| panic!("{name}: the node must build: {error}"));
+        node.start().await.expect("the node must start");
+        wait_until_ready(&node, "hub-a").await;
+        let socks = node.socks_addr().expect("the SOCKS5 listener must be bound");
+        LiabilityRig { node, socks, hub }
+    }
+
+    fn session(&self) -> Arc<wsnet_node::HubSession> {
+        self.node.session("hub-a").expect("the hub session")
+    }
+
+    fn stop(self) {
+        self.node.shutdown();
+        self.hub.task.abort();
+        let _ = std::fs::remove_file(&self.hub.key_path);
+        let _ = std::fs::remove_dir(&self.hub.scratch);
+    }
+}
+
+impl std::ops::Deref for LiabilityRig {
+    type Target = LiabilityHub;
+    fn deref(&self) -> &LiabilityHub {
+        &self.hub
+    }
+}
+
+/// Waits until `predicate` holds, or panics at `limit`.
+async fn wait_for(label: &str, limit: Duration, mut predicate: impl FnMut() -> bool) {
+    let deadline = tokio::time::Instant::now() + limit;
+    while !predicate() {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "timed out waiting for {label}"
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+/// The real bidirectional proof chain runs before any fault.
+///
+/// Both directions of the typed contract have to be observable on the shipped
+/// carriers: the node adopted the Hub's challenge and applied a complete peer
+/// snapshot, and the Hub really answered the node's challenge with a complete
+/// proof. A test that skipped this would not distinguish "the contract works" from
+/// "nothing was ever asserted".
+async fn assert_bidirectional_typed_wire(rig: &LiabilityRig) {
+    wait_for(
+        "both directions to complete one typed proof round",
+        Duration::from_secs(10),
+        || {
+            let counters = rig.session().liability_counters();
+            counters.completed_rounds >= 1 && counters.applied_total >= 1
+        },
+    )
+    .await;
+    assert_eq!(
+        rig.hub.hub.session_count(),
+        1,
+        "the direct Hub handle retains exactly the live real session"
+    );
+    let counters = rig.session().liability_counters();
+    assert_eq!(
+        counters.malformed_total, 0,
+        "no typed record may be malformed: {counters:?}"
+    );
+}
+
+/// R06 N2H: a committed prefix that never arrives at the Hub is adjudicated by the
+/// Hub's real delivery-debt clock, not by a hang.
+#[tokio::test]
+async fn a_missing_n2h_data_prefix_is_failed_inside_the_liability_debt_window() {
+    let hub = LiabilityHub::start("liability-n2h").await;
+    // Every body that can carry committed stream data is swallowed — including a
+    // re-send — while control records still flow, so this is a real N2H data loss
+    // and not a carrier outage.
+    let swallowed = Arc::new(AtomicUsize::new(0));
+    let swallowed_for_proxy = Arc::clone(&swallowed);
+    let proxy_port = scripted_proxy(hub.address, move |length| {
+        if length.is_some_and(|length| length >= DATA_BODY_THRESHOLD) {
+            swallowed_for_proxy.fetch_add(1, Ordering::SeqCst);
+            ProxyAction::Drop
+        } else {
+            ProxyAction::Forward
+        }
+    })
+    .await
+    .port();
+
+    let rig = LiabilityRig::start("liability-n2h", proxy_port, hub).await;
+    assert_bidirectional_typed_wire(&rig).await;
+
+    let target = spawn_echo_target().await;
+    let mut client = timeout(
+        Duration::from_secs(15),
+        socks_connect(rig.socks, &target.ip().to_string(), target.port()),
+    )
+    .await
+    .expect("the SOCKS5 connect timed out")
+    .expect("the SOCKS5 connect must succeed");
+
+    let payload = vec![0x5Au8; CHUNK];
+    client
+        .write_all(&payload)
+        .await
+        .expect("the client writes its chunk");
+    client.flush().await.expect("flush");
+    let wrote_at = std::time::Instant::now();
+    wait_for(
+        "the proxy to swallow the data batch",
+        Duration::from_secs(10),
+        || swallowed.load(Ordering::SeqCst) > 0,
+    )
+    .await;
+
+    // The Hub can only know about the missing prefix from the node's typed
+    // attestor snapshot; the frozen delivery-debt window is 10 s. The verdict has
+    // to arrive inside it, and it must be a failure (Reset/EOF), never echoed data
+    // that pretends the transfer happened.
+    let mut echoed = vec![0u8; payload.len()];
+    let read = timeout(Duration::from_secs(25), client.read(&mut echoed)).await;
+    let elapsed = wrote_at.elapsed();
+    let outcome = read.expect("the debt window must produce a verdict, not a hang");
+    if let Ok(read) = outcome {
+        assert_eq!(
+            read, 0,
+            "the Hub must not echo {read} bytes it never received (elapsed {elapsed:?})"
+        );
+    }
+    assert!(
+        elapsed >= Duration::from_secs(8),
+        "the frozen 10 s debt window must actually stand before the failure (elapsed {elapsed:?})"
+    );
+    assert!(
+        elapsed <= Duration::from_secs(25),
+        "the debt failure must be bounded (elapsed {elapsed:?})"
+    );
+    assert!(
+        rig.session().is_ready(),
+        "a failed stream must not close the whole session while the cap is not reached"
+    );
+    rig.stop();
+}
+
+/// R06 H2N: when the node's typed proof answers are withheld, the Hub's own
+/// challenge cannot complete and its independent clock must close the session on
+/// the frozen 2 s + 10 s bound.
+#[tokio::test]
+async fn a_withheld_h2n_proof_answer_closes_the_session_on_the_liability_bound() {
+    let hub = LiabilityHub::start("liability-h2n").await;
+    // Arm only after the healthy phase: from then on every control-sized uplink
+    // body (the node's typed proof answers among them) is swallowed, while data
+    // bodies still flow. The Hub's challenge goes out over the working downlink,
+    // so the only missing piece is the reverse answer.
+    let armed = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let armed_for_proxy = Arc::clone(&armed);
+    let proxy_port = scripted_proxy(hub.address, move |length| {
+        let small = length.map(|length| length < DATA_BODY_THRESHOLD).unwrap_or(true);
+        if armed_for_proxy.load(Ordering::SeqCst) && small {
+            ProxyAction::Drop
+        } else {
+            ProxyAction::Forward
+        }
+    })
+    .await
+    .port();
+
+    let rig = LiabilityRig::start("liability-h2n", proxy_port, hub).await;
+    assert_bidirectional_typed_wire(&rig).await;
+    let target = spawn_echo_target().await;
+    let mut client = timeout(
+        Duration::from_secs(15),
+        socks_connect(rig.socks, &target.ip().to_string(), target.port()),
+    )
+    .await
+    .expect("the SOCKS5 connect timed out")
+    .expect("the SOCKS5 connect must succeed");
+    // One real round trip proves the data path is healthy before the fault.
+    let payload = b"liability-h2n-probe";
+    client.write_all(payload).await.expect("client write");
+    let mut echoed = vec![0u8; payload.len()];
+    timeout(Duration::from_secs(15), client.read_exact(&mut echoed))
+        .await
+        .expect("the healthy echo must arrive")
+        .expect("the healthy echo must arrive");
+    assert_eq!(echoed, payload, "the healthy round trip must be byte-exact");
+
+    armed.store(true, Ordering::SeqCst);
+    let armed_at = std::time::Instant::now();
+    wait_for(
+        "the session to stop being Ready once the reverse proof is withheld",
+        Duration::from_secs(30),
+        || !rig.session().is_ready(),
+    )
+    .await;
+    let elapsed = armed_at.elapsed();
+    assert!(
+        elapsed >= Duration::from_secs(8),
+        "the frozen proof bound must stand before the close (elapsed {elapsed:?})"
+    );
+    assert!(
+        elapsed <= Duration::from_secs(25),
+        "the close must happen on the 2 s + 10 s proof bound, not a later grace (elapsed {elapsed:?})"
+    );
+    let counters = rig.session().liability_counters();
+    assert!(
+        counters.expired_rounds >= 1 || counters.late_rounds >= 1,
+        "the close must be the liability clock's verdict, not an unrelated carrier error: {counters:?}"
+    );
+    rig.stop();
+}
+
+/// Healthy real-carrier positive control: target-side EOF precedes a legal slow
+/// response while the local reader delays consumption. This does not prove zero
+/// credit or local queued bytes; no public observation establishes those facts.
+#[tokio::test]
+async fn delayed_target_response_after_half_close_is_not_a_liability_reset() {
+    timeout(Duration::from_secs(43), async {
+        let hub = LiabilityHub::start("slow-target-half-close").await;
+        let proxy_port = scripted_proxy(hub.address, |_| ProxyAction::Forward)
+            .await
+            .port();
+        let rig = LiabilityRig::start("slow-target-half-close", proxy_port, hub).await;
+        assert_bidirectional_typed_wire(&rig).await;
+
+        let target_listener = bound_loopback().await;
+        let target_addr = target_listener.local_addr().expect("target addr");
+        let accepts = Arc::new(AtomicUsize::new(0));
+        let target_accepts = Arc::clone(&accepts);
+        let (request_eof_tx, request_eof_rx) = tokio::sync::oneshot::channel();
+        let response = (0..256 * 1024).map(|i| (i % 251) as u8).collect::<Vec<_>>();
+        let target_response = response.clone();
+        tokio::spawn(async move {
+            if let Ok((mut socket, _)) = target_listener.accept().await {
+                target_accepts.fetch_add(1, Ordering::SeqCst);
+                let mut request = Vec::new();
+                socket
+                    .read_to_end(&mut request)
+                    .await
+                    .expect("target reads request to EOF");
+                let _ = request_eof_tx.send(request);
+                tokio::time::sleep(Duration::from_secs(12)).await;
+                socket
+                    .write_all(&target_response)
+                    .await
+                    .expect("target writes deterministic response");
+                socket
+                    .shutdown()
+                    .await
+                    .expect("target half-closes after response");
+            }
+        });
+
+        let mut client = timeout(
+            Duration::from_secs(10),
+            socks_connect(rig.socks, &target_addr.ip().to_string(), target_addr.port()),
+        )
+        .await
+        .expect("SOCKS connect timed out")
+        .expect("SOCKS connect succeeds");
+        let old_session = rig.session();
+        let old_identity = old_session.engine_session_id();
+        let auth_before = rig.hub.hub.auth_open_counts();
+        let request = vec![0x6D; 32 * 1024];
+        client.write_all(&request).await.expect("send request");
+        client.flush().await.expect("flush request");
+        client.shutdown().await.expect("half-close client upload");
+
+        let result = timeout(Duration::from_secs(43), async {
+            let received_request = request_eof_rx.await.expect("target sees request EOF");
+            assert_eq!(
+                received_request, request,
+                "target receives exact request before EOF"
+            );
+            tokio::time::sleep(Duration::from_secs(24)).await;
+            let mut received = Vec::new();
+            client
+                .read_to_end(&mut received)
+                .await
+                .expect("read response through EOF");
+            received
+        })
+        .await
+        .expect("slow-target control exceeded its 43-second bound");
+        assert_eq!(
+            result, response,
+            "delayed response bytes and EOF are intact"
+        );
+        assert_eq!(
+            accepts.load(Ordering::SeqCst),
+            1,
+            "target accepted exactly once"
+        );
+        assert_eq!(
+            rig.hub.hub.auth_open_counts(),
+            auth_before,
+            "no repeated Auth/Open"
+        );
+        let current_session = rig.session();
+        assert!(
+            Arc::ptr_eq(&old_session, &current_session),
+            "same Node session remains"
+        );
+        assert_eq!(
+            current_session.engine_session_id(),
+            old_identity,
+            "session identity/epoch unchanged"
+        );
+        assert!(
+            current_session.is_ready(),
+            "slow target response does not reset liability session"
+        );
+        rig.stop();
+    })
+    .await
+    .expect("entire slow-target case exceeded its 43-second bound");
+}
+
+/// A timeout-safe owner for this test's real Hub/Node fixture only.
+struct LiabilityRigStopGuard(Option<LiabilityRig>);
+
+impl LiabilityRigStopGuard {
+    fn new(rig: LiabilityRig) -> Self {
+        Self(Some(rig))
+    }
+
+    fn rig(&self) -> &LiabilityRig {
+        self.0.as_ref().expect("fixture still owned")
+    }
+
+    fn stop(&mut self) {
+        if let Some(rig) = self.0.take() {
+            rig.stop();
+        }
+    }
+}
+
+impl Drop for LiabilityRigStopGuard {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+fn zero_credit_pattern_byte(offset: usize) -> u8 {
+    (offset.wrapping_mul(31).wrapping_add(offset >> 3) ^ 0x5a) as u8
+}
+
+/// R06: real H2N protocol-credit backpressure with no network loss.
+///
+/// The SOCKS application deliberately does not read until the Hub sender's real
+/// available credit reaches zero and its committed prefix is contiguous at the
+/// Node receiver. The same real session must continue completing liability proof
+/// rounds for thirteen seconds before the application resumes consumption.
+#[tokio::test]
+async fn zero_credit_backpressure_is_not_missing_data() {
+    timeout(Duration::from_secs(90), async {
+        let hub = LiabilityHub::start("zero-credit-backpressure").await;
+        let proxy_port = hub.address.port();
+        let mut rig = LiabilityRigStopGuard::new(
+            LiabilityRig::start("zero-credit-backpressure", proxy_port, hub).await,
+        );
+        assert_bidirectional_typed_wire(rig.rig()).await;
+
+        // Capture true pre-Open baselines before the SOCKS CONNECT creates a stream.
+        let session = rig.rig().session();
+        let session_identity = session.engine_session_id();
+        let node_attachments = session.native_carrier_attachments();
+        let node_lifecycle_before = session.stream_lifecycle_counts();
+        let hub_lifecycle_before = rig
+            .rig()
+            .hub
+            .hub
+            .stream_lifecycle_counts("client-a")
+            .expect("Hub lifecycle counters before Open");
+        let auth_before_open = rig.rig().hub.hub.auth_open_counts();
+
+        let target_listener = bound_loopback().await;
+        let target_addr = target_listener.local_addr().expect("counted target address");
+        let target_accepts = Arc::new(AtomicUsize::new(0));
+        let client = timeout(
+            Duration::from_secs(10),
+            socks_connect_with_receive_buffer(
+                rig.rig().socks,
+                &target_addr.ip().to_string(),
+                target_addr.port(),
+                32 * 1024,
+            ),
+        )
+        .await
+        .expect("zero-credit SOCKS connect timed out")
+        .expect("zero-credit SOCKS connect succeeds");
+        let mut client = client;
+
+        let stream_deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+        let stream_id = loop {
+            let node_ids = session.stream_ids();
+            let hub_ids = rig.rig().hub.hub.stream_ids("client-a");
+            if node_ids.len() == 1 && hub_ids.as_deref() == Some(node_ids.as_slice()) {
+                break node_ids[0];
+            }
+            assert!(
+                tokio::time::Instant::now() < stream_deadline,
+                "real Hub/Node stream ids did not converge: node={node_ids:?} hub={hub_ids:?}"
+            );
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        };
+        assert!(session.is_ready(), "same AuthSession remains Ready after Open");
+        let auth_after_open = rig.rig().hub.hub.auth_open_counts();
+        eprintln!(
+            "R06_OPEN session={session_identity:?} stream={stream_id} auth_before={auth_before_open:?} auth_after={auth_after_open:?}"
+        );
+        assert_eq!(
+            auth_after_open.auth_attempts, auth_before_open.auth_attempts,
+            "opening one stream does not re-authenticate the same session"
+        );
+        assert_eq!(
+            auth_after_open.opens_received,
+            auth_before_open.opens_received + 1,
+            "the real target flow is exactly one Hub Open"
+        );
+
+        let sender_initial = rig
+            .rig()
+            .hub
+            .hub
+            .stream_numbers("client-a", stream_id)
+            .expect("real Hub sender StreamNumbers");
+        let initial_credit = sender_initial
+            .send_limit
+            .saturating_sub(sender_initial.send_offset);
+        eprintln!(
+            "R06_INITIAL_SENDER stream={stream_id} sender={sender_initial:?} available_credit={initial_credit}"
+        );
+        assert!(initial_credit > 0, "Ready grants actual initial credit: {sender_initial:?}");
+        let payload_len = usize::try_from(initial_credit)
+            .expect("initial protocol credit fits usize")
+            .saturating_add(8 * 1024 * 1024);
+        assert!(
+            payload_len <= 32 * 1024 * 1024,
+            "measured initial credit {initial_credit} exceeds the bounded fixture budget"
+        );
+        let expected = (0..payload_len)
+            .map(zero_credit_pattern_byte)
+            .collect::<Vec<_>>();
+        let target_generated = Arc::new(AtomicUsize::new(0));
+        let target_written = Arc::new(AtomicUsize::new(0));
+        let target_accepts_for_worker = Arc::clone(&target_accepts);
+        let (mut target_socket, _) = timeout(Duration::from_secs(10), target_listener.accept())
+            .await
+            .expect("Hub did not connect to the counted target")
+            .expect("counted target accept succeeds");
+        target_accepts_for_worker.fetch_add(1, Ordering::SeqCst);
+
+        // Keep accepting while the real stream is held so a second target
+        // connection cannot hide behind the listener backlog.
+        let (stop_accept_monitor, mut stop_accept_rx) = tokio::sync::oneshot::channel::<()>();
+        let accepts_for_monitor = Arc::clone(&target_accepts);
+        let accept_monitor = tokio::spawn(async move {
+            loop {
+                tokio::select! {
+                    _ = &mut stop_accept_rx => return Ok::<(), String>(()),
+                    accepted = target_listener.accept() => match accepted {
+                        Ok((extra, _)) => {
+                            accepts_for_monitor.fetch_add(1, Ordering::SeqCst);
+                            drop(extra);
+                        }
+                        Err(error) => return Err(format!("target accept monitor: {error}")),
+                    }
+                }
+            }
+        });
+
+        let expected_request = b"R06 real zero-credit reverse FIN".to_vec();
+        let request_for_target = expected_request.clone();
+        let generated_for_target = Arc::clone(&target_generated);
+        let written_for_target = Arc::clone(&target_written);
+        let mut target_workers = tokio::task::JoinSet::new();
+        target_workers.spawn(async move {
+            let mut offset = 0usize;
+            while offset < payload_len {
+                let end = offset.saturating_add(64 * 1024).min(payload_len);
+                let chunk = (offset..end)
+                    .map(zero_credit_pattern_byte)
+                    .collect::<Vec<_>>();
+                generated_for_target.store(end, Ordering::SeqCst);
+                target_socket
+                    .write_all(&chunk)
+                    .await
+                    .map_err(|error| format!("counted target write: {error}"))?;
+                written_for_target.store(end, Ordering::SeqCst);
+                offset = end;
+            }
+            target_socket
+                .shutdown()
+                .await
+                .map_err(|error| format!("counted target write-half close: {error}"))?;
+            let mut request = Vec::new();
+            target_socket
+                .read_to_end(&mut request)
+                .await
+                .map_err(|error| format!("counted target read through client FIN: {error}"))?;
+            if request != request_for_target {
+                return Err(format!("reverse request mismatch: {} bytes", request.len()));
+            }
+            Ok::<(), String>(())
+        });
+
+        let request = expected_request;
+        client
+            .write_all(&request)
+            .await
+            .expect("send reverse-direction payload");
+        client
+            .shutdown()
+            .await
+            .expect("send normal SOCKS application's upload FIN");
+
+        let zero_deadline = tokio::time::Instant::now() + Duration::from_secs(25);
+        let mut next_diagnostic = tokio::time::Instant::now();
+        let (zero_sender, zero_receiver, generated_at_zero, written_at_zero) = loop {
+            let sender = rig
+                .rig()
+                .hub
+                .hub
+                .stream_numbers("client-a", stream_id)
+                .expect("Hub sender stream remains live while waiting for credit zero");
+            let receiver = session
+                .stream_numbers(stream_id)
+                .expect("Node receiver stream remains live while waiting for credit zero");
+            let generated = target_generated.load(Ordering::SeqCst);
+            let written = target_written.load(Ordering::SeqCst);
+            let available_credit = sender.send_limit.saturating_sub(sender.send_offset);
+            if tokio::time::Instant::now() >= next_diagnostic {
+                eprintln!(
+                    "R06_ZERO_WAIT credit={available_credit} hub_send_offset={} hub_send_limit={} node_received={} node_consumed={} node_reorder={} target_generated={generated} target_write_completed={written}",
+                    sender.send_offset,
+                    sender.send_limit,
+                    receiver.received_offset,
+                    receiver.consumed_offset,
+                    receiver.reorder_bytes,
+                );
+                next_diagnostic = tokio::time::Instant::now() + Duration::from_secs(1);
+            }
+            if available_credit == 0
+                && sender.send_offset > 0
+                && sender.send_offset == receiver.received_offset
+                && receiver.reorder_bytes == 0
+                && receiver.received_offset > receiver.consumed_offset
+                && generated as u64 >= sender.send_offset
+                && written as u64 >= sender.send_offset
+            {
+                break (sender, receiver, generated, written);
+            }
+            assert!(
+                tokio::time::Instant::now() < zero_deadline,
+                "fixture NE: actual protocol zero-credit with contiguous received backlog was not reached"
+            );
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        };
+        eprintln!(
+            "R06_ZERO_ENTRY stream={stream_id} send_limit={} send_offset={} available_credit={} received_offset={} consumed_offset={} reorder_bytes={} peer_received={} target_generated={generated_at_zero} target_write_completed={written_at_zero} requested_sock_recv_buffer=32768",
+            zero_sender.send_limit,
+            zero_sender.send_offset,
+            zero_sender.send_limit.saturating_sub(zero_sender.send_offset),
+            zero_receiver.received_offset,
+            zero_receiver.consumed_offset,
+            zero_receiver.reorder_bytes,
+            zero_sender.peer_received,
+        );
+        assert_eq!(
+            zero_sender.send_limit.saturating_sub(zero_sender.send_offset),
+            0,
+            "the real Hub sender has actual protocol available_credit == 0"
+        );
+        assert_eq!(zero_sender.send_offset, zero_receiver.received_offset);
+        assert_eq!(zero_receiver.reorder_bytes, 0);
+        assert!(zero_receiver.received_offset > zero_receiver.consumed_offset);
+
+        let open_counts_during = rig.rig().hub.hub.auth_open_counts();
+        let proof_before = session.liability_counters();
+        let lifecycle_node_before_hold = session.stream_lifecycle_counts();
+        let lifecycle_hub_before_hold = rig
+            .rig()
+            .hub
+            .hub
+            .stream_lifecycle_counts("client-a")
+            .expect("Hub lifecycle before hold");
+        let initial_debt_snapshot = session.liability_debt_snapshot(stream_id);
+        eprintln!(
+            "R06_HOLD_BEGIN stream={stream_id} proof={proof_before:?} debt_snapshot={initial_debt_snapshot:?} node_lifecycle={lifecycle_node_before_hold:?} hub_lifecycle={lifecycle_hub_before_hold:?} opens={open_counts_during:?} target_accepts={}",
+            target_accepts.load(Ordering::SeqCst),
+        );
+        assert_eq!(open_counts_during, auth_after_open);
+        assert!(session.is_ready());
+        assert_eq!(session.engine_session_id(), session_identity);
+        assert_eq!(session.native_carrier_attachments(), node_attachments);
+        assert_eq!(lifecycle_node_before_hold.resets_sent, node_lifecycle_before.resets_sent);
+        assert_eq!(lifecycle_hub_before_hold.resets_sent, hub_lifecycle_before.resets_sent);
+        assert_eq!(target_accepts.load(Ordering::SeqCst), 1);
+        assert_eq!(proof_before.active_debts, 0, "no active DataDebt at zero credit");
+
+        let hold_started = tokio::time::Instant::now();
+        let mut previous_completed = proof_before.completed_rounds;
+        let mut previous_applied = proof_before.applied_total;
+        let mut last_complete_at = hold_started;
+        while hold_started.elapsed() < Duration::from_secs(13) {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            let sender = rig
+                .rig()
+                .hub
+                .hub
+                .stream_numbers("client-a", stream_id)
+                .expect("Hub sender remains live through the proof hold");
+            let receiver = session
+                .stream_numbers(stream_id)
+                .expect("Node receiver remains live through the proof hold");
+            let counters = session.liability_counters();
+            let node_lifecycle = session.stream_lifecycle_counts();
+            let hub_lifecycle = rig
+                .rig()
+                .hub
+                .hub
+                .stream_lifecycle_counts("client-a")
+                .expect("Hub lifecycle remains live through hold");
+            let debt = session.liability_debt_snapshot(stream_id);
+            let open_counts = rig.rig().hub.hub.auth_open_counts();
+            let generated = target_generated.load(Ordering::SeqCst);
+            let written = target_written.load(Ordering::SeqCst);
+            let available_credit = sender.send_limit.saturating_sub(sender.send_offset);
+            eprintln!(
+                "R06_HOLD_SAMPLE elapsed_ms={} credit={available_credit} send_limit={} sent={} received={} consumed={} reorder={} peer_received={} generated={generated} target_written={written} proof={counters:?} debt={debt:?} ready={} node_reset={} hub_reset={} accepts={} opens={open_counts:?}",
+                hold_started.elapsed().as_millis(),
+                sender.send_limit,
+                sender.send_offset,
+                receiver.received_offset,
+                receiver.consumed_offset,
+                receiver.reorder_bytes,
+                sender.peer_received,
+                session.is_ready(),
+                node_lifecycle.resets_sent,
+                hub_lifecycle.resets_sent,
+                target_accepts.load(Ordering::SeqCst),
+            );
+            assert_eq!(available_credit, 0, "zero credit stays real through hold");
+            assert_eq!(sender.send_offset, receiver.received_offset, "no missing data");
+            assert_eq!(receiver.reorder_bytes, 0, "no receive gap/reorder backlog");
+            assert!(receiver.received_offset > receiver.consumed_offset, "SOCKS app stays blocked");
+            assert!(generated as u64 >= sender.send_offset);
+            assert!(written as u64 >= sender.send_offset);
+            assert!(session.is_ready(), "same AuthSession remains Ready");
+            assert_eq!(session.engine_session_id(), session_identity);
+            assert_eq!(session.native_carrier_attachments(), node_attachments);
+            assert_eq!(open_counts, auth_after_open, "no repeated Auth/Open during hold");
+            assert_eq!(target_accepts.load(Ordering::SeqCst), 1, "one target accept only");
+            assert_eq!(node_lifecycle.resets_sent, node_lifecycle_before.resets_sent);
+            assert_eq!(hub_lifecycle.resets_sent, hub_lifecycle_before.resets_sent);
+            assert_eq!(counters.active_debts, 0, "no false active DataDebt");
+            assert_eq!(counters.malformed_total, proof_before.malformed_total);
+            assert_eq!(counters.expired_rounds, proof_before.expired_rounds);
+            assert_eq!(counters.late_rounds, proof_before.late_rounds);
+            assert_eq!(counters.stale_proofs, proof_before.stale_proofs);
+            assert!(counters.completed_rounds >= previous_completed);
+            assert!(counters.applied_total >= previous_applied);
+            if counters.completed_rounds > previous_completed {
+                previous_completed = counters.completed_rounds;
+                last_complete_at = tokio::time::Instant::now();
+            }
+            previous_applied = counters.applied_total;
+            assert!(
+                last_complete_at.elapsed() <= Duration::from_secs(3),
+                "complete matching PAGECOMMIT proof stopped progressing during hold: {counters:?}"
+            );
+        }
+        let proof_after_hold = session.liability_counters();
+        eprintln!(
+            "R06_HOLD_END elapsed_ms={} proof_before={proof_before:?} proof_after={proof_after_hold:?}",
+            hold_started.elapsed().as_millis(),
+        );
+        assert!(hold_started.elapsed() >= Duration::from_secs(13));
+        assert!(proof_after_hold.completed_rounds >= proof_before.completed_rounds + 5);
+        assert!(proof_after_hold.applied_total >= proof_before.applied_total + 5);
+
+        let expected_crc = {
+            let mut crc = !0u32;
+            for byte in &expected {
+                crc ^= u32::from(*byte);
+                for _ in 0..8 {
+                    let mask = 0u32.wrapping_sub(crc & 1);
+                    crc = (crc >> 1) ^ (0xedb8_8320 & mask);
+                }
+            }
+            !crc
+        };
+        let mut received = vec![0u8; payload_len];
+        timeout(Duration::from_secs(25), client.read_exact(&mut received))
+            .await
+            .expect("resume/drain read timed out")
+            .expect("read the full target payload");
+        let received_crc = {
+            let mut crc = !0u32;
+            for byte in &received {
+                crc ^= u32::from(*byte);
+                for _ in 0..8 {
+                    let mask = 0u32.wrapping_sub(crc & 1);
+                    crc = (crc >> 1) ^ (0xedb8_8320 & mask);
+                }
+            }
+            !crc
+        };
+        eprintln!(
+            "R06_DRAIN payload_bytes={} expected_crc={expected_crc:#010x} received_crc={received_crc:#010x} generated={} target_written={}",
+            received.len(),
+            target_generated.load(Ordering::SeqCst),
+            target_written.load(Ordering::SeqCst),
+        );
+        assert_eq!(received, expected, "full deterministic target bytes are exact");
+        assert_eq!(received_crc, expected_crc, "full payload CRC32 matches");
+        let mut trailing = Vec::new();
+        timeout(Duration::from_secs(10), client.read_to_end(&mut trailing))
+            .await
+            .expect("normal target FIN did not reach the SOCKS client")
+            .expect("read through ordinary target EOF");
+        assert!(trailing.is_empty(), "no duplicate or post-payload bytes");
+
+        let target_result = timeout(Duration::from_secs(10), target_workers.join_next())
+            .await
+            .expect("counted target worker did not exit naturally")
+            .expect("target worker exists");
+        match target_result {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => panic!("counted target worker failed: {error}"),
+            Err(error) => panic!("counted target worker was not a natural completion: {error}"),
+        }
+        stop_accept_monitor
+            .send(())
+            .expect("stop only the post-stream accept monitor");
+        match timeout(Duration::from_secs(2), accept_monitor)
+            .await
+            .expect("counted target accept monitor did not stop")
+        {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => panic!("counted target accept monitor failed: {error}"),
+            Err(error) => panic!("counted target accept monitor task failed: {error}"),
+        }
+        assert_eq!(target_accepts.load(Ordering::SeqCst), 1);
+
+        wait_for("both real stream owners to release after bidirectional FIN", Duration::from_secs(10), || {
+            session.stream_ids().is_empty()
+                && rig
+                    .rig()
+                    .hub
+                    .hub
+                    .stream_ids("client-a")
+                    .is_some_and(|ids| ids.is_empty())
+        })
+        .await;
+        let node_lifecycle_after = session.stream_lifecycle_counts();
+        let hub_lifecycle_after = rig
+            .rig()
+            .hub
+            .hub
+            .stream_lifecycle_counts("client-a")
+            .expect("Hub lifecycle after natural cleanup");
+        let final_counts = rig.rig().hub.hub.auth_open_counts();
+        let node_phase_trace = session.stream_phase_trace();
+        let hub_phase_trace = rig
+            .rig()
+            .hub
+            .hub
+            .stream_phase_trace("client-a")
+            .expect("Hub stream phase trace after natural cleanup");
+        let node_target_reset = node_phase_trace.entries.iter().any(|event| {
+            event.stream_id == stream_id && event.phase == wsnet_session::StreamPhase::ResetSent
+        });
+        let hub_target_reset = hub_phase_trace.entries.iter().any(|event| {
+            event.stream_id == stream_id && event.phase == wsnet_session::StreamPhase::ResetSent
+        });
+        eprintln!(
+            "R06_CLEANUP node={node_lifecycle_after:?} hub={hub_lifecycle_after:?} opens={final_counts:?} session_ready={} target_accepts={} node_target_reset={node_target_reset} hub_target_reset={hub_target_reset} node_trace={node_phase_trace:?} hub_trace={hub_phase_trace:?}",
+            session.is_ready(),
+            target_accepts.load(Ordering::SeqCst),
+        );
+        assert_eq!(final_counts, auth_after_open, "no re-authentication or duplicate Open");
+        assert_eq!(node_phase_trace.overflow, 0, "Node per-stream reset trace overflowed");
+        assert_eq!(hub_phase_trace.overflow, 0, "Hub per-stream reset trace overflowed");
+        assert!(!node_target_reset, "Node sent Reset for target stream {stream_id}");
+        assert!(!hub_target_reset, "Hub sent Reset for target stream {stream_id}");
+        assert_eq!(node_lifecycle_after.resets_sent, node_lifecycle_before.resets_sent);
+        assert_eq!(
+            node_lifecycle_after.fins_sent,
+            node_lifecycle_before.fins_sent + 1,
+            "Node normally sends its upload FIN"
+        );
+        assert_eq!(
+            hub_lifecycle_after.fins_sent,
+            hub_lifecycle_before.fins_sent + 1,
+            "Hub normally sends target-response FIN"
+        );
+        assert!(node_lifecycle_after.close_stream_calls > node_lifecycle_before.close_stream_calls);
+        assert!(hub_lifecycle_after.close_stream_calls > hub_lifecycle_before.close_stream_calls);
+        assert!(session.is_ready(), "the same session remains Ready after stream cleanup");
+        assert_eq!(session.engine_session_id(), session_identity);
+        assert_eq!(session.native_carrier_attachments(), node_attachments);
+        assert_eq!(session.liability_counters().active_debts, 0);
+        assert_eq!(target_generated.load(Ordering::SeqCst), payload_len);
+        assert_eq!(target_written.load(Ordering::SeqCst), payload_len);
+        rig.stop();
+    })
+    .await
+    .expect("entire real zero-credit case exceeded its 90-second bound");
+}
+
+async fn socks_connect_with_receive_buffer(
+    proxy: std::net::SocketAddr,
+    host: &str,
+    port: u16,
+    receive_buffer: u32,
+) -> std::io::Result<TcpStream> {
+    let socket = tokio::net::TcpSocket::new_v4()?;
+    socket.set_recv_buffer_size(receive_buffer)?;
+    let mut stream = socket.connect(proxy).await?;
+    stream.write_all(&[5, 1, 0]).await?;
+    let mut method = [0u8; 2];
+    stream.read_exact(&mut method).await?;
+    if method != [5, 0] {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "the SOCKS endpoint rejected no-auth",
+        ));
+    }
+    let mut request = vec![5u8, 1, 0, 3, host.len() as u8];
+    request.extend_from_slice(host.as_bytes());
+    request.extend_from_slice(&port.to_be_bytes());
+    stream.write_all(&request).await?;
+    let mut reply = [0u8; 4];
+    stream.read_exact(&mut reply).await?;
+    let skip = match reply[3] {
+        1 => 4,
+        4 => 16,
+        3 => {
+            let mut len = [0u8; 1];
+            stream.read_exact(&mut len).await?;
+            len[0] as usize
+        }
+        _ => 0,
+    };
+    let mut rest = vec![0u8; skip + 2];
+    stream.read_exact(&mut rest).await?;
+    if reply[1] != 0 {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::ConnectionRefused,
+            format!(
+                "the SOCKS endpoint refused CONNECT with code {:#04x}",
+                reply[1]
+            ),
+        ));
+    }
+    Ok(stream)
 }

@@ -21,7 +21,7 @@
 
 $ErrorActionPreference = "Stop"
 $root = "C:\Users\Administrator\Desktop\workspace\my-websocket-net"
-$scratch = "C:\Users\Administrator\Desktop\workspace\tmp\livefwd"
+$scratch = "C:\Users\Administrator\Desktop\workspace\tmp\livefwd-r04-restored"
 if (Test-Path $scratch) { Remove-Item -Recurse -Force $scratch }
 New-Item -ItemType Directory -Path $scratch | Out-Null
 
@@ -109,8 +109,10 @@ $tcpJob = Start-Job -ArgumentList $tcpPortFile -ScriptBlock {
         $client = $listener.AcceptTcpClient()
         $stream = $client.GetStream()
         $buffer = New-Object byte[] 4096
-        $read = $stream.Read($buffer, 0, 4096)
-        if ($read -gt 0) { $stream.Write($buffer, 0, $read); $stream.Flush() }
+        while (($read = $stream.Read($buffer, 0, 4096)) -gt 0) {
+            $stream.Write($buffer, 0, $read)
+            $stream.Flush()
+        }
         $client.Close()
     }
 }
@@ -193,7 +195,31 @@ function Send-ThroughListener {
     return [System.Text.Encoding]::ASCII.GetString($echoed, 0, $read)
 }
 
+function Open-HeldListener {
+    param([int] $Port, [string] $Payload)
+    $client = New-Object System.Net.Sockets.TcpClient
+    $client.Connect("127.0.0.1", $Port)
+    $client.ReceiveTimeout = 15000
+    $stream = $client.GetStream()
+    $bytes = [System.Text.Encoding]::ASCII.GetBytes($Payload)
+    $stream.Write($bytes, 0, $bytes.Length)
+    $stream.Flush()
+    $echoed = New-Object byte[] $bytes.Length
+    $read = 0
+    while ($read -lt $bytes.Length) {
+        $n = $stream.Read($echoed, $read, $bytes.Length - $read)
+        if ($n -le 0) { break }
+        $read += $n
+    }
+    if ([System.Text.Encoding]::ASCII.GetString($echoed, 0, $read) -ne $Payload) {
+        $client.Close()
+        throw "held connection echo mismatch"
+    }
+    return $client
+}
+
 $checks = [ordered]@{}
+$held = $null
 try {
     # The node starts SOCKS5 only after its Hub session reached Ready, so a
     # listening socket is the readiness signal.
@@ -231,6 +257,32 @@ try {
     if ($dynamicEcho -ne "runtime forward") { throw "the runtime forward returned '$dynamicEcho'" }
     Write-Host "runtime forward echoed '$dynamicEcho'"
     $checks["a forward added at runtime carries traffic"] = "PASS"
+
+    # --- R04. Status reflects live streams and manager forwards -------------
+    $held = Open-HeldListener -Port $dynamicPort -Payload "hold open for status"
+    $liveStatus = Invoke-Cli -Arguments @("status")
+    Write-Host "live status -> [$($liveStatus.Code)] $($liveStatus.Text)"
+    if ($liveStatus.Code -ne 0) { throw "status failed: $($liveStatus.Text)" }
+    if ($liveStatus.Text -notmatch "streams open\s+:\s+([1-9][0-9]*)") {
+        throw "status did not report the held stream as open"
+    }
+    if ($liveStatus.Text -notmatch "forwards active\s+:\s+2\b") {
+        throw "status did not count both live manager forwards"
+    }
+    $checks["status reports active streams and dynamic forwards"] = "PASS"
+    $held.Close()
+    $held = $null
+    $closedStatus = $null
+    $deadline = (Get-Date).AddSeconds(10)
+    while ((Get-Date) -lt $deadline) {
+        $closedStatus = Invoke-Cli -Arguments @("status")
+        if ($closedStatus.Code -eq 0 -and $closedStatus.Text -match "streams open\s+:\s+0\b") { break }
+        Start-Sleep -Milliseconds 100
+    }
+    if ($null -eq $closedStatus -or $closedStatus.Text -notmatch "streams open\s+:\s+0\b") {
+        throw "status did not return streams_open to zero after close: $($closedStatus.Text)"
+    }
+    $checks["status returns streams_open to zero after close"] = "PASS"
 
     # --- 4. forward list shows it, and remove stops it ----------------------
     $listed = Invoke-Cli -Arguments @("forward", "list")
@@ -299,6 +351,7 @@ try {
     Write-Host "--- hub output ---"
     (Receive-Job $hubJob -Keep) | Select-Object -Last 20
 } finally {
+    if ($null -ne $held) { $held.Close() }
     foreach ($j in @($nodeJob, $hubJob, $tcpJob)) {
         Stop-Job $j -ErrorAction SilentlyContinue | Out-Null
         Remove-Job $j -Force -ErrorAction SilentlyContinue | Out-Null
@@ -308,8 +361,10 @@ try {
 Write-Host "--- checks ---"
 foreach ($k in $checks.Keys) { Write-Host ("  {0,-46} {1}" -f $k, $checks[$k]) }
 $failed = @($checks.Keys | Where-Object { $checks[$_] -ne "PASS" }).Count
-if ($checks.Count -eq 8 -and $failed -eq 0) {
+if ($checks.Count -eq 10 -and $failed -eq 0) {
     Write-Host "LIVE FORWARD RESULT: PASS"
+    $global:LIVE_FORWARD_EXIT = 0
 } else {
-    Write-Host "LIVE FORWARD RESULT: FAIL ($($checks.Count - $failed)/8)"
+    Write-Host "LIVE FORWARD RESULT: FAIL ($($checks.Count - $failed)/10)"
+    $global:LIVE_FORWARD_EXIT = 1
 }

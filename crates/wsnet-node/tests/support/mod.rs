@@ -23,16 +23,15 @@ use tokio::sync::mpsc;
 use wsnet_crypto::Psk;
 use wsnet_limits::MAX_CARRIER_RECORD;
 use wsnet_node::{
-    BoundSession, BoxFuture, CarrierIo, CarrierKind, HubEndpoint, HubTransport, NodeError,
-    TransportFactory,
+    BoundSession, BoxFuture, CarrierIo, CarrierKind, HubEndpoint, HubTransport, IngressSender,
+    NodeError, TransportFactory,
 };
-use wsnet_protocol::Canonical;
+use wsnet_protocol::{Canonical, MessageKind, Record};
 use wsnet_session::{
     auth_mac, authok_mac, fresh_epoch, fresh_nonce, fresh_session_id, session_keys, verify_auth,
     AuthOkFields, HelloFields, HelloOkFields, OpenFields, OpenResultFields, OpenStatus, Session,
     SessionConfig, SessionEvent, Side,
 };
-use wsnet_protocol::{MessageKind, Record};
 
 /// Everything about the stub Hub's behaviour that a test may want to vary.
 #[derive(Clone)]
@@ -67,8 +66,13 @@ pub struct StubConfig {
     /// separate because they are different failures: "the record was dropped" must
     /// recover, "the peer is gone" must fail closed.
     pub answer_queries: bool,
+    /// Optional live TCP target to connect when an `Open` arrives. This lets an
+    /// unknown-outcome test prove the Hub-side open could have reached a real target.
+    pub open_tcp_target: Option<SocketAddr>,
     /// How many `QueryResult` records the stub received.
     pub queries: Arc<AtomicUsize>,
+    /// Per-arrival Auth response delays, used to make candidate arbitration deterministic.
+    pub candidate_auth_delays_ms: Vec<u64>,
 }
 
 impl Default for StubConfig {
@@ -84,7 +88,9 @@ impl Default for StubConfig {
             echo: true,
             hold_open: false,
             answer_queries: true,
+            open_tcp_target: None,
             queries: Arc::new(AtomicUsize::new(0)),
+            candidate_auth_delays_ms: Vec::new(),
         }
     }
 }
@@ -139,11 +145,23 @@ impl StubConfig {
     }
 }
 
+/// One authenticated candidate as the stub observed it: group id, attempt id
+/// and nonce.
+pub type CandidateAuth = ([u8; 16], [u8; 16], [u8; 32]);
+
 /// What the stub Hub observed, for assertions.
 #[derive(Default)]
 pub struct Observed {
     /// Every `Open` the stub authenticated, in arrival order.
     pub opens: Mutex<Vec<OpenFields>>,
+    /// `(candidate_group_id, attempt_id, nonce)` for every authenticated candidate.
+    pub candidate_auths: Mutex<Vec<CandidateAuth>>,
+    /// Candidate attempts that authenticated `Hello` and won arbitration.
+    pub hello_attempts: Mutex<Vec<[u8; 16]>>,
+    /// Wire-level sibling cancellation records observed by the Hub.
+    pub candidate_cancellations: Mutex<Vec<wsnet_session::CancelCandidateFields>>,
+    /// Delayed AuthOk responses that fail because the candidate transport was dropped.
+    pub candidate_reply_write_failures: Mutex<Vec<[u8; 16]>>,
     /// Every `Hello` the stub authenticated.
     pub hellos: Mutex<Vec<HelloFields>>,
     /// How many `AuthOk` bootstraps were answered.
@@ -298,6 +316,15 @@ async fn serve_connection(
             config.hub_id, auth.hub_id
         )));
     }
+    let arrival = {
+        let mut candidates = observed.candidate_auths.lock().unwrap();
+        let arrival = candidates.len();
+        candidates.push((auth.candidate_group_id, auth.attempt_id, auth.nonce));
+        arrival
+    };
+    if let Some(delay_ms) = config.candidate_auth_delays_ms.get(arrival) {
+        tokio::time::sleep(Duration::from_millis(*delay_ms)).await;
+    }
     let auth_mac = auth_mac(&config.psk, &auth);
     let authok = AuthOkFields {
         session_id: fresh_session_id(),
@@ -314,7 +341,14 @@ async fn serve_connection(
     let authok_record = Record::new(MessageKind::AuthOk, authok.to_canonical(&ok_mac))
         .encode()
         .map_err(|error| invalid(error.to_string()))?;
-    write_frame(&mut writer, &authok_record).await?;
+    if let Err(error) = write_frame(&mut writer, &authok_record).await {
+        observed
+            .candidate_reply_write_failures
+            .lock()
+            .unwrap()
+            .push(auth.attempt_id);
+        return Err(error);
+    }
     observed.auth_ok_sent.fetch_add(1, Ordering::SeqCst);
 
     let keys = session_keys(&config.psk, &auth, &authok);
@@ -331,6 +365,10 @@ async fn serve_connection(
         keys,
     );
     let handle = session.handle.clone();
+    // Same strict liability gate the shipped node installs: the accepted Auth list
+    // first, completed by the accepted HelloOk list below. The stub is a Hub, so
+    // it is also the attestor of its own responsibility pool.
+    handle.liability_activate(auth.capabilities.clone(), Vec::new());
     let mut events = session.events;
     let mut outbound = session.outbound;
 
@@ -369,23 +407,49 @@ async fn serve_connection(
 
     // --- hub-side business logic -------------------------------------------
     let echo_handle = handle.clone();
+    let mut open_target_sockets = Vec::new();
     while let Some(event) = events.recv().await {
         match event {
             SessionEvent::Hello(fields) => {
+                observed
+                    .hello_attempts
+                    .lock()
+                    .unwrap()
+                    .push(auth.attempt_id);
                 observed.hellos.lock().unwrap().push(fields);
                 if !config.hello_ok {
                     continue;
                 }
+                let capabilities: Vec<String> = wsnet_session::SUPPORTED_CAPABILITIES
+                    .iter()
+                    .map(|capability| (*capability).to_string())
+                    .collect();
                 let _ = handle.send_hello_ok(&HelloOkFields {
                     request_id: [0u8; 16],
-                    capabilities: vec!["flow.credit".to_string()],
+                    capabilities: capabilities.clone(),
                 });
+                let _ = handle.liability_confirm_hello(capabilities);
                 if config.peer_list {
                     let _ = handle.send_peer_list(peer_list(&config.services));
                 }
             }
+            SessionEvent::CancelCandidate(fields) => {
+                observed
+                    .candidate_cancellations
+                    .lock()
+                    .unwrap()
+                    .push(fields);
+            }
             SessionEvent::Open(fields) => {
                 observed.opens.lock().unwrap().push(fields.clone());
+                if let Some(target) = config.open_tcp_target {
+                    if let Ok(socket) = TcpStream::connect(target).await {
+                        // Keep the accepted target connection alive while the caller's
+                        // OpenResult is deliberately black-holed below. The session task
+                        // owns it, so Bye/shutdown releases it deterministically.
+                        open_target_sockets.push(socket);
+                    }
+                }
                 if config.hold_open {
                     // The answer is "lost": the stub stays silent until the node
                     // asks what happened, which is §5.2's recovery sequence.
@@ -429,6 +493,15 @@ async fn serve_connection(
             }
             SessionEvent::Ping => {
                 let _ = handle.send_pong();
+            }
+            SessionEvent::LiabilityPing(fields) => {
+                // The shipped node challenges its peer; a stub that ignored the
+                // typed proof request would make the node degrade and close on the
+                // 2 s/12 s bound. Answering with the frozen-cut snapshot of this
+                // stub's real responsibility pool is the same attestor code the
+                // shipped Hub runs.
+                let now = handle.liability_now_ms();
+                let _ = handle.liability_service_attestor(now, &fields);
             }
             SessionEvent::Bye(_) => return Ok(()),
             _ => {}
@@ -496,6 +569,7 @@ impl HubTransport for StubCarrier {
     fn bind(
         &self,
         _session: BoundSession,
+        accounting: wsnet_node::CarrierAccounting,
     ) -> BoxFuture<'static, Result<Vec<CarrierIo>, NodeError>> {
         let connection = Arc::clone(&self.connection);
         Box::pin(async move {
@@ -504,6 +578,10 @@ impl HubTransport for StubCarrier {
             })?;
             let (mut reader, mut writer) = stream.into_split();
             let (inbound_tx, inbound_rx) = mpsc::unbounded_channel();
+            // The stub is a carrier, so it charges the session's inbound ledger
+            // exactly as a shipped producer does (R08 E2); it just writes the
+            // bytes to a frame.
+            let ingress = IngressSender::new(inbound_tx, accounting.ingress().clone());
             // The stub is a carrier, so it holds the budget value across its write
             // exactly as a real one does; it just writes the bytes to a frame.
             let (outbound_tx, mut outbound_rx) = wsnet_session::outbound_lanes();
@@ -519,7 +597,7 @@ impl HubTransport for StubCarrier {
                 loop {
                     match read_frame(&mut reader).await {
                         Ok(body) => {
-                            if inbound_tx.send(body).is_err() {
+                            if ingress.send(body).await.is_err() {
                                 return;
                             }
                         }

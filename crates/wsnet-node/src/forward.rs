@@ -11,8 +11,9 @@
 //!   the forward's observable state and never turn into a direct connection
 //!   (USAGE.md section 8).
 
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+#[cfg(test)]
+use std::sync::Mutex;
 use std::time::Duration;
 
 use tokio::sync::mpsc;
@@ -24,8 +25,9 @@ use wsnet_forward::{
 };
 use wsnet_limits::{MAX_DATAGRAM_QUEUE, UDP_QUEUE_TTL_DEFAULT_MS};
 use wsnet_routing::Proto;
-use wsnet_session::DatagramFields;
+use wsnet_session::{DatagramFields, OpenStatus};
 
+#[cfg(test)]
 use crate::lock;
 use crate::node::{FlowOpener, NodeError};
 use crate::select::HubChoice;
@@ -42,63 +44,26 @@ const FORWARD_ASSOCIATION_ID: u64 = 0;
 /// Opens Local Forward flows through hub sessions.
 pub struct ForwardBridge {
     opener: Arc<dyn FlowOpener>,
-    /// Per-*forward* Hub pin.
-    ///
-    /// A `[[forwards]]` entry's `hub` field is validated by the forward manager and
-    /// handed to this opener with the rest of the spec, so the key is the forward's
-    /// own name. It used to be keyed by destination — the opener received nothing
-    /// else — which made two listeners on one service with different Hubs
-    /// impossible to honour: the map could hold only one, and silently keeping the
-    /// last would have sent one forward's traffic to a Hub its operator did not
-    /// choose. Keying by name is what lets both exist, each using its own Hub.
-    hubs: Mutex<HashMap<String, HubChoice>>,
 }
 
 impl core::fmt::Debug for ForwardBridge {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("ForwardBridge")
-            .field("pinned_forwards", &lock(&self.hubs).len())
-            .finish()
+        f.debug_struct("ForwardBridge").finish_non_exhaustive()
     }
 }
 
 impl ForwardBridge {
-    /// Builds an opener that uses automatic Hub selection for everything.
+    /// Builds an opener. Hub selection is read from each live `ForwardSpec`, so
+    /// both configured and dynamically-added forwards use the same routing path.
     pub fn new(opener: Arc<dyn FlowOpener>) -> Self {
-        ForwardBridge {
-            opener,
-            hubs: Mutex::new(HashMap::new()),
-        }
-    }
-
-    /// Pins `name` to `hub`.
-    ///
-    /// Infallible on purpose. Two forwards may name the same destination — that is
-    /// two listeners for one service, which is a configuration an operator may
-    /// legitimately want — and each one's Hub is now honoured because the opener is
-    /// told *which* forward it is opening for. The same name twice keeps the first
-    /// pin, since a name is the manager's own key and cannot be duplicated.
-    pub fn with_hub(self, name: &str, hub: HubChoice) -> Self {
-        lock(&self.hubs).entry(name.to_string()).or_insert(hub);
-        self
-    }
-
-    /// The configured Hub choice for one forward.
-    ///
-    /// An unknown name is `Auto`, which is also what an unnamed opener (a test
-    /// double, or a caller that never configured a Hub) gets.
-    pub fn hub_for(&self, forward: &str) -> HubChoice {
-        lock(&self.hubs)
-            .get(forward)
-            .cloned()
-            .unwrap_or_default()
+        ForwardBridge { opener }
     }
 }
 
 impl ForwardOpener for ForwardBridge {
     fn open(&self, spec: &ForwardSpec) -> ForwardFuture<'static, Result<BoxDuplex, ForwardError>> {
         let opener = Arc::clone(&self.opener);
-        let hub = self.hub_for(&spec.name);
+        let hub = choice_of(&spec.hub);
         let destination = spec.destination.clone();
         let proto = spec.proto;
         let via = spec.via.clone();
@@ -111,6 +76,25 @@ impl ForwardOpener for ForwardBridge {
                 // their identity so the listener can fail new connections fast.
                 Err(NodeError::Offline(reason)) => Err(ForwardError::Offline { reason }),
                 Err(NodeError::Denied(reason)) => Err(ForwardError::Denied { reason }),
+                // R11 E4: the Hub answers a real refusal with
+                // `OpenResult{status}` and the node carries it as
+                // `NodeError::OpenFailed{status}` — `NodeError::Denied`/
+                // `NodeError::Offline` have no producer in the production code.
+                // Without this classification a real `Denied`/`Offline` was
+                // reported as a transient `RemoteOpen`, so the forward stayed
+                // BOUND/READY and kept admitting connections that could only
+                // fail. Only these two statuses are stable verdicts; every other
+                // status (`Refused`, `Unreachable`, `Timeout`, `Conflict`) stays
+                // transient, because the design keeps the listener BOUND while
+                // the remote side is repaired.
+                Err(NodeError::OpenFailed {
+                    status: OpenStatus::Denied,
+                    detail,
+                }) => Err(ForwardError::Denied { reason: detail }),
+                Err(NodeError::OpenFailed {
+                    status: OpenStatus::Offline,
+                    detail,
+                }) => Err(ForwardError::Offline { reason: detail }),
                 Err(error) => Err(ForwardError::RemoteOpen {
                     reason: error.to_string(),
                 }),
@@ -127,8 +111,8 @@ impl ForwardOpener for ForwardBridge {
 /// will accept a `[[forwards]]` entry with `proto = "udp"` — without it the node
 /// refused to start, which is why it exists.
 pub struct ForwardUdpOpener {
-    /// The same bridge the TCP opener uses, so the per-forward `hub` pin and
-    /// the shared `FlowOpener` are not duplicated.
+    /// The same bridge the TCP opener uses, so dynamic and configured specs
+    /// share the same flow-opening path.
     bridge: Arc<ForwardBridge>,
     /// §7.4's queue TTL, from `[client] udp_queue_ttl_ms`.
     ///
@@ -139,7 +123,7 @@ pub struct ForwardUdpOpener {
 }
 
 impl ForwardUdpOpener {
-    /// Builds the opener from the bridge that already holds the Hub pins.
+    /// Builds the opener from the shared forward bridge.
     pub fn new(bridge: Arc<ForwardBridge>) -> Self {
         ForwardUdpOpener {
             bridge,
@@ -161,7 +145,7 @@ impl UdpForwardOpener for ForwardUdpOpener {
         _source: std::net::SocketAddr,
     ) -> ForwardFuture<'static, Result<UdpSession, ForwardError>> {
         let opener = Arc::clone(&self.bridge.opener);
-        let hub = self.bridge.hub_for(&spec.name);
+        let hub = choice_of(&spec.hub);
         let destination = spec.destination.clone();
         let via = spec.via.clone();
         // The address the datagram metadata carries. The Hub's route is bound to
@@ -184,6 +168,17 @@ impl UdpForwardOpener for ForwardUdpOpener {
                 .map_err(|error| match error {
                     NodeError::Offline(reason) => ForwardError::Offline { reason },
                     NodeError::Denied(reason) => ForwardError::Denied { reason },
+                    // R11 E4: the UDP half reads the same kind of verdict from the
+                    // same `OpenResult` path, so it needs the same classification
+                    // and the same transient default for every other status.
+                    NodeError::OpenFailed {
+                        status: OpenStatus::Denied,
+                        detail,
+                    } => ForwardError::Denied { reason: detail },
+                    NodeError::OpenFailed {
+                        status: OpenStatus::Offline,
+                        detail,
+                    } => ForwardError::Offline { reason: detail },
                     other => ForwardError::RemoteOpen {
                         reason: other.to_string(),
                     },
@@ -318,10 +313,11 @@ mod tests {
     use super::*;
     use crate::SessionStream;
     use std::sync::atomic::{AtomicUsize, Ordering};
+    use wsnet_forward::ForwardState;
     use wsnet_routing::Destination;
 
-    /// One recorded `open_flow` call: the destination plus the Hub the forward chose.
-    type Recorded = (Destination, HubChoice);
+    /// One `open_flow` call: destination, protocol, and the selected Hub.
+    type Recorded = (Destination, Proto, HubChoice);
 
     /// Records what the node was asked to open, so the mapping can be observed.
     struct Recorder {
@@ -342,16 +338,56 @@ mod tests {
         }
     }
 
+    /// Refuses one `open_flow` with the exact typed error the Hub path produces.
+    ///
+    /// A real Hub answers a refusal with `OpenResult{status}`, which the node
+    /// carries as `NodeError::OpenFailed{status}`. This opener produces that same
+    /// typed value so the classification can be observed without a Hub, and it
+    /// is deliberately *not* a state setter: it only fails the open.
+    struct Scripted {
+        error: Mutex<Option<NodeError>>,
+    }
+
+    impl Scripted {
+        fn new(error: NodeError) -> Arc<Self> {
+            Arc::new(Scripted {
+                error: Mutex::new(Some(error)),
+            })
+        }
+    }
+
+    impl FlowOpener for Scripted {
+        fn open_flow(
+            &self,
+            _destination: Destination,
+            _proto: Proto,
+            _via: Vec<String>,
+            _choice: HubChoice,
+        ) -> BoxFuture<'static, Result<SessionStream, NodeError>> {
+            let error = lock(&self.error)
+                .take()
+                .expect("the scripted error must be present");
+            Box::pin(async move { Err(error) })
+        }
+    }
+
+    fn open_failed(status: OpenStatus) -> NodeError {
+        NodeError::OpenFailed {
+            status,
+            detail: format!("hub said {}", status.as_str()),
+        }
+    }
+
     impl FlowOpener for Recorder {
         fn open_flow(
             &self,
             destination: Destination,
-            _proto: Proto,
+            proto: Proto,
             _via: Vec<String>,
             choice: HubChoice,
         ) -> BoxFuture<'static, Result<SessionStream, NodeError>> {
             self.calls.fetch_add(1, Ordering::SeqCst);
-            lock(&self.opened).push((destination, choice));
+            lock(&self.opened).push((destination, proto, choice));
             Box::pin(async { Err(NodeError::Offline("no hub".to_string())) })
         }
     }
@@ -383,9 +419,9 @@ mod tests {
     #[tokio::test]
     async fn two_forwards_on_one_destination_each_use_their_own_hub() {
         let recorder = Recorder::new();
-        let bridge = ForwardBridge::new(recorder.clone())
-            .with_hub("a-web", HubChoice::Hub("hub-b".to_string()))
-            .with_hub("c-web", HubChoice::Hub("hub-c".to_string()));
+        // Each call supplies the live manager spec, including its own Hub choice.
+        // No registration-time side map may be required for dynamically-added specs.
+        let bridge = ForwardBridge::new(recorder.clone());
 
         for (name, hub) in [("a-web", "hub-b"), ("c-web", "hub-c")] {
             let result = bridge.open(&web_spec(name, hub)).await;
@@ -397,12 +433,12 @@ mod tests {
         let opened = recorder.opened();
         assert_eq!(opened.len(), 2, "one dial per forward");
         assert_eq!(
-            opened[0].1,
+            opened[0].2,
             HubChoice::Hub("hub-b".to_string()),
             "the first forward must use the Hub it configured"
         );
         assert_eq!(
-            opened[1].1,
+            opened[1].2,
             HubChoice::Hub("hub-c".to_string()),
             "the second forward must not inherit the first one's Hub"
         );
@@ -416,32 +452,59 @@ mod tests {
         );
     }
 
+    /// A forward added after its manager starts routes from that live spec.
+    #[tokio::test]
+    async fn dynamically_added_tcp_forward_uses_its_spec_hub() {
+        let recorder = Recorder::new();
+        let bridge = Arc::new(ForwardBridge::new(recorder.clone()));
+        let manager = Arc::new(wsnet_forward::ForwardManager::new(bridge.clone()));
+        let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
+        let runner = tokio::spawn(Arc::clone(&manager).run(shutdown_rx));
+
+        let handle = manager
+            .add(web_spec("dynamic-web", "hub-b"))
+            .expect("the dynamically-added forward binds");
+        let _client = tokio::net::TcpStream::connect(handle.listen_addr())
+            .await
+            .expect("the live listener accepts a local connection");
+        tokio::time::timeout(Duration::from_secs(2), async {
+            while recorder.calls.load(Ordering::SeqCst) == 0 {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the accepted connection reaches FlowOpener");
+        let opened = recorder.opened();
+        assert_eq!(opened[0].1, Proto::Tcp, "TCP listener opens a TCP flow");
+        assert_eq!(opened[0].2, HubChoice::Hub("hub-b".to_string()));
+
+        shutdown_tx.send(true).expect("manager is still running");
+        runner.await.expect("manager task joins");
+    }
+
     /// A forward with no pin uses automatic selection, and an unknown name does too.
     ///
-    /// `Auto` is the documented default (`hub = "auto"`), so a bridge that forgot to
-    /// record a pin must not invent one.
+    /// `Auto` is the documented default (`hub = "auto"`), so a live spec without
+    /// an explicit Hub must not invent one.
     #[tokio::test]
     async fn an_unpinned_forward_uses_automatic_selection() {
         let recorder = Recorder::new();
         let bridge = ForwardBridge::new(recorder.clone());
-        assert_eq!(bridge.hub_for("never-configured"), HubChoice::Auto);
-
         let _ = bridge.open(&web_spec("a-web", "auto")).await;
-        assert_eq!(recorder.opened()[0].1, HubChoice::Auto);
+        assert_eq!(recorder.opened()[0].2, HubChoice::Auto);
     }
 
     /// Section 7.6: the configured `hub` and `via` reach the opener unchanged.
     #[tokio::test]
     async fn the_pinned_hub_reaches_the_opener() {
         let recorder = Recorder::new();
-        let bridge = ForwardBridge::new(recorder.clone())
-            .with_hub("a-web", HubChoice::Hub("hub-b".to_string()));
+        let bridge = ForwardBridge::new(recorder.clone());
         let spec = web_spec("a-web", "hub-b").with_via(vec!["client-b".to_string()]);
         let result = bridge.open(&spec).await;
         assert!(matches!(result, Err(ForwardError::Offline { .. })));
         assert_eq!(recorder.calls.load(Ordering::SeqCst), 1);
         assert_eq!(
-            recorder.opened()[0].1,
+            recorder.opened()[0].2,
             HubChoice::Hub("hub-b".to_string())
         );
         assert_eq!(
@@ -475,10 +538,7 @@ mod tests {
     #[tokio::test]
     async fn a_udp_forward_can_be_added_and_reaches_the_tunnel() {
         let recorder = Recorder::new();
-        let bridge = Arc::new(
-            ForwardBridge::new(recorder.clone())
-                .with_hub("a-udp", HubChoice::Hub("hub-b".to_string())),
-        );
+        let bridge = Arc::new(ForwardBridge::new(recorder.clone()));
         let udp = ForwardUdpOpener::new(Arc::clone(&bridge));
 
         let manager = wsnet_forward::ForwardManager::new(bridge.clone())
@@ -488,7 +548,8 @@ mod tests {
             "127.0.0.1:0",
             Proto::Udp,
             Destination::address("127.0.0.1", 5353),
-        );
+        )
+        .with_hub("hub-b");
         let handle = manager
             .add(spec.clone())
             .expect("a udp forward must be addable once its opener is wired");
@@ -503,7 +564,7 @@ mod tests {
         assert!(matches!(error, ForwardError::Offline { .. }), "{error:?}");
         assert_eq!(recorder.calls.load(Ordering::SeqCst), 1);
         assert_eq!(
-            recorder.opened()[0].1,
+            recorder.opened()[0].2,
             HubChoice::Hub("hub-b".to_string()),
             "the UDP half reads the pin from the spec it was handed"
         );
@@ -511,6 +572,47 @@ mod tests {
             recorder.opened()[0].0,
             Destination::address("127.0.0.1", 5353)
         );
+    }
+
+    /// A dynamically-added UDP listener also routes using its own live spec.
+    #[tokio::test]
+    async fn dynamically_added_udp_forward_uses_its_spec_hub() {
+        let recorder = Recorder::new();
+        let bridge = Arc::new(ForwardBridge::new(recorder.clone()));
+        let manager = Arc::new(
+            wsnet_forward::ForwardManager::new(bridge.clone())
+                .with_udp_opener(Arc::new(ForwardUdpOpener::new(Arc::clone(&bridge)))),
+        );
+        let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
+        let runner = tokio::spawn(Arc::clone(&manager).run(shutdown_rx));
+        let spec = ForwardSpec::new(
+            "dynamic-udp",
+            "127.0.0.1:0",
+            Proto::Udp,
+            Destination::address("127.0.0.1", 5353),
+        )
+        .with_hub("hub-c");
+        let handle = manager.add(spec).expect("the dynamic UDP forward binds");
+        let client = tokio::net::UdpSocket::bind("127.0.0.1:0")
+            .await
+            .expect("bind test datagram socket");
+        client
+            .send_to(b"probe", handle.listen_addr())
+            .await
+            .expect("send one datagram to the live listener");
+        tokio::time::timeout(Duration::from_secs(2), async {
+            while recorder.calls.load(Ordering::SeqCst) == 0 {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the datagram reaches FlowOpener");
+        let opened = recorder.opened();
+        assert_eq!(opened[0].1, Proto::Udp, "UDP listener opens a UDP flow");
+        assert_eq!(opened[0].2, HubChoice::Hub("hub-c".to_string()));
+
+        shutdown_tx.send(true).expect("manager is still running");
+        runner.await.expect("manager task joins");
     }
 
     /// §7.4: the operator's queue TTL reaches both halves of the UDP path.
@@ -575,5 +677,120 @@ mod tests {
         let mut missing = config;
         missing.destination = None;
         assert!(spec_of(&missing).is_none());
+    }
+
+    /// R11 E4: a real Hub denial reaches the forward as `Denied`, not as a
+    /// transient `RemoteOpen`.
+    ///
+    /// This is the defect the fix removes: the production Hub answers
+    /// `OpenResult{Denied}` and the node turns it into
+    /// `NodeError::OpenFailed{status: Denied}`. Before the two extra match arms,
+    /// that value fell through to `RemoteOpen`, whose `lifecycle_state()` is
+    /// `None`, so `fail_open` left the forward BOUND/READY and it kept admitting
+    /// connections that could only fail. The assertion is on the classified
+    /// lifecycle verdict, which is exactly what the listener acts on.
+    #[tokio::test]
+    async fn a_hub_denial_is_a_denied_verdict_not_a_transient_open() {
+        let bridge = ForwardBridge::new(Scripted::new(open_failed(OpenStatus::Denied)));
+        let error = bridge
+            .open(&web_spec("a-web", "hub-b"))
+            .await
+            .err()
+            .expect("the Hub refused");
+        assert!(
+            matches!(error, ForwardError::Denied { .. }),
+            "a real Denied must be a stable verdict, got {error:?}"
+        );
+        assert_eq!(error.lifecycle_state(), Some(ForwardState::Denied));
+    }
+
+    /// R11 E4: a real Hub `Offline` reaches the forward as `Offline`.
+    #[tokio::test]
+    async fn a_hub_offline_is_an_offline_verdict_not_a_transient_open() {
+        let bridge = ForwardBridge::new(Scripted::new(open_failed(OpenStatus::Offline)));
+        let error = bridge
+            .open(&web_spec("a-web", "hub-b"))
+            .await
+            .err()
+            .expect("the Hub reported the service offline");
+        assert!(
+            matches!(error, ForwardError::Offline { .. }),
+            "a real Offline must be a stable verdict, got {error:?}"
+        );
+        assert_eq!(error.lifecycle_state(), Some(ForwardState::Offline));
+    }
+
+    /// Every other `OpenStatus` stays transient, so one unlucky connection cannot
+    /// take the whole forward down (USAGE.md section 7 step 5).
+    #[tokio::test]
+    async fn every_other_open_status_stays_transient() {
+        for status in [
+            OpenStatus::Refused,
+            OpenStatus::Unreachable,
+            OpenStatus::Timeout,
+            OpenStatus::Conflict,
+        ] {
+            let bridge = ForwardBridge::new(Scripted::new(open_failed(status)));
+            let error = bridge
+                .open(&web_spec("a-web", "hub-b"))
+                .await
+                .err()
+                .expect("the scripted open failed");
+            assert!(
+                matches!(error, ForwardError::RemoteOpen { .. }),
+                "{status:?} must stay transient, got {error:?}"
+            );
+            assert_eq!(
+                error.lifecycle_state(),
+                None,
+                "{status:?} must not move the observable state"
+            );
+        }
+    }
+
+    /// The UDP half reads the same `OpenResult` path and needs the same verdicts.
+    #[tokio::test]
+    async fn the_udp_half_classifies_the_same_verdicts() {
+        for (status, expected) in [
+            (OpenStatus::Denied, ForwardState::Denied),
+            (OpenStatus::Offline, ForwardState::Offline),
+        ] {
+            let bridge = Arc::new(ForwardBridge::new(Scripted::new(open_failed(status))));
+            let udp = ForwardUdpOpener::new(Arc::clone(&bridge));
+            let spec = ForwardSpec::new(
+                "a-udp",
+                "127.0.0.1:0",
+                Proto::Udp,
+                Destination::service("client-a", "web"),
+            )
+            .with_hub("hub-b");
+            let error = udp
+                .open_udp(&spec, "127.0.0.1:41234".parse().unwrap())
+                .await
+                .expect_err("the scripted UDP open failed");
+            assert_eq!(
+                error.lifecycle_state(),
+                Some(expected),
+                "{status:?} must classify on the UDP half too, got {error:?}"
+            );
+        }
+
+        let bridge = Arc::new(ForwardBridge::new(Scripted::new(open_failed(
+            OpenStatus::Refused,
+        ))));
+        let udp = ForwardUdpOpener::new(Arc::clone(&bridge));
+        let spec = ForwardSpec::new(
+            "a-udp",
+            "127.0.0.1:0",
+            Proto::Udp,
+            Destination::service("client-a", "web"),
+        )
+        .with_hub("hub-b");
+        let error = udp
+            .open_udp(&spec, "127.0.0.1:41234".parse().unwrap())
+            .await
+            .expect_err("the scripted UDP open failed");
+        assert!(matches!(error, ForwardError::RemoteOpen { .. }), "{error:?}");
+        assert_eq!(error.lifecycle_state(), None);
     }
 }

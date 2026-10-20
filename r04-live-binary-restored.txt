@@ -1,0 +1,21 @@
+R04 restored release-binary acceptance
+RESTORED_RELEASE_BUILD_EXIT=0 (cargo build --release -p wsnet after restoring the computed aggregation)
+tcp echo on 127.0.0.1:7971; static forward on 7969; CLI forward on 7970
+static forward echoed 'static forward'
+forward add -> [0] added cli-web on 127.0.0.1:7970
+runtime forward echoed 'runtime forward'
+live status -> [0]
+  daemon: Running
+  hub-a: Ready
+  streams open: 1
+  forwards active: 2
+forward list:
+cli-web      127.0.0.1:7970           Ready flows=0 -> Address { host: "127.0.0.1", port: 7971 }
+static-web   127.0.0.1:7969           Ready flows=0 -> Address { host: "127.0.0.1", port: 7971 }
+forward remove -> [0] removed cli-web
+duplicate name -> [1] Error: `static-web` is already taken (Conflict)
+remove a configured forward -> [1] Error: configured forwards cannot be removed at runtime (Unavailable)
+carrier bindings seen: ws=1 post=0 sse=0
+Checks PASS (10/10): configured forward served; runtime add returns bound address; dynamic forward carries traffic; live status reports active stream and dynamic forward counts; streams_open returns to zero after client close; forward list shows both live forwards; remove stops listener; duplicate name refused; configured forward protected from removal; only plain WebSocket carrier bound.
+LIVE FORWARD RESULT: PASS
+RESTORED_LIVE_BINARY_EXIT=0

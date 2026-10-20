@@ -42,6 +42,8 @@ pub fn auth_signing_fields(auth: &AuthFields) -> SignedFields {
     SignedFields::new()
         .push_str("attempt_id")
         .push_bytes(&auth.attempt_id)
+        .push_str("candidate_group_id")
+        .push_bytes(&auth.candidate_group_id)
         .push_str("capabilities")
         .push_u32(auth.capabilities.len() as u32)
         .pipe(|fields| {
@@ -183,6 +185,7 @@ mod tests {
             key_id: "a-1".into(),
             node_id: "client-a".into(),
             attempt_id: [1u8; 16],
+            candidate_group_id: [6u8; 16],
             ts: 1_700_000_000,
             nonce: [2u8; 32],
             capabilities: vec!["flow.credit".into(), "carrier.ws".into()],

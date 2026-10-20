@@ -48,6 +48,7 @@
 //! section 7.1 rather than one cooperating node. See [`Hub::authorize_open`].
 
 pub mod bind;
+mod business;
 mod dataplane;
 pub mod egress;
 mod error;
@@ -63,4 +64,17 @@ pub use bind::{
 };
 pub use egress::{classify, AddressClass, EgressPolicy, EgressRefusal};
 pub use error::HubStartError;
-pub use hub::{ExitPlan, Hub, NodeSecrets, OpenRefusal, ProfilePaths, DEFAULT_SESSION_TTL_SECS};
+// R13: the entry-resource policy and its read-only snapshot. `guard` itself stays
+// private; only the two plain-data types the observability requirement needs are
+// exported, and neither exposes a permit, ticket, secret, engine `Inner` or
+// callback.
+pub use guard::{EntryLimits, PreauthSnapshot};
+pub use hub::{
+    AuthOpenCounts, CarrierOwnerCounts, ExitPlan, Hub, HubResidency, HubTaskCounts, NodeSecrets,
+    OpenRefusal, ProfilePaths, DEFAULT_SESSION_TTL_SECS,
+};
+pub use session::{
+    SessionResidency, CONTROL_LIVENESS_PROBES, CONTROL_OWNER_GENERATIONS, CONTROL_SUBSCRIBER_SLOTS,
+    DATA_POST_CARRIER_SETS, DATA_POST_LANES_PER_SET, DATA_POST_PROBES_PER_SET,
+    DATA_POST_SUBSCRIBER_SLOTS, DATA_POST_SUPERVISOR_PROBES, DOWNLINK_SUBSCRIBER_CAPACITY,
+};

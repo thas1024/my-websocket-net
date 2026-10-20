@@ -29,8 +29,8 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 
-use crate::nonce::{CapacityScope, NonceKey, NonceStoreConfig, Now};
-use crate::AuthStoreError;
+use crate::nonce::{CapacityScope, NonceKey, NonceStoreConfig, Now, STORAGE_RECOVERY_MARGIN_SECS};
+use crate::{AuthStoreError, StoreState};
 
 /// A registry several Hub instances authenticate against, backed by SQLite.
 ///
@@ -43,6 +43,7 @@ pub struct SharedNonceStore {
     conn: Connection,
     path: PathBuf,
     config: NonceStoreConfig,
+    state: StoreState,
 }
 
 impl SharedNonceStore {
@@ -58,7 +59,7 @@ impl SharedNonceStore {
         now: Now,
     ) -> Result<Self, AuthStoreError> {
         let path = path.as_ref().to_path_buf();
-        let conn = Connection::open(&path).map_err(|error| storage(&path, error))?;
+        let mut conn = Connection::open(&path).map_err(|error| storage(&path, error))?;
         conn.busy_timeout(std::time::Duration::from_secs(5))
             .map_err(|error| storage(&path, error))?;
         // WAL keeps readers from blocking the writer, and `synchronous = FULL` is
@@ -103,7 +104,49 @@ impl SharedNonceStore {
             });
         }
 
-        conn.execute_batch(
+        // Serialize first-open/recovery decisions in SQLite. The witness is written
+        // before this transaction commits: another opener therefore sees either the
+        // pre-open state or the complete DB+witness pair, never a false "legacy loss"
+        // while two fresh processes initialize the shared store together.
+        let tx = conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(|error| storage(&path, error))?;
+
+        // The database's `store_state` row is not independent evidence: an empty
+        // rebuild recreates it. The sibling witness survives a database reset and
+        // remembers which generation this Hub last opened.
+        let existing_init: Option<i64> = tx
+            .query_row(
+                "SELECT initialized_at FROM store_state WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .optional()
+            .or_else(|error| {
+                if error.to_string().contains("no such table") {
+                    Ok(None)
+                } else {
+                    Err(error)
+                }
+            })
+            .map_err(|error| storage(&path, error))?;
+        let loaded_state = StoreState::load(&path).map_err(|message| AuthStoreError::Storage {
+            path: StoreState::path(&path).display().to_string(),
+            message: format!("cannot trust nonce recovery witness: {message}"),
+        })?;
+        let had_witness = loaded_state.is_some();
+        let mut state = loaded_state
+            .unwrap_or_else(|| StoreState::fresh(existing_init.unwrap_or(now.wall_secs)));
+        if (had_witness && existing_init != Some(state.initialized_at))
+            || (!had_witness && existing_init.is_some())
+        {
+            state.quarantine(
+                now.wall_secs,
+                "SQLite nonce authority was missing or rebuilt, or lacked its witness".to_string(),
+            );
+        }
+
+        tx.execute_batch(
             "CREATE TABLE IF NOT EXISTS nonce (
                  hub_id   TEXT    NOT NULL,
                  key_id   TEXT    NOT NULL,
@@ -121,19 +164,48 @@ impl SharedNonceStore {
              );",
         )
         .map_err(|error| storage(&path, error))?;
-        conn.execute(
+        tx.execute(
             "INSERT OR IGNORE INTO store_state (id, initialized_at, last_wall_secs)
              VALUES (1, ?1, ?2)",
             params![now.wall_secs, now.wall_secs],
         )
         .map_err(|error| storage(&path, error))?;
+        let actual_init: i64 = tx
+            .query_row(
+                "SELECT initialized_at FROM store_state WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(|error| storage(&path, error))?;
+        state.initialized_at = actual_init;
+        if state
+            .remaining_hold_secs(now.wall_secs, recovery_hold_secs(config.window_secs))
+            .is_none()
+        {
+            state.clear_quarantine();
+        }
+        state.save(&path)?;
+        tx.commit().map_err(|error| storage(&path, error))?;
 
-        Ok(SharedNonceStore { conn, path, config })
+        Ok(SharedNonceStore {
+            conn,
+            path,
+            config,
+            state,
+        })
     }
 
     /// The file this registry lives in.
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// Why authentication is held after the registry was reset, if still active.
+    pub fn loss_reason(&self, now_wall_secs: i64) -> Option<&str> {
+        self.state
+            .is_held(now_wall_secs, recovery_hold_secs(self.config.window_secs))
+            .then_some(self.state.reason.as_deref())
+            .flatten()
     }
 
     /// Registers one nonce, or refuses.
@@ -142,12 +214,17 @@ impl SharedNonceStore {
     /// the window check, the clock check, the capacity budgets and the insert. A
     /// refusal leaves the database exactly as it was, and an `Ok` means the record is
     /// committed — which is what lets the caller answer the authentication.
-    pub fn register(
-        &mut self,
-        key: NonceKey,
-        ts: i64,
-        now: Now,
-    ) -> Result<(), AuthStoreError> {
+    pub fn register(&mut self, key: NonceKey, ts: i64, now: Now) -> Result<(), AuthStoreError> {
+        if let Some(remaining) = self
+            .state
+            .remaining_hold_secs(now.wall_secs, recovery_hold_secs(self.config.window_secs))
+        {
+            return Err(AuthStoreError::StorageUnavailable {
+                resume_at_ms: now
+                    .monotonic_ms
+                    .saturating_add(remaining.saturating_mul(1_000)),
+            });
+        }
         // Read the rules out before the transaction borrows the connection, so the
         // checks below cannot accidentally observe a half-updated config.
         let window_secs = self.config.window_secs;
@@ -161,9 +238,11 @@ impl SharedNonceStore {
             .map_err(|error| storage(&self.path, error))?;
 
         let last_wall: i64 = tx
-            .query_row("SELECT last_wall_secs FROM store_state WHERE id = 1", [], |row| {
-                row.get(0)
-            })
+            .query_row(
+                "SELECT last_wall_secs FROM store_state WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
             .map_err(|error| storage(&self.path, error))?;
 
         // The window rule is the one the in-memory store already fixes: a timestamp
@@ -282,7 +361,12 @@ impl SharedNonceStore {
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
+}
 
+fn recovery_hold_secs(window_secs: u64) -> u64 {
+    window_secs
+        .saturating_mul(2)
+        .saturating_add(STORAGE_RECOVERY_MARGIN_SECS)
 }
 
 /// §5.1's retention rule.
@@ -323,6 +407,30 @@ fn is_busy(error: &rusqlite::Error) -> bool {
         error,
         rusqlite::Error::SqliteFailure(code, _) if code.code == rusqlite::ErrorCode::DatabaseBusy
     )
+}
+
+/// A read-only, purely numeric view of one nonce authority.
+///
+/// R13's observability requirement is "total concurrency/peak/timeout is
+/// measurable" without reading any nonce, key or credential. Every field here is
+/// a count, a capacity or a boolean state derived from the authority's own
+/// configuration and bookkeeping: there is no key, no nonce value, no record and
+/// no connection string, and taking the snapshot neither registers, purges,
+/// pauses nor advances anything.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct NonceAuthoritySnapshot {
+    /// Retained records currently held by the authority.
+    pub len: usize,
+    /// Maximum retained records for one node.
+    pub per_node_max: usize,
+    /// Maximum retained records across the authority.
+    pub global_max: usize,
+    /// The acceptance window `W`, in seconds.
+    pub window_secs: u64,
+    /// How long authentication is held after storage is lost (`2W + margin`).
+    pub hold_secs: u64,
+    /// Whether new authentications are currently refused by a hold.
+    pub paused: bool,
 }
 
 /// Whichever §5.1 authority a Hub authenticates against.
@@ -383,10 +491,67 @@ impl NonceAuthority {
     /// Only the log has the "damaged, held for 2W" state: a shared registry that
     /// cannot be read refuses every registration outright rather than reopening by
     /// itself, which is the stronger answer and needs no equivalent.
-    pub fn loss_reason(&self) -> Option<String> {
+    pub fn loss_reason(&self, now_wall_secs: i64) -> Option<String> {
         match self {
             NonceAuthority::Log(store) => store.loss_reason().map(str::to_string),
-            NonceAuthority::Shared(_) | NonceAuthority::Networked(_) => None,
+            NonceAuthority::Shared(store) => store.loss_reason(now_wall_secs).map(str::to_string),
+            NonceAuthority::Networked(store) => store.loss_reason(now_wall_secs),
+        }
+    }
+
+    /// A read-only numeric snapshot of the authority (R13).
+    ///
+    /// This is an observation only. It does not register, purge, pause, resume or
+    /// otherwise change the authority, and it reads no key, nonce or record: the
+    /// numbers come from the same `len`/`config`/hold accessors the backends
+    /// already expose for their own diagnostics. `len` is a point-in-time count,
+    /// so a concurrent registration can make it differ from a second read; that
+    /// is why it is reported as a sample rather than as an atomic total.
+    ///
+    /// Only the log and the in-memory stores carry a monotonic pause deadline, so
+    /// only they can answer "is authentication held *right now*"; the shared and
+    /// networked registries answer from their recorded hold instead, which is the
+    /// same rule the Hub's own `loss_reason` call reads.
+    pub fn snapshot(&mut self, now: Now) -> NonceAuthoritySnapshot {
+        match self {
+            NonceAuthority::Log(store) => NonceAuthoritySnapshot {
+                len: store.len(),
+                per_node_max: store.config().per_node_max,
+                global_max: store.config().global_max,
+                window_secs: store.config().window_secs,
+                hold_secs: store.store().hold_secs(),
+                paused: store.store().is_paused(now),
+            },
+            NonceAuthority::Shared(store) => {
+                let hold_secs = recovery_hold_secs(store.config.window_secs);
+                NonceAuthoritySnapshot {
+                    len: store.len(),
+                    per_node_max: store.config.per_node_max,
+                    global_max: store.config.global_max,
+                    window_secs: store.config.window_secs,
+                    hold_secs,
+                    paused: store
+                        .state
+                        .remaining_hold_secs(now.wall_secs, hold_secs)
+                        .is_some(),
+                }
+            }
+            NonceAuthority::Networked(store) => {
+                let config = store.config();
+                let hold_secs = config
+                    .window_secs
+                    .saturating_mul(2)
+                    .saturating_add(STORAGE_RECOVERY_MARGIN_SECS);
+                let paused = store.loss_reason(now.wall_secs).is_some();
+                NonceAuthoritySnapshot {
+                    len: store.len(),
+                    per_node_max: config.per_node_max,
+                    global_max: config.global_max,
+                    window_secs: config.window_secs,
+                    hold_secs,
+                    paused,
+                }
+            }
         }
     }
 }
@@ -409,7 +574,12 @@ mod tests {
                 std::thread::current().id()
             ));
             let _ = std::fs::remove_dir_all(&dir);
-            std::fs::create_dir_all(&dir).unwrap_or_else(|error| panic!("cannot create the scratch directory {}: {error}", dir.display()));
+            std::fs::create_dir_all(&dir).unwrap_or_else(|error| {
+                panic!(
+                    "cannot create the scratch directory {}: {error}",
+                    dir.display()
+                )
+            });
             Scratch(dir)
         }
 
@@ -482,6 +652,50 @@ mod tests {
         assert_eq!(reopened.len(), 1);
     }
 
+    #[test]
+    fn a_rebuilt_registry_is_quarantined_across_restarts() {
+        let scratch = Scratch::new("rebuild");
+        let base = 5_000;
+        let old_key = key("client-a", 42);
+        let mut original = open_registry(&scratch, Now::new(base, 0));
+        original
+            .register(old_key.clone(), base, Now::new(base, 0))
+            .unwrap();
+        drop(original);
+
+        // Simulate a lost/recreated authority while preserving its independent witness.
+        std::fs::remove_file(scratch.db()).unwrap();
+        let mut recovered = open_registry(&scratch, Now::new(base + 1, 0));
+        assert!(recovered.loss_reason(base + 1).is_some());
+        assert!(matches!(
+            recovered.register(old_key.clone(), base, Now::new(base + 1, 0)),
+            Err(AuthStoreError::StorageUnavailable { .. })
+        ));
+        drop(recovered);
+
+        // The hold is persisted, not restarted from zero on each process launch.
+        let mut restarted = open_registry(&scratch, Now::new(base + 60, 0));
+        assert!(restarted.loss_reason(base + 60).is_some());
+        assert!(matches!(
+            restarted.register(old_key.clone(), base, Now::new(base + 60, 0)),
+            Err(AuthStoreError::StorageUnavailable { .. })
+        ));
+        drop(restarted);
+
+        let mut resumed = open_registry(&scratch, Now::new(base + 200, 0));
+        assert!(resumed.loss_reason(base + 200).is_none());
+        assert!(matches!(
+            resumed.register(old_key, base, Now::new(base + 200, 0)),
+            Err(AuthStoreError::TimestampOutOfWindow { .. })
+        ));
+        assert!(
+            resumed
+                .register(key("client-a", 43), base + 200, Now::new(base + 200, 0))
+                .is_ok(),
+            "a fresh nonce is accepted after the recovery hold has elapsed"
+        );
+    }
+
     /// Every refusal the in-memory store makes has to be made here too, or the
     /// shared authority would accept what the local one refuses.
     #[test]
@@ -533,11 +747,32 @@ mod tests {
         // One second back is inside the tolerance, and the stored maximum does not
         // move backwards with it.
         let tolerated = Now::new(4_000 - 1, 0);
-        assert!(store.register(key("client-a", 7), 4_000 - 1, tolerated).is_ok());
+        assert!(store
+            .register(key("client-a", 7), 4_000 - 1, tolerated)
+            .is_ok());
         let later = Now::new(4_060, 0);
         assert!(matches!(
             store.register(key("client-a", 8), 4_060, later),
             Err(AuthStoreError::TimestampOutOfWindow { .. }) | Ok(())
+        ));
+    }
+
+    #[test]
+    fn a_missing_witness_for_an_existing_registry_is_quarantined() {
+        let scratch = Scratch::new("missing-witness");
+        let start = Now::new(3_500, 0);
+        let mut store = open_registry(&scratch, start);
+        assert!(store.register(key("client-a", 4), 3_500, start).is_ok());
+        drop(store);
+
+        std::fs::remove_file(StoreState::path(&scratch.db()))
+            .expect("remove only the independent witness");
+        let mut restarted = SharedNonceStore::open(scratch.db(), config(), Now::new(3_501, 0))
+            .expect("the intact database remains openable");
+        assert!(restarted.loss_reason(3_501).is_some());
+        assert!(matches!(
+            restarted.register(key("client-a", 4), 3_501, Now::new(3_501, 0)),
+            Err(AuthStoreError::StorageUnavailable { .. })
         ));
     }
 
@@ -579,6 +814,18 @@ mod tests {
                 "the two authorities disagree at offset {offset}"
             );
         }
+    }
+
+    #[test]
+    fn a_corrupt_registry_is_not_recreated_as_an_empty_one() {
+        let scratch = Scratch::new("corrupt");
+        std::fs::write(scratch.db(), b"not a SQLite database")
+            .expect("write corrupt database bytes");
+        let result = SharedNonceStore::open(scratch.db(), config(), Now::new(7_000, 0));
+        assert!(
+            matches!(result, Err(AuthStoreError::Storage { .. })),
+            "corruption must be distinguishable from a fresh empty registry"
+        );
     }
 
     /// An unusable registry is an error, never an empty one: the caller has to be

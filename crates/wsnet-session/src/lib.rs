@@ -22,8 +22,35 @@
 pub mod bind;
 pub mod datagram;
 pub mod engine;
+pub mod extra_budget;
 pub mod handshake;
+pub mod liability;
 pub mod message;
+pub mod padding;
+pub mod recovery_budget;
+
+pub use liability::{
+    has_liability_capabilities, pack_page_bounds, recv_obligation_satisfied, snapshot_wire_len,
+    try_retire_terminals, Challenge, CommitFields, CommitVerdict, ControlByteBudget, DebtBook,
+    DebtClock, Init, IssueKind, LiabilityError, LiabilityGate, LiabilityRows, LiabRow, LiveRep,
+    OpenErr, PageFields, PageVerdict, PeerAck, PingFields, PongFields, ProofClock, RecvOb,
+    ResEntry, ResState, ResponsibilityPool, RowKind, SnapshotId, SnapshotReceiver, SnapshotSender,
+    SnapshotStaging, StagedClass, StagedLease, TermRep, UnavailableFields, UnavailableVerdict,
+    ReceiverTableSizes, SenderProbe, LIABILITY_REQUIRED_CAPABILITIES,
+};
+
+pub use recovery_budget::{
+    body::{AccountedPostBody, FrozenPostBatch, SubmissionBodyError},
+    submission::{
+        business_lane, traffic_class, AttemptId, AuditedSink, BusinessLane, PhysicalAttempt,
+        PreparedInstance, RawStart, SenderGeneration, StartOutcome, StartReceipt, SubmissionCore,
+        SubmissionError, SubmissionLimits, TrafficClass, MAX_CONTROL_STAGED_INSTANCES,
+    },
+    ws::{AuditedFrameTarget, OwnedAuditedWsSink},
+    BudgetAdmissionError, BudgetInitError, BusinessRecord, RecoveryBudget, RecoveryBudgetSnapshot,
+    RecoverySelection, RecoverySpend, SubmissionCharge, MAX_STAGED_INSTANCES,
+    RECOVERY_LIFETIME_BYTES,
+};
 
 pub use bind::{
     binding_fields, binding_mac, body_hash, verify_binding_mac, BindProof, BindProofError,
@@ -32,10 +59,18 @@ pub use bind::{
 };
 pub use datagram::DatagramWindow;
 
+pub use extra_budget::{BackgroundPermit, ExtraBudget};
+pub use padding::{PaddingObservation, PaddingPolicy};
+
 pub use engine::{
-    outbound_lanes, push_pending, Outbound, OutboundLane, OutboundQueue, OutboundSender,
-    PushOutcome, QueueCapacity, Session, SessionConfig, SessionError, SessionEvent, SessionHandle,
-    SessionState, Side,
+    outbound_lanes, push_pending, push_pending_business, LiabilityCounters,
+    LiabilityDebtSnapshot, LiabilityOwnershipSnapshot, LiabilityPoolCounters, LiabilityTick,
+    Outbound,
+    OutboundLane, OutboundPayload, OutboundProvenance, OutboundQueue, OutboundSender, PreparedOutbound, PushOutcome,
+    QueueCapacity, QueueResidency, Session, SessionConfig, SessionError, SessionEvent,
+    SessionEvents, SessionHandle, SessionOwnerProbe, SessionState, Side, StreamLifecycleCounts,
+    StreamNumbers, StreamPhase, StreamPhaseEvent, StreamPhaseTrace, PHASE_TRACE_SLOTS,
+    DATA_LANE_QUANTUM_BYTES, EVENT_ORDINARY_FLOOR, EVENT_SIGNAL_SLOTS, EVENT_TERMINAL_SLOTS,
 };
 pub use handshake::{
     auth_mac, auth_signing_fields, authok_mac, authok_signing_fields, fresh_attempt_id,

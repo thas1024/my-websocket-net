@@ -22,6 +22,19 @@ wsnet-session.workspace = true
 tokio.workspace = true
 tokio-tungstenite.workspace = true
 reqwest.workspace = true
+# R15: the WebSocket carrier needs an explicit `Connector::Rustls` so it can trust
+# the same additional CA the HTTPS carrier does (DESIGN.md section 11). The same
+# workspace version and feature set was already a dev-dependency, so this moves an
+# existing edge rather than adding a crate, a version or a feature: `Cargo.lock` is
+# byte-identical.
+rustls.workspace = true
+# R15: the WebSocket carrier builds its own `rustls` root store, and that store must
+# start from the *same* compiled Mozilla set the HTTPS carrier's
+# `rustls-tls-webpki-roots` feature uses. `=1.0.9` is the version already in
+# `Cargo.lock` (through `hyper-rustls`), pinned exactly so no second snapshot can be
+# pulled in. The workspace's `webpki-roots = "0.26"` line is the same crate's
+# semver-trick shim, so both edges resolve to this one package.
+webpki-roots = "=1.0.9"
 futures-util.workspace = true
 bytes.workspace = true
 base64.workspace = true
@@ -43,6 +56,5 @@ tracing-subscriber.workspace = true
 # this environment) and must generate the certificate it serves, so that outer TLS
 # is exercised against a real chain rather than asserted about.
 rcgen.workspace = true
-rustls.workspace = true
 tokio-rustls.workspace = true
 

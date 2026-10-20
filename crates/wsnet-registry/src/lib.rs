@@ -111,12 +111,56 @@ pub enum RegistryError {
     BadServiceName(String),
 }
 
+/// Read-only scalar history of the registry's own mutations (R11 E2).
+///
+/// This is observation only: nothing in the registry or the Hub reads a counter
+/// back to make a decision. Each field has a real producer in this module — the
+/// number of applied `register_ready` calls and how many of them replaced an
+/// earlier `(session_id, epoch)`, the applied/refused split of `unregister`,
+/// `publish` and `withdraw`, and the current snapshot revision.
+///
+/// `register_refused_stale` is deliberately absent: registration has no
+/// stale-refusal path *in the registry*. The Hub refuses a superseded `Hello`
+/// first (it is not the newest session for its node) and only then calls
+/// `register_ready`, so a counter here would have to report a fabricated zero.
+/// That refusal is observable through the Hub: the counts below do not move and
+/// the newer lease stays registered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RegistryMutationCounts {
+    /// Applied `register_ready` calls.
+    pub register_ready: u64,
+    /// Applied registrations that replaced a different `(session_id, epoch)`.
+    pub register_replaced: u64,
+    /// `unregister` calls that removed the calling session's own lease.
+    pub unregister_applied: u64,
+    /// `unregister` calls refused because a newer lease owns the node.
+    pub unregister_refused_stale: u64,
+    /// `publish` calls that completed.
+    pub publish_applied: u64,
+    /// `publish` calls refused as a superseded session/epoch.
+    pub publish_refused_stale: u64,
+    /// `withdraw` calls that removed a service.
+    pub withdraw_applied: u64,
+    /// `withdraw` calls refused as a superseded session/epoch.
+    pub withdraw_refused_stale: u64,
+    /// Current snapshot revision.
+    pub revision: u64,
+}
+
 /// The Hub's registration and service directory.
 #[derive(Debug)]
 pub struct Registry {
     hub_id: String,
     nodes: BTreeMap<String, NodeLease>,
     revision: u64,
+    register_ready: u64,
+    register_replaced: u64,
+    unregister_applied: u64,
+    unregister_refused_stale: u64,
+    publish_applied: u64,
+    publish_refused_stale: u64,
+    withdraw_applied: u64,
+    withdraw_refused_stale: u64,
 }
 
 impl Registry {
@@ -126,6 +170,29 @@ impl Registry {
             hub_id: hub_id.into(),
             nodes: BTreeMap::new(),
             revision: 0,
+            register_ready: 0,
+            register_replaced: 0,
+            unregister_applied: 0,
+            unregister_refused_stale: 0,
+            publish_applied: 0,
+            publish_refused_stale: 0,
+            withdraw_applied: 0,
+            withdraw_refused_stale: 0,
+        }
+    }
+
+    /// A read-only scalar snapshot of this registry's mutation history (R11 E2).
+    pub fn mutation_counts(&self) -> RegistryMutationCounts {
+        RegistryMutationCounts {
+            register_ready: self.register_ready,
+            register_replaced: self.register_replaced,
+            unregister_applied: self.unregister_applied,
+            unregister_refused_stale: self.unregister_refused_stale,
+            publish_applied: self.publish_applied,
+            publish_refused_stale: self.publish_refused_stale,
+            withdraw_applied: self.withdraw_applied,
+            withdraw_refused_stale: self.withdraw_refused_stale,
+            revision: self.revision,
         }
     }
 
@@ -187,6 +254,10 @@ impl Registry {
                 services: BTreeMap::new(),
             },
         );
+        self.register_ready = self.register_ready.saturating_add(1);
+        if replaced {
+            self.register_replaced = self.register_replaced.saturating_add(1);
+        }
         self.bump();
         replaced
     }
@@ -206,9 +277,11 @@ impl Registry {
             return Err(RegistryError::NodeNotRegistered(node_id.to_string()));
         }
         if !self.owns(node_id, session_id, epoch) {
+            self.unregister_refused_stale = self.unregister_refused_stale.saturating_add(1);
             return Ok(false);
         }
         self.nodes.remove(node_id);
+        self.unregister_applied = self.unregister_applied.saturating_add(1);
         self.bump();
         Ok(true)
     }
@@ -228,6 +301,7 @@ impl Registry {
         target: &str,
     ) -> Result<u64, RegistryError> {
         if !self.owns(node_id, session_id, epoch) {
+            self.publish_refused_stale = self.publish_refused_stale.saturating_add(1);
             return Err(RegistryError::StaleSession);
         }
         if !is_slug(service_name) {
@@ -260,6 +334,7 @@ impl Registry {
             },
         );
         self.bump();
+        self.publish_applied = self.publish_applied.saturating_add(1);
         Ok(revision)
     }
 
@@ -272,6 +347,7 @@ impl Registry {
         service_name: &str,
     ) -> Result<bool, RegistryError> {
         if !self.owns(node_id, session_id, epoch) {
+            self.withdraw_refused_stale = self.withdraw_refused_stale.saturating_add(1);
             return Ok(false);
         }
         let removed = self
@@ -279,6 +355,7 @@ impl Registry {
             .get_mut(node_id)
             .is_some_and(|lease| lease.services.remove(service_name).is_some());
         if removed {
+            self.withdraw_applied = self.withdraw_applied.saturating_add(1);
             self.bump();
         }
         Ok(removed)
@@ -655,5 +732,89 @@ mod tests {
         ] {
             assert!(json.contains(field), "missing {field} in {json}");
         }
+    }
+
+    /// R11 E2: three generations of one node, with the late callbacks of every
+    /// superseded generation arriving after the newest registration.
+    ///
+    /// The observable is the registry's own mutation history: which operations
+    /// applied, which were refused as stale, and the monotonic revision. The
+    /// late callbacks are real calls to the production methods carrying the old
+    /// `(session_id, epoch)`; nothing here sets state directly.
+    #[test]
+    fn three_generations_isolate_stale_callbacks_and_keep_the_new_lease() {
+        // The third generation reuses `S1` with a fresh epoch: the same session
+        // id with a new epoch is still a replacement (§5.5).
+        const E3: [u8; 16] = [0xE3; 16];
+
+        let mut registry = Registry::new("hub-a");
+
+        // Generation 1 registers and publishes.
+        assert!(!registry.register_ready("client-a", S1, E1));
+        let rev1 = registry
+            .publish("client-a", &S1, &E1, "web", Proto::Tcp, "127.0.0.1:8080")
+            .unwrap();
+        assert_eq!(rev1, 1);
+        let after_gen1 = registry.revision();
+        let counts = registry.mutation_counts();
+        assert_eq!(counts.register_ready, 1);
+        assert_eq!(counts.register_replaced, 0);
+
+        // Generation 2 replaces generation 1 and publishes its own first
+        // revision (a reconnect re-`Hello`s and inherits nothing).
+        assert!(registry.register_ready("client-a", S2, E2));
+        assert_eq!(
+            registry
+                .publish("client-a", &S2, &E2, "web", Proto::Tcp, "127.0.0.1:9090")
+                .unwrap(),
+            1
+        );
+
+        // Generation 3 replaces generation 2.
+        assert!(registry.register_ready("client-a", S1, E3));
+        assert_eq!(
+            registry
+                .publish("client-a", &S1, &E3, "web", Proto::Tcp, "127.0.0.1:10000")
+                .unwrap(),
+            1
+        );
+
+        // Late callbacks from both superseded generations.
+        assert!(!registry.unregister("client-a", &S1, &E1).unwrap());
+        assert!(!registry.unregister("client-a", &S2, &E2).unwrap());
+        assert_eq!(
+            registry
+                .publish("client-a", &S1, &E1, "web", Proto::Tcp, "127.0.0.1:1")
+                .unwrap_err(),
+            RegistryError::StaleSession
+        );
+        assert!(!registry.withdraw("client-a", &S1, &E1, "web").unwrap());
+
+        // The newest lease and its newest service revision survive every late
+        // callback.
+        let lease = registry.node("client-a").expect("the new lease survives");
+        assert_eq!((lease.session_id, lease.epoch), (S1, E3));
+        let service = registry.lookup("client-a", "web").expect("service survives");
+        assert_eq!(service.target, "127.0.0.1:10000");
+        assert_eq!(service.revision, 1);
+
+        let counts = registry.mutation_counts();
+        assert_eq!(counts.register_ready, 3);
+        assert_eq!(counts.register_replaced, 2);
+        assert_eq!(counts.unregister_refused_stale, 2);
+        assert_eq!(counts.unregister_applied, 0);
+        assert_eq!(counts.publish_applied, 3);
+        assert_eq!(counts.publish_refused_stale, 1);
+        assert_eq!(counts.withdraw_applied, 0);
+        assert_eq!(counts.withdraw_refused_stale, 1);
+        assert_eq!(counts.revision, registry.revision());
+        assert!(counts.revision > after_gen1);
+
+        // The owning generation can still tear its own lease down.
+        assert!(registry.unregister("client-a", &S1, &E3).unwrap());
+        assert!(!registry.is_registered("client-a"));
+        let counts = registry.mutation_counts();
+        assert_eq!(counts.unregister_applied, 1);
+        assert_eq!(counts.unregister_refused_stale, 2);
     }
 }

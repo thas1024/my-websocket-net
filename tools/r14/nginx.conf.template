@@ -1,0 +1,189 @@
+# R14 isolated reverse-proxy fixture. Render {{HTTP_PORT}}, {{TLS_PORT}},
+# {{HUB_PORT}}, {{TLS_CERT}}, and {{TLS_KEY}} to owned absolute paths/ports.
+# Invoke nginx only as: nginx -p <owned-prefix>/ -e <owned-prefix>/logs/error.log -c conf/nginx.conf
+pid logs/nginx.pid;
+error_log logs/error.log info;
+worker_processes 1;
+user root;
+
+events {
+    worker_connections 128;
+}
+
+http {
+    default_type application/octet-stream;
+    log_format r14_meta '$connection|$connection_requests|$server_protocol|$request_method|$uri|$status|$upstream_status|$http_x_r14_tag';
+    access_log logs/access.log r14_meta;
+    client_body_temp_path logs/client_temp;
+    proxy_temp_path logs/proxy_temp;
+    fastcgi_temp_path logs/fastcgi_temp;
+    uwsgi_temp_path logs/uwsgi_temp;
+    scgi_temp_path logs/scgi_temp;
+    sendfile on;
+    server_tokens off;
+
+    map $http_upgrade $connection_upgrade {
+        default upgrade;
+        ''      close;
+    }
+
+    upstream wsnet_hub {
+        server 127.0.0.1:{{HUB_PORT}};
+        keepalive 32;
+    }
+
+    # Plain HTTP/1.1 front for keepalive and RFC6455 Upgrade coverage.
+    server {
+        listen 127.0.0.1:{{HTTP_PORT}};
+        server_name localhost;
+
+        location = /m {
+            proxy_pass http://wsnet_hub;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header Connection "";
+            proxy_buffering off;
+            proxy_read_timeout 30s;
+        }
+        location = /e {
+            proxy_pass http://wsnet_hub;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header Connection "";
+            proxy_buffering off;
+            proxy_cache off;
+            proxy_read_timeout 75s;
+            # The Hub marks SSE responses with 'x-accel-buffering: no'. nginx acts on that
+            # upstream control header but hides every X-Accel-* field from clients by
+            # default, so pass it through explicitly; otherwise the R14 front cannot
+            # observe the no-buffer declaration end-to-end.
+            proxy_pass_header X-Accel-Buffering;
+        }
+        location = /w {
+            proxy_pass http://wsnet_hub;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection $connection_upgrade;
+            proxy_read_timeout 75s;
+        }
+        location = /transport/page {
+            proxy_pass http://wsnet_hub;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header Connection "";
+            proxy_buffering off;
+            proxy_read_timeout 30s;
+        }
+        location = /transport/script {
+            proxy_pass http://wsnet_hub;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header Connection "";
+            proxy_buffering off;
+            proxy_read_timeout 30s;
+        }
+        location = /transport/style {
+            proxy_pass http://wsnet_hub;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header Connection "";
+            proxy_buffering off;
+            proxy_read_timeout 30s;
+        }
+        location = /transport/api {
+            proxy_pass http://wsnet_hub;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header Connection "";
+            proxy_buffering off;
+            proxy_read_timeout 30s;
+        }
+        location / {
+            proxy_pass http://wsnet_hub;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header Connection "";
+        }
+    }
+
+    # TLS endpoint negotiates H1.1 or H2 via ALPN; upstream remains H1.1.
+    server {
+        listen 127.0.0.1:{{TLS_PORT}} ssl;
+        http2 on;
+        server_name localhost;
+        ssl_certificate {{TLS_CERT}};
+        ssl_certificate_key {{TLS_KEY}};
+        ssl_protocols TLSv1.2 TLSv1.3;
+        ssl_prefer_server_ciphers off;
+
+        location = /m {
+            proxy_pass http://wsnet_hub;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header Connection "";
+            proxy_buffering off;
+            proxy_read_timeout 30s;
+        }
+        location = /e {
+            proxy_pass http://wsnet_hub;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header Connection "";
+            proxy_buffering off;
+            proxy_cache off;
+            proxy_read_timeout 75s;
+            # The Hub marks SSE responses with 'x-accel-buffering: no'. nginx acts on that
+            # upstream control header but hides every X-Accel-* field from clients by
+            # default, so pass it through explicitly; otherwise the R14 front cannot
+            # observe the no-buffer declaration end-to-end.
+            proxy_pass_header X-Accel-Buffering;
+        }
+        location = /w {
+            proxy_pass http://wsnet_hub;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection $connection_upgrade;
+            proxy_read_timeout 75s;
+        }
+        location = /transport/page {
+            proxy_pass http://wsnet_hub;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header Connection "";
+            proxy_buffering off;
+            proxy_read_timeout 30s;
+        }
+        location = /transport/script {
+            proxy_pass http://wsnet_hub;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header Connection "";
+            proxy_buffering off;
+            proxy_read_timeout 30s;
+        }
+        location = /transport/style {
+            proxy_pass http://wsnet_hub;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header Connection "";
+            proxy_buffering off;
+            proxy_read_timeout 30s;
+        }
+        location = /transport/api {
+            proxy_pass http://wsnet_hub;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header Connection "";
+            proxy_buffering off;
+            proxy_read_timeout 30s;
+        }
+        location / {
+            proxy_pass http://wsnet_hub;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header Connection "";
+        }
+    }
+}

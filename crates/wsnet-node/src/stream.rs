@@ -18,20 +18,23 @@
 //! obtain this value from a successful open.
 
 use std::collections::VecDeque;
-use std::time::Instant;
 use std::io;
 use std::pin::Pin;
 use std::task::{Context, Poll};
+use std::time::Instant;
 
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::mpsc;
 
 use wsnet_limits::{
-    MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION, MAX_QUEUED_DATAGRAM_BYTES,
-    STREAM_MAX_CREDIT,
+    MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION, MAX_QUEUED_DATAGRAM_BYTES, STREAM_MAX_CREDIT,
 };
-use wsnet_session::{DatagramFields, DatagramWindow, ResetReason, SessionError, SessionHandle};
+use wsnet_session::{
+    DatagramFields, DatagramWindow, ResetReason, SessionError, SessionHandle, SubmissionError,
+};
 use wsnet_stream::StreamError;
+
+use crate::carrier::InboundCharge;
 
 /// One update the session driver hands to a single stream.
 #[derive(Debug)]
@@ -54,6 +57,52 @@ pub(crate) enum StreamMsg {
     Reset(ResetReason),
 }
 
+/// One stream message together with the ingress charge of the payload it carries.
+///
+/// The charge is the session ledger's own RAII permit pair (R08 E2): a payload may
+/// not sit in a stream queue without one, and the charge returns when the consumer
+/// has absorbed the bytes — or when the message is dropped, which is what makes a
+/// closed stream, a reset or a cancelled task release its residence with no
+/// separate bookkeeping step.
+#[derive(Debug)]
+pub(crate) struct Delivered {
+    message: StreamMsg,
+    charge: Option<InboundCharge>,
+}
+
+impl Delivered {
+    /// Pairs one stream message with the charge covering its payload.
+    pub(crate) fn new(message: StreamMsg, charge: Option<InboundCharge>) -> Self {
+        Delivered { message, charge }
+    }
+
+    /// Splits the message from the charge that covers its payload.
+    pub(crate) fn into_parts(self) -> (StreamMsg, Option<InboundCharge>) {
+        (self.message, self.charge)
+    }
+}
+
+/// Bytes still held in the read buffer, and the ingress charge covering them.
+///
+/// The charge is kept per message rather than per byte so releasing it is
+/// proportional to how the bytes arrived, and the running total stays exact: a
+/// message's charge is released when the last of its bytes has been handed to the
+/// application, which is the point section 7.5 already defines as consumption.
+struct RetainedBytes {
+    remaining: usize,
+    /// Held only for its `Drop`, which returns the bytes to the session ledger.
+    _charge: Option<InboundCharge>,
+}
+
+impl RetainedBytes {
+    fn new(remaining: usize, charge: Option<InboundCharge>) -> Self {
+        RetainedBytes {
+            remaining,
+            _charge: charge,
+        }
+    }
+}
+
 /// The sending half of one UDP route (section 7.4).
 ///
 /// It holds the session handle and the route's id, so it can be moved into the task
@@ -74,7 +123,7 @@ impl DatagramSender {
     /// [`SessionStream::send_datagram`].
     pub fn send(&self, fields: DatagramFields, payload: &[u8]) -> Result<(), SessionError> {
         self.handle
-            .send_datagram(fields.to_canonical(), payload.to_vec())
+            .send_datagram_business(fields.to_canonical(), payload.to_vec())
     }
 }
 
@@ -82,9 +131,16 @@ impl DatagramSender {
 pub struct SessionStream {
     handle: SessionHandle,
     stream_id: u64,
-    rx: mpsc::UnboundedReceiver<StreamMsg>,
+    rx: mpsc::UnboundedReceiver<Delivered>,
     /// Bytes received in order but not yet handed to the application.
     read_buf: VecDeque<u8>,
+    /// The ingress charges backing the bytes still in `read_buf` (R08 E2).
+    ///
+    /// One entry per absorbed `Data` message, decremented as the application reads;
+    /// an entry's charge returns when its last byte leaves `read_buf`. That is what
+    /// keeps the session's ledger held for as long as the payload really is stored
+    /// rather than until the driver merely handed it over.
+    retained: VecDeque<RetainedBytes>,
     /// Bytes already handed to the application.
     delivered: u64,
     /// The peer's half-close offset, once `Fin` arrived.
@@ -106,10 +162,17 @@ pub struct SessionStream {
     /// The instant is what makes §7.4's "逐跳扣除真实排队耗时" real rather than
     /// nominal: this queue is the one place a datagram genuinely waits, so it is the
     /// one place the remaining budget can be reduced by a measured amount.
-    datagrams: VecDeque<(DatagramFields, Vec<u8>, Instant)>,
+    datagrams: VecDeque<(DatagramFields, Vec<u8>, Instant, Option<InboundCharge>)>,
     /// Bytes held in `datagrams`, so the section 7.4 byte budget is enforced without
     /// summing the queue on every arrival.
     datagram_bytes: usize,
+    /// The ingress charge covering the datagram last handed to the caller (R08 E2).
+    ///
+    /// A taken datagram's payload is owned by the caller, and this keeps the ledger
+    /// honest about it until the next take. It is released by the next
+    /// `recv_datagram`, or by this stream's drop — both of which are the moment the
+    /// caller no longer holds the bytes.
+    handed_datagram: Option<InboundCharge>,
     /// `datagram_id`s admitted recently, for §7.4's bounded duplicate suppression.
     ///
     /// The window itself lives in `wsnet-session` because §7.4's rule has to hold at
@@ -125,13 +188,14 @@ impl SessionStream {
     pub(crate) fn new(
         handle: SessionHandle,
         stream_id: u64,
-        rx: mpsc::UnboundedReceiver<StreamMsg>,
+        rx: mpsc::UnboundedReceiver<Delivered>,
     ) -> Self {
         SessionStream {
             handle,
             stream_id,
             rx,
             read_buf: VecDeque::new(),
+            retained: VecDeque::new(),
             delivered: 0,
             fin_at: None,
             reset: None,
@@ -140,6 +204,7 @@ impl SessionStream {
             write_closed: false,
             datagrams: VecDeque::new(),
             datagram_bytes: 0,
+            handed_datagram: None,
             window: DatagramWindow::new(),
             expired_datagrams_dropped: 0,
         }
@@ -155,6 +220,40 @@ impl SessionStream {
         self.datagram_bytes
     }
 
+    /// Bytes this application half holds that no `Data` record carries yet (R08 F1).
+    ///
+    /// Read-only: `write_buf` is the payload accepted from the application while the
+    /// peer's credit did not cover it. A half-close cannot be sent while it is
+    /// non-empty (§7.2's `Fin` offset would exclude those bytes), so this number is
+    /// what tells "the application half-close is waiting for credit" from "the stream
+    /// was really cancelled and gone".
+    pub fn write_buf_bytes(&self) -> usize {
+        self.write_buf.len()
+    }
+
+    /// Whether this half already sent its `Fin` (read-only, R08 F1).
+    pub fn fin_sent(&self) -> bool {
+        self.fin_sent
+    }
+
+    /// Whether the driver reported the stream over (read-only, R08 F1).
+    ///
+    /// This is the *receive* half: it turns true when every carrier/driver sender is
+    /// gone, not when the application stopped writing.
+    pub fn write_closed(&self) -> bool {
+        self.write_closed
+    }
+
+    /// Bytes handed to the application so far (read-only, R08 F1).
+    pub fn delivered_bytes(&self) -> u64 {
+        self.delivered
+    }
+
+    /// Bytes received but not yet handed to the application (read-only, R08 F1).
+    pub fn read_buf_bytes(&self) -> usize {
+        self.read_buf.len()
+    }
+
     /// Sends one complete datagram on this stream's UDP route (section 7.4).
     ///
     /// The caller supplies `association_id` and `datagram_id`; this type only
@@ -162,13 +261,17 @@ impl SessionStream {
     /// stream (one association, many routes). An oversized payload is refused by the
     /// record layer, which is the layer section 7.4 gives the "one datagram, one
     /// record, never split" rule to.
+    ///
+    /// The typed producer: a datagram is one of the five ordered business kinds, so
+    /// it is minted as a retained identity with a cached envelope and started by the
+    /// accounted carrier rather than written as an unaccounted raw byte string.
     pub fn send_datagram(
         &self,
         fields: DatagramFields,
         payload: &[u8],
     ) -> Result<(), SessionError> {
         self.handle
-            .send_datagram(fields.to_canonical(), payload.to_vec())
+            .send_datagram_business(fields.to_canonical(), payload.to_vec())
     }
 
     /// The sending half of this route, as a value that borrows nothing.
@@ -196,14 +299,22 @@ impl SessionStream {
             // count and byte budgets apply to a *burst*: absorbing a single message
             // per call would leave the queue one entry deep and make the budgets
             // unreachable, which is the opposite of what they are for.
-            while let Ok(message) = self.rx.try_recv() {
-                self.absorb(message);
+            while let Ok(delivered) = self.rx.try_recv() {
+                let (message, charge) = delivered.into_parts();
+                self.absorb(message, charge);
             }
-            if let Some(datagram) = self.take_datagram() {
-                return Some(datagram);
+            if let Some((fields, payload, charge)) = self.take_datagram() {
+                // The caller now owns the payload, so its ingress charge is held
+                // until the next take (or until this stream drops). Returning it
+                // here would release bytes that are still in the caller's hand.
+                self.handed_datagram = charge;
+                return Some((fields, payload));
             }
             match self.rx.recv().await {
-                Some(message) => self.absorb(message),
+                Some(delivered) => {
+                    let (message, charge) = delivered.into_parts();
+                    self.absorb(message, charge);
+                }
                 None => return None,
             }
         }
@@ -215,11 +326,23 @@ impl SessionStream {
     }
 
     /// Folds one driver message into the local state.
-    fn absorb(&mut self, message: StreamMsg) {
+    ///
+    /// `charge` is the session ledger's ingress charge for the payload, and it is
+    /// **retained** wherever the payload is retained: bytes go to `read_buf` with a
+    /// [`RetainedBytes`] entry, a datagram keeps its charge in the queue, and an
+    /// event that stores nothing drops it here.
+    fn absorb(&mut self, message: StreamMsg, charge: Option<InboundCharge>) {
         match message {
-            StreamMsg::Data(payload) => self.read_buf.extend(payload),
-            StreamMsg::Datagram(fields, payload, admitted_at) =>
-                self.queue_datagram(*fields, payload, admitted_at),
+            StreamMsg::Data(payload) => {
+                if !payload.is_empty() {
+                    self.retained
+                        .push_back(RetainedBytes::new(payload.len(), charge));
+                }
+                self.read_buf.extend(payload);
+            }
+            StreamMsg::Datagram(fields, payload, admitted_at) => {
+                self.queue_datagram(*fields, payload, admitted_at, charge)
+            }
             StreamMsg::Credit => {}
             StreamMsg::Fin(final_offset) => {
                 // Section 7.2: the offset, not the arrival order, decides when the
@@ -230,6 +353,25 @@ impl SessionStream {
                 });
             }
             StreamMsg::Reset(reason) => self.reset = Some(reason),
+        }
+    }
+
+    /// Returns the charges of bytes the application has just taken.
+    ///
+    /// The read buffer is drained in the same order it was filled, so the front of
+    /// `retained` covers the front of `read_buf` and no charge outlives its bytes.
+    fn release_consumed(&mut self, taken: usize) {
+        let mut left = taken;
+        while left > 0 {
+            let Some(front) = self.retained.front_mut() else {
+                break;
+            };
+            if front.remaining > left {
+                front.remaining -= left;
+                return;
+            }
+            left -= front.remaining;
+            self.retained.pop_front();
         }
     }
 
@@ -253,6 +395,7 @@ impl SessionStream {
         fields: DatagramFields,
         payload: Vec<u8>,
         admitted_at: Instant,
+        charge: Option<InboundCharge>,
     ) {
         if fields.remaining_ttl_ms == 0 {
             self.expired_datagrams_dropped += 1;
@@ -264,7 +407,7 @@ impl SessionStream {
         while self.datagrams.len() >= MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION
             || self.datagram_bytes + payload.len() > MAX_QUEUED_DATAGRAM_BYTES
         {
-            let Some((_, dropped, _)) = self.datagrams.pop_front() else {
+            let Some((_, dropped, _, _)) = self.datagrams.pop_front() else {
                 break;
             };
             self.datagram_bytes -= dropped.len();
@@ -272,7 +415,8 @@ impl SessionStream {
         // A single payload larger than the whole budget was already refused by the
         // record layer, so this can only be reached with a legal payload.
         self.datagram_bytes += payload.len();
-        self.datagrams.push_back((fields, payload, admitted_at));
+        self.datagrams
+            .push_back((fields, payload, admitted_at, charge));
     }
 
     /// Datagrams dropped because their id had already been admitted (§7.4).
@@ -286,8 +430,12 @@ impl SessionStream {
     }
 
     /// Removes the next queued datagram, if any.
-    fn take_datagram(&mut self) -> Option<(DatagramFields, Vec<u8>)> {
-        let (mut fields, payload, admitted_at) = self.datagrams.pop_front()?;
+    ///
+    /// The datagram's ingress charge leaves with it: the value returned to the
+    /// caller owns the payload, and the charge is released when the caller drops
+    /// it, so a taken datagram is still covered until it is really consumed.
+    fn take_datagram(&mut self) -> Option<(DatagramFields, Vec<u8>, Option<InboundCharge>)> {
+        let (mut fields, payload, admitted_at, charge) = self.datagrams.pop_front()?;
         self.datagram_bytes -= payload.len();
         // §7.4: the budget is per hop and starts at the first queue, so what this
         // hop actually made the datagram wait is deducted here. `as_millis`
@@ -295,7 +443,7 @@ impl SessionStream {
         // datagram is never handed on with more time than it really has.
         let waited = admitted_at.elapsed().as_millis().min(u128::from(u64::MAX)) as u64;
         fields.remaining_ttl_ms = fields.remaining_ttl_ms.saturating_sub(waited);
-        Some((fields, payload))
+        Some((fields, payload, charge))
     }
 
     /// Drains every queued driver message, registering a waker when the channel
@@ -303,7 +451,10 @@ impl SessionStream {
     fn pump(&mut self, cx: &mut Context<'_>) -> io::Result<()> {
         loop {
             match self.rx.poll_recv(cx) {
-                Poll::Ready(Some(message)) => self.absorb(message),
+                Poll::Ready(Some(delivered)) => {
+                    let (message, charge) = delivered.into_parts();
+                    self.absorb(message, charge);
+                }
                 Poll::Ready(None) => {
                     self.write_closed = true;
                     break;
@@ -325,6 +476,11 @@ impl SessionStream {
     ///   writing the queue out — registered here, because nothing else would wake
     ///   the task. Treating it as a broken pipe (as this used to) turned a slow
     ///   carrier into a killed local connection.
+    /// * the engine's bounded business staging cache is full (R17 F1), which is the
+    ///   same transient backpressure: the carrier's hand-off releases a staged
+    ///   identity together with the queue permit it held, and the queue release
+    ///   above is what wakes this task. It is not a protocol error and must not
+    ///   drop the bytes or kill the stream.
     fn flush_writes(&mut self, cx: &mut Context<'_>) -> io::Result<()> {
         // A release that happens between a refusal and the registration is not
         // remembered, so the refusal registers and then lets the loop try once
@@ -332,7 +488,7 @@ impl SessionStream {
         // refusal in a row waits instead of retrying.
         let mut registered = false;
         while !self.write_buf.is_empty() {
-            match self.handle.send_data(self.stream_id, &self.write_buf) {
+            match self.handle.send_data_business(self.stream_id, &self.write_buf) {
                 // An empty payload is a no-op, so zero progress means the peer's
                 // window is zero; waiting for `Progress` is the correct answer.
                 Ok(0) => break,
@@ -341,7 +497,8 @@ impl SessionStream {
                     registered = false;
                 }
                 Err(SessionError::Stream(StreamError::CreditExceeded { .. })) => break,
-                Err(SessionError::QueueFull { .. }) => {
+                Err(SessionError::QueueFull { .. })
+                | Err(SessionError::Submission(SubmissionError::StagingFull)) => {
                     if registered {
                         break;
                     }
@@ -363,6 +520,47 @@ impl Drop for SessionStream {
     fn drop(&mut self) {
         // Dropping the application half ends the stream's engine state; the
         // driver notices through its channel and stops tracking it.
+        //
+        // R08 R-4: forgetting the local state is not enough when the owner abandons
+        // a stream that never reached a clean two-way end. Section 7.2 releases a
+        // stream only once **both** directions half-closed, so a stream whose local
+        // half-close was still waiting for credit (or was never sent at all) leaves
+        // the peer owning its leg — and every byte, record and permit that leg holds
+        // — until the peer's own deadline. The terminal event §7.2 names for an
+        // abandoned stream is `Reset`, so the same cancellation the engine already
+        // sends for a protocol error is published here for the real owner going
+        // away. This is the application's own cancel: no timer converts a healthy
+        // half-close into one, and no already-handed-over byte is dropped — the
+        // unacknowledged data stays the peer's to release.
+        //
+        // The clean cases stay untouched: a stream whose local `Fin` was sent and
+        // whose peer `Fin` was fully delivered has already ended, and a stream the
+        // peer already reset has its one terminal event. Both keep the plain local
+        // teardown, so an ordinary half-close is still a `Fin` and never a `Reset`.
+        //
+        // The engine not owning the stream any more (a refused `Open`, a peer
+        // `Reset` seen by the driver, a degraded session's `give_up`) means the
+        // release edge already ran: sending a second terminal event there would name
+        // a stream the peer has finished with, so only the local teardown remains.
+        let ended_cleanly = self.reset.is_none()
+            && self.fin_sent
+            && self
+                .fin_at
+                .is_some_and(|final_offset| self.delivered >= final_offset);
+        if self.handle.offsets(self.stream_id).is_some() && self.reset.is_none() && !ended_cleanly {
+            // `send_reset` publishes the terminal event and forgets the stream as
+            // part of doing so, so the local teardown below is not repeated. The
+            // enqueue is best-effort: a closed or full carrier still tears the
+            // local half down, and nothing held for this stream outlives its owner.
+            // The owner-side decision is counted before the attempt, so a release
+            // case can state that a real cancel happened even if the carrier was
+            // already gone.
+            self.handle.note_owner_cancel();
+            let _ = self
+                .handle
+                .send_reset(self.stream_id, ResetReason::Canceled);
+            return;
+        }
         self.handle.close_stream(self.stream_id);
     }
 }
@@ -385,6 +583,9 @@ impl AsyncRead for SessionStream {
                 buf.put_slice(&contiguous[..take]);
                 this.read_buf.drain(..take);
                 this.delivered += take as u64;
+                // The ingress charge covering these bytes is returned only now:
+                // the payload was resident in `read_buf` until this instant.
+                this.release_consumed(take);
                 // Section 7.5: credit is earned by consumption, which is exactly
                 // this point — the bytes left the session buffer for the local
                 // socket.
@@ -406,7 +607,10 @@ impl AsyncRead for SessionStream {
                 return Poll::Ready(Ok(()));
             }
             match this.rx.poll_recv(cx) {
-                Poll::Ready(Some(message)) => this.absorb(message),
+                Poll::Ready(Some(delivered)) => {
+                    let (message, charge) = delivered.into_parts();
+                    this.absorb(message, charge);
+                }
                 Poll::Ready(None) => {
                     // The driver is gone: every carrier ended, or the session was
                     // torn down. Section 5.3 makes that an explicit failure for
@@ -465,14 +669,17 @@ impl AsyncWrite for SessionStream {
             }
             return Poll::Pending;
         }
-        match this.handle.send_data(this.stream_id, buf) {
+        match this.handle.send_data_business(this.stream_id, buf) {
             Ok(sent) => Poll::Ready(Ok(sent)),
             Err(SessionError::Stream(StreamError::CreditExceeded { .. }))
-            | Err(SessionError::QueueFull { .. }) => {
+            | Err(SessionError::QueueFull { .. })
+            | Err(SessionError::Submission(SubmissionError::StagingFull)) => {
                 // Both are "not now" rather than "never": the peer's window is
-                // spent, or this session's queue budget is. Taking the bytes into
-                // `write_buf` is what the `AsyncWrite` contract requires once the
-                // call has decided to wait, and `pump` registers both wakeups.
+                // spent, this session's queue budget is, or the engine's bounded
+                // business staging cache is temporarily full (R17 F1). Taking the
+                // bytes into `write_buf` is what the `AsyncWrite` contract requires
+                // once the call has decided to wait, and `pump` registers both
+                // wakeups.
                 this.write_buf.extend_from_slice(buf);
                 if let Err(error) = this.pump(cx) {
                     return Poll::Ready(Err(error));
@@ -523,12 +730,25 @@ impl AsyncWrite for SessionStream {
             // `Progress` message re-runs this poll.
             return Poll::Pending;
         }
-        match this.handle.send_fin(this.stream_id) {
+        // R17 N1/N2: a full business staging cache is the same transient
+        // backpressure as a full queue, and the engine keeps the half-close
+        // retryable: a `StagingFull` refusal does not latch the `Fin` declaration
+        // (it is zero-consumption), so this call is simply retried after the
+        // release that registered waiters are woken by. The engine's existing
+        // `register_queue_waker` now also covers the staging-slot release, which
+        // is a different (later) event than the queue permit release.
+        match this.handle.send_fin_business(this.stream_id) {
             Ok(_) => {
                 this.fin_sent = true;
                 Poll::Ready(Ok(()))
             }
             Err(SessionError::UnknownStream(_)) => Poll::Ready(Ok(())),
+            Err(SessionError::Submission(SubmissionError::StagingFull)) => {
+                // Register, then let the next poll re-read the staging count and
+                // retry. Nothing was declared or consumed by the refused call.
+                this.handle.register_queue_waker(cx);
+                Poll::Pending
+            }
             Err(error) => Poll::Ready(Err(broken_pipe(&error.to_string()))),
         }
     }
@@ -542,7 +762,19 @@ mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use wsnet_crypto::{Psk, SessionKeys};
     use wsnet_limits::DATAGRAM_DEDUP_WINDOW;
-    use wsnet_session::{Session, SessionConfig, SessionState, Side};
+    use wsnet_session::{
+        AuditedSink, RawStart, Session, SessionConfig, SessionState, Side, StartOutcome,
+    };
+
+    /// A carrier sink that accepts every physical start, for the hand-off
+    /// sequences the tests drive by hand.
+    struct AcceptingSink;
+
+    impl AuditedSink for AcceptingSink {
+        fn start(&mut self, _envelope: &[u8]) -> RawStart {
+            RawStart::Accepted
+        }
+    }
 
     fn keys() -> SessionKeys {
         SessionKeys::derive(&Psk::from_bytes([0x5a; 32]), br#"{"a":1}"#, br#"{"b":2}"#)
@@ -776,6 +1008,12 @@ mod tests {
         fn tripped(&self) -> bool {
             self.0.load(std::sync::atomic::Ordering::SeqCst)
         }
+
+        /// Forgets an earlier wake so the next one can be attributed to the event
+        /// the test just performed.
+        fn reset(&self) {
+            self.0.store(false, std::sync::atomic::Ordering::SeqCst);
+        }
     }
 
     impl std::task::Wake for WakeFlag {
@@ -786,6 +1024,609 @@ mod tests {
         fn wake_by_ref(self: &Arc<Self>) {
             self.0.store(true, std::sync::atomic::Ordering::SeqCst);
         }
+    }
+
+    /// R17 F1 / section 7.5: a saturated business staging cache is backpressure.
+    ///
+    /// The engine stages at most `staged_business_capacity()` unstarted business
+    /// records (`SubmissionError::StagingFull`). This producer used to funnel that
+    /// transient refusal into `broken_pipe`, so a carrier that had not rotated its
+    /// queue out yet killed the local relay — and a half-close in the same window
+    /// was reset instead of sent. Both are waits now: the carrier's hand-off frees
+    /// the staged identity together with the queue permit it held, and the queue's
+    /// existing release waker — no timer, no polling — is what resumes the stopped
+    /// producer.
+    #[tokio::test]
+    async fn a_saturated_staging_cache_is_backpressure_rather_than_a_broken_pipe() {
+        let node: Session = Session::new(
+            SessionConfig::new("hub-a", "client-a", [1u8; 16], [2u8; 16], Side::Node),
+            keys(),
+        );
+        let hub: Session = Session::new(
+            SessionConfig::new("hub-a", "client-a", [1u8; 16], [2u8; 16], Side::Hub),
+            keys(),
+        );
+        let node_handle = node.handle.clone();
+        let hub_handle = hub.handle.clone();
+        hub_handle.set_state(SessionState::Ready);
+        node_handle.set_state(SessionState::Ready);
+        let (stream_id, _) = node_handle
+            .open(
+                wsnet_routing::Destination::address("example.com", 80),
+                Vec::new(),
+                wsnet_routing::Proto::Tcp,
+                [9u8; 16],
+            )
+            .unwrap();
+        // No pump: as in the QueueFull case above, the stalled carrier is the point,
+        // and the test decides when a queued envelope leaves the lane.
+        let (driver, rx) = mpsc::unbounded_channel();
+        let mut node_session = node;
+        let mut stream = SessionStream::new(node_handle.clone(), stream_id, rx);
+        let _driver = driver;
+
+        let staged = node_handle.submission().staged_business_capacity();
+        let chunk = vec![0x61u8; 1024];
+        for _ in 0..staged {
+            stream
+                .write_all(&chunk)
+                .await
+                .expect("a small record fits the staging cache");
+        }
+        assert_eq!(
+            node_handle.submission().live_business_instances(),
+            staged,
+            "the case must bind the staging cache, not another budget"
+        );
+
+        // The record that hits the bound is accepted and buffered: nothing about it
+        // is queued, and no byte is dropped.
+        stream
+            .write_all(&chunk)
+            .await
+            .expect("a saturated staging cache must not be reported as a broken pipe");
+        assert_eq!(
+            node_handle.submission().live_business_instances(),
+            staged,
+            "a refused record must not mint an identity"
+        );
+        assert_eq!(
+            stream.write_buf_bytes(),
+            chunk.len(),
+            "the refused bytes must be kept for the retry"
+        );
+
+        // Hand-poll the flush: any unrelated wakeup would re-poll it, and only a
+        // private waker can tell "the queue released" from "the task ran again".
+        let woken = Arc::new(WakeFlag::default());
+        let waker = Waker::from(Arc::clone(&woken));
+        let mut cx = Context::from_waker(&waker);
+        let mut flush = Box::pin(stream.flush());
+        assert!(
+            matches!(
+                std::future::Future::poll(flush.as_mut(), &mut cx),
+                Poll::Pending
+            ),
+            "the flush cannot finish while the staging cache is full"
+        );
+        assert!(
+            !woken.tripped(),
+            "nothing has been released, so nothing may have woken this task"
+        );
+
+        // The carrier takes the next business record in production order: the
+        // queue permit returns at `into_instance`, the physical start runs, and
+        // dropping the started attempt frees the staged identity. The stream's own
+        // `Open` travels on the control lane and frees no business slot, so the
+        // helper skips it. Nothing else about the session changes, so the waker
+        // tripping proves the release notification resumes the producer.
+        assert!(
+            hand_off_one_business_record(&mut node_session, &hub_handle, &node_handle).await,
+            "a business record must be queued to release a staging slot"
+        );
+        assert_eq!(
+            node_handle.submission().live_business_instances(),
+            staged - 1,
+            "the carrier's hand-off must release one staged identity"
+        );
+        assert!(
+            woken.tripped(),
+            "releasing a staging slot must wake the stopped producer"
+        );
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            std::future::poll_fn(|cx| std::future::Future::poll(flush.as_mut(), cx)),
+        )
+        .await
+        .expect("the flush must finish once a staging slot is free")
+        .unwrap();
+        drop(flush);
+        assert_eq!(
+            stream.write_buf_bytes(),
+            0,
+            "the buffered bytes must be sent"
+        );
+        assert_eq!(
+            node_handle.offsets(stream_id).map(|o| o.0),
+            Some((staged as u64 + 1) * chunk.len() as u64),
+            "the retried record must be queued exactly once"
+        );
+
+        // Hand the rest of the window to the peer: the byte path must not lose or
+        // repeat anything, and the staging cache must return to zero before the
+        // half-close case refills it.
+        drain_outbound(&mut node_session, &hub_handle, &node_handle);
+        wait_for(|| {
+            hub_handle
+                .offsets(stream_id)
+                .is_some_and(|o| o.2 == (staged as u64 + 1) * chunk.len() as u64)
+        })
+        .await;
+        assert_eq!(
+            node_handle.submission().live_business_instances(),
+            0,
+            "the drained carrier must release every staged identity"
+        );
+
+        // Section 7.2: the half-close waits for the staging window the same way.
+        // The engine keeps a refused `Fin` retryable (R17 N1), so this poll asks
+        // directly, gets the zero-consumption `StagingFull` refusal and waits; the
+        // retry after the release is a fresh attempt, not a silent `Ok`.
+        for _ in 0..staged {
+            stream
+                .write_all(&chunk)
+                .await
+                .expect("a second window of records");
+        }
+        assert_eq!(
+            node_handle.submission().live_business_instances(),
+            staged,
+            "the second window must saturate the staging cache again"
+        );
+        let fins_before = node_handle.stream_lifecycle_counts().fins_sent;
+        let fin_woken = Arc::new(WakeFlag::default());
+        let fin_waker = Waker::from(Arc::clone(&fin_woken));
+        let mut fin_cx = Context::from_waker(&fin_waker);
+        let mut shutdown = Box::pin(stream.shutdown());
+        assert!(
+            matches!(
+                std::future::Future::poll(shutdown.as_mut(), &mut fin_cx),
+                Poll::Pending
+            ),
+            "the half-close cannot finish while the staging cache is full"
+        );
+        assert!(
+            !fin_woken.tripped(),
+            "nothing has been released for the half-close either"
+        );
+        assert!(
+            hand_off_one_business_record(&mut node_session, &hub_handle, &node_handle).await,
+            "a second-window business record must be queued"
+        );
+        assert!(
+            fin_woken.tripped(),
+            "releasing a staging slot must wake the waiting half-close"
+        );
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            std::future::poll_fn(|cx| std::future::Future::poll(shutdown.as_mut(), cx)),
+        )
+        .await
+        .expect("the half-close must finish once a staging slot is free")
+        .unwrap();
+        assert!(stream.fin_sent(), "the half-close must really send its Fin");
+        assert!(
+            node_handle.stream_lifecycle_counts().fins_sent > fins_before,
+            "the engine must have queued a Fin record, not just latched a declaration"
+        );
+
+        // Drain the second window plus the `Fin` to the peer: every byte, once, with
+        // the stream still alive afterwards.
+        drain_outbound(&mut node_session, &hub_handle, &node_handle);
+        wait_for(|| {
+            hub_handle
+                .offsets(stream_id)
+                .is_some_and(|o| o.2 == (2 * staged as u64 + 1) * chunk.len() as u64)
+        })
+        .await;
+        assert!(
+            hub_handle.offsets(stream_id).is_some(),
+            "a half-close must not tear the stream down"
+        );
+    }
+
+    /// R17 N2: the *staging slot* release — a different, later event than the
+    /// queue permit release — is what a refused half-close has to be woken by.
+    ///
+    /// The carrier's production order is asserted step by step: `into_instance`
+    /// returns the queue permit (the existing capacity notification fires) while
+    /// the staged identity is still held by the instance; `start` performs the
+    /// physical attempt; only dropping the started attempt frees the staging slot.
+    /// Without the second notification the half-close stays Pending forever even
+    /// though capacity really came back, and no timer or polling is allowed to
+    /// paper over that.
+    #[tokio::test]
+    async fn a_staging_slot_release_in_carrier_order_wakes_the_half_close() {
+        let node: Session = Session::new(
+            SessionConfig::new("hub-a", "client-a", [1u8; 16], [2u8; 16], Side::Node),
+            keys(),
+        );
+        let node_handle = node.handle.clone();
+        node_handle.set_state(SessionState::Ready);
+        let (stream_id, _) = node_handle
+            .open(
+                wsnet_routing::Destination::address("example.com", 80),
+                Vec::new(),
+                wsnet_routing::Proto::Tcp,
+                [9u8; 16],
+            )
+            .unwrap();
+        // No pump: the stalled carrier is the point. The driver channel stays open
+        // so the stream does not latch `write_closed`.
+        let (driver, rx) = mpsc::unbounded_channel();
+        let mut node_session = node;
+        let mut stream = SessionStream::new(node_handle.clone(), stream_id, rx);
+        let _driver = driver;
+
+        let staged = node_handle.submission().staged_business_capacity();
+        let chunk = vec![0x62u8; 1024];
+        for _ in 0..staged {
+            stream
+                .write_all(&chunk)
+                .await
+                .expect("a small record fits the staging cache");
+        }
+        assert_eq!(
+            node_handle.submission().live_business_instances(),
+            staged,
+            "the case must bind the staging cache, not another budget"
+        );
+
+        // The half-close is refused (zero consumption) and waits.
+        let woken = Arc::new(WakeFlag::default());
+        let waker = Waker::from(Arc::clone(&woken));
+        let mut cx = Context::from_waker(&waker);
+        let mut shutdown = Box::pin(stream.shutdown());
+        assert!(
+            matches!(
+                std::future::Future::poll(shutdown.as_mut(), &mut cx),
+                Poll::Pending
+            ),
+            "a full staging cache must make the half-close wait, not fail"
+        );
+        assert!(
+            !woken.tripped(),
+            "nothing has been released, so nothing may have woken this task"
+        );
+        assert_eq!(
+            node_handle.stream_lifecycle_counts().fins_sent,
+            0,
+            "a refused Fin must not be latched or counted"
+        );
+
+        // Carrier hand-off, stopped between the two release events.
+        let envelope = loop {
+            let envelope = node_session
+                .outbound
+                .recv()
+                .await
+                .expect("a queued business record");
+            if envelope.record().is_some() {
+                break envelope;
+            }
+        };
+        let prepared = envelope.into_prepared().expect("business record");
+        assert_eq!(
+            node_handle.submission().live_business_instances(),
+            staged,
+            "into_prepared itself frees no staging slot"
+        );
+        let instance = prepared.into_instance();
+        assert!(
+            woken.tripped(),
+            "the queue permit release must still wake the existing capacity waiter"
+        );
+        assert_eq!(
+            node_handle.submission().live_business_instances(),
+            staged,
+            "the queue permit release must not be mistaken for the staging release"
+        );
+        woken.reset();
+
+        let mut sink = AcceptingSink;
+        let receipt = node_handle.submission().start(instance, &mut sink);
+        assert_eq!(
+            receipt.outcome,
+            StartOutcome::Accepted,
+            "the test sink accepts the physical start"
+        );
+        assert_eq!(
+            node_handle.submission().live_business_instances(),
+            staged,
+            "a started attempt still owns its staged identity"
+        );
+        assert!(
+            !woken.tripped(),
+            "a start that has not released the slot must not produce a staging wake"
+        );
+        drop(receipt);
+        assert_eq!(
+            node_handle.submission().live_business_instances(),
+            staged - 1,
+            "dropping the started attempt frees the staged identity"
+        );
+        assert!(
+            woken.tripped(),
+            "R17 N2: releasing the staging slot must wake the refused half-close"
+        );
+
+        // The retry is a real Fin, not a fake Ok.
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            std::future::poll_fn(|cx| std::future::Future::poll(shutdown.as_mut(), cx)),
+        )
+        .await
+        .expect("the half-close must finish once the staging slot is released")
+        .unwrap();
+        drop(shutdown);
+        assert!(stream.fin_sent(), "the half-close must really send its Fin");
+        assert_eq!(
+            node_handle.stream_lifecycle_counts().fins_sent,
+            1,
+            "exactly one Fin lifecycle edge"
+        );
+        assert_eq!(
+            node_handle.offsets(stream_id).map(|offsets| offsets.0),
+            Some(staged as u64 * chunk.len() as u64),
+            "the Fin must name the bytes already declared"
+        );
+        let mut fins = 0usize;
+        while let Ok(envelope) = node_session.outbound.try_recv() {
+            if matches!(
+                envelope.provenance(),
+                wsnet_session::OutboundProvenance::Business {
+                    lane: wsnet_session::BusinessLane::Fin,
+                    ..
+                }
+            ) {
+                fins += 1;
+            }
+        }
+        assert_eq!(fins, 1, "exactly one Fin record must be queued");
+        assert_eq!(
+            node_handle.send_fin_business(stream_id).unwrap(),
+            staged as u64 * chunk.len() as u64,
+            "a repeat reports the same declared offset"
+        );
+        assert_eq!(
+            node_handle.stream_lifecycle_counts().fins_sent,
+            1,
+            "a repeat must not add a second Fin lifecycle edge"
+        );
+    }
+
+    /// R17 N1/N2: a concurrent producer that steals the last staging slot must
+    /// leave the half-close waiting on a zero-consumption refusal, and the retry
+    /// after a real release must queue exactly one `Fin`.
+    ///
+    /// This is the deterministic form of the narrow race the pre-R17 pre-check
+    /// could not cover: the slot is freed by a real carrier hand-off and is
+    /// re-occupied immediately, so the `Fin` producer sees `StagingFull` instead
+    /// of room. It must wait (not `BrokenPipe`, not a fake `Ok`) and must recover
+    /// when a released identity wakes it.
+    #[tokio::test]
+    async fn a_stolen_last_staging_slot_keeps_the_half_close_pending_then_recovers() {
+        let node: Session = Session::new(
+            SessionConfig::new("hub-a", "client-a", [1u8; 16], [2u8; 16], Side::Node),
+            keys(),
+        );
+        let hub: Session = Session::new(
+            SessionConfig::new("hub-a", "client-a", [1u8; 16], [2u8; 16], Side::Hub),
+            keys(),
+        );
+        let node_handle = node.handle.clone();
+        let hub_handle = hub.handle.clone();
+        hub_handle.set_state(SessionState::Ready);
+        node_handle.set_state(SessionState::Ready);
+        let (stream_id, _) = node_handle
+            .open(
+                wsnet_routing::Destination::address("example.com", 80),
+                Vec::new(),
+                wsnet_routing::Proto::Tcp,
+                [9u8; 16],
+            )
+            .unwrap();
+        let (driver, rx) = mpsc::unbounded_channel();
+        let mut node_session = node;
+        let mut stream = SessionStream::new(node_handle.clone(), stream_id, rx);
+        let _driver = driver;
+
+        let staged = node_handle.submission().staged_business_capacity();
+        let chunk = vec![0x63u8; 1024];
+        for _ in 0..staged {
+            stream
+                .write_all(&chunk)
+                .await
+                .expect("a small record fits the staging cache");
+        }
+
+        // Free one slot through the production hand-off ...
+        let envelope = loop {
+            let envelope = node_session
+                .outbound
+                .recv()
+                .await
+                .expect("a queued business record");
+            if envelope.record().is_some() {
+                break envelope;
+            }
+        };
+        let prepared = envelope.into_prepared().expect("business record");
+        let instance = prepared.into_instance();
+        let mut sink = AcceptingSink;
+        let receipt = node_handle.submission().start(instance, &mut sink);
+        assert_eq!(receipt.outcome, StartOutcome::Accepted);
+        drop(receipt);
+        assert_eq!(
+            node_handle.submission().live_business_instances(),
+            staged - 1
+        );
+        // ... and immediately let another producer (a datagram sender) take it.
+        node_handle
+            .send_datagram_business(wsnet_session::message::empty_metadata(), vec![0x64u8; 64])
+            .expect("the stolen slot must find room");
+        assert_eq!(
+            node_handle.submission().live_business_instances(),
+            staged,
+            "the concurrent producer must re-saturate the staging cache"
+        );
+
+        // The half-close now sees the refusal the old pre-check could not see.
+        assert!(
+            !stream.fin_sent(),
+            "no earlier poll may have latched the half-close"
+        );
+        let woken = Arc::new(WakeFlag::default());
+        let waker = Waker::from(Arc::clone(&woken));
+        let mut cx = Context::from_waker(&waker);
+        let mut shutdown = Box::pin(stream.shutdown());
+        assert!(
+            matches!(
+                std::future::Future::poll(shutdown.as_mut(), &mut cx),
+                Poll::Pending
+            ),
+            "a stolen last slot must be a wait, never a broken pipe"
+        );
+        assert!(
+            !woken.tripped(),
+            "nothing has been released for the half-close"
+        );
+        assert_eq!(
+            node_handle.stream_lifecycle_counts().fins_sent,
+            0,
+            "the refused Fin must not create a lifecycle edge"
+        );
+
+        // A real release wakes it; the retry then queues the one Fin.
+        assert!(
+            hand_off_one_business_record(&mut node_session, &hub_handle, &node_handle).await,
+            "a business record must be released to free the slot"
+        );
+        assert!(
+            woken.tripped(),
+            "releasing a staging slot must wake the waiting half-close"
+        );
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            std::future::poll_fn(|cx| std::future::Future::poll(shutdown.as_mut(), cx)),
+        )
+        .await
+        .expect("the half-close must recover after the stolen slot is released")
+        .unwrap();
+        drop(shutdown);
+        assert!(
+            stream.fin_sent(),
+            "the recovered half-close must send its Fin"
+        );
+        assert_eq!(
+            node_handle.stream_lifecycle_counts().fins_sent,
+            1,
+            "exactly one Fin lifecycle edge, from the successful retry"
+        );
+        assert_eq!(
+            node_handle.offsets(stream_id).map(|offsets| offsets.0),
+            Some(staged as u64 * chunk.len() as u64),
+            "the Fin must name the declared bytes, not an offset changed by the refusal"
+        );
+        let mut fins = 0usize;
+        while let Ok(envelope) = node_session.outbound.try_recv() {
+            if matches!(
+                envelope.provenance(),
+                wsnet_session::OutboundProvenance::Business {
+                    lane: wsnet_session::BusinessLane::Fin,
+                    ..
+                }
+            ) {
+                fins += 1;
+            }
+        }
+        assert_eq!(fins, 1, "exactly one Fin record must be queued");
+    }
+
+    /// Hands one queued *business* envelope to the peer and the carrier in the
+    /// production order, and reports whether the staged identity was released.
+    ///
+    /// The order is what the real carrier does and is the point of the test: the
+    /// queue permit returns at `into_instance`, the physical attempt happens in
+    /// `start`, and only dropping the started attempt (the owned instance) frees
+    /// the business staging slot — a *later* event than the queue release. A test
+    /// that dropped the whole envelope at once would release both resources at
+    /// the same instant and could not tell a lost staging wake from a lost queue
+    /// wake. The stream's `Open` is a control record and frees no business slot,
+    /// so it is skipped.
+    async fn hand_off_one_business_record(
+        session: &mut Session,
+        hub_handle: &SessionHandle,
+        node_handle: &SessionHandle,
+    ) -> bool {
+        let before_business = node_handle.submission().live_business_instances();
+        for _ in 0..(before_business + 8) {
+            let envelope = match session.outbound.recv().await {
+                Some(envelope) => envelope,
+                None => return false,
+            };
+            let bytes = envelope.as_bytes().to_vec();
+            let Some(prepared) = envelope.into_prepared() else {
+                let _ = hub_handle.feed_lossy(&bytes);
+                continue;
+            };
+            // Carrier hand-off: the permit returns here, the staged identity does
+            // not.
+            let instance = prepared.into_instance();
+            let _ = hub_handle.feed_lossy(&bytes);
+            // The physical start; the returned receipt owns the instance.
+            let receipt = node_handle.submission().start(instance, &mut AcceptingSink);
+            assert_eq!(
+                receipt.outcome,
+                StartOutcome::Accepted,
+                "the test sink accepts every physical start"
+            );
+            // Dropping the started attempt is the real staging-slot release.
+            drop(receipt);
+            return node_handle.submission().live_business_instances() < before_business;
+        }
+        false
+    }
+
+    /// Drains every queued outbound record to the peer in carrier order, so the
+    /// queue budget and every staged identity return through the real events.
+    fn drain_outbound(
+        session: &mut Session,
+        hub_handle: &SessionHandle,
+        node_handle: &SessionHandle,
+    ) -> usize {
+        let mut drained = 0;
+        while let Ok(envelope) = session.outbound.try_recv() {
+            let bytes = envelope.as_bytes().to_vec();
+            match envelope.into_prepared() {
+                Some(prepared) => {
+                    let instance = prepared.into_instance();
+                    let _ = hub_handle.feed_lossy(&bytes);
+                    let receipt = node_handle.submission().start(instance, &mut AcceptingSink);
+                    assert_eq!(
+                        receipt.outcome,
+                        StartOutcome::Accepted,
+                        "the test sink accepts every physical start"
+                    );
+                    drop(receipt);
+                }
+                None => {
+                    let _ = hub_handle.feed_lossy(&bytes);
+                }
+            }
+            drained += 1;
+        }
+        drained
     }
 
     /// Section 7.2: a `Fin` that arrives before the buffered bytes are handed to
@@ -801,8 +1642,8 @@ mod tests {
         let (tx, rx) = mpsc::unbounded_channel();
         let mut stream = SessionStream::new(handle, stream_id, rx);
 
-        tx.send(StreamMsg::Data(b"hello".to_vec())).unwrap();
-        tx.send(StreamMsg::Fin(5)).unwrap();
+        tx.send(Delivered::new(StreamMsg::Fin(5), None)).unwrap();
+        tx.send(Delivered::new(StreamMsg::Data(b"hello".to_vec()), None)).unwrap();
         drop(tx);
 
         let mut got = Vec::new();
@@ -822,8 +1663,8 @@ mod tests {
         let (tx, rx) = mpsc::unbounded_channel();
         let mut stream = SessionStream::new(handle, 1, rx);
 
-        tx.send(StreamMsg::Data(b"abc".to_vec())).unwrap();
-        tx.send(StreamMsg::Fin(10)).unwrap();
+        tx.send(Delivered::new(StreamMsg::Data(b"abc".to_vec()), None)).unwrap();
+        tx.send(Delivered::new(StreamMsg::Fin(10), None)).unwrap();
         let mut buf = [0u8; 8];
         assert_eq!(stream.read(&mut buf).await.unwrap(), 3);
         // The remaining seven bytes never arrive, so the read is still pending:
@@ -843,7 +1684,7 @@ mod tests {
         let handle = session.handle.clone();
         let (tx, rx) = mpsc::unbounded_channel();
         let mut stream = SessionStream::new(handle, 1, rx);
-        tx.send(StreamMsg::Reset(ResetReason::Unreachable)).unwrap();
+        tx.send(Delivered::new(StreamMsg::Reset(ResetReason::Unreachable), None)).unwrap();
         let mut buf = [0u8; 8];
         let error = stream.read(&mut buf).await.unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::ConnectionReset);
@@ -910,12 +1751,16 @@ mod tests {
         // Fill the window exactly, then hand over four more bytes. The engine has
         // no credit for them, so the stream buffers them and the write still
         // succeeds — that is the `AsyncWrite` contract.
-        stream.write_all(&vec![0x61_u8; window as usize]).await.unwrap();
+        stream
+            .write_all(&vec![0x61_u8; window as usize])
+            .await
+            .unwrap();
         stream.write_all(b"LOST").await.unwrap();
         wait_for(|| hub.offsets(stream.stream_id()).map(|o| o.2) == Some(window)).await;
 
         // While those four bytes are buffered, the half-close must not complete.
-        let early = tokio::time::timeout(std::time::Duration::from_millis(150), stream.shutdown()).await;
+        let early =
+            tokio::time::timeout(std::time::Duration::from_millis(150), stream.shutdown()).await;
         assert!(
             early.is_err(),
             "shutdown completed while four written bytes were still unsent"
@@ -947,6 +1792,37 @@ mod tests {
         );
     }
 
+    /// A half-close whose bytes all fit is still the ordinary §7.2 `Fin`, with no
+    /// `Reset` and no lost byte.
+    #[tokio::test]
+    async fn a_half_close_with_room_still_sends_a_fin_and_no_reset() {
+        let (hub, mut stream) = pair_with_window(4096);
+        let stream_id = stream.stream_id();
+        let node = stream.handle.clone();
+        let lifecycle_before = node.stream_lifecycle_counts();
+        stream.write_all(b"abc").await.unwrap();
+        wait_for(|| hub.offsets(stream_id).map(|o| o.2) == Some(3)).await;
+
+        stream
+            .shutdown()
+            .await
+            .expect("the half-close must complete");
+        assert!(stream.fin_sent, "the ordinary half-close must send a Fin");
+        let lifecycle_after = node.stream_lifecycle_counts();
+        assert!(
+            lifecycle_after.fins_sent > lifecycle_before.fins_sent,
+            "the ordinary half-close must be a Fin: {lifecycle_before:?} -> {lifecycle_after:?}"
+        );
+        assert_eq!(
+            lifecycle_after.resets_sent, lifecycle_before.resets_sent,
+            "a complete half-close must not reset the stream"
+        );
+        assert!(
+            hub.offsets(stream_id).is_some(),
+            "a completed half-close must not tear the stream down"
+        );
+    }
+
     /// The driver channel closing without a `Fin` is an abnormal end, not a
     /// clean one: the application must not read a truncated transfer as success.
     #[tokio::test]
@@ -959,7 +1835,7 @@ mod tests {
         let mut stream = SessionStream::new(session.handle, 1, rx);
 
         // Some bytes arrived, then the carrier died before the peer's `Fin`.
-        tx.send(StreamMsg::Data(b"part".to_vec())).unwrap();
+        tx.send(Delivered::new(StreamMsg::Data(b"part".to_vec()), None)).unwrap();
         drop(tx);
 
         let mut buf = [0u8; 8];
@@ -979,8 +1855,8 @@ mod tests {
         let (tx, rx) = mpsc::unbounded_channel();
         let mut stream = SessionStream::new(session.handle, 1, rx);
 
-        tx.send(StreamMsg::Data(b"part".to_vec())).unwrap();
-        tx.send(StreamMsg::Fin(4)).unwrap();
+        tx.send(Delivered::new(StreamMsg::Data(b"part".to_vec()), None)).unwrap();
+        tx.send(Delivered::new(StreamMsg::Fin(4), None)).unwrap();
         drop(tx);
 
         let mut got = Vec::new();
@@ -1023,18 +1899,30 @@ mod tests {
         // The same id three times: one delivery, two drops.
         for _ in 0..3 {
             let (fields, payload) = datagram(7, b"once");
-            tx.send(StreamMsg::Datagram(Box::new(fields), payload, Instant::now()))
-                .unwrap();
+            tx.send(Delivered::new(StreamMsg::Datagram(
+                Box::new(fields),
+                payload,
+                Instant::now(),
+            ), None))
+            .unwrap();
         }
         // A different id is a different datagram.
         let (fields, payload) = datagram(8, b"twice");
-        tx.send(StreamMsg::Datagram(Box::new(fields), payload, Instant::now()))
-            .unwrap();
+        tx.send(Delivered::new(StreamMsg::Datagram(
+            Box::new(fields),
+            payload,
+            Instant::now(),
+        ), None))
+        .unwrap();
         // And one whose budget was spent upstream is dropped, not delivered late.
         let (mut spent, payload) = datagram(9, b"late");
         spent.remaining_ttl_ms = 0;
-        tx.send(StreamMsg::Datagram(Box::new(spent), payload, Instant::now()))
-            .unwrap();
+        tx.send(Delivered::new(StreamMsg::Datagram(
+            Box::new(spent),
+            payload,
+            Instant::now(),
+        ), None))
+        .unwrap();
 
         let first = stream.recv_datagram().await.expect("a queued datagram");
         assert_eq!(first.0.datagram_id, 7, "the first id is delivered");
@@ -1067,13 +1955,21 @@ mod tests {
         let before = stream.duplicate_datagrams_dropped();
         for id in 0..(DATAGRAM_DEDUP_WINDOW as u64 + 2) {
             let (fields, payload) = datagram(10_000 + id, b"x");
-            tx.send(StreamMsg::Datagram(Box::new(fields), payload, Instant::now()))
-                .unwrap();
+            tx.send(Delivered::new(StreamMsg::Datagram(
+                Box::new(fields),
+                payload,
+                Instant::now(),
+            ), None))
+            .unwrap();
         }
         let _ = stream.recv_datagram().await;
         let (fields, payload) = datagram(7, b"again");
-        tx.send(StreamMsg::Datagram(Box::new(fields), payload, Instant::now()))
-            .unwrap();
+        tx.send(Delivered::new(StreamMsg::Datagram(
+            Box::new(fields),
+            payload,
+            Instant::now(),
+        ), None))
+        .unwrap();
         let _ = stream.recv_datagram().await;
         assert_eq!(
             stream.duplicate_datagrams_dropped(),
@@ -1102,8 +1998,12 @@ mod tests {
         let arrived_with = 5_000u64;
         let (mut fields, payload) = datagram(1, b"queued");
         fields.remaining_ttl_ms = arrived_with;
-        tx.send(StreamMsg::Datagram(Box::new(fields), payload, Instant::now()))
-            .unwrap();
+        tx.send(Delivered::new(StreamMsg::Datagram(
+            Box::new(fields),
+            payload,
+            Instant::now(),
+        ), None))
+        .unwrap();
 
         // Long enough for the millisecond clock to have moved, short enough that the
         // datagram is plainly still inside its budget.
@@ -1123,7 +2023,10 @@ mod tests {
         // The deduction is a budget change and nothing else: identity is preserved,
         // which is what keeps §7.4's association and duplicate suppression meaning
         // the same thing at both ends of a chain.
-        assert_eq!(out.association_id, 2, "the association label is the caller's, not this hop's");
+        assert_eq!(
+            out.association_id, 2,
+            "the association label is the caller's, not this hop's"
+        );
         assert_eq!(out.datagram_id, 1);
         assert_eq!(out.port, 53);
     }
@@ -1145,8 +2048,12 @@ mod tests {
         let overflow = MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION + 8;
         for id in 0..overflow as u64 {
             let (fields, payload) = datagram(id, b"x");
-            tx.send(StreamMsg::Datagram(Box::new(fields), payload, Instant::now()))
-                .unwrap();
+            tx.send(Delivered::new(StreamMsg::Datagram(
+                Box::new(fields),
+                payload,
+                Instant::now(),
+            ), None))
+            .unwrap();
         }
         let first = stream.recv_datagram().await.expect("a queued datagram");
         assert_eq!(
@@ -1169,8 +2076,12 @@ mod tests {
         let chunk = vec![0u8; MAX_QUEUED_DATAGRAM_BYTES / 4];
         for id in 0..8u64 {
             let (fields, payload) = datagram(id, &chunk);
-            tx.send(StreamMsg::Datagram(Box::new(fields), payload, Instant::now()))
-                .unwrap();
+            tx.send(Delivered::new(StreamMsg::Datagram(
+                Box::new(fields),
+                payload,
+                Instant::now(),
+            ), None))
+            .unwrap();
         }
         let first = stream.recv_datagram().await.expect("a queued datagram");
         assert_eq!(
@@ -1205,10 +2116,14 @@ mod tests {
         let mut stream = SessionStream::new(session.handle, 1, rx);
 
         let (fields, payload) = datagram(7, b"dgram");
-        tx.send(StreamMsg::Data(b"bytes".to_vec())).unwrap();
-        tx.send(StreamMsg::Datagram(Box::new(fields.clone()), payload, Instant::now()))
-            .unwrap();
-        tx.send(StreamMsg::Fin(5)).unwrap();
+        tx.send(Delivered::new(StreamMsg::Data(b"bytes".to_vec()), None)).unwrap();
+        tx.send(Delivered::new(StreamMsg::Datagram(
+            Box::new(fields.clone()),
+            payload,
+            Instant::now(),
+        ), None))
+        .unwrap();
+        tx.send(Delivered::new(StreamMsg::Fin(5), None)).unwrap();
         drop(tx);
 
         // Reading the byte path must not swallow the datagram that arrived in

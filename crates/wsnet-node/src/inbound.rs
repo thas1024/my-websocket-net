@@ -31,7 +31,7 @@ use wsnet_session::{
     SessionHandle,
 };
 
-use crate::stream::{SessionStream, StreamMsg};
+use crate::stream::{Delivered, SessionStream, StreamMsg};
 
 /// How much a single read from the local target may carry.
 const READ_CHUNK: usize = 16 * 1024;
@@ -339,7 +339,7 @@ pub(crate) async fn serve_inbound(
     proto: Proto,
     target: ResolvedTarget,
     udp_queue_ttl: Duration,
-    mut events: mpsc::UnboundedReceiver<StreamMsg>,
+    mut events: mpsc::UnboundedReceiver<Delivered>,
 ) {
     if proto == Proto::Udp {
         serve_inbound_udp(handle, request_id, stream_id, target, udp_queue_ttl, events).await;
@@ -357,7 +357,7 @@ pub(crate) async fn serve_inbound(
             status: OpenStatus::Denied,
             detail: "this node has no exit for that protocol".to_string(),
         };
-        let _ = handle.send_open_result(&result);
+        let _ = handle.send_open_result_business(&result);
         return;
     }
 
@@ -379,7 +379,7 @@ pub(crate) async fn serve_inbound(
                 status,
                 detail: "the published target is not reachable".to_string(),
             };
-            let _ = handle.send_open_result(&result);
+            let _ = handle.send_open_result_business(&result);
             return;
         }
     };
@@ -392,7 +392,7 @@ pub(crate) async fn serve_inbound(
     };
     // `send_open_result` sends `Ready` itself on success, which is what section
     // 7.1 requires before either side may forward target-originated bytes.
-    if handle.send_open_result(&result).is_err() {
+    if handle.send_open_result_business(&result).is_err() {
         return;
     }
     debug!(%stream_id, host = %target.host, port = target.port, "inbound stream established");
@@ -411,7 +411,7 @@ pub(crate) async fn serve_inbound(
         // Move whatever the peer's credit allows. A short send is normal: the
         // rest stays here and is retried when `Progress` raises the limit.
         while !pending.is_empty() {
-            match handle.send_data(stream_id, &pending) {
+            match handle.send_data_business(stream_id, &pending) {
                 Ok(0) => break,
                 Ok(sent) => {
                     pending.drain(..sent);
@@ -421,7 +421,7 @@ pub(crate) async fn serve_inbound(
         }
 
         if target_eof && pending.is_empty() && !fin_sent {
-            if handle.send_fin(stream_id).is_err() {
+            if handle.send_fin_business(stream_id).is_err() {
                 return;
             }
             fin_sent = true;
@@ -451,8 +451,12 @@ pub(crate) async fn serve_inbound(
                 }
             }
             message = events.recv() => {
+                // The charge travels with the payload and is held across the write
+                // below, so the session's ledger covers bytes until the target has
+                // really taken them.
+                let message = message.map(Delivered::into_parts);
                 match message {
-                    Some(StreamMsg::Data(payload)) => {
+                    Some((StreamMsg::Data(payload), _charge)) => {
                         if socket.write_all(&payload).await.is_err() {
                             let _ = handle.send_reset(stream_id, ResetReason::Unreachable);
                             return;
@@ -462,18 +466,18 @@ pub(crate) async fn serve_inbound(
                         // granted only after the bytes reached the target.
                         let _ = handle.consume(stream_id, payload.len() as u64);
                     }
-                    Some(StreamMsg::Fin(offset)) => final_offset = Some(offset),
-                    Some(StreamMsg::Reset(_)) => {
+                    Some((StreamMsg::Fin(offset), _)) => final_offset = Some(offset),
+                    Some((StreamMsg::Reset(_), _)) => {
                         let _ = socket.shutdown().await;
                         return;
                     }
                     // A raised limit is picked up by the next delivery attempt.
-                    Some(StreamMsg::Credit) => trace!(%stream_id, "credit raised"),
+                    Some((StreamMsg::Credit, _)) => trace!(%stream_id, "credit raised"),
                     // Section 7.4 keeps datagrams on UDP routes. A `Datagram` on a
                     // TCP route has no association it could belong to, so it is
                     // dropped rather than written into the byte stream as if it
                     // were ordered data.
-                    Some(StreamMsg::Datagram(_, _, _)) => {
+                    Some((StreamMsg::Datagram(_, _, _), _)) => {
                         debug!(%stream_id, "dropping a datagram on a tcp route");
                     }
                     None => return,
@@ -507,7 +511,7 @@ async fn serve_inbound_udp(
     stream_id: u64,
     target: ResolvedTarget,
     queue_ttl: Duration,
-    mut events: mpsc::UnboundedReceiver<StreamMsg>,
+    mut events: mpsc::UnboundedReceiver<Delivered>,
 ) {
     // The family has to match the target, and a hostname can resolve either way, so
     // the socket is bound after resolution.
@@ -552,7 +556,7 @@ async fn serve_inbound_udp(
         status: OpenStatus::Ok,
         detail: "the published target accepted".to_string(),
     };
-    if handle.send_open_result(&result).is_err() {
+    if handle.send_open_result_business(&result).is_err() {
         return;
     }
     debug!(%stream_id, host = %target.host, port = target.port, "inbound datagram route established");
@@ -576,8 +580,11 @@ async fn serve_inbound_udp(
     loop {
         tokio::select! {
             incoming = events.recv() => {
+                // The charge is held across the send below, so the session's ledger
+                // covers the payload until the target socket has taken it.
+                let incoming = incoming.map(Delivered::into_parts);
                 match incoming {
-                    Some(StreamMsg::Datagram(fields, payload, _)) => {
+                    Some((StreamMsg::Datagram(fields, payload, _), _charge)) => {
                         association_id = Some(fields.association_id);
                         route_bound = fields.is_route_bound();
                         if let Err(error) = socket.send(&payload).await {
@@ -586,12 +593,12 @@ async fn serve_inbound_udp(
                             debug!(%error, %stream_id, "dropping a datagram the target would not take");
                         }
                     }
-                    Some(StreamMsg::Fin(_)) | Some(StreamMsg::Reset(_)) => {
+                    Some((StreamMsg::Fin(_), _)) | Some((StreamMsg::Reset(_), _)) => {
                         // A datagram route has no half-close to honour: either end
                         // finishing ends the route.
                         return;
                     }
-                    Some(StreamMsg::Data(_)) | Some(StreamMsg::Credit) => {}
+                    Some((StreamMsg::Data(_), _)) | Some((StreamMsg::Credit, _)) => {}
                     None => return,
                 }
             }
@@ -631,7 +638,13 @@ async fn serve_inbound_udp(
                         remaining_ttl_ms,
                     }
                 };
-                if let Err(error) = sender.send_datagram(fields.to_canonical(), buffer[..n].to_vec()) {
+                // §7.4's answer is ordered business traffic, so it goes through the
+                // typed producer: the engine mints and retains the record's identity
+                // and the carrier starts the exact cached envelope. The legacy byte
+                // path would put the same bytes on the wire, but unaccounted.
+                if let Err(error) =
+                    sender.send_datagram_business(fields.to_canonical(), buffer[..n].to_vec())
+                {
                     debug!(%stream_id, %error, "cannot send a datagram back into the tunnel");
                     return;
                 }
@@ -648,7 +661,7 @@ fn refuse_udp(handle: &SessionHandle, request_id: [u8; 16], stream_id: u64, deta
         status: OpenStatus::Unreachable,
         detail: detail.to_string(),
     };
-    let _ = handle.send_open_result(&result);
+    let _ = handle.send_open_result_business(&result);
 }
 
 /// The next leg a hop has to open (DESIGN.md section 7.1).
@@ -715,7 +728,7 @@ pub(crate) async fn relay_datagram_leg(
         detail: "the chain leg is ready".to_string(),
     };
     // `send_open_result` sends `Ready` itself on success.
-    if handle.send_open_result(&result).is_err() {
+    if handle.send_open_result_business(&result).is_err() {
         return;
     }
     debug!(%stream_id, "relaying a datagram chain leg");
@@ -774,7 +787,7 @@ pub(crate) async fn relay_leg(
         detail: "the chain leg is ready".to_string(),
     };
     // `send_open_result` sends `Ready` itself on success.
-    if handle.send_open_result(&result).is_err() {
+    if handle.send_open_result_business(&result).is_err() {
         return;
     }
     debug!(%stream_id, "relaying a chain leg");
@@ -784,6 +797,18 @@ pub(crate) async fn relay_leg(
     // error here, and the leg is then reset rather than left half-open.
     if let Err(error) = tokio::io::copy_bidirectional(&mut inbound, &mut next).await {
         debug!(%error, %stream_id, "the chain leg ended with an error");
+        // R10 F1/G2: this node's two legs of the chain are released in the strict
+        // reverse of the order they were installed. `inbound` is the leg the Hub
+        // opened toward this node (installed first, when the `Open` was dispatched);
+        // `next` is the leg this node opened toward the Hub for the rest of the
+        // chain (installed second, when `relay_chain_leg` ran `begin_open`). So the
+        // later-installed `next` is released first, through its own existing local
+        // teardown path, and only then is the earlier-installed `inbound` leg reset.
+        // Dropping `next` here is the same release its owner already performs when
+        // it goes away — the engine's own `close_stream` edge, reached through
+        // `SessionStream::drop` — and it fabricates no phase, resets no budget and
+        // changes no deadline; the order is the whole change.
+        drop(next);
         let _ = handle.send_reset(stream_id, ResetReason::Unreachable);
     } else {
         trace!(%stream_id, "the chain leg ended cleanly");
@@ -957,11 +982,18 @@ mod tests {
     /// `StreamMsg`s this task consumes. What it proves is the exit's job and nothing
     /// more: the payload reached the target and the answer came back on the same
     /// route, addressed to the association that asked.
+    ///
+    /// The mini-carrier below also records what the engine minted for each envelope
+    /// the exit produced. The answer is produced by [`serve_inbound_udp`] itself, so
+    /// that observation is what distinguishes the typed accounted producer from a
+    /// regression to the legacy byte path — the bytes on the wire would be identical.
     #[tokio::test]
     async fn a_datagram_route_carries_a_payload_to_its_target_and_back() {
         use wsnet_crypto::{Psk, SessionKeys};
         use wsnet_routing::Destination;
-        use wsnet_session::{DatagramFields, Session, SessionConfig, SessionEvent, SessionState, Side};
+        use wsnet_session::{
+            BusinessLane, DatagramFields, Session, SessionConfig, SessionEvent, SessionState, Side,
+        };
 
         // A UDP echo target on loopback.
         let echo = tokio::net::UdpSocket::bind("127.0.0.1:0").await.expect("an echo socket");
@@ -1001,16 +1033,26 @@ mod tests {
         let open = caller.outbound.try_recv().expect("the Open envelope");
         assert!(exit_handle.feed_lossy(open.as_bytes()));
 
-        // The miniature driver: events in, `StreamMsg`s out.
+        // The miniature driver: events in, `Delivered` stream messages out.
         let (to_exit, from_driver) = mpsc::unbounded_channel();
-        let mut events = std::mem::replace(&mut exit.events, mpsc::unbounded_channel().1);
+        let mut events = std::mem::take(&mut exit.events);
         tokio::spawn(async move {
             while let Some(event) = events.recv().await {
                 if let SessionEvent::Datagram { metadata, payload } = event {
                     let Ok(fields) = DatagramFields::from_canonical(&metadata) else {
                         continue;
                     };
-                    if to_exit.send(StreamMsg::Datagram(Box::new(fields), payload, std::time::Instant::now())).is_err() {
+                    if to_exit
+                        .send(Delivered::new(
+                            StreamMsg::Datagram(
+                                Box::new(fields),
+                                payload,
+                                std::time::Instant::now(),
+                            ),
+                            None,
+                        ))
+                        .is_err()
+                    {
                         return;
                     }
                 }
@@ -1029,18 +1071,30 @@ mod tests {
         // Production has a carrier here: it moves the exit's outbound envelopes to
         // the caller. Without it the answer would sit in `exit.outbound` and this
         // test would be measuring the harness rather than the exit.
+        //
+        // It also records, per envelope, what the engine minted for it: whether it is
+        // the unaccounted legacy byte path, which ordered lane it belongs to, and
+        // whether it carries a retained identity. The reply is produced by the exit
+        // itself, so this is the observation that fails if that producer regresses.
         let exit_outbound = std::mem::replace(&mut exit.outbound, wsnet_session::outbound_lanes().1);
         let to_caller = caller_handle.clone();
+        let (minted, mut exit_minted) = mpsc::unbounded_channel();
         tokio::spawn(async move {
             let mut outbound = exit_outbound;
             while let Some(envelope) = outbound.recv().await {
+                let legacy = envelope.provenance().is_legacy();
+                let lane = envelope.provenance().lane();
+                let typed = envelope.record().is_some();
+                let _ = minted.send((legacy, lane, typed));
                 if !to_caller.feed_lossy(envelope.as_bytes()) {
                     return;
                 }
             }
         });
 
-        // The caller sends one datagram; the exit must write it to the target.
+        // The caller sends one datagram; the exit must write it to the target. The
+        // probe uses the same typed producer the node's own SOCKS path uses, so this
+        // test never injects the legacy unaccounted record it is meant to catch.
         let request = DatagramFields {
             stream_id,
             association_id: 7,
@@ -1050,7 +1104,7 @@ mod tests {
             remaining_ttl_ms: 1_000,
         };
         caller_handle
-            .send_datagram(request.to_canonical(), b"echo this".to_vec())
+            .send_datagram_business(request.to_canonical(), b"echo this".to_vec())
             .expect("the caller sends");
         let envelope = caller.outbound.try_recv().expect("the Datagram envelope");
         assert!(exit_handle.feed_lossy(envelope.as_bytes()));
@@ -1080,6 +1134,30 @@ mod tests {
             }
             other => panic!("expected the echoed datagram, got {other:?}"),
         }
+
+        // §7.4's answer is ordered business traffic, so the exit's producer has to
+        // have minted and retained an identity for it. A legacy `Datagram` would carry
+        // the very same bytes and pass every assertion above, so the engine's
+        // provenance is the only place the migration can be told from its regression.
+        let mut legacy_business = Vec::new();
+        let mut reply_minted = None;
+        while let Ok((legacy, lane, typed)) = exit_minted.try_recv() {
+            if legacy {
+                legacy_business.push(lane);
+            }
+            if lane == Some(BusinessLane::Datagram) {
+                reply_minted = Some((legacy, typed));
+            }
+        }
+        assert!(
+            legacy_business.is_empty(),
+            "the udp exit must not emit unaccounted legacy business: {legacy_business:?}"
+        );
+        assert_eq!(
+            reply_minted,
+            Some((false, true)),
+            "the udp reply must be an accounted Datagram with a retained identity"
+        );
 
         pump.abort();
     }

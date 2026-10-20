@@ -19,7 +19,10 @@
 //!   shuts the write half down only once every byte below `final_offset` reached
 //!   it, so a `Fin` that overtakes its data cannot truncate the stream.
 
+use std::future::Future;
+use std::io;
 use std::net::{IpAddr, SocketAddr};
+use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -29,14 +32,13 @@ use tokio::sync::mpsc;
 use wsnet_limits::{MAX_TCP_PAYLOAD, MAX_UDP_PAYLOAD, UDP_QUEUE_TTL_DEFAULT_MS};
 use wsnet_routing::{AclAction, AclQuery, Proto};
 use wsnet_session::{
-    DatagramFields, DatagramWindow, OpenFields, OpenResultFields, OpenStatus, ResetReason,
-    SessionEvent, SessionHandle,
+    push_pending_business, DatagramFields, DatagramWindow, OpenFields, OpenResultFields, OpenStatus,
+    PushOutcome, ResetReason, SessionEvent, SessionHandle,
 };
 
 use crate::egress::EgressPolicy;
-use crate::hub::Hub;
+use crate::hub::{Hub, HubTaskKind};
 use crate::session::SharedSession;
-use wsnet_session::{push_pending, PushOutcome};
 
 /// How long one Hub-exit dial may take before it is reported unreachable.
 ///
@@ -44,6 +46,27 @@ use wsnet_session::{push_pending, PushOutcome};
 /// resolution: a name server that never answers must not hold a stream open
 /// forever.
 const EGRESS_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Asynchronous resolver seam used by both egress protocols and deterministic tests.
+pub(crate) type ResolveFuture =
+    Pin<Box<dyn Future<Output = io::Result<Vec<SocketAddr>>> + Send + 'static>>;
+
+/// Resolves a name to concrete socket addresses without owning connect policy.
+pub(crate) trait AddressResolver: Send + Sync {
+    fn resolve(&self, host: String, port: u16) -> ResolveFuture;
+}
+
+struct SystemAddressResolver;
+
+impl AddressResolver for SystemAddressResolver {
+    fn resolve(&self, host: String, port: u16) -> ResolveFuture {
+        Box::pin(async move { Ok(lookup_host((host.as_str(), port)).await?.collect()) })
+    }
+}
+
+pub(crate) fn system_resolver() -> Arc<dyn AddressResolver> {
+    Arc::new(SystemAddressResolver)
+}
 
 /// How many bytes one read from the target may produce.
 ///
@@ -126,6 +149,7 @@ pub(crate) fn spawn_hub_exit(
         session: Arc::clone(entry),
         handle: entry.handle.clone(),
         policy: hub.egress_policy().clone(),
+        resolver: hub.address_resolver(),
         caller: entry.node_id.clone(),
         proto: fields.proto,
         request_id: fields.request_id,
@@ -139,7 +163,11 @@ pub(crate) fn spawn_hub_exit(
         streams = entry.live_streams(),
         "hub exit stream dialling"
     );
-    runtime.spawn(async move { exit.run(events).await });
+    let task = hub.track_task(HubTaskKind::Stream);
+    runtime.spawn(async move {
+        let _task = task;
+        exit.run(events).await;
+    });
 }
 
 /// One Hub-exit stream: everything its task needs after authorisation.
@@ -150,6 +178,8 @@ struct HubExit {
     handle: SessionHandle,
     /// Section 9.3's egress policy, derived from the deployment's ACL.
     policy: EgressPolicy,
+    /// Resolver shared with the Hub's authorized egress path.
+    resolver: Arc<dyn AddressResolver>,
     /// Who opened the stream; the ACL is per caller.
     caller: String,
     /// Protocol the `Open` named.
@@ -205,11 +235,11 @@ impl HubExit {
     async fn dial(&self) -> Result<TcpStream, DialFailure> {
         let resolved = tokio::time::timeout(
             EGRESS_CONNECT_TIMEOUT,
-            lookup_host((self.host.as_str(), self.port)),
+            self.resolver.resolve(self.host.clone(), self.port),
         )
         .await;
         let candidates: Vec<SocketAddr> = match resolved {
-            Ok(Ok(candidates)) => candidates.collect(),
+            Ok(Ok(candidates)) => candidates,
             Ok(Err(error)) => {
                 return Err(DialFailure::new(
                     OpenStatus::Unreachable,
@@ -295,7 +325,9 @@ impl HubExit {
             status: failure.status,
             detail: failure.detail,
         };
-        if let Err(error) = self.handle.send_open_result(&result) {
+        // Typed producer: the refusal carries a retained business identity so the
+        // answer that creates (or refuses) a stream is accounted, not a bare byte.
+        if let Err(error) = self.handle.send_open_result_business(&result) {
             tracing::debug!(
                 session = %hex::encode(self.session.session_id),
                 stream_id = self.stream_id,
@@ -323,7 +355,7 @@ impl HubExit {
             status: OpenStatus::Ok,
             detail: DETAIL_CONNECTED.to_string(),
         };
-        match self.handle.send_open_result(&result) {
+        match self.handle.send_open_result_business(&result) {
             Ok(()) => {
                 // Section 5.2 settles the operation even on success: a retry of
                 // a completed `Open` must not be dialled again.
@@ -381,7 +413,7 @@ impl HubExit {
 
             // Section 7.2: the target's end of stream is a half-close.
             if target_eof && pending.is_empty() && !fin_sent {
-                if self.handle.send_fin(self.stream_id).is_err() {
+                if self.handle.send_fin_business(self.stream_id).is_err() {
                     return;
                 }
                 fin_sent = true;
@@ -466,10 +498,15 @@ impl HubExit {
     /// past the peer's `limit_offset`. When the whole buffer does not fit, the part
     /// that does is sent and the rest waits for a `Progress` event that raises the
     /// limit; no byte is dropped, and none is sent twice. Returns whether the stream
-    /// can continue. The contract lives in [`push_pending`], which the relay bridge
-    /// uses too, so the two cannot drift apart again.
+    /// can continue. The contract lives in [`wsnet_session::push_pending_business`],
+    /// which the relay bridge uses too, so the two cannot drift apart again.
+    /// The legacy [`wsnet_session::push_pending`] form remains for the Node's
+    /// pre-D compatibility path.
     fn deliver(&self, pending: &mut Vec<u8>) -> bool {
-        match push_pending(&self.handle, self.stream_id, pending) {
+        // Typed producer: the Hub exit mints and seals each accepted chunk as a
+        // retained business identity, so the session's accounted backlog is driven by
+        // live target traffic instead of only by unit tests.
+        match push_pending_business(&self.handle, self.stream_id, pending) {
             PushOutcome::Drained | PushOutcome::Backpressure => true,
             PushOutcome::Failed => {
                 tracing::debug!(
@@ -521,6 +558,7 @@ pub(crate) fn spawn_udp_exit(
         session: Arc::clone(entry),
         handle: entry.handle.clone(),
         policy: hub.egress_policy().clone(),
+        resolver: hub.address_resolver(),
         caller: entry.node_id.clone(),
         request_id: fields.request_id,
         stream_id: fields.stream_id,
@@ -532,7 +570,11 @@ pub(crate) fn spawn_udp_exit(
         stream_id = fields.stream_id,
         "hub udp route dialling"
     );
-    runtime.spawn(async move { exit.run(events).await });
+    let task = hub.track_task(HubTaskKind::Stream);
+    runtime.spawn(async move {
+        let _task = task;
+        exit.run(events).await;
+    });
 }
 
 /// One Hub-exit UDP route.
@@ -543,6 +585,8 @@ struct UdpExit {
     handle: SessionHandle,
     /// Section 9.3's egress policy, derived from the deployment's ACL.
     policy: EgressPolicy,
+    /// Resolver shared with the Hub's authorized egress path.
+    resolver: Arc<dyn AddressResolver>,
     /// Who opened the route; the ACL is per caller.
     caller: String,
     /// Operation id, echoed in the answer.
@@ -597,11 +641,11 @@ impl UdpExit {
     async fn dial(&self) -> Result<UdpSocket, DialFailure> {
         let resolved = tokio::time::timeout(
             EGRESS_CONNECT_TIMEOUT,
-            lookup_host((self.host.as_str(), self.port)),
+            self.resolver.resolve(self.host.clone(), self.port),
         )
         .await;
         let candidates: Vec<SocketAddr> = match resolved {
-            Ok(Ok(candidates)) => candidates.collect(),
+            Ok(Ok(candidates)) => candidates,
             Ok(Err(error)) => {
                 return Err(DialFailure::new(
                     OpenStatus::Unreachable,
@@ -669,7 +713,7 @@ impl UdpExit {
             status: failure.status,
             detail: failure.detail,
         };
-        if let Err(error) = self.handle.send_open_result(&result) {
+        if let Err(error) = self.handle.send_open_result_business(&result) {
             tracing::debug!(
                 session = %hex::encode(self.session.session_id),
                 stream_id = self.stream_id,
@@ -690,7 +734,7 @@ impl UdpExit {
             status: OpenStatus::Ok,
             detail: DETAIL_UDP_ROUTE_READY.to_string(),
         };
-        match self.handle.send_open_result(&result) {
+        match self.handle.send_open_result_business(&result) {
             Ok(()) => {
                 self.session
                     .settle_open(self.request_id, result.status, &result.detail);
@@ -773,7 +817,7 @@ impl UdpExit {
                     };
                     if let Err(error) = self
                         .handle
-                        .send_datagram(fields.to_canonical(), buffer[..len].to_vec())
+                        .send_datagram_business(fields.to_canonical(), buffer[..len].to_vec())
                     {
                         tracing::debug!(
                             stream_id = self.stream_id,
@@ -852,8 +896,10 @@ impl UdpExit {
 }
 
 #[cfg(test)]
-pub(crate) mod tests {    use std::future::Future;
+pub(crate) mod tests {
+    use std::future::Future;
     use std::net::IpAddr;
+    use std::task::{Context, Poll};
     use std::time::Duration;
 
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -872,6 +918,7 @@ pub(crate) mod tests {    use std::future::Future;
     };
 
     use super::*;
+    use crate::business::{drain_accounted_ws, RouteKind, WsFrameHandoff};
     use crate::hub::NodeSecrets;
 
     /// Installs a tracing subscriber once per test binary.
@@ -901,6 +948,42 @@ pub(crate) mod tests {    use std::future::Future;
 
     fn psk() -> Psk {
         Psk::from_bytes([0x42; 32])
+    }
+
+    struct ControlledResolver {
+        answers: Vec<Vec<IpAddr>>,
+        calls: Arc<std::sync::atomic::AtomicUsize>,
+    }
+
+    impl ControlledResolver {
+        fn new(answers: Vec<Vec<IpAddr>>) -> Self {
+            ControlledResolver {
+                answers,
+                calls: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
+            }
+        }
+
+        fn call_count(&self) -> usize {
+            self.calls.load(std::sync::atomic::Ordering::SeqCst)
+        }
+    }
+
+    impl AddressResolver for ControlledResolver {
+        fn resolve(&self, _host: String, port: u16) -> ResolveFuture {
+            let call = self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let addresses = self
+                .answers
+                .get(call)
+                .or_else(|| self.answers.last())
+                .expect("the controlled resolver needs at least one answer")
+                .clone();
+            Box::pin(async move {
+                Ok(addresses
+                    .into_iter()
+                    .map(|ip| SocketAddr::new(ip, port))
+                    .collect())
+            })
+        }
     }
 
     fn now_secs() -> i64 {
@@ -971,6 +1054,14 @@ pub(crate) mod tests {    use std::future::Future;
     /// The relay bridge needs more than one node on the same Hub, so the
     /// credential set is a parameter rather than `pair`'s single node.
     pub(crate) fn hub_for_nodes(acl: Vec<AclRule>, nodes: &[(&str, &str)]) -> Arc<Hub> {
+        hub_for_nodes_with_resolver(acl, nodes, system_resolver())
+    }
+
+    pub(crate) fn hub_for_nodes_with_resolver(
+        acl: Vec<AclRule>,
+        nodes: &[(&str, &str)],
+        resolver: Arc<dyn AddressResolver>,
+    ) -> Arc<Hub> {
         init_tracing();
         let mut secrets = NodeSecrets::new();
         for (node_id, key_id) in nodes {
@@ -985,7 +1076,63 @@ pub(crate) mod tests {    use std::future::Future;
             nodes: Vec::new(),
             acl,
         };
-        Arc::new(Hub::new(config, secrets).expect("a hub"))
+        Arc::new(Hub::with_resolver(config, secrets, resolver).expect("a hub"))
+    }
+
+    // Preserve the stub's existing event-arbitration contract at terminal EOF:
+    // forward queued predecessors and Closed in FIFO order, without an await,
+    // forwarding task, new event queue, or further ciphertext submission.
+    fn close_stub_peer(
+        handle: &SessionHandle,
+        events: &mut wsnet_session::SessionEvents,
+        sender: &mpsc::UnboundedSender<SessionEvent>,
+    ) {
+        handle.set_state(SessionState::Closed);
+        while let Ok(event) = events.try_recv() {
+            if sender.send(event).is_err() {
+                break;
+            }
+        }
+    }
+
+    /// The test harness's data carrier: it takes the SAME single-owner accounted
+    /// drain a real WebSocket route takes and then hands each authorized frame to
+    /// the peer engine.
+    ///
+    /// This harness moves sealed records between two in-process engines instead of
+    /// over a socket, but section 6.2's routing contract is not optional: accounted
+    /// business goes to the session's one nominated route's backlog and nowhere
+    /// else. Claiming the route and draining the backlog through
+    /// [`drain_accounted_ws`] keeps the harness on the production path — charge at
+    /// the first DATA handoff, immutable cached bytes, zero debit before it — while
+    /// still delivering exactly one copy per record.
+    struct PeerCarrier {
+        frames: Vec<Vec<u8>>,
+    }
+
+    impl WsFrameHandoff for PeerCarrier {
+        fn poll_frame_ready(
+            &mut self,
+            _cx: &mut Context<'_>,
+        ) -> Poll<Result<(), axum::Error>> {
+            Poll::Ready(Ok(()))
+        }
+
+        fn start_frame_send(&mut self, frame: Vec<u8>) -> Result<(), axum::Error> {
+            self.frames.push(frame);
+            Ok(())
+        }
+
+        fn poll_frame_flush(&mut self, _cx: &mut Context<'_>) -> Poll<Result<(), axum::Error>> {
+            // The peer engine consumes the frame inside this call, so there is no
+            // transport buffer left to flush.
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    struct CaptureUplink {
+        armed: tokio::sync::oneshot::Sender<()>,
+        captured: tokio::sync::oneshot::Sender<Vec<u8>>,
     }
 
     /// One node's side of a Hub session, wired to the Hub in-process.
@@ -998,9 +1145,23 @@ pub(crate) mod tests {    use std::future::Future;
         pub(crate) events: mpsc::UnboundedReceiver<SessionEvent>,
         /// The task moving sealed envelopes both ways; it ends with the runtime.
         pub(crate) pump: JoinHandle<()>,
+        capture: mpsc::Sender<CaptureUplink>,
+        auth_fields: AuthFields,
+        authok: AuthOkFields,
     }
 
     impl NodeLink {
+        async fn capture_next_uplink(&self) -> tokio::sync::oneshot::Receiver<Vec<u8>> {
+            let (armed, ready) = tokio::sync::oneshot::channel();
+            let (captured, packet) = tokio::sync::oneshot::channel();
+            self.capture
+                .send(CaptureUplink { armed, captured })
+                .await
+                .expect("live pump");
+            ready.await.expect("capture armed before preparation");
+            packet
+        }
+
         /// Sends `Hello` and waits for the session to become ready (section 5.3).
         ///
         /// `services` is what the Hub's registry then publishes for this node, and
@@ -1045,6 +1206,7 @@ pub(crate) mod tests {    use std::future::Future;
             key_id: key_id.to_string(),
             node_id: node_id.to_string(),
             attempt_id: [seed; 16],
+            candidate_group_id: [seed.wrapping_add(1); 16],
             ts: now_secs(),
             nonce: [seed; 32],
             capabilities: vec!["flow.credit".to_string()],
@@ -1054,6 +1216,8 @@ pub(crate) mod tests {    use std::future::Future;
         let success = hub
             .authenticate(&auth, IpAddr::from([127, 0, 0, 1]))
             .expect("the credentials must authenticate");
+        hub.claim_candidate(&success.entry)
+            .expect("an authenticated test candidate binds successfully");
         let (authok, _) =
             AuthOkFields::from_canonical(&success.authok.metadata).expect("AuthOk metadata");
         let keys = session_keys(&psk(), &fields, &authok);
@@ -1076,17 +1240,89 @@ pub(crate) mod tests {    use std::future::Future;
         let feeding_hub = Arc::clone(hub);
         let feeding_entry = Arc::clone(&entry);
         let feeding_handle = node_handle.clone();
+        let mut closed = entry.handle.subscribe_submission_closed();
+        let (capture_tx, mut capture_rx) = mpsc::channel::<CaptureUplink>(1);
+        let mut capture: Option<tokio::sync::oneshot::Sender<Vec<u8>>> = None;
+        // The harness's carrier claims the session's ONE delivery route, exactly as
+        // a real bound WebSocket does, and drains the accounted backlog itself. The
+        // pre-C broadcast fan-out is deliberately NOT restored: accounted business
+        // has a single owner, and a second parked copy is what section 7.5 forbids.
+        let mut route = feeding_entry.nominate_route(RouteKind::Ws);
+        let mut route_readiness = feeding_entry.route_readiness();
+        let route_waker = futures_util::task::noop_waker();
+        let mut carrier = PeerCarrier { frames: Vec::new() };
+        let mut carried: Vec<Vec<u8>> = Vec::new();
 
         // One task moves sealed records both ways and forwards the node's events
         // to the test, which is exactly what a carrier pair would do.
         let pump = tokio::spawn(async move {
             loop {
+                // This stub has no alternate-carrier/grace manager: terminal EOF
+                // closes its peer engine. Real Node follows its existing recovery path.
+                if *closed.borrow_and_update() {
+                    close_stub_peer(&feeding_handle, &mut node_events, &event_tx);
+                    break;
+                }
+                // Hand the peer everything the session's single route authorized,
+                // through the same drain a real WebSocket uses. The readiness
+                // snapshot is taken BEFORE that drain, so a publication that lands
+                // during it is still observed by the wait below.
+                route_readiness.mark_seen();
+                if !feeding_entry.route_is_current(route) {
+                    if let Some(fresh) = feeding_entry.acquire_route_if_free(RouteKind::Ws) {
+                        route = fresh;
+                    }
+                }
+                let report = drain_accounted_ws(&feeding_entry, route, &mut carrier, &route_waker);
+                if !carrier.frames.is_empty() {
+                    carried.append(&mut carrier.frames);
+                    // `carried` is drained from the back, so reverse to keep the
+                    // session's FIFO order across a multi-record drain.
+                    carried.reverse();
+                }
+                while let Some(frame) = carried.pop() {
+                    let accepted = feeding_handle.feed_lossy(&frame);
+                    tracing::debug!(
+                        accepted,
+                        len = frame.len(),
+                        report = ?report,
+                        "harness carrier: hub -> node accounted record"
+                    );
+                }
                 tokio::select! {
+                    biased;
+                    change = closed.changed() => {
+                        if change.is_err() || *closed.borrow_and_update() {
+                            close_stub_peer(&feeding_handle, &mut node_events, &event_tx);
+                            break;
+                        }
+                    }
+                    change = route_readiness.changed() => {
+                        if change.is_err() {
+                            close_stub_peer(&feeding_handle, &mut node_events, &event_tx);
+                            break;
+                        }
+                        continue;
+                    }
+                    Some(request) = capture_rx.recv() => {
+                        // One armed capture and one bounded command slot; duplicate
+                        // arming drops the request, explicitly failing its ack.
+                        if capture.is_none() {
+                            capture = Some(request.captured);
+                            if request.armed.send(()).is_err() {
+                                capture = None;
+                            }
+                        }
+                    }
                     Some(envelope) = outbound.recv() => {
-                        // The harness is the carrier here, so it takes the bytes and
-                        // drops the queue permit, exactly as a real carrier's write
-                        // does once the envelope has left the session.
-                        feeding_hub.feed_records(&feeding_entry, &[envelope.into_vec()]);
+                        // Detach one immutable record and release its queue permit.
+                        // A cancelled test capture drops it, never forwards/reseals it.
+                        let bytes = envelope.into_vec();
+                        if let Some(target) = capture.take() {
+                            let _ = target.send(bytes);
+                        } else {
+                            let _ = feeding_hub.feed_records(&feeding_entry, &[bytes]);
+                        }
                     }
                     Ok(envelope) = downlink.recv() => {
                         let accepted = feeding_handle.feed_lossy(&envelope);
@@ -1112,11 +1348,18 @@ pub(crate) mod tests {    use std::future::Future;
             node: node_handle,
             events,
             pump,
+            capture: capture_tx,
+            auth_fields: fields,
+            authok,
         }
     }
 
     async fn pair(acl: Vec<AclRule>) -> Paired {
-        let hub = hub_for_nodes(acl, &[(NODE_ID, KEY_ID)]);
+        pair_with_resolver(acl, system_resolver()).await
+    }
+
+    async fn pair_with_resolver(acl: Vec<AclRule>, resolver: Arc<dyn AddressResolver>) -> Paired {
+        let hub = hub_for_nodes_with_resolver(acl, &[(NODE_ID, KEY_ID)], resolver);
         let link = connect_node(&hub, NODE_ID, KEY_ID, 0x11).await;
         // `Hello`/`HelloOk` is section 5.3's business barrier.
         link.hello(Vec::new(), 0x31).await;
@@ -1305,9 +1548,17 @@ pub(crate) mod tests {    use std::future::Future;
 
             pair.send_datagram(datagram_fields(stream_id, 9, 1, port, 1_000), b"ping");
             let (fields, payload) = pair.read_datagram(stream_id).await;
-            assert_eq!(payload, b"ping");
+            // The reply is the ACTUAL target's echo, carried back through
+            // `send_datagram_business` on the session's accounted route: its bytes,
+            // its association and its own freshly minted datagram id all survive.
+            assert_eq!(payload, b"ping", "the target's exact bytes come back");
             assert_eq!(fields.association_id, 9, "the association must survive");
             assert_eq!(fields.stream_id, stream_id);
+            assert_ne!(
+                fields.datagram_id, 0,
+                "a response carries its own datagram identity"
+            );
+            let first_response_id = fields.datagram_id;
             // Section 7.4: the response carries the address it really came from.
             assert_eq!(fields.host, "127.0.0.1");
             assert_eq!(fields.port, port);
@@ -1319,8 +1570,13 @@ pub(crate) mod tests {    use std::future::Future;
             // A second datagram on the same route still works, so the first did not
             // consume the socket.
             pair.send_datagram(datagram_fields(stream_id, 9, 2, port, 1_000), b"pong");
-            let (_, payload) = pair.read_datagram(stream_id).await;
+            let (fields, payload) = pair.read_datagram(stream_id).await;
             assert_eq!(payload, b"pong");
+            assert_eq!(fields.association_id, 9);
+            assert_ne!(
+                fields.datagram_id, first_response_id,
+                "each response is a distinct datagram identity, not a replayed id"
+            );
 
             pair.entry.handle.close_stream(stream_id);
         })
@@ -1411,21 +1667,16 @@ pub(crate) mod tests {    use std::future::Future;
             // exists) and one writes the range down, which is what makes a *special* address
             // reachable at all. Without the first, the name is refused before resolution and
             // the second gate would never run.
-            let mut pair = pair(vec![
-                rule(AclAction::ConnectAddress, None),
-                loopback_rule(),
-            ])
-            .await;
+            let mut pair = pair(vec![rule(AclAction::ConnectAddress, None), loopback_rule()]).await;
 
             // What the resolver offered, recorded so the assertion below can say which
             // candidates were on the table. `localhost` on this machine answers with at
             // least `127.0.0.1`; the test does not depend on whether it also answers with
             // `::1`, only on the fact that it is resolved before the policy runs.
-            let offered: Vec<std::net::SocketAddr> =
-                tokio::net::lookup_host(("localhost", port))
-                    .await
-                    .expect("the controlled name must resolve")
-                    .collect();
+            let offered: Vec<std::net::SocketAddr> = tokio::net::lookup_host(("localhost", port))
+                .await
+                .expect("the controlled name must resolve")
+                .collect();
             assert!(
                 offered.iter().any(|addr| addr.ip().is_loopback()),
                 "the test name must resolve into loopback space: {offered:?}"
@@ -1444,7 +1695,10 @@ pub(crate) mod tests {    use std::future::Future;
             // echo target only exists on the checked IPv4 loopback address.
             pair.send_datagram(datagram_fields(stream_id, 4, 1, port, 1_000), b"checked");
             let (fields, payload) = pair.read_datagram(stream_id).await;
-            assert_eq!(payload, b"checked", "the datagram must reach the checked address");
+            assert_eq!(
+                payload, b"checked",
+                "the datagram must reach the checked address"
+            );
             assert_eq!(
                 fields.host, "127.0.0.1",
                 "the reply must come from the address the policy permitted"
@@ -1452,6 +1706,132 @@ pub(crate) mod tests {    use std::future::Future;
             assert_eq!(fields.port, port);
 
             pair.entry.handle.close_stream(stream_id);
+        })
+        .await;
+    }
+
+    /// A controlled DNS answer proves TCP checks one set and connects to that same set.
+    ///
+    /// The first answer mixes a denied loopback IP and the permitted target. The next
+    /// answer is deliberately different, so a connect-time re-resolution would either
+    /// hit the wrong local address or be caught by the call-count assertion. The accepted
+    /// socket's local address and the byte round trip expose the actual connected endpoint.
+    #[tokio::test]
+    async fn tcp_rebinding_uses_the_checked_candidate_from_one_resolution() {
+        within(async {
+            let (listener, port) = bind_listener().await;
+            let resolver = Arc::new(ControlledResolver::new(vec![
+                vec![IpAddr::from([127, 0, 0, 2]), IpAddr::from([127, 0, 0, 1])],
+                vec![IpAddr::from([127, 0, 0, 2])],
+            ]));
+            let observed_resolver = Arc::clone(&resolver);
+            let mut pair = pair_with_resolver(
+                vec![rule(AclAction::ConnectAddress, None), loopback_rule()],
+                resolver,
+            )
+            .await;
+
+            let stream_id = pair.open("dns-rebind.test", port, [0x57; 16]);
+            let result = pair.open_result(stream_id).await;
+            assert_eq!(
+                observed_resolver.call_count(),
+                1,
+                "a second lookup at connection time must be rejected"
+            );
+            assert_eq!(result.status, OpenStatus::Ok, "{}", result.detail);
+            let mut target = accept(&listener).await;
+            assert_eq!(
+                target.local_addr().expect("target local address").ip(),
+                IpAddr::from([127, 0, 0, 1])
+            );
+            assert_eq!(
+                observed_resolver.call_count(),
+                1,
+                "the name must resolve exactly once"
+            );
+
+            let request = b"checked TCP candidate";
+            pair.node
+                .send_data(stream_id, request)
+                .expect("request must fit credit");
+            let mut received = vec![0; request.len()];
+            soon(
+                "TCP request at the permitted target",
+                target.read_exact(&mut received),
+            )
+            .await
+            .expect("the permitted target must receive traffic");
+            assert_eq!(received, request);
+            target
+                .write_all(b"reply from permitted target")
+                .await
+                .expect("reply write");
+            target.shutdown().await.expect("target write half-close");
+            let (reply, fin) = pair.read_until_fin(stream_id).await;
+            assert_eq!(reply, b"reply from permitted target");
+            assert_eq!(fin, Some(reply.len() as u64));
+            assert_eq!(
+                observed_resolver.call_count(),
+                1,
+                "no second resolution is allowed"
+            );
+            pair.entry.close_streams();
+            soon("the TCP exit to release its stream", async {
+                while pair.entry.handle.stream_count() != 0 {
+                    tokio::task::yield_now().await;
+                }
+            })
+            .await;
+            assert_eq!(pair.entry.handle.stream_count(), 0);
+        })
+        .await;
+    }
+
+    /// The corresponding UDP route has the same changing-answer falsification.
+    #[tokio::test]
+    async fn udp_rebinding_uses_the_checked_candidate_from_one_resolution() {
+        within(async {
+            let port = bind_udp_echo().await;
+            let resolver = Arc::new(ControlledResolver::new(vec![
+                vec![IpAddr::from([127, 0, 0, 2]), IpAddr::from([127, 0, 0, 1])],
+                vec![IpAddr::from([127, 0, 0, 2])],
+            ]));
+            let observed_resolver = Arc::clone(&resolver);
+            let mut pair = pair_with_resolver(
+                vec![rule(AclAction::ConnectAddress, None), loopback_rule()],
+                resolver,
+            )
+            .await;
+
+            let stream_id = pair.open_udp("dns-rebind.test", port, [0x58; 16]);
+            let result = pair.open_result(stream_id).await;
+            assert_eq!(
+                observed_resolver.call_count(),
+                1,
+                "a second lookup at connection time must be rejected"
+            );
+            assert_eq!(result.status, OpenStatus::Ok, "{}", result.detail);
+            pair.send_datagram(
+                datagram_fields(stream_id, 11, 1, port, 1_000),
+                b"checked UDP candidate",
+            );
+            let (fields, payload) = pair.read_datagram(stream_id).await;
+            assert_eq!(payload, b"checked UDP candidate");
+            assert_eq!(fields.host, "127.0.0.1");
+            assert_eq!(fields.port, port);
+            assert_eq!(
+                observed_resolver.call_count(),
+                1,
+                "the name must resolve exactly once"
+            );
+            pair.entry.close_streams();
+            soon("the UDP exit to release its stream", async {
+                while pair.entry.handle.stream_count() != 0 {
+                    tokio::task::yield_now().await;
+                }
+            })
+            .await;
+            assert_eq!(pair.entry.handle.stream_count(), 0);
         })
         .await;
     }
@@ -1493,7 +1873,10 @@ pub(crate) mod tests {    use std::future::Future;
 
             pair.send_datagram(datagram_fields(stream_id, 5, 1, port, 1_000), b"v6");
             let (fields, payload) = pair.read_datagram(stream_id).await;
-            assert_eq!(payload, b"v6", "the datagram must reach the checked candidate");
+            assert_eq!(
+                payload, b"v6",
+                "the datagram must reach the checked candidate"
+            );
             assert_eq!(
                 fields.host, "::1",
                 "the reply must come from the candidate the policy permitted"
@@ -1650,7 +2033,8 @@ pub(crate) mod tests {    use std::future::Future;
         .await;
     }
 
-    async fn bind_listener() -> (TcpListener, u16) {        let listener = TcpListener::bind("127.0.0.1:0")
+    async fn bind_listener() -> (TcpListener, u16) {
+        let listener = TcpListener::bind("127.0.0.1:0")
             .await
             .expect("a loopback listener");
         let port = listener.local_addr().expect("a bound address").port();
@@ -2092,10 +2476,10 @@ pub(crate) mod tests {    use std::future::Future;
 
     /// End-to-end shape pin: a refused send leaves the caller's buffer intact.
     ///
-    /// This drives the *credit* branch of [`push_pending`] through a real
-    /// hub-connected session, so the arithmetic is the engine's rather than a stub's:
-    /// the offset advances by exactly the granted credit and the remainder stays in
-    /// the caller's buffer.
+    /// This drives the *credit* branch of [`wsnet_session::push_pending_business`]
+    /// through a real hub-connected session, so the arithmetic is the engine's
+    /// rather than a stub's: the offset advances by exactly the granted credit and
+    /// the remainder stays in the caller's buffer.
     ///
     /// **It is not a regression test for the `Ok(_) => pending.clear()` defect.**
     /// With the default `flow_window_bytes` equal to `RETRANSMIT_BUFFER_BYTES`, the
@@ -2106,8 +2490,8 @@ pub(crate) mod tests {    use std::future::Future;
     /// the retention buffer, is
     /// `wsnet_session::engine::tests::a_short_send_keeps_exactly_the_unqueued_bytes`.
     /// Kept because the two Hub callers ([`HubExit::deliver`] and
-    /// `wsnet_hub::relay::Bridge::push`) both route through `push_pending` and this
-    /// pins that they still do.
+    /// `wsnet_hub::relay::Bridge::push`) both route through the shared
+    /// `push_pending_with` contract and this pins that they still do.
     #[tokio::test]
     async fn a_short_send_keeps_exactly_the_unqueued_bytes() {
         within(async {
@@ -2129,7 +2513,10 @@ pub(crate) mod tests {    use std::future::Future;
             let offered = granted * 2;
             let mut pending = vec![0x5Au8; offered];
 
-            let outcome = push_pending(&node, stream_id, &mut pending);
+            // The production entry point is the typed producer; this pins that both
+            // live Hub callers (`HubExit::deliver` and `wsnet_hub::relay::Bridge::push`)
+            // keep the shared credit/backpressure contract.
+            let outcome = push_pending_business(&node, stream_id, &mut pending);
             assert_eq!(
                 outcome,
                 PushOutcome::Backpressure,
@@ -2145,7 +2532,10 @@ pub(crate) mod tests {    use std::future::Future;
                 Some(granted as u64),
                 "the offset advances by what was queued, not by what was offered"
             );
-            assert_eq!(pending[0], 0x5A, "the remainder is the caller's buffer, intact");
+            assert_eq!(
+                pending[0], 0x5A,
+                "the remainder is the caller's buffer, intact"
+            );
         })
         .await;
     }
@@ -2161,17 +2551,14 @@ pub(crate) mod tests {    use std::future::Future;
     async fn a_superseded_session_cannot_take_its_lease_back() {
         within(async {
             let hub = hub_for_nodes(vec![loopback_rule()], &[(NODE_ID, KEY_ID)]);
-            let first = connect_node(&hub, NODE_ID, KEY_ID, 0x11).await;
+            let mut first = connect_node(&hub, NODE_ID, KEY_ID, 0x11).await;
             first.hello(Vec::new(), 0x31).await;
             assert_eq!(first.node.state(), SessionState::Ready);
             assert!(hub.is_node_registered(NODE_ID));
 
-            // A reconnect: a second, newer session for the same node.
-            let second = connect_node(&hub, NODE_ID, KEY_ID, 0x22).await;
-            second.hello(Vec::new(), 0x32).await;
-            assert_eq!(second.node.state(), SessionState::Ready);
-
-            // The superseded session resends `Hello`.
+            // Prepare one authenticated Hello while live, but hold its exact
+            // carrier bytes until after replacement. No post-terminal sealing.
+            let held = first.capture_next_uplink().await;
             first
                 .node
                 .send_control(
@@ -2183,7 +2570,43 @@ pub(crate) mod tests {    use std::future::Future;
                     }
                     .to_canonical(),
                 )
-                .expect("the Hello must queue");
+                .expect("the Hello must queue while live");
+            let late_hello = held.await.expect("exactly one captured envelope");
+            // Independently authenticate/decode the held record, without feeding
+            // the Hub or sharing its replay state before replacement.
+            let diagnostic_keys = session_keys(&psk(), &first.auth_fields, &first.authok);
+            let opened = wsnet_crypto::open(
+                diagnostic_keys.message_key(wsnet_crypto::Direction::ClientToServer),
+                &wsnet_crypto::EnvelopeContext::new(
+                    HUB_ID,
+                    first.authok.session_id,
+                    first.authok.session_epoch,
+                ),
+                wsnet_crypto::Direction::ClientToServer,
+                &late_hello,
+            )
+            .expect("held authenticated uplink");
+            let record = Record::decode(&opened.plaintext).expect("held record");
+            assert_eq!(record.kind, MessageKind::Hello);
+            let hello = HelloFields::from_canonical(&record.metadata).expect("held Hello fields");
+            assert_eq!(hello.request_id, [0x33; 16]);
+
+            // A reconnect: a second, newer session for the same node.
+            let second = connect_node(&hub, NODE_ID, KEY_ID, 0x22).await;
+            second.hello(Vec::new(), 0x32).await;
+            assert_eq!(second.node.state(), SessionState::Ready);
+            let lease = hub
+                .session_for_node(NODE_ID)
+                .expect("replacement lease before stale callback");
+            assert_eq!(
+                (lease.session_id, lease.epoch),
+                (second.entry.session_id, second.entry.epoch)
+            );
+
+            // Carrier EOF closes this stub peer; there is no post-close Bye seal.
+            assert_eq!(first.entry.handle.state(), SessionState::Closed);
+            let nonce_after_close = first.entry.handle.next_packet_no();
+            let _ = hub.feed_records(&first.entry, &[late_hello]);
 
             // It is refused and closed instead of being re-registered.
             soon("the superseded session to close", async {
@@ -2193,7 +2616,35 @@ pub(crate) mod tests {    use std::future::Future;
             })
             .await;
 
-            // The newer session still holds the lease.
+            assert_eq!(first.entry.handle.state(), SessionState::Closed);
+            assert_eq!(
+                first.entry.handle.next_packet_no(),
+                nonce_after_close,
+                "refused stale Hello must not allocate terminal Bye"
+            );
+            // Preserve FIFO event delivery, not just the state mirror or EOF.
+            let mut saw_ready = false;
+            loop {
+                match first
+                    .events
+                    .recv()
+                    .await
+                    .expect("terminal event must be forwarded")
+                {
+                    SessionEvent::StateChanged(SessionState::Ready) => saw_ready = true,
+                    SessionEvent::StateChanged(SessionState::Closed) => break,
+                    _ => {}
+                }
+            }
+            assert!(saw_ready, "preterminal Ready must precede Closed");
+            // The exact newer session/epoch still holds the lease, without repair.
+            let lease = hub
+                .session_for_node(NODE_ID)
+                .expect("replacement lease after stale callback");
+            assert_eq!(
+                (lease.session_id, lease.epoch),
+                (second.entry.session_id, second.entry.epoch)
+            );
             assert!(hub.is_node_registered(NODE_ID));
             assert_eq!(second.node.state(), SessionState::Ready);
         })

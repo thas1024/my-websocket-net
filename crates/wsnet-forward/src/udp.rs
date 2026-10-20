@@ -92,6 +92,14 @@ pub struct UdpSweep {
 /// A read-only snapshot of one association.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UdpAssociationStats {
+    /// Monotonic generation of this association for its source tuple.
+    ///
+    /// A tuple can be served by a new association after the previous one
+    /// finished, and "the same source tuple" is then not the same owner. The
+    /// generation is what makes that difference observable: a case can show that
+    /// the association it placed on a backup Hub is a *fresh* one, not the old
+    /// one silently moved.
+    pub generation: u64,
     /// Datagrams currently queued.
     pub queued: usize,
     /// Bytes currently queued.
@@ -104,6 +112,21 @@ pub struct UdpAssociationStats {
     pub idle: Duration,
 }
 
+/// A read-only snapshot of one UDP Local Forward listener (R09 D5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct UdpForwardStats {
+    /// Source tuples currently tracked (the listener's association map).
+    pub associations: usize,
+    /// Association tasks the listener believes are live.
+    pub live_tasks: usize,
+    /// Datagrams queued across every association.
+    pub queued_datagrams: usize,
+    /// Bytes queued across every association.
+    pub queued_bytes: usize,
+    /// Datagrams dropped whole for exceeding the payload bound.
+    pub oversized_dropped: u64,
+}
+
 /// One datagram and the monotonic time it was queued.
 #[derive(Debug, Clone)]
 struct QueuedDatagram {
@@ -114,6 +137,8 @@ struct QueuedDatagram {
 /// The bounded state of one source tuple.
 #[derive(Debug)]
 struct Association {
+    /// Monotonic generation of this association for its source tuple.
+    generation: u64,
     last_seen: Instant,
     queue: VecDeque<QueuedDatagram>,
     queued_bytes: usize,
@@ -122,8 +147,9 @@ struct Association {
 }
 
 impl Association {
-    fn new(now: Instant) -> Self {
+    fn new(now: Instant, generation: u64) -> Self {
         Association {
+            generation,
             last_seen: now,
             queue: VecDeque::new(),
             queued_bytes: 0,
@@ -144,6 +170,13 @@ pub struct UdpAssociationTable {
     limits: UdpLimits,
     associations: HashMap<SocketAddr, Association>,
     dropped_over_limit: u64,
+    /// Monotonic counter handed to each newly created association.
+    ///
+    /// It never resets, so a generation identifies one owner of a source tuple
+    /// for the whole process: a tuple reclaimed and reused gets a strictly later
+    /// generation, which is what lets a case distinguish "the old owner" from "a
+    /// fresh association on the same tuple".
+    next_generation: u64,
 }
 
 impl UdpAssociationTable {
@@ -153,6 +186,7 @@ impl UdpAssociationTable {
             limits,
             associations: HashMap::new(),
             dropped_over_limit: 0,
+            next_generation: 0,
         }
     }
 
@@ -204,10 +238,17 @@ impl UdpAssociationTable {
         }
 
         let limits = self.limits;
+        let generation = match self.associations.get(&source) {
+            Some(existing) => existing.generation,
+            None => {
+                self.next_generation += 1;
+                self.next_generation
+            }
+        };
         let association = self
             .associations
             .entry(source)
-            .or_insert_with(|| Association::new(now));
+            .or_insert_with(|| Association::new(now, generation));
         association.last_seen = now;
         if association.queue.len() >= limits.max_queued_datagrams
             || association.queued_bytes + payload.len() > limits.max_queued_bytes
@@ -291,12 +332,24 @@ impl UdpAssociationTable {
     pub fn stats(&self, source: SocketAddr, now: Instant) -> Option<UdpAssociationStats> {
         self.associations.get(&source).map(|association| {
             UdpAssociationStats {
+                generation: association.generation,
                 queued: association.queue.len(),
                 queued_bytes: association.queued_bytes,
                 dropped: association.dropped,
                 expired: association.expired,
                 idle: now.duration_since(association.last_seen),
             }
+        })
+    }
+
+    /// Total queued datagrams and bytes across every association, plus the
+    /// generation of one tuple when it is known.
+    pub fn totals(&self) -> (usize, usize) {
+        self.associations.values().fold((0, 0), |(datagrams, bytes), association| {
+            (
+                datagrams + association.queue.len(),
+                bytes + association.queued_bytes,
+            )
         })
     }
 }
@@ -449,6 +502,41 @@ impl UdpForwardListener {
     /// datagram.
     pub fn oversized_dropped(&self) -> u64 {
         self.oversized_dropped.load(Ordering::Relaxed)
+    }
+
+    /// How many association tasks the listener currently holds a handle for.
+    ///
+    /// This is the listener's own `wakes` registry, which is exactly the set of
+    /// live owners: an association that finished removes its handle, and a newer
+    /// association for the same tuple installs a new one. A count that returns to
+    /// zero is the observable form of "the old owner really exited".
+    pub fn live_tasks(&self) -> usize {
+        lock(&self.wakes).len()
+    }
+
+    /// A read-only snapshot of the listener's association bookkeeping (R09 D5).
+    ///
+    /// Pure numbers: the association map size, the live-handle count, the queued
+    /// datagrams/bytes, and the oversized drops. No permit, ticket, or inner value
+    /// is exposed, and no lock is held across an await.
+    pub fn udp_stats(&self) -> UdpForwardStats {
+        let (queued_datagrams, queued_bytes) = lock(&self.table).totals();
+        UdpForwardStats {
+            associations: lock(&self.table).len(),
+            live_tasks: self.live_tasks(),
+            queued_datagrams,
+            queued_bytes,
+            oversized_dropped: self.oversized_dropped.load(Ordering::Relaxed),
+        }
+    }
+
+    /// A read-only snapshot of one source tuple, generation included.
+    pub fn association_stats(
+        &self,
+        source: SocketAddr,
+        now: Instant,
+    ) -> Option<UdpAssociationStats> {
+        lock(&self.table).stats(source, now)
     }
 
     /// Stops or resumes accepting datagrams.

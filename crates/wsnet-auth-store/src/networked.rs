@@ -41,14 +41,16 @@
 //! broken. An operator that needs the admission path to yield should size the runtime
 //! for it, or terminate the authority closer to the Hub.
 
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
 use postgres::{Client, NoTls};
 
-use crate::nonce::{CapacityScope, NonceKey, NonceStoreConfig, Now};
+use crate::nonce::{CapacityScope, NonceKey, NonceStoreConfig, Now, STORAGE_RECOVERY_MARGIN_SECS};
 use crate::shared::{retention_deadline_wall, timestamp_acceptable};
+use crate::state::StoreState;
 use crate::AuthStoreError;
 
 /// How long to wait for a TCP connection to the authority before refusing.
@@ -116,6 +118,7 @@ pub struct NetworkedNonceStore {
     /// only the host and database are kept — see [`redact_dsn`].
     endpoint: String,
     config: NonceStoreConfig,
+    witness: Option<PathBuf>,
 }
 
 /// The hand-written `Debug` that keeps the connection string out of logs.
@@ -144,10 +147,31 @@ impl NetworkedNonceStore {
     ///
     /// The connection is opened on a dedicated thread, so this is safe to call from
     /// inside a Tokio runtime — which is where a Hub calls it. See the module docs.
-    pub fn connect(
+    pub fn connect(dsn: &str, config: NonceStoreConfig, now: Now) -> Result<Self, AuthStoreError> {
+        Self::connect_inner(dsn, config, now, None)
+    }
+
+    /// Connects with a durable local recovery witness at `witness_base_path` (the
+    /// state file is stored at the existing `.state` sidecar suffix).
+    pub fn connect_with_witness(
         dsn: &str,
         config: NonceStoreConfig,
         now: Now,
+        witness_base_path: impl AsRef<Path>,
+    ) -> Result<Self, AuthStoreError> {
+        Self::connect_inner(
+            dsn,
+            config,
+            now,
+            Some(witness_base_path.as_ref().to_path_buf()),
+        )
+    }
+
+    fn connect_inner(
+        dsn: &str,
+        config: NonceStoreConfig,
+        now: Now,
+        witness: Option<PathBuf>,
     ) -> Result<Self, AuthStoreError> {
         let endpoint = redact_dsn(dsn);
         let (commands, mailbox) = mpsc::channel();
@@ -157,6 +181,7 @@ impl NetworkedNonceStore {
         // The worker owns its own copy of the rules: it applies them on its own thread,
         // and this struct keeps one for diagnostics.
         let thread_config = config.clone();
+        let thread_witness = witness.clone();
         let worker = std::thread::Builder::new()
             .name("wsnet-nonce-pg".to_string())
             .spawn(move || {
@@ -165,6 +190,7 @@ impl NetworkedNonceStore {
                     thread_config,
                     now,
                     thread_endpoint,
+                    thread_witness,
                     &ready_tx,
                     &mailbox,
                 )
@@ -180,6 +206,7 @@ impl NetworkedNonceStore {
                 worker: Some(worker),
                 endpoint,
                 config,
+                witness,
             }),
             Ok(Err(error)) => {
                 let _ = worker.join();
@@ -207,14 +234,27 @@ impl NetworkedNonceStore {
         self.config.clone()
     }
 
+    /// Why new authentications are held, if the local witness records a loss.
+    pub fn loss_reason(&self, now_wall_secs: i64) -> Option<String> {
+        let path = self.witness.as_deref()?;
+        let state = StoreState::load(path).ok().flatten()?;
+        state
+            .is_held(
+                now_wall_secs,
+                self.config
+                    .window_secs
+                    .saturating_mul(2)
+                    .saturating_add(STORAGE_RECOVERY_MARGIN_SECS),
+            )
+            .then(|| state.reason.clone())
+            .flatten()
+    }
+
     /// Sends one command and waits for its answer.
     ///
     /// A dead worker is an error, never a default: "the connection thread went away" must
     /// not read as "the nonce is free".
-    fn ask<T>(
-        &self,
-        build: impl FnOnce(SyncSender<T>) -> Command,
-    ) -> Result<T, AuthStoreError> {
+    fn ask<T>(&self, build: impl FnOnce(SyncSender<T>) -> Command) -> Result<T, AuthStoreError> {
         let (reply, answer) = mpsc::sync_channel(1);
         self.commands
             .send(build(reply))
@@ -267,7 +307,8 @@ impl NetworkedNonceStore {
     /// it only lets an operator tell "the registry is refusing this nonce" from "the
     /// registry is gone".
     pub fn is_reachable(&mut self) -> bool {
-        self.ask(|reply| Command::Reachable { reply }).unwrap_or(false)
+        self.ask(|reply| Command::Reachable { reply })
+            .unwrap_or(false)
     }
 
     /// The PostgreSQL backend pid this Hub is authenticated as, when reachable.
@@ -301,6 +342,68 @@ impl Drop for NetworkedNonceStore {
     }
 }
 
+fn reconcile_witness(
+    client: &mut Client,
+    endpoint: &str,
+    path: Option<&Path>,
+    window_secs: u64,
+    now: Now,
+) -> Result<(), AuthStoreError> {
+    let Some(path) = path else { return Ok(()) };
+    let actual: i64 = client
+        .query_one("SELECT initialized_at FROM store_state WHERE id = 1", &[])
+        .map_err(|error| storage(endpoint, &error))?
+        .get(0);
+    let loaded = StoreState::load(path).map_err(|message| AuthStoreError::Storage {
+        path: StoreState::path(path).display().to_string(),
+        message: format!("cannot trust nonce recovery witness: {message}"),
+    })?;
+    let had_witness = loaded.is_some();
+    let mut state = loaded.unwrap_or_else(|| StoreState::fresh(actual));
+    if !had_witness || state.initialized_at != actual {
+        let reason = "PostgreSQL nonce authority was missing or rebuilt";
+        state.quarantine(now.wall_secs, reason.to_string());
+        state.initialized_at = actual;
+        tracing::warn!(
+            endpoint,
+            reason,
+            "PostgreSQL nonce authority is quarantined; refusing new authentications"
+        );
+    }
+    if state
+        .remaining_hold_secs(
+            now.wall_secs,
+            window_secs
+                .saturating_mul(2)
+                .saturating_add(STORAGE_RECOVERY_MARGIN_SECS),
+        )
+        .is_none()
+    {
+        state.clear_quarantine();
+    }
+    state.save(path)
+}
+
+fn witness_hold(
+    path: Option<&Path>,
+    window_secs: u64,
+    now: Now,
+) -> Result<Option<u64>, AuthStoreError> {
+    let Some(path) = path else { return Ok(None) };
+    let state = StoreState::load(path).map_err(|message| AuthStoreError::Storage {
+        path: StoreState::path(path).display().to_string(),
+        message: format!("cannot trust nonce recovery witness: {message}"),
+    })?;
+    Ok(state.and_then(|state| {
+        state.remaining_hold_secs(
+            now.wall_secs,
+            window_secs
+                .saturating_mul(2)
+                .saturating_add(STORAGE_RECOVERY_MARGIN_SECS),
+        )
+    }))
+}
+
 /// The thread that owns the connection and answers commands until the mailbox closes.
 ///
 /// The connection is **re-established on demand**, never held as a precondition. A
@@ -320,16 +423,18 @@ fn worker_main(
     config: NonceStoreConfig,
     now: Now,
     endpoint: String,
+    witness: Option<PathBuf>,
     ready: &Sender<Result<(), AuthStoreError>>,
     mailbox: &Receiver<Command>,
 ) {
-    let mut client = match open_authority(dsn, &endpoint, now) {
-        Ok(client) => client,
-        Err(error) => {
-            let _ = ready.send(Err(error));
-            return;
-        }
-    };
+    let mut client =
+        match open_authority(dsn, &endpoint, now, witness.as_deref(), config.window_secs) {
+            Ok(client) => client,
+            Err(error) => {
+                let _ = ready.send(Err(error));
+                return;
+            }
+        };
     if ready.send(Ok(())).is_err() {
         return;
     }
@@ -342,8 +447,32 @@ fn worker_main(
                 now,
                 reply,
             } => {
-                let outcome = match connected(&mut client, dsn, &endpoint, now) {
-                    Ok(client) => register_once(client, &config, &endpoint, key, ts, now),
+                let outcome = match connected(
+                    &mut client,
+                    dsn,
+                    &endpoint,
+                    now,
+                    witness.as_deref(),
+                    config.window_secs,
+                ) {
+                    Ok(client) => match reconcile_witness(
+                        client,
+                        &endpoint,
+                        witness.as_deref(),
+                        config.window_secs,
+                        now,
+                    ) {
+                        Err(error) => Err(error),
+                        Ok(()) => match witness_hold(witness.as_deref(), config.window_secs, now) {
+                            Ok(Some(remaining)) => Err(AuthStoreError::StorageUnavailable {
+                                resume_at_ms: now
+                                    .monotonic_ms
+                                    .saturating_add(remaining.saturating_mul(1_000)),
+                            }),
+                            Err(error) => Err(error),
+                            Ok(None) => register_once(client, &config, &endpoint, key, ts, now),
+                        },
+                    },
                     Err(error) => Err(error),
                 };
                 if reply.send(outcome).is_err() {
@@ -351,7 +480,14 @@ fn worker_main(
                 }
             }
             Command::Purge { now, reply } => {
-                let removed = match connected(&mut client, dsn, &endpoint, now) {
+                let removed = match connected(
+                    &mut client,
+                    dsn,
+                    &endpoint,
+                    now,
+                    witness.as_deref(),
+                    config.window_secs,
+                ) {
                     Ok(client) => client
                         .execute(
                             "DELETE FROM nonce WHERE retain_until_wall <= $1",
@@ -365,7 +501,14 @@ fn worker_main(
                 }
             }
             Command::Len { reply } => {
-                let len = match connected(&mut client, dsn, &endpoint, now) {
+                let len = match connected(
+                    &mut client,
+                    dsn,
+                    &endpoint,
+                    now,
+                    witness.as_deref(),
+                    config.window_secs,
+                ) {
                     Ok(client) => client
                         .query_one("SELECT COUNT(*) FROM nonce", &[])
                         .map(|row| row.get::<_, i64>(0) as usize)
@@ -379,7 +522,14 @@ fn worker_main(
             Command::Reachable { reply } => {
                 // This is where an operator's "is the authority back?" question is
                 // answered, so it is exactly where a reconnect must be attempted.
-                let reachable = match connected(&mut client, dsn, &endpoint, now) {
+                let reachable = match connected(
+                    &mut client,
+                    dsn,
+                    &endpoint,
+                    now,
+                    witness.as_deref(),
+                    config.window_secs,
+                ) {
                     Ok(client) => client.simple_query("SELECT 1").is_ok(),
                     Err(_) => false,
                 };
@@ -388,7 +538,14 @@ fn worker_main(
                 }
             }
             Command::BackendPid { reply } => {
-                let pid = match connected(&mut client, dsn, &endpoint, now) {
+                let pid = match connected(
+                    &mut client,
+                    dsn,
+                    &endpoint,
+                    now,
+                    witness.as_deref(),
+                    config.window_secs,
+                ) {
                     Ok(client) => client
                         .query_one("SELECT pg_backend_pid()", &[])
                         .ok()
@@ -413,11 +570,13 @@ fn connected<'a>(
     dsn: &str,
     endpoint: &str,
     now: Now,
+    witness: Option<&Path>,
+    window_secs: u64,
 ) -> Result<&'a mut Client, AuthStoreError> {
     if !slot.is_closed() {
         return Ok(slot);
     }
-    let replacement = open_authority(dsn, endpoint, now)?;
+    let replacement = open_authority(dsn, endpoint, now, witness, window_secs)?;
     *slot = replacement;
     Ok(slot)
 }
@@ -427,16 +586,30 @@ fn open_authority(
     dsn: &str,
     endpoint: &str,
     now: Now,
+    witness: Option<&Path>,
+    window_secs: u64,
 ) -> Result<Client, AuthStoreError> {
+    let witness_state = match witness {
+        Some(path) => Some(
+            StoreState::load(path).map_err(|message| AuthStoreError::Storage {
+                path: StoreState::path(path).display().to_string(),
+                message: format!("cannot trust nonce recovery witness: {message}"),
+            })?,
+        ),
+        None => None,
+    };
+    let prior_witness = witness_state.clone().flatten();
     let pg_config = dsn
         .parse::<postgres::Config>()
         .map_err(|error| storage(endpoint, &error))?;
     let mut pg_config = pg_config;
     pg_config.connect_timeout(Duration::from_secs(CONNECT_TIMEOUT_SECS));
-    // A dead authority must fail fast: a blocked admission path looks like a live
-    // listener that answers nothing, which is worse than a refusal.
+    // Keep operator-supplied startup options (for example a scoped search_path) while
+    // enforcing the driver's own timeouts. Replacing options here silently discarded
+    // DSN-level isolation settings and could make tests or deployments hit public tables.
     let options = format!(
-        "-c statement_timeout={STATEMENT_TIMEOUT_MS} -c lock_timeout={STATEMENT_TIMEOUT_MS}"
+        "{} -c statement_timeout={STATEMENT_TIMEOUT_MS} -c lock_timeout={STATEMENT_TIMEOUT_MS}",
+        pg_config.get_options().unwrap_or_default()
     );
     pg_config.options(&options);
     let mut client = pg_config
@@ -474,6 +647,10 @@ fn open_authority(
     .map_err(|error| storage(endpoint, &error))?;
     tx.commit().map_err(|error| storage(endpoint, &error))?;
 
+    let before_init: Option<i64> = client
+        .query_opt("SELECT initialized_at FROM store_state WHERE id = 1", &[])
+        .map_err(|error| storage(endpoint, &error))?
+        .map(|row| row.get(0));
     client
         .execute(
             "INSERT INTO store_state (id, initialized_at, last_wall_secs)
@@ -483,6 +660,38 @@ fn open_authority(
         )
         .map_err(|error| storage(endpoint, &error))?;
 
+    if let Some(path) = witness {
+        let actual: i64 = client
+            .query_one("SELECT initialized_at FROM store_state WHERE id = 1", &[])
+            .map_err(|error| storage(endpoint, &error))?
+            .get(0);
+        let had_witness = prior_witness.is_some();
+        let mut state = prior_witness.unwrap_or_else(|| StoreState::fresh(actual));
+        if (had_witness && (before_init != Some(actual) || state.initialized_at != actual))
+            || (!had_witness && before_init.is_some())
+        {
+            let reason = "PostgreSQL nonce authority was missing or rebuilt, or lacked its witness";
+            state.quarantine(now.wall_secs, reason.to_string());
+            tracing::warn!(
+                endpoint,
+                reason,
+                "PostgreSQL nonce authority is quarantined; refusing new authentications"
+            );
+        }
+        state.initialized_at = actual;
+        if state
+            .remaining_hold_secs(
+                now.wall_secs,
+                window_secs
+                    .saturating_mul(2)
+                    .saturating_add(STORAGE_RECOVERY_MARGIN_SECS),
+            )
+            .is_none()
+        {
+            state.clear_quarantine();
+        }
+        state.save(path)?;
+    }
     Ok(client)
 }
 
@@ -619,9 +828,7 @@ fn register_once(
 
 /// Whether the server refused the insert because the row already exists.
 fn unique_violation(error: &postgres::Error) -> bool {
-    error
-        .code()
-        .is_some_and(|code| code.code() == "23505")
+    error.code().is_some_and(|code| code.code() == "23505")
 }
 
 /// Maps a driver error to the store's own error type.
@@ -666,9 +873,7 @@ pub fn redact_dsn(dsn: &str) -> String {
         .filter_map(|pair| {
             let (name, _) = pair.split_once('=')?;
             match name.to_ascii_lowercase().as_str() {
-                "host" | "hostaddr" | "port" | "dbname" | "user" => {
-                    Some(pair.to_string())
-                }
+                "host" | "hostaddr" | "port" | "dbname" | "user" => Some(pair.to_string()),
                 // Named and dropped rather than printed: this is the whole point of the
                 // function. `sslpassword` is the same idea under a different key.
                 "password" | "sslpassword" => Some(format!("{name}=…")),
@@ -730,15 +935,20 @@ mod tests {
     /// The DSN is redacted by name, in both spellings, before it can reach a log.
     #[test]
     fn a_dsn_loses_its_password_before_it_is_reported() {
-        let uri = redact_dsn("postgresql://wsnet:sup3rsecret@db.internal:5432/nonces?sslmode=require");
+        let uri =
+            redact_dsn("postgresql://wsnet:sup3rsecret@db.internal:5432/nonces?sslmode=require");
         assert!(
             !uri.contains("sup3rsecret"),
             "the password must not survive redaction: {uri}"
         );
-        assert!(uri.contains("db.internal:5432"), "the endpoint is still useful: {uri}");
+        assert!(
+            uri.contains("db.internal:5432"),
+            "the endpoint is still useful: {uri}"
+        );
         assert!(uri.contains("nonces"), "the database is still named: {uri}");
 
-        let keywords = redact_dsn("host=10.0.0.5 port=5432 dbname=nonces user=wsnet password=sup3rsecret");
+        let keywords =
+            redact_dsn("host=10.0.0.5 port=5432 dbname=nonces user=wsnet password=sup3rsecret");
         assert!(
             !keywords.contains("sup3rsecret"),
             "a keyword DSN must be redacted too: {keywords}"
@@ -765,7 +975,9 @@ mod tests {
         assert!(!is_remote_dsn("host=/var/run/postgresql dbname=nonces"));
         assert!(!is_remote_dsn("host=localhost"));
 
-        assert!(is_remote_dsn("postgresql://user:pw@db.internal:5432/nonces"));
+        assert!(is_remote_dsn(
+            "postgresql://user:pw@db.internal:5432/nonces"
+        ));
         assert!(is_remote_dsn("postgresql://user@10.0.0.5/nonces"));
         assert!(is_remote_dsn("host=10.0.0.5 port=5432"));
     }

@@ -46,6 +46,7 @@ fn auth() -> AuthFields {
         key_id: "k1".to_string(),
         node_id: "node-a".to_string(),
         attempt_id: [0x11; 16],
+        candidate_group_id: [0x12; 16],
         ts: 1_700_000_000,
         nonce: [0x22; 32],
         capabilities: vec!["flow.credit".to_string()],
@@ -72,6 +73,7 @@ fn authok() -> AuthOkFields {
 /// reproducible by a peer that stores its object fields in any order.
 const AUTH_CANONICAL: &str = concat!(
     r#"{"attempt_id":"11111111111111111111111111111111","#,
+    r#""candidate_group_id":"12121212121212121212121212121212","#,
     r#""capabilities":["flow.credit"],"#,
     r#""hub_id":"hub-a","#,
     r#""key_id":"k1","#,
@@ -128,6 +130,8 @@ fn expected_auth_mac() -> [u8; 32] {
     }
     push(&mut input, b"attempt_id");
     push(&mut input, &auth.attempt_id);
+    push(&mut input, b"candidate_group_id");
+    push(&mut input, &auth.candidate_group_id);
     push(&mut input, b"capabilities");
     input.extend_from_slice(&(auth.capabilities.len() as u32).to_be_bytes());
     for capability in &auth.capabilities {
@@ -227,29 +231,29 @@ fn the_frozen_vector_matches() {
     let derived = session_keys(&psk(), &auth(), &authok());
     assert_eq!(
         hex(derived.transcript().as_slice()),
-        "2eafb355de56f9fc7872a77a101ca81de590f2e2436762aee20b6e4370875102",
+        "e5be0c6ca826c2843f3d9d477952d61b63c72cfa370303b422b18efdcb518fa0",
         "the transcript changed"
     );
     assert_eq!(
         hex(derived.message_key(wsnet_crypto::Direction::ClientToServer)),
-        "3ad8a91bd4a3490e6334a52e64cf2ae2b918381b160ef51b046e33fb90de38c8",
+        "1d77b158612906596b0c91ad482886d5d3273d22c358c6e5a144635e57cf3822",
         "K_c2s changed"
     );
     assert_eq!(
         hex(derived.message_key(wsnet_crypto::Direction::ServerToClient)),
-        "ae24097d4167cd1645321fbc53f1da6de4873de458c467e109cd68b42f45f22f",
+        "298a4eec10ae1ad6f608901b3a03bcfe8b9ebde22457f624e49b576267a719fd",
         "K_s2c changed"
     );
-    assert_eq!(hex(derived.bind_key()), "33b733b513891d93e331aafc04b6bbb7c28085a905af8c0ba2c57f043fbc2c2a", "K_bind changed");
+    assert_eq!(hex(derived.bind_key()), "9476ac68d4430e41151e9ba646d0fafd66f085436912687ced7d67536dece9c0", "K_bind changed");
     assert_eq!(
         hex(&auth_mac(&psk(), &auth())),
-        "39eba054678b7c61920f2555ef2f6714c9fedd3522676e607940f37320a1ead7",
+        "640708b7ab0523c0f4a5ce1f74391aed8f5397f07e30c4ad238c531931ebb394",
         "the Auth MAC changed"
     );
     let auth_mac = auth_mac(&psk(), &auth());
     assert_eq!(
         hex(&authok_mac(&psk(), &auth_mac, &authok())),
-        "a5c0e3183d94789a88dc7b76c6f17298cd11e29795e10b249c2315abbce61a26",
+        "fc31f1c8b6c9b559e61250aa391b7483c6a76d478c8ad679688f23400aa50cf5",
         "the AuthOk MAC changed"
     );
 }

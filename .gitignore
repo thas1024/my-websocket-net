@@ -5,3 +5,6 @@
 # 日志与系统文件
 *.log
 .DS_Store
+
+# 构建产物：任意深度的 target 目录（含 crates/*/target 与嵌套误放目录）
+**/target/
