@@ -19,7 +19,7 @@
 //!   shuts the write half down only once every byte below `final_offset` reached
 //!   it, so a `Fin` that overtakes its data cannot truncate the stream.
 
-use std::future::Future;
+use std::future::{poll_fn, Future};
 use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::pin::Pin;
@@ -33,7 +33,8 @@ use wsnet_limits::{MAX_TCP_PAYLOAD, MAX_UDP_PAYLOAD, UDP_QUEUE_TTL_DEFAULT_MS};
 use wsnet_routing::{AclAction, AclQuery, Proto};
 use wsnet_session::{
     push_pending_business, DatagramFields, DatagramWindow, OpenFields, OpenResultFields,
-    OpenStatus, PushOutcome, ResetReason, SessionEvent, SessionHandle,
+    OpenStatus, PushOutcome, ResetReason, SessionError, SessionEvent, SessionHandle,
+    SubmissionError,
 };
 
 use crate::egress::EgressPolicy;
@@ -74,6 +75,30 @@ pub(crate) fn system_resolver() -> Arc<dyn AddressResolver> {
 /// `Data` record and a slow peer cannot make this task buffer more than one
 /// record's worth of un-delivered bytes.
 const READ_CHUNK: usize = MAX_TCP_PAYLOAD;
+
+/// Safety-net interval for a refused push whose release notification is missed.
+///
+/// `deliver` and `send_fin_business` are synchronous admission calls: a refusal is
+/// backpressure, not a verdict, and the only correct reaction is to wait for the
+/// release and retry. The engine has exactly the notification needed —
+/// [`SessionHandle::register_queue_waker`] covers both the queue-budget release and
+/// the business-staging release — and the arm in [`HubExit::pump`] is woken by it.
+///
+/// One race remains: a release that happens between the refused call and the
+/// registration is not remembered by the engine, so that wakeup is lost. This timer
+/// is the bound on what the race can cost. It is the Hub's own supervisor cadence
+/// (250 ms) on purpose — a stream that is genuinely stuck must not cost more wakeups
+/// than the Hub's existing timers, and no release that matters is faster than the
+/// carrier write or the peer's credit report behind it. It is armed only while
+/// something is actually waiting, so an idle stream pays nothing.
+///
+/// The interval also bounds the one side effect a retry can have: a retry that gets
+/// past credit and reaches the queue-budget refusal has already sealed a fresh
+/// packet number (the engine allocates before it reserves), and `REPLAY_WINDOW`
+/// bounds how far ahead of the settled frontier those may run. Notification-driven
+/// retries are tied to real releases; this timeout retries at most four times a
+/// second per stuck stream.
+const PUSH_RETRY_INTERVAL: Duration = Duration::from_millis(250);
 
 /// Detail used when a stream cannot be dialled because there is no runtime.
 const DETAIL_NO_RUNTIME: &str = "hub exit needs an async runtime to dial";
@@ -382,6 +407,17 @@ impl HubExit {
     /// The loop is deliberately single-threaded: one task owns the socket, so
     /// there is no shared buffer to guard, and the session's own event loop is
     /// never involved (section 7.5).
+    ///
+    /// Admission is synchronous, so a *refusal* has to be turned into a wait by
+    /// this task. That was the difference between a slow stream and a stalled one:
+    /// the read arm below is disabled while `pending` still holds bytes, so a
+    /// refused `deliver` used to park the task on `events.recv()` alone — and on a
+    /// stream whose only missing wakeup was a queue release, no event ever
+    /// followed. The target's answer stayed in the local buffer with nothing
+    /// queued in the session, which looked like a peer that had stopped reading.
+    /// The two wait arms at the bottom make the refusal a wait instead: the engine's
+    /// release notification is the normal wakeup (a release the engine does not
+    /// remember is covered by [`PUSH_RETRY_INTERVAL`]).
     async fn pump(
         &self,
         socket: &mut TcpStream,
@@ -413,11 +449,22 @@ impl HubExit {
 
             // Section 7.2: the target's end of stream is a half-close.
             if target_eof && pending.is_empty() && !fin_sent {
-                if self.handle.send_fin_business(self.stream_id).is_err() {
-                    return;
+                match self.handle.send_fin_business(self.stream_id) {
+                    Ok(_) => {
+                        fin_sent = true;
+                        self.session.flush_outbound();
+                    }
+                    // R17 N1: a full business staging cache is a *zero-consumption*
+                    // refusal and the engine keeps the declaration retryable, so the
+                    // half-close is not lost — it is queued by the retry below. This
+                    // used to return: the target had ended, the peer never saw the
+                    // end of the stream, and its reader waited for an EOF that could
+                    // no longer be sent.
+                    Err(SessionError::Submission(SubmissionError::StagingFull)) => {}
+                    // Every other refusal is terminal for this half-close, exactly as
+                    // `send_fin_business` documents.
+                    Err(_) => return,
                 }
-                fin_sent = true;
-                self.session.flush_outbound();
             }
 
             // Section 7.2: shut the write half down only after everything below
@@ -431,6 +478,15 @@ impl HubExit {
             if fin_sent && write_shutdown {
                 return;
             }
+
+            // Whether the wait below has a reason behind it: bytes the peer has not
+            // accepted yet, or a half-close the staging cache refused. Read as a plain
+            // boolean so no select arm has to borrow the buffers the arms below own.
+            let blocked = !pending.is_empty() || (target_eof && !fin_sent);
+            // Registration state of the release arm below. False on the first poll of
+            // this `select!` (which registers this task and parks); true afterwards, so
+            // the wakeup itself completes the arm and the loop retries the refused push.
+            let mut release_registered = false;
 
             tokio::select! {
                 // Backpressure is a paused read, never a dropped byte (section 7.5).
@@ -488,6 +544,28 @@ impl HubExit {
                         ),
                     }
                 }
+                // Section 7.5: a refused push is a wait, not a stall, and a
+                // `Progress` is not the only release that can end it — a queue permit
+                // returned or a staged identity dropped frees the budget too, and
+                // neither of those is a session event. `register_queue_waker` covers
+                // both, so the first poll registers and the wakeup itself completes
+                // this arm, which sends the loop back to the retry at the top. That is
+                // the difference between a retry driven by the release and a spin: the
+                // registration is notification only, and re-reading the budget (the
+                // retry) is the caller's job.
+                _ = poll_fn(|cx| {
+                    if release_registered {
+                        return std::task::Poll::Ready(());
+                    }
+                    self.handle.register_queue_waker(cx);
+                    release_registered = true;
+                    std::task::Poll::Pending
+                }), if blocked => {}
+                // The safety net for the one race the notification cannot cover: a
+                // release that happens between the refusal and the registration above
+                // is not remembered by the engine. Armed only while `blocked`, so an
+                // idle stream pays for no timer at all.
+                _ = tokio::time::sleep(PUSH_RETRY_INTERVAL), if blocked => {}
             }
         }
     }
