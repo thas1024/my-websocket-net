@@ -98,7 +98,7 @@
 
 ## 6. 本机验证约定
 
-Rust 2021；冻结 MSRV 1.75，最终验证在 R18。便携工具位于工作区 `.tools`（项目根目录上一级），可参考已有环境脚本 `../_net/env.ps1`；不要假设系统 PATH 已有 git/cargo。设置项目 `target/rust-tmp` 为 TEMP/TMP，避免测试 scratch 再落到项目根目录。保留 Cargo 缓存以免无谓全量重编译。
+Rust 2021；MSRV **1.88**（2026-10-20 R18 裁定：由冻结 `Cargo.lock` 依赖图真实下界决定——`icu_*` 2.3.x 与 `time` 0.3.55 声明 1.88 且为 edition2024，原声明 1.75 与之冲突、`cargo +1.75` 原生失败；已用 `cargo +1.88.0 check --workspace --all-targets` exit 0 实测）。便携工具位于工作区 `.tools`（项目根目录上一级），可参考已有环境脚本 `../_net/env.ps1`；不要假设系统 PATH 已有 git/cargo。设置项目 `target/rust-tmp` 为 TEMP/TMP，避免测试 scratch 再落到项目根目录。保留 Cargo 缓存以免无谓全量重编译。
 
 ```powershell
 # 从项目根目录执行；先设置便携工具环境和 TEMP/TMP。
