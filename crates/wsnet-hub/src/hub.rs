@@ -1356,6 +1356,32 @@ impl Hub {
         Some(handle.stream_phase_trace())
     }
 
+    /// A cloneable, non-owning, read-only probe of one live node session's
+    /// owner-release end points (R10 E2-d, Hub side).
+    ///
+    /// [`Self::stream_phase_trace`] and the numeric snapshots above resolve through
+    /// [`Self::session_for_node`], so they cannot answer once the session leaves the
+    /// Hub's table — and the retained closed-session record is a copy taken at the
+    /// release edge, *before* the session's own pump (with its bounded retained-POST
+    /// fallback queue and accounted backlog) drops. So neither surface can show
+    /// whether the engine's own byte owners really returned afterwards.
+    ///
+    /// [`wsnet_session::SessionOwnerProbe`] is exactly that observation: it holds no
+    /// `SessionHandle`, no `Inner`, no permit and no lease, only the session's three
+    /// `Arc<Semaphore>` allocations (so `available_permits()` stays readable once the
+    /// session is dropped) and a `Weak` to the bounded event FIFO, so it can neither
+    /// keep a session alive nor release anything. This accessor mirrors the Node's
+    /// existing `HubSession::owner_probe` for the Hub side: it resolves the live
+    /// session through the same registry-lease/session-table lookup, clones the
+    /// handle, and every Hub lock is released before the probe is built.
+    ///
+    /// It is an observation only: it grants, reserves, refunds, resets and advances
+    /// nothing, and nothing in the Hub consults it.
+    pub fn session_owner_probe(&self, node_id: &str) -> Option<wsnet_session::SessionOwnerProbe> {
+        let handle = self.session_for_node(node_id)?.handle.clone();
+        Some(handle.owner_probe())
+    }
+
     /// The retained numeric release record of the most recently closed session for
     /// `node_id` (R10 F1 close, read-only).
     ///

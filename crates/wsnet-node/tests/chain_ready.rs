@@ -29,7 +29,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -87,11 +87,32 @@ fn toml_path(path: &std::path::Path) -> String {
     path.display().to_string().replace('\\', "/")
 }
 
+/// A loopback TCP port that is free *and* has not already been handed to another case.
+///
+/// `bind(127.0.0.1:0)` releases the chosen port the instant the listener drops, and the
+/// OS may hand that same ephemeral port to the next bind — which the four cases of this
+/// binary can do concurrently, each taking ports for its own nodes. Two cases that
+/// receive the same number then race to bind it, and the loser fails at `Node::start`
+/// with `AddrInUse`: a fixture collision, not a product failure. Remembering every port
+/// this binary has already handed out keeps the fixture's own allocations distinct; it
+/// changes nothing the product does, and it weakens no case (every case still binds
+/// real loopback sockets and every assertion is untouched).
 async fn free_port() -> u16 {
-    let listener = TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind loopback");
-    listener.local_addr().expect("local addr").port()
+    static TAKEN: OnceLock<Mutex<BTreeSet<u16>>> = OnceLock::new();
+    loop {
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind loopback");
+        let port = listener.local_addr().expect("local addr").port();
+        let fresh = TAKEN
+            .get_or_init(|| Mutex::new(BTreeSet::new()))
+            .lock()
+            .expect("free port set")
+            .insert(port);
+        if fresh {
+            return port;
+        }
+    }
 }
 
 /// A real target that writes its banner the instant it accepts, then half-closes.
@@ -1833,6 +1854,17 @@ final = "server"
     let probe_initial_at_unix_ms = unix_ms();
     let probe_initial_bytes = hop1_probe.bytes_in_use();
     let probe_initial_slots = hop1_probe.fifo_slots_at_producer_drop();
+    // R10 E2-d, Hub side: the same non-owning observation taken from the Hub's own
+    // session for the cut middle hop, while that session is demonstrably still in the
+    // Hub's table. The retained closed-session record is a *copy taken at the release
+    // edge*, before the session's pump (and its bounded retained-POST fallback queue)
+    // drops, so it cannot show whether the engine's byte owners really returned; this
+    // probe is the only surface that can, and it owns nothing.
+    let hub_hop1_probe = hub
+        .session_owner_probe("hop1")
+        .expect("the Hub's session for the cut middle hop is live at the cut");
+    let hub_probe_initial_at_unix_ms = unix_ms();
+    let hub_probe_initial_bytes = hub_hop1_probe.bytes_in_use();
 
     // The application's stream ends rather than hanging on a chain whose middle
     // hop is gone.
@@ -1973,6 +2005,29 @@ final = "server"
     let probe_final_bytes = hop1_probe.bytes_in_use();
     let probe_final_slots = hop1_probe.fifo_slots_at_producer_drop();
     let hub_hop1_residency = hub.retained_closed_stream_residency("hop1");
+
+    // R10 E2-d, Hub side: the real end of the cut Hub session's byte owners. The
+    // retained record above is a copy taken inside `Hub::close_session`, before that
+    // session's pump — which still owns its bounded retained-POST fallback queue and
+    // its accounted backlog at that instant — is dropped, so a queued-byte figure in
+    // it is not a residue claim. This probe is the release-completion signal: the
+    // session is already out of the Hub's table, and the probe is read until the
+    // engine's own semaphores are back at their full capacity (the FIFO allocation
+    // gone and every `Inner` field dropped) or the same test window is spent. It owns
+    // nothing, so waiting on it cannot release anything.
+    let mut hub_probe_release_unix_ms: Option<u128> = None;
+    while hub_probe_release_unix_ms.is_none() {
+        if hub_hop1_probe.all_owners_released() {
+            hub_probe_release_unix_ms = Some(unix_ms());
+            break;
+        }
+        if Instant::now() >= observe_until {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let hub_probe_final_at_unix_ms = unix_ms();
+    let hub_probe_final_bytes = hub_hop1_probe.bytes_in_use();
 
     // R10 F1 close: one last read of the Hub's retained closed-session residue, so
     // the release edges of a session that left the table while the loop was ending
@@ -2177,6 +2232,24 @@ final = "server"
                  read as a zero)"
             .to_string(),
     });
+    report.push(format!(
+        "[R10-F1/F2] E2D_HUB_OWNERS_RELEASED hub:hop1 source=hub.session_owner_probe \
+         session_id={:?} session_epoch={:?} taken_at_unix_ms={hub_probe_initial_at_unix_ms} \
+         initial_bytes_in_use=(data={},control={},flow={}) raw_time_unix_ms={hub_probe_final_at_unix_ms} \
+         released_at_unix_ms={hub_probe_release_unix_ms:?} final_bytes_in_use=(data={},control={},flow={}) \
+         fifo_deallocated={} inner_fields_dropped={} all_owners_released={}",
+        hub_hop1_probe.session_id(),
+        hub_hop1_probe.session_epoch(),
+        hub_probe_initial_bytes.0,
+        hub_probe_initial_bytes.1,
+        hub_probe_initial_bytes.2,
+        hub_probe_final_bytes.0,
+        hub_probe_final_bytes.1,
+        hub_probe_final_bytes.2,
+        hub_hop1_probe.fifo_deallocated(),
+        hub_hop1_probe.inner_fields_dropped(),
+        hub_hop1_probe.all_owners_released()
+    ));
     report.push(format!(
         "[R10-F1/F2] E2D_EPOCH_CONTROL node:hop2 session_id={:?} session_epoch={:?} (the \
          still-connected session's probe; its id/epoch must differ from the cut session's)",
@@ -2511,24 +2584,54 @@ final = "server"
             hop1_probe.inner_fields_dropped()
         ));
     }
+    // R10 E2-d / F1 close: the Hub's retained closed-session record, read for exactly
+    // what it is.
+    //
+    // The copy is taken inside `Hub::close_session`, *after* that teardown released the
+    // session's installed legs through the engine's own release edge, but *before* the
+    // session entry — and with it the pump that still owns the session's bounded
+    // retained-POST fallback queue and accounted backlog — drops. So the leg-scope
+    // figures must already be zero at that edge: those are the owners this teardown
+    // really released, and a non-zero there would be the residue the account forbids.
+    // The two outbound *queue* lanes are not a leg-scope figure: a record already
+    // accepted into the session's own queue is owned by that queue until the entry
+    // drops, and the live samples above show which records they are (the session's own
+    // outbound lane minus the retained-POST queue's framed bytes). They are printed and
+    // are never read as a release. The release itself is required separately, below,
+    // from the Hub-side owner probe: the engine's real semaphores back at full
+    // capacity, its FIFO allocation gone and every `Inner` field dropped.
     match hub_hop1_residency {
         Some(residency)
             if residency.streams == 0
                 && residency.flow_granted_bytes == 0
                 && residency.retransmit_bytes == 0
                 && residency.reorder_bytes == 0
-                && residency.data_queued_bytes == 0
-                && residency.control_queued_bytes == 0
                 && residency.event_slots_used == 0 => {}
         Some(residency) => violations.push(format!(
-            "hub:hop1: the retained closed-session residency copied at the real release is not \
-             zero: {residency:?}"
+            "hub:hop1: the retained closed-session residency copied at the real release still \
+             holds leg-scope ownership (streams/flow/retransmit/reorder/event slots): {residency:?}"
         )),
         None => violations.push(
             "hub:hop1: the retained closed-session residency row is missing or was evicted; a \
              missing row is not a zero reading"
                 .to_string(),
         ),
+    }
+    // The release-completion signal for the cut Hub session. The copy above cannot show
+    // it (it predates the pump's drop), and the live surfaces stop resolving the session
+    // the instant it leaves the table; this probe owns nothing and reads the real
+    // semaphores, so "every owner returned" is a measurement here rather than an
+    // inference from the table's absence. A queued-byte figure in the copy is only a
+    // transient of that pending drop, and this is what distinguishes it from a leak.
+    if !hub_hop1_probe.all_owners_released() {
+        violations.push(format!(
+            "hub:hop1: the Hub-side owner probe still reports owned resources after the cut \
+             session left the table: final_bytes_in_use={hub_probe_final_bytes:?} \
+             fifo_deallocated={} inner_fields_dropped={} released_at_unix_ms={hub_probe_release_unix_ms:?} \
+             (E2-d requires every real byte owner of the Hub engine to return)",
+            hub_hop1_probe.fifo_deallocated(),
+            hub_hop1_probe.inner_fields_dropped()
+        ));
     }
 
     if requests.post.load(Ordering::SeqCst) == 0 && requests.sse.load(Ordering::SeqCst) == 0 {
