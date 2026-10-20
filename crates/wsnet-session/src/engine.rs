@@ -2996,6 +2996,15 @@ struct Inner {
     /// How many `Ready` records were dispatched to this side's consumer (R10 D5-a,
     /// read-only; see [`StreamLifecycleCounts::ready_events`]).
     ready_events: AtomicU64,
+    /// Stream-retirement epoch (R18O, read-only wake).
+    ///
+    /// [`SessionHandle::close_stream`] bumps this after the engine has really
+    /// forgotten the stream, so an observer that still owns that stream's business
+    /// bytes can wake and re-read the live set instead of waiting for a submission
+    /// allowance that may never change. It publishes a monotone count and nothing
+    /// else: no budget, credit, acknowledgement, terminal or stream state, and no
+    /// engine decision consults it.
+    stream_retirement: watch::Sender<u64>,
     /// The bounded numeric phase ring (R10 D5-b/D2).
     ///
     /// A short-lived `std::sync::Mutex` and nothing else: no `await` is taken while
@@ -3398,6 +3407,10 @@ impl Session {
             owner_cancels: AtomicU64::new(0),
             open_results_ok: AtomicU64::new(0),
             ready_events: AtomicU64::new(0),
+            stream_retirement: {
+                let (retirement, _) = watch::channel(0u64);
+                retirement
+            },
             phase_trace: Mutex::new(PhaseTraceRing::default()),
             config,
             submission,
@@ -3680,6 +3693,19 @@ impl SessionHandle {
     /// supplement or extends a recovery selection.
     pub fn next_submission_budget_change(&self) -> Option<std::time::Instant> {
         self.inner.submission.next_budget_change()
+    }
+
+    /// Subscribe to the stream-retirement edge (R18O; read-only wake).
+    ///
+    /// Subscribe **before** checking [`Self::stream_numbers`]: a retirement racing
+    /// that check then still wakes the subscriber. The delivered value is the
+    /// monotone `close_stream` count — it names that the live set changed, never
+    /// which bytes were delivered, acknowledged or refunded — and no engine decision
+    /// reads this channel. It exists so a carrier holding business bytes for a stream
+    /// can be woken by the engine's own release edge instead of waiting for a
+    /// submission-allowance change that may never come (`recheck_at: None`).
+    pub fn subscribe_stream_retirement(&self) -> watch::Receiver<u64> {
+        self.inner.stream_retirement.subscribe()
     }
 
     /// Number of live streams.
@@ -6225,7 +6251,12 @@ impl SessionHandle {
             .lock()
             .expect("streams mutex")
             .remove(&stream_id);
-        self.inner.close_stream_calls.fetch_add(1, Ordering::AcqRel);
+        let retired = self.inner.close_stream_calls.fetch_add(1, Ordering::AcqRel) + 1;
+        // Publish the retirement edge only after the state is really gone (R18O): an
+        // observer that still owns this stream's business bytes wakes here, re-reads
+        // the live set and decides for itself. The published value is the release-edge
+        // count, not a claim about any business byte.
+        self.inner.stream_retirement.send_replace(retired);
         // The release edge itself, in the session's own sequence (R10 D5-b/D2).
         self.note_phase(stream_id, StreamPhase::Retired);
     }
@@ -9234,6 +9265,40 @@ mod tests {
         assert_eq!(closed.reorder_bytes, 0);
         assert_eq!(closed.data_queued_bytes, 0);
         assert_eq!(closed.event_slots_used, baseline.event_slots_used);
+    }
+
+    /// R18O: `close_stream` publishes the retirement edge exactly when the engine has
+    /// forgotten the stream, so a carrier that still owns that stream's business bytes
+    /// can be woken by the release itself instead of waiting for a submission-budget
+    /// change that may never come (`AllowanceExhausted { recheck_at: None }`).
+    #[tokio::test]
+    async fn closing_a_stream_wakes_the_retirement_observer() {
+        let mut config = node_config();
+        config.session_window_bytes = 256 * 1024;
+        let session = Session::new(config, keys());
+        let node = session.handle.clone();
+        node.set_state(SessionState::Ready);
+        let mut retired = node.subscribe_stream_retirement();
+        assert!(
+            !retired.has_changed().expect("the observer channel is open"),
+            "no stream has retired yet"
+        );
+        let (stream_id, _) = node
+            .open(Destination::address("a", 1), vec![], Proto::Tcp, [1u8; 16])
+            .expect("the session admits the Open");
+        assert!(
+            node.stream_numbers(stream_id).is_some(),
+            "the engine owns the live stream before the release"
+        );
+        node.close_stream(stream_id);
+        assert!(
+            node.stream_numbers(stream_id).is_none(),
+            "the engine has forgotten the stream the observer will be told about"
+        );
+        tokio::time::timeout(Duration::from_secs(1), retired.changed())
+            .await
+            .expect("close_stream must publish the retirement edge")
+            .expect("the observer channel stays open");
     }
 
     /// The owner probe is non-owning: a deliberately held core owner keeps every

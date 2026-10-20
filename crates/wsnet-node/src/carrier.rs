@@ -130,7 +130,7 @@ impl PostLaneId {
 /// How many lanes [`Ledger::post_lane_events`] accounts for.
 const POST_LANE_COUNT: usize = 2;
 /// How many decision points each POST lane records.
-const POST_LANE_EVENTS: usize = 7;
+const POST_LANE_EVENTS: usize = 8;
 
 /// One POST lane decision point (R08 F1 lane observation).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -156,6 +156,12 @@ pub(crate) enum PostLaneEvent {
     /// behind two unfundable ones. This counter makes that decision visible; it is
     /// a count of attempts, never a claim that they were funded.
     FreshProbe,
+    /// A refused body was released because **every business stream it covers has
+    /// retired** (R18O, R08 E4). The engine reported those stream ids gone, so the
+    /// sealed bytes can never reach a receiver and keeping their queue permit would
+    /// be pure residence. This is terminal cleanup: it is not a delivery, an
+    /// acknowledgement or a refund, and no business identity changes.
+    RetiredPark,
 }
 
 impl PostLaneEvent {
@@ -168,6 +174,7 @@ impl PostLaneEvent {
             PostLaneEvent::BudgetWait => 4,
             PostLaneEvent::FatalStop => 5,
             PostLaneEvent::FreshProbe => 6,
+            PostLaneEvent::RetiredPark => 7,
         }
     }
 }
@@ -203,6 +210,12 @@ pub struct PostLaneCounts {
     pub control_fresh_probes: usize,
     /// Fresh-batch attempts made while the bulk lane's park was already full.
     pub data_fresh_probes: usize,
+    /// Refused bodies the control lane released because every covered stream had
+    /// retired (R18O; terminal cleanup, never a delivery).
+    pub control_retired_park_releases: usize,
+    /// Refused bodies the bulk lane released because every covered stream had
+    /// retired (R18O; terminal cleanup, never a delivery).
+    pub data_retired_park_releases: usize,
     /// Refused bodies the control lane holds right now (gauge, R08 F1 repair-11).
     pub control_parked_depth: usize,
     /// Refused bodies the bulk lane holds right now (gauge, R08 F1 repair-11).
@@ -681,6 +694,8 @@ impl InboundBudget {
             data_fatal_stops: read(PostLaneId::Data, PostLaneEvent::FatalStop),
             control_fresh_probes: read(PostLaneId::Control, PostLaneEvent::FreshProbe),
             data_fresh_probes: read(PostLaneId::Data, PostLaneEvent::FreshProbe),
+            control_retired_park_releases: read(PostLaneId::Control, PostLaneEvent::RetiredPark),
+            data_retired_park_releases: read(PostLaneId::Data, PostLaneEvent::RetiredPark),
             control_parked_depth: self.inner.parked_depth[PostLaneId::Control.index()]
                 .load(Ordering::Acquire),
             data_parked_depth: self.inner.parked_depth[PostLaneId::Data.index()]

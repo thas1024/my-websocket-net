@@ -1050,6 +1050,39 @@ impl PostPark {
         }
     }
 
+    /// Releases every held body whose business streams have **all** retired (R18O).
+    ///
+    /// This is the park's one terminal exit besides delivery. A refused body can stay
+    /// parked for as long as its submission allowance refuses it; when the allowance's
+    /// own answer is `AllowanceExhausted { recheck_at: None }` there is no self-driven
+    /// budget change left to wait for, so without this exit the body's business bytes
+    /// keep their queue permit forever even though their streams are long gone. When
+    /// the engine reports every stream a body covers as forgotten, the sealed bytes
+    /// have no possible receiver, and dropping them returns exactly the residence the
+    /// failed generation had charged (R08 E4).
+    ///
+    /// It is **not** a delivery, an acknowledgement or a refund: nothing is marked
+    /// sent, no terminal or business identity moves, and the lifetime/rolling charge
+    /// the first attempt already spent stays spent. Dropping the [`PostBody`] releases
+    /// only the queue permit and the retained identities the body still owned. A body
+    /// with a live stream — or with an entry that cannot name a stream at all — is
+    /// never touched by this method (see [`ParkedPostBatch::origins_all_retired`]).
+    ///
+    /// Returns how many bodies were released.
+    fn release_retired(&mut self, is_live: impl Fn(u64) -> bool) -> usize {
+        let before = self.held();
+        self.parked
+            .retain(|batch| !batch.origins_all_retired(&is_live));
+        if self
+            .probe
+            .as_ref()
+            .is_some_and(|batch| batch.origins_all_retired(&is_live))
+        {
+            self.probe = None;
+        }
+        before - self.held()
+    }
+
     /// Returns a retried body to the owner it came from, without reordering the rest.
     fn put_back(&mut self, batch: ParkedPostBatch, from_probe: bool) {
         if from_probe {
@@ -1164,6 +1197,20 @@ async fn send_batch(
     }
 }
 
+/// Resolves on the engine's next stream-retirement edge, or never if that channel is
+/// closed (R18O).
+///
+/// The sender lives in the session `Inner` that this lane's [`CarrierAccounting`]
+/// keeps alive, so a closed channel means the whole session is gone; the lane's other
+/// arms (`feed.closed`, the submission-budget watch) then end it. Waiting forever
+/// here — instead of returning an error — keeps this wake from becoming a busy loop
+/// and from inventing a stop the engine did not report.
+async fn retirement_edge(retirements: &mut tokio::sync::watch::Receiver<u64>) {
+    if retirements.changed().await.is_err() {
+        std::future::pending::<()>().await;
+    }
+}
+
 /// One POST lane's loop: batch, send, retry, feed the response back.
 ///
 /// R08 F1 changes which work the loop can serve, not what a batch is. A batch the
@@ -1221,7 +1268,24 @@ async fn run_post_lane(lane: PostLane) {
         carrier,
         user_agent: &user_agent,
     };
+    // R18O: the engine's own release edge, subscribed once before the loop. A refused
+    // body whose streams all retire must be released even when the submission
+    // allowance has no self-driven change left (`AllowanceExhausted { recheck_at:
+    // None }`), so this wake — not the retry timer or the budget watch — is what makes
+    // the exit reachable. It carries a monotone retirement count only; the loop
+    // re-reads the live set itself.
+    let mut stream_retirements = ctx.accounting.subscribe_stream_retirement();
     loop {
+        // R18O: a parked body whose business streams have all retired can never be
+        // delivered, so its sealed bytes must not keep the queue permit they hold.
+        // The check runs before the retry so a released body is never re-attempted.
+        if park.held() > 0 {
+            let released =
+                park.release_retired(|stream_id| ctx.accounting.stream_is_live(stream_id));
+            if released > 0 {
+                feed.note(PostLaneEvent::RetiredPark);
+            }
+        }
         // Publish the lane's current held-body depth (R08 F1 repair-11): a gauge, read
         // back by tests, that no decision consults.
         feed.note_park_depth(park.held());
@@ -1243,6 +1307,9 @@ async fn run_post_lane(lane: PostLane) {
                     feed.note(PostLaneEvent::FatalStop);
                     return;
                 }
+                // R18O: a retirement can free the parked bodies this lane is
+                // holding; the loop top releases them.
+                () = retirement_edge(&mut stream_retirements) => continue,
             }
         }
 
@@ -1266,6 +1333,15 @@ async fn run_post_lane(lane: PostLane) {
                     // The retried body goes back to the owner it came from, so a
                     // later record of its entries still cannot overtake it.
                     park.put_back(batch, from_probe);
+                    // R18O: the body just retried may already be unreachable — a
+                    // stream can retire while its retry is in flight — so apply the
+                    // terminal exit here too instead of waiting for the next wake.
+                    if park.release_retired(|stream_id| ctx.accounting.stream_is_live(stream_id))
+                        > 0
+                    {
+                        feed.note(PostLaneEvent::RetiredPark);
+                        continue;
+                    }
                     // Independent fresh work, whenever the park is below its fixed
                     // **total** bound — the retry queue's own cap is deliberately not
                     // the gate, so a full retry queue still gets a fresh attempt.
@@ -1314,6 +1390,11 @@ async fn run_post_lane(lane: PostLane) {
                             }
                         }
                         () = wait_budget_deadline(deadline) => {}
+                        // R18O: this is the self-driven wake for `recheck_at: None`.
+                        // The allowance has no future change to wait for, but a stream
+                        // retirement does; the loop top then releases any park whose
+                        // origins are all gone and returns its queue permit.
+                        () = retirement_edge(&mut stream_retirements) => continue,
                         item = uplink.recv(), if room_for_more => match item {
                             Some(record) => {
                                 let held = hold_record(&mut pending, &mut retained, record);
@@ -1659,9 +1740,39 @@ pub const MAX_RETAINED_POST_RECORDS: usize = MAX_POST_BATCH_RECORDS;
 /// refunds anything, so a retry stays a new physical attempt of the same originals
 /// and a refusal stays "not started". `entries` are the rotation entries its records
 /// belong to, so a later record of one of them is never sent ahead of it.
+///
+/// An entry is a stream id when the producer named one; the R18O retirement exit uses
+/// exactly that association to tell "this body's bytes can still be received" from
+/// "every receiver is gone".
 struct ParkedPostBatch {
     body: PostBody,
     entries: Vec<Option<u64>>,
+}
+
+impl ParkedPostBatch {
+    /// Whether every business stream this body's records belong to has left the
+    /// engine (R18O).
+    ///
+    /// Deliberately an AND over **all** covered entries, and deliberately strict:
+    ///
+    /// * one still-live stream means the body still has a receiver, so discarding it
+    ///   would be data loss, not cleanup — the park keeps it;
+    /// * an unnamed entry (`None`: control, `Datagram`, the explicitly untagged path)
+    ///   is not stream-bound, so its retireability cannot be proven from the stream
+    ///   set and the park keeps it too;
+    /// * an empty entry list proves nothing and is kept.
+    ///
+    /// Only when the list is non-empty, every entry names a stream, and the engine no
+    /// longer owns any of those streams does this report `true`. The body's sealed
+    /// bytes then have no possible receiver; dropping them is terminal cleanup of
+    /// residence, never a delivery.
+    fn origins_all_retired(&self, is_live: impl Fn(u64) -> bool) -> bool {
+        !self.entries.is_empty()
+            && self
+                .entries
+                .iter()
+                .all(|entry| entry.is_some_and(|stream_id| !is_live(stream_id)))
+    }
 }
 
 /// The body of one POST attempt.
@@ -2588,6 +2699,142 @@ mod tests {
             "the fixture must be genuinely unfunded, not merely slow"
         );
         (accounting, body)
+    }
+
+    /// One accounted POST batch as the data lane parks it after a budget refusal,
+    /// together with the live session that owns the stream its records carry (R18O).
+    ///
+    /// The body is built exactly as [`send_batch`] builds it, so it owns the same
+    /// `OutboundPayload` owners and therefore the same data-queue permits: the
+    /// residence figures below are the shipped ones, not a fixture copy.
+    fn parked_accounted_batch() -> (
+        wsnet_session::SessionHandle,
+        CarrierAccounting,
+        PostPark,
+        u64,
+    ) {
+        use wsnet_routing::{Destination, Proto};
+        let session = outlet_session();
+        let handle = session.handle.clone();
+        let (stream_id, _) = handle
+            .open(
+                Destination::Address {
+                    host: "127.0.0.1".to_string(),
+                    port: 9,
+                },
+                Vec::new(),
+                Proto::Tcp,
+                [0x31; 16],
+            )
+            .expect("a stream");
+        handle
+            .send_data_business(stream_id, b"parked residence payload")
+            .expect("typed data");
+        let mut queue = session.outbound;
+        let mut batch = Vec::new();
+        let mut entries = Vec::new();
+        while let Ok((entry, envelope)) = queue.try_recv_tagged() {
+            if envelope.record().is_some() {
+                entries.push(entry);
+                batch.push(envelope);
+            }
+        }
+        assert_eq!(batch.len(), 1, "one typed Data record in the batch");
+        assert_eq!(
+            entries,
+            vec![Some(stream_id)],
+            "the engine tagged the record with its stream"
+        );
+        let encoded = post::encode(&batch).expect("the batch encodes");
+        let body = PostBody::for_batch(batch, encoded);
+        let mut park = PostPark::new();
+        park.park_refused(ParkedPostBatch { body, entries });
+        (
+            handle.clone(),
+            CarrierAccounting::new(handle),
+            park,
+            stream_id,
+        )
+    }
+
+    /// R18O, the **no-data-loss** half: while a parked body's stream is still live the
+    /// terminal release must not touch it, and its queue permit must stay held. A
+    /// release here would discard application bytes whose stream can still receive
+    /// them, which is exactly what this exit must never do.
+    #[test]
+    fn a_parked_body_with_a_live_stream_keeps_its_queue_permit() {
+        let (handle, accounting, mut park, stream_id) = parked_accounted_batch();
+        let before = accounting.queue_residency();
+        assert!(
+            before.data_queued_bytes > 0,
+            "the parked body owns the data-queue permit: {before:?}"
+        );
+        assert_eq!(park.held(), 1);
+        let released = park.release_retired(|id| handle.stream_numbers(id).is_some());
+        assert_eq!(
+            released, 0,
+            "a live stream's sealed bytes must never be discarded"
+        );
+        assert_eq!(park.held(), 1, "the body is still parked");
+        assert_eq!(
+            accounting.queue_residency().data_queued_bytes,
+            before.data_queued_bytes,
+            "releasing nothing must return no permit"
+        );
+        assert!(
+            handle.stream_numbers(stream_id).is_some(),
+            "the stream really is still live, so this was the strict case"
+        );
+    }
+
+    /// R18O, the **terminal exit**: once the engine has forgotten every stream the
+    /// body covers, its sealed bytes have no receiver, so the park drops the body and
+    /// the session's data-queue permit returns. This is cleanup of residence, not a
+    /// delivery: the release is asserted through the queue ledger only, and the
+    /// business/limitation semantics are untouched.
+    #[test]
+    fn a_parked_body_is_released_after_every_covered_stream_retires() {
+        let (handle, accounting, mut park, stream_id) = parked_accounted_batch();
+        assert!(
+            accounting.queue_residency().data_queued_bytes > 0,
+            "the parked body holds its permit before the retirement"
+        );
+        handle.close_stream(stream_id);
+        assert!(
+            handle.stream_numbers(stream_id).is_none(),
+            "the engine has forgotten the stream"
+        );
+        let released = park.release_retired(|id| handle.stream_numbers(id).is_some());
+        assert_eq!(
+            released, 1,
+            "the terminal exit must release the unreachable body"
+        );
+        assert_eq!(park.held(), 0);
+        assert_eq!(
+            accounting.queue_residency().data_queued_bytes,
+            0,
+            "the body's data-queue permit returns to the session budget"
+        );
+    }
+
+    /// R18O, the strictness half: a body whose records were queued without a stream
+    /// (`Datagram`, control, the explicitly untagged path) cannot be proven
+    /// unreachable from the stream set, so it is never released by this exit. An
+    /// empty entry list proves nothing either.
+    #[test]
+    fn a_parked_body_without_named_streams_is_never_released() {
+        let mut park = PostPark::new();
+        park.park_refused(ParkedPostBatch {
+            body: PostBody::Legacy(Bytes::from_static(b"untagged business")),
+            entries: vec![None],
+        });
+        park.park_refused(ParkedPostBatch {
+            body: PostBody::Legacy(Bytes::from_static(b"no entries at all")),
+            entries: Vec::new(),
+        });
+        let released = park.release_retired(|_| false);
+        assert_eq!(released, 0, "unprovable reachability is not a release");
+        assert_eq!(park.held(), 2);
     }
 
     /// An allowance denial at freeze is a Pending wait, not a carrier stop: the

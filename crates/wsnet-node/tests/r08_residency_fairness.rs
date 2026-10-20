@@ -2920,6 +2920,49 @@ async fn r08_real_http_dropped_request_releases_every_charge_to_baseline() {
     .await;
 }
 
+/// Waits for a **real complete liability proof round** and for the session to be in
+/// the contract's admissible state.
+///
+/// DESIGN §5.3/§308 make a complete independent proof round the fact that restores
+/// `Ready`: a round that has not completed inside its 2 s due point puts the session in
+/// `Degraded`, and §5.5's `select_hub` offers only a `Ready` session (the driver's
+/// `begin_open_or_refuse` applies the same rule to an `Open`). A single `Pong` is not
+/// that fact: it ends the carrier-receipt probe but does not complete a proof round, so
+/// "some control record was observed" must not be read as "recovered". This wait
+/// therefore names the contract's own observation — the engine's complete-round counter
+/// plus the session's lifecycle state — instead of inferring recovery from any control
+/// traffic.
+///
+/// Returns the complete-round count that satisfied the wait. The wait is bounded by
+/// `deadline`; every figure is an existing read-only counter and reading it grants
+/// nothing.
+async fn wait_for_complete_proof_round(
+    session: &wsnet_node::HubSession,
+    observed_completed: u64,
+    label: &str,
+    deadline: Instant,
+) -> u64 {
+    loop {
+        let counters = session.liability_counters();
+        if counters.completed_rounds > observed_completed
+            && session.is_ready()
+            && !session.liability_blocks_new_open()
+        {
+            return counters.completed_rounds;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the {label} fault never completed a fresh independent proof round within the \
+             bounded wait: completed_rounds {observed_completed} -> {} ready={} \
+             blocks_new_open={} counters={counters:?}",
+            counters.completed_rounds,
+            session.is_ready(),
+            session.liability_blocks_new_open(),
+        );
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+}
+
 /// The shared body of the two real carrier-fault cases above.
 ///
 /// What is asserted, and from which owner:
@@ -2931,14 +2974,17 @@ async fn r08_real_http_dropped_request_releases_every_charge_to_baseline() {
 /// * when the fault kills the uplink (`queue_stalls`), the node's bulk lane holds bytes
 ///   afterwards — a peak from the real producer, read at the same instant the
 ///   assertions run — and even that peak stays inside the session window;
-/// * after the fault window closes, the peer answers an authenticated `Pong` again,
-///   which requires a live uplink carrier and a decoded control record — not a local
-///   enqueue or an HTTP 200. A truncated **request** is not a dead **lane**: the
-///   short-write case reads the lane's own `data_fatal_stops` (zero) and the fresh
-///   echo flow to show the shipped retry/park path kept serving business on the same
-///   session, while the driver's attachment counter is asserted monotone rather than
-///   demanded to grow (R08 R-3). A *replaced* generation is proven separately, by the
-///   physical-carrier-exit case below;
+/// * after the fault window closes, the session completes a **fresh independent
+///   liability proof round** and returns to the contract's admissible state
+///   (§5.3/§308: the 2 s due point; §5.5: only `Ready` takes a new stream). That is
+///   the recovery fact this case waits for — a decoded `Pong` ends the carrier-receipt
+///   probe and is *not* a completed proof round, so it is only printed. A truncated
+///   **request** is not a dead **lane**: the short-write case reads the lane's own
+///   `data_fatal_stops` (zero) and the fresh echo flow to show the shipped retry/park
+///   path kept serving business on the same session, while the driver's attachment
+///   counter is asserted monotone rather than demanded to grow (R08 R-3). A
+///   *replaced* generation is proven separately, by the physical-carrier-exit case
+///   below;
 /// * the peer really received a **strict prefix**: the short-write proxy records the
 ///   body bytes it actually wrote to the Hub, so the test asserts
 ///   `0 < forwarded < declared` instead of inferring the truncation from the
@@ -3130,13 +3176,30 @@ async fn carrier_fault_release_case<F>(
     // on the wire: at least one request declared more body than the Hub received, the
     // prefix was non-empty, and the totals show strictly fewer bytes reached the peer
     // than were declared. The Hub therefore cannot have committed those batches.
+    //
+    // R18O observation timing: [`ProxyAction::ShortWrite`] counts the *decision* before
+    // it connects upstream, writes the head and records the prefix it really forwarded.
+    // Reading the record in the same instant as the decision is therefore a race against
+    // the proxy's own next few syscalls, and on a loaded parallel test binary that
+    // window can be missed by several milliseconds — which produced the observed
+    // `truncated=0` runs even though the fault was applied. The wait below is for the
+    // proxy's *recorded* observation with a bounded deadline, so the assertions still
+    // demand exactly the same facts (a strict prefix reached the peer) and still fail
+    // with the same message when those facts never happen.
     if let Some(observed) = short_write.as_ref() {
+        let recorded_deadline = Instant::now() + Duration::from_secs(10);
+        while observed.truncated() == 0 && Instant::now() < recorded_deadline {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
         let truncated = observed.truncated();
         let forwarded = observed.forwarded();
         let declared = observed.declared();
         assert!(
             truncated > 0,
-            "the short write must really cut at least one declared body short: {label}"
+            "the short write must really cut at least one declared body short: {label} \
+             (waited {recorded_deadline:?} for the proxy's own recorded prefix: \
+             forwarded={forwarded} declared={declared} faults={})",
+            faults.load(Ordering::SeqCst)
         );
         assert!(
             forwarded > 0,
@@ -3247,35 +3310,39 @@ async fn carrier_fault_release_case<F>(
     // to, which is the "carrier generation 换代" half of the exit.
     armed.store(false, Ordering::SeqCst);
 
-    // Recovery, measured from the peer: a `Pong` exists only if the Hub decoded our
-    // control record under the session keys, so an advancing observation is proof of a
-    // working carrier rather than of a local enqueue.
-    let observed_before = session.control_observed_at();
+    // Recovery, measured from the contract's own admission fact: a **complete
+    // independent liability proof round** inside its 2 s due point, after which the
+    // session is `Ready` again (§5.3/§308) and §5.5's `select_hub` offers it. A `Pong`
+    // is only the carrier-receipt probe — it is printed, never used as the recovery
+    // judgement — because it does not complete a proof round.
+    let control_observed_before = session.control_observed_at();
+    let completed_before = session.liability_counters().completed_rounds;
     let recovered_deadline = Instant::now() + Duration::from_secs(30);
-    let mut recovered = false;
-    while Instant::now() < recovered_deadline {
-        let _ = session.ping();
-        let observed = session.control_observed_at();
-        if observed.is_some() && observed != observed_before {
-            recovered = true;
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    assert!(
-        recovered,
-        "the peer never answered a control Ping after the {label} fault: the session did \
-         not return to a live carrier"
+    let completed_after =
+        wait_for_complete_proof_round(&session, completed_before, label, recovered_deadline).await;
+    // R18O / R08 F1 read-only trace: this prints what the recovery wait actually
+    // observed. `control_observed_at` may or may not have moved (the driver keeps its
+    // own control traffic going) and is *not* the recovery criterion; the complete
+    // proof round above is.
+    eprintln!(
+        "R18O TRACE {label} P2 proof-round: completed_rounds {completed_before} -> \
+         {completed_after} ready={} blocks_new_open={} control_observed_moved={} counters={:?}",
+        session.is_ready(),
+        session.liability_blocks_new_open(),
+        session
+            .control_observed_at()
+            .is_some_and(|observed| Some(observed) != control_observed_before),
+        session.liability_counters()
     );
-    // R08 F1 read-only trace: the "recovered" figure above only proves that *some*
-    // downlink decoded a `Pong` (an SSE event or a POST-response body), not that the
-    // uplink carrier generation was replaced. The owner/generation gauges are the
-    // real discriminator and are recorded here before a new flow is opened.
+    // R08 F1 read-only trace: the proof round above says the session is admissible
+    // again, not that the uplink carrier generation was replaced. The owner/generation
+    // gauges are the real discriminator and are recorded here before a new flow is
+    // opened.
     let native_attachments_p2 = session.native_carrier_attachments();
-    // R08 R-3: a `Pong` alone (or the two attachments the session started with) does
-    // not prove a generation was replaced — and a failed *request* does not prove one
-    // was either. The earlier assertion here demanded that the short-write case show a
-    // new native attachment, which the observed run refuted (`native_attachments
+    // R08 R-3: the proof round alone (or the two attachments the session started with)
+    // does not prove a generation was replaced — and a failed *request* does not prove
+    // one was either. The earlier assertion here demanded that the short-write case show
+    // a new native attachment, which the observed run refuted (`native_attachments
     // 2 -> 2`) while the lane stayed alive (`data_fatal_stops=0`,
     // `data_parked_peak=1`). The fault truncates a physical POST; the shipped
     // `retry`/`park` path then retries the same immutable body, so the logical data
@@ -3342,14 +3409,54 @@ async fn carrier_fault_release_case<F>(
     // The replacement generation must really carry *business*: a brand-new echo flow
     // through the same session has to write and read its bytes back. A session whose
     // data lane never came back would keep answering control and fail exactly here.
+    //
+    // §5.3/§308 make a **complete proof round** the admission fact, so the Open is
+    // attempted only while the session is admissible and the next proof round is not
+    // past its 2 s due point. If a round goes due between the admissible observation
+    // and the Open, the driver refuses it at once (`begin_open_or_refuse`) — that is the
+    // contract working, not a missing recovery — so the wait above is re-run for the
+    // next complete round inside the **same** bounded deadline. The final requirement
+    // is unchanged and unstretched: the new flow must connect, carry its bytes back and
+    // leave every charge at baseline; only the *timing* of the attempt now follows the
+    // contract's own observation instead of a `Pong`.
     let (echo_target, echoed) = spawn_counting_echo_target().await;
-    let echo = timeout(
-        Duration::from_secs(20),
-        socks_connect(socks, "127.0.0.1", echo_target.port()),
-    )
-    .await
-    .expect("the replacement carrier must accept a new flow")
-    .expect("a new flow must connect after the carrier generation changed");
+    let connect_deadline = Instant::now() + Duration::from_secs(20);
+    let mut completed = completed_after;
+    let mut refused = Vec::new();
+    let echo = loop {
+        match timeout(
+            Duration::from_secs(5),
+            socks_connect(socks, "127.0.0.1", echo_target.port()),
+        )
+        .await
+        {
+            Ok(Ok(stream)) => break stream,
+            Ok(Err(error)) => {
+                refused.push(format!("{error}"));
+                assert!(
+                    Instant::now() < connect_deadline,
+                    "the replacement carrier never accepted a new flow within the bounded \
+                     wait after {completed} complete proof round(s): last error {error}, \
+                     earlier {refused:?}"
+                );
+            }
+            Err(elapsed) => {
+                refused.push(format!("connect timeout after {elapsed:?}"));
+                assert!(
+                    Instant::now() < connect_deadline,
+                    "the replacement carrier never answered the new flow's Open within the \
+                     bounded wait after {completed} complete proof round(s): earlier \
+                     {refused:?}"
+                );
+            }
+        }
+        // The attempt was refused or timed out: wait for the next **complete** proof
+        // round and for the session to be admissible again, then retry inside the same
+        // bounded deadline.
+        completed =
+            wait_for_complete_proof_round(&session, completed, label, connect_deadline).await;
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    };
     let (echo_reader, mut echo_writer) = echo.into_split();
     let payload = vec![0x5Cu8; 64 * 1024];
     echo_writer

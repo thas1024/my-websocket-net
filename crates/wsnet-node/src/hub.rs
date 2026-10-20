@@ -719,6 +719,20 @@ impl HubSession {
         self.handle.liability_current_round()
     }
 
+    /// Whether this session's proof clock currently refuses a new `Open`
+    /// (read-only; R18O).
+    ///
+    /// DESIGN §5.3/§308 make a **complete independent proof round** the admission
+    /// fact, and §5.5's `select_hub` offers only a `Ready` session: a session whose
+    /// current round is past its 2 s due point, or whose proof scope expired, takes
+    /// no new stream. This is the same predicate the driver's own
+    /// `begin_open_or_refuse` consults, exposed here for read-only evidence so a
+    /// wait can name the contract's own condition instead of inferring "recovered"
+    /// from any control record. It grants nothing and moves no clock.
+    pub fn liability_blocks_new_open(&self) -> bool {
+        self.handle.liability_blocks_new_open()
+    }
+
     /// The session's read-only stream lifecycle counters (R08 F1 release exit).
     ///
     /// Whether a stream's slot, flow window and retained blocks were actually

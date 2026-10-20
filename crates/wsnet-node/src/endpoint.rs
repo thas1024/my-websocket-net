@@ -244,6 +244,34 @@ impl CarrierAccounting {
         &self.ingress
     }
 
+    /// Subscribe to the session engine's stream-retirement edge (R18O).
+    ///
+    /// The value is a monotone retirement count, not a stream state: a carrier that
+    /// still owns business bytes for a stream uses it to wake a wait and then re-read
+    /// the live set itself. The wake grants, refunds and acknowledges nothing.
+    pub(crate) fn subscribe_stream_retirement(&self) -> tokio::sync::watch::Receiver<u64> {
+        self.handle.subscribe_stream_retirement()
+    }
+
+    /// Whether the session engine still owns a live stream entry for `stream_id`
+    /// (R18O, read-only).
+    ///
+    /// `false` is the engine's own statement that it has forgotten the stream: its
+    /// slot, flow window and retained blocks are gone. Reading creates nothing and
+    /// returns nothing.
+    pub(crate) fn stream_is_live(&self, stream_id: u64) -> bool {
+        self.handle.stream_numbers(stream_id).is_some()
+    }
+
+    /// The session engine's queue residency, for the R18O unit test that proves the
+    /// retirement release returns the parked body's queue permit.
+    ///
+    /// Observation only, and test-only: a carrier capability must not need it.
+    #[cfg(test)]
+    pub(crate) fn queue_residency(&self) -> wsnet_session::QueueResidency {
+        self.handle.queue_residency()
+    }
+
     /// Starts one engine-prepared instance through a carrier-owned audited sink.
     ///
     /// The sender gate is held across the synchronous raw start by the core, so a
