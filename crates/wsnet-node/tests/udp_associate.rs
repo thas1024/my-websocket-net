@@ -56,7 +56,12 @@ fn psk_hex() -> String {
 fn scratch_dir(name: &str) -> PathBuf {
     let mut dir = std::env::temp_dir();
     dir.push(format!("wsnet-udp-{}-{name}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap_or_else(|error| panic!("cannot create the scratch directory {}: {error}", dir.display()));
+    std::fs::create_dir_all(&dir).unwrap_or_else(|error| {
+        panic!(
+            "cannot create the scratch directory {}: {error}",
+            dir.display()
+        )
+    });
     dir
 }
 
@@ -107,9 +112,7 @@ async fn wait_until_ready(node: &Arc<Node>, hub_id: &str) {
 
 /// A Hub that permits a UDP route to loopback.
 async fn start_hub(name: &str, key: &str) -> u16 {
-    let hub_listener = TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind hub");
+    let hub_listener = TcpListener::bind("127.0.0.1:0").await.expect("bind hub");
     let hub_port = hub_listener.local_addr().expect("hub addr").port();
     let server_toml = format!(
         r#"
@@ -144,9 +147,7 @@ allow = true
 /// Section 9.3's default is deny, so this Hub refuses every tunnelled exit. A test
 /// that still gets an answer has proved the datagram never went through it.
 async fn start_hub_without_rules(name: &str, key: &str) -> u16 {
-    let hub_listener = TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind hub");
+    let hub_listener = TcpListener::bind("127.0.0.1:0").await.expect("bind hub");
     let hub_port = hub_listener.local_addr().expect("hub addr").port();
     let server_toml = format!(
         r#"
@@ -173,7 +174,13 @@ secret_file = "{key}"
 /// `final_route` is `[router] final`. Section 9.3's `direct` is what makes a
 /// datagram leave from this host instead of through the tunnel, so the tests that
 /// care which path was taken vary exactly this.
-fn client_toml(hub_port: u16, socks: u16, key: &str, udp_enabled: bool, final_route: &str) -> String {
+fn client_toml(
+    hub_port: u16,
+    socks: u16,
+    key: &str,
+    udp_enabled: bool,
+    final_route: &str,
+) -> String {
     format!(
         r#"
 [client]
@@ -229,10 +236,7 @@ async fn udp_associate(addr: SocketAddr) -> Result<(TcpStream, SocketAddr), Repl
         .await
         .expect("greeting");
     let mut method = [0u8; 2];
-    stream
-        .read_exact(&mut method)
-        .await
-        .expect("method reply");
+    stream.read_exact(&mut method).await.expect("method reply");
     assert_eq!(method, [0x05, 0x00], "the node must accept no-auth");
 
     // Section 7.4 binds the association to this control connection; the requested

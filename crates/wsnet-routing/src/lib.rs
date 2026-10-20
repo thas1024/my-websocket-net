@@ -18,7 +18,7 @@ pub mod dest;
 pub mod router;
 
 pub use acl::{AclAction, AclDecision, AclError, AclQuery, AclRule, AclTable, RelayAllow};
-pub use dest::{
-    is_slug, Destination, DestinationError, DestinationKind, Proto, MAX_SLUG_LEN,
+pub use dest::{is_slug, Destination, DestinationError, DestinationKind, Proto, MAX_SLUG_LEN};
+pub use router::{
+    validate_chain, FinalRoute, RouteDecision, RouteError, RouteRule, Router, RouterTable,
 };
-pub use router::{validate_chain, FinalRoute, RouteDecision, RouteError, RouteRule, Router, RouterTable};

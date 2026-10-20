@@ -54,7 +54,12 @@ impl Scratch {
             "wsnet-shared-{name}-{}-{unique}",
             std::process::id()
         ));
-        std::fs::create_dir_all(&dir).unwrap_or_else(|error| panic!("cannot create the scratch directory {}: {error}", dir.display()));
+        std::fs::create_dir_all(&dir).unwrap_or_else(|error| {
+            panic!(
+                "cannot create the scratch directory {}: {error}",
+                dir.display()
+            )
+        });
         Scratch(dir)
     }
 
@@ -94,7 +99,11 @@ fn child_main() {
         .expect("the nonce byte")
         .parse()
         .expect("a nonce byte");
-    let wall: i64 = parts.next().expect("the wall second").parse().expect("a wall second");
+    let wall: i64 = parts
+        .next()
+        .expect("the wall second")
+        .parse()
+        .expect("a wall second");
     // The barrier: every child waits for the same instant before registering, so the
     // two registrations overlap. Without it the processes run one after the other and
     // the test cannot tell a real transaction from a lucky ordering — which is what

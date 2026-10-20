@@ -45,7 +45,8 @@ fn certificate_dir() -> PathBuf {
 
 fn write(dir: &Path, name: &str, contents: &str) -> PathBuf {
     let path = dir.join(name);
-    std::fs::write(&path, contents).unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
+    std::fs::write(&path, contents)
+        .unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -73,7 +74,12 @@ fn ca_params(common_name: &str, years: i32) -> CertificateParams {
     params
 }
 
-fn leaf_params(common_name: &str, sans: Vec<SanType>, not_before: (i32, u8, u8), not_after: (i32, u8, u8)) -> CertificateParams {
+fn leaf_params(
+    common_name: &str,
+    sans: Vec<SanType>,
+    not_before: (i32, u8, u8),
+    not_after: (i32, u8, u8),
+) -> CertificateParams {
     let mut params = CertificateParams::default();
     let mut name = DistinguishedName::new();
     name.push(DnType::CommonName, common_name);
@@ -97,7 +103,11 @@ fn nginx_tls_certificate(leaf: &str, ca: &str) -> String {
 }
 
 fn fullchain(dir: &Path, stem: &str, leaf_pem: &str, ca_pem: &str) -> PathBuf {
-    write(dir, &format!("{stem}-fullchain.pem"), &nginx_tls_certificate(leaf_pem, ca_pem))
+    write(
+        dir,
+        &format!("{stem}-fullchain.pem"),
+        &nginx_tls_certificate(leaf_pem, ca_pem),
+    )
 }
 
 #[test]
@@ -146,7 +156,9 @@ fn generate_the_r15_fixture_pki() {
     let wrong_key = KeyPair::generate().expect("generate the wrong-name leaf key");
     let wrong = leaf_params(
         WRONG_NAME,
-        vec![SanType::DnsName(WRONG_NAME.try_into().expect("a legal DNS name"))],
+        vec![SanType::DnsName(
+            WRONG_NAME.try_into().expect("a legal DNS name"),
+        )],
         (2026, 1, 1),
         (2036, 1, 1),
     )
@@ -160,7 +172,9 @@ fn generate_the_r15_fixture_pki() {
     let expired_key = KeyPair::generate().expect("generate the expired leaf key");
     let expired = leaf_params(
         SERVER_NAME,
-        vec![SanType::IpAddress(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST))],
+        vec![SanType::IpAddress(std::net::IpAddr::V4(
+            std::net::Ipv4Addr::LOCALHOST,
+        ))],
         (2019, 1, 1),
         (2020, 1, 1),
     )

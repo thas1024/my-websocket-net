@@ -32,8 +32,8 @@ use wsnet_auth_store::replay::{ReplayError, ReplayWindow};
 use wsnet_limits::{
     AUTH_NONCE_ENTRY_COST, AUTH_NONCE_LEN, AUTH_NONCE_MEMORY_BUDGET, AUTH_NONCE_PER_NODE_MAX,
     MAX_CARRIER_RECORD, MAX_METADATA, MAX_POST_BATCH_BYTES, MAX_POST_BATCH_RECORDS,
-    MAX_RECORD_PLAINTEXT, MAX_SSE_EVENT, MAX_TCP_PAYLOAD, REPLAY_MAX_FORWARD_JUMP, REPLAY_WINDOW,
-    REORDER_BUFFER_BYTES, REORDER_MAX_BLOCKS, REORDER_MAX_OUT_OF_ORDER_BYTES, STREAM_INITIAL_CREDIT,
+    MAX_RECORD_PLAINTEXT, MAX_SSE_EVENT, MAX_TCP_PAYLOAD, REORDER_BUFFER_BYTES, REORDER_MAX_BLOCKS,
+    REORDER_MAX_OUT_OF_ORDER_BYTES, REPLAY_MAX_FORWARD_JUMP, REPLAY_WINDOW, STREAM_INITIAL_CREDIT,
     STREAM_MAX_CREDIT,
 };
 use wsnet_protocol::canon::{CanonError, Canonical, MAX_CANON_DEPTH};
@@ -213,12 +213,7 @@ fn nonce_store_refuses_new_nonces_once_the_declared_cap_is_full() {
     // expiry sweep, and the cap being exercised is still the shipped
     // AUTH_NONCE_PER_NODE_MAX for one node.
     let snapshot: Vec<(NonceKey, i64)> = (0..AUTH_NONCE_PER_NODE_MAX as u64)
-        .map(|i| {
-            (
-                nonce_key(i),
-                now.wall_secs + config.window_secs as i64,
-            )
-        })
+        .map(|i| (nonce_key(i), now.wall_secs + config.window_secs as i64))
         .collect();
     let mut store = NonceStore::restore(config, snapshot, now).unwrap();
     assert_eq!(store.len(), AUTH_NONCE_PER_NODE_MAX);
@@ -227,7 +222,9 @@ fn nonce_store_refuses_new_nonces_once_the_declared_cap_is_full() {
     // Every retained record is still inside its window, so a fresh nonce loses.
     let fresh = nonce_key(AUTH_NONCE_PER_NODE_MAX as u64);
     assert_eq!(
-        store.register(fresh.clone(), now.wall_secs, now).unwrap_err(),
+        store
+            .register(fresh.clone(), now.wall_secs, now)
+            .unwrap_err(),
         AuthStoreError::CapacityExceeded(CapacityScope::PerNode)
     );
     assert_eq!(
@@ -240,7 +237,9 @@ fn nonce_store_refuses_new_nonces_once_the_declared_cap_is_full() {
     // Nothing was evicted to make room: the oldest record is still a replay.
     assert!(store.contains(&nonce_key(0)));
     assert_eq!(
-        store.register(nonce_key(0), now.wall_secs, now).unwrap_err(),
+        store
+            .register(nonce_key(0), now.wall_secs, now)
+            .unwrap_err(),
         AuthStoreError::Duplicate
     );
     assert_eq!(store.len(), AUTH_NONCE_PER_NODE_MAX);
@@ -255,7 +254,10 @@ fn nonce_store_count_never_exceeds_its_declared_capacity() {
         per_node_max: TEST_CAP,
         ..NonceStoreConfig::default()
     };
-    assert_eq!(config.global_max, AUTH_NONCE_MEMORY_BUDGET / AUTH_NONCE_ENTRY_COST);
+    assert_eq!(
+        config.global_max,
+        AUTH_NONCE_MEMORY_BUDGET / AUTH_NONCE_ENTRY_COST
+    );
     let cap = config.per_node_max;
     let mut store = NonceStore::new(config).unwrap();
     let now = nonce_now();
@@ -274,14 +276,19 @@ fn nonce_store_count_never_exceeds_its_declared_capacity() {
             store.len()
         );
     }
-    assert_eq!(accepted, cap, "the store did not admit exactly its capacity");
+    assert_eq!(
+        accepted, cap,
+        "the store did not admit exactly its capacity"
+    );
     assert_eq!(refused, cap * 8 - cap);
 
     // Every admitted record is still present and still a replay.
     assert_eq!(store.len(), cap);
     for i in 0..cap as u64 {
         assert_eq!(
-            store.register(nonce_key(i), now.wall_secs, now).unwrap_err(),
+            store
+                .register(nonce_key(i), now.wall_secs, now)
+                .unwrap_err(),
             AuthStoreError::Duplicate,
             "nonce {i} was evicted and became reusable"
         );
@@ -364,7 +371,10 @@ fn reorder_buffer_buffered_total_never_exceeds_the_declared_cap() {
         );
         offset += block as u64 + 1;
     }
-    assert_eq!(accepted, 8, "the byte cap admitted the wrong number of blocks");
+    assert_eq!(
+        accepted, 8,
+        "the byte cap admitted the wrong number of blocks"
+    );
     assert_eq!(buffer.buffered(), cap);
 }
 

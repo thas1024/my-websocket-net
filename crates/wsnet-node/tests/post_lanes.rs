@@ -43,7 +43,12 @@ fn psk_hex() -> String {
 fn scratch_dir(name: &str) -> PathBuf {
     let mut dir = std::env::temp_dir();
     dir.push(format!("wsnet-post-lanes-{}-{name}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap_or_else(|error| panic!("cannot create the scratch directory {}: {error}", dir.display()));
+    std::fs::create_dir_all(&dir).unwrap_or_else(|error| {
+        panic!(
+            "cannot create the scratch directory {}: {error}",
+            dir.display()
+        )
+    });
     dir
 }
 
@@ -156,7 +161,10 @@ async fn spawn_echo_target() -> std::net::SocketAddr {
 /// only inspected the first one, and the test would pass without ever stalling
 /// anything. A response without a `Content-Length` is a stream (the SSE downlink) and
 /// falls back to a byte pipe.
-async fn stalling_proxy(hub: std::net::SocketAddr, stalled: Arc<AtomicUsize>) -> std::net::SocketAddr {
+async fn stalling_proxy(
+    hub: std::net::SocketAddr,
+    stalled: Arc<AtomicUsize>,
+) -> std::net::SocketAddr {
     let listener = bound_loopback().await;
     let addr = listener.local_addr().expect("proxy addr");
     tokio::spawn(async move {
@@ -279,7 +287,8 @@ fn content_length(head: &[u8]) -> Option<usize> {
 
 /// A stuck data request must not hold a new stream's `Open` behind it.
 #[tokio::test]
-async fn a_stalled_data_post_does_not_block_a_new_stream() {    let scratch = scratch_dir("control-lane");
+async fn a_stalled_data_post_does_not_block_a_new_stream() {
+    let scratch = scratch_dir("control-lane");
     let key_path = scratch.join("client-a.key");
     std::fs::write(&key_path, psk_hex()).expect("write the shared key");
 
@@ -350,7 +359,9 @@ final = "server"
     wait_until_ready(&node, "hub-a").await;
 
     let target = spawn_echo_target().await;
-    let socks = node.socks_addr().expect("the SOCKS5 listener must be bound");
+    let socks = node
+        .socks_addr()
+        .expect("the SOCKS5 listener must be bound");
 
     // --- one stream writes enough to make its POST the stuck one -------------
     let mut stuck = timeout(

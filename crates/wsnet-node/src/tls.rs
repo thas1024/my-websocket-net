@@ -58,12 +58,16 @@ impl TrustConfig {
         let mut extra_ca_pem = Vec::with_capacity(paths.len());
         for path in paths {
             let pem = std::fs::read(path).map_err(|error| {
-                NodeError::Transport(format!("cannot read the configured CA file `{path}`: {error}"))
+                NodeError::Transport(format!(
+                    "cannot read the configured CA file `{path}`: {error}"
+                ))
             })?;
             // Parse now so an unusable file fails at construction, not at the
             // first handshake.
             let der = certificates_from_pem(&pem).map_err(|detail| {
-                NodeError::Transport(format!("the configured CA file `{path}` is unusable: {detail}"))
+                NodeError::Transport(format!(
+                    "the configured CA file `{path}` is unusable: {detail}"
+                ))
             })?;
             if der.is_empty() {
                 return Err(NodeError::Transport(format!(
@@ -132,7 +136,9 @@ pub fn client_config(extra_der: Vec<Vec<u8>>) -> Result<Arc<ClientConfig>, NodeE
     }
     for der in extra_der {
         roots.add(CertificateDer::from(der)).map_err(|error| {
-            NodeError::Transport(format!("an extra CA certificate was rejected as a root: {error}"))
+            NodeError::Transport(format!(
+                "an extra CA certificate was rejected as a root: {error}"
+            ))
         })?;
     }
     let mut config = ClientConfig::builder()
@@ -225,7 +231,10 @@ mod tests {
         let empty = certificates_from_pem(b"not a certificate").unwrap();
         assert!(empty.is_empty());
         assert!(certificates_from_pem(b"-----BEGIN CERTIFICATE-----\nAAAA").is_err());
-        assert!(certificates_from_pem(b"-----BEGIN CERTIFICATE-----\n!!!\n-----END CERTIFICATE-----").is_err());
+        assert!(certificates_from_pem(
+            b"-----BEGIN CERTIFICATE-----\n!!!\n-----END CERTIFICATE-----"
+        )
+        .is_err());
     }
 
     #[test]

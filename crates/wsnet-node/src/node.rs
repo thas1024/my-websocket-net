@@ -330,7 +330,10 @@ impl NodeOptions {
     }
 
     /// The budgets to use, given the deployment's `[transport]` table.
-    fn session_budgets(&self, transport: &wsnet_config::TransportSection) -> crate::hub::SessionBudgets {
+    fn session_budgets(
+        &self,
+        transport: &wsnet_config::TransportSection,
+    ) -> crate::hub::SessionBudgets {
         let configured = crate::hub::SessionBudgets::from_transport(transport);
         crate::hub::SessionBudgets {
             flow_window: configured.flow_window,
@@ -463,14 +466,14 @@ fn fallback_factory(
         // A caller that named a set gets that set: it is the only thing that can know
         // what "the fallback" means outside a document.
         Some(factory) => Ok(Some(Arc::clone(factory))),
-        None if transport.data_fallback && carrier == wsnet_config::ClientCarrier::Ws => Ok(Some(
-            configured_transport(
+        None if transport.data_fallback && carrier == wsnet_config::ClientCarrier::Ws => {
+            Ok(Some(configured_transport(
                 wsnet_config::ClientCarrier::Post,
                 transport,
                 trust,
                 user_agent,
-            )?,
-        )),
+            )?))
+        }
         None => Ok(None),
     }
 }
@@ -628,8 +631,13 @@ impl NodeRuntime {
         let second_attempt = fresh_attempt_id();
         let started = Instant::now();
         let mut first = Box::pin(HubSession::connect_candidate(
-            plan.endpoint.clone(), psk.clone(), params.clone(), transport, fallback,
-            group_id, first_attempt,
+            plan.endpoint.clone(),
+            psk.clone(),
+            params.clone(),
+            transport,
+            fallback,
+            group_id,
+            first_attempt,
         ));
 
         let first_early = tokio::select! {
@@ -654,12 +662,21 @@ impl NodeRuntime {
                 let second = async move {
                     let transport = second_factory.open(&second_endpoint).await?;
                     HubSession::connect_candidate(
-                        second_endpoint, second_psk, second_params, transport, None,
-                        group_id, second_attempt,
-                    ).await
+                        second_endpoint,
+                        second_psk,
+                        second_params,
+                        transport,
+                        None,
+                        group_id,
+                        second_attempt,
+                    )
+                    .await
                 };
                 let mut second = Box::pin(second);
-                let first_error = match early { Some(Err(error)) => Some(error), _ => None };
+                let first_error = match early {
+                    Some(Err(error)) => Some(error),
+                    _ => None,
+                };
                 let winner = tokio::select! {
                     result = &mut first, if first_error.is_none() => match result {
                         Ok(session) => (session, second_attempt),
@@ -820,9 +837,7 @@ impl NodeRuntime {
                     }
                     Err(error) => {
                         warn!(hub = %hub_id, %error, "hub reconnect failed");
-                        backoff = backoff
-                            .saturating_mul(2)
-                            .min(RECONNECT_BACKOFF_MAX_SECS);
+                        backoff = backoff.saturating_mul(2).min(RECONNECT_BACKOFF_MAX_SECS);
                     }
                 }
             }
@@ -896,7 +911,8 @@ impl NodeRuntime {
                 }
             })
             .collect();
-        let chosen = select_hub(&candidates, destination).ok_or_else(|| offline_error(destination))?;
+        let chosen =
+            select_hub(&candidates, destination).ok_or_else(|| offline_error(destination))?;
         Ok(chosen.hub_id.clone())
     }
 
@@ -946,9 +962,7 @@ impl NodeRuntime {
         }
         for (spec, _listen, state) in manager.list() {
             let Destination::Service {
-                ref node,
-                ref name,
-                ..
+                ref node, ref name, ..
             } = spec.destination
             else {
                 continue;
@@ -1690,42 +1704,31 @@ mod tests {
         let mut bogus = transport.clone();
         bogus.profiles = vec!["not-a-profile".to_string()];
         assert!(
-            fallback_factory(
-                &None,
-                &bogus,
-                wsnet_config::ClientCarrier::Ws,
-                &trust,
-                None
-            )
-            .is_err(),
+            fallback_factory(&None, &bogus, wsnet_config::ClientCarrier::Ws, &trust, None).is_err(),
             "the fallback must consume `[transport] profiles`, not ignore the document"
         );
 
         // The POST pair itself is the fallback, so as a primary there is nothing to
         // fall back *to* — and choosing the WebSocket here would move a deployment
         // onto a carrier family its configuration never selected.
-        assert!(
-            fallback_factory(
-                &None,
-                &transport,
-                wsnet_config::ClientCarrier::Auto,
-                &trust,
-                None
-            )
-            .expect("no fallback is not an error")
-            .is_none()
-        );
-        assert!(
-            fallback_factory(
-                &None,
-                &transport,
-                wsnet_config::ClientCarrier::Post,
-                &trust,
-                None
-            )
-            .expect("no fallback is not an error")
-            .is_none()
-        );
+        assert!(fallback_factory(
+            &None,
+            &transport,
+            wsnet_config::ClientCarrier::Auto,
+            &trust,
+            None
+        )
+        .expect("no fallback is not an error")
+        .is_none());
+        assert!(fallback_factory(
+            &None,
+            &transport,
+            wsnet_config::ClientCarrier::Post,
+            &trust,
+            None
+        )
+        .expect("no fallback is not an error")
+        .is_none());
 
         // Turning the setting off turns the fallback off, even on the WebSocket: the
         // key has to be able to decide something.

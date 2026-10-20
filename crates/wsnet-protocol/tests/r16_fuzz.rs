@@ -260,8 +260,8 @@ fn check_record_acceptance(input: &[u8]) -> Outcome {
             // means the wire metadata was non-canonical: the framing check above
             // is then the applicable predicate and this case must not be red.
             let wire_metadata = input.get(METADATA_AT..METADATA_AT + declared_metadata_len);
-            let canonical_metadata =
-                metadata.len() == declared_metadata_len && wire_metadata == Some(metadata.as_slice());
+            let canonical_metadata = metadata.len() == declared_metadata_len
+                && wire_metadata == Some(metadata.as_slice());
             if canonical_metadata {
                 match record.encode() {
                     Ok(bytes) => {
@@ -292,7 +292,9 @@ fn check_record_acceptance(input: &[u8]) -> Outcome {
                         }
                     }
                     Err(error) => {
-                        return Outcome::Red(format!("a decoded record failed to re-encode: {error}"))
+                        return Outcome::Red(format!(
+                            "a decoded record failed to re-encode: {error}"
+                        ))
                     }
                 }
             }
@@ -579,12 +581,7 @@ fn targeted_cases(max_input: usize) -> Vec<TargetedCase> {
             ENTRY_RECORD,
             format!("Data payload_len={declared}"),
             "PayloadTooLarge".to_string(),
-            record_with_fields(
-                MessageKind::Data.as_u8(),
-                2,
-                b"{}",
-                &declared.to_be_bytes(),
-            ),
+            record_with_fields(MessageKind::Data.as_u8(), 2, b"{}", &declared.to_be_bytes()),
             Box::new(|input| want_record_error(input, "PayloadTooLarge")),
         ));
     }
@@ -630,7 +627,11 @@ fn targeted_cases(max_input: usize) -> Vec<TargetedCase> {
 
     // 8. Metadata parse failures surface as `Metadata(inner)`.
     let metadata_cases: Vec<(&str, Vec<u8>, &str)> = vec![
-        ("duplicate key", br#"{"a":1,"a":2}"#.to_vec(), "DuplicateKey"),
+        (
+            "duplicate key",
+            br#"{"a":1,"a":2}"#.to_vec(),
+            "DuplicateKey",
+        ),
         (
             "nested duplicate key",
             br#"{"o":{"x":1,"x":2}}"#.to_vec(),
@@ -1140,9 +1141,11 @@ impl RedBudget {
             return;
         }
         self.minimized += 1;
-        let minimized = minimize(input, std::time::Duration::from_secs(MINIMIZE_BUDGET_SECS), |candidate| {
-            still_failing(check, candidate)
-        });
+        let minimized = minimize(
+            input,
+            std::time::Duration::from_secs(MINIMIZE_BUDGET_SECS),
+            |candidate| still_failing(check, candidate),
+        );
         let replay_fails = still_failing(check, &minimized.input);
         let minimized_artifact = Artifact {
             kind: ArtifactKind::Red,
@@ -1164,7 +1167,11 @@ impl RedBudget {
             input: minimized.input.clone(),
             layer: layer.to_string(),
         };
-        r16_harness::write_artifact(&env.fail_dir, &format!("{stem}-minimized"), &minimized_artifact);
+        r16_harness::write_artifact(
+            &env.fail_dir,
+            &format!("{stem}-minimized"),
+            &minimized_artifact,
+        );
     }
 
     /// A one-line summary for the group's notes.
@@ -1190,7 +1197,13 @@ fn mutational_case(
     canon_legal: &[(String, Vec<u8>)],
     max_input: usize,
     canon_bound: usize,
-) -> (&'static str, String, Vec<u8>, &'static str, fn(&[u8]) -> Outcome) {
+) -> (
+    &'static str,
+    String,
+    Vec<u8>,
+    &'static str,
+    fn(&[u8]) -> Outcome,
+) {
     if index % 5 == 4 {
         let (params, bytes) = mutate_canon(&mut case_rng(seed, index), canon_legal, canon_bound);
         (
@@ -1244,7 +1257,15 @@ fn r16_g1_protocol_decode() {
     ));
 
     if let Some(index) = env.repro {
-        reproduce(&env, index, &targeted, &legal, &canon_legal, canon_bound, &mut summary);
+        reproduce(
+            &env,
+            index,
+            &targeted,
+            &legal,
+            &canon_legal,
+            canon_bound,
+            &mut summary,
+        );
         summary.print();
         verdict(&summary).unwrap_or_else(|message| panic!("{message}"));
         return;
@@ -1267,7 +1288,9 @@ fn r16_g1_protocol_decode() {
         let outcome = observe(&*targeted_case.run, &targeted_case.input);
         watchdog.disarm();
         summary.predicate_checks += 1;
-        summary.max_input_bytes = summary.max_input_bytes.max(targeted_case.input.len() as u64);
+        summary.max_input_bytes = summary
+            .max_input_bytes
+            .max(targeted_case.input.len() as u64);
         corpus.maybe_persist(
             index,
             env.seed,
@@ -1301,8 +1324,14 @@ fn r16_g1_protocol_decode() {
         if env.max_cases > 0 && index >= env.max_cases {
             break;
         }
-        let (entry, params, input, expected, check) =
-            mutational_case(env.seed, index, &legal, &canon_legal, env.max_input, canon_bound);
+        let (entry, params, input, expected, check) = mutational_case(
+            env.seed,
+            index,
+            &legal,
+            &canon_legal,
+            env.max_input,
+            canon_bound,
+        );
         watchdog.arm(ActiveCase {
             group: GROUP.to_string(),
             entry: entry.to_string(),
@@ -1453,9 +1482,11 @@ fn r16_harness_self_test() {
     assert_ne!(Rng::new(1).next_u64(), Rng::new(2).next_u64());
 
     let seed_input: Vec<u8> = (0..64u8).collect();
-    let minimized = minimize(&seed_input, std::time::Duration::from_secs(5), |candidate| {
-        candidate.len() > 4
-    });
+    let minimized = minimize(
+        &seed_input,
+        std::time::Duration::from_secs(5),
+        |candidate| candidate.len() > 4,
+    );
     assert!(
         minimized.input.len() <= 5,
         "the minimiser did not shrink: {} bytes",

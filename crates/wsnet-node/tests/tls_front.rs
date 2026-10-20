@@ -62,7 +62,12 @@ fn psk_hex() -> String {
 fn scratch_dir(name: &str) -> PathBuf {
     let mut dir = std::env::temp_dir();
     dir.push(format!("wsnet-tls-{}-{name}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap_or_else(|error| panic!("cannot create the scratch directory {}: {error}", dir.display()));
+    std::fs::create_dir_all(&dir).unwrap_or_else(|error| {
+        panic!(
+            "cannot create the scratch directory {}: {error}",
+            dir.display()
+        )
+    });
     dir
 }
 
@@ -122,9 +127,7 @@ fn self_signed_for_localhost() -> FrontCertificate {
         .expect("a self-signed certificate");
     FrontCertificate {
         chain: vec![CertificateDer::from(certified.cert.der().to_vec())],
-        key: PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(
-            certified.key_pair.serialize_der(),
-        )),
+        key: PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(certified.key_pair.serialize_der())),
         pem: certified.cert.pem(),
     }
 }
@@ -181,14 +184,21 @@ async fn wait_until_ready(node: &Arc<Node>, hub_id: &str, what: &str) {
 }
 
 /// The Hub, its TLS front end, and the key file the node reads.
-async fn setup(name: &str) -> (std::sync::Arc<Hub>, u16, u16, PathBuf, PathBuf, FrontCertificate) {
+async fn setup(
+    name: &str,
+) -> (
+    std::sync::Arc<Hub>,
+    u16,
+    u16,
+    PathBuf,
+    PathBuf,
+    FrontCertificate,
+) {
     let scratch = scratch_dir(name);
     let key_path = scratch.join("shared.key");
     std::fs::write(&key_path, psk_hex()).expect("write the shared key");
 
-    let hub_listener = TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind hub");
+    let hub_listener = TcpListener::bind("127.0.0.1:0").await.expect("bind hub");
     let hub_port = hub_listener.local_addr().expect("hub addr").port();
     let target = spawn_echo_target().await;
 
@@ -227,7 +237,14 @@ allow = true
     )
     .await;
 
-    (hub, front_port, target.port(), key_path, scratch, certificate)
+    (
+        hub,
+        front_port,
+        target.port(),
+        key_path,
+        scratch,
+        certificate,
+    )
 }
 
 /// A node TOML document that reaches the front end over HTTPS.
@@ -274,8 +291,11 @@ async fn the_carriers_work_through_a_tls_front_end() {
     let factory = HttpTransportFactory::new()
         .with_root_certificate(certificate.pem.as_bytes())
         .expect("the front end's certificate must be usable as a root");
-    let node = Node::build(config, NodeOptions::default().with_transport(Arc::new(factory)))
-        .expect("the node must build");
+    let node = Node::build(
+        config,
+        NodeOptions::default().with_transport(Arc::new(factory)),
+    )
+    .expect("the node must build");
     node.start().await.expect("the node must start through TLS");
     wait_until_ready(&node, "hub-a", "over https").await;
 

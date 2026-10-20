@@ -193,7 +193,9 @@ impl BackgroundSettings {
         let mut origins = Vec::with_capacity(decoy.allowed_origins.len());
         for origin in &decoy.allowed_origins {
             let url = Url::parse(origin).map_err(|error| {
-                NodeError::Transport(format!("background origin `{origin}` is not a URL: {error}"))
+                NodeError::Transport(format!(
+                    "background origin `{origin}` is not a URL: {error}"
+                ))
             })?;
             if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
                 return Err(NodeError::Transport(format!(
@@ -224,14 +226,16 @@ impl BackgroundSettings {
         let client = builder.build().map_err(|error| {
             NodeError::Transport(format!("cannot build the background client: {error}"))
         })?;
-        let jitter_min = Duration::from_secs(decoy.interval_min_secs.clamp(
-            BACKGROUND_JITTER_MIN_SECS,
-            BACKGROUND_JITTER_MAX_SECS,
-        ));
-        let jitter_max = Duration::from_secs(decoy.interval_max_secs.clamp(
-            decoy.interval_min_secs,
-            BACKGROUND_JITTER_MAX_SECS,
-        ));
+        let jitter_min = Duration::from_secs(
+            decoy
+                .interval_min_secs
+                .clamp(BACKGROUND_JITTER_MIN_SECS, BACKGROUND_JITTER_MAX_SECS),
+        );
+        let jitter_max = Duration::from_secs(
+            decoy
+                .interval_max_secs
+                .clamp(decoy.interval_min_secs, BACKGROUND_JITTER_MAX_SECS),
+        );
         Ok(Some(BackgroundSettings {
             jitter_min,
             jitter_max: jitter_max.max(jitter_min),
@@ -337,7 +341,9 @@ async fn run(
                 .bytes_read
                 .fetch_add(round.bytes_read, Ordering::Relaxed);
             if round.budget_rejected {
-                observation.budget_rejections.fetch_add(1, Ordering::Relaxed);
+                observation
+                    .budget_rejections
+                    .fetch_add(1, Ordering::Relaxed);
             }
             if round.failed {
                 observation.failures.fetch_add(1, Ordering::Relaxed);
@@ -447,7 +453,10 @@ mod tests {
         let max = Duration::from_secs(BACKGROUND_JITTER_MAX_SECS);
         for _ in 0..512 {
             let sample = sample_jitter(min, max);
-            assert!(sample >= min && sample <= max, "{sample:?} outside {min:?}..={max:?}");
+            assert!(
+                sample >= min && sample <= max,
+                "{sample:?} outside {min:?}..={max:?}"
+            );
         }
     }
 

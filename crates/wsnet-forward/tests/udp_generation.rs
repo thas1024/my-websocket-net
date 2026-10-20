@@ -143,7 +143,8 @@ impl UdpForwardOpener for ControlledOpener {
         let (from_tx, from_remote) = mpsc::channel::<Vec<u8>>(1);
         self.ends.lock().expect("ends mutex").push(from_tx);
         Box::pin(async move {
-            let (to_remote, mut outgoing) = mpsc::channel::<Vec<u8>>(MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION);
+            let (to_remote, mut outgoing) =
+                mpsc::channel::<Vec<u8>>(MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION);
             tokio::spawn(async move {
                 while let Some(payload) = outgoing.recv().await {
                     recorder.record(payload, index);
@@ -174,7 +175,8 @@ impl UdpForwardOpener for SlowOpenOpener {
         let consumed = Arc::clone(&self.consumed);
         Box::pin(async move {
             tokio::time::sleep(delay).await;
-            let (to_remote, mut outgoing) = mpsc::channel::<Vec<u8>>(MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION);
+            let (to_remote, mut outgoing) =
+                mpsc::channel::<Vec<u8>>(MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION);
             let (from_tx, from_remote) = mpsc::channel::<Vec<u8>>(1);
             tokio::spawn(async move {
                 // `from_tx` lives as long as the remote half, so the association
@@ -208,7 +210,8 @@ impl UdpForwardOpener for SlowConsumerOpener {
         let per_datagram = self.per_datagram;
         let consumed = Arc::clone(&self.consumed);
         Box::pin(async move {
-            let (to_remote, mut outgoing) = mpsc::channel::<Vec<u8>>(MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION);
+            let (to_remote, mut outgoing) =
+                mpsc::channel::<Vec<u8>>(MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION);
             let (from_tx, from_remote) = mpsc::channel::<Vec<u8>>(1);
             tokio::spawn(async move {
                 let _keep_alive = from_tx;
@@ -242,7 +245,9 @@ async fn a_datagram_that_waits_out_its_ttl_is_dropped_whole_by_a_real_listener()
         tokio::spawn(async move { running.run(shutdown).await })
     };
 
-    let client = UdpSocket::bind("127.0.0.1:0").await.expect("a client socket");
+    let client = UdpSocket::bind("127.0.0.1:0")
+        .await
+        .expect("a client socket");
     let source = client.local_addr().expect("a client address");
     for index in 0..3_u8 {
         client
@@ -291,9 +296,14 @@ async fn a_finished_association_is_replaced_by_a_strictly_newer_generation() {
         tokio::spawn(async move { running.run(shutdown).await })
     };
 
-    let client = UdpSocket::bind("127.0.0.1:0").await.expect("a client socket");
+    let client = UdpSocket::bind("127.0.0.1:0")
+        .await
+        .expect("a client socket");
     let source = client.local_addr().expect("a client address");
-    client.send_to(b"first", addr).await.expect("the first datagram");
+    client
+        .send_to(b"first", addr)
+        .await
+        .expect("the first datagram");
 
     wait_for("the first association is live", || {
         running
@@ -302,7 +312,10 @@ async fn a_finished_association_is_replaced_by_a_strictly_newer_generation() {
     })
     .await;
     wait_for("the first payload reaches the remote half", || {
-        recorder.calls().first().is_some_and(|calls| calls.len() == 1)
+        recorder
+            .calls()
+            .first()
+            .is_some_and(|calls| calls.len() == 1)
     })
     .await;
     let first_generation = running
@@ -320,7 +333,10 @@ async fn a_finished_association_is_replaced_by_a_strictly_newer_generation() {
 
     // The same source tuple now arrives again: this is a *new* association and
     // must be a new owner, not the old one resumed.
-    client.send_to(b"second", addr).await.expect("the second datagram");
+    client
+        .send_to(b"second", addr)
+        .await
+        .expect("the second datagram");
     wait_for("a fresh association serves the tuple", || {
         running
             .association_stats(source, std::time::Instant::now())
@@ -370,10 +386,15 @@ async fn the_listener_queue_stays_bounded_and_stopping_returns_to_baseline() {
         tokio::spawn(async move { running.run(shutdown).await })
     };
 
-    let client = UdpSocket::bind("127.0.0.1:0").await.expect("a client socket");
+    let client = UdpSocket::bind("127.0.0.1:0")
+        .await
+        .expect("a client socket");
     let source = client.local_addr().expect("a client address");
     for _ in 0..(MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION * 2) {
-        client.send_to(b"x", addr).await.expect("a datagram is sent");
+        client
+            .send_to(b"x", addr)
+            .await
+            .expect("a datagram is sent");
     }
 
     wait_for("the association exists", || {
@@ -406,7 +427,10 @@ async fn the_listener_queue_stays_bounded_and_stopping_returns_to_baseline() {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     let snapshot = running.udp_stats();
-    assert_eq!(snapshot.associations, 1, "one source tuple, one association");
+    assert_eq!(
+        snapshot.associations, 1,
+        "one source tuple, one association"
+    );
     assert_eq!(snapshot.live_tasks, 1, "one live association task");
     assert!(
         snapshot.queued_datagrams <= configured.max_queued_datagrams,
@@ -467,7 +491,9 @@ async fn stopping_while_the_open_is_unconfirmed_does_not_deliver_the_queued_data
         tokio::spawn(async move { running.run(shutdown).await })
     };
 
-    let client = UdpSocket::bind("127.0.0.1:0").await.expect("a client socket");
+    let client = UdpSocket::bind("127.0.0.1:0")
+        .await
+        .expect("a client socket");
     let source = client.local_addr().expect("a client address");
     client
         .send_to(b"pending", addr)
@@ -548,6 +574,9 @@ async fn stopping_while_the_open_is_unconfirmed_does_not_deliver_the_queued_data
 #[test]
 fn the_default_bounds_are_the_limits_crate_values() {
     let default = UdpLimits::default();
-    assert_eq!(default.max_queued_datagrams, MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION);
+    assert_eq!(
+        default.max_queued_datagrams,
+        MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION
+    );
     assert_eq!(default.max_queued_bytes, MAX_QUEUED_DATAGRAM_BYTES);
 }

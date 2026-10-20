@@ -76,8 +76,11 @@ async fn start_hub(
         ],
         scratch,
     );
-    r12_process::wait_tcp_listen(SocketAddr::from(([127, 0, 0, 1], port)), &format!("hub {hub_id}"))
-        .await;
+    r12_process::wait_tcp_listen(
+        SocketAddr::from(([127, 0, 0, 1], port)),
+        &format!("hub {hub_id}"),
+    )
+    .await;
     (guard, port)
 }
 
@@ -152,12 +155,7 @@ fn counter(stdout: &str, label: &str) -> u64 {
         .unwrap_or_else(|| panic!("no numeric `{label}` in:\n{stdout}"))
 }
 
-async fn wait_until(
-    endpoint: &str,
-    args: &[&str],
-    predicate: impl Fn(&str) -> bool,
-    what: &str,
-) {
+async fn wait_until(endpoint: &str, args: &[&str], predicate: impl Fn(&str) -> bool, what: &str) {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(15);
     loop {
         let run = cli(endpoint, args);
@@ -372,8 +370,15 @@ async fn e1_release_node_adds_lists_status_and_removes_a_forward() {
     );
     add.expect_ok();
     let f1 = parse_added(&add.stdout);
-    assert!(f1.ip().is_loopback(), "the resolved address {f1} must be loopback");
-    assert_ne!(f1.port(), 0, "`listen = \":0\"` must resolve to a real port");
+    assert!(
+        f1.ip().is_loopback(),
+        "the resolved address {f1} must be loopback"
+    );
+    assert_ne!(
+        f1.port(),
+        0,
+        "`listen = \":0\"` must resolve to a real port"
+    );
     // A `forward add` reply is only produced after the listener is bound, so wait
     // on the CLI's own view rather than probing the listener with a TCP connect:
     // a probe connect is a real flow and would dial the target itself, making the
@@ -395,7 +400,10 @@ async fn e1_release_node_adds_lists_status_and_removes_a_forward() {
     // flow while it is live and zero after it ends.
     let payload = b"e1-forward-payload";
     let mut stream = r12_process::connect_tcp_with_tag(f1, TARGET_TAG).await;
-    assert_eq!(r12_process::echo_round_trip(&mut stream, payload).await, payload);
+    assert_eq!(
+        r12_process::echo_round_trip(&mut stream, payload).await,
+        payload
+    );
     assert_eq!(target.accepts.load(Ordering::SeqCst), 1, "one real dial");
     assert_eq!(
         target.served_bytes.load(Ordering::SeqCst),
@@ -551,7 +559,10 @@ async fn e1_removing_a_forward_keeps_the_live_tcp_flow() {
     let before = b"before-removal";
     let after = b"after-removal";
     let mut stream = r12_process::connect_tcp_with_tag(f1, TARGET_TAG).await;
-    assert_eq!(r12_process::echo_round_trip(&mut stream, before).await, before);
+    assert_eq!(
+        r12_process::echo_round_trip(&mut stream, before).await,
+        before
+    );
 
     let remove = cli(&endpoint, &["forward", "remove", "f1"]);
     remove.expect_ok();
@@ -581,7 +592,10 @@ async fn e1_removing_a_forward_keeps_the_live_tcp_flow() {
         "a removed forward must refuse new connections"
     );
     drop(stream);
-    assert!(rebind(f1).await, "the removed listener must free its socket");
+    assert!(
+        rebind(f1).await,
+        "the removed listener must free its socket"
+    );
 
     r12_process::remove_scratch(&scratch);
 }
@@ -743,7 +757,10 @@ async fn e1_restart_drops_dynamic_forwards_and_keeps_static_ones() {
     let static_addr = resolved_addr(&list.stdout, "f-static");
     let payload = b"static-payload";
     let mut stream = r12_process::connect_tcp_with_tag(static_addr, TARGET_TAG).await;
-    assert_eq!(r12_process::echo_round_trip(&mut stream, payload).await, payload);
+    assert_eq!(
+        r12_process::echo_round_trip(&mut stream, payload).await,
+        payload
+    );
     assert_eq!(target.accepts.load(Ordering::SeqCst), 1);
     drop(stream);
 
@@ -769,7 +786,10 @@ async fn e2_cli_and_static_forwards_reach_the_hub_they_name() {
     let (_hub_b, port_b) = start_hub(&scratch, "b", "hub-b", &key, &["client-a"], &acl_b).await;
 
     let key_toml = r12_process::toml_path(&key);
-    let servers = [("hub-a", port_a, key_toml.as_str()), ("hub-b", port_b, key_toml.as_str())];
+    let servers = [
+        ("hub-a", port_a, key_toml.as_str()),
+        ("hub-b", port_b, key_toml.as_str()),
+    ];
     let static_forwards = [
         ("static-tcp-a", 0u16, "tcp", "hub-a", target_a.addr.port()),
         ("static-udp-b", 0u16, "udp", "hub-b", udp_b.addr.port()),
@@ -958,15 +978,8 @@ async fn e3_virtual_service_domain_is_socks_domain_only() {
          node = \"pub-a\"\nservice = \"web\"\nallow = true\n{}",
         connect_address_acl("client-a", &[raw_target.addr.port()])
     );
-    let (_hub, hub_port) = start_hub(
-        &scratch,
-        "e3",
-        "hub-a",
-        &key,
-        &["client-a", "pub-a"],
-        &acl,
-    )
-    .await;
+    let (_hub, hub_port) =
+        start_hub(&scratch, "e3", "hub-a", &key, &["client-a", "pub-a"], &acl).await;
 
     // The publisher really registers `web` -> the tagged target.
     let key_toml = r12_process::toml_path(&key);
@@ -1026,7 +1039,10 @@ async fn e3_virtual_service_domain_is_socks_domain_only() {
     assert_eq!(raw_target.accepts.load(Ordering::SeqCst), 0);
 
     // 2) Illegal shape (four labels) and illegal slug (`/`) are refused.
-    for bad in ["svc.pub-a.web.extra.wsnet.invalid", "svc.pub-a.we/b.wsnet.invalid"] {
+    for bad in [
+        "svc.pub-a.web.extra.wsnet.invalid",
+        "svc.pub-a.we/b.wsnet.invalid",
+    ] {
         let (code, stream) = r12_process::socks5_domain(socks, bad, 80).await;
         assert_eq!(
             code, 0x02,
@@ -1041,12 +1057,8 @@ async fn e3_virtual_service_domain_is_socks_domain_only() {
     );
 
     // 3) Ordinary raw-IP proxying is still allowed (not all raw IP is banned).
-    let (code, stream) = r12_process::socks5_ipv4(
-        socks,
-        [127, 0, 0, 1],
-        raw_target.addr.port(),
-    )
-    .await;
+    let (code, stream) =
+        r12_process::socks5_ipv4(socks, [127, 0, 0, 1], raw_target.addr.port()).await;
     assert_eq!(code, 0x00, "ordinary raw-IP CONNECT must still succeed");
     let mut raw_stream = stream.expect("raw IP success carries the relayed stream");
     read_tag(&mut raw_stream, RAW_TAG).await;
@@ -1062,9 +1074,11 @@ async fn e3_virtual_service_domain_is_socks_domain_only() {
     //    name: the node cannot recover the virtual service, and the controlled
     //    local resolver is what supplied the address.
     let pre_resolved = local_pre_resolve(VIRTUAL_NAME, raw_target.addr);
-    let (code, stream) =
-        r12_process::socks5_ipv4(socks, [127, 0, 0, 1], pre_resolved.port()).await;
-    assert_eq!(code, 0x00, "the pre-resolved address must proxy as an address");
+    let (code, stream) = r12_process::socks5_ipv4(socks, [127, 0, 0, 1], pre_resolved.port()).await;
+    assert_eq!(
+        code, 0x00,
+        "the pre-resolved address must proxy as an address"
+    );
     let mut pre_stream = stream.expect("pre-resolved success carries the relayed stream");
     read_tag(&mut pre_stream, RAW_TAG).await;
     drop(pre_stream);
@@ -1149,7 +1163,11 @@ async fn e4_https_certificate_verification_is_real_and_not_bypassed() {
     .await
     .expect("a SAN-matching certificate under a trusted CA must verify");
     assert_eq!(response, TLS_TAG, "the real TLS response bytes must arrive");
-    assert_eq!(tls.accepts.load(Ordering::SeqCst), 1, "one completed handshake");
+    assert_eq!(
+        tls.accepts.load(Ordering::SeqCst),
+        1,
+        "one completed handshake"
+    );
     assert!(
         tls.served_bytes.load(Ordering::SeqCst) >= TLS_TAG.len() + request.len(),
         "the TLS target served the request and the response"
@@ -1181,10 +1199,7 @@ async fn e4_https_certificate_verification_is_real_and_not_bypassed() {
     // The user-facing limits: CLI help and USAGE both state them, and neither
     // offers a bypass.
     let binaries = r12_process::release_binaries();
-    let help = r12_process::run_cli(
-        &binaries.wsnet,
-        &["run".to_string(), "--help".to_string()],
-    );
+    let help = r12_process::run_cli(&binaries.wsnet, &["run".to_string(), "--help".to_string()]);
     help.expect_ok();
     // Clap wraps help at the terminal width, so compare against the text with
     // line breaks folded back into single spaces.

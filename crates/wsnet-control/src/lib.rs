@@ -49,7 +49,7 @@ pub use crate::frame::{
 pub use crate::local::{ControlClient, ControlServer};
 pub use crate::wire::{
     Counters, DaemonState, ErrorCode, ErrorResponse, ForwardInfo, ForwardListReport, ForwardSpec,
-    ForwardState, HubSession, Request, Response, ServiceDescriptor, ServicesReport, ServiceState,
+    ForwardState, HubSession, Request, Response, ServiceDescriptor, ServiceState, ServicesReport,
     SessionState, StatusReport,
 };
 

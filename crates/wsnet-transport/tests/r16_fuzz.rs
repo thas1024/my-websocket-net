@@ -29,8 +29,8 @@ mod r16_harness {
 }
 
 use r16_harness::{
-    env_for, minimize, verdict, ActiveCase, Artifact, ArtifactKind, CorpusWriter, Deadline, Outcome,
-    R16Env, Rng, Summary, Watchdog,
+    env_for, minimize, verdict, ActiveCase, Artifact, ArtifactKind, CorpusWriter, Deadline,
+    Outcome, R16Env, Rng, Summary, Watchdog,
 };
 
 use wsnet_limits::{
@@ -233,7 +233,16 @@ fn run_group(
     default_max_input: usize,
     targeted: Vec<TargetedCase>,
     extra_notes: Vec<String>,
-    mut mutate: impl FnMut(u64, usize) -> (&'static str, String, Vec<u8>, &'static str, fn(&[u8]) -> Outcome),
+    mut mutate: impl FnMut(
+        u64,
+        usize,
+    ) -> (
+        &'static str,
+        String,
+        Vec<u8>,
+        &'static str,
+        fn(&[u8]) -> Outcome,
+    ),
 ) {
     let env = env_for(group, default_max_input);
     let watchdog = Watchdog::new(&env.fail_dir, env.case_timeout);
@@ -306,7 +315,9 @@ fn run_group(
         let outcome = observe(&*targeted_case.run, &targeted_case.input);
         watchdog.disarm();
         summary.predicate_checks += 1;
-        summary.max_input_bytes = summary.max_input_bytes.max(targeted_case.input.len() as u64);
+        summary.max_input_bytes = summary
+            .max_input_bytes
+            .max(targeted_case.input.len() as u64);
         corpus.maybe_persist(
             index,
             env.seed,
@@ -357,7 +368,15 @@ fn run_group(
         corpus.maybe_persist(index, env.seed, entry, &params, &input);
         if let Outcome::Red(reason) | Outcome::Panic(reason) = &outcome {
             reds.report(
-                &env, entry, env.seed, index, &params, expected, "carrier_body", &input, reason,
+                &env,
+                entry,
+                env.seed,
+                index,
+                &params,
+                expected,
+                "carrier_body",
+                &input,
+                reason,
                 &check,
             );
         }
@@ -423,7 +442,11 @@ const G2: &str = "G2";
 const ENTRY_POST: &str = "post::decode";
 const G2_MAX_INPUT: usize = MAX_POST_BATCH_BYTES + 64;
 
-fn want_carrier_error(input: &[u8], decoder: fn(&[u8]) -> Result<Vec<Vec<u8>>, CarrierError>, want: &str) -> Outcome {
+fn want_carrier_error(
+    input: &[u8],
+    decoder: fn(&[u8]) -> Result<Vec<Vec<u8>>, CarrierError>,
+    want: &str,
+) -> Outcome {
     match decoder(input) {
         Err(error) => {
             let name = carrier_error_name(&error);
@@ -465,8 +488,7 @@ fn check_post_acceptance(input: &[u8]) -> Outcome {
                 Ok(bytes) => {
                     if bytes != input {
                         return Outcome::Red(
-                            "re-encoding the accepted batch did not reproduce the body"
-                                .to_string(),
+                            "re-encoding the accepted batch did not reproduce the body".to_string(),
                         );
                     }
                 }
@@ -678,7 +700,16 @@ fn g2_targeted() -> Vec<TargetedCase> {
     cases
 }
 
-fn g2_mutate(seed: u64, index: usize) -> (&'static str, String, Vec<u8>, &'static str, fn(&[u8]) -> Outcome) {
+fn g2_mutate(
+    seed: u64,
+    index: usize,
+) -> (
+    &'static str,
+    String,
+    Vec<u8>,
+    &'static str,
+    fn(&[u8]) -> Outcome,
+) {
     let mut rng = case_rng(seed, index as u64);
     let sizes: &[Vec<usize>] = &[
         vec![1],
@@ -733,7 +764,13 @@ fn g2_mutate(seed: u64, index: usize) -> (&'static str, String, Vec<u8>, &'stati
             format!("garbage len={len}")
         }
     };
-    (ENTRY_POST, params, body, "no violation of the POST batch invariants", check_post_acceptance)
+    (
+        ENTRY_POST,
+        params,
+        body,
+        "no violation of the POST batch invariants",
+        check_post_acceptance,
+    )
 }
 
 #[test]
@@ -976,7 +1013,11 @@ fn g3_targeted() -> Vec<TargetedCase> {
     ));
 
     // Unterminated streams.
-    for body in [&b"data: AQID"[..], &b"data: AQID\n"[..], &b"data: AQID\n\nkeep"[..]] {
+    for body in [
+        &b"data: AQID"[..],
+        &b"data: AQID\n"[..],
+        &b"data: AQID\n\nkeep"[..],
+    ] {
         cases.push(case(
             ENTRY_SSE,
             format!("unterminated {:?}", String::from_utf8_lossy(body)),
@@ -1024,9 +1065,7 @@ fn g3_targeted() -> Vec<TargetedCase> {
                         events.len()
                     ))
                 }
-                Err(error) => {
-                    return Outcome::Red(format!("the first event was refused: {error}"))
-                }
+                Err(error) => return Outcome::Red(format!("the first event was refused: {error}")),
             }
             match decoder.feed(&input[12..]) {
                 Err(error) => {
@@ -1074,7 +1113,16 @@ fn g3_targeted() -> Vec<TargetedCase> {
     cases
 }
 
-fn g3_mutate(seed: u64, index: usize) -> (&'static str, String, Vec<u8>, &'static str, fn(&[u8]) -> Outcome) {
+fn g3_mutate(
+    seed: u64,
+    index: usize,
+) -> (
+    &'static str,
+    String,
+    Vec<u8>,
+    &'static str,
+    fn(&[u8]) -> Outcome,
+) {
     let mut rng = case_rng(seed, index as u64);
     let sizes: &[Vec<usize>] = &[
         vec![1],
@@ -1191,7 +1239,13 @@ fn g3_mutate(seed: u64, index: usize) -> (&'static str, String, Vec<u8>, &'stati
             format!("garbage len={len}")
         }
     };
-    (ENTRY_SSE, params, body, "no violation of the SSE acceptance invariants", check_sse_acceptance)
+    (
+        ENTRY_SSE,
+        params,
+        body,
+        "no violation of the SSE acceptance invariants",
+        check_sse_acceptance,
+    )
 }
 
 #[test]
@@ -1394,8 +1448,16 @@ fn g4_targeted() -> Vec<TargetedCase> {
             b"{\"d\":[],\"v\":\"1\"}".to_vec(),
             "MalformedProfile(json)",
         ),
-        ("missing version", b"{\"d\":[]}".to_vec(), "MalformedProfile(json)"),
-        ("missing data", b"{\"v\":1}".to_vec(), "MalformedProfile(json)"),
+        (
+            "missing version",
+            b"{\"d\":[]}".to_vec(),
+            "MalformedProfile(json)",
+        ),
+        (
+            "missing data",
+            b"{\"v\":1}".to_vec(),
+            "MalformedProfile(json)",
+        ),
         (
             "duplicate data key",
             b"{\"d\":[],\"d\":[],\"v\":1}".to_vec(),
@@ -1676,7 +1738,16 @@ fn g4_targeted() -> Vec<TargetedCase> {
     cases
 }
 
-fn g4_mutate(seed: u64, index: usize) -> (&'static str, String, Vec<u8>, &'static str, fn(&[u8]) -> Outcome) {
+fn g4_mutate(
+    seed: u64,
+    index: usize,
+) -> (
+    &'static str,
+    String,
+    Vec<u8>,
+    &'static str,
+    fn(&[u8]) -> Outcome,
+) {
     let mut rng = case_rng(seed, index as u64);
     let kind = rng.below(3);
     match kind {
@@ -1700,7 +1771,13 @@ fn g4_mutate(seed: u64, index: usize) -> (&'static str, String, Vec<u8>, &'stati
                 }
                 _ => format!("ws legal len={}", body.len()),
             };
-            (ENTRY_WS, params, body, "no violation of the WS bound invariants", check_ws_acceptance)
+            (
+                ENTRY_WS,
+                params,
+                body,
+                "no violation of the WS bound invariants",
+                check_ws_acceptance,
+            )
         }
         1 => {
             let batch: Vec<Vec<u8>> = vec![vec![7u8; 16], vec![8u8; 100]];

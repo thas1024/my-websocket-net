@@ -73,8 +73,8 @@ pub use socks::{destination_for, SocksBridge};
 pub use stream::{DatagramSender, SessionStream};
 pub use tls::{certificates_from_pem, client_config, compiled_public_root_count, TrustConfig};
 pub use transport_policy::{
-    carrier_for_profile, path_for_carrier, user_agent_value, ProfilePlan, R15Metering,
-    BINARY_PATH, DEFAULT_USER_AGENT, JSON_PATH, PAGE_PATH, SCRIPT_PATH, STYLE_PATH,
+    carrier_for_profile, path_for_carrier, user_agent_value, ProfilePlan, R15Metering, BINARY_PATH,
+    DEFAULT_USER_AGENT, JSON_PATH, PAGE_PATH, SCRIPT_PATH, STYLE_PATH,
 };
 pub use udp::{UdpAssociation, UdpRouteStats, UdpRouteStatsSnapshot};
 pub use ws::{factory_for, WsTransport, WsTransportFactory};

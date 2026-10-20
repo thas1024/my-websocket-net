@@ -301,7 +301,9 @@ impl AuthFailure {
             AuthFailure::Nonce(error) => format!("nonce refused: {error}"),
             AuthFailure::UnsupportedCapability => "unsupported required capability".to_string(),
             AuthFailure::RateLimited => "authentication rate budget exhausted".to_string(),
-            AuthFailure::CandidateUnavailable => "authentication candidate group is settled or full".to_string(),
+            AuthFailure::CandidateUnavailable => {
+                "authentication candidate group is settled or full".to_string()
+            }
         }
     }
 }
@@ -612,7 +614,10 @@ impl HubTaskCounters {
 
 impl Drop for HubTaskGuard {
     fn drop(&mut self) {
-        let previous = self.counters.counter(self.kind).fetch_sub(1, Ordering::SeqCst);
+        let previous = self
+            .counters
+            .counter(self.kind)
+            .fetch_sub(1, Ordering::SeqCst);
         debug_assert!(previous > 0, "Hub task counter underflow");
     }
 }
@@ -1312,10 +1317,7 @@ impl Hub {
     }
 
     /// Read-only liability counters of one live node session's engine (R06).
-    pub fn liability_counters(
-        &self,
-        node_id: &str,
-    ) -> Option<wsnet_session::LiabilityCounters> {
+    pub fn liability_counters(&self, node_id: &str) -> Option<wsnet_session::LiabilityCounters> {
         let handle = self.session_for_node(node_id)?.handle.clone();
         Some(handle.liability_counters())
     }
@@ -1880,10 +1882,7 @@ impl Hub {
             return false;
         }
         let mut registry = self.registry.lock().expect("registry mutex");
-        matches!(
-            registry.unregister(node_id, session_id, epoch),
-            Ok(true)
-        )
+        matches!(registry.unregister(node_id, session_id, epoch), Ok(true))
     }
 
     /// R11 E2: holds one real teardown for the identity the test armed.
@@ -2122,7 +2121,9 @@ impl Hub {
         // installed before `Hello`; the accepted `Hello` list completes it and a
         // peer without both mandatory capabilities is refused at the Ready
         // barrier instead of being silently served by the legacy path.
-        session.handle.liability_activate(authok.capabilities.clone(), Vec::new());
+        session
+            .handle
+            .liability_activate(authok.capabilities.clone(), Vec::new());
         session.handle.set_state(SessionState::Binding);
         let entry = Arc::new(SessionEntry::new(
             session_id,
@@ -2154,9 +2155,10 @@ impl Hub {
         // may bind its established winner after the group's tombstone is reaped,
         // but a closed or stale epoch must never regain ownership through this path.
         if entry.is_closed()
-            || !self.sessions.get(&entry.session_id).is_some_and(|current| {
-                current.epoch == entry.epoch && !current.is_closed()
-            })
+            || !self
+                .sessions
+                .get(&entry.session_id)
+                .is_some_and(|current| current.epoch == entry.epoch && !current.is_closed())
         {
             return Err(BindFailure::CandidateLost);
         }
@@ -2175,11 +2177,14 @@ impl Hub {
                 return Err(BindFailure::CandidateLost);
             }
             match group.winner {
-                Some(winner) if winner != entry.session_id => return Err(BindFailure::CandidateLost),
+                Some(winner) if winner != entry.session_id => {
+                    return Err(BindFailure::CandidateLost)
+                }
                 Some(_) => Vec::new(),
                 None => {
                     group.winner = Some(entry.session_id);
-                    let losers = group.candidates
+                    let losers = group
+                        .candidates
                         .iter()
                         .filter_map(|(attempt, session)| {
                             (*attempt != entry.attempt_id).then_some((*attempt, *session))
@@ -2188,8 +2193,13 @@ impl Hub {
                     for (attempt, _) in &losers {
                         group.cancelled.insert(*attempt);
                     }
-                    group.candidates.retain(|attempt, _| *attempt == entry.attempt_id);
-                    losers.into_iter().map(|(_, session)| session).collect::<Vec<_>>()
+                    group
+                        .candidates
+                        .retain(|attempt, _| *attempt == entry.attempt_id);
+                    losers
+                        .into_iter()
+                        .map(|(_, session)| session)
+                        .collect::<Vec<_>>()
                 }
             }
         };
@@ -2201,12 +2211,20 @@ impl Hub {
             .insert(entry.node_id.clone(), entry.session_id);
         if let Some(previous) = previous.filter(|session_id| *session_id != entry.session_id) {
             if let Some(old) = self.sessions.get(&previous) {
-                self.close_session(&old.session_id, &old.epoch, "candidate replaced active session");
+                self.close_session(
+                    &old.session_id,
+                    &old.epoch,
+                    "candidate replaced active session",
+                );
             }
         }
         for session_id in loser_sessions {
             if let Some(loser) = self.sessions.get(&session_id) {
-                self.close_session(&loser.session_id, &loser.epoch, "lost Auth candidate arbitration");
+                self.close_session(
+                    &loser.session_id,
+                    &loser.epoch,
+                    "lost Auth candidate arbitration",
+                );
             }
         }
         tracing::info!(
@@ -2231,7 +2249,8 @@ impl Hub {
                 .filter_map(|key| groups.remove(&key))
                 .flat_map(|group| {
                     let winner = group.winner;
-                    group.candidates
+                    group
+                        .candidates
                         .into_values()
                         .filter(move |session| Some(*session) != winner)
                 })
@@ -2249,7 +2268,9 @@ impl Hub {
         let key = (winner.node_id.clone(), winner.candidate_group_id);
         let target = {
             let mut groups = self.candidate_groups.lock().expect("candidate group mutex");
-            let Some(group) = groups.get_mut(&key) else { return };
+            let Some(group) = groups.get_mut(&key) else {
+                return;
+            };
             if group.winner != Some(winner.session_id) || attempt_id == winner.attempt_id {
                 return;
             }
@@ -2346,11 +2367,7 @@ impl Hub {
     /// batch. It is the only thing a carrier may use as the section 5.3 carrier
     /// barrier: the bytes themselves prove nothing, and neither does an HTTP 101,
     /// a Pong or a local flush.
-    pub(crate) fn feed_records(
-        &self,
-        entry: &SharedSession,
-        envelopes: &[Vec<u8>],
-    ) -> FeedReceipt {
+    pub(crate) fn feed_records(&self, entry: &SharedSession, envelopes: &[Vec<u8>]) -> FeedReceipt {
         let mut receipt = FeedReceipt::default();
         for envelope in envelopes {
             match entry.handle.feed(envelope) {
@@ -3648,8 +3665,8 @@ mod tests {
             let success = hub
                 .authenticate(&record, IpAddr::from([127, 0, 0, 1]))
                 .expect("the real Auth must be accepted");
-            let (authok, _) = AuthOkFields::from_canonical(&success.authok.metadata)
-                .expect("AuthOk metadata");
+            let (authok, _) =
+                AuthOkFields::from_canonical(&success.authok.metadata).expect("AuthOk metadata");
             let keys = session_keys(&psk(), &fields, &authok);
             let ctx = EnvelopeContext::new(
                 hub.hub_id.clone(),
@@ -3702,7 +3719,10 @@ mod tests {
                 payload: payload.clone(),
             },
         );
-        match owner_rx.try_recv().expect("accepted Data is queued to its owner") {
+        match owner_rx
+            .try_recv()
+            .expect("accepted Data is queued to its owner")
+        {
             wsnet_session::SessionEvent::Data {
                 stream_id: actual_stream,
                 offset,
@@ -3734,7 +3754,9 @@ mod tests {
 
         let closed_owner_stream = 19;
         let (closed_owner_tx, closed_owner_rx) = tokio::sync::mpsc::unbounded_channel();
-        assert!(segment.entry.claim_stream(closed_owner_stream, closed_owner_tx));
+        assert!(segment
+            .entry
+            .claim_stream(closed_owner_stream, closed_owner_tx));
         segment
             .entry
             .handle
@@ -3762,89 +3784,143 @@ mod tests {
     fn an_established_winner_binds_after_candidate_expiry_and_reaping() {
         let hub = hub_with(vec![], vec![]);
         let group = [0x31; 16];
-        let winner = hub.authenticate(
-            &candidate_auth(group, [0x41; 16], [0x41; 32]),
-            IpAddr::from([127, 0, 0, 1]),
-        ).unwrap();
-        let loser = hub.authenticate(
-            &candidate_auth(group, [0x42; 16], [0x42; 32]),
-            IpAddr::from([127, 0, 0, 1]),
-        ).unwrap();
+        let winner = hub
+            .authenticate(
+                &candidate_auth(group, [0x41; 16], [0x41; 32]),
+                IpAddr::from([127, 0, 0, 1]),
+            )
+            .unwrap();
+        let loser = hub
+            .authenticate(
+                &candidate_auth(group, [0x42; 16], [0x42; 32]),
+                IpAddr::from([127, 0, 0, 1]),
+            )
+            .unwrap();
         bind_candidate_for_test(&hub, &winner.entry, 1).unwrap();
-        hub.candidate_groups.lock().unwrap()
-            .get_mut(&("client-a".into(), group)).unwrap().expires_at_ms = 0;
+        hub.candidate_groups
+            .lock()
+            .unwrap()
+            .get_mut(&("client-a".into(), group))
+            .unwrap()
+            .expires_at_ms = 0;
         bind_candidate_for_test(&hub, &winner.entry, 2)
             .expect("the winner's session outlives its candidate deadline");
-        assert!(matches!(hub.claim_candidate(&loser.entry), Err(BindFailure::CandidateLost)));
+        assert!(matches!(
+            hub.claim_candidate(&loser.entry),
+            Err(BindFailure::CandidateLost)
+        ));
         hub.reap_candidate_groups();
         assert!(hub.candidate_groups.lock().unwrap().is_empty());
         assert_eq!(hub.session_count(), 1);
         bind_candidate_for_test(&hub, &winner.entry, 3)
             .expect("fresh authenticated binding does not need the reaped arbitration group");
-        assert!(matches!(hub.claim_candidate(&loser.entry), Err(BindFailure::CandidateLost)));
+        assert!(matches!(
+            hub.claim_candidate(&loser.entry),
+            Err(BindFailure::CandidateLost)
+        ));
     }
 
     #[test]
     fn an_unbound_candidate_is_refused_at_expiry_and_reclaimed() {
         let hub = hub_with(vec![], vec![]);
         let group = [0x31; 16];
-        let pending = hub.authenticate(
-            &candidate_auth(group, [0x41; 16], [0x41; 32]),
-            IpAddr::from([127, 0, 0, 1]),
-        ).unwrap();
-        hub.candidate_groups.lock().unwrap()
-            .get_mut(&("client-a".into(), group)).unwrap().expires_at_ms = 0;
-        assert!(matches!(bind_candidate_for_test(&hub, &pending.entry, 1), Err(BindFailure::CandidateLost)));
+        let pending = hub
+            .authenticate(
+                &candidate_auth(group, [0x41; 16], [0x41; 32]),
+                IpAddr::from([127, 0, 0, 1]),
+            )
+            .unwrap();
+        hub.candidate_groups
+            .lock()
+            .unwrap()
+            .get_mut(&("client-a".into(), group))
+            .unwrap()
+            .expires_at_ms = 0;
+        assert!(matches!(
+            bind_candidate_for_test(&hub, &pending.entry, 1),
+            Err(BindFailure::CandidateLost)
+        ));
         hub.reap_candidate_groups();
         assert_eq!(hub.session_count(), 0);
         assert!(pending.entry.is_closed());
-        assert!(matches!(hub.claim_candidate(&pending.entry), Err(BindFailure::CandidateLost)));
+        assert!(matches!(
+            hub.claim_candidate(&pending.entry),
+            Err(BindFailure::CandidateLost)
+        ));
     }
 
     #[test]
     fn a_stale_winner_epoch_cannot_bypass_candidate_arbitration() {
         let hub = hub_with(vec![], vec![]);
-        let first = hub.authenticate(
-            &candidate_auth([0x31; 16], [0x41; 16], [0x41; 32]),
-            IpAddr::from([127, 0, 0, 1]),
-        ).unwrap();
+        let first = hub
+            .authenticate(
+                &candidate_auth([0x31; 16], [0x41; 16], [0x41; 32]),
+                IpAddr::from([127, 0, 0, 1]),
+            )
+            .unwrap();
         hub.claim_candidate(&first.entry).unwrap();
-        let mut newer = hub.authenticate(
-            &candidate_auth([0x32; 16], [0x42; 16], [0x42; 32]),
-            IpAddr::from([127, 0, 0, 1]),
-        ).unwrap();
+        let mut newer = hub
+            .authenticate(
+                &candidate_auth([0x32; 16], [0x42; 16], [0x42; 32]),
+                IpAddr::from([127, 0, 0, 1]),
+            )
+            .unwrap();
         // Model the registry's epoch guard independently of normal replacement,
         // which also closes the old entry and would mask a missing epoch check.
-        assert!(hub.sessions.remove_if_epoch(&newer.entry.session_id, &newer.entry.epoch));
+        assert!(hub
+            .sessions
+            .remove_if_epoch(&newer.entry.session_id, &newer.entry.epoch));
         Arc::get_mut(&mut newer.entry).unwrap().session_id = first.entry.session_id;
         assert_ne!(newer.entry.epoch, first.entry.epoch);
         hub.sessions.insert(Arc::clone(&newer.entry));
         assert!(!first.entry.is_closed());
         assert!(hub.is_active_session("client-a", &first.entry.session_id));
-        assert!(matches!(hub.claim_candidate(&first.entry), Err(BindFailure::CandidateLost)));
-        assert_eq!(hub.sessions.get(&first.entry.session_id).unwrap().epoch, newer.entry.epoch);
+        assert!(matches!(
+            hub.claim_candidate(&first.entry),
+            Err(BindFailure::CandidateLost)
+        ));
+        assert_eq!(
+            hub.sessions.get(&first.entry.session_id).unwrap().epoch,
+            newer.entry.epoch
+        );
     }
 
     #[test]
     fn a_closed_or_superseded_winner_cannot_reclaim_active_ownership() {
         let hub = hub_with(vec![], vec![]);
-        let first = hub.authenticate(
-            &candidate_auth([0x31; 16], [0x41; 16], [0x41; 32]),
-            IpAddr::from([127, 0, 0, 1]),
-        ).unwrap();
+        let first = hub
+            .authenticate(
+                &candidate_auth([0x31; 16], [0x41; 16], [0x41; 32]),
+                IpAddr::from([127, 0, 0, 1]),
+            )
+            .unwrap();
         hub.claim_candidate(&first.entry).unwrap();
-        let replacement = hub.authenticate(
-            &candidate_auth([0x32; 16], [0x42; 16], [0x42; 32]),
-            IpAddr::from([127, 0, 0, 1]),
-        ).unwrap();
+        let replacement = hub
+            .authenticate(
+                &candidate_auth([0x32; 16], [0x42; 16], [0x42; 32]),
+                IpAddr::from([127, 0, 0, 1]),
+            )
+            .unwrap();
         hub.claim_candidate(&replacement.entry).unwrap();
         assert!(first.entry.is_closed());
-        assert!(matches!(hub.claim_candidate(&first.entry), Err(BindFailure::CandidateLost)));
+        assert!(matches!(
+            hub.claim_candidate(&first.entry),
+            Err(BindFailure::CandidateLost)
+        ));
         assert!(hub.is_active_session("client-a", &replacement.entry.session_id));
-        hub.close_session(&replacement.entry.session_id, &replacement.entry.epoch, "test close");
-        assert!(hub.is_active_session("client-a", &replacement.entry.session_id),
-            "the retained active identity alone must not authorize a closed entry");
-        assert!(matches!(hub.claim_candidate(&replacement.entry), Err(BindFailure::CandidateLost)));
+        hub.close_session(
+            &replacement.entry.session_id,
+            &replacement.entry.epoch,
+            "test close",
+        );
+        assert!(
+            hub.is_active_session("client-a", &replacement.entry.session_id),
+            "the retained active identity alone must not authorize a closed entry"
+        );
+        assert!(matches!(
+            hub.claim_candidate(&replacement.entry),
+            Err(BindFailure::CandidateLost)
+        ));
         assert_eq!(hub.session_count(), 0);
     }
 
@@ -3878,7 +3954,12 @@ mod tests {
         });
 
         let mut acl = [
-            rule("client-a", AclAction::ConnectService, Some("client-a"), Some("web")),
+            rule(
+                "client-a",
+                AclAction::ConnectService,
+                Some("client-a"),
+                Some("web"),
+            ),
             rule("client-a", AclAction::ConnectAddress, None, None),
         ]
         .to_vec();
@@ -3909,7 +3990,10 @@ mod tests {
         // Arm the private per-Hub hold for exactly the identity generation 1 really owns.
         let old_session = generation_one.entry.session_id;
         let old_epoch = generation_one.entry.epoch;
-        hub.gate.lock().expect("close-session gate mutex").arm(old_session, old_epoch);
+        hub.gate
+            .lock()
+            .expect("close-session gate mutex")
+            .arm(old_session, old_epoch);
         let before_hold = hub.registry_snapshot();
 
         // Generation 2: a real Auth, and its real binding replaces the active session.
@@ -3917,9 +4001,14 @@ mod tests {
         let generation_two = SessionSegment::establish(&hub, [0x32; 16], [0x42; 16], [0x42; 32]);
         let held = {
             let gate = hub.gate.lock().expect("close-session gate mutex");
-            gate.pending
-                .as_ref()
-                .map(|pending| (pending.node_id.clone(), pending.session_id, pending.epoch, pending.lease_revision_before))
+            gate.pending.as_ref().map(|pending| {
+                (
+                    pending.node_id.clone(),
+                    pending.session_id,
+                    pending.epoch,
+                    pending.lease_revision_before,
+                )
+            })
         };
         let (pending_node, pending_session, pending_epoch, lease_revision_before) = held
             .clone()
@@ -3937,8 +4026,14 @@ mod tests {
         );
         {
             let gate = hub.gate.lock().expect("close-session gate mutex");
-            assert_eq!(gate.hit_count, 1, "exactly one real teardown attempt is held");
-            assert!(gate.pending.is_some(), "capacity one: the action is still pending");
+            assert_eq!(
+                gate.hit_count, 1,
+                "exactly one real teardown attempt is held"
+            );
+            assert!(
+                gate.pending.is_some(),
+                "capacity one: the action is still pending"
+            );
         }
         assert_eq!(pending_node, "client-a");
         assert_eq!(pending_session, old_session);
@@ -3979,8 +4074,14 @@ mod tests {
             after_new_ready.register_ready,
             after_new_ready.revision
         );
-        assert_eq!(after_new_ready.register_ready, 2, "both generations registered");
-        assert_eq!(after_new_ready.unregister_applied, 0, "the hold suppressed the mutation");
+        assert_eq!(
+            after_new_ready.register_ready, 2,
+            "both generations registered"
+        );
+        assert_eq!(
+            after_new_ready.unregister_applied, 0,
+            "the hold suppressed the mutation"
+        );
         assert_eq!(after_new_ready.unregister_refused_stale, 0);
 
         // Resume the held action through the production entry point with the identity the
@@ -3993,7 +4094,11 @@ mod tests {
         let after_resume = hub.registry_snapshot();
         let (resume_attempted, refused_delta, applied_delta) = {
             let gate = hub.gate.lock().expect("close-session gate mutex");
-            (gate.resume_attempted, gate.resume_refused_delta, gate.resume_applied_delta)
+            (
+                gate.resume_attempted,
+                gate.resume_refused_delta,
+                gate.resume_applied_delta,
+            )
         };
         println!(
             "RESUME expectedOld={} REFUSED_DELTA={refused_delta} APPLIED_DELTA={applied_delta} counts_before=({}, {}) counts_after=({}, {})",
@@ -4004,9 +4109,15 @@ mod tests {
             after_resume.unregister_applied
         );
         assert_eq!(resume_attempted, 1);
-        assert_eq!(refused_delta, 1, "the stale teardown really reached the guard");
+        assert_eq!(
+            refused_delta, 1,
+            "the stale teardown really reached the guard"
+        );
         assert_eq!(applied_delta, 0, "the stale teardown applied nothing");
-        assert_eq!(after_resume.unregister_applied, after_new_ready.unregister_applied);
+        assert_eq!(
+            after_resume.unregister_applied,
+            after_new_ready.unregister_applied
+        );
         assert_eq!(
             after_resume.unregister_refused_stale,
             after_new_ready.unregister_refused_stale + 1
@@ -4020,11 +4131,15 @@ mod tests {
         assert!(hub.is_node_registered("client-a"));
         assert_eq!(hub.registered_services("client-a"), vec!["web".to_string()]);
         assert_eq!(
-            hub.session_for_node("client-a").map(|session| (session.session_id, session.epoch)),
+            hub.session_for_node("client-a")
+                .map(|session| (session.session_id, session.epoch)),
             Some((generation_two.entry.session_id, generation_two.entry.epoch)),
             "the newest lease still owns the node"
         );
-        assert!(after_resume.revision >= after_new_ready.revision, "revision never rolls back");
+        assert!(
+            after_resume.revision >= after_new_ready.revision,
+            "revision never rolls back"
+        );
 
         // Real reachability after the stale refusal: generation 2 opens a real local
         // target through the Hub's egress data plane and the target records the bytes

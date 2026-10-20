@@ -314,10 +314,7 @@ pub trait HubTransport: Send + Sync + 'static {
     /// first and removes them from the session queue. A probe that read only the
     /// status code would therefore destroy real bytes. A transport with no
     /// downlink to offer returns an empty list.
-    fn health(
-        &self,
-        session: BoundSession,
-    ) -> BoxFuture<'static, Result<Vec<Vec<u8>>, NodeError>>;
+    fn health(&self, session: BoundSession) -> BoxFuture<'static, Result<Vec<Vec<u8>>, NodeError>>;
 }
 
 /// Builds the [`HubTransport`] that reaches one Hub.

@@ -100,7 +100,9 @@ fn hex_field<const N: usize>(
     field: &'static str,
     kind: &'static str,
 ) -> Result<[u8; N], MessageError> {
-    let text = value.get_str(field).map_err(|_| MessageError::MissingField { kind, field })?;
+    let text = value
+        .get_str(field)
+        .map_err(|_| MessageError::MissingField { kind, field })?;
     let bytes = hex::decode(text).map_err(|_| MessageError::BadHex {
         kind,
         field,
@@ -148,7 +150,9 @@ fn string_list(
     field: &'static str,
     kind: &'static str,
 ) -> Result<Vec<String>, MessageError> {
-    let items = value.get_array(field).map_err(|_| MessageError::WrongType { kind, field })?;
+    let items = value
+        .get_array(field)
+        .map_err(|_| MessageError::WrongType { kind, field })?;
     let mut out = Vec::with_capacity(items.len());
     for item in items {
         match item {
@@ -199,7 +203,10 @@ impl AuthFields {
     pub fn signing_canonical(&self) -> Canonical {
         Canonical::object([
             ("attempt_id", Canonical::str(hex_encode(&self.attempt_id))),
-            ("candidate_group_id", Canonical::str(hex_encode(&self.candidate_group_id))),
+            (
+                "candidate_group_id",
+                Canonical::str(hex_encode(&self.candidate_group_id)),
+            ),
             ("capabilities", str_array(&self.capabilities)),
             ("hub_id", Canonical::str(self.hub_id.clone())),
             ("key_id", Canonical::str(self.key_id.clone())),
@@ -225,8 +232,10 @@ impl AuthFields {
         let fields = AuthFields {
             version: value
                 .get_i64("version")
-                .map_err(|_| MessageError::WrongType { kind: KIND, field: "version" })?
-                as u8,
+                .map_err(|_| MessageError::WrongType {
+                    kind: KIND,
+                    field: "version",
+                })? as u8,
             hub_id: string_field(value, "hub_id", KIND)?,
             key_id: string_field(value, "key_id", KIND)?,
             node_id: string_field(value, "node_id", KIND)?,
@@ -266,9 +275,18 @@ impl AuthOkFields {
         Canonical::object([
             ("attempt_id", Canonical::str(hex_encode(&self.attempt_id))),
             ("capabilities", str_array(&self.capabilities)),
-            ("expires_at", Canonical::u64_decimal(self.expires_at.max(0) as u64)),
-            ("server_nonce", Canonical::str(hex_encode(&self.server_nonce))),
-            ("session_epoch", Canonical::str(hex_encode(&self.session_epoch))),
+            (
+                "expires_at",
+                Canonical::u64_decimal(self.expires_at.max(0) as u64),
+            ),
+            (
+                "server_nonce",
+                Canonical::str(hex_encode(&self.server_nonce)),
+            ),
+            (
+                "session_epoch",
+                Canonical::str(hex_encode(&self.session_epoch)),
+            ),
             ("session_id", Canonical::str(hex_encode(&self.session_id))),
         ])
     }
@@ -373,7 +391,10 @@ impl HelloFields {
         const KIND: &str = "Hello";
         let services = value
             .get_array("services")
-            .map_err(|_| MessageError::WrongType { kind: KIND, field: "services" })?
+            .map_err(|_| MessageError::WrongType {
+                kind: KIND,
+                field: "services",
+            })?
             .iter()
             .map(ServiceRegistration::from_canonical)
             .collect::<Result<Vec<_>, _>>()?;
@@ -750,7 +771,10 @@ impl DatagramFields {
     /// field *is* present, because there it can only come from a malformed peer.
     pub fn from_canonical(value: &Canonical) -> Result<Self, MessageError> {
         const KIND: &str = "Datagram";
-        let host = value.field("host").ok().map(|_| string_field(value, "host", KIND));
+        let host = value
+            .field("host")
+            .ok()
+            .map(|_| string_field(value, "host", KIND));
         let port = value
             .field("port")
             .ok()
@@ -942,9 +966,15 @@ impl ProgressFields {
     /// Builds the metadata.
     pub fn to_canonical(&self) -> Canonical {
         Canonical::object([
-            ("consumed_offset", Canonical::u64_decimal(self.consumed_offset)),
+            (
+                "consumed_offset",
+                Canonical::u64_decimal(self.consumed_offset),
+            ),
             ("limit_offset", Canonical::u64_decimal(self.limit_offset)),
-            ("received_offset", Canonical::u64_decimal(self.received_offset)),
+            (
+                "received_offset",
+                Canonical::u64_decimal(self.received_offset),
+            ),
             ("stream_id", Canonical::u64_decimal(self.stream_id)),
         ])
     }
@@ -978,7 +1008,10 @@ impl ResumeFields {
     /// Builds the metadata.
     pub fn to_canonical(&self) -> Canonical {
         Canonical::object([
-            ("received_offset", Canonical::u64_decimal(self.received_offset)),
+            (
+                "received_offset",
+                Canonical::u64_decimal(self.received_offset),
+            ),
             ("stream_id", Canonical::u64_decimal(self.stream_id)),
         ])
     }
@@ -1011,7 +1044,10 @@ impl CancelCandidateFields {
     pub fn to_canonical(&self) -> Canonical {
         Canonical::object([
             ("attempt_id", Canonical::str(hex_encode(&self.attempt_id))),
-            ("candidate_group_id", Canonical::str(hex_encode(&self.candidate_group_id))),
+            (
+                "candidate_group_id",
+                Canonical::str(hex_encode(&self.candidate_group_id)),
+            ),
         ])
     }
 
@@ -1170,7 +1206,10 @@ mod tests {
         let (parsed, mac) = AuthOkFields::from_canonical(&value).unwrap();
         assert_eq!(parsed, fields);
         assert_eq!(mac, [5u8; 32]);
-        assert_eq!(parsed.signing_canonical().to_bytes(), fields.signing_canonical().to_bytes());
+        assert_eq!(
+            parsed.signing_canonical().to_bytes(),
+            fields.signing_canonical().to_bytes()
+        );
     }
 
     #[test]
@@ -1546,7 +1585,9 @@ mod tests {
         };
         assert_eq!(ByeFields::from_canonical(&bye.to_canonical()).unwrap(), bye);
         assert_eq!(
-            ByeFields::from_canonical(&Canonical::empty_object()).unwrap().reason,
+            ByeFields::from_canonical(&Canonical::empty_object())
+                .unwrap()
+                .reason,
             ""
         );
     }

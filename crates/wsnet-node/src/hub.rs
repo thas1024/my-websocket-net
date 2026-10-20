@@ -24,12 +24,13 @@ use tokio::sync::{mpsc, oneshot, Notify};
 use tracing::{debug, info, warn};
 
 use wsnet_crypto::Psk;
-use wsnet_limits::{HANDSHAKE_TIMEOUT_MS, KEEPALIVE_INTERVAL_SECS, NO_CONTROL_PROGRESS_DEGRADED_MS,
-    OPERATION_OPEN_TIMEOUT_SECS,
-    RETRANSMIT_TIMEOUT_MIN_MS,
+use wsnet_limits::{
+    HANDSHAKE_TIMEOUT_MS, KEEPALIVE_INTERVAL_SECS, NO_CONTROL_PROGRESS_DEGRADED_MS,
+    OPERATION_OPEN_TIMEOUT_SECS, RETRANSMIT_TIMEOUT_MIN_MS,
 };
 use wsnet_operation::{Admit, OperationConfig, OperationHash, OperationTable, Outcome};
 use wsnet_protocol::PROTOCOL_VERSION;
+use wsnet_protocol::{MessageKind, Record};
 use wsnet_routing::{Destination, Proto};
 use wsnet_session::engine::FeedOutcome;
 use wsnet_session::{
@@ -38,7 +39,6 @@ use wsnet_session::{
     ResetReason, ServiceRegistration, Session, SessionConfig, SessionEvent, SessionHandle,
     SessionState, Side,
 };
-use wsnet_protocol::{MessageKind, Record};
 
 use crate::carrier::{
     CarrierIo, CarrierKind, CarrierRecord, InboundBudget, InboundCharge, InboundResidency,
@@ -245,7 +245,8 @@ pub struct SessionParams {
 pub type LiabilityDebtSnapshot = wsnet_session::LiabilityDebtSnapshot;
 
 /// One live client session with a Hub.
-pub struct HubSession {    endpoint: HubEndpoint,
+pub struct HubSession {
+    endpoint: HubEndpoint,
     handle: SessionHandle,
     commands: mpsc::UnboundedSender<Command>,
     directory: Arc<Mutex<ServiceDirectory>>,
@@ -2296,10 +2297,7 @@ impl Driver {
                 stream_id,
                 "no open result and no answer to the query; reporting an unknown outcome"
             );
-            self.settle(
-                slot.request_id,
-                Outcome::Failed(b"result unknown".to_vec()),
-            );
+            self.settle(slot.request_id, Outcome::Failed(b"result unknown".to_vec()));
             if let Some(reply) = slot.reply.take() {
                 let _ = reply.send(Err(NodeError::OpenUnknown));
             }
@@ -2393,7 +2391,11 @@ impl Driver {
     /// the chain somewhere the caller's ACL never permitted. The leg carries the
     /// destination and the hops still to run, so the Hub authorises the next edge
     /// exactly as it authorised this one.
-    fn relay_chain_leg(&mut self, fields: OpenFields, inbound_rx: mpsc::UnboundedReceiver<Delivered>) {
+    fn relay_chain_leg(
+        &mut self,
+        fields: OpenFields,
+        inbound_rx: mpsc::UnboundedReceiver<Delivered>,
+    ) {
         let leg = inbound::ChainLeg {
             destination: fields.destination.clone(),
             via: fields.via.clone(),
@@ -2427,8 +2429,10 @@ impl Driver {
                     // made, so a UDP leg can never be handed the byte pump.
                     match proto {
                         wsnet_routing::Proto::Udp => {
-                            inbound::relay_datagram_leg(handle, request_id, stream_id, inbound, next)
-                                .await;
+                            inbound::relay_datagram_leg(
+                                handle, request_id, stream_id, inbound, next,
+                            )
+                            .await;
                         }
                         wsnet_routing::Proto::Tcp => {
                             inbound::relay_leg(handle, request_id, stream_id, inbound, next).await;
@@ -2510,14 +2514,12 @@ impl Driver {
                 // the honest progress authority for a typed obligation: a partial
                 // arrival, another stream or a retransmit never reaches here as a
                 // larger contiguous end.
-                self.handle
-                    .liability_note_delivered(stream_id, offset.saturating_add(payload.len() as u64));
-                self.note_early_delivery(stream_id, payload.len() as u64);
-                self.deliver(
+                self.handle.liability_note_delivered(
                     stream_id,
-                    StreamMsg::Data(payload),
-                    charge.take(),
+                    offset.saturating_add(payload.len() as u64),
                 );
+                self.note_early_delivery(stream_id, payload.len() as u64);
+                self.deliver(stream_id, StreamMsg::Data(payload), charge.take());
                 self.deliver_ready_liability_terminals();
             }
             SessionEvent::Fin(fields) => {
@@ -2545,7 +2547,8 @@ impl Driver {
                 match wsnet_session::DatagramFields::from_canonical(&metadata) {
                     Ok(fields) => {
                         let stream_id = fields.stream_id;
-                        let message = StreamMsg::Datagram(Box::new(fields), payload, Instant::now());
+                        let message =
+                            StreamMsg::Datagram(Box::new(fields), payload, Instant::now());
                         self.deliver(stream_id, message, charge.take());
                     }
                     Err(error) => {
@@ -2813,10 +2816,7 @@ impl Driver {
             let Ok(progress) = self.handle.progress_fields(stream_id) else {
                 continue;
             };
-            match self
-                .handle
-                .send_resume(stream_id, progress.received_offset)
-            {
+            match self.handle.send_resume(stream_id, progress.received_offset) {
                 Ok(()) => debug!(
                     hub = %self.handle.config().hub_id,
                     stream_id,
@@ -2857,7 +2857,11 @@ impl Driver {
             let _ = self
                 .handle
                 .send_reset(stream_id, ResetReason::ProtocolError);
-            self.deliver(stream_id, StreamMsg::Reset(ResetReason::ProtocolError), None);
+            self.deliver(
+                stream_id,
+                StreamMsg::Reset(ResetReason::ProtocolError),
+                None,
+            );
             self.streams.remove(&stream_id);
         }
     }
@@ -2929,8 +2933,8 @@ pub(crate) fn cached_outcome_error(request_id: [u8; 16], outcome: Outcome) -> No
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::carrier::{InboundBudget, CONTROL_HEADROOM_BYTES, SESSION_INBOUND_RECORDS};
     use crate::carrier::CarrierKind;
+    use crate::carrier::{InboundBudget, CONTROL_HEADROOM_BYTES, SESSION_INBOUND_RECORDS};
     use std::sync::atomic::AtomicUsize;
     use tokio::sync::mpsc;
     use wsnet_limits::CARRIER_GRACE_SECS;
@@ -2939,7 +2943,10 @@ mod tests {
     struct BarrenTransport;
 
     impl HubTransport for BarrenTransport {
-        fn authenticate(&self, _auth: Vec<u8>) -> crate::BoxFuture<'static, Result<Vec<u8>, NodeError>> {
+        fn authenticate(
+            &self,
+            _auth: Vec<u8>,
+        ) -> crate::BoxFuture<'static, Result<Vec<u8>, NodeError>> {
             Box::pin(async { Err(NodeError::Transport("barren".to_string())) })
         }
 
@@ -3002,9 +3009,7 @@ mod tests {
 
     /// A driver with one live carrier, built directly so a state can be driven into
     /// place rather than waited for.
-    fn test_driver(
-        operations: Arc<Mutex<OperationTable>>,
-    ) -> (Driver, CarrierSource, TestInbound) {
+    fn test_driver(operations: Arc<Mutex<OperationTable>>) -> (Driver, CarrierSource, TestInbound) {
         test_driver_with(
             operations,
             Arc::new(BarrenTransport),
@@ -3170,7 +3175,8 @@ mod tests {
     }
 
     /// The fixed session keys the in-module harness seals and opens with.
-    fn test_keys() -> wsnet_crypto::SessionKeys {        wsnet_crypto::SessionKeys::derive(
+    fn test_keys() -> wsnet_crypto::SessionKeys {
+        wsnet_crypto::SessionKeys::derive(
             &wsnet_crypto::Psk::from_bytes([0x5a; 32]),
             br#"{"a":1}"#,
             br#"{"b":2}"#,
@@ -3343,12 +3349,11 @@ mod tests {
             CarrierIo::new(CarrierKind::Post, post_in_rx, post_uplink),
             CarrierIo::new(CarrierKind::Sse, sse_in_rx, sse_uplink),
         ];
-        let (mut inbound, uplink, mut gone, _source, mut health) =
-            Driver::merge_carriers(
-                carriers,
-                Duration::from_secs(CARRIER_GRACE_SECS),
-                Arc::new(CarrierCancel::default()),
-            );
+        let (mut inbound, uplink, mut gone, _source, mut health) = Driver::merge_carriers(
+            carriers,
+            Duration::from_secs(CARRIER_GRACE_SECS),
+            Arc::new(CarrierCancel::default()),
+        );
         assert!(
             uplink.is_some(),
             "the POST carrier is the uplink-capable one"
@@ -3365,7 +3370,10 @@ mod tests {
         // Both alive: a record from either reaches the session, and nothing is
         // reported as dead.
         post_in_tx.send(vec![1]).unwrap();
-        assert_eq!(inbound.recv().await.map(|a| a.envelope().to_vec()), Some(vec![1]));
+        assert_eq!(
+            inbound.recv().await.map(|a| a.envelope().to_vec()),
+            Some(vec![1])
+        );
         assert!(
             gone.try_recv().is_err(),
             "no carrier has ended, so nothing may be reported"
@@ -3397,7 +3405,10 @@ mod tests {
 
         // The session continues: the POST carrier still delivers.
         post_in_tx.send(vec![2]).unwrap();
-        assert_eq!(inbound.recv().await.map(|a| a.envelope().to_vec()), Some(vec![2]));
+        assert_eq!(
+            inbound.recv().await.map(|a| a.envelope().to_vec()),
+            Some(vec![2])
+        );
 
         // And when the last carrier goes, the *death* is what reports it — not the
         // merged channel closing. That distinction is the whole subject of §5.3's
@@ -3543,7 +3554,8 @@ mod tests {
         );
         assert_eq!(
             saturated.in_flight_records,
-            (4 * wsnet_limits::MAX_CARRIER_RECORD - control_headroom) / wsnet_limits::MAX_CARRIER_RECORD,
+            (4 * wsnet_limits::MAX_CARRIER_RECORD - control_headroom)
+                / wsnet_limits::MAX_CARRIER_RECORD,
             "the byte budget, not the flood, decides how many records are held"
         );
         assert!(
@@ -3856,7 +3868,10 @@ mod tests {
 
         // The uplink dies, a replacement attaches without any proof, and the driver
         // arms its probe exactly as the loop does.
-        assert!(driver.health.black_hole(), "the lost uplink starts the grace");
+        assert!(
+            driver.health.black_hole(),
+            "the lost uplink starts the grace"
+        );
         driver.handle.set_state(SessionState::Degraded);
         driver.health.attach(true);
         assert!(
@@ -4019,7 +4034,8 @@ mod tests {
         // Well past `BLACK_HOLE_AFTER` (2 s): if a first-time admission did not
         // count as liveness the armed clock would have fired at 2 s and the
         // absolute grace would have closed the session before this bound.
-        let still_open = tokio::time::timeout(Duration::from_millis(2_800), &mut fresh_driver).await;
+        let still_open =
+            tokio::time::timeout(Duration::from_millis(2_800), &mut fresh_driver).await;
         assert!(
             still_open.is_err(),
             "a genuinely fresh authenticated stream must keep the session open, but the \
@@ -4047,7 +4063,10 @@ mod tests {
     async fn a_recovery_pending_session_takes_no_new_stream() {
         let operations = Arc::new(Mutex::new(OperationTable::new(OperationConfig::default())));
         let (mut driver, _source, _alive) = test_driver(operations);
-        assert!(!driver.health.is_degraded(), "the test carrier is an uplink");
+        assert!(
+            !driver.health.is_degraded(),
+            "the test carrier is an uplink"
+        );
         driver.recovery_pending = true;
 
         let (reply_tx, reply_rx) = oneshot::channel();
@@ -4605,8 +4624,11 @@ mod tests {
         let handle = driver.handle.clone();
         handle.set_state(SessionState::Ready);
         let closed = Arc::clone(&driver.closed);
-        let hub =
-            test_hub_session(handle.clone(), driver.commands_out.clone(), Arc::clone(&closed));
+        let hub = test_hub_session(
+            handle.clone(),
+            driver.commands_out.clone(),
+            Arc::clone(&closed),
+        );
 
         hub.close("node shutdown");
 
@@ -4662,8 +4684,11 @@ mod tests {
         let handle = driver.handle.clone();
         handle.set_state(SessionState::Ready);
         let closed = Arc::clone(&driver.closed);
-        let hub =
-            test_hub_session(handle.clone(), driver.commands_out.clone(), Arc::clone(&closed));
+        let hub = test_hub_session(
+            handle.clone(),
+            driver.commands_out.clone(),
+            Arc::clone(&closed),
+        );
 
         hub.close("no carrier");
 
@@ -4680,7 +4705,10 @@ mod tests {
     #[tokio::test]
     async fn fin_receipt_does_not_advance_real_liability_frontier() {
         use wsnet_routing::{Destination, Proto};
-        use wsnet_session::{IssueKind, OpenResultFields, OpenStatus, Session, SessionConfig, SessionEvent, SessionState, Side};
+        use wsnet_session::{
+            IssueKind, OpenResultFields, OpenStatus, Session, SessionConfig, SessionEvent,
+            SessionState, Side,
+        };
 
         let operations = Arc::new(Mutex::new(OperationTable::new(OperationConfig::default())));
         let (mut driver, _source, _inbound, _carrier) = test_driver_parts(
@@ -4714,7 +4742,8 @@ mod tests {
             )
             .expect("real Node Session opens the stream");
         let open = driver.outbound.try_recv().expect("Open envelope");
-        hub.feed(open.as_bytes()).expect("Hub accepts authenticated Open");
+        hub.feed(open.as_bytes())
+            .expect("Hub accepts authenticated Open");
         let open_fields = loop {
             match hub_session.events.try_recv().expect("Open event") {
                 SessionEvent::Open(fields) => break fields,
@@ -4729,7 +4758,8 @@ mod tests {
         })
         .expect("Hub accepts the real stream");
         while let Ok(envelope) = hub_session.outbound.try_recv() {
-            node.feed(envelope.as_bytes()).expect("Node accepts OpenResult/Ready");
+            node.feed(envelope.as_bytes())
+                .expect("Node accepts OpenResult/Ready");
         }
         while let Ok(event) = driver.events.try_recv() {
             driver.on_event(event, None);
@@ -4737,17 +4767,22 @@ mod tests {
         assert_eq!(open_fields.stream_id, stream_id);
 
         let body = b"receipt-boundary";
-        hub.send_data(stream_id, body).expect("Hub sends committed Data");
+        hub.send_data(stream_id, body)
+            .expect("Hub sends committed Data");
         hub.send_fin(stream_id).expect("Hub sends legal FIN");
         let data = hub_session.outbound.try_recv().expect("Data record");
         let fin = hub_session.outbound.try_recv().expect("Fin record");
-        assert!(hub_session.outbound.try_recv().is_err(), "exactly Data then Fin");
+        assert!(
+            hub_session.outbound.try_recv().is_err(),
+            "exactly Data then Fin"
+        );
 
         let now = 1_000;
         node.liability_issue_round(now, IssueKind::Prompt)
             .expect("Node asks for a real same-session proof");
         let ping = driver.outbound.try_recv().expect("proof Ping");
-        hub.feed(ping.as_bytes()).expect("Hub authenticates proof Ping");
+        hub.feed(ping.as_bytes())
+            .expect("Hub authenticates proof Ping");
         let ping_fields = match hub_session.events.try_recv().expect("typed Ping event") {
             SessionEvent::LiabilityPing(fields) => fields,
             event => panic!("expected liability Ping, got {event:?}"),
@@ -4755,9 +4790,13 @@ mod tests {
         hub.liability_service_attestor(now, &ping_fields)
             .expect("Hub emits its actual PAGE/COMMIT snapshot");
         let proof = std::iter::from_fn(|| hub_session.outbound.try_recv().ok()).collect::<Vec<_>>();
-        assert!(proof.len() >= 2, "actual encrypted PAGE and COMMIT are queued");
+        assert!(
+            proof.len() >= 2,
+            "actual encrypted PAGE and COMMIT are queued"
+        );
         for envelope in proof {
-            node.feed(envelope.as_bytes()).expect("Node verifies Hub proof");
+            node.feed(envelope.as_bytes())
+                .expect("Node verifies Hub proof");
         }
         while let Ok(event) = driver.events.try_recv() {
             driver.on_event(event, None);
@@ -4769,23 +4808,49 @@ mod tests {
         assert_eq!(debt.3, 0);
         assert!(debt.4.is_some(), "the real same-flow debt clock is active");
 
-        node.feed(fin.as_bytes()).expect("Core accepts legal Fin across a gap");
-        let fin_event = driver.events.try_recv().expect("Core emits Fin at receipt boundary");
-        assert!(matches!(fin_event, SessionEvent::Fin(fields) if fields.stream_id == stream_id && fields.final_offset == body.len() as u64));
+        node.feed(fin.as_bytes())
+            .expect("Core accepts legal Fin across a gap");
+        let fin_event = driver
+            .events
+            .try_recv()
+            .expect("Core emits Fin at receipt boundary");
+        assert!(
+            matches!(fin_event, SessionEvent::Fin(fields) if fields.stream_id == stream_id && fields.final_offset == body.len() as u64)
+        );
         driver.on_event(fin_event, None);
-        assert_eq!(node.liability_delivered(stream_id), 0, "Fin is not Data receipt");
-        let still_owed = node.liability_debt_snapshot(stream_id).expect("debt remains visible");
+        assert_eq!(
+            node.liability_delivered(stream_id),
+            0,
+            "Fin is not Data receipt"
+        );
+        let still_owed = node
+            .liability_debt_snapshot(stream_id)
+            .expect("debt remains visible");
         assert_eq!(still_owed.2, body.len() as u64);
         assert_eq!(still_owed.3, 0, "the missing prefix remains unmet");
-        assert!(still_owed.4.is_some_and(|clock| !clock.4), "Fin cannot clear real debt");
+        assert!(
+            still_owed.4.is_some_and(|clock| !clock.4),
+            "Fin cannot clear real debt"
+        );
 
-        node.feed(data.as_bytes()).expect("contiguous Data fills the real gap");
-        let data_event = driver.events.try_recv().expect("Core emits reassembled Data");
-        assert!(matches!(&data_event, SessionEvent::Data { stream_id: id, offset: 0, payload, .. } if *id == stream_id && payload == body));
+        node.feed(data.as_bytes())
+            .expect("contiguous Data fills the real gap");
+        let data_event = driver
+            .events
+            .try_recv()
+            .expect("Core emits reassembled Data");
+        assert!(
+            matches!(&data_event, SessionEvent::Data { stream_id: id, offset: 0, payload, .. } if *id == stream_id && payload == body)
+        );
         driver.on_event(data_event, None);
         assert_eq!(node.liability_delivered(stream_id), body.len() as u64);
-        let satisfied = node.liability_debt_snapshot(stream_id).expect("applied row remains observable");
+        let satisfied = node
+            .liability_debt_snapshot(stream_id)
+            .expect("applied row remains observable");
         assert_eq!(satisfied.3, body.len() as u64);
-        assert!(satisfied.4.is_some_and(|clock| clock.4), "only actual Data clears the debt");
+        assert!(
+            satisfied.4.is_some_and(|clock| clock.4),
+            "only actual Data clears the debt"
+        );
     }
 }

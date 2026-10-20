@@ -492,9 +492,14 @@ impl SourceWatch {
             .any(|event| event.phase == wsnet_session::StreamPhase::Retired)
         {
             self.quiet_live_samples += 1;
-            self.quiet_live_max_seq = self
-                .quiet_live_max_seq
-                .max(trace.entries.iter().map(|event| event.seq).max().unwrap_or(0));
+            self.quiet_live_max_seq = self.quiet_live_max_seq.max(
+                trace
+                    .entries
+                    .iter()
+                    .map(|event| event.seq)
+                    .max()
+                    .unwrap_or(0),
+            );
             for (id, _) in numbers {
                 self.quiet_live_ids.insert(*id);
             }
@@ -1193,7 +1198,11 @@ async fn an_address_chain_carries_the_banner_only_after_ready() {
 
     // The banner is whole, once, in order, and then the stream ends.
     let banner = read_banner(&mut stream).await;
-    assert_eq!(banner, banner_bytes(), "the banner must arrive byte-identical");
+    assert_eq!(
+        banner,
+        banner_bytes(),
+        "the banner must arrive byte-identical"
+    );
     let mut extra = [0u8; 1];
     let read_after = timeout(Duration::from_secs(20), stream.read(&mut extra))
         .await
@@ -1851,8 +1860,14 @@ final = "server"
     // lengthen it (`LEG_BASELINE_WINDOW` is a test-side window).
     let mut watches: BTreeMap<String, SourceWatch> = BTreeMap::new();
     for name in ["caller", "hop1", "hop2"] {
-        watches.insert(format!("node:{name}"), SourceWatch::new(&format!("node:{name}")));
-        watches.insert(format!("hub:{name}"), SourceWatch::new(&format!("hub:{name}")));
+        watches.insert(
+            format!("node:{name}"),
+            SourceWatch::new(&format!("node:{name}")),
+        );
+        watches.insert(
+            format!("hub:{name}"),
+            SourceWatch::new(&format!("hub:{name}")),
+        );
     }
 
     let observe_until = Instant::now() + LEG_BASELINE_WINDOW;

@@ -374,7 +374,10 @@ mod tests {
             core.freeze_post_batch(oversized, vec![record]),
             Err(crate::recovery_budget::submission::SubmissionError::FramedBodyTooLarge { .. })
         ));
-        assert_eq!(copy, Bytes::from(vec![7u8; wsnet_limits::MAX_POST_BATCH_BYTES + 8]));
+        assert_eq!(
+            copy,
+            Bytes::from(vec![7u8; wsnet_limits::MAX_POST_BATCH_BYTES + 8])
+        );
     }
 
     #[test]
@@ -414,7 +417,10 @@ mod tests {
         assert_eq!(core.attempts(), 0);
         assert!(!record.is_submitted());
         assert_eq!(body.bytes(), &bytes, "signed bytes stay untouched");
-        assert!(!poll_once(&mut body).unwrap(), "no DATA frame is ever produced");
+        assert!(
+            !poll_once(&mut body).unwrap(),
+            "no DATA frame is ever produced"
+        );
         assert_eq!(core.snapshot().original_payload, 0);
     }
 
@@ -474,9 +480,7 @@ mod tests {
     /// not to the pre-reserve. The test clock makes the crossing deterministic.
     #[test]
     fn first_data_crossing_the_window_is_attributed_to_the_final_instant() {
-        use crate::recovery_budget::submission::{
-            BusinessLane, RawStart, StartOutcome,
-        };
+        use crate::recovery_budget::submission::{BusinessLane, RawStart, StartOutcome};
         use crate::recovery_budget::WINDOW;
 
         struct Accepting;
@@ -554,7 +558,9 @@ mod tests {
         core.set_test_clock(Some(now));
         let record = core.budget().new_record(1000);
         // The original establishes the rolling denominator at `now`.
-        let prepared = core.prepare(&record, BusinessLane::Data, b"original").unwrap();
+        let prepared = core
+            .prepare(&record, BusinessLane::Data, b"original")
+            .unwrap();
         let mut sink = Accepting;
         assert_eq!(
             core.start(prepared, &mut sink).outcome,
@@ -760,7 +766,10 @@ mod tests {
             after_release.initial_remaining,
         );
         assert!(a.is_submitted(), "the accepted original stays submitted");
-        assert!(!b.is_submitted(), "the never-polled original stays unsubmitted");
+        assert!(
+            !b.is_submitted(),
+            "the never-polled original stays unsubmitted"
+        );
     }
 
     /// B5 confirmed-safety discriminator (irreversible start).
@@ -910,7 +919,10 @@ mod tests {
 
         let mut first_body = first.consume();
         assert!(poll_once(&mut first_body).unwrap());
-        assert!(a.is_submitted(), "the first body's first DATA is the original");
+        assert!(
+            a.is_submitted(),
+            "the first body's first DATA is the original"
+        );
         let after_first = core.snapshot();
 
         let mut retry_body = retry.consume();

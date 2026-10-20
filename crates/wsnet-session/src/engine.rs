@@ -51,18 +51,18 @@ use crate::recovery_budget::submission::{
 };
 use crate::recovery_budget::{BudgetInitError, BusinessRecord};
 
+use crate::liability::{
+    data_responsibility_met, try_retire_terminals, Challenge, CommitVerdict, ControlByteBudget,
+    DebtBook, IssueKind, LiabRow, LiabilityError, LiabilityGate, OpenErr, PeerAck, PingFields,
+    PongFields, ProofClock, ResponsibilityPool, RowKind, SnapshotReceiver, SnapshotSender,
+    SnapshotStaging, StagedLease,
+};
 use crate::message::{
     ByeFields, CancelCandidateFields, DataFields, FinFields, HelloFields, HelloOkFields,
     MessageError, OpenFields, OpenResultFields, OpenStatus, ProgressFields, ReadyFields,
     ResetFields, ResetReason, ResumeFields,
 };
 use crate::padding::{PaddingObservation, PaddingPolicy};
-use crate::liability::{
-    data_responsibility_met, try_retire_terminals, Challenge, CommitVerdict, DebtBook, IssueKind,
-    LiabilityError, LiabilityGate, LiabRow, OpenErr, PeerAck, PingFields, PongFields, ProofClock,
-    ResponsibilityPool, RowKind, SnapshotReceiver, SnapshotSender, SnapshotStaging,
-    StagedLease, ControlByteBudget,
-};
 
 /// Which end of the protocol this engine is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -660,7 +660,12 @@ impl EventFifo {
         })
     }
 
-    fn check(&self, state: &EventState, class: EventClass, slots: usize) -> Result<(), SessionError> {
+    fn check(
+        &self,
+        state: &EventState,
+        class: EventClass,
+        slots: usize,
+    ) -> Result<(), SessionError> {
         let index = class.index();
         if state.queued[index] + state.reserved[index] + slots > self.capacity[index] {
             return Err(SessionError::EventsBackpressure {
@@ -895,8 +900,16 @@ impl OwnerReleaseReceipt {
             session_id: config.session_id,
             session_epoch: config.session_epoch,
             fifo_slots_at_drop: AtomicUsize::new(0),
-            fifo_queued_at_drop: [AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0)],
-            fifo_reserved_at_drop: [AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0)],
+            fifo_queued_at_drop: [
+                AtomicUsize::new(0),
+                AtomicUsize::new(0),
+                AtomicUsize::new(0),
+            ],
+            fifo_reserved_at_drop: [
+                AtomicUsize::new(0),
+                AtomicUsize::new(0),
+                AtomicUsize::new(0),
+            ],
             fifo_published: AtomicBool::new(false),
             inner_fields_dropped: AtomicBool::new(false),
         }
@@ -1025,24 +1038,30 @@ impl SessionOwnerProbe {
 
     /// The FIFO's real per-class queued counts on the producer's drop edge.
     pub fn fifo_queued_at_producer_drop(&self) -> Option<[usize; 3]> {
-        self.receipt.fifo_published.load(Ordering::Acquire).then(|| {
-            [
-                self.receipt.fifo_queued_at_drop[0].load(Ordering::Acquire),
-                self.receipt.fifo_queued_at_drop[1].load(Ordering::Acquire),
-                self.receipt.fifo_queued_at_drop[2].load(Ordering::Acquire),
-            ]
-        })
+        self.receipt
+            .fifo_published
+            .load(Ordering::Acquire)
+            .then(|| {
+                [
+                    self.receipt.fifo_queued_at_drop[0].load(Ordering::Acquire),
+                    self.receipt.fifo_queued_at_drop[1].load(Ordering::Acquire),
+                    self.receipt.fifo_queued_at_drop[2].load(Ordering::Acquire),
+                ]
+            })
     }
 
     /// The FIFO's real per-class reserved counts on the producer's drop edge.
     pub fn fifo_reserved_at_producer_drop(&self) -> Option<[usize; 3]> {
-        self.receipt.fifo_published.load(Ordering::Acquire).then(|| {
-            [
-                self.receipt.fifo_reserved_at_drop[0].load(Ordering::Acquire),
-                self.receipt.fifo_reserved_at_drop[1].load(Ordering::Acquire),
-                self.receipt.fifo_reserved_at_drop[2].load(Ordering::Acquire),
-            ]
-        })
+        self.receipt
+            .fifo_published
+            .load(Ordering::Acquire)
+            .then(|| {
+                [
+                    self.receipt.fifo_reserved_at_drop[0].load(Ordering::Acquire),
+                    self.receipt.fifo_reserved_at_drop[1].load(Ordering::Acquire),
+                    self.receipt.fifo_reserved_at_drop[2].load(Ordering::Acquire),
+                ]
+            })
     }
 
     /// Whether the bounded event FIFO allocation was really dropped. The probe
@@ -1061,7 +1080,11 @@ impl SessionOwnerProbe {
     /// zero, the FIFO allocation is gone and the after-fields receipt fired.
     pub fn all_owners_released(&self) -> bool {
         let (data, control, flow) = self.bytes_in_use();
-        data == 0 && control == 0 && flow == 0 && self.fifo_deallocated() && self.inner_fields_dropped()
+        data == 0
+            && control == 0
+            && flow == 0
+            && self.fifo_deallocated()
+            && self.inner_fields_dropped()
     }
 }
 
@@ -2024,8 +2047,16 @@ impl Outbound {
     /// Liability-bearing records must use [`Self::into_payload`]: returning a
     /// naked `Vec` would sever the staged-slot lease from its physical owner.
     pub fn into_vec(self) -> Vec<u8> {
-        let Outbound { envelope, prepared, _liability, .. } = self;
-        assert!(_liability.is_none(), "liability-bearing outbound requires into_payload");
+        let Outbound {
+            envelope,
+            prepared,
+            _liability,
+            ..
+        } = self;
+        assert!(
+            _liability.is_none(),
+            "liability-bearing outbound requires into_payload"
+        );
         match prepared {
             Some(prepared) => prepared.bytes().to_vec(),
             None => envelope,
@@ -2036,21 +2067,43 @@ impl Outbound {
     /// Clones share a single immutable `Bytes` allocation; its owner (and the
     /// liability release) runs only after the last carrier/buffer reference drops.
     pub fn into_payload(self) -> OutboundPayload {
-        let Outbound { envelope, prepared, _permit, _liability, .. } = self;
+        let Outbound {
+            envelope,
+            prepared,
+            _permit,
+            _liability,
+            ..
+        } = self;
         let bytes = match prepared {
             Some(prepared) => prepared.bytes().clone(),
             None => Bytes::from(envelope),
         };
         OutboundPayload {
-            bytes: Bytes::from_owner(OwnedPayloadOwner { bytes, _permit, _liability }),
+            bytes: Bytes::from_owner(OwnedPayloadOwner {
+                bytes,
+                _permit,
+                _liability,
+            }),
         }
     }
 
     /// Takes the engine-prepared cached instance plus its queue and liability leases.
     /// `None` means legacy byte output, which has no prepared identity.
     pub fn into_prepared(self) -> Option<PreparedOutbound> {
-        let Outbound { envelope: _, provenance, prepared, _permit, is_bulk: _, _liability } = self;
-        prepared.map(|instance| PreparedOutbound { instance, provenance, _permit, _liability })
+        let Outbound {
+            envelope: _,
+            provenance,
+            prepared,
+            _permit,
+            is_bulk: _,
+            _liability,
+        } = self;
+        prepared.map(|instance| PreparedOutbound {
+            instance,
+            provenance,
+            _permit,
+            _liability,
+        })
     }
 
     /// How many bytes of the session budget this envelope holds.
@@ -2130,21 +2183,34 @@ pub struct OutboundPayload {
 impl OutboundPayload {
     /// Immutable wire bytes. Keep this payload alive for as long as any copied
     /// carrier buffer derived from it remains queued or in flight.
-    pub fn as_bytes(&self) -> &[u8] { &self.bytes }
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.bytes
+    }
 
     /// Moves the shared owner-backed buffer into a carrier body without copying.
-    pub fn into_bytes(self) -> Bytes { self.bytes }
+    pub fn into_bytes(self) -> Bytes {
+        self.bytes
+    }
 
     /// Length of the immutable wire buffer.
-    pub fn len(&self) -> usize { self.bytes.len() }
+    pub fn len(&self) -> usize {
+        self.bytes.len()
+    }
 
     /// Whether the wire buffer is empty.
-    pub fn is_empty(&self) -> bool { self.bytes.is_empty() }
+    pub fn is_empty(&self) -> bool {
+        self.bytes.is_empty()
+    }
 
     /// Creates an independently owned encoded buffer while retaining all source
     /// owners until this encoded buffer's final clone is dropped.
     pub fn encoded(bytes: Vec<u8>, holds: Vec<Self>) -> Self {
-        Self { bytes: Bytes::from_owner(EncodedPayloadOwner { bytes, _holds: holds }) }
+        Self {
+            bytes: Bytes::from_owner(EncodedPayloadOwner {
+                bytes,
+                _holds: holds,
+            }),
+        }
     }
 }
 
@@ -2153,18 +2219,32 @@ struct OwnedPayloadOwner {
     _permit: Option<BudgetPermit>,
     _liability: Option<LiabilityStagedRelease>,
 }
-impl AsRef<[u8]> for OwnedPayloadOwner { fn as_ref(&self) -> &[u8] { &self.bytes } }
+impl AsRef<[u8]> for OwnedPayloadOwner {
+    fn as_ref(&self) -> &[u8] {
+        &self.bytes
+    }
+}
 
 struct EncodedPayloadOwner {
     bytes: Vec<u8>,
     _holds: Vec<OutboundPayload>,
 }
-impl AsRef<[u8]> for EncodedPayloadOwner { fn as_ref(&self) -> &[u8] { &self.bytes } }
+impl AsRef<[u8]> for EncodedPayloadOwner {
+    fn as_ref(&self) -> &[u8] {
+        &self.bytes
+    }
+}
 
-impl AsRef<[u8]> for OutboundPayload { fn as_ref(&self) -> &[u8] { self.as_bytes() } }
+impl AsRef<[u8]> for OutboundPayload {
+    fn as_ref(&self) -> &[u8] {
+        self.as_bytes()
+    }
+}
 impl std::ops::Deref for OutboundPayload {
     type Target = [u8];
-    fn deref(&self) -> &Self::Target { self.as_bytes() }
+    fn deref(&self) -> &Self::Target {
+        self.as_bytes()
+    }
 }
 
 impl PreparedOutbound {
@@ -2177,16 +2257,23 @@ impl PreparedOutbound {
     /// Takes an unguarded business instance. A liability-bearing item must use
     /// [`Self::into_payload`] so its physical owner is not severed.
     pub fn into_instance(self) -> PreparedInstance {
-        assert!(self._liability.is_none(), "liability-bearing prepared item requires into_payload");
+        assert!(
+            self._liability.is_none(),
+            "liability-bearing prepared item requires into_payload"
+        );
         self.instance
     }
 
     /// Converts the prepared cached bytes into a carrier-owned shared buffer.
     pub fn into_payload(self) -> OutboundPayload {
         let bytes = self.instance.bytes().clone();
-        OutboundPayload { bytes: Bytes::from_owner(OwnedPayloadOwner {
-            bytes, _permit: self._permit, _liability: self._liability,
-        }) }
+        OutboundPayload {
+            bytes: Bytes::from_owner(OwnedPayloadOwner {
+                bytes,
+                _permit: self._permit,
+                _liability: self._liability,
+            }),
+        }
     }
 
     pub fn provenance(&self) -> &OutboundProvenance {
@@ -2655,8 +2742,7 @@ impl PhaseTraceRing {
 /// The outer tuple is (applied_cut, row_cut, obligation_frontier, delivered_end);
 /// the optional inner tuple is (first_debt_at_ms, last_contiguous_at_ms,
 /// deadline_ms, expired, cleared).
-pub type LiabilityDebtSnapshot =
-    (u64, u64, u64, u64, Option<(u64, u64, u64, bool, bool)>);
+pub type LiabilityDebtSnapshot = (u64, u64, u64, u64, Option<(u64, u64, u64, bool, bool)>);
 
 /// A cloneable handle to one session.
 #[derive(Clone)]
@@ -2714,7 +2800,10 @@ struct LiabilityResources {
 
 impl LiabilityResources {
     fn new() -> Self {
-        Self { staging: SnapshotStaging::new(), budget: ControlByteBudget::new() }
+        Self {
+            staging: SnapshotStaging::new(),
+            budget: ControlByteBudget::new(),
+        }
     }
 }
 
@@ -3302,7 +3391,8 @@ impl Session {
             u64::from_be_bytes(bytes)
         };
         let inner = Inner {
-            next_stream_id: AtomicU64::new(config.side.first_stream_id()),            close_stream_calls: AtomicU64::new(0),
+            next_stream_id: AtomicU64::new(config.side.first_stream_id()),
+            close_stream_calls: AtomicU64::new(0),
             resets_sent: AtomicU64::new(0),
             fins_sent: AtomicU64::new(0),
             owner_cancels: AtomicU64::new(0),
@@ -3615,7 +3705,11 @@ impl SessionHandle {
     /// lane accepted the record, so it is an enqueue observation rather than a
     /// scheduling guess, and it is not affected by the caller's own wake-up delay.
     pub fn ping_enqueued_at(&self) -> Option<std::time::Instant> {
-        *self.inner.ping_enqueued_at.lock().expect("ping enqueue mutex")
+        *self
+            .inner
+            .ping_enqueued_at
+            .lock()
+            .expect("ping enqueue mutex")
     }
 
     /// When the most recent solicited `Pong` was decoded from the peer.
@@ -3920,7 +4014,10 @@ impl SessionHandle {
             expected: "ordered business",
         })?;
         let plaintext = self.encode_record(kind, metadata, payload)?;
-        let record = self.inner.submission.new_business_record(plaintext.len() as u64);
+        let record = self
+            .inner
+            .submission
+            .new_business_record(plaintext.len() as u64);
         let prepared = self.inner.submission.prepare(&record, lane, &plaintext)?;
         let permit = self.reserve(kind, prepared.bytes().len())?;
         self.enqueue(
@@ -4245,15 +4342,14 @@ impl SessionHandle {
         // be afforded has to fail here, because once the peer has a stream id the
         // only remaining honest answer would be a `Reset`, which costs a round trip
         // and leaves the peer's idempotency table holding a tombstone.
-        let (window, reservation) = match self
-            .grant_flow_window(self.inner.config.flow_window, MIN_FLOW_WINDOW_BYTES)
-        {
-            Ok(grant) => grant,
-            Err(error) => {
-                self.liability_on_local_open_cancelled(stream_id);
-                return Err(error);
-            }
-        };
+        let (window, reservation) =
+            match self.grant_flow_window(self.inner.config.flow_window, MIN_FLOW_WINDOW_BYTES) {
+                Ok(grant) => grant,
+                Err(error) => {
+                    self.liability_on_local_open_cancelled(stream_id);
+                    return Err(error);
+                }
+            };
         {
             let mut streams = self.inner.streams.lock().expect("streams mutex");
             if streams.len() >= self.inner.config.max_streams {
@@ -4326,10 +4422,7 @@ impl SessionHandle {
     /// answer and the readiness record carry engine-minted business identities and
     /// cached envelopes, so the Hub route accounts for the records that create a
     /// stream instead of pushing raw bytes around them.
-    pub fn send_open_result_business(
-        &self,
-        fields: &OpenResultFields,
-    ) -> Result<(), SessionError> {
+    pub fn send_open_result_business(&self, fields: &OpenResultFields) -> Result<(), SessionError> {
         self.send_business(
             MessageKind::OpenResult,
             fields.to_canonical(),
@@ -4599,11 +4692,8 @@ impl SessionHandle {
                 };
                 // Retention is a required commit side effect in every profile;
                 // debug_assert! must only check the result, not perform it.
-                let retained = entry.retain_typed(
-                    *chunk_offset,
-                    &payload[start..start + chunk_len],
-                    record,
-                );
+                let retained =
+                    entry.retain_typed(*chunk_offset, &payload[start..start + chunk_len], record);
                 debug_assert!(retained, "the room was checked before sealing");
             }
             entry.send_offset = offset + take as u64;
@@ -4908,11 +4998,7 @@ impl SessionHandle {
         };
         let sample = sent.elapsed().as_millis().min(u128::from(u64::MAX)) as u64;
         self.inner.rtt_samples.fetch_add(1, Ordering::AcqRel);
-        *self
-            .inner
-            .pong_observed_at
-            .lock()
-            .expect("pong mutex") = Some(std::time::Instant::now());
+        *self.inner.pong_observed_at.lock().expect("pong mutex") = Some(std::time::Instant::now());
         let mut srtt = self.inner.srtt_ms.lock().expect("srtt mutex");
         // The standard 1/8 gain: one slow sample moves the estimate without letting
         // a single outlier become the estimate.
@@ -4955,11 +5041,7 @@ impl SessionHandle {
 
     /// The liability epoch derived from this session's shared `session_epoch`.
     pub fn liability_epoch(&self) -> u64 {
-        self.inner
-            .liability
-            .lock()
-            .expect("liability mutex")
-            .epoch
+        self.inner.liability.lock().expect("liability mutex").epoch
     }
 
     /// Installs the accepted `AuthOk`/`HelloOk` capability lists as the gate.
@@ -5323,10 +5405,7 @@ impl SessionHandle {
     /// Read-only numeric snapshot of the actual applied receiver obligation and
     /// its existing per-stream debt clock. The inner optional tuple is
     /// (first_debt_at_ms, last_contiguous_at_ms, deadline_ms, expired, cleared).
-    pub fn liability_debt_snapshot(
-        &self,
-        stream_id: u64,
-    ) -> Option<LiabilityDebtSnapshot> {
+    pub fn liability_debt_snapshot(&self, stream_id: u64) -> Option<LiabilityDebtSnapshot> {
         let rt = self.inner.liability.lock().expect("liability mutex");
         let obligation = rt
             .receiver
@@ -5339,7 +5418,12 @@ impl SessionHandle {
             .get(&stream_id)
             .or_else(|| rt.receiver.retained_at_cut.get(&stream_id))
             .copied()?;
-        let delivered = rt.receiver.delivered_end.get(&stream_id).copied().unwrap_or(0);
+        let delivered = rt
+            .receiver
+            .delivered_end
+            .get(&stream_id)
+            .copied()
+            .unwrap_or(0);
         let clock = rt.debt.clock(stream_id).map(|clock| {
             (
                 clock.first_debt_at,
@@ -5361,7 +5445,12 @@ impl SessionHandle {
     /// The receiver's latest complete applied cut, independent of whether any
     /// per-stream obligation remains active. Read-only evidence for baseline/new-cut comparisons.
     pub fn liability_applied_cut(&self) -> u64 {
-        self.inner.liability.lock().expect("liability mutex").receiver.applied_cut
+        self.inner
+            .liability
+            .lock()
+            .expect("liability mutex")
+            .receiver
+            .applied_cut
     }
 
     /// Clears one stream's debt because its typed obligation is satisfied (the
@@ -5388,8 +5477,17 @@ impl SessionHandle {
     /// Reads actual liability staging and core staged occupancy without granting
     /// any capability or creating a shadow counter.
     pub fn liability_ownership_snapshot(&self) -> LiabilityOwnershipSnapshot {
-        let (staged_snapshot_instances, staged_ordinary_control_instances, staged_total_instances, queued_control_bytes) = {
-            let resources = self.inner.liability_resources.lock().expect("liability resources mutex");
+        let (
+            staged_snapshot_instances,
+            staged_ordinary_control_instances,
+            staged_total_instances,
+            queued_control_bytes,
+        ) = {
+            let resources = self
+                .inner
+                .liability_resources
+                .lock()
+                .expect("liability resources mutex");
             (
                 resources.staging.snapshot_used(),
                 resources.staging.ordinary_used(),
@@ -5512,13 +5610,9 @@ impl SessionHandle {
         if matches_committed_fin {
             let now = rt.now_ms();
             let pending_cut = rt.sender.next_cut();
-            let _ = rt.pool.move_to_terminal(
-                stream_id,
-                RowKind::TermFin,
-                end,
-                now,
-                pending_cut,
-            );
+            let _ = rt
+                .pool
+                .move_to_terminal(stream_id, RowKind::TermFin, end, now, pending_cut);
             rt.pool.check();
         }
     }
@@ -5605,8 +5699,14 @@ impl SessionHandle {
     /// Acquires a real ordinary-control slot and charges the shared control-byte
     /// ledger. The returned release is transferred to the actual outbound owner.
     fn stage_ordinary_control(&self, bytes: usize) -> Result<LiabilityStagedRelease, SessionError> {
-        let mut resources = self.inner.liability_resources.lock().expect("liability resources mutex");
-        let mut lease = resources.staging.acquire_ordinary()
+        let mut resources = self
+            .inner
+            .liability_resources
+            .lock()
+            .expect("liability resources mutex");
+        let mut lease = resources
+            .staging
+            .acquire_ordinary()
             .map_err(SessionError::ControlStagingFull)?;
         if let Err(reason) = resources.budget.charge(bytes, false) {
             resources.staging.release(lease);
@@ -5634,8 +5734,7 @@ impl SessionHandle {
                 expected: "typed liability",
             });
         }
-        let plaintext =
-            self.encode_record(MessageKind::Pong, fields.to_canonical(), Vec::new())?;
+        let plaintext = self.encode_record(MessageKind::Pong, fields.to_canonical(), Vec::new())?;
         let prepared = self.inner.submission.prepare_control(&plaintext)?;
         let permit = self.reserve(MessageKind::Pong, prepared.bytes().len())?;
         self.enqueue_with(
@@ -5678,7 +5777,11 @@ impl SessionHandle {
             let step = {
                 let mut guard = self.inner.liability.lock().expect("liability mutex");
                 let rt = &mut *guard;
-                let mut resources = self.inner.liability_resources.lock().expect("liability resources mutex");
+                let mut resources = self
+                    .inner
+                    .liability_resources
+                    .lock()
+                    .expect("liability resources mutex");
                 if !rt.receiver.liability_active() {
                     return Err("liability_inactive");
                 }
@@ -5696,12 +5799,10 @@ impl SessionHandle {
                 );
                 let staged = if rt.attest_restart {
                     let LiabilityResources { staging, budget } = &mut *resources;
-                    Some(rt.sender.abort(
-                        staging,
-                        budget,
-                        &ping.challenge,
-                        ping.round,
-                    ))
+                    Some(
+                        rt.sender
+                            .abort(staging, budget, &ping.challenge, ping.round),
+                    )
                 } else {
                     if rt.sender.active_cut().is_none() {
                         if resources.staging.snapshot_used() > 0 {
@@ -5723,12 +5824,10 @@ impl SessionHandle {
                             .map_err(|_| "snapshot_begin_refused")?;
                     }
                     let LiabilityResources { staging, budget } = &mut *resources;
-                    Some(rt.sender.stage_next(
-                        staging,
-                        budget,
-                        &ping.challenge,
-                        ping.round,
-                    ))
+                    Some(
+                        rt.sender
+                            .stage_next(staging, budget, &ping.challenge, ping.round),
+                    )
                 };
                 match staged {
                     Some(Ok((fields, lease))) => {
@@ -6396,8 +6495,7 @@ impl SessionHandle {
                 } else {
                     // The initial credit this side's stream entry would grant if the
                     // ledger were empty; funding less than this cannot be honest.
-                    let initial_credit =
-                        STREAM_INITIAL_CREDIT.min(self.inner.config.flow_window);
+                    let initial_credit = STREAM_INITIAL_CREDIT.min(self.inner.config.flow_window);
                     match self.grant_flow_window(self.inner.config.flow_window, initial_credit) {
                         Ok((window, reservation)) => Some((window, reservation)),
                         Err(SessionError::SessionWindowExhausted {
@@ -6637,7 +6735,11 @@ impl SessionHandle {
                     return Err(SessionError::EventsBackpressure {
                         class: "terminal",
                         queued: self.inner.events.fifo().class_len(EventClass::Terminal),
-                        capacity: self.inner.events.fifo().class_capacity(EventClass::Terminal),
+                        capacity: self
+                            .inner
+                            .events
+                            .fifo()
+                            .class_capacity(EventClass::Terminal),
                     });
                 }
             }
@@ -6655,7 +6757,11 @@ impl SessionHandle {
                     return Err(SessionError::EventsBackpressure {
                         class: "terminal",
                         queued: self.inner.events.fifo().class_len(EventClass::Terminal),
-                        capacity: self.inner.events.fifo().class_capacity(EventClass::Terminal),
+                        capacity: self
+                            .inner
+                            .events
+                            .fifo()
+                            .class_capacity(EventClass::Terminal),
                     });
                 }
             }
@@ -6701,7 +6807,11 @@ impl SessionHandle {
                 return Err(SessionError::EventsBackpressure {
                     class: "ordinary",
                     queued: self.inner.events.fifo().class_len(EventClass::Ordinary),
-                    capacity: self.inner.events.fifo().class_capacity(EventClass::Ordinary),
+                    capacity: self
+                        .inner
+                        .events
+                        .fifo()
+                        .class_capacity(EventClass::Ordinary),
                 });
             }
         }
@@ -8146,7 +8256,8 @@ mod tests {
             ));
         }
         for (_, envelope) in opens.iter().take(3) {
-            node.feed(envelope.as_bytes()).expect("a funded Open installs");
+            node.feed(envelope.as_bytes())
+                .expect("a funded Open installs");
         }
         assert_eq!(node.stream_count(), 3, "three funded windows are installed");
         assert_eq!(node.flow_window_available(), 0);
@@ -8172,7 +8283,11 @@ mod tests {
             pool_before,
             "a funding refusal must not occupy a responsibility slot"
         );
-        assert_eq!(node.flow_window_available(), 0, "a refusal spends no window");
+        assert_eq!(
+            node.flow_window_available(),
+            0,
+            "a refusal spends no window"
+        );
         assert_eq!(
             node.stream_lifecycle_counts().resets_sent,
             0,
@@ -8184,7 +8299,8 @@ mod tests {
             .outbound
             .try_recv()
             .expect("the honest refusal envelope");
-        hub.feed(refusal.as_bytes()).expect("the initiator consumes it");
+        hub.feed(refusal.as_bytes())
+            .expect("the initiator consumes it");
         let judged = std::iter::from_fn(|| hub_session.events.try_recv().ok()).any(|event| {
             matches!(
                 event,
@@ -8193,7 +8309,10 @@ mod tests {
             )
         });
         assert!(judged, "the refusal must be a judgeable OpenResult");
-        assert!(node_session.outbound.try_recv().is_err(), "exactly one answer");
+        assert!(
+            node_session.outbound.try_recv().is_err(),
+            "exactly one answer"
+        );
 
         // Repeatable: another unfunded `Open` (a fresh wire record, so replay does
         // not interfere) gets the same deterministic refusal and changes nothing —
@@ -8227,14 +8346,16 @@ mod tests {
             .expect("the second refusal envelope");
         hub.feed(second_refusal.as_bytes())
             .expect("the second refusal is consumable");
-        assert!(std::iter::from_fn(|| hub_session.events.try_recv().ok()).any(|event| {
-            matches!(
-                event,
-                SessionEvent::OpenResult(ref fields)
-                    if fields.stream_id == second_refused_id
-                        && fields.status == OpenStatus::Refused
-            )
-        }));
+        assert!(
+            std::iter::from_fn(|| hub_session.events.try_recv().ok()).any(|event| {
+                matches!(
+                    event,
+                    SessionEvent::OpenResult(ref fields)
+                        if fields.stream_id == second_refused_id
+                            && fields.status == OpenStatus::Refused
+                )
+            })
+        );
         assert!(node_session.outbound.try_recv().is_err());
 
         // Capacity returning makes a new `Open` fundable: the refusal was a
@@ -8549,8 +8670,14 @@ mod tests {
             owners.push(session.outbound.try_recv().expect("queued control owner"));
         }
         let snapshot = node.liability_ownership_snapshot();
-        assert_eq!(snapshot.staged_ordinary_control_instances, crate::liability::ORDINARY_CONTROL_RESERVE_SLOTS);
-        assert_eq!(snapshot.staged_total_instances, crate::liability::ORDINARY_CONTROL_RESERVE_SLOTS);
+        assert_eq!(
+            snapshot.staged_ordinary_control_instances,
+            crate::liability::ORDINARY_CONTROL_RESERVE_SLOTS
+        );
+        assert_eq!(
+            snapshot.staged_total_instances,
+            crate::liability::ORDINARY_CONTROL_RESERVE_SLOTS
+        );
         assert!(matches!(
             node.send_control_typed(
                 MessageKind::Ping,
@@ -8570,7 +8697,8 @@ mod tests {
         )
         .expect("dropping the final outbound owner returns its slot");
         assert_eq!(
-            node.liability_ownership_snapshot().staged_ordinary_control_instances,
+            node.liability_ownership_snapshot()
+                .staged_ordinary_control_instances,
             crate::liability::ORDINARY_CONTROL_RESERVE_SLOTS
         );
 
@@ -8582,12 +8710,14 @@ mod tests {
         let payload_clone = payload.clone();
         drop(payload);
         assert_eq!(
-            node.liability_ownership_snapshot().staged_ordinary_control_instances,
+            node.liability_ownership_snapshot()
+                .staged_ordinary_control_instances,
             crate::liability::ORDINARY_CONTROL_RESERVE_SLOTS
         );
         drop(payload_clone);
         assert_eq!(
-            node.liability_ownership_snapshot().staged_ordinary_control_instances,
+            node.liability_ownership_snapshot()
+                .staged_ordinary_control_instances,
             crate::liability::ORDINARY_CONTROL_RESERVE_SLOTS - 1
         );
     }
@@ -8676,7 +8806,10 @@ mod tests {
         let mut control_bytes = 0usize;
         let mut control_records = 0usize;
         while let Ok(envelope) = session.outbound.try_recv() {
-            assert!(!envelope.is_bulk(), "an `Open` and a `Ping` are both control");
+            assert!(
+                !envelope.is_bulk(),
+                "an `Open` and a `Ping` are both control"
+            );
             control_bytes += envelope.as_bytes().len();
             control_records += 1;
         }
@@ -8846,7 +8979,10 @@ mod tests {
             first_pass_bytes + 64 * 1024 > DATA_LANE_QUANTUM_BYTES,
             "the pass must spend its whole quantum before yielding: {first_pass_bytes}"
         );
-        assert!(order.iter().all(|tag| *tag == b'p'), "order within the stream");
+        assert!(
+            order.iter().all(|tag| *tag == b'p'),
+            "order within the stream"
+        );
     }
 
     /// R08 F1: the data lane reports the rotation entry each served record was queued
@@ -9143,9 +9279,16 @@ mod tests {
         // strong owner of `Inner`, and the probe must still report not-released
         // while it lives, with the real figures unchanged.
         let held = node.clone();
-        assert!(!probe.all_owners_released(), "a held SessionHandle owns Inner");
+        assert!(
+            !probe.all_owners_released(),
+            "a held SessionHandle owns Inner"
+        );
         assert!(!probe.inner_fields_dropped());
-        assert_eq!(probe.bytes_in_use(), live, "the held owner's bytes are real");
+        assert_eq!(
+            probe.bytes_in_use(),
+            live,
+            "the held owner's bytes are real"
+        );
         drop(held);
         assert!(
             !probe.all_owners_released(),
@@ -9190,9 +9333,16 @@ mod tests {
             Some(observed_slots),
             "the per-class queued copy agrees with the observed slot count"
         );
-        assert_eq!(probe.bytes_in_use(), (0, 0, 0), "every real permit returned");
+        assert_eq!(
+            probe.bytes_in_use(),
+            (0, 0, 0),
+            "every real permit returned"
+        );
         assert!(probe.fifo_deallocated(), "the Weak no longer upgrades");
-        assert!(probe.inner_fields_dropped(), "the after-fields receipt fired");
+        assert!(
+            probe.inner_fields_dropped(),
+            "the after-fields receipt fired"
+        );
         assert!(probe.all_owners_released());
         // Still readable after the release: the probe did not extend any owner.
         assert_eq!(probe.session_epoch(), node_config().session_epoch);
@@ -9251,7 +9401,10 @@ mod tests {
 
         drop(session_a);
         drop(node_a);
-        assert!(probe_a.all_owners_released(), "A's own owners really released");
+        assert!(
+            probe_a.all_owners_released(),
+            "A's own owners really released"
+        );
     }
 
     /// The E1 sum is over the pools that really hold bytes, and it must not inflate
@@ -10364,7 +10517,10 @@ mod tests {
             .record()
             .expect("the engine minted the identity")
             .clone();
-        assert!(!record.is_submitted(), "queued is not yet physically submitted");
+        assert!(
+            !record.is_submitted(),
+            "queued is not yet physically submitted"
+        );
         let declared_bytes = record.payload_bytes();
         assert!(
             declared_bytes >= 32,
@@ -10377,7 +10533,10 @@ mod tests {
         assert_eq!(&prepared.bytes()[..], &bytes[..]);
         assert_eq!(prepared.generation(), node.current_sender_generation());
         assert!(!node.submission_revoked(prepared.generation(), prepared.attempt()));
-        assert_eq!(node.submission().snapshot().original_payload, declared_bytes);
+        assert_eq!(
+            node.submission().snapshot().original_payload,
+            declared_bytes
+        );
         let instance = prepared.into_instance();
         assert_eq!(instance.packet_no(), 0);
         // Dropping an unstarted instance rolls the pre-reserve back: a queued
@@ -10452,13 +10611,18 @@ mod tests {
             .unwrap();
         while session.outbound.try_recv().is_ok() {}
 
-        assert_eq!(node.send_data_business(stream_id, b"recover me").unwrap(), 10);
+        assert_eq!(
+            node.send_data_business(stream_id, b"recover me").unwrap(),
+            10
+        );
         let original = session.outbound.try_recv().expect("the first attempt");
         let record = original.record().expect("retained identity").clone();
         let first_bytes = original.as_bytes().to_vec();
         let record_id = record.id();
 
-        let resent = node.retransmit_from(stream_id, 0).expect("a legal recovery");
+        let resent = node
+            .retransmit_from(stream_id, 0)
+            .expect("a legal recovery");
         assert_eq!(resent, 1, "the retained block is re-sent once");
         let recovered = session.outbound.try_recv().expect("the recovered record");
         assert!(matches!(
@@ -10492,7 +10656,8 @@ mod tests {
         use crate::message::empty_metadata;
         let mut session = Session::new(node_config(), keys());
         let node = session.handle.clone();
-        node.send_control(MessageKind::Ping, empty_metadata()).unwrap();
+        node.send_control(MessageKind::Ping, empty_metadata())
+            .unwrap();
         let outbound = session.outbound.try_recv().expect("the legacy Ping");
         assert!(outbound.provenance().is_legacy());
         assert!(!outbound.provenance().is_accounted());
@@ -10537,7 +10702,10 @@ mod tests {
         ));
         node.send_control_typed(MessageKind::Ping, empty_metadata(), Vec::new(), None)
             .unwrap();
-        let outbound = session.outbound.try_recv().expect("the typed control envelope");
+        let outbound = session
+            .outbound
+            .try_recv()
+            .expect("the typed control envelope");
         assert!(!outbound.is_bulk());
         assert!(outbound.provenance().is_accounted());
         assert_eq!(outbound.provenance().lane(), None);
@@ -10592,13 +10760,26 @@ mod tests {
         ));
         let next_before = node.next_packet_no();
         let instance = prepared.into_instance();
-        assert_eq!(node.submission().snapshot().original_payload, declared_bytes);
+        assert_eq!(
+            node.submission().snapshot().original_payload,
+            declared_bytes
+        );
         drop(instance);
         let after = node.submission().snapshot();
-        assert_eq!(after.original_payload, 0, "the refused capability charges nothing");
-        assert_eq!(after.initial_remaining, crate::recovery_budget::RECOVERY_LIFETIME_BYTES);
+        assert_eq!(
+            after.original_payload, 0,
+            "the refused capability charges nothing"
+        );
+        assert_eq!(
+            after.initial_remaining,
+            crate::recovery_budget::RECOVERY_LIFETIME_BYTES
+        );
         assert_eq!(node.submission().attempts(), 0);
-        assert_eq!(node.next_packet_no(), next_before, "cancelling resets no counter");
+        assert_eq!(
+            node.next_packet_no(),
+            next_before,
+            "cancelling resets no counter"
+        );
         // A rebind opens a fresh, uncancelled generation that may send again, and it
         // resets neither the budget nor the packet-number space.
         let fresh_generation = node.begin_sender_generation();
@@ -10612,7 +10793,10 @@ mod tests {
             node.submission().snapshot().original_payload,
             before.original_payload + declared_bytes
         );
-        assert_eq!(recovered.into_prepared().unwrap().generation(), fresh_generation);
+        assert_eq!(
+            recovered.into_prepared().unwrap().generation(),
+            fresh_generation
+        );
     }
 
     // --- bounded ordered event FIFO -----------------------------------------
@@ -10687,7 +10871,9 @@ mod tests {
         let drained: Vec<SessionEvent> =
             std::iter::from_fn(|| hub_session.events.try_recv().ok()).collect();
         assert_eq!(drained.len(), capacity);
-        assert!(drained.iter().all(|event| matches!(event, SessionEvent::Ping)));
+        assert!(drained
+            .iter()
+            .all(|event| matches!(event, SessionEvent::Ping)));
         assert_eq!(hub_session.events.len(), 0);
     }
 
@@ -10716,7 +10902,8 @@ mod tests {
             .unwrap()
             .into_payload()
             .into_bytes();
-        hub.feed(&bye).expect("a terminal record is admitted while ordinary is full");
+        hub.feed(&bye)
+            .expect("a terminal record is admitted while ordinary is full");
         assert_eq!(hub.state(), SessionState::Closed);
         assert_eq!(hub_session.events.terminal_len(), 2);
         assert_eq!(
@@ -10732,7 +10919,10 @@ mod tests {
             .iter()
             .all(|event| matches!(event, SessionEvent::Ping)));
         assert_eq!(
-            drained.iter().filter(|event| matches!(event, SessionEvent::StateChanged(_))).count(),
+            drained
+                .iter()
+                .filter(|event| matches!(event, SessionEvent::StateChanged(_)))
+                .count(),
             1,
             "state notifications are never coalesced or invented"
         );
@@ -10779,7 +10969,9 @@ mod tests {
             std::iter::from_fn(|| hub_session.events.try_recv().ok()).collect();
         assert_eq!(drained.len(), 1 + EVENT_SIGNAL_SLOTS);
         assert!(
-            drained.iter().all(|event| !matches!(event, SessionEvent::StateChanged(_))),
+            drained
+                .iter()
+                .all(|event| !matches!(event, SessionEvent::StateChanged(_))),
             "the deferred transition must not appear as a queued event"
         );
 
@@ -10886,10 +11078,9 @@ mod tests {
             0,
             "the stream is forgotten even when its notice cannot be queued"
         );
-        let notices: Vec<SessionEvent> =
-            std::iter::from_fn(|| hub_session.events.try_recv().ok())
-                .filter(|event| matches!(event, SessionEvent::Reset(_)))
-                .collect();
+        let notices: Vec<SessionEvent> = std::iter::from_fn(|| hub_session.events.try_recv().ok())
+            .filter(|event| matches!(event, SessionEvent::Reset(_)))
+            .collect();
         assert!(
             notices.is_empty(),
             "the refused notice is not queued late or duplicated elsewhere"
@@ -10897,10 +11088,8 @@ mod tests {
 
         // The terminal class is a separate reserve: close still announces itself.
         hub.set_state(SessionState::Closed);
-        assert!(std::iter::from_fn(|| hub_session.events.try_recv().ok()).any(|event| matches!(
-            event,
-            SessionEvent::StateChanged(SessionState::Closed)
-        )));
+        assert!(std::iter::from_fn(|| hub_session.events.try_recv().ok())
+            .any(|event| matches!(event, SessionEvent::StateChanged(SessionState::Closed))));
     }
 
     /// Dropping the last session handle closes the FIFO: a consumer drains what was
@@ -11021,7 +11210,10 @@ mod tests {
         assert!(outbound.provenance().is_accounted());
         assert_eq!(outbound.provenance().lane(), Some(BusinessLane::Data));
         let declared = outbound.record().unwrap().payload_bytes();
-        assert_eq!(source_handle.submission().snapshot().original_payload, declared);
+        assert_eq!(
+            source_handle.submission().snapshot().original_payload,
+            declared
+        );
     }
 
     #[test]
@@ -11064,9 +11256,16 @@ mod tests {
         while let Ok(envelope) = node_session.outbound.try_recv() {
             hub.feed(envelope.as_bytes()).unwrap();
         }
-        assert_eq!(hub.stream_count(), 1, "one-sided FIN must not close the reverse direction");
+        assert_eq!(
+            hub.stream_count(),
+            1,
+            "one-sided FIN must not close the reverse direction"
+        );
         hub.send_data(stream_id, b"pong").unwrap();
-        let data = hub_session.outbound.try_recv().expect("reverse-direction DATA");
+        let data = hub_session
+            .outbound
+            .try_recv()
+            .expect("reverse-direction DATA");
         node.feed(data.as_bytes()).unwrap();
         node.consume(stream_id, 4).unwrap();
 
@@ -11074,8 +11273,16 @@ mod tests {
         while let Ok(envelope) = hub_session.outbound.try_recv() {
             node.feed(envelope.as_bytes()).unwrap();
         }
-        assert_eq!(node.stream_count(), 1, "FIN alone does not release runtime state");
-        assert_eq!(hub.stream_count(), 1, "FIN alone does not release runtime state");
+        assert_eq!(
+            node.stream_count(),
+            1,
+            "FIN alone does not release runtime state"
+        );
+        assert_eq!(
+            hub.stream_count(),
+            1,
+            "FIN alone does not release runtime state"
+        );
 
         node.close_stream(stream_id);
         hub.close_stream(stream_id);
@@ -11086,7 +11293,10 @@ mod tests {
             let term = entry.term.expect("normal close is TermFin");
             assert_eq!(term.kind, RowKind::TermFin);
             assert_eq!(term.end, expected_end);
-            assert!(term.pending_cut > 0, "a future covering snapshot is required");
+            assert!(
+                term.pending_cut > 0,
+                "a future covering snapshot is required"
+            );
         }
     }
 
@@ -11095,7 +11305,8 @@ mod tests {
         fn drain(from: &mut Session, to: &SessionHandle) -> usize {
             let mut delivered = 0;
             while let Ok(envelope) = from.outbound.try_recv() {
-                to.feed(envelope.as_bytes()).expect("authenticated peer record");
+                to.feed(envelope.as_bytes())
+                    .expect("authenticated peer record");
                 delivered += 1;
             }
             delivered
@@ -11123,10 +11334,18 @@ mod tests {
                 .liability_service_attestor(now, &received_ping)
                 .expect("production Session attestor path emits PAGE/COMMIT");
             let pages_and_commit = drain(attestor, initiator_handle);
-            assert!(pages_and_commit >= 2, "actual encrypted PAGE and COMMIT delivered");
-            let proof_events = std::iter::from_fn(|| initiator.events.try_recv().ok()).collect::<Vec<_>>();
+            assert!(
+                pages_and_commit >= 2,
+                "actual encrypted PAGE and COMMIT delivered"
+            );
+            let proof_events =
+                std::iter::from_fn(|| initiator.events.try_recv().ok()).collect::<Vec<_>>();
             let receiver = {
-                let rt = initiator_handle.inner.liability.lock().expect("liability mutex");
+                let rt = initiator_handle
+                    .inner
+                    .liability
+                    .lock()
+                    .expect("liability mutex");
                 (rt.receiver.applied_cut, rt.receiver.test_state_counts())
             };
             assert!(proof_events.iter().any(|event| {
@@ -11178,11 +11397,17 @@ mod tests {
                 detail: String::new(),
             })
             .expect("peer accepts each Open once");
-            assert!(drain(&mut hub_session, &node) >= 1, "OpenResult reaches initiator");
-            assert!(std::iter::from_fn(|| node_session.events.try_recv().ok()).any(|event| {
-                matches!(event, SessionEvent::OpenResult(fields)
+            assert!(
+                drain(&mut hub_session, &node) >= 1,
+                "OpenResult reaches initiator"
+            );
+            assert!(
+                std::iter::from_fn(|| node_session.events.try_recv().ok()).any(|event| {
+                    matches!(event, SessionEvent::OpenResult(fields)
                     if fields.stream_id == stream_id && fields.status == OpenStatus::Ok)
-            }), "one successful admission for each generation");
+                }),
+                "one successful admission for each generation"
+            );
 
             node.send_fin_business(stream_id).expect("initiator FIN");
             assert_eq!(drain(&mut node_session, &hub), 1);
@@ -11190,8 +11415,14 @@ mod tests {
             assert_eq!(drain(&mut hub_session, &node), 1);
             node.close_stream(stream_id);
             hub.close_stream(stream_id);
-            assert!(node.liability_pool_rows().iter().any(|row| row.stream_id == stream_id));
-            assert!(hub.liability_pool_rows().iter().any(|row| row.stream_id == stream_id));
+            assert!(node
+                .liability_pool_rows()
+                .iter()
+                .any(|row| row.stream_id == stream_id));
+            assert!(hub
+                .liability_pool_rows()
+                .iter()
+                .any(|row| row.stream_id == stream_id));
 
             // First real PAGE/COMMIT proves Node's TermFin to Hub; Hub's next real
             // settled-cut Ping then reaches Node's production attestor and retires it.
@@ -11209,12 +11440,22 @@ mod tests {
             assert_eq!(received_ack, ack);
             node.liability_service_attestor(now + 1_001, &received_ack)
                 .expect("source on_ping path processes settled-cut acknowledgment");
-            assert!(drain(&mut node_session, &hub) >= 1, "ack Ping receives actual response (empty cut may be COMMIT-only)");
-            assert!(std::iter::from_fn(|| hub_session.events.try_recv().ok()).any(|event| {
-                matches!(event, SessionEvent::LiabilityProofApplied { .. })
-            }), "acknowledgment exchange completes its own current proof");
-            assert!(!node.liability_pool_rows().iter().any(|row| row.stream_id == stream_id),
-                "only the actual current settled-cut ACK retires this terminal");
+            assert!(
+                drain(&mut node_session, &hub) >= 1,
+                "ack Ping receives actual response (empty cut may be COMMIT-only)"
+            );
+            assert!(
+                std::iter::from_fn(|| hub_session.events.try_recv().ok())
+                    .any(|event| { matches!(event, SessionEvent::LiabilityProofApplied { .. }) }),
+                "acknowledgment exchange completes its own current proof"
+            );
+            assert!(
+                !node
+                    .liability_pool_rows()
+                    .iter()
+                    .any(|row| row.stream_id == stream_id),
+                "only the actual current settled-cut ACK retires this terminal"
+            );
             assert_eq!(
                 node.liability_pool_len(),
                 0,
@@ -11223,7 +11464,13 @@ mod tests {
 
             // Symmetric proof and ACK retire Hub's terminal too, so the peer's
             // single 256-entry pool remains bounded throughout the >256 sequence.
-            answer_challenge(&mut node_session, &node, &mut hub_session, &hub, now + 2_001);
+            answer_challenge(
+                &mut node_session,
+                &node,
+                &mut hub_session,
+                &hub,
+                now + 2_001,
+            );
             let reverse_ack = node
                 .liability_issue_round(now + 3_001, IssueKind::Prompt)
                 .expect("fresh reciprocal settled-cut Ping");
@@ -11237,11 +11484,19 @@ mod tests {
             assert_eq!(received_reverse_ack, reverse_ack);
             hub.liability_service_attestor(now + 3_001, &received_reverse_ack)
                 .expect("peer processes reciprocal settled-cut ACK");
-            assert!(drain(&mut hub_session, &node) >= 1, "reciprocal ACK gets real response (empty cut may be COMMIT-only)");
-            assert!(std::iter::from_fn(|| node_session.events.try_recv().ok()).any(|event| {
-                matches!(event, SessionEvent::LiabilityProofApplied { .. })
-            }), "reciprocal acknowledgment round is fully applied");
-            assert!(!hub.liability_pool_rows().iter().any(|row| row.stream_id == stream_id));
+            assert!(
+                drain(&mut hub_session, &node) >= 1,
+                "reciprocal ACK gets real response (empty cut may be COMMIT-only)"
+            );
+            assert!(
+                std::iter::from_fn(|| node_session.events.try_recv().ok())
+                    .any(|event| { matches!(event, SessionEvent::LiabilityProofApplied { .. }) }),
+                "reciprocal acknowledgment round is fully applied"
+            );
+            assert!(!hub
+                .liability_pool_rows()
+                .iter()
+                .any(|row| row.stream_id == stream_id));
             assert_eq!(hub.liability_pool_len(), 0);
         }
         assert_eq!(
@@ -11249,7 +11504,10 @@ mod tests {
             (crate::liability::POOL_CAP + 1) as u64,
             "more than the exact pool capacity were admitted on this one session"
         );
-        assert!(node_session.outbound.try_recv().is_err(), "session queue is drained after the final proof");
+        assert!(
+            node_session.outbound.try_recv().is_err(),
+            "session queue is drained after the final proof"
+        );
     }
 
     #[test]
@@ -11306,9 +11564,9 @@ mod tests {
                         SessionEvent::LiabilityPong(crate::liability::PongFields::Commit(_)) => {
                             record_kinds.push("COMMIT");
                         }
-                        SessionEvent::LiabilityPong(
-                            crate::liability::PongFields::Unavailable(_),
-                        ) => record_kinds.push("UNAVAILABLE"),
+                        SessionEvent::LiabilityPong(crate::liability::PongFields::Unavailable(
+                            _,
+                        )) => record_kinds.push("UNAVAILABLE"),
                         _ => {}
                     }
                 }
@@ -11326,7 +11584,10 @@ mod tests {
                 ping.round,
                 attestor.liability_pool_rows()
             );
-            assert!(applied, "peer verifies and atomically applies the complete proof");
+            assert!(
+                applied,
+                "peer verifies and atomically applies the complete proof"
+            );
         }
 
         let mut node_session = Session::new(node_config(), keys());
@@ -11365,11 +11626,14 @@ mod tests {
         })
         .expect("peer accepts the stream");
         assert!(drain(&mut hub_session, &node) >= 1);
-        assert!(std::iter::from_fn(|| node_session.events.try_recv().ok()).any(|event| {
-            matches!(event, SessionEvent::OpenResult(fields)
+        assert!(
+            std::iter::from_fn(|| node_session.events.try_recv().ok()).any(|event| {
+                matches!(event, SessionEvent::OpenResult(fields)
                 if fields.stream_id == stream_id && fields.status == OpenStatus::Ok)
-        }));
-        node.send_fin_business(stream_id).expect("actual sender FIN");
+            })
+        );
+        node.send_fin_business(stream_id)
+            .expect("actual sender FIN");
         assert_eq!(drain(&mut node_session, &hub), 1);
         hub.send_fin_business(stream_id)
             .expect("actual reciprocal FIN");
@@ -11388,14 +11652,7 @@ mod tests {
             .liability_issue_round(1, IssueKind::Prompt)
             .expect("issue actual first challenge");
         deliver_ping(&mut hub_session, &mut node_session, &node, &first);
-        apply_reply(
-            &mut node_session,
-            &node,
-            &mut hub_session,
-            &hub,
-            &first,
-            1,
-        );
+        apply_reply(&mut node_session, &node, &mut hub_session, &hub, &first, 1);
         assert_eq!(
             hub.liability_takeover_terminals(),
             vec![(stream_id, RowKind::TermFin, terminal.offset)],
@@ -11408,7 +11665,10 @@ mod tests {
         let second = hub
             .liability_issue_round(1_001, IssueKind::Prompt)
             .expect("issue a fresh current challenge before consumption");
-        assert_eq!(second.seen, 0, "unconsumed terminal blocks settled watermark");
+        assert_eq!(
+            second.seen, 0,
+            "unconsumed terminal blocks settled watermark"
+        );
         hub.liability_consume_terminal(stream_id);
         assert!(
             hub.liability_takeover_terminals().is_empty(),
@@ -11454,10 +11714,12 @@ mod tests {
         })
         .expect("peer accepts the second stream");
         assert!(drain(&mut hub_session, &node) >= 1);
-        assert!(std::iter::from_fn(|| node_session.events.try_recv().ok()).any(|event| {
-            matches!(event, SessionEvent::OpenResult(fields)
+        assert!(
+            std::iter::from_fn(|| node_session.events.try_recv().ok()).any(|event| {
+                matches!(event, SessionEvent::OpenResult(fields)
                 if fields.stream_id == control_stream_id && fields.status == OpenStatus::Ok)
-        }));
+            })
+        );
         node.send_fin_business(control_stream_id)
             .expect("actual sender FIN on control stream");
         assert_eq!(drain(&mut node_session, &hub), 1);
@@ -11534,7 +11796,10 @@ mod tests {
             Err(SessionError::LiabilityPoolFull)
         ));
         assert_eq!(handle.stream_count(), 0);
-        assert!(session.outbound.try_recv().is_err(), "no Open reaches the carrier");
+        assert!(
+            session.outbound.try_recv().is_err(),
+            "no Open reaches the carrier"
+        );
     }
 
     #[test]
@@ -11566,9 +11831,11 @@ mod tests {
             .all(|event| !matches!(event, SessionEvent::Open(_))));
         let refusal = hub_session.outbound.try_recv().expect("capacity refusal");
         node.feed(refusal.as_bytes()).unwrap();
-        assert!(std::iter::from_fn(|| node_session.events.try_recv().ok()).any(|event| {
-            matches!(event, SessionEvent::OpenResult(fields)
+        assert!(
+            std::iter::from_fn(|| node_session.events.try_recv().ok()).any(|event| {
+                matches!(event, SessionEvent::OpenResult(fields)
                 if fields.stream_id == stream_id && fields.status == OpenStatus::Refused)
-        }));
+            })
+        );
     }
 }

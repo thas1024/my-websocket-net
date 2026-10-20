@@ -27,8 +27,8 @@ use tokio::time::timeout;
 use wsnet_config::{ClientConfig, ServerConfig};
 use wsnet_hub::{Hub, NodeSecrets};
 use wsnet_node::{Node, NodeOptions};
-use wsnet_socks::{encode_target, encode_udp_datagram, SocksTarget};
 use wsnet_socks::Command;
+use wsnet_socks::{encode_target, encode_udp_datagram, SocksTarget};
 
 const PSK: [u8; 32] = [0x3D; 32];
 
@@ -54,7 +54,12 @@ fn psk_hex() -> String {
 fn scratch_dir(name: &str) -> PathBuf {
     let mut dir = std::env::temp_dir();
     dir.push(format!("wsnet-multihop-{}-{name}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap_or_else(|error| panic!("cannot create the scratch directory {}: {error}", dir.display()));
+    std::fs::create_dir_all(&dir).unwrap_or_else(|error| {
+        panic!(
+            "cannot create the scratch directory {}: {error}",
+            dir.display()
+        )
+    });
     dir
 }
 
@@ -157,9 +162,7 @@ async fn a_single_hop_chain_moves_the_exit_to_the_hop() {
     let target = spawn_echo_target().await;
     let target_port = target.port();
 
-    let hub_listener = TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind hub");
+    let hub_listener = TcpListener::bind("127.0.0.1:0").await.expect("bind hub");
     let hub_port = hub_listener.local_addr().expect("hub addr").port();
 
     let server_toml = format!(
@@ -285,9 +288,7 @@ async fn a_chain_whose_exit_has_not_authorised_the_address_is_refused() {
     let target = spawn_echo_target().await;
     let target_port = target.port();
 
-    let hub_listener = TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind hub");
+    let hub_listener = TcpListener::bind("127.0.0.1:0").await.expect("bind hub");
     let hub_port = hub_listener.local_addr().expect("hub addr").port();
 
     let server_toml = format!(
@@ -422,9 +423,7 @@ async fn a_two_hop_chain_returns_through_the_hub_at_each_hop() {
     let target = spawn_echo_target().await;
     let target_port = target.port();
 
-    let hub_listener = TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind hub");
+    let hub_listener = TcpListener::bind("127.0.0.1:0").await.expect("bind hub");
     let hub_port = hub_listener.local_addr().expect("hub addr").port();
 
     let server_toml = format!(
@@ -596,9 +595,7 @@ async fn a_hop_that_has_not_consented_refuses_to_carry_the_chain() {
     let target = spawn_echo_target().await;
     let target_port = target.port();
 
-    let hub_listener = TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind hub");
+    let hub_listener = TcpListener::bind("127.0.0.1:0").await.expect("bind hub");
     let hub_port = hub_listener.local_addr().expect("hub addr").port();
 
     let server_toml = format!(
@@ -757,7 +754,9 @@ destination = {{ type = "address", host = "127.0.0.1", port = {target_port} }}
 ///
 /// The controlling connection has to stay open: section 7.4 binds the association
 /// to it, so dropping it ends the association.
-async fn udp_associate(addr: std::net::SocketAddr) -> Result<(TcpStream, std::net::SocketAddr), u8> {
+async fn udp_associate(
+    addr: std::net::SocketAddr,
+) -> Result<(TcpStream, std::net::SocketAddr), u8> {
     let mut stream = timeout(Duration::from_secs(10), TcpStream::connect(addr))
         .await
         .expect("connect timed out")
@@ -767,10 +766,7 @@ async fn udp_associate(addr: std::net::SocketAddr) -> Result<(TcpStream, std::ne
         .await
         .expect("greeting");
     let mut method = [0u8; 2];
-    stream
-        .read_exact(&mut method)
-        .await
-        .expect("method reply");
+    stream.read_exact(&mut method).await.expect("method reply");
     assert_eq!(method, [0x05, 0x00], "the node must accept no-auth");
 
     let mut request = vec![0x05, Command::UdpAssociate.as_u8(), 0x00];
@@ -850,9 +846,7 @@ async fn a_udp_route_exits_at_a_node_over_udp_and_never_over_tcp() {
         }
     });
 
-    let hub_listener = TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind hub");
+    let hub_listener = TcpListener::bind("127.0.0.1:0").await.expect("bind hub");
     let hub_port = hub_listener.local_addr().expect("hub addr").port();
     let server_toml = format!(
         r#"
@@ -941,7 +935,9 @@ via = ["hop"]
     ))
     .await;
 
-    let socks = caller.socks_addr().expect("the caller must have bound socks5");
+    let socks = caller
+        .socks_addr()
+        .expect("the caller must have bound socks5");
     let (control, bind) = udp_associate(socks)
         .await
         .expect("datagram inbound is enabled on the caller");
@@ -963,20 +959,22 @@ via = ["hop"]
         // The same payload every time, so a late answer from an earlier attempt is
         // not mistaken for the current one.
         let mut buffer = vec![0u8; 2048];
-        let (len, _) = match tokio::time::timeout(Duration::from_secs(5), client.recv_from(&mut buffer)).await {
-            Ok(Ok(answer)) => answer,
-            Ok(Err(error)) => panic!("recv failed: {error}"),
-            Err(_) => {
-                // Reported with the counter, so a failure says *which* wrong thing
-                // happened: nothing came back, or something did over TCP.
-                assert_eq!(
-                    accepts.load(Ordering::SeqCst),
-                    0,
-                    "the hop dialled the udp target over tcp"
-                );
-                panic!("no datagram came back through the chain");
-            }
-        };
+        let (len, _) =
+            match tokio::time::timeout(Duration::from_secs(5), client.recv_from(&mut buffer)).await
+            {
+                Ok(Ok(answer)) => answer,
+                Ok(Err(error)) => panic!("recv failed: {error}"),
+                Err(_) => {
+                    // Reported with the counter, so a failure says *which* wrong thing
+                    // happened: nothing came back, or something did over TCP.
+                    assert_eq!(
+                        accepts.load(Ordering::SeqCst),
+                        0,
+                        "the hop dialled the udp target over tcp"
+                    );
+                    panic!("no datagram came back through the chain");
+                }
+            };
         // The SOCKS5 reply header is variable length, so the payload is checked as
         // the suffix: what this test is about is that the datagram came back through
         // the chain at all, and the header shape is pinned where it is decoded
@@ -1053,9 +1051,7 @@ async fn a_two_hop_chain_relays_a_datagram_leg_through_the_first_hop() {
         }
     });
 
-    let hub_listener = TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind hub");
+    let hub_listener = TcpListener::bind("127.0.0.1:0").await.expect("bind hub");
     let hub_port = hub_listener.local_addr().expect("hub addr").port();
     let server_toml = format!(
         r#"
@@ -1190,7 +1186,9 @@ via = ["hop1", "hop2"]
     ))
     .await;
 
-    let socks = caller.socks_addr().expect("the caller must have bound socks5");
+    let socks = caller
+        .socks_addr()
+        .expect("the caller must have bound socks5");
     let (control, bind) = udp_associate(socks)
         .await
         .expect("datagram inbound is enabled on the caller");
@@ -1213,7 +1211,8 @@ via = ["hop1", "hop2"]
             .await
             .expect("send");
         let mut buffer = vec![0u8; 2048];
-        match tokio::time::timeout(Duration::from_millis(500), client.recv_from(&mut buffer)).await {
+        match tokio::time::timeout(Duration::from_millis(500), client.recv_from(&mut buffer)).await
+        {
             Ok(Ok((len, _))) if buffer[..len].ends_with(payload) => {
                 answered = true;
                 break;

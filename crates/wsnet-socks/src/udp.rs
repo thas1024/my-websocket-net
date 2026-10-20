@@ -464,7 +464,8 @@ fn is_datagram_too_large(error: &std::io::Error) -> bool {
 /// The default is the address the client already reached us on, so the returned
 /// `BND.ADDR` is reachable without the client having to guess what a wildcard
 /// bind means (section 7.4).
-async fn bind_udp(config: &SocksConfig, local: SocketAddr) -> std::io::Result<UdpSocket> {    if let Some(advertise) = config.udp_advertise {
+async fn bind_udp(config: &SocksConfig, local: SocketAddr) -> std::io::Result<UdpSocket> {
+    if let Some(advertise) = config.udp_advertise {
         if let Ok(socket) = UdpSocket::bind(advertise).await {
             return Ok(socket);
         }
@@ -872,7 +873,10 @@ mod tests {
             .accept_datagram(impostor, &datagram(53, b"q"), false, now)
             .is_none());
         assert_eq!(stats(&core).get(Counter::UdpSourceDriftDropped), 1);
-        assert!(core.client.is_none(), "a refused source must not lock the endpoint");
+        assert!(
+            core.client.is_none(),
+            "a refused source must not lock the endpoint"
+        );
 
         // The declared port is accepted and becomes the locked endpoint.
         assert!(core

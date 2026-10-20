@@ -190,7 +190,10 @@ mod tests {
             assert!(!paths.contains(&path), "two profiles share the path {path}");
             paths.push(path);
         }
-        assert_eq!(paths, [BINARY_PATH, JSON_PATH, PAGE_PATH, SCRIPT_PATH, STYLE_PATH]);
+        assert_eq!(
+            paths,
+            [BINARY_PATH, JSON_PATH, PAGE_PATH, SCRIPT_PATH, STYLE_PATH]
+        );
         assert!(carrier_for_profile("xml").is_none());
     }
 
@@ -198,13 +201,17 @@ mod tests {
     fn a_single_entry_plan_ignores_the_hash() {
         let plan = ProfilePlan::from_names(&["json".to_string()]).unwrap();
         for id in ["a", "b", "hub-1"] {
-            assert_eq!(plan.select(id, "https://example.test"), Carrier::JsonProfile);
+            assert_eq!(
+                plan.select(id, "https://example.test"),
+                Carrier::JsonProfile
+            );
         }
     }
 
     #[test]
     fn selection_is_stable_for_one_endpoint_and_within_the_configured_list() {
-        let plan = ProfilePlan::from_names(&["binary".into(), "json".into(), "css".into()]).unwrap();
+        let plan =
+            ProfilePlan::from_names(&["binary".into(), "json".into(), "css".into()]).unwrap();
         let first = plan.select("hub-a", "https://hub.test");
         for _ in 0..64 {
             assert_eq!(plan.select("hub-a", "https://hub.test"), first);
@@ -228,7 +235,10 @@ mod tests {
         let default = user_agent_value(None).unwrap();
         assert!(default.to_str().unwrap().starts_with("wsnet/"));
         assert_eq!(
-            user_agent_value(Some("wsnet-test/1")).unwrap().to_str().unwrap(),
+            user_agent_value(Some("wsnet-test/1"))
+                .unwrap()
+                .to_str()
+                .unwrap(),
             "wsnet-test/1"
         );
         assert!(user_agent_value(Some("bad\r\nX: y")).is_err());

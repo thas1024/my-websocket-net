@@ -187,7 +187,9 @@ impl Sampler {
             .create(true)
             .append(true)
             .open(&env.output)
-            .unwrap_or_else(|error| panic!("open the cell output {}: {error}", env.output.display()));
+            .unwrap_or_else(|error| {
+                panic!("open the cell output {}: {error}", env.output.display())
+            });
         let cell = format!(
             "pad{}_bg{}",
             u8::from(env.padding_on),
@@ -244,18 +246,24 @@ impl Sampler {
             ),
             None => (0, 0, 0),
         };
-        let (bg_started, bg_bytes, bg_rejects, bg_failures, bg_skipped_not_ready, bg_skipped_budget) =
-            match self.background.as_ref() {
-                Some(observation) => (
-                    observation.rounds_started(),
-                    observation.bytes_read(),
-                    observation.budget_rejections(),
-                    observation.failures(),
-                    observation.rounds_skipped_not_ready(),
-                    observation.rounds_skipped_no_budget(),
-                ),
-                None => (0, 0, 0, 0, 0, 0),
-            };
+        let (
+            bg_started,
+            bg_bytes,
+            bg_rejects,
+            bg_failures,
+            bg_skipped_not_ready,
+            bg_skipped_budget,
+        ) = match self.background.as_ref() {
+            Some(observation) => (
+                observation.rounds_started(),
+                observation.bytes_read(),
+                observation.budget_rejections(),
+                observation.failures(),
+                observation.rounds_skipped_not_ready(),
+                observation.rounds_skipped_no_budget(),
+            ),
+            None => (0, 0, 0, 0, 0, 0),
+        };
         let actual_target = self
             .target_receipt
             .load(Ordering::SeqCst)
@@ -310,7 +318,8 @@ impl Sampler {
             (actual_target as f64 * 1000.0) / duration_ms as f64
         };
         let access = last_access_facts(&self.access_log, &self.profile_path);
-        let (http_version, tls_protocol, tls_cipher, profile_path, uatag, body_bytes) = match access {
+        let (http_version, tls_protocol, tls_cipher, profile_path, uatag, body_bytes) = match access
+        {
             Some(facts) => (
                 format!("\"{}\"", json_str(&facts.http_version)),
                 format!("\"{}\"", json_str(&facts.tls_protocol)),
@@ -382,7 +391,9 @@ async fn spawn_echo_target() -> (
     let counter = Arc::clone(&receipt);
     let task = tokio::spawn(async move {
         loop {
-            let Ok((mut socket, _)) = listener.accept().await else { break };
+            let Ok((mut socket, _)) = listener.accept().await else {
+                break;
+            };
             let counter = Arc::clone(&counter);
             tokio::spawn(async move {
                 let mut bytes = [0u8; 4096];
@@ -516,8 +527,14 @@ destination = {{ type = "address", host = "{}", port = {} }}
         .expect("the cell Node start timed out")
         .expect("the cell Node must authenticate through the real frontend");
     let deadline = Instant::now() + Duration::from_secs(20);
-    while !node.session(HUB_ID).is_some_and(|session| session.is_ready()) {
-        assert!(Instant::now() < deadline, "the cell Node never became Ready");
+    while !node
+        .session(HUB_ID)
+        .is_some_and(|session| session.is_ready())
+    {
+        assert!(
+            Instant::now() < deadline,
+            "the cell Node never became Ready"
+        );
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
 
@@ -554,7 +571,10 @@ destination = {{ type = "address", host = "{}", port = {} }}
             .await
             .unwrap_or_else(|_| panic!("cell forward connect timed out"))
             .expect("the cell forward must accept");
-        stream.write_all(PAYLOAD).await.expect("write the cell payload");
+        stream
+            .write_all(PAYLOAD)
+            .await
+            .expect("write the cell payload");
         let mut echoed = vec![0u8; PAYLOAD.len()];
         let read = timeout(Duration::from_secs(10), stream.read_exact(&mut echoed)).await;
         let latency = started.elapsed().as_micros();

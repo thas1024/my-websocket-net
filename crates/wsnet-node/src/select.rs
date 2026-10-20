@@ -88,14 +88,11 @@ impl ServiceDirectory {
                 let (Ok(node), Ok(name)) = (entry.get_str("node"), entry.get_str("name")) else {
                     continue;
                 };
-                let proto = entry
-                    .get_str("proto")
-                    .ok()
-                    .and_then(|text| match text {
-                        "tcp" => Some(Proto::Tcp),
-                        "udp" => Some(Proto::Udp),
-                        _ => None,
-                    });
+                let proto = entry.get_str("proto").ok().and_then(|text| match text {
+                    "tcp" => Some(Proto::Tcp),
+                    "udp" => Some(Proto::Udp),
+                    _ => None,
+                });
                 let revision = entry.get_u64("revision").ok();
                 directory.services.insert(
                     (node.to_string(), name.to_string()),
@@ -366,8 +363,10 @@ mod tests {
     /// `services list` needs the whole advertised set, not just membership.
     #[test]
     fn entries_enumerate_every_advertised_service() {
-        let directory =
-            ServiceDirectory::from_peer_list(&peer_list(&[("client-b", "web"), ("client-a", "db")]));
+        let directory = ServiceDirectory::from_peer_list(&peer_list(&[
+            ("client-b", "web"),
+            ("client-a", "db"),
+        ]));
         let listed: Vec<(&str, &str)> = directory.entries().collect();
         assert_eq!(listed, vec![("client-a", "db"), ("client-b", "web")]);
         assert_eq!(directory.revision(), Some(1));

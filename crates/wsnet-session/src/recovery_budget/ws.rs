@@ -121,7 +121,10 @@ mod tests {
         let expected = prepared.bytes().clone();
         let mut sink = OwnedAuditedWsSink::new(Arc::clone(&core), RecordingTarget::default());
         let receipt = sink.submit(prepared);
-        assert_eq!(receipt.outcome, crate::recovery_budget::submission::StartOutcome::Accepted);
+        assert_eq!(
+            receipt.outcome,
+            crate::recovery_budget::submission::StartOutcome::Accepted
+        );
         let target = sink.into_inner();
         assert_eq!(target.frames.len(), 1);
         assert_eq!(&target.frames[0][..], &expected[..]);

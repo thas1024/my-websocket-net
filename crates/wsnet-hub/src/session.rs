@@ -28,7 +28,9 @@ use wsnet_limits::{
 use wsnet_operation::{
     Admit, OperationConfig, OperationError, OperationHash, OperationState, OperationTable, Outcome,
 };
-use wsnet_session::{AttemptId, OpenStatus, OutboundPayload, SessionEvent, SessionHandle, SessionState};
+use wsnet_session::{
+    AttemptId, OpenStatus, OutboundPayload, SessionEvent, SessionHandle, SessionState,
+};
 
 use crate::business::{
     is_accounted_business, BacklogItem, BusinessBacklog, RouteAuthority, RouteKind, RouteNomination,
@@ -1083,7 +1085,11 @@ impl SessionEntry {
     }
 
     /// Takes up to one bounded POST batch of retained records, oldest first.
-    pub(crate) fn take_retained_post(&self, batch: &mut Vec<OutboundPayload>, wire_bytes: &mut usize) {
+    pub(crate) fn take_retained_post(
+        &self,
+        batch: &mut Vec<OutboundPayload>,
+        wire_bytes: &mut usize,
+    ) {
         let mut pump = self.pump.lock().expect("pump mutex");
         while batch.len() < MAX_POST_BATCH_RECORDS {
             let Some(front) = pump.post_pending.front() else {
@@ -1622,7 +1628,10 @@ mod carrier_owner_tests {
         let (first_sink, _first_events) = mpsc::unbounded_channel();
         let (second_sink, _second_events) = mpsc::unbounded_channel();
         assert!(entry.claim_stream(2, first_sink), "the first leg installs");
-        assert!(entry.claim_stream(1, second_sink), "the second leg installs");
+        assert!(
+            entry.claim_stream(1, second_sink),
+            "the second leg installs"
+        );
         // The authority is the installation order, not a numeric order.
         assert_eq!(
             entry.pump.lock().expect("pump mutex").installed_streams,

@@ -76,7 +76,10 @@ fn scratch_dir(name: &str) -> PathBuf {
         }
     }
     let (dir, error) = last_error.expect("at least one scratch candidate");
-    panic!("cannot create the scratch directory {}: {error}", dir.display());
+    panic!(
+        "cannot create the scratch directory {}: {error}",
+        dir.display()
+    );
 }
 
 fn toml_path(path: &std::path::Path) -> String {
@@ -234,7 +237,13 @@ allow = true
         let address = format!("127.0.0.1:{hub_port}")
             .parse()
             .expect("hub address");
-        TestHub { hub, task, address, scratch, key_path }
+        TestHub {
+            hub,
+            task,
+            address,
+            scratch,
+            key_path,
+        }
     }
 }
 
@@ -275,7 +284,9 @@ final = "server"
         eprintln!("R06_SNAPCAR {name} step=node_started");
         wait_until_ready(&node, "hub-a").await;
         eprintln!("R06_SNAPCAR {name} step=node_ready_wait_done");
-        let socks = node.socks_addr().expect("the SOCKS5 listener must be bound");
+        let socks = node
+            .socks_addr()
+            .expect("the SOCKS5 listener must be bound");
         Rig { node, socks, hub }
     }
 
@@ -341,13 +352,21 @@ async fn start_hold_proxy(hub: std::net::SocketAddr) -> HoldProxy {
         let hold = Arc::clone(&hold);
         let downlink_bytes = Arc::clone(&downlink_bytes);
         scripted_proxy(hub, move |length| match length {
-            None => ProxyAction::ForwardObserved { response_bytes: Arc::clone(&downlink_bytes) },
-            Some(_) if hold.armed() => ProxyAction::Hold { control: Arc::clone(&hold) },
+            None => ProxyAction::ForwardObserved {
+                response_bytes: Arc::clone(&downlink_bytes),
+            },
+            Some(_) if hold.armed() => ProxyAction::Hold {
+                control: Arc::clone(&hold),
+            },
             Some(_) => ProxyAction::Forward,
         })
         .await
     };
-    HoldProxy { address, hold, downlink_bytes }
+    HoldProxy {
+        address,
+        hold,
+        downlink_bytes,
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -355,7 +374,8 @@ async fn start_hold_proxy(hub: std::net::SocketAddr) -> HoldProxy {
 // ---------------------------------------------------------------------------
 
 fn payload_byte(stream_seed: u8, offset: usize) -> u8 {
-    (stream_seed.wrapping_mul(31)).wrapping_add((offset as u32).wrapping_mul(17) as u8)
+    (stream_seed.wrapping_mul(31))
+        .wrapping_add((offset as u32).wrapping_mul(17) as u8)
         .wrapping_add(0x5B)
 }
 
@@ -445,9 +465,14 @@ async fn two_staged_snapshots_case() {
     eprintln!("R06_SNAPCAR case1 step=node_ready");
     let (target_addr, target_accepts) = spawn_echo_target().await;
 
-    let mut client = socks_connect(rig.socks, &target_addr.ip().to_string(), target_addr.port(), None)
-        .await
-        .expect("the SOCKS5 connect must succeed");
+    let mut client = socks_connect(
+        rig.socks,
+        &target_addr.ip().to_string(),
+        target_addr.port(),
+        None,
+    )
+    .await
+    .expect("the SOCKS5 connect must succeed");
     let payload = vec![0x51u8; 8 * 1024];
     client.write_all(&payload).await.expect("client writes");
     client.flush().await.expect("flush");
@@ -457,23 +482,35 @@ async fn two_staged_snapshots_case() {
         .expect("the baseline echo must arrive")
         .expect("the baseline echo must arrive");
     assert_eq!(echoed, payload, "baseline bytes are exact");
-    assert!(target_accepts.load(Ordering::SeqCst) >= 1, "the real target accepted the flow");
+    assert!(
+        target_accepts.load(Ordering::SeqCst) >= 1,
+        "the real target accepted the flow"
+    );
     eprintln!("R06_SNAPCAR case1 step=baseline_echo");
 
     let session = rig.session();
-    wait_for("baseline liability proof in both directions", Duration::from_secs(15), || {
-        let counters = session.liability_counters();
-        counters.completed_rounds >= 1 && counters.applied_total >= 1
-    })
+    wait_for(
+        "baseline liability proof in both directions",
+        Duration::from_secs(15),
+        || {
+            let counters = session.liability_counters();
+            counters.completed_rounds >= 1 && counters.applied_total >= 1
+        },
+    )
     .await;
     eprintln!("R06_SNAPCAR case1 step=baseline_proof");
-    wait_for("the Hub to apply a complete baseline cut", Duration::from_secs(15), || {
-        rig.hub_receiver().applied_cut >= 1
-    })
+    wait_for(
+        "the Hub to apply a complete baseline cut",
+        Duration::from_secs(15),
+        || rig.hub_receiver().applied_cut >= 1,
+    )
     .await;
     let baseline = session.liability_sender_probe();
     let base_cut = baseline.last_cut;
-    assert!(base_cut >= 1, "a baseline cut was really emitted: {baseline:?}");
+    assert!(
+        base_cut >= 1,
+        "a baseline cut was really emitted: {baseline:?}"
+    );
     let hub_cut_before = rig.hub_receiver().applied_cut;
     let settled_before = rig.hub_receiver().settled_cut;
     let applied_before = session.liability_counters().applied_total;
@@ -481,20 +518,36 @@ async fn two_staged_snapshots_case() {
     // --- occupy the two actual staged instances through the real carrier ------
     proxy.hold.arm();
     eprintln!("R06_SNAPCAR case1 step=hold_armed");
-    wait_for("two real staged snapshot instances held by the carrier", Duration::from_secs(15), || {
-        session.liability_ownership_snapshot().staged_snapshot_instances == 2
-    })
+    wait_for(
+        "two real staged snapshot instances held by the carrier",
+        Duration::from_secs(15),
+        || {
+            session
+                .liability_ownership_snapshot()
+                .staged_snapshot_instances
+                == 2
+        },
+    )
     .await;
     eprintln!("R06_SNAPCAR case1 step=two_held");
     let held_snapshot = session.liability_ownership_snapshot();
-    assert_eq!(held_snapshot.staged_snapshot_instances, 2, "two actual instances: {held_snapshot:?}");
-    assert!(held_snapshot.queued_control_bytes > 0, "the staged records are really charged");
+    assert_eq!(
+        held_snapshot.staged_snapshot_instances, 2,
+        "two actual instances: {held_snapshot:?}"
+    );
+    assert!(
+        held_snapshot.queued_control_bytes > 0,
+        "the staged records are really charged"
+    );
     assert_eq!(
         held_snapshot.staged_total_instances,
         held_snapshot.staged_snapshot_instances + held_snapshot.staged_ordinary_control_instances,
         "classes and total agree"
     );
-    assert!(proxy.hold.held() >= 1, "the parked POST body is the real carrier reference");
+    assert!(
+        proxy.hold.held() >= 1,
+        "the parked POST body is the real carrier reference"
+    );
     let held_probe = session.liability_sender_probe();
     assert_eq!(
         held_probe.next_cut,
@@ -506,8 +559,14 @@ async fn two_staged_snapshots_case() {
         base_cut + 1,
         "the emitted-cut ring holds exactly the withheld cut on top of the baseline"
     );
-    assert_eq!(held_probe.active_cut, None, "the withheld cut is fully staged (PAGE + COMMIT)");
-    assert_eq!(held_probe.unavailable_total, 0, "nothing was rewritten as UNAVAILABLE yet");
+    assert_eq!(
+        held_probe.active_cut, None,
+        "the withheld cut is fully staged (PAGE + COMMIT)"
+    );
+    assert_eq!(
+        held_probe.unavailable_total, 0,
+        "nothing was rewritten as UNAVAILABLE yet"
+    );
     assert_eq!(
         rig.hub_receiver().applied_cut,
         hub_cut_before,
@@ -526,18 +585,26 @@ async fn two_staged_snapshots_case() {
         third_snapshot.staged_snapshot_instances, 2,
         "the third attempt did not acquire a third instance: {third_snapshot:?}"
     );
-    assert_eq!(third_probe.next_cut, held_probe.next_cut, "no third cut was allocated");
+    assert_eq!(
+        third_probe.next_cut, held_probe.next_cut,
+        "no third cut was allocated"
+    );
     assert_eq!(
         third_probe.cuts_len, held_probe.cuts_len,
         "no PAGE/COMMIT/empty COMMIT record was emitted for the third attempt"
     );
-    assert_eq!(third_probe.unavailable_total, 0, "no fake UNAVAILABLE was recorded");
     assert_eq!(
-        rig.hub_receiver().applied_cut, hub_cut_before,
+        third_probe.unavailable_total, 0,
+        "no fake UNAVAILABLE was recorded"
+    );
+    assert_eq!(
+        rig.hub_receiver().applied_cut,
+        hub_cut_before,
         "the peer applied nothing: the refusal is not a silent success"
     );
     assert_eq!(
-        session.liability_counters().applied_total, applied_before,
+        session.liability_counters().applied_total,
+        applied_before,
         "no empty complete snapshot was applied anywhere"
     );
     assert!(
@@ -563,9 +630,11 @@ async fn two_staged_snapshots_case() {
 
     // --- release the last carrier reference: the shipped POST retry delivers ---
     proxy.hold.release();
-    wait_for("the withheld proof to complete through the real POST retry", Duration::from_secs(20), || {
-        rig.hub_receiver().applied_cut > base_cut
-    })
+    wait_for(
+        "the withheld proof to complete through the real POST retry",
+        Duration::from_secs(20),
+        || rig.hub_receiver().applied_cut > base_cut,
+    )
     .await;
     // `applied_cut` is a monotone watermark that the shipped pump may already have
     // advanced past the withheld cut before this line runs: as soon as the released
@@ -605,8 +674,7 @@ async fn two_staged_snapshots_case() {
         "the withheld cut was really applied: {applied_after_release} > {base_cut}"
     );
     assert_eq!(
-        applied_total_after_release,
-        applied_after_release,
+        applied_total_after_release, applied_after_release,
         "every cut in order was applied exactly once: no duplicated and no skipped cut \
          (applied_cut={applied_after_release}, applied_total={applied_total_after_release})"
     );
@@ -639,8 +707,14 @@ async fn two_staged_snapshots_case() {
     )
     .await;
     let released = released.expect("the drained ownership snapshot was captured");
-    assert_eq!(released.queued_control_bytes, 0, "the charged control bytes were returned: {released:?}");
-    assert_eq!(released.staged_total_instances, 0, "every staged instance was released: {released:?}");
+    assert_eq!(
+        released.queued_control_bytes, 0,
+        "the charged control bytes were returned: {released:?}"
+    );
+    assert_eq!(
+        released.staged_total_instances, 0,
+        "every staged instance was released: {released:?}"
+    );
     let delivered = session.liability_sender_probe();
     // `SnapshotSender::begin` allocates a new cut and refuses while one is active,
     // and a cut enters the retained diagnostic ring exactly once when its COMMIT is
@@ -660,18 +734,28 @@ async fn two_staged_snapshots_case() {
         base_cut + cuts_beyond_baseline,
         "the completed cut was not duplicated: {delivered:?}"
     );
-    assert_eq!(delivered.unavailable_total, 0, "the withheld records completed; no UNAVAILABLE was fabricated");
+    assert_eq!(
+        delivered.unavailable_total, 0,
+        "the withheld records completed; no UNAVAILABLE was fabricated"
+    );
 
     // --- a fresh distinct cut can be taken again ------------------------------
-    wait_for("a fresh distinct cut after release", Duration::from_secs(20), || {
-        let probe = session.liability_sender_probe();
-        probe.next_cut >= base_cut + 3
-            && probe.cuts_len as u64 >= base_cut + 2
-            && rig.hub_receiver().applied_cut >= base_cut + 2
-    })
+    wait_for(
+        "a fresh distinct cut after release",
+        Duration::from_secs(20),
+        || {
+            let probe = session.liability_sender_probe();
+            probe.next_cut >= base_cut + 3
+                && probe.cuts_len as u64 >= base_cut + 2
+                && rig.hub_receiver().applied_cut >= base_cut + 2
+        },
+    )
     .await;
     let fresh = session.liability_sender_probe();
-    assert!(fresh.last_cut > base_cut + 1, "a distinct newer cut was emitted: {fresh:?}");
+    assert!(
+        fresh.last_cut > base_cut + 1,
+        "a distinct newer cut was emitted: {fresh:?}"
+    );
     // `liability_current_round` is the node's own (reverse) challenger clock, and a
     // completed round leaves it `None`; asserting it at one instant would be a race,
     // not a contract. The fresh distinct cut above (sender probe `next_cut`/
@@ -682,15 +766,29 @@ async fn two_staged_snapshots_case() {
 
     // The same real TCP flow keeps working after the capacity episode.
     let after_release = b"fresh-cut-bytes";
-    client.write_all(after_release).await.expect("client writes after release");
+    client
+        .write_all(after_release)
+        .await
+        .expect("client writes after release");
     client.flush().await.expect("flush");
     let mut echoed_after = vec![0u8; after_release.len()];
-    timeout(Duration::from_secs(10), client.read_exact(&mut echoed_after))
-        .await
-        .expect("the post-release echo must arrive")
-        .expect("the post-release echo must arrive");
-    assert_eq!(&echoed_after[..], &after_release[..], "post-release bytes are exact");
-    assert_eq!(target_accepts.load(Ordering::SeqCst), 1, "the target was never redialed");
+    timeout(
+        Duration::from_secs(10),
+        client.read_exact(&mut echoed_after),
+    )
+    .await
+    .expect("the post-release echo must arrive")
+    .expect("the post-release echo must arrive");
+    assert_eq!(
+        &echoed_after[..],
+        &after_release[..],
+        "post-release bytes are exact"
+    );
+    assert_eq!(
+        target_accepts.load(Ordering::SeqCst),
+        1,
+        "the target was never redialed"
+    );
 
     eprintln!(
         "R06 exit1: base_cut={base_cut} hub_applied_before={hub_cut_before} hub_settled_before={settled_before} \
@@ -750,9 +848,14 @@ async fn released_permit_case() {
     let rig = Rig::start("snap-permit", proxy.address.port(), hub).await;
     let (target_addr, target_accepts) = spawn_echo_target().await;
 
-    let mut client = socks_connect(rig.socks, &target_addr.ip().to_string(), target_addr.port(), None)
-        .await
-        .expect("the SOCKS5 connect must succeed");
+    let mut client = socks_connect(
+        rig.socks,
+        &target_addr.ip().to_string(),
+        target_addr.port(),
+        None,
+    )
+    .await
+    .expect("the SOCKS5 connect must succeed");
     let payload = vec![0x62u8; 8 * 1024];
     client.write_all(&payload).await.expect("client writes");
     client.flush().await.expect("flush");
@@ -764,14 +867,20 @@ async fn released_permit_case() {
     assert_eq!(echoed, payload, "baseline bytes are exact");
 
     let session = rig.session();
-    wait_for("baseline complete cut in both directions", Duration::from_secs(15), || {
-        let counters = session.liability_counters();
-        counters.completed_rounds >= 1 && counters.applied_total >= 1
-    })
+    wait_for(
+        "baseline complete cut in both directions",
+        Duration::from_secs(15),
+        || {
+            let counters = session.liability_counters();
+            counters.completed_rounds >= 1 && counters.applied_total >= 1
+        },
+    )
     .await;
-    wait_for("the Hub to apply a baseline cut", Duration::from_secs(15), || {
-        rig.hub_receiver().applied_cut >= 1
-    })
+    wait_for(
+        "the Hub to apply a baseline cut",
+        Duration::from_secs(15),
+        || rig.hub_receiver().applied_cut >= 1,
+    )
     .await;
     let base_cut = session.liability_sender_probe().last_cut;
     assert!(base_cut >= 1);
@@ -779,30 +888,54 @@ async fn released_permit_case() {
     // Freeze a cut and hold its records in the carrier, then release the last
     // reference. The permit return is the staged/byte ledger reading zero.
     proxy.hold.arm();
-    wait_for("two actual staged instances before release", Duration::from_secs(15), || {
-        session.liability_ownership_snapshot().staged_snapshot_instances == 2
-    })
+    wait_for(
+        "two actual staged instances before release",
+        Duration::from_secs(15),
+        || {
+            session
+                .liability_ownership_snapshot()
+                .staged_snapshot_instances
+                == 2
+        },
+    )
     .await;
-    assert!(proxy.hold.held() >= 1, "the withheld cut is really held by a parked carrier request");
+    assert!(
+        proxy.hold.held() >= 1,
+        "the withheld cut is really held by a parked carrier request"
+    );
     let old_cut = session.liability_sender_probe().next_cut - 1;
-    assert_eq!(old_cut, base_cut + 1, "the withheld cut is the first one after the baseline");
+    assert_eq!(
+        old_cut,
+        base_cut + 1,
+        "the withheld cut is the first one after the baseline"
+    );
     proxy.hold.release();
-    wait_for("the last carrier reference release returns the permits", Duration::from_secs(20), || {
-        let snapshot = session.liability_ownership_snapshot();
-        snapshot.staged_snapshot_instances == 0 && snapshot.queued_control_bytes == 0
-    })
+    wait_for(
+        "the last carrier reference release returns the permits",
+        Duration::from_secs(20),
+        || {
+            let snapshot = session.liability_ownership_snapshot();
+            snapshot.staged_snapshot_instances == 0 && snapshot.queued_control_bytes == 0
+        },
+    )
     .await;
-    wait_for("the released cut completes at the real Hub", Duration::from_secs(15), || {
-        rig.hub_receiver().applied_cut >= old_cut
-    })
+    wait_for(
+        "the released cut completes at the real Hub",
+        Duration::from_secs(15),
+        || rig.hub_receiver().applied_cut >= old_cut,
+    )
     .await;
     let released_snapshot = session.liability_ownership_snapshot();
 
     // A fresh distinct cut is emitted and applied on the same session.
-    wait_for("a fresh distinct current cut", Duration::from_secs(20), || {
-        let probe = session.liability_sender_probe();
-        probe.last_cut > old_cut && rig.hub_receiver().applied_cut > old_cut
-    })
+    wait_for(
+        "a fresh distinct current cut",
+        Duration::from_secs(20),
+        || {
+            let probe = session.liability_sender_probe();
+            probe.last_cut > old_cut && rig.hub_receiver().applied_cut > old_cut
+        },
+    )
     .await;
     let fresh_cut = session.liability_sender_probe().last_cut;
     assert!(fresh_cut > old_cut, "distinct cut {fresh_cut} > {old_cut}");
@@ -812,9 +945,11 @@ async fn released_permit_case() {
     assert_eq!(stream_ids.len(), 1, "one real stream: {stream_ids:?}");
     let stream_id = stream_ids[0];
     client.shutdown().await.expect("half-close the real client");
-    wait_for("the two-sided FIN to move the real stream into a held terminal", Duration::from_secs(20), || {
-        session.liability_terminal_pending_cut(stream_id).is_some()
-    })
+    wait_for(
+        "the two-sided FIN to move the real stream into a held terminal",
+        Duration::from_secs(20),
+        || session.liability_terminal_pending_cut(stream_id).is_some(),
+    )
     .await;
     let pending_cut = session
         .liability_terminal_pending_cut(stream_id)
@@ -866,9 +1001,11 @@ async fn released_permit_case() {
     let retired_before_cover = session.liability_pool_counters().retired;
 
     // Only a covering cut may retire it.
-    wait_for("the covering cut to retire the terminal", Duration::from_secs(20), || {
-        session.liability_pool_counters().retired >= 1
-    })
+    wait_for(
+        "the covering cut to retire the terminal",
+        Duration::from_secs(20),
+        || session.liability_pool_counters().retired >= 1,
+    )
     .await;
     assert_eq!(
         session.liability_terminal_pending_cut(stream_id),
@@ -882,8 +1019,15 @@ async fn released_permit_case() {
         final_tables.settled_cut,
         pending_cut
     );
-    assert_eq!(target_accepts.load(Ordering::SeqCst), 1, "the real target was never redialed");
-    assert!(rig.hub.hub.session_count() == 1, "the one real session stayed up");
+    assert_eq!(
+        target_accepts.load(Ordering::SeqCst),
+        1,
+        "the real target was never redialed"
+    );
+    assert!(
+        rig.hub.hub.session_count() == 1,
+        "the one real session stayed up"
+    );
 
     eprintln!(
         "R06 exit2: base_cut={base_cut} old_cut={old_cut} fresh_cut={fresh_cut} held_instances_before_release=2 \
@@ -971,12 +1115,21 @@ async fn shared_inbound_bytes_case() {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(15);
     loop {
         let residency = session.inbound_residency();
-        assert_eq!(residency.capacity_bytes, shipped.capacity_bytes, "byte ceiling is the shipped one");
+        assert_eq!(
+            residency.capacity_bytes, shipped.capacity_bytes,
+            "byte ceiling is the shipped one"
+        );
         assert_eq!(residency.capacity_records, shipped.capacity_records);
         assert_eq!(residency.reserved_bytes, shipped.reserved_bytes);
         assert_eq!(residency.spendable_bytes, shipped.spendable_bytes);
-        assert_eq!(residency.staging_capacity_bytes, shipped.staging_capacity_bytes);
-        assert_eq!(residency.staging_capacity_records, shipped.staging_capacity_records);
+        assert_eq!(
+            residency.staging_capacity_bytes,
+            shipped.staging_capacity_bytes
+        );
+        assert_eq!(
+            residency.staging_capacity_records,
+            shipped.staging_capacity_records
+        );
         assert!(
             residency.in_flight_bytes <= residency.spendable_bytes,
             "charged bytes never pass the ledger ceiling: {residency:?}"
@@ -1021,7 +1174,10 @@ async fn shared_inbound_bytes_case() {
         blocked.spendable_bytes,
         SESSION_INBOUND_BYTES - CONTROL_HEADROOM_BYTES
     );
-    assert!(blocked.in_flight_bytes > 0, "real bytes are really charged while the consumer is blocked");
+    assert!(
+        blocked.in_flight_bytes > 0,
+        "real bytes are really charged while the consumer is blocked"
+    );
     max_in_flight = max_in_flight.max(blocked.in_flight_bytes);
     assert!(
         blocked.in_flight_bytes <= blocked.spendable_bytes,
@@ -1033,7 +1189,10 @@ async fn shared_inbound_bytes_case() {
         "the SSE downlink is the only carrier that can have charged these downlink bytes"
     );
     let written_while_blocked = target_written.load(Ordering::SeqCst);
-    assert!(written_while_blocked > 0, "the real target wrote downlink bytes");
+    assert!(
+        written_while_blocked > 0,
+        "the real target wrote downlink bytes"
+    );
     assert!(
         written_while_blocked < SHARED_PAYLOAD,
         "the flow/ledger bound really refuses further downlink credit while the consumer is blocked: \
@@ -1061,21 +1220,33 @@ async fn shared_inbound_bytes_case() {
         .expect("the target half-close must arrive");
     assert_eq!(read, 0, "the target's half-close is a real EOF");
     assert_eq!(
-        target_accepts.load(Ordering::SeqCst), 1,
+        target_accepts.load(Ordering::SeqCst),
+        1,
         "exactly one real target connection was accepted"
     );
     assert_eq!(
-        target_written.load(Ordering::SeqCst), SHARED_PAYLOAD,
+        target_written.load(Ordering::SeqCst),
+        SHARED_PAYLOAD,
         "the counted target wrote the full payload"
     );
-    wait_for("the shared ledger to return to zero", Duration::from_secs(15), || {
-        let residency = session.inbound_residency();
-        residency.in_flight_bytes == 0 && residency.staged_bytes == 0
-    })
+    wait_for(
+        "the shared ledger to return to zero",
+        Duration::from_secs(15),
+        || {
+            let residency = session.inbound_residency();
+            residency.in_flight_bytes == 0 && residency.staged_bytes == 0
+        },
+    )
     .await;
     let drained = session.inbound_residency();
-    assert_eq!(drained.in_flight_records, 0, "no charged envelope was leaked: {drained:?}");
-    assert_eq!(drained.staged_records, 0, "no decoded envelope was left staged: {drained:?}");
+    assert_eq!(
+        drained.in_flight_records, 0,
+        "no charged envelope was leaked: {drained:?}"
+    );
+    assert_eq!(
+        drained.staged_records, 0,
+        "no decoded envelope was left staged: {drained:?}"
+    );
     assert!(
         requests.sse.load(Ordering::SeqCst) >= 1,
         "the SSE carrier really carried the blocked phase"
@@ -1086,15 +1257,21 @@ async fn shared_inbound_bytes_case() {
     // POST-response path take over on the same session.
     let post_before_fallback = requests.post.load(Ordering::SeqCst);
     sse_down_tx.send(true).expect("disable SSE at the proxy");
-    wait_for("the SSE owner to disappear at the proxy", Duration::from_secs(10), || {
-        requests.sse_closed.load(Ordering::SeqCst) >= 1
-            && requests.sse_active.load(Ordering::SeqCst) == 0
-            && rig.hub.hub.carrier_owner_counts().sse == 0
-    })
+    wait_for(
+        "the SSE owner to disappear at the proxy",
+        Duration::from_secs(10),
+        || {
+            requests.sse_closed.load(Ordering::SeqCst) >= 1
+                && requests.sse_active.load(Ordering::SeqCst) == 0
+                && rig.hub.hub.carrier_owner_counts().sse == 0
+        },
+    )
     .await;
-    wait_for("the POST-response fallback to poll on the same session", Duration::from_secs(15), || {
-        requests.post_empty.load(Ordering::SeqCst) > 0
-    })
+    wait_for(
+        "the POST-response fallback to poll on the same session",
+        Duration::from_secs(15),
+        || requests.post_empty.load(Ordering::SeqCst) > 0,
+    )
     .await;
     let after_sse = session.inbound_residency();
     assert!(
@@ -1109,9 +1286,15 @@ async fn shared_inbound_bytes_case() {
         rig.hub.hub.carrier_owner_counts().sse != 1,
         "the SSE owner is not silently still the active downlink"
     );
-    assert!(session.is_ready(), "the one authenticated session is still Ready after the switch");
     assert!(
-        Arc::ptr_eq(&session, &rig.node.session("hub-a").expect("the same Hub session")),
+        session.is_ready(),
+        "the one authenticated session is still Ready after the switch"
+    );
+    assert!(
+        Arc::ptr_eq(
+            &session,
+            &rig.node.session("hub-a").expect("the same Hub session")
+        ),
         "the carrier switch preserved the authenticated session object"
     );
 
@@ -1130,12 +1313,16 @@ async fn shared_inbound_bytes_case() {
     )
     .await
     .expect("the fallback SOCKS5 connect must succeed");
-    wait_for("the POST-response carrier to charge the same shared ledger", Duration::from_secs(15), || {
-        let residency = session.inbound_residency();
-        residency.in_flight_bytes > 0
-            && requests.post.load(Ordering::SeqCst) > post_before_fallback
-            && rig.hub.hub.carrier_owner_counts().sse == 0
-    })
+    wait_for(
+        "the POST-response carrier to charge the same shared ledger",
+        Duration::from_secs(15),
+        || {
+            let residency = session.inbound_residency();
+            residency.in_flight_bytes > 0
+                && requests.post.load(Ordering::SeqCst) > post_before_fallback
+                && rig.hub.hub.carrier_owner_counts().sse == 0
+        },
+    )
     .await;
     let fallback_charged = session.inbound_residency();
     assert!(
@@ -1149,18 +1336,25 @@ async fn shared_inbound_bytes_case() {
     );
     assert!(fallback_charged.in_flight_records <= fallback_charged.capacity_records);
     assert_eq!(
-        rig.hub.hub.carrier_owner_counts().sse, 0,
+        rig.hub.hub.carrier_owner_counts().sse,
+        0,
         "no SSE owner existed while the fallback carrier charged the shared ledger"
     );
     assert!(
-        Arc::ptr_eq(&session, &rig.node.session("hub-a").expect("the same Hub session")),
+        Arc::ptr_eq(
+            &session,
+            &rig.node.session("hub-a").expect("the same Hub session")
+        ),
         "the fallback phase charges the same authenticated session's ledger"
     );
     let mut received_fallback = vec![0u8; FALLBACK_PAYLOAD];
-    timeout(Duration::from_secs(20), fallback_client.read_exact(&mut received_fallback))
-        .await
-        .expect("the POST-response payload must arrive")
-        .expect("the POST-response payload must arrive");
+    timeout(
+        Duration::from_secs(20),
+        fallback_client.read_exact(&mut received_fallback),
+    )
+    .await
+    .expect("the POST-response payload must arrive")
+    .expect("the POST-response payload must arrive");
     for (index, byte) in received_fallback.iter().enumerate() {
         assert_eq!(
             *byte,
@@ -1169,17 +1363,25 @@ async fn shared_inbound_bytes_case() {
         );
     }
     let mut fallback_eof = [0u8; 1];
-    let fallback_read = timeout(Duration::from_secs(10), fallback_client.read(&mut fallback_eof))
-        .await
-        .expect("the second target half-close must arrive")
-        .expect("the second target half-close must arrive");
-    assert_eq!(fallback_read, 0, "the second target's half-close is a real EOF");
+    let fallback_read = timeout(
+        Duration::from_secs(10),
+        fallback_client.read(&mut fallback_eof),
+    )
+    .await
+    .expect("the second target half-close must arrive")
+    .expect("the second target half-close must arrive");
     assert_eq!(
-        fallback_accepts.load(Ordering::SeqCst), 1,
+        fallback_read, 0,
+        "the second target's half-close is a real EOF"
+    );
+    assert_eq!(
+        fallback_accepts.load(Ordering::SeqCst),
+        1,
         "exactly one real fallback target connection was accepted"
     );
     assert_eq!(
-        fallback_written.load(Ordering::SeqCst), FALLBACK_PAYLOAD,
+        fallback_written.load(Ordering::SeqCst),
+        FALLBACK_PAYLOAD,
         "the counted fallback target wrote the full payload"
     );
     assert!(
@@ -1187,13 +1389,18 @@ async fn shared_inbound_bytes_case() {
         "the fallback payload really crossed POST requests on the same session"
     );
     assert_eq!(
-        rig.hub.hub.carrier_owner_counts().sse, 0,
+        rig.hub.hub.carrier_owner_counts().sse,
+        0,
         "no SSE owner existed while the fallback payload was really delivered"
     );
-    wait_for("the shared ledger to return to zero again", Duration::from_secs(15), || {
-        let residency = session.inbound_residency();
-        residency.in_flight_bytes == 0 && residency.staged_bytes == 0
-    })
+    wait_for(
+        "the shared ledger to return to zero again",
+        Duration::from_secs(15),
+        || {
+            let residency = session.inbound_residency();
+            residency.in_flight_bytes == 0 && residency.staged_bytes == 0
+        },
+    )
     .await;
     let fallback_drained = session.inbound_residency();
     assert_eq!(
@@ -1220,13 +1427,17 @@ async fn shared_inbound_bytes_case() {
         lanes.data_parked_depth, 0,
         "the data lane holds no refused body after the drain: {lanes:?}"
     );
-    assert!(lanes.control_fatal_stops == 0 && lanes.data_fatal_stops == 0, "no POST lane gave up: {lanes:?}");
+    assert!(
+        lanes.control_fatal_stops == 0 && lanes.data_fatal_stops == 0,
+        "no POST lane gave up: {lanes:?}"
+    );
     assert!(
         rig.hub.hub.session_count() == 1,
         "the single real session survived the carrier switch"
     );
     assert_eq!(
-        target_accepts.load(Ordering::SeqCst), 1,
+        target_accepts.load(Ordering::SeqCst),
+        1,
         "the first real target was never redialed"
     );
 
@@ -1386,10 +1597,13 @@ async fn over_budget_refusal_case() {
     client.write_all(&baseline).await.expect("baseline writes");
     client.flush().await.expect("baseline flush");
     let mut echoed_baseline = vec![0u8; baseline.len()];
-    timeout(Duration::from_secs(10), client.read_exact(&mut echoed_baseline))
-        .await
-        .expect("the baseline echo must arrive")
-        .expect("the baseline echo must arrive");
+    timeout(
+        Duration::from_secs(10),
+        client.read_exact(&mut echoed_baseline),
+    )
+    .await
+    .expect("the baseline echo must arrive")
+    .expect("the baseline echo must arrive");
     assert_eq!(echoed_baseline, baseline, "baseline bytes are exact");
 
     // Stream A: the refused body is frozen here and must stay parked. Its echo only
@@ -1406,7 +1620,10 @@ async fn over_budget_refusal_case() {
             .expect("stream A's echo must arrive")
             .expect("stream A's echo must arrive");
         let delivered_crc = crc32_ieee(&received);
-        assert_eq!(received, expected_a, "stream A: every delivered byte is exact");
+        assert_eq!(
+            received, expected_a,
+            "stream A: every delivered byte is exact"
+        );
         // No duplicate: the same flow must not carry a byte beyond the payload.
         let mut extra = [0u8; 1];
         assert!(
@@ -1473,7 +1690,10 @@ async fn over_budget_refusal_case() {
             .expect("stream B's echo must arrive")
             .expect("stream B's echo must arrive");
         let delivered_crc = crc32_ieee(&received);
-        assert_eq!(received, expected_b, "stream B: every delivered byte is exact");
+        assert_eq!(
+            received, expected_b,
+            "stream B: every delivered byte is exact"
+        );
         // No duplicate: the same flow must not carry a byte beyond the payload.
         let mut extra = [0u8; 1];
         assert!(
@@ -1495,8 +1715,14 @@ async fn over_budget_refusal_case() {
     // The refusal and the park are the ledger's own counters: a real dynamic
     // over-budget decision, not an inference from bytes.
     let lanes = session.post_lane_counts();
-    assert!(refused.data_budget_waits >= 1, "the refusal was really observed: {refused:?}");
-    assert!(refused.data_parked_peak >= 1, "the refused body was really parked: {refused:?}");
+    assert!(
+        refused.data_budget_waits >= 1,
+        "the refusal was really observed: {refused:?}"
+    );
+    assert!(
+        refused.data_parked_peak >= 1,
+        "the refused body was really parked: {refused:?}"
+    );
     assert!(
         lanes.data_budget_waits >= 1 && lanes.data_parked_peak >= 1,
         "the refusal and the park are the ledger's own counters: {lanes:?}"
@@ -1510,7 +1736,10 @@ async fn over_budget_refusal_case() {
         "a later physical attempt of the same retained identities really succeeded: {lanes:?}"
     );
     assert_eq!(lanes.data_parked_depth, 0, "the park drained: {lanes:?}");
-    assert_eq!(lanes.control_parked_depth, 0, "the control lane never parked: {lanes:?}");
+    assert_eq!(
+        lanes.control_parked_depth, 0,
+        "the control lane never parked: {lanes:?}"
+    );
     assert!(
         lanes.data_fatal_stops == 0 && lanes.control_fatal_stops == 0,
         "neither lane gave up: {lanes:?}"
@@ -1520,7 +1749,10 @@ async fn over_budget_refusal_case() {
         "at least one real short write crossed the wire: {short:?}"
     );
     assert_eq!(short.forwarded(), short.truncated() * SHORT_WRITE_PREFIX);
-    assert!(short.declared() > short.forwarded(), "the declared bodies were really cut");
+    assert!(
+        short.declared() > short.forwarded(),
+        "the declared bodies were really cut"
+    );
     // The cut body was stream A's *business DATA* body, not a control batch: its
     // declared length exceeds the whole application payload of stream A, which no
     // control batch in this test can reach.
@@ -1538,22 +1770,33 @@ async fn over_budget_refusal_case() {
         2,
         "two real target connections (one per real stream), no redial"
     );
-    assert!(session.is_ready(), "the authenticated session is still Ready");
+    assert!(
+        session.is_ready(),
+        "the authenticated session is still Ready"
+    );
     assert_eq!(session.state(), wsnet_session::SessionState::Ready);
-    assert_eq!(rig.hub.hub.session_count(), 1, "the one real session stayed up");
+    assert_eq!(
+        rig.hub.hub.session_count(),
+        1,
+        "the one real session stayed up"
+    );
 
     // After the refused-then-funded body and all fresh work, the shared ledger and
     // both lanes are empty again: no leak, no retained park, no silent loss.
-    wait_for("the shared ledger and lanes to drain", Duration::from_secs(20), || {
-        let residency = session.inbound_residency();
-        let lanes = session.post_lane_counts();
-        residency.in_flight_bytes == 0
-            && residency.staged_bytes == 0
-            && residency.in_flight_records == 0
-            && residency.staged_records == 0
-            && lanes.data_parked_depth == 0
-            && lanes.control_parked_depth == 0
-    })
+    wait_for(
+        "the shared ledger and lanes to drain",
+        Duration::from_secs(20),
+        || {
+            let residency = session.inbound_residency();
+            let lanes = session.post_lane_counts();
+            residency.in_flight_bytes == 0
+                && residency.staged_bytes == 0
+                && residency.in_flight_records == 0
+                && residency.staged_records == 0
+                && lanes.data_parked_depth == 0
+                && lanes.control_parked_depth == 0
+        },
+    )
     .await;
     let drained = session.inbound_residency();
     assert!(

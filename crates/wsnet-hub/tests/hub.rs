@@ -2641,7 +2641,10 @@ async fn three_real_generations_keep_the_newest_lease_and_refuse_stale_hellos() 
             after3.unregister_applied, 2,
             "each handover tore down exactly its predecessor"
         );
-        assert_eq!(after3.register_replaced, 0, "each newcomer found the slot free");
+        assert_eq!(
+            after3.register_replaced, 0,
+            "each newcomer found the slot free"
+        );
         assert!(after3.revision > after1.revision, "revision is monotonic");
         // The surviving directory entry is the newest generation's, so the
         // superseded teardowns did not delete a newer lease.
@@ -2657,7 +2660,9 @@ async fn three_real_generations_keep_the_newest_lease_and_refuse_stale_hellos() 
             if response.status == 200 {
                 let records = generation.reply_records(&response);
                 assert!(
-                    records.iter().all(|record| record.kind != MessageKind::HelloOk),
+                    records
+                        .iter()
+                        .all(|record| record.kind != MessageKind::HelloOk),
                     "a superseded generation must not be answered HelloOk"
                 );
             }
@@ -5017,7 +5022,10 @@ async fn live_bootstrap_ws_exit(payload: Vec<u8>) -> LiveWsDelivery {
         // §7.2: a target half-close is what produces the `Fin` under test.
         socket.shutdown().await.expect("the target half-close");
         let mut remainder = Vec::new();
-        socket.read_to_end(&mut remainder).await.expect("the target read");
+        socket
+            .read_to_end(&mut remainder)
+            .await
+            .expect("the target read");
         let _ = closed.send(remainder);
         // A redial would be a second connection on this listener.
         if tokio::time::timeout(Duration::from_millis(500), listener.accept())
@@ -5385,7 +5393,9 @@ async fn bootstrap_websocket(
         .send_binary(&node.seal(MessageKind::Hello, hello.to_canonical(), Vec::new()))
         .await;
     let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
-    socket.read_kind(&node, MessageKind::HelloOk, deadline).await;
+    socket
+        .read_kind(&node, MessageKind::HelloOk, deadline)
+        .await;
     (socket, node)
 }
 
@@ -5532,8 +5542,11 @@ async fn a_bound_probe_earns_the_route_only_with_an_authenticated_accepted_recor
         // No junk frame moved the route: real authorised business is still
         // delivered to the authenticating owner.
         let first = post_exit_open(&server, &node, target_address.port(), 1, 0x71).await;
-        let result = owner.read_kind(&node, MessageKind::OpenResult, deadline).await;
-        let fields = OpenResultFields::from_canonical(&result.metadata).expect("OpenResult metadata");
+        let result = owner
+            .read_kind(&node, MessageKind::OpenResult, deadline)
+            .await;
+        let fields =
+            OpenResultFields::from_canonical(&result.metadata).expect("OpenResult metadata");
         assert_eq!(fields.stream_id, first);
         assert_eq!(fields.status, OpenStatus::Ok, "{fields:?}");
         assert_eq!(fields.request_id, [0x71; 16]);
@@ -5574,8 +5587,11 @@ async fn a_bound_probe_earns_the_route_only_with_an_authenticated_accepted_recor
         probe.read_kind(&node, MessageKind::HelloOk, deadline).await;
 
         let second = post_exit_open(&server, &node, target_address.port(), 3, 0x72).await;
-        let result = probe.read_kind(&node, MessageKind::OpenResult, deadline).await;
-        let fields = OpenResultFields::from_canonical(&result.metadata).expect("OpenResult metadata");
+        let result = probe
+            .read_kind(&node, MessageKind::OpenResult, deadline)
+            .await;
+        let fields =
+            OpenResultFields::from_canonical(&result.metadata).expect("OpenResult metadata");
         assert_eq!(fields.stream_id, second);
         assert_eq!(fields.status, OpenStatus::Ok, "{fields:?}");
         assert_eq!(fields.request_id, [0x72; 16]);
@@ -5591,7 +5607,11 @@ async fn a_bound_probe_earns_the_route_only_with_an_authenticated_accepted_recor
         // two authorised Opens, two dials and no redial.
         assert_eq!(server.hub.auth_open_counts().opens_received, 2);
         assert_eq!(server.hub.auth_open_counts().auth_attempts, 2);
-        assert_eq!(dials.load(Ordering::SeqCst), 2, "the exit redialled a target");
+        assert_eq!(
+            dials.load(Ordering::SeqCst),
+            2,
+            "the exit redialled a target"
+        );
         drop(probe);
         drop(owner);
         target.abort();

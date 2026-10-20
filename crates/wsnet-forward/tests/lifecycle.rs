@@ -84,10 +84,7 @@ impl StubOpener {
 impl ForwardOpener for StubOpener {
     fn open(&self, spec: &ForwardSpec) -> BoxFuture<'static, Result<BoxDuplex, ForwardError>> {
         self.calls.fetch_add(1, Ordering::SeqCst);
-        self.seen
-            .lock()
-            .expect("seen mutex")
-            .push(spec.clone());
+        self.seen.lock().expect("seen mutex").push(spec.clone());
         let mode = self.mode.clone();
 
         Box::pin(async move {
@@ -177,10 +174,13 @@ async fn a_forward_added_while_running_is_served() {
     tokio::time::sleep(SETTLE).await;
 
     assert_ne!(addr.port(), 0, "the OS-assigned port must be reported");
-    let mut client = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(addr))
-        .await
-        .expect("connect timed out")
-        .expect("connect failed");
+    let mut client = timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        TcpStream::connect(addr),
+    )
+    .await
+    .expect("connect timed out")
+    .expect("connect failed");
 
     client.write_all(b"ping").await.unwrap();
     let mut echoed = [0u8; 4];
@@ -225,19 +225,29 @@ async fn port_zero_reports_a_usable_address() {
     let (_manager, _tx, addr) = running_manager(service_spec("a-web"), Arc::clone(&opener)).await;
 
     assert_ne!(addr.port(), 0, "the OS-assigned port must be reported");
-    let mut client = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(addr))
-        .await
-        .expect("connect timed out")
-        .expect("connect failed");
+    let mut client = timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        TcpStream::connect(addr),
+    )
+    .await
+    .expect("connect timed out")
+    .expect("connect failed");
 
     client.write_all(b"ping").await.unwrap();
     let mut echoed = [0u8; 4];
-    timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), client.read_exact(&mut echoed))
-        .await
-        .expect("read timed out")
-        .expect("read failed");
+    timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        client.read_exact(&mut echoed),
+    )
+    .await
+    .expect("read timed out")
+    .expect("read failed");
     assert_eq!(&echoed, b"ping");
-    assert_eq!(opener.calls(), 1, "exactly one Open per accepted connection");
+    assert_eq!(
+        opener.calls(),
+        1,
+        "exactly one Open per accepted connection"
+    );
 }
 
 /// The opener must receive the configured destination and chain, not a guess.
@@ -254,10 +264,13 @@ async fn the_opener_receives_the_configured_destination() {
     .with_via(vec!["client-b".into()]);
 
     let (_manager, _tx, addr) = running_manager(spec, Arc::clone(&opener)).await;
-    let _client = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(addr))
-        .await
-        .unwrap()
-        .unwrap();
+    let _client = timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        TcpStream::connect(addr),
+    )
+    .await
+    .unwrap()
+    .unwrap();
     tokio::time::sleep(Duration::from_millis(80)).await;
 
     let seen = opener.seen();
@@ -281,10 +294,13 @@ async fn the_opener_receives_the_whole_forward_spec() {
     let opener = StubOpener::new(Mode::Serve);
     let spec = service_spec("a-web").with_hub("hub-b");
     let (_manager, _tx, addr) = running_manager(spec, Arc::clone(&opener)).await;
-    let _client = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(addr))
-        .await
-        .unwrap()
-        .unwrap();
+    let _client = timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        TcpStream::connect(addr),
+    )
+    .await
+    .unwrap()
+    .unwrap();
     tokio::time::sleep(Duration::from_millis(80)).await;
 
     let seen = opener.seen();
@@ -304,10 +320,13 @@ async fn nothing_is_forwarded_before_the_open_resolves() {
     let opener = StubOpener::new(Mode::ServeAfter(Duration::from_millis(400)));
     let (_manager, _tx, addr) = running_manager(service_spec("slow"), Arc::clone(&opener)).await;
 
-    let mut client = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(addr))
-        .await
-        .unwrap()
-        .unwrap();
+    let mut client = timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        TcpStream::connect(addr),
+    )
+    .await
+    .unwrap()
+    .unwrap();
     client.write_all(b"early bytes").await.unwrap();
 
     // The opener has not resolved, so the echo peer cannot have answered.
@@ -319,10 +338,13 @@ async fn nothing_is_forwarded_before_the_open_resolves() {
     );
 
     // Once it resolves, the same bytes traverse the forward.
-    let n = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), client.read(&mut buffer))
-        .await
-        .expect("read timed out after the open resolved")
-        .expect("read failed");
+    let n = timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        client.read(&mut buffer),
+    )
+    .await
+    .expect("read timed out after the open resolved")
+    .expect("read failed");
     assert_eq!(&buffer[..n], b"early bytes");
 }
 
@@ -333,16 +355,22 @@ async fn a_failed_open_closes_the_local_connection() {
     let opener = StubOpener::new(Mode::Fail);
     let (manager, _tx, addr) = running_manager(service_spec("failing"), Arc::clone(&opener)).await;
 
-    let mut client = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(addr))
-        .await
-        .unwrap()
-        .unwrap();
+    let mut client = timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        TcpStream::connect(addr),
+    )
+    .await
+    .unwrap()
+    .unwrap();
 
     let mut buffer = [0u8; 16];
-    let read = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), client.read(&mut buffer))
-        .await
-        .expect("read timed out")
-        .expect("read failed");
+    let read = timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        client.read(&mut buffer),
+    )
+    .await
+    .expect("read timed out")
+    .expect("read failed");
     assert_eq!(read, 0, "the client must see a clean close, not data");
 
     let handle = manager.handle("failing").expect("handle");
@@ -380,7 +408,11 @@ async fn duplicate_name_and_listen_are_rejected_atomically() {
         Err(ForwardError::DuplicateListen { .. })
     ));
 
-    assert_eq!(manager.list().len(), 1, "a rejected add must change nothing");
+    assert_eq!(
+        manager.list().len(),
+        1,
+        "a rejected add must change nothing"
+    );
 }
 
 /// USAGE.md section 12: a non-loopback listener without an allowlist is refused
@@ -439,15 +471,21 @@ async fn a_peer_outside_the_allowlist_never_reaches_the_opener() {
 
     // The listener is bound to 0.0.0.0, so connect through loopback.
     let dial = SocketAddr::from(([127, 0, 0, 1], addr.port()));
-    let mut client = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(dial))
-        .await
-        .expect("connect timed out")
-        .expect("connect failed");
+    let mut client = timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        TcpStream::connect(dial),
+    )
+    .await
+    .expect("connect timed out")
+    .expect("connect failed");
     let mut buffer = [0u8; 4];
-    let read = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), client.read(&mut buffer))
-        .await
-        .expect("read timed out")
-        .expect("read failed");
+    let read = timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        client.read(&mut buffer),
+    )
+    .await
+    .expect("read timed out")
+    .expect("read failed");
     assert_eq!(read, 0, "a refused peer must be closed");
     assert_eq!(
         opener.calls(),
@@ -466,19 +504,24 @@ async fn offline_and_denied_fast_fail_without_dialling() {
         (ForwardState::Denied, "denied"),
     ] {
         let opener = StubOpener::new(Mode::Serve);
-        let (manager, _tx, addr) =
-            running_manager(service_spec(label), Arc::clone(&opener)).await;
+        let (manager, _tx, addr) = running_manager(service_spec(label), Arc::clone(&opener)).await;
         manager.set_state(label, state).unwrap();
 
-        let mut client = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(addr))
-            .await
-            .unwrap()
-            .unwrap();
+        let mut client = timeout(
+            Duration::from_secs(CONNECT_DEADLINE_SECS),
+            TcpStream::connect(addr),
+        )
+        .await
+        .unwrap()
+        .unwrap();
         let mut buffer = [0u8; 4];
-        let read = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), client.read(&mut buffer))
-            .await
-            .expect("read timed out")
-            .expect("read failed");
+        let read = timeout(
+            Duration::from_secs(CONNECT_DEADLINE_SECS),
+            client.read(&mut buffer),
+        )
+        .await
+        .expect("read timed out")
+        .expect("read failed");
         assert_eq!(read, 0, "{label} must close the local connection");
         assert_eq!(opener.calls(), 0, "{label} must not dial");
         assert_eq!(manager.state(label), Some(state));
@@ -493,25 +536,34 @@ async fn recovery_applies_to_new_connections_only() {
     let (manager, _tx, addr) = running_manager(service_spec("recover"), Arc::clone(&opener)).await;
 
     manager.set_state("recover", ForwardState::Offline).unwrap();
-    let mut refused = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(addr))
-        .await
-        .unwrap()
-        .unwrap();
+    let mut refused = timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        TcpStream::connect(addr),
+    )
+    .await
+    .unwrap()
+    .unwrap();
     let mut buffer = [0u8; 4];
     assert_eq!(refused.read(&mut buffer).await.unwrap(), 0);
     assert_eq!(opener.calls(), 0);
 
     manager.set_state("recover", ForwardState::Ready).unwrap();
-    let mut client = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(addr))
-        .await
-        .unwrap()
-        .unwrap();
+    let mut client = timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        TcpStream::connect(addr),
+    )
+    .await
+    .unwrap()
+    .unwrap();
     client.write_all(b"hi").await.unwrap();
     let mut echoed = [0u8; 2];
-    timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), client.read_exact(&mut echoed))
-        .await
-        .expect("read timed out")
-        .expect("read failed");
+    timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        client.read_exact(&mut echoed),
+    )
+    .await
+    .expect("read timed out")
+    .expect("read failed");
     assert_eq!(&echoed, b"hi");
     assert_eq!(opener.calls(), 1);
 }
@@ -528,7 +580,12 @@ async fn remove_stops_accepting_and_frees_the_name() {
 
     // A connect to the old address is either refused outright or accepted and
     // immediately closed; either way the opener must not run.
-    if let Ok(Ok(mut client)) = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(addr)).await {
+    if let Ok(Ok(mut client)) = timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        TcpStream::connect(addr),
+    )
+    .await
+    {
         let mut buffer = [0u8; 4];
         let _ = timeout(Duration::from_millis(300), client.read(&mut buffer)).await;
     }
@@ -562,33 +619,49 @@ async fn the_live_flow_count_returns_to_zero_when_a_connection_ends() {
         Some(0),
         "a fresh forward carries nothing"
     );
-    assert_eq!(manager.active_flows("never-added"), None, "an unknown name has no count");
+    assert_eq!(
+        manager.active_flows("never-added"),
+        None,
+        "an unknown name has no count"
+    );
 
-    let mut first = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(addr))
-        .await
-        .unwrap()
-        .unwrap();
-    let mut second = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(addr))
-        .await
-        .unwrap()
-        .unwrap();
+    let mut first = timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        TcpStream::connect(addr),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    let mut second = timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        TcpStream::connect(addr),
+    )
+    .await
+    .unwrap()
+    .unwrap();
     // Each connection is accepted and dialled, which is what the count follows; the
     // echo peer answers, so both are genuinely carrying bytes.
     first.write_all(b"one").await.unwrap();
     second.write_all(b"two").await.unwrap();
     let mut buffer = [0u8; 8];
     assert_eq!(
-        timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), first.read(&mut buffer))
-            .await
-            .unwrap()
-            .unwrap(),
+        timeout(
+            Duration::from_secs(CONNECT_DEADLINE_SECS),
+            first.read(&mut buffer)
+        )
+        .await
+        .unwrap()
+        .unwrap(),
         3
     );
     assert_eq!(
-        timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), second.read(&mut buffer))
-            .await
-            .unwrap()
-            .unwrap(),
+        timeout(
+            Duration::from_secs(CONNECT_DEADLINE_SECS),
+            second.read(&mut buffer)
+        )
+        .await
+        .unwrap()
+        .unwrap(),
         3
     );
     assert_eq!(
@@ -625,15 +698,22 @@ async fn a_refused_connection_never_enters_the_flow_count() {
     let opener = StubOpener::new(Mode::Fail);
     let (manager, _tx, addr) = running_manager(service_spec("refused"), Arc::clone(&opener)).await;
 
-    let mut client = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(addr))
-        .await
-        .unwrap()
-        .unwrap();
+    let mut client = timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        TcpStream::connect(addr),
+    )
+    .await
+    .unwrap()
+    .unwrap();
     let mut buffer = [0u8; 4];
     // The failed open closes the local connection, so this read returns 0 — waiting for
     // it is what makes the assertion below about a *finished* attempt rather than one
     // still in flight.
-    let _ = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), client.read(&mut buffer)).await;
+    let _ = timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        client.read(&mut buffer),
+    )
+    .await;
 
     assert_eq!(opener.calls(), 1, "the opener really was consulted");
     assert_eq!(
@@ -661,13 +741,20 @@ async fn a_pending_open_is_not_counted_as_a_flow() {
     let opener = StubOpener::new(Mode::ServeAfter(Duration::from_millis(500)));
     let (manager, _tx, addr) = running_manager(service_spec("pending"), Arc::clone(&opener)).await;
 
-    let _client = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(addr))
-        .await
-        .unwrap()
-        .unwrap();
+    let _client = timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        TcpStream::connect(addr),
+    )
+    .await
+    .unwrap()
+    .unwrap();
     // Long enough for the accept to have happened and the open to still be in flight.
     tokio::time::sleep(Duration::from_millis(150)).await;
-    assert_eq!(opener.calls(), 1, "the accept happened and the open is pending");
+    assert_eq!(
+        opener.calls(),
+        1,
+        "the accept happened and the open is pending"
+    );
     assert_eq!(
         manager.active_flows("pending"),
         Some(0),
@@ -777,16 +864,22 @@ async fn a_live_flow_survives_a_removal_and_a_state_cycle() {
     let opener = StubOpener::new(Mode::Serve);
     let (manager, _tx, addr) = running_manager(service_spec("stable"), Arc::clone(&opener)).await;
 
-    let mut client = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(addr))
-        .await
-        .unwrap()
-        .unwrap();
+    let mut client = timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        TcpStream::connect(addr),
+    )
+    .await
+    .unwrap()
+    .unwrap();
     let mut buffer = [0u8; 6];
     client.write_all(b"before").await.unwrap();
-    timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), client.read_exact(&mut buffer))
-        .await
-        .expect("read timed out")
-        .expect("read failed");
+    timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        client.read_exact(&mut buffer),
+    )
+    .await
+    .expect("read timed out")
+    .expect("read failed");
     assert_eq!(&buffer, b"before");
     assert_eq!(manager.active_flows("stable"), Some(1));
 
@@ -808,10 +901,13 @@ async fn a_live_flow_survives_a_removal_and_a_state_cycle() {
     );
     let mut buffer = [0u8; 6];
     client.write_all(b"during").await.unwrap();
-    timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), client.read_exact(&mut buffer))
-        .await
-        .expect("read timed out after the state changed")
-        .expect("read failed");
+    timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        client.read_exact(&mut buffer),
+    )
+    .await
+    .expect("read timed out after the state changed")
+    .expect("read failed");
     assert_eq!(
         &buffer, b"during",
         "a flow that was already open must survive the forward going offline"
@@ -821,29 +917,42 @@ async fn a_live_flow_survives_a_removal_and_a_state_cycle() {
     // Recovering does not resurrect anything: the same flow is still the same one, and a
     // new connection is a second flow.
     manager.set_state("stable", ForwardState::Ready).unwrap();
-    let mut second = timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), TcpStream::connect(addr))
-        .await
-        .unwrap()
-        .unwrap();
+    let mut second = timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        TcpStream::connect(addr),
+    )
+    .await
+    .unwrap()
+    .unwrap();
     let mut after = [0u8; 5];
     second.write_all(b"after").await.unwrap();
-    timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), second.read_exact(&mut after))
-        .await
-        .expect("read timed out")
-        .expect("read failed");
+    timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        second.read_exact(&mut after),
+    )
+    .await
+    .expect("read timed out")
+    .expect("read failed");
     assert_eq!(&after, b"after");
     assert_eq!(manager.active_flows("stable"), Some(2));
-    assert_eq!(opener.calls(), 2, "the refused window dialled nothing extra");
+    assert_eq!(
+        opener.calls(),
+        2,
+        "the refused window dialled nothing extra"
+    );
 
     // Removing the forward leaves both flows alone: they still carry bytes, and no new
     // connection is dialled.
     assert!(manager.remove("stable").is_ok());
     client.write_all(b"after-remove").await.unwrap();
     let mut longer = [0u8; 12];
-    timeout(Duration::from_secs(CONNECT_DEADLINE_SECS), client.read_exact(&mut longer))
-        .await
-        .expect("read timed out after removal")
-        .expect("read failed");
+    timeout(
+        Duration::from_secs(CONNECT_DEADLINE_SECS),
+        client.read_exact(&mut longer),
+    )
+    .await
+    .expect("read timed out after removal")
+    .expect("read failed");
     assert_eq!(&longer, b"after-remove");
     assert_eq!(opener.calls(), 2, "a removed forward must not dial again");
 }

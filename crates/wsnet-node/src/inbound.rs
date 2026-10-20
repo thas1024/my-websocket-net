@@ -24,8 +24,8 @@ use tokio::net::{TcpStream, UdpSocket};
 use tokio::sync::mpsc;
 use tracing::{debug, trace};
 
-use wsnet_routing::Proto;
 use wsnet_limits::MAX_UDP_PAYLOAD;
+use wsnet_routing::Proto;
 use wsnet_session::{
     DatagramFields, OpenFields, OpenResultFields, OpenStatus, ResetReason, ServiceRegistration,
     SessionHandle,
@@ -115,10 +115,7 @@ impl InboundPolicy {
     /// policy had already said yes.
     fn permits_node_address(&self, host: &str) -> bool {
         match host.parse::<IpAddr>() {
-            Ok(ip) => self
-                .allow_node_address
-                .iter()
-                .any(|net| net.contains(&ip)),
+            Ok(ip) => self.allow_node_address.iter().any(|net| net.contains(&ip)),
             Err(_) => false,
         }
     }
@@ -519,13 +516,23 @@ async fn serve_inbound_udp(
         Ok(mut addrs) => match addrs.next() {
             Some(addr) => addr,
             None => {
-                refuse_udp(&handle, request_id, stream_id, "the target resolved to no address");
+                refuse_udp(
+                    &handle,
+                    request_id,
+                    stream_id,
+                    "the target resolved to no address",
+                );
                 return;
             }
         },
         Err(error) => {
             debug!(%error, %stream_id, "inbound udp resolution failed");
-            refuse_udp(&handle, request_id, stream_id, "the published target did not resolve");
+            refuse_udp(
+                &handle,
+                request_id,
+                stream_id,
+                "the published target did not resolve",
+            );
             return;
         }
     };
@@ -538,7 +545,12 @@ async fn serve_inbound_udp(
         Ok(socket) => socket,
         Err(error) => {
             debug!(%error, %stream_id, "cannot bind the udp exit");
-            refuse_udp(&handle, request_id, stream_id, "cannot bind a local datagram socket");
+            refuse_udp(
+                &handle,
+                request_id,
+                stream_id,
+                "cannot bind a local datagram socket",
+            );
             return;
         }
     };
@@ -546,7 +558,12 @@ async fn serve_inbound_udp(
     // exit cannot be turned into a reflector by anything that can guess the port.
     if let Err(error) = socket.connect(resolved).await {
         debug!(%error, %stream_id, "cannot connect the udp exit");
-        refuse_udp(&handle, request_id, stream_id, "the published target is not reachable");
+        refuse_udp(
+            &handle,
+            request_id,
+            stream_id,
+            "the published target is not reachable",
+        );
         return;
     }
 
@@ -996,7 +1013,9 @@ mod tests {
         };
 
         // A UDP echo target on loopback.
-        let echo = tokio::net::UdpSocket::bind("127.0.0.1:0").await.expect("an echo socket");
+        let echo = tokio::net::UdpSocket::bind("127.0.0.1:0")
+            .await
+            .expect("an echo socket");
         let echo_addr = echo.local_addr().expect("the echo address");
         tokio::spawn(async move {
             let mut buffer = [0u8; 1024];
@@ -1010,8 +1029,10 @@ mod tests {
             }
         });
 
-        let derive = || SessionKeys::derive(&Psk::from_bytes([0x5a; 32]), br#"{"a":1}"#, br#"{"b":2}"#);
-        let config = |side: Side| SessionConfig::new("hub-a", "client-a", [1u8; 16], [2u8; 16], side);
+        let derive =
+            || SessionKeys::derive(&Psk::from_bytes([0x5a; 32]), br#"{"a":1}"#, br#"{"b":2}"#);
+        let config =
+            |side: Side| SessionConfig::new("hub-a", "client-a", [1u8; 16], [2u8; 16], side);
         // The caller's side of the route, and the exit under test.
         let mut caller = Session::new(config(Side::Hub), derive());
         let mut exit = Session::new(config(Side::Node), derive());
@@ -1063,7 +1084,10 @@ mod tests {
             exit_handle.clone(),
             [0u8; 16],
             stream_id,
-            ResolvedTarget { host: "127.0.0.1".to_string(), port: echo_addr.port() },
+            ResolvedTarget {
+                host: "127.0.0.1".to_string(),
+                port: echo_addr.port(),
+            },
             Duration::from_millis(1_000),
             from_driver,
         ));
@@ -1076,7 +1100,8 @@ mod tests {
         // the unaccounted legacy byte path, which ordered lane it belongs to, and
         // whether it carries a retained identity. The reply is produced by the exit
         // itself, so this is the observation that fails if that producer regresses.
-        let exit_outbound = std::mem::replace(&mut exit.outbound, wsnet_session::outbound_lanes().1);
+        let exit_outbound =
+            std::mem::replace(&mut exit.outbound, wsnet_session::outbound_lanes().1);
         let to_caller = caller_handle.clone();
         let (minted, mut exit_minted) = mpsc::unbounded_channel();
         tokio::spawn(async move {
@@ -1163,7 +1188,8 @@ mod tests {
     }
 
     #[test]
-    fn a_published_service_resolves_to_its_local_target() {        let services = vec![registration("web", "127.0.0.1:8080")];
+    fn a_published_service_resolves_to_its_local_target() {
+        let services = vec![registration("web", "127.0.0.1:8080")];
         let resolved = resolve_inbound(
             "publisher",
             &services,
@@ -1307,7 +1333,9 @@ mod tests {
 
     #[test]
     fn an_invalid_allowlist_entry_is_rejected() {
-        assert!(InboundPolicy::deny_all().allow_node_address("not-a-cidr").is_err());
+        assert!(InboundPolicy::deny_all()
+            .allow_node_address("not-a-cidr")
+            .is_err());
     }
 
     #[test]
@@ -1367,7 +1395,11 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(refusal.status, OpenStatus::Denied);
-        assert!(refusal.detail.contains("does not relay"), "{}", refusal.detail);
+        assert!(
+            refusal.detail.contains("does not relay"),
+            "{}",
+            refusal.detail
+        );
     }
 
     /// A destination naming another node is someone else's exit, so this node is a

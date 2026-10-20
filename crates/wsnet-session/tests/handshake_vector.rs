@@ -109,7 +109,8 @@ fn expected_keys() -> ([u8; 32], [u8; 32], [u8; 32]) {
         let mut info = label.to_vec();
         info.extend_from_slice(&transcript);
         let mut out = [0u8; 32];
-        hk.expand(&info, &mut out).expect("32 bytes is a valid length");
+        hk.expand(&info, &mut out)
+            .expect("32 bytes is a valid length");
         out
     };
     (
@@ -244,7 +245,11 @@ fn the_frozen_vector_matches() {
         "298a4eec10ae1ad6f608901b3a03bcfe8b9ebde22457f624e49b576267a719fd",
         "K_s2c changed"
     );
-    assert_eq!(hex(derived.bind_key()), "9476ac68d4430e41151e9ba646d0fafd66f085436912687ced7d67536dece9c0", "K_bind changed");
+    assert_eq!(
+        hex(derived.bind_key()),
+        "9476ac68d4430e41151e9ba646d0fafd66f085436912687ced7d67536dece9c0",
+        "K_bind changed"
+    );
     assert_eq!(
         hex(&auth_mac(&psk(), &auth())),
         "640708b7ab0523c0f4a5ce1f74391aed8f5397f07e30c4ad238c531931ebb394",

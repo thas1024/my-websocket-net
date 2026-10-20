@@ -32,7 +32,11 @@ Rust 轻量代理，采用职责分层的 workspace：消息保护、认证/repl
 
 ## 构建与验证
 
-[工作区清单](<Cargo.toml>)声明 MSRV 1.75；最终版本的最低工具链验证尚待 R18，不能用较新 stable 构建代替。
+[工作区清单](<Cargo.toml>)声明 MSRV **1.88**。这是**由依赖图决定的**下界，不是人为提高：冻结的 `Cargo.lock` 中
+`icu_collections`/`icu_normalizer_data`/`icu_properties`/`icu_properties_data` 2.3.0、`icu_provider` 2.3.1、
+`icu_normalizer` 2.3.0 及 `time` 0.3.55／`time-core` 0.1.9 声明 `rust-version = "1.88"`，且依赖图内的
+`edition2024` manifest（如 `block-buffer` 0.12.1、`clap` 4.6.7）在 1.75 的工具链下连解析都不成立。
+最低工具链验证在 R18 执行，不能用较新 stable 构建代替。
 
 ```text
 cargo fmt --all -- --check

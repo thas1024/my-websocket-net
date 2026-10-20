@@ -75,9 +75,7 @@ where
         match reader.read(&mut chunk[..read_limit]).await {
             Ok(0) => return (0, bytes),
             Ok(read) => bytes.extend_from_slice(&chunk[..read]),
-            Err(error) if error.kind() == std::io::ErrorKind::ConnectionReset => {
-                return (1, bytes)
-            }
+            Err(error) if error.kind() == std::io::ErrorKind::ConnectionReset => return (1, bytes),
             Err(_) => return (2, bytes),
         }
     }
@@ -494,7 +492,11 @@ final = "server"
     if data_case {
         let stream_rows = session.liability_pool_rows();
         println!("H2N_DATA_BASELINE rows={stream_rows:?} counters={proof_before_fault:?}");
-        assert_eq!(stream_rows.len(), 1, "the fixture must expose exactly its SOCKS stream: {stream_rows:?}");
+        assert_eq!(
+            stream_rows.len(),
+            1,
+            "the fixture must expose exactly its SOCKS stream: {stream_rows:?}"
+        );
         let stream_id = stream_rows[0].stream_id;
         let baseline_observation = session.liability_debt_snapshot(stream_id);
         let baseline_applied_cut = session.liability_applied_cut();
@@ -563,14 +565,13 @@ final = "server"
                 first_drop = Some(Instant::now());
                 first_drop_data_evidence = Some(data_evidence);
             }
-            let matching_fault_cut = sampled_observation.is_some_and(
-                |(cut, row_cut, frontier, delivered, clock)| {
+            let matching_fault_cut =
+                sampled_observation.is_some_and(|(cut, row_cut, frontier, delivered, clock)| {
                     cut > baseline_applied_cut
                         && row_cut > baseline_applied_cut
                         && frontier > delivered
                         && clock.is_some()
-                },
-            );
+                });
             if first_drop.is_some()
                 && matching_fault_cut
                 && latest.completed_rounds > proof_before_fault.completed_rounds
@@ -614,17 +615,15 @@ final = "server"
         let data_snapshot = requests.data_only_snapshot();
         let first_drop_ms = first_drop.map(|at| at.duration_since(fault_at).as_secs_f64() * 1000.0);
         let debt_clock = observed_debt_clock;
-        let debt_deadline_reached = debt_anchor.is_some_and(|(_, _, deadline, _, _, _, _)| {
-            session.liability_now_ms() >= deadline
-        });
-        let post_fault_coverage = current_observation.is_some_and(
-            |(cut, row_cut, frontier, delivered, clock)| {
+        let debt_deadline_reached = debt_anchor
+            .is_some_and(|(_, _, deadline, _, _, _, _)| session.liability_now_ms() >= deadline);
+        let post_fault_coverage =
+            current_observation.is_some_and(|(cut, row_cut, frontier, delivered, clock)| {
                 cut > baseline_applied_cut
                     && row_cut > baseline_applied_cut
                     && frontier > delivered
                     && clock.is_some()
-            },
-        );
+            });
         let local_description = local_result.as_ref().map_or_else(
             || "none".to_string(),
             |(at, kind, bytes)| {
@@ -637,9 +636,9 @@ final = "server"
                 )
             },
         );
-        let target_eof_ms = target_result
-            .as_ref()
-            .map_or_else(|| "NE".to_string(), |(at, kind, bytes)| {
+        let target_eof_ms = target_result.as_ref().map_or_else(
+            || "NE".to_string(),
+            |(at, kind, bytes)| {
                 format!(
                     "terminal={},received={},crc32={:08x},elapsed_ms={:.3}",
                     terminal_name(*kind),
@@ -647,7 +646,8 @@ final = "server"
                     crc32(bytes),
                     at.duration_since(fault_at).as_secs_f64() * 1000.0
                 )
-            });
+            },
+        );
         let counts = hub.auth_open_counts();
         let stream_count = session.stream_count();
         let hub_tasks = hub.active_stream_task_count();
@@ -663,9 +663,14 @@ final = "server"
         let final_identity_matches = final_session_info.as_ref().is_some_and(|(_, sid, epoch)| {
             *sid == baseline_bind.session_id && *epoch == baseline_bind.session_epoch
         });
-        let same_session_instance = final_session_info.as_ref().is_some_and(|(same, sid, epoch)| {
-            *same && *sid == baseline_bind.session_id && *epoch == baseline_bind.session_epoch
-        });
+        let same_session_instance =
+            final_session_info
+                .as_ref()
+                .is_some_and(|(same, sid, epoch)| {
+                    *same
+                        && *sid == baseline_bind.session_id
+                        && *epoch == baseline_bind.session_epoch
+                });
         let expected_crc = crc32(&fault_pattern);
         let full_local_restore = local_result.as_ref().is_some_and(|(_, kind, bytes)| {
             matches!(*kind, 0 | 1)
@@ -769,13 +774,25 @@ final = "server"
             gap_reset_at.duration_since(fault_at_std) <= local_closed_at.duration_since(fault_at),
             "local terminal preceded the production receive-gap reset"
         );
-        assert!(first_drop.is_some(), "fixture did not drop selected Data: {data_snapshot}");
-        assert_eq!(requests.post_data_unframed_responses.load(Ordering::SeqCst), 0,
-            "fixture POST framing ambiguous: {data_snapshot}");
-        assert_eq!(requests.sse_data_invalid_events.load(Ordering::SeqCst), 0,
-            "fixture SSE decoder rejected an event: {data_snapshot}");
-        assert_eq!(requests.post_data_invalid_responses.load(Ordering::SeqCst), 0,
-            "fixture POST decoder rejected a response: {data_snapshot}");
+        assert!(
+            first_drop.is_some(),
+            "fixture did not drop selected Data: {data_snapshot}"
+        );
+        assert_eq!(
+            requests.post_data_unframed_responses.load(Ordering::SeqCst),
+            0,
+            "fixture POST framing ambiguous: {data_snapshot}"
+        );
+        assert_eq!(
+            requests.sse_data_invalid_events.load(Ordering::SeqCst),
+            0,
+            "fixture SSE decoder rejected an event: {data_snapshot}"
+        );
+        assert_eq!(
+            requests.post_data_invalid_responses.load(Ordering::SeqCst),
+            0,
+            "fixture POST decoder rejected a response: {data_snapshot}"
+        );
         let first_drop_at = first_drop.expect("fixture did not record the first actual Data drop");
         let first_drop_evidence = first_drop_data_evidence
             .expect("first Data drop timestamp lacks its filtered-event/envelope count");
@@ -795,7 +812,10 @@ final = "server"
             .map(|(at, _, _)| *at)
             .expect("no typed local terminal observed for first-proof ordering");
         assert!(first_drop_evidence > 0, "first drop evidence count is zero");
-        assert!(first_drop_at > fault_at, "actual Data drop observation predates fault activation");
+        assert!(
+            first_drop_at > fault_at,
+            "actual Data drop observation predates fault activation"
+        );
         assert!(
             first_proof_at > fault_at,
             "first qualifying full proof did not occur after fault activation: proof={first_proof_at:?}, fault={fault_at:?}"
@@ -820,23 +840,59 @@ final = "server"
             "first proof sample counters did not both advance: before={proof_before_fault:?}, sampled_rounds={first_proof_completed_rounds}, sampled_applied={first_proof_applied_total}"
         );
         if recovered_subset {
-            let (local_closed_at, error_kind, received) =
-                local_result.take().expect("recovered subset lacks typed local termination");
-            assert!(matches!(error_kind, 0 | 1), "recovered subset lacks EOF/Reset: {}", terminal_name(error_kind));
-            assert_eq!(received, fault_pattern, "recovered subset bytes differ from the counted target response");
-            assert_eq!(crc32(&received), expected_crc, "recovered subset CRC differs from target bytes");
-            let (_, target_error_kind, _) = target_result.as_ref().expect("recovered subset lacks target termination");
+            let (local_closed_at, error_kind, received) = local_result
+                .take()
+                .expect("recovered subset lacks typed local termination");
+            assert!(
+                matches!(error_kind, 0 | 1),
+                "recovered subset lacks EOF/Reset: {}",
+                terminal_name(error_kind)
+            );
+            assert_eq!(
+                received, fault_pattern,
+                "recovered subset bytes differ from the counted target response"
+            );
+            assert_eq!(
+                crc32(&received),
+                expected_crc,
+                "recovered subset CRC differs from target bytes"
+            );
+            let (_, target_error_kind, _) = target_result
+                .as_ref()
+                .expect("recovered subset lacks target termination");
             assert_eq!(*target_error_kind, 0, "target did not observe natural EOF");
-            assert_eq!((counts.auth_attempts, counts.opens_received), (1, 1), "recovered subset unexpectedly re-authenticated/re-opened");
-            assert_eq!(accepts.load(Ordering::SeqCst), 1, "recovered subset caused a target redial");
-            assert_eq!(probe.bind_count(), 1, "recovered subset changed the logical bind count");
-            assert_eq!(stream_count, 0, "recovered subset did not naturally retire the Node stream");
-            assert_eq!(hub_tasks, 0, "recovered subset did not naturally conclude the Hub stream task");
-            assert!(local_closed_at <= anchored_deadline.unwrap_or(fault_deadline),
-                "recovered subset terminal exceeded the original evidence deadline");
+            assert_eq!(
+                (counts.auth_attempts, counts.opens_received),
+                (1, 1),
+                "recovered subset unexpectedly re-authenticated/re-opened"
+            );
+            assert_eq!(
+                accepts.load(Ordering::SeqCst),
+                1,
+                "recovered subset caused a target redial"
+            );
+            assert_eq!(
+                probe.bind_count(),
+                1,
+                "recovered subset changed the logical bind count"
+            );
+            assert_eq!(
+                stream_count, 0,
+                "recovered subset did not naturally retire the Node stream"
+            );
+            assert_eq!(
+                hub_tasks, 0,
+                "recovered subset did not naturally conclude the Hub stream task"
+            );
+            assert!(
+                local_closed_at <= anchored_deadline.unwrap_or(fault_deadline),
+                "recovered subset terminal exceeded the original evidence deadline"
+            );
             println!("H2N_DATA_ONLY_CLASSIFICATION=RECOVERED_SUBSET_NOT_PERSISTENT_MISSING_DATA bytes={} crc32={expected_crc:08x}; this does not satisfy the persistent missing-Data gate", fault_pattern.len());
             local_task.await.expect("local reader joins");
-            target_task.await.expect("counted target concludes naturally");
+            target_task
+                .await
+                .expect("counted target concludes naturally");
             node.shutdown();
             hub_task.abort();
             let _ = std::fs::remove_file(&key_path);
@@ -846,7 +902,10 @@ final = "server"
         assert!(first_qualified_proof.is_some(), "Node proof counters did not grow during the observed current-debt vector: before={proof_before_fault:?}, after={latest:?}");
         assert!(post_fault_coverage,
             "no new complete applied cut covering a missing contiguous prefix: baseline_cut={baseline_applied_cut}, baseline={baseline_observation:?}, current={current_observation:?}");
-        assert!(debt_anchor.is_some(), "current missing prefix has no real debt-clock anchor");
+        assert!(
+            debt_anchor.is_some(),
+            "current missing prefix has no real debt-clock anchor"
+        );
         let (
             first_debt_ms,
             last_contiguous_ms,
@@ -870,29 +929,53 @@ final = "server"
             "actual debt deadline must remain first-debt + the original 10s window; last_contiguous_ms={last_contiguous_ms}, observed_at_ms={debt_anchor_observed_at_ms}"
         );
         let actual_deadline = anchored_deadline.expect("real debt clock exposes its 10s deadline");
-        let (local_closed_at, error_kind, received) = local_result.expect("no typed local EOF/Reset result by the anchored deadline");
-        assert!(local_closed_at <= actual_deadline, "local terminal arrived after the actual debt deadline");
+        let (local_closed_at, error_kind, received) =
+            local_result.expect("no typed local EOF/Reset result by the anchored deadline");
+        assert!(
+            local_closed_at <= actual_deadline,
+            "local terminal arrived after the actual debt deadline"
+        );
         if debt_deadline_reached {
             assert!(debt_clock.is_some_and(|(_, _, _, expired, cleared)| expired || cleared),
                 "actual debt deadline passed without expiry or satisfaction evidence: clock={debt_clock:?}, snapshot={current_observation:?}");
         }
-        assert!(matches!(error_kind, 0 | 1), "local result is not EOF or ConnectionReset: kind={error_kind}");
-        assert!(received.len() < fault_pattern.len(), "local contiguous bytes unexpectedly covered entire withheld response: {}/{}", received.len(), fault_pattern.len());
+        assert!(
+            matches!(error_kind, 0 | 1),
+            "local result is not EOF or ConnectionReset: kind={error_kind}"
+        );
+        assert!(
+            received.len() < fault_pattern.len(),
+            "local contiguous bytes unexpectedly covered entire withheld response: {}/{}",
+            received.len(),
+            fault_pattern.len()
+        );
         assert_eq!(
             received.as_slice(),
             &fault_pattern[..received.len()],
             "local bytes must be an uncorrupted prefix before the explicit Core gap-timeout Reset"
         );
-        let (_, target_error_kind, _) = target_result.as_ref().expect("counted target did not observe EOF by anchored deadline");
+        let (_, target_error_kind, _) = target_result
+            .as_ref()
+            .expect("counted target did not observe EOF by anchored deadline");
         assert_eq!(*target_error_kind, 0, "target did not observe natural EOF");
-        assert_eq!((counts.auth_attempts, counts.opens_received), (1, 1), "unexpected re-Auth/re-Open");
-        assert_eq!(accepts.load(Ordering::SeqCst), 1, "target accepted another connection");
+        assert_eq!(
+            (counts.auth_attempts, counts.opens_received),
+            (1, 1),
+            "unexpected re-Auth/re-Open"
+        );
+        assert_eq!(
+            accepts.load(Ordering::SeqCst),
+            1,
+            "target accepted another connection"
+        );
         assert_eq!(probe.bind_count(), 1, "logical bind count changed");
         assert_eq!(stream_count, 0, "Node stream not naturally retired");
         assert_eq!(hub_tasks, 0, "Hub stream task not naturally concluded");
         assert!(local_closed_at.duration_since(fault_at) <= Duration::from_secs(43));
         local_task.await.expect("local reader joins");
-        target_task.await.expect("counted target concludes naturally");
+        target_task
+            .await
+            .expect("counted target concludes naturally");
         node.shutdown();
         hub_task.abort();
         let _ = std::fs::remove_file(&key_path);

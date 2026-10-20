@@ -31,7 +31,12 @@ fn psk_hex() -> String {
 fn scratch_dir(name: &str) -> PathBuf {
     let mut dir = std::env::temp_dir();
     dir.push(format!("wsnet-fwd-{}-{name}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap_or_else(|error| panic!("cannot create the scratch directory {}: {error}", dir.display()));
+    std::fs::create_dir_all(&dir).unwrap_or_else(|error| {
+        panic!(
+            "cannot create the scratch directory {}: {error}",
+            dir.display()
+        )
+    });
     dir
 }
 
@@ -123,9 +128,7 @@ async fn a_forward_recovers_when_its_service_is_published_again() {
     let key = toml_path(&key_path);
     let target = spawn_echo_target().await;
 
-    let hub_listener = TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind hub");
+    let hub_listener = TcpListener::bind("127.0.0.1:0").await.expect("bind hub");
     let hub_port = hub_listener.local_addr().expect("hub addr").port();
 
     let server_toml = format!(
@@ -155,7 +158,8 @@ service = "web"
 allow = true
 "#
     );
-    let server = ServerConfig::from_toml(&server_toml).expect("the server configuration must parse");
+    let server =
+        ServerConfig::from_toml(&server_toml).expect("the server configuration must parse");
     let mut secrets = NodeSecrets::new();
     secrets.insert("publisher", "pub-1", wsnet_crypto::Psk::from_bytes(PSK));
     secrets.insert("caller", "call-1", wsnet_crypto::Psk::from_bytes(PSK));
@@ -260,9 +264,7 @@ async fn a_service_advertised_under_another_protocol_leaves_the_forward_offline(
     let key = toml_path(&key_path);
     let target = spawn_echo_target().await;
 
-    let hub_listener = TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind hub");
+    let hub_listener = TcpListener::bind("127.0.0.1:0").await.expect("bind hub");
     let hub_port = hub_listener.local_addr().expect("hub addr").port();
 
     let server_toml = format!(
@@ -290,7 +292,8 @@ service = "web"
 allow = true
 "#
     );
-    let server = ServerConfig::from_toml(&server_toml).expect("the server configuration must parse");
+    let server =
+        ServerConfig::from_toml(&server_toml).expect("the server configuration must parse");
     let mut secrets = NodeSecrets::new();
     secrets.insert("publisher", "pub-1", wsnet_crypto::Psk::from_bytes(PSK));
     secrets.insert("caller", "call-1", wsnet_crypto::Psk::from_bytes(PSK));
@@ -394,7 +397,10 @@ target = "127.0.0.1:{}"
         .await
         .expect("read timed out")
         .expect("read failed");
-    assert_eq!(read, 0, "an unusable advertisement must close the connection");
+    assert_eq!(
+        read, 0,
+        "an unusable advertisement must close the connection"
+    );
 
     // Now the publisher re-registers the same name as TCP. The forward has to recover,
     // which is what makes this a comparison rather than a latch.

@@ -407,20 +407,14 @@ impl Reservation {
         records: &[BusinessRecord],
     ) -> Result<bool, BudgetAdmissionError> {
         let (fresh_original, fresh_repeated) = classify_batch(records)?;
-        if self.charge == SubmissionCharge::default()
-            && fresh_original == 0
-            && fresh_repeated == 0
+        if self.charge == SubmissionCharge::default() && fresh_original == 0 && fresh_repeated == 0
         {
             // Zero-debit reservation (zero-payload business or pure control): no
             // window, no split and no supplement hold to reclassify.
             return Ok(false);
         }
         // Lock order is always sender gate -> budget; the reverse never occurs.
-        let mut state = self
-            .owner
-            .state
-            .lock()
-            .expect("recovery budget poisoned");
+        let mut state = self.owner.state.lock().expect("recovery budget poisoned");
         debug_assert!(state.samples.back().map_or(true, |s| at >= s.at));
         // The fresh instant may have retired samples the pre-reserve counted on.
         let expired = state.expire(at);
@@ -467,8 +461,7 @@ impl Reservation {
             .saturating_sub(own_counted)
             .checked_add(fresh_original)
             .ok_or(BudgetAdmissionError::CounterOverflow)?;
-        let fresh_rolling =
-            fresh_repeated.min((window_original / 5).saturating_sub(base_rolling));
+        let fresh_rolling = fresh_repeated.min((window_original / 5).saturating_sub(base_rolling));
         let fresh_initial = fresh_repeated - fresh_rolling;
         let fresh = SubmissionCharge {
             original_payload: fresh_original,
@@ -562,11 +555,7 @@ impl Reservation {
         if self.charge == SubmissionCharge::default() {
             return false;
         }
-        let mut state = self
-            .owner
-            .state
-            .lock()
-            .expect("recovery budget poisoned");
+        let mut state = self.owner.state.lock().expect("recovery budget poisoned");
         // Own original claim is still uncommitted only if no final re-anchor
         // promoted it; a promoted claim already left the pending set.
         let own_pending = if self.promoted {
@@ -599,13 +588,10 @@ impl Reservation {
                             rolling_used: entry
                                 .rolling_used
                                 .saturating_sub(self.charge.rolling_charge),
-                            pending_original: entry
-                                .pending_original
-                                .saturating_sub(own_pending),
+                            pending_original: entry.pending_original.saturating_sub(own_pending),
                         };
                     }
-                    state.pending_original =
-                        state.pending_original.saturating_sub(own_pending);
+                    state.pending_original = state.pending_original.saturating_sub(own_pending);
                 }
                 None => subtract_scalars = false,
             }
@@ -617,7 +603,9 @@ impl Reservation {
             state.repeated_payload = state
                 .repeated_payload
                 .saturating_sub(self.charge.repeated_payload);
-            state.rolling_used = state.rolling_used.saturating_sub(self.charge.rolling_charge);
+            state.rolling_used = state
+                .rolling_used
+                .saturating_sub(self.charge.rolling_charge);
         }
         // The lifetime supplement only ever decreases and is never refilled by
         // expiry, so restoring exactly this debit is unconditional.
@@ -636,9 +624,7 @@ impl Reservation {
 /// use this one rule, so a body whose identity was committed by a sibling between
 /// freeze and handoff is re-classified as a repeat instead of inventing a second
 /// unique original.
-fn classify_batch(
-    records: &[BusinessRecord],
-) -> Result<(u64, u64), BudgetAdmissionError> {
+fn classify_batch(records: &[BusinessRecord]) -> Result<(u64, u64), BudgetAdmissionError> {
     let mut original_payload = 0u64;
     let mut repeated_payload = 0u64;
     for (index, record) in records.iter().enumerate() {
@@ -664,12 +650,7 @@ fn classify_batch(
 /// *moves* the charge to its final instant rather than refunding it, so only the
 /// time window — not the ledger total — may change position. `pending` is the
 /// reservation's still-uncommitted original share at that entry.
-fn detach_sample(
-    state: &mut State,
-    logical: usize,
-    charge: SubmissionCharge,
-    pending: u64,
-) {
+fn detach_sample(state: &mut State, logical: usize, charge: SubmissionCharge, pending: u64) {
     let physical = state.samples.physical(logical);
     let entry = state.samples.slots[physical];
     if entry.original_payload == charge.original_payload
@@ -682,8 +663,12 @@ fn detach_sample(
         // only our share.
         state.samples.slots[physical] = Sample {
             at: entry.at,
-            original_payload: entry.original_payload.saturating_sub(charge.original_payload),
-            repeated_payload: entry.repeated_payload.saturating_sub(charge.repeated_payload),
+            original_payload: entry
+                .original_payload
+                .saturating_sub(charge.original_payload),
+            repeated_payload: entry
+                .repeated_payload
+                .saturating_sub(charge.repeated_payload),
             rolling_used: entry.rolling_used.saturating_sub(charge.rolling_charge),
             pending_original: entry.pending_original.saturating_sub(pending),
         };
@@ -711,8 +696,12 @@ fn insert_sample(
         let last = state.samples.slots[index];
         state.samples.slots[index] = Sample {
             at: last.at,
-            original_payload: last.original_payload.saturating_add(charge.original_payload),
-            repeated_payload: last.repeated_payload.saturating_add(charge.repeated_payload),
+            original_payload: last
+                .original_payload
+                .saturating_add(charge.original_payload),
+            repeated_payload: last
+                .repeated_payload
+                .saturating_add(charge.repeated_payload),
             rolling_used: last.rolling_used.saturating_add(charge.rolling_charge),
             pending_original: last.pending_original.saturating_add(pending),
         };
@@ -734,8 +723,12 @@ fn insert_sample(
         let last = state.samples.slots[index];
         state.samples.slots[index] = Sample {
             at: last.at,
-            original_payload: last.original_payload.saturating_add(charge.original_payload),
-            repeated_payload: last.repeated_payload.saturating_add(charge.repeated_payload),
+            original_payload: last
+                .original_payload
+                .saturating_add(charge.original_payload),
+            repeated_payload: last
+                .repeated_payload
+                .saturating_add(charge.repeated_payload),
             rolling_used: last.rolling_used.saturating_add(charge.rolling_charge),
             pending_original: last.pending_original.saturating_add(pending),
         };
@@ -773,11 +766,7 @@ impl RecoverySelection {
     /// Consumes the selection. Value semantics make a second consume impossible;
     /// the only accounting effect is a monotone spend counter.
     pub fn consume(self) -> RecoverySpend {
-        let mut state = self
-            .owner
-            .state
-            .lock()
-            .expect("recovery budget poisoned");
+        let mut state = self.owner.state.lock().expect("recovery budget poisoned");
         state.recovery_spent = state.recovery_spent.saturating_add(1);
         RecoverySpend {
             record_id: self.record_id,
@@ -1021,10 +1010,7 @@ impl RecoveryBudget {
         &self,
         records: &[BusinessRecord],
         clock: impl FnOnce() -> Instant,
-    ) -> (
-        Result<Reservation, BudgetAdmissionError>,
-        bool,
-    ) {
+    ) -> (Result<Reservation, BudgetAdmissionError>, bool) {
         if let Err(error) = self.validate(records) {
             return (Err(error), false);
         }
@@ -1848,7 +1834,8 @@ mod tests {
         assert_eq!(clone.id(), first.id());
         assert!(!first.is_submitted());
         let now = Instant::now();
-        let (reservation, publish) = budget.reserve_with_clock(std::slice::from_ref(&first), || now);
+        let (reservation, publish) =
+            budget.reserve_with_clock(std::slice::from_ref(&first), || now);
         let reservation = reservation.unwrap();
         assert!(publish);
         // The identity survives a reservation, a rollback and a fresh attempt.
@@ -1911,7 +1898,10 @@ mod tests {
             .reanchor(now, std::slice::from_ref(&in_flight))
             .expect("the pre-reserve instant is the final instant");
         let charge = reservation.commit(std::slice::from_ref(&in_flight));
-        assert_eq!((charge.original_payload, charge.repeated_payload), (1000, 0));
+        assert_eq!(
+            (charge.original_payload, charge.repeated_payload),
+            (1000, 0)
+        );
         // A live sample is never subtracted by a rollback that arrives after the
         // window closed: expiry already removed it.
         let (reservation, _) =
@@ -2007,7 +1997,10 @@ mod tests {
             .reanchor(final_at, std::slice::from_ref(&block))
             .expect("the retired 20% is still affordable from the supplement");
         let charge = reservation.commit(std::slice::from_ref(&block));
-        assert_eq!((charge.original_payload, charge.repeated_payload), (0, 1000));
+        assert_eq!(
+            (charge.original_payload, charge.repeated_payload),
+            (0, 1000)
+        );
         assert_eq!(
             (charge.rolling_charge, charge.initial_charge),
             (0, 1000),
@@ -2072,7 +2065,10 @@ mod tests {
         let block = budget.new_record(B);
         budget.submit_at(std::slice::from_ref(&block), now).unwrap();
         let spent = budget.submit_at(std::slice::from_ref(&block), now).unwrap();
-        assert_eq!((spent.rolling_charge, spent.initial_charge), (B / 5, B - B / 5));
+        assert_eq!(
+            (spent.rolling_charge, spent.initial_charge),
+            (B / 5, B - B / 5)
+        );
         assert_eq!(budget.snapshot_at(now).initial_remaining, B / 5);
         let expired = budget.snapshot_at(now + WINDOW);
         assert_eq!(expired.initial_remaining, B / 5);
@@ -2190,7 +2186,9 @@ mod tests {
         let first = budget.new_record(800);
         let second = budget.new_record(800);
         budget.submit_at(std::slice::from_ref(&first), now).unwrap();
-        budget.submit_at(std::slice::from_ref(&second), now).unwrap();
+        budget
+            .submit_at(std::slice::from_ref(&second), now)
+            .unwrap();
         // The zero-payload third member is the batch's ONLY unsubmitted original:
         // it must stay unflaggged when the batch is refused.
         let fin = budget.new_record(0);
@@ -2225,7 +2223,9 @@ mod tests {
         assert_eq!(budget.snapshot_at(final_at).initial_remaining, B - 80 * 800);
         // The batch really is all-or-none: a later single original is still admitted.
         let later = budget.new_record(800);
-        budget.submit_at(std::slice::from_ref(&later), final_at).unwrap();
+        budget
+            .submit_at(std::slice::from_ref(&later), final_at)
+            .unwrap();
         assert!(later.is_submitted());
     }
 

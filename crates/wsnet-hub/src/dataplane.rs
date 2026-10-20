@@ -32,8 +32,8 @@ use tokio::sync::mpsc;
 use wsnet_limits::{MAX_TCP_PAYLOAD, MAX_UDP_PAYLOAD, UDP_QUEUE_TTL_DEFAULT_MS};
 use wsnet_routing::{AclAction, AclQuery, Proto};
 use wsnet_session::{
-    push_pending_business, DatagramFields, DatagramWindow, OpenFields, OpenResultFields, OpenStatus,
-    PushOutcome, ResetReason, SessionEvent, SessionHandle,
+    push_pending_business, DatagramFields, DatagramWindow, OpenFields, OpenResultFields,
+    OpenStatus, PushOutcome, ResetReason, SessionEvent, SessionHandle,
 };
 
 use crate::egress::EgressPolicy;
@@ -1111,10 +1111,7 @@ pub(crate) mod tests {
     }
 
     impl WsFrameHandoff for PeerCarrier {
-        fn poll_frame_ready(
-            &mut self,
-            _cx: &mut Context<'_>,
-        ) -> Poll<Result<(), axum::Error>> {
+        fn poll_frame_ready(&mut self, _cx: &mut Context<'_>) -> Poll<Result<(), axum::Error>> {
             Poll::Ready(Ok(()))
         }
 

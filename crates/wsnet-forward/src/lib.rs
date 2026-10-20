@@ -143,7 +143,9 @@ pub enum ForwardError {
         value: String,
     },
     /// A non-loopback listener was configured without an explicit allowlist.
-    #[error("listen address {listen} is not loopback, so an explicit allow_from CIDR list is required")]
+    #[error(
+        "listen address {listen} is not loopback, so an explicit allow_from CIDR list is required"
+    )]
     AllowListRequired {
         /// The address that was refused before binding.
         listen: SocketAddr,
@@ -580,27 +582,30 @@ impl ForwardManager {
         }
 
         let entry = match bound {
-            BoundListener::Tcp(listener) => Arc::new(ForwardEntry::tcp(spec, listen_addr, listener, allow)),
+            BoundListener::Tcp(listener) => {
+                Arc::new(ForwardEntry::tcp(spec, listen_addr, listener, allow))
+            }
             BoundListener::Udp(socket) => {
                 let udp_opener = self
                     .udp_opener
                     .clone()
                     .ok_or(ForwardError::UdpOpenerMissing)?;
-                let listener = udp::UdpForwardListener::new(
-                    socket,
-                    udp_opener,
-                    spec.clone(),
-                    self.udp_limits,
-                )
-                .map_err(|source| ForwardError::Bind {
-                    listen: listen_addr.to_string(),
-                    source,
-                })?
-                // The same allowlist the TCP half enforces on an accepted peer
-                // has to gate every datagram's source; a UDP listener without it
-                // is an open relay for anyone who can reach the socket.
-                .with_allow(allow.clone());
-                Arc::new(ForwardEntry::udp(spec, listen_addr, Arc::new(listener), allow))
+                let listener =
+                    udp::UdpForwardListener::new(socket, udp_opener, spec.clone(), self.udp_limits)
+                        .map_err(|source| ForwardError::Bind {
+                            listen: listen_addr.to_string(),
+                            source,
+                        })?
+                        // The same allowlist the TCP half enforces on an accepted peer
+                        // has to gate every datagram's source; a UDP listener without it
+                        // is an open relay for anyone who can reach the socket.
+                        .with_allow(allow.clone());
+                Arc::new(ForwardEntry::udp(
+                    spec,
+                    listen_addr,
+                    Arc::new(listener),
+                    allow,
+                ))
             }
         };
         let handle = ForwardHandle {
@@ -623,7 +628,9 @@ impl ForwardManager {
 
     /// The actual bound address of `name`, including an OS-assigned port.
     pub fn listen_addr(&self, name: &str) -> Option<SocketAddr> {
-        lock(&self.forwards).get(name).map(|entry| entry.listen_addr)
+        lock(&self.forwards)
+            .get(name)
+            .map(|entry| entry.listen_addr)
     }
 
     /// The current lifecycle state of `name`.
@@ -633,23 +640,20 @@ impl ForwardManager {
 
     /// Overrides the lifecycle state of `name`.
     pub fn set_state(&self, name: &str, state: ForwardState) -> Result<(), ForwardError> {
-        let entry = lock(&self.forwards)
-            .get(name)
-            .cloned()
-            .ok_or_else(|| ForwardError::UnknownForward {
+        let entry = lock(&self.forwards).get(name).cloned().ok_or_else(|| {
+            ForwardError::UnknownForward {
                 name: name.to_string(),
-            })?;
+            }
+        })?;
         entry.set_state(state);
         Ok(())
     }
 
     /// A handle to `name`, for watching the connections it already accepted.
     pub fn handle(&self, name: &str) -> Option<ForwardHandle> {
-        lock(&self.forwards)
-            .get(name)
-            .map(|entry| ForwardHandle {
-                entry: Arc::clone(entry),
-            })
+        lock(&self.forwards).get(name).map(|entry| ForwardHandle {
+            entry: Arc::clone(entry),
+        })
     }
 
     /// Every registered forward as `(spec, listen address, state)`, ordered by
@@ -671,11 +675,12 @@ impl ForwardManager {
     /// established keep their sockets and are not resurrected or killed (USAGE.md
     /// section 7 step 5).
     pub fn remove(&self, name: &str) -> Result<ForwardState, ForwardError> {
-        let entry = lock(&self.forwards)
-            .remove(name)
-            .ok_or_else(|| ForwardError::UnknownForward {
-                name: name.to_string(),
-            })?;
+        let entry =
+            lock(&self.forwards)
+                .remove(name)
+                .ok_or_else(|| ForwardError::UnknownForward {
+                    name: name.to_string(),
+                })?;
         let state = entry.state();
         entry.mark_removed();
         info!(forward = %name, "local forward removed");
@@ -821,7 +826,12 @@ enum Bound {
 }
 
 impl ForwardEntry {
-    fn tcp(spec: ForwardSpec, listen_addr: SocketAddr, listener: StdTcpListener, allow: Vec<IpNet>) -> Self {
+    fn tcp(
+        spec: ForwardSpec,
+        listen_addr: SocketAddr,
+        listener: StdTcpListener,
+        allow: Vec<IpNet>,
+    ) -> Self {
         ForwardEntry {
             spec,
             listen_addr,
@@ -1115,7 +1125,8 @@ async fn serve_tcp(
     // `Open` is confirmed, so nothing is pipelined to a target that may not exist.
     entry.open_attempts.fetch_add(1, Ordering::Relaxed);
     let attempt = opener.open(&entry.spec);
-    let opened = tokio::time::timeout(Duration::from_secs(OPERATION_OPEN_TIMEOUT_SECS), attempt).await;
+    let opened =
+        tokio::time::timeout(Duration::from_secs(OPERATION_OPEN_TIMEOUT_SECS), attempt).await;
     let mut remote = match opened {
         Ok(Ok(remote)) => remote,
         Ok(Err(error)) => {
@@ -1124,7 +1135,13 @@ async fn serve_tcp(
         }
         Err(_elapsed) => {
             let reason = format!("no OpenResult within {OPERATION_OPEN_TIMEOUT_SECS} s");
-            fail_open(&entry, &mut local, peer, ForwardError::RemoteOpen { reason }).await;
+            fail_open(
+                &entry,
+                &mut local,
+                peer,
+                ForwardError::RemoteOpen { reason },
+            )
+            .await;
             return;
         }
     };
@@ -1317,7 +1334,9 @@ mod live_count_tests {
             .expect("loopback listener binds");
         let (shutdown_tx, shutdown_rx) = watch::channel(false);
         let running = tokio::spawn(Arc::clone(&manager).run(shutdown_rx));
-        let client = TcpStream::connect(handle.listen_addr()).await.expect("connect listener");
+        let client = TcpStream::connect(handle.listen_addr())
+            .await
+            .expect("connect listener");
         let mut one_byte = [0u8; 1];
         tokio::time::timeout(Duration::from_secs(2), client.readable())
             .await
@@ -1332,8 +1351,11 @@ mod live_count_tests {
     }
 
     #[tokio::test]
-    async fn established_flow_count_survives_listener_state_change_and_remove_then_returns_to_zero() {
-        let opener = Arc::new(HoldingOpener { peer: Mutex::new(None) });
+    async fn established_flow_count_survives_listener_state_change_and_remove_then_returns_to_zero()
+    {
+        let opener = Arc::new(HoldingOpener {
+            peer: Mutex::new(None),
+        });
         let manager = Arc::new(ForwardManager::new(opener.clone()));
         let handle = manager
             .add(ForwardSpec::new(
@@ -1345,7 +1367,9 @@ mod live_count_tests {
             .expect("loopback listener binds");
         let (shutdown_tx, shutdown_rx) = watch::channel(false);
         let running = tokio::spawn(Arc::clone(&manager).run(shutdown_rx));
-        let client = TcpStream::connect(handle.listen_addr()).await.expect("connect listener");
+        let client = TcpStream::connect(handle.listen_addr())
+            .await
+            .expect("connect listener");
 
         tokio::time::timeout(Duration::from_secs(2), async {
             while handle.active_flows() != 1 {
@@ -1359,11 +1383,23 @@ mod live_count_tests {
         manager
             .set_state("live-count", ForwardState::Offline)
             .expect("listener state changes independently");
-        assert_eq!(handle.active_flows(), 1, "changing state cannot decrement an existing flow");
-        assert_eq!(manager.list().len(), 1, "the live manager is the list source");
+        assert_eq!(
+            handle.active_flows(),
+            1,
+            "changing state cannot decrement an existing flow"
+        );
+        assert_eq!(
+            manager.list().len(),
+            1,
+            "the live manager is the list source"
+        );
 
         manager.remove("live-count").expect("remove listener");
-        assert_eq!(handle.active_flows(), 1, "removal leaves the existing flow alive");
+        assert_eq!(
+            handle.active_flows(),
+            1,
+            "removal leaves the existing flow alive"
+        );
         drop(lock(&opener.peer).take());
         drop(client);
         tokio::time::timeout(Duration::from_secs(2), async {
@@ -1388,7 +1424,8 @@ mod live_count_tests {
     /// is removed and added again under a corrected condition, and the new
     /// listener really completes a local connection.
     #[tokio::test]
-    async fn the_existing_runtime_registration_failure_sets_error_and_recovers_after_remove_and_add() {
+    async fn the_existing_runtime_registration_failure_sets_error_and_recovers_after_remove_and_add(
+    ) {
         let opener = Arc::new(HoldingOpener {
             peer: Mutex::new(None),
         });
@@ -1499,7 +1536,10 @@ mod live_count_tests {
                 Destination::address("127.0.0.1", 9),
             ))
             .unwrap_err();
-        assert!(matches!(error, ForwardError::DuplicateName { .. }), "{error:?}");
+        assert!(
+            matches!(error, ForwardError::DuplicateName { .. }),
+            "{error:?}"
+        );
         let error = manager
             .add(ForwardSpec::new(
                 "other",
@@ -1512,7 +1552,11 @@ mod live_count_tests {
             matches!(error, ForwardError::DuplicateListen { .. }),
             "{error:?}"
         );
-        assert_eq!(manager.list().len(), 1, "no rejected attempt added an entry");
+        assert_eq!(
+            manager.list().len(),
+            1,
+            "no rejected attempt added an entry"
+        );
 
         // The removed entry's own handle still owns the bound socket, so drop it
         // first: `remove` unregisters the forward, it does not close a socket a

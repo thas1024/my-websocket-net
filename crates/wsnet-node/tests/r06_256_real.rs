@@ -56,7 +56,10 @@ fn scratch_dir(name: &str) -> PathBuf {
     let mut dir = std::env::temp_dir();
     dir.push(format!("wsnet-r06-256-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap_or_else(|error| {
-        panic!("cannot create the scratch directory {}: {error}", dir.display())
+        panic!(
+            "cannot create the scratch directory {}: {error}",
+            dir.display()
+        )
     });
     dir
 }
@@ -254,7 +257,9 @@ final = "server"
             .unwrap_or_else(|error| panic!("{name}: the node must build: {error}"));
         node.start().await.expect("the node must start");
         wait_until_ready(&node, "hub-a").await;
-        let socks = node.socks_addr().expect("the SOCKS5 listener must be bound");
+        let socks = node
+            .socks_addr()
+            .expect("the SOCKS5 listener must be bound");
         LiabilityRig { node, socks, hub }
     }
 
@@ -473,10 +478,7 @@ async fn real_256_target_worker(
 /// One real client flow through the Node's SOCKS port: send this stream's
 /// request, read exactly its response, read through the target's Fin, then send
 /// its own Fin. The returned CRC is over the exact bytes read back.
-async fn real_256_client_flow(
-    index: usize,
-    mut client: TcpStream,
-) -> Result<(usize, u32), String> {
+async fn real_256_client_flow(index: usize, mut client: TcpStream) -> Result<(usize, u32), String> {
     let request = real_256_request(index);
     client
         .write_all(&request)

@@ -381,7 +381,10 @@ impl UdpAssociation {
         // section 7.4 makes closing the control connection reclaim both the mapping
         // and the target socket.
         self.cancel.send_replace(true);
-        debug!(association = self.association_id, "socks5: udp association ended");
+        debug!(
+            association = self.association_id,
+            "socks5: udp association ended"
+        );
     }
 
     /// Hands one client datagram to its target's route, opening it on first use.
@@ -841,7 +844,11 @@ async fn serve_direct_route(
 
     // The family comes from the resolved address, so an IPv6 target gets an IPv6
     // socket rather than a failed connect on a v4 one.
-    let bind = if peer.is_ipv6() { "[::]:0" } else { "0.0.0.0:0" };
+    let bind = if peer.is_ipv6() {
+        "[::]:0"
+    } else {
+        "0.0.0.0:0"
+    };
     let socket = match tokio::net::UdpSocket::bind(bind).await {
         Ok(socket) => socket,
         Err(error) => {

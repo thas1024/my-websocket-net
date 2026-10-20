@@ -24,12 +24,12 @@ use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, watch, Notify};
 use tracing::{debug, warn};
 
+use crate::{lock, BoxFuture, ForwardError, ForwardSpec};
 use wsnet_limits::{
     MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION, MAX_QUEUED_DATAGRAM_BYTES, MAX_UDP_ASSOCIATIONS,
     OPERATION_OPEN_TIMEOUT_SECS, UDP_ASSOCIATION_IDLE_SECS, UDP_MAX_PAYLOAD_DEFAULT,
     UDP_QUEUE_TTL_DEFAULT_MS,
 };
-use crate::{lock, BoxFuture, ForwardError, ForwardSpec};
 
 /// How often the receive loop sweeps expired datagrams and idle associations.
 ///
@@ -221,7 +221,12 @@ impl UdpAssociationTable {
     }
 
     /// Queues one datagram for `source`, creating its association if needed.
-    pub fn enqueue(&mut self, source: SocketAddr, payload: Vec<u8>, now: Instant) -> UdpDisposition {
+    pub fn enqueue(
+        &mut self,
+        source: SocketAddr,
+        payload: Vec<u8>,
+        now: Instant,
+    ) -> UdpDisposition {
         if payload.len() > UDP_MAX_PAYLOAD_DEFAULT {
             return UdpDisposition::PayloadTooLarge;
         }
@@ -293,9 +298,9 @@ impl UdpAssociationTable {
         let mut expired = 0;
         for association in self.associations.values_mut() {
             let before = association.queue.len();
-            association.queue.retain(|datagram| {
-                now.duration_since(datagram.queued_at) <= limits.queue_ttl
-            });
+            association
+                .queue
+                .retain(|datagram| now.duration_since(datagram.queued_at) <= limits.queue_ttl);
             let dropped = before - association.queue.len();
             if dropped > 0 {
                 association.expired += dropped as u64;
@@ -330,27 +335,29 @@ impl UdpAssociationTable {
 
     /// A snapshot of one association, or `None` when the tuple is not tracked.
     pub fn stats(&self, source: SocketAddr, now: Instant) -> Option<UdpAssociationStats> {
-        self.associations.get(&source).map(|association| {
-            UdpAssociationStats {
+        self.associations
+            .get(&source)
+            .map(|association| UdpAssociationStats {
                 generation: association.generation,
                 queued: association.queue.len(),
                 queued_bytes: association.queued_bytes,
                 dropped: association.dropped,
                 expired: association.expired,
                 idle: now.duration_since(association.last_seen),
-            }
-        })
+            })
     }
 
     /// Total queued datagrams and bytes across every association, plus the
     /// generation of one tuple when it is known.
     pub fn totals(&self) -> (usize, usize) {
-        self.associations.values().fold((0, 0), |(datagrams, bytes), association| {
-            (
-                datagrams + association.queue.len(),
-                bytes + association.queued_bytes,
-            )
-        })
+        self.associations
+            .values()
+            .fold((0, 0), |(datagrams, bytes), association| {
+                (
+                    datagrams + association.queue.len(),
+                    bytes + association.queued_bytes,
+                )
+            })
     }
 }
 
@@ -655,7 +662,10 @@ impl UdpForwardListener {
     fn reclaim(&self) {
         let swept = lock(&self.table).sweep(Instant::now());
         if swept.expired > 0 {
-            debug!(expired = swept.expired, "udp datagrams expired in the queue");
+            debug!(
+                expired = swept.expired,
+                "udp datagrams expired in the queue"
+            );
         }
         for source in swept.reclaimed {
             let wake = lock(&self.wakes).remove(&source);
@@ -679,7 +689,10 @@ impl UdpForwardListener {
     fn finish(&self, source: SocketAddr, wake: &Arc<Notify>) {
         let removed = {
             let mut wakes = lock(&self.wakes);
-            if wakes.get(&source).is_some_and(|current| Arc::ptr_eq(current, wake)) {
+            if wakes
+                .get(&source)
+                .is_some_and(|current| Arc::ptr_eq(current, wake))
+            {
                 wakes.remove(&source);
                 true
             } else {
@@ -715,7 +728,8 @@ async fn run_association(
     mut shutdown: watch::Receiver<bool>,
 ) {
     let attempt = listener.opener.open_udp(&listener.spec, source);
-    let opened = tokio::time::timeout(Duration::from_secs(OPERATION_OPEN_TIMEOUT_SECS), attempt).await;
+    let opened =
+        tokio::time::timeout(Duration::from_secs(OPERATION_OPEN_TIMEOUT_SECS), attempt).await;
     let mut session = match opened {
         Ok(Ok(session)) => session,
         Ok(Err(error)) => {
@@ -734,7 +748,6 @@ async fn run_association(
         if !listener.owns(source, &wake) || *shutdown.borrow_and_update() {
             break;
         }
-
 
         // Drain *before* waiting. The datagram that caused this task to exist is
         // already in the queue by the time the open finishes, and the old shape
@@ -1141,7 +1154,8 @@ mod tests {
             .expect("the datagram is sent");
 
         let mut buffer = vec![0u8; 2048];
-        let received = tokio::time::timeout(Duration::from_secs(5), client.recv_from(&mut buffer)).await;
+        let received =
+            tokio::time::timeout(Duration::from_secs(5), client.recv_from(&mut buffer)).await;
         let (len, _) = received
             .expect("one datagram must be enough to reach the target and come back")
             .expect("the answer is read");

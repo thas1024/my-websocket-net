@@ -28,11 +28,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::sync::mpsc;
-use wsnet_routing::{Destination, Proto};
 use wsnet_protocol::Canonical;
+use wsnet_routing::{Destination, Proto};
 use wsnet_session::{
-    push_pending_business, DatagramFields, DatagramWindow, OpenFields, OpenResultFields, OpenStatus,
-    PushOutcome, ResetReason, SessionEvent, SessionHandle,
+    push_pending_business, DatagramFields, DatagramWindow, OpenFields, OpenResultFields,
+    OpenStatus, PushOutcome, ResetReason, SessionEvent, SessionHandle,
 };
 
 use crate::hub::{Hub, HubTaskKind};
@@ -150,12 +150,7 @@ pub(crate) fn spawn_relay_chain(
             session = %hex::encode(entry.session_id),
             "a relay plan with no hops cannot be bridged"
         );
-        hub.refuse_open(
-            entry,
-            fields,
-            OpenStatus::Refused,
-            DETAIL_RELAY_EMPTY_CHAIN,
-        );
+        hub.refuse_open(entry, fields, OpenStatus::Refused, DETAIL_RELAY_EMPTY_CHAIN);
         return;
     };
     spawn_relay_with_via(hub, entry, fields, first, rest.to_vec());
@@ -535,14 +530,23 @@ impl Bridge {
             // Section 7.2: the half-close goes out only once every byte below it
             // was forwarded, so a `Fin` can never overtake its own payload.
             if caller_fin && !publisher_fin_sent && to_publisher.is_empty() {
-                if self.publisher.handle.send_fin_business(publisher_stream).is_err() {
+                if self
+                    .publisher
+                    .handle
+                    .send_fin_business(publisher_stream)
+                    .is_err()
+                {
                     reason = ResetReason::Unreachable;
                     break;
                 }
                 publisher_fin_sent = true;
             }
             if publisher_fin && !caller_fin_sent && to_caller.is_empty() {
-                if self.caller_handle.send_fin_business(self.caller_stream).is_err() {
+                if self
+                    .caller_handle
+                    .send_fin_business(self.caller_stream)
+                    .is_err()
+                {
                     reason = ResetReason::Unreachable;
                     break;
                 }

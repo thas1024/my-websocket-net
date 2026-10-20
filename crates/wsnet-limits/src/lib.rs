@@ -363,7 +363,6 @@ pub const HEALTH_FAILURES_BEFORE_FAILOVER: u32 = 3;
 /// How long a recovered Hub must stay healthy before failing back, in seconds.
 pub const HEALTH_STABLE_BEFORE_FAILBACK_SECS: u64 = 30;
 
-
 // ---------------------------------------------------------------------------
 // Compile-time invariants
 // ---------------------------------------------------------------------------
@@ -435,4 +434,3 @@ const _: () = assert!(REORDER_MAX_OUT_OF_ORDER_BYTES as u64 <= FLOW_WINDOW_BYTES
 
 /// §6.7: reconnect backoff must be ordered.
 const _: () = assert!(RECONNECT_BACKOFF_MIN_SECS <= RECONNECT_BACKOFF_MAX_SECS);
-

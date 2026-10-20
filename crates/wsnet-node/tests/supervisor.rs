@@ -55,7 +55,12 @@ fn psk_hex() -> String {
 fn scratch_dir(name: &str) -> PathBuf {
     let mut dir = std::env::temp_dir();
     dir.push(format!("wsnet-supervisor-{}-{name}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap_or_else(|error| panic!("cannot create the scratch directory {}: {error}", dir.display()));
+    std::fs::create_dir_all(&dir).unwrap_or_else(|error| {
+        panic!(
+            "cannot create the scratch directory {}: {error}",
+            dir.display()
+        )
+    });
     dir
 }
 
@@ -183,8 +188,8 @@ fn hub_process_child() {
     runtime.block_on(async move {
         let config = ServerConfig::load_from_path(std::path::Path::new(&config_path))
             .expect("the child Hub configuration must load");
-        let secrets = NodeSecrets::from_server_config(&config)
-            .expect("the child Hub secrets must load");
+        let secrets =
+            NodeSecrets::from_server_config(&config).expect("the child Hub secrets must load");
         let hub = Arc::new(Hub::new(config, secrets).expect("the child Hub must start"));
         let listener = TcpListener::bind(hub.listen())
             .await
@@ -259,7 +264,10 @@ impl OsHubProcess {
         }
         child.kill().expect("force-terminate the Hub OS process");
         let status = child.wait().expect("reap the Hub OS process");
-        assert!(!status.success(), "force-terminated Hub exited successfully");
+        assert!(
+            !status.success(),
+            "force-terminated Hub exited successfully"
+        );
         true
     }
 }
@@ -419,7 +427,8 @@ priority = 1
 final = "server"
 "#
     );
-    let config = ClientConfig::from_toml(&client_toml).expect("the client configuration must parse");
+    let config =
+        ClientConfig::from_toml(&client_toml).expect("the client configuration must parse");
     let node = Node::build(config, NodeOptions::default()).expect("the node must build");
     node.start().await.expect("the node must start");
     wait_until_ready(&node, "hub-a", "before the session is closed").await;
@@ -497,7 +506,8 @@ priority = 1
 final = "server"
 "#
     );
-    let config = ClientConfig::from_toml(&client_toml).expect("the client configuration must parse");
+    let config =
+        ClientConfig::from_toml(&client_toml).expect("the client configuration must parse");
     let node = Node::build(config, NodeOptions::default()).expect("the node must build");
     node.start().await.expect("the node must start");
     wait_until_ready(&node, "hub-a", "before the Hub is killed").await;
@@ -525,7 +535,10 @@ final = "server"
     assert_eq!(target_accepts.load(Ordering::SeqCst), 1);
 
     // --- kill the Hub --------------------------------------------------------
-    assert!(hub.kill(), "the original Hub OS process must be running before termination");
+    assert!(
+        hub.kill(),
+        "the original Hub OS process must be running before termination"
+    );
     wait_for_listener_to_close(port).await;
 
     // The supervisor's health accounting must retire the Hub. Waiting for the
@@ -548,7 +561,9 @@ final = "server"
     wait_until(
         || {
             node.session("hub-a").is_some_and(|session| {
-                session.is_ready() && !Arc::ptr_eq(&session, &first) && session.health().is_healthy()
+                session.is_ready()
+                    && !Arc::ptr_eq(&session, &first)
+                    && session.health().is_healthy()
             })
         },
         "the supervisor to re-establish the dead Hub",
@@ -580,7 +595,10 @@ final = "server"
     );
 
     node.shutdown();
-    assert!(hub.kill(), "the restarted Hub OS process must still be running");
+    assert!(
+        hub.kill(),
+        "the restarted Hub OS process must still be running"
+    );
     let _ = std::fs::remove_file(&key_path);
     let _ = std::fs::remove_file(&hub.config_path);
     let _ = std::fs::remove_dir(&scratch);
@@ -660,7 +678,8 @@ priority = 2
 final = "server"
 "#
     );
-    let config = ClientConfig::from_toml(&client_toml).expect("the client configuration must parse");
+    let config =
+        ClientConfig::from_toml(&client_toml).expect("the client configuration must parse");
     let node = Node::build(config, NodeOptions::default()).expect("the node must build");
     node.start().await.expect("the node must start");
     wait_until_ready(&node, "hub-a", "priority 1").await;

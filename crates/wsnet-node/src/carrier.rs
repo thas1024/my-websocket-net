@@ -412,7 +412,9 @@ impl Drop for StagedRecord {
             .staging
             .lock()
             .unwrap_or_else(|poison| poison.into_inner());
-        self.ledger.staged_bytes.fetch_sub(self.bytes, Ordering::AcqRel);
+        self.ledger
+            .staged_bytes
+            .fetch_sub(self.bytes, Ordering::AcqRel);
         self.ledger.staged_records.fetch_sub(1, Ordering::AcqRel);
     }
 }
@@ -950,9 +952,7 @@ mod tests {
         assert_eq!(residency.in_flight_records, 1);
         assert_eq!(residency.staged_bytes, 0, "nothing is staged yet");
         assert!(residency.in_flight_bytes <= residency.spendable_bytes);
-        assert!(
-            residency.in_flight_bytes + residency.reserved_bytes <= residency.capacity_bytes
-        );
+        assert!(residency.in_flight_bytes + residency.reserved_bytes <= residency.capacity_bytes);
         drop(charge);
         assert_eq!(budget.residency().in_flight_bytes, 0);
     }
@@ -969,7 +969,10 @@ mod tests {
         const _: () = assert!(STAGED_BYTES_CAPACITY >= STAGED_RESPONSE_BYTES);
         const _: () = assert!(STAGED_RECORDS_CAPACITY >= STAGED_RESPONSE_RECORDS);
         assert_eq!(STAGED_RESPONSE_BYTES, wsnet_limits::MAX_POST_BATCH_BYTES);
-        assert_eq!(STAGED_RESPONSE_RECORDS, wsnet_limits::MAX_POST_BATCH_RECORDS);
+        assert_eq!(
+            STAGED_RESPONSE_RECORDS,
+            wsnet_limits::MAX_POST_BATCH_RECORDS
+        );
 
         {
             let _first = budget.stage(STAGED_RESPONSE_BYTES);
@@ -1137,7 +1140,9 @@ mod tests {
         let budget = InboundBudget::new(64, 4);
         let (tx, mut rx) = mpsc::unbounded_channel();
         let producer = IngressSender::new(tx, budget.clone());
-        producer.try_send(vec![7u8; 64]).expect("the ledger has room");
+        producer
+            .try_send(vec![7u8; 64])
+            .expect("the ledger has room");
         let parked = match producer.try_send(vec![9u8; 8]) {
             Err(IngressTryError::Parked(envelope)) => envelope,
             other => panic!("a spent ledger must park the record, got {other:?}"),
@@ -1165,7 +1170,10 @@ mod tests {
         let budget = InboundBudget::new(32, 1);
         let (tx, mut rx) = mpsc::unbounded_channel();
         let producer = IngressSender::new(tx, budget.clone());
-        producer.send(vec![1u8; 32]).await.expect("the ledger has room");
+        producer
+            .send(vec![1u8; 32])
+            .await
+            .expect("the ledger has room");
         let mut waiting = {
             let producer = producer.clone();
             tokio::spawn(async move { producer.send(vec![2u8; 32]).await })

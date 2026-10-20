@@ -142,7 +142,11 @@ fn node_toml(
         "[client]\nnode_id = \"{node_id}\"\nsocks_listen = \"127.0.0.1:{socks_port}\"\nudp_enabled = {udp_enabled}\ncarrier = \"ws\"\n\n[router]\nfinal = \"server\"\n"
     );
     for (hub_id, port) in endpoints {
-        let priority = endpoints.iter().position(|(id, _)| id == hub_id).unwrap_or(0) + 1;
+        let priority = endpoints
+            .iter()
+            .position(|(id, _)| id == hub_id)
+            .unwrap_or(0)
+            + 1;
         toml.push_str(&format!(
             "\n[[servers]]\nhub_id = \"{hub_id}\"\nurl = \"http://127.0.0.1:{port}\"\nkey_id = \"shared\"\nsecret_file = \"{key}\"\npriority = {priority}\n"
         ));
@@ -204,7 +208,13 @@ async fn wait_ready(node: &Arc<Node>, hub_id: &str) {
     .await;
 }
 
-async fn wait_directory(node: &Arc<Node>, hub_id: &str, publisher: &str, service: &str, present: bool) {
+async fn wait_directory(
+    node: &Arc<Node>,
+    hub_id: &str,
+    publisher: &str,
+    service: &str,
+    present: bool,
+) {
     wait_for(
         || {
             node.directory(hub_id)
@@ -250,7 +260,9 @@ async fn spawn_tagged_target(
     (address, accepted, task)
 }
 
-async fn spawn_udp_target(tag: &'static [u8]) -> (std::net::SocketAddr, Arc<AtomicUsize>, JoinHandle<()>) {
+async fn spawn_udp_target(
+    tag: &'static [u8],
+) -> (std::net::SocketAddr, Arc<AtomicUsize>, JoinHandle<()>) {
     let socket = UdpSocket::bind("127.0.0.1:0")
         .await
         .expect("bind UDP target");
@@ -341,7 +353,8 @@ async fn a_main_hub_link_fault_ends_the_old_flow_and_only_a_ready_backup_serves_
         ("client-a", "pub-a", "aonly"),
         ("client-a", "pub-b", "web"),
         ("client-a", "pub-b", "webudp"),
-    ];    let (hub_a, hub_a_task, port_a) = start_hub(
+    ];
+    let (hub_a, hub_a_task, port_a) = start_hub(
         "hub-a",
         &key,
         &["client-a", "pub-a", "pub-b"],
@@ -405,10 +418,13 @@ async fn a_main_hub_link_fault_ends_the_old_flow_and_only_a_ready_backup_serves_
         .add(forward("hub-a", "old-a-web", "web", "pub-a"))
         .expect("add the Hub A pinned forward");
     let mut old_stream = {
-        let mut stream = timeout(Duration::from_secs(10), TcpStream::connect(old_forward.listen_addr()))
-            .await
-            .expect("old flow connect")
-            .expect("connect old flow");
+        let mut stream = timeout(
+            Duration::from_secs(10),
+            TcpStream::connect(old_forward.listen_addr()),
+        )
+        .await
+        .expect("old flow connect")
+        .expect("connect old flow");
         stream.write_all(payload).await.unwrap();
         stream.flush().await.unwrap();
         let mut response = vec![0; b"TARGET-A:".len() + payload.len()];
@@ -419,7 +435,11 @@ async fn a_main_hub_link_fault_ends_the_old_flow_and_only_a_ready_backup_serves_
         assert_eq!(response, [b"TARGET-A:".as_slice(), payload].concat());
         stream
     };
-    assert_eq!(accepts_a.load(Ordering::SeqCst), 1, "the old flow reached target A");
+    assert_eq!(
+        accepts_a.load(Ordering::SeqCst),
+        1,
+        "the old flow reached target A"
+    );
 
     let udp_forward = manager
         .add(
@@ -432,7 +452,9 @@ async fn a_main_hub_link_fault_ends_the_old_flow_and_only_a_ready_backup_serves_
             .with_hub("hub-a"),
         )
         .expect("add the Hub A pinned UDP forward");
-    let udp_client = UdpSocket::bind("127.0.0.1:0").await.expect("bind UDP client");
+    let udp_client = UdpSocket::bind("127.0.0.1:0")
+        .await
+        .expect("bind UDP client");
     udp_client
         .send_to(payload, udp_forward.listen_addr())
         .await
@@ -476,7 +498,9 @@ async fn a_main_hub_link_fault_ends_the_old_flow_and_only_a_ready_backup_serves_
     }
     // A fresh local source must not be able to migrate the old association to
     // another Hub.
-    let fresh_source = UdpSocket::bind("127.0.0.1:0").await.expect("bind fresh source");
+    let fresh_source = UdpSocket::bind("127.0.0.1:0")
+        .await
+        .expect("bind fresh source");
     fresh_source
         .send_to(payload, udp_forward.listen_addr())
         .await
@@ -564,7 +588,11 @@ async fn a_main_hub_link_fault_ends_the_old_flow_and_only_a_ready_backup_serves_
     .await;
     connect_and_expect_no_data(wrong_proto.listen_addr(), Duration::from_secs(15)).await;
 
-    assert_eq!(accepts_b.load(Ordering::SeqCst), 1, "only the ready flow dialled");
+    assert_eq!(
+        accepts_b.load(Ordering::SeqCst),
+        1,
+        "only the ready flow dialled"
+    );
 
     client.shutdown();
     publisher_a.shutdown();
@@ -777,10 +805,7 @@ async fn a_real_denial_and_a_real_offline_are_separate_verdicts_with_separate_re
 
     // --- a real Hub denial ---------------------------------------------------
     let denied = manager
-        .add(
-            forward("hub-b", "denied-web", "web", "pub-b")
-                .with_via(vec!["hop-x".to_string()]),
-        )
+        .add(forward("hub-b", "denied-web", "web", "pub-b").with_via(vec!["hop-x".to_string()]))
         .expect("add the denied forward");
     connect_and_expect_no_data(denied.listen_addr(), Duration::from_secs(15)).await;
     assert_eq!(
@@ -887,7 +912,11 @@ async fn a_real_denial_and_a_real_offline_are_separate_verdicts_with_separate_re
         "a re-registered service must be reachable through the same listener"
     );
     assert_eq!(late.state(), ForwardState::Ready);
-    assert_eq!(accepts.load(Ordering::SeqCst), 2, "one dial per successful flow");
+    assert_eq!(
+        accepts.load(Ordering::SeqCst),
+        2,
+        "one dial per successful flow"
+    );
 
     client.shutdown();
     publisher.shutdown();

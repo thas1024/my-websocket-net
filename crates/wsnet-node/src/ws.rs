@@ -45,9 +45,7 @@ use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 use tokio_tungstenite::tungstenite::Error as WsError;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::Connector;
-use tokio_tungstenite::{
-    connect_async_tls_with_config, MaybeTlsStream, WebSocketStream,
-};
+use tokio_tungstenite::{connect_async_tls_with_config, MaybeTlsStream, WebSocketStream};
 use tracing::{debug, warn};
 
 use wsnet_config::ClientCarrier;
@@ -55,12 +53,14 @@ use wsnet_limits::{
     BIND_PROOF_TTL_SECS, HANDSHAKE_TIMEOUT_MS, MAX_POST_BATCH_BYTES, WS_AUTH_DEADLINE_SECS,
 };
 use wsnet_session::{
-    binding_mac, body_hash, AuditedSink, BindProof, BindTarget, Outbound, OutboundPayload, PreparedInstance,
-    RawStart, StartOutcome, SubmissionError, BIND_PROOF_HEADER,
+    binding_mac, body_hash, AuditedSink, BindProof, BindTarget, Outbound, OutboundPayload,
+    PreparedInstance, RawStart, StartOutcome, SubmissionError, BIND_PROOF_HEADER,
 };
 
 use crate::carrier::{CarrierIo, CarrierKind, IngressSender, IngressTryError, StagedRecord};
-use crate::endpoint::{BoundSession, CarrierAccounting, HubEndpoint, HubTransport, TransportFactory};
+use crate::endpoint::{
+    BoundSession, CarrierAccounting, HubEndpoint, HubTransport, TransportFactory,
+};
 use crate::http::HttpTransportFactory;
 use crate::node::NodeError;
 use crate::{lock, BoxFuture};
@@ -214,7 +214,9 @@ fn extra_der(roots: &[Vec<u8>]) -> Result<Vec<Vec<u8>>, NodeError> {
 /// *different implementation's* default store from the HTTPS carrier's, and closing
 /// that asymmetry is the point of R15.
 fn connector_from_roots(roots: &[Vec<u8>]) -> Result<Connector, NodeError> {
-    Ok(Connector::Rustls(crate::tls::client_config(extra_der(roots)?)?))
+    Ok(Connector::Rustls(crate::tls::client_config(extra_der(
+        roots,
+    )?)?))
 }
 
 /// One Hub's WebSocket carriers.
@@ -290,10 +292,9 @@ impl WsTransport {
     /// Never a per-request browser header: the same value goes on every upgrade of
     /// this transport, which is what the deployment configured.
     fn add_user_agent(&self, request: &mut Request) {
-        let value = self
-            .user_agent
-            .clone()
-            .unwrap_or_else(|| crate::transport_policy::user_agent_value(None).expect("a static value"));
+        let value = self.user_agent.clone().unwrap_or_else(|| {
+            crate::transport_policy::user_agent_value(None).expect("a static value")
+        });
         request.headers_mut().insert(USER_AGENT, value);
     }
 
@@ -466,7 +467,11 @@ impl HubTransport for WsTransport {
             // the earliest producer on this carrier — charges every sealed envelope
             // before it may queue it (R08 E2).
             tokio::spawn(pump_socket(
-                socket, ingress, outbound_rx, probe_rx, accounting,
+                socket,
+                ingress,
+                outbound_rx,
+                probe_rx,
+                accounting,
             ));
             Ok(vec![CarrierIo::new(
                 CarrierKind::Ws,
@@ -969,7 +974,9 @@ async fn pump_socket<S>(
             // second time.
             let mut refusal: Option<Refusal> = None;
             while !flush_owed {
-                let Some(frame) = writable.pop_front() else { break };
+                let Some(frame) = writable.pop_front() else {
+                    break;
+                };
                 let waker =
                     futures_util::future::poll_fn(|cx| Poll::Ready(cx.waker().clone())).await;
                 match frame {
@@ -1018,14 +1025,16 @@ async fn pump_socket<S>(
                         match legacy_step(&mut socket, &waker, message) {
                             LegacyStep::Flushed => drop(owner),
                             LegacyStep::Buffered => {
-                                if let Some(owner) = owner { pending_payloads.push(owner); }
+                                if let Some(owner) = owner {
+                                    pending_payloads.push(owner);
+                                }
                                 flush_owed = true;
                             }
                             LegacyStep::NotWritable(message) => {
                                 if let Some(owner) = owner {
                                     if let Some(Message::Binary(bytes)) = Some(message) {
                                         writable.push_front(Writable::LegacyPayload(
-                                            OutboundPayload::encoded(bytes, vec![owner])
+                                            OutboundPayload::encoded(bytes, vec![owner]),
                                         ));
                                     }
                                 } else if let Some(frame) = Writable::from_message(message) {
@@ -1360,7 +1369,10 @@ mod tests {
         };
         assert!(verify_binding_mac(&session.bind_key, &target, &proof.mac));
         // The same proof on the uplink path must not verify.
-        let other = BindTarget { path: "/m", ..target };
+        let other = BindTarget {
+            path: "/m",
+            ..target
+        };
         assert!(!verify_binding_mac(&session.bind_key, &other, &proof.mac));
     }
 
@@ -1417,8 +1429,8 @@ mod tests {
     use futures_util::Sink;
     use wsnet_crypto::{Psk, SessionKeys};
     use wsnet_session::{
-        BudgetAdmissionError, BusinessLane, Session, SessionConfig, SessionHandle, SessionState, Side,
-        StartOutcome, SubmissionCore, SubmissionError, SubmissionLimits,
+        BudgetAdmissionError, BusinessLane, Session, SessionConfig, SessionHandle, SessionState,
+        Side, StartOutcome, SubmissionCore, SubmissionError, SubmissionLimits,
     };
 
     /// How a fake transport answers the readiness question.
@@ -1635,7 +1647,10 @@ mod tests {
         let mut target = target(&mut sink);
         let receipt = core.start(instance, &mut target);
         assert_eq!(receipt.outcome, StartOutcome::Uncertain);
-        assert!(receipt.retryable.is_none(), "a charged attempt is not retryable");
+        assert!(
+            receipt.retryable.is_none(),
+            "a charged attempt is not retryable"
+        );
         assert_eq!(lock(&sink.written).len(), 1);
         assert_eq!(core.attempts(), 1);
     }
@@ -1724,7 +1739,10 @@ mod tests {
             };
             let mut writable: VecDeque<Writable> = VecDeque::new();
             let refused = retain_refused_start(&mut writable, receipt, blocked);
-            assert_eq!(refused.wait, expected, "{case:?} must wait for its own change");
+            assert_eq!(
+                refused.wait, expected,
+                "{case:?} must wait for its own change"
+            );
             assert_eq!(
                 refused.terminal,
                 case == Case::Closed,
@@ -1741,7 +1759,10 @@ mod tests {
                     packet_no,
                     "{case:?} must keep the SAME identity, so a retry never re-seals"
                 ),
-                Writable::Legacy(_) | Writable::LegacyPayload(_) | Writable::Ping(_) | Writable::Pong(_) => {
+                Writable::Legacy(_)
+                | Writable::LegacyPayload(_)
+                | Writable::Ping(_)
+                | Writable::Pong(_) => {
                     panic!("{case:?} retained something other than the accounted instance")
                 }
             }
@@ -1908,9 +1929,7 @@ mod tests {
             self.handle
                 .send_data_business(stream_id, payload)
                 .expect("typed data");
-            self.handle
-                .send_fin_business(stream_id)
-                .expect("typed fin");
+            self.handle.send_fin_business(stream_id).expect("typed fin");
             stream_id
         }
 

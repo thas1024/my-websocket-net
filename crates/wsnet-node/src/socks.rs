@@ -222,7 +222,10 @@ impl SocksHandler for SocksBridge {
         // The destination is decided once, here, so the namespace refusal and the
         // router decision are made about the same target.
         let resolved = self.destination_of(&request);
-        let route = resolved.as_ref().ok().map(|destination| self.route_for(destination));
+        let route = resolved
+            .as_ref()
+            .ok()
+            .map(|destination| self.route_for(destination));
         Box::pin(async move {
             let destination = resolved?;
             let route = route.expect("a resolved destination has a route");
@@ -260,10 +263,7 @@ impl SocksHandler for SocksBridge {
     /// The association's Hub is chosen once, on its first legal datagram, and
     /// pinned for every later target it maps (R09 D1): an association is the unit
     /// DESIGN.md section 5.5's "existing associations do not migrate" applies to.
-    fn udp_associate(
-        &self,
-        control: UdpControl,
-    ) -> HandlerFuture<'static, Result<(), SocksError>> {
+    fn udp_associate(&self, control: UdpControl) -> HandlerFuture<'static, Result<(), SocksError>> {
         let association = UdpAssociation::new(
             &control,
             Arc::clone(&self.opener),
@@ -287,18 +287,16 @@ impl SocksHandler for SocksBridge {
 /// asked for, and why `direct` is opt-in per destination rather than a fallback
 /// for failures.
 async fn dial_direct(destination: &Destination) -> Result<BoxDuplex, SocksError> {
-    let (host, port) = destination
-        .host_port()
-        .ok_or_else(|| SocksError::Handler("the router selected direct for a non-address target".into()))?;
-    let stream = TcpStream::connect((host, port))
-        .await
-        .map_err(|error| {
-            debug!(%host, port, %error, "direct dial failed");
-            match error.kind() {
-                std::io::ErrorKind::ConnectionRefused => SocksError::ConnectRefused,
-                _ => SocksError::HostUnreachable,
-            }
-        })?;
+    let (host, port) = destination.host_port().ok_or_else(|| {
+        SocksError::Handler("the router selected direct for a non-address target".into())
+    })?;
+    let stream = TcpStream::connect((host, port)).await.map_err(|error| {
+        debug!(%host, port, %error, "direct dial failed");
+        match error.kind() {
+            std::io::ErrorKind::ConnectionRefused => SocksError::ConnectRefused,
+            _ => SocksError::HostUnreachable,
+        }
+    })?;
     let _ = stream.set_nodelay(true);
     Ok(Box::new(stream) as BoxDuplex)
 }
@@ -332,19 +330,14 @@ mod tests {
             _proto: Proto,
             _via: Vec<String>,
             _choice: HubChoice,
-        ) -> wsnet_socks::BoxFuture<'static, Result<crate::stream::SessionStream, NodeError>> {
+        ) -> wsnet_socks::BoxFuture<'static, Result<crate::stream::SessionStream, NodeError>>
+        {
             Box::pin(async { Err(NodeError::NoHub) })
         }
     }
 
     fn router(final_route: FinalRoute, rules: Vec<wsnet_routing::RouteRule>) -> Arc<RouterTable> {
-        Arc::new(
-            RouterTable::new(&wsnet_routing::Router {
-                final_route,
-                rules,
-            })
-            .unwrap(),
-        )
+        Arc::new(RouterTable::new(&wsnet_routing::Router { final_route, rules }).unwrap())
     }
 
     /// An opener that records what it was asked to open.
@@ -370,7 +363,8 @@ mod tests {
             _proto: Proto,
             _via: Vec<String>,
             _choice: HubChoice,
-        ) -> wsnet_socks::BoxFuture<'static, Result<crate::stream::SessionStream, NodeError>> {
+        ) -> wsnet_socks::BoxFuture<'static, Result<crate::stream::SessionStream, NodeError>>
+        {
             self.opened
                 .lock()
                 .expect("recorder mutex")
@@ -537,7 +531,10 @@ mod tests {
             }],
         ));
         let route = bridge.route_for(&Destination::address("db.internal.example", 5432));
-        assert!(!route.direct, "a matched rule must not be overridden by `final`");
+        assert!(
+            !route.direct,
+            "a matched rule must not be overridden by `final`"
+        );
         assert_eq!(route.via, vec!["client-b"]);
 
         // And the fallback still applies to everything the rule did not match.

@@ -113,7 +113,10 @@ impl Pattern {
                     Ok(Pattern::Domain(value.to_ascii_lowercase()))
                 }
             }
-            "cidr" => value.parse::<IpNet>().map(Pattern::Cidr).map_err(|_| invalid()),
+            "cidr" => value
+                .parse::<IpNet>()
+                .map(Pattern::Cidr)
+                .map_err(|_| invalid()),
             "node" => {
                 if is_slug(value) {
                     Ok(Pattern::Node(value.to_string()))
@@ -278,11 +281,7 @@ mod tests {
     }
 
     fn router_with_final(final_route: FinalRoute, rules: Vec<RouteRule>) -> RouterTable {
-        RouterTable::new(&Router {
-            final_route,
-            rules,
-        })
-        .unwrap()
+        RouterTable::new(&Router { final_route, rules }).unwrap()
     }
 
     fn rule(matchers: &[&str], via: &[&str]) -> RouteRule {
@@ -455,7 +454,10 @@ mod tests {
     fn a_matched_rule_wins_over_a_direct_final_route() {
         let table = router_with_final(
             FinalRoute::Direct,
-            vec![rule(&["domain:internal.example", "domain:*.corp.example"], &[])],
+            vec![rule(
+                &["domain:internal.example", "domain:*.corp.example"],
+                &[],
+            )],
         );
         let matched = table.decide(&Destination::address("internal.example", 5432));
         assert_eq!(matched.exit, FinalRoute::Server);
@@ -471,7 +473,9 @@ mod tests {
 
         // And the unmatched case is the one the fallback describes.
         assert_eq!(
-            chained.decide(&Destination::address("elsewhere.example", 443)).exit,
+            chained
+                .decide(&Destination::address("elsewhere.example", 443))
+                .exit,
             FinalRoute::Direct
         );
     }
@@ -526,9 +530,7 @@ mod tests {
 
     #[test]
     fn exactly_the_hop_limit_is_allowed() {
-        let via: Vec<String> = (0..MAX_CHAIN_HOPS)
-            .map(|i| format!("hop{i}"))
-            .collect();
+        let via: Vec<String> = (0..MAX_CHAIN_HOPS).map(|i| format!("hop{i}")).collect();
         assert!(validate_chain("caller", &via, &Destination::address("h", 1)).is_ok());
     }
 

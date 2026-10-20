@@ -23,7 +23,9 @@ use std::time::{Duration, Instant, SystemTime};
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream, UdpSocket};
-use tokio_rustls::rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName};
+use tokio_rustls::rustls::pki_types::{
+    CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName,
+};
 use tokio_rustls::rustls::ServerConfig as TlsServerConfig;
 use tokio_rustls::rustls::{ClientConfig, RootCertStore};
 use tokio_rustls::{TlsAcceptor, TlsConnector};
@@ -59,11 +61,21 @@ pub fn release_binaries() -> ReleaseBinaries {
         .expect("workspace root")
         .to_path_buf();
     let suffix = if cfg!(windows) { ".exe" } else { "" };
-    let wsnet = root.join("target").join("release").join(format!("wsnet{suffix}"));
-    let wsnetd = root.join("target").join("release").join(format!("wsnetd{suffix}"));
+    let wsnet = root
+        .join("target")
+        .join("release")
+        .join(format!("wsnet{suffix}"));
+    let wsnetd = root
+        .join("target")
+        .join("release")
+        .join(format!("wsnetd{suffix}"));
     assert_release_fresh(&wsnet, &root, "wsnet");
     assert_release_fresh(&wsnetd, &root, "wsnetd");
-    ReleaseBinaries { root, wsnet, wsnetd }
+    ReleaseBinaries {
+        root,
+        wsnet,
+        wsnetd,
+    }
 }
 
 /// Fails unless `binary` exists and is newer than every input of its own build.
@@ -82,10 +94,13 @@ pub fn assert_release_fresh(binary: &Path, root: &Path, package: &str) {
             binary.display()
         )
     });
-    assert!(meta.len() > 0, "release binary {} is empty", binary.display());
+    assert!(
+        meta.len() > 0,
+        "release binary {} is empty",
+        binary.display()
+    );
     let binary_mtime = meta.modified().expect("binary mtime");
-    let (input, input_mtime) =
-        newest_build_input(root, package).expect("at least one build input");
+    let (input, input_mtime) = newest_build_input(root, package).expect("at least one build input");
     assert!(
         binary_mtime >= input_mtime,
         "stale release binary {} (mtime {:?}) is older than build input {} (mtime {:?}); \
@@ -182,7 +197,8 @@ pub fn remove_scratch(dir: &Path) {
 /// Writes one fixture file and returns its path.
 pub fn write_scratch(scratch: &Path, name: &str, contents: &str) -> PathBuf {
     let path = scratch.join(name);
-    std::fs::write(&path, contents).unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
+    std::fs::write(&path, contents)
+        .unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
     path
 }
 
@@ -404,7 +420,10 @@ pub fn run_cli(program: &Path, args: &[String]) -> CliRun {
         .unwrap_or_else(|error| panic!("run {command}: {error}"));
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
-        match child.try_wait().unwrap_or_else(|error| panic!("wait {command}: {error}")) {
+        match child
+            .try_wait()
+            .unwrap_or_else(|error| panic!("wait {command}: {error}"))
+        {
             Some(status) => {
                 let mut stdout = String::new();
                 let mut stderr = String::new();
@@ -462,11 +481,8 @@ pub fn wait_cli_ready(bin: &Path, endpoint: &str) -> CliRun {
 pub async fn wait_tcp_listen(addr: SocketAddr, what: &str) {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
     loop {
-        let connected = tokio::time::timeout(
-            Duration::from_millis(250),
-            TcpStream::connect(addr),
-        )
-        .await;
+        let connected =
+            tokio::time::timeout(Duration::from_millis(250), TcpStream::connect(addr)).await;
         if matches!(connected, Ok(Ok(_))) {
             return;
         }
@@ -721,7 +737,9 @@ pub async fn tls_client_round_trip(
     tls.write_all(request)
         .await
         .map_err(|error| format!("write: {error}"))?;
-    tls.flush().await.map_err(|error| format!("flush: {error}"))?;
+    tls.flush()
+        .await
+        .map_err(|error| format!("flush: {error}"))?;
     let mut out = vec![0u8; expect];
     tokio::time::timeout(Duration::from_secs(20), tls.read_exact(&mut out))
         .await
@@ -759,7 +777,11 @@ async fn socks5_request(
             .read_exact(&mut greeting)
             .await
             .expect("read the SOCKS5 greeting reply");
-        assert_eq!(greeting, [0x05, 0x00], "the fixture SOCKS5 server is no-auth");
+        assert_eq!(
+            greeting,
+            [0x05, 0x00],
+            "the fixture SOCKS5 server is no-auth"
+        );
         let mut request = vec![0x05, 0x01, 0x00, atyp];
         match atyp {
             0x01 => request.extend_from_slice(address),

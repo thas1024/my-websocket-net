@@ -106,7 +106,10 @@ pub fn verify_auth(psk: &Psk, value: &Canonical) -> Result<AuthFields, Handshake
 
 /// Computes the `AuthOk` MAC, binding the full `Auth` MAC and response.
 pub fn authok_mac(psk: &Psk, auth_mac: &[u8; MAC_LEN], authok: &AuthOkFields) -> [u8; MAC_LEN] {
-    mac(psk.as_bytes(), authok_signing_fields(auth_mac, authok).as_bytes())
+    mac(
+        psk.as_bytes(),
+        authok_signing_fields(auth_mac, authok).as_bytes(),
+    )
 }
 
 /// Verifies an `AuthOk` in the context of the `Auth` it answers.
@@ -218,13 +221,55 @@ mod tests {
 
         // Every signed field must be covered.
         for (field, mutated) in [
-            ("ts", AuthFields { ts: 1_700_000_001, ..auth.clone() }),
-            ("nonce", AuthFields { nonce: [9u8; 32], ..auth.clone() }),
-            ("node_id", AuthFields { node_id: "client-b".into(), ..auth.clone() }),
-            ("hub_id", AuthFields { hub_id: "hub-b".into(), ..auth.clone() }),
-            ("key_id", AuthFields { key_id: "a-2".into(), ..auth.clone() }),
-            ("version", AuthFields { version: 2, ..auth.clone() }),
-            ("attempt_id", AuthFields { attempt_id: [9u8; 16], ..auth.clone() }),
+            (
+                "ts",
+                AuthFields {
+                    ts: 1_700_000_001,
+                    ..auth.clone()
+                },
+            ),
+            (
+                "nonce",
+                AuthFields {
+                    nonce: [9u8; 32],
+                    ..auth.clone()
+                },
+            ),
+            (
+                "node_id",
+                AuthFields {
+                    node_id: "client-b".into(),
+                    ..auth.clone()
+                },
+            ),
+            (
+                "hub_id",
+                AuthFields {
+                    hub_id: "hub-b".into(),
+                    ..auth.clone()
+                },
+            ),
+            (
+                "key_id",
+                AuthFields {
+                    key_id: "a-2".into(),
+                    ..auth.clone()
+                },
+            ),
+            (
+                "version",
+                AuthFields {
+                    version: 2,
+                    ..auth.clone()
+                },
+            ),
+            (
+                "attempt_id",
+                AuthFields {
+                    attempt_id: [9u8; 16],
+                    ..auth.clone()
+                },
+            ),
             (
                 "capabilities",
                 AuthFields {

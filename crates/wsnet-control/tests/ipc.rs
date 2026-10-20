@@ -16,8 +16,8 @@ use wsnet_control::{
     decode_body, decode_message, default_endpoint, encode_body, encode_message, frame_length,
     read_frame, user_slug, BoxFuture, ControlClient, ControlError, ControlHandler, ControlServer,
     Counters, DaemonState, Endpoint, ErrorCode, ForwardInfo, ForwardListReport, ForwardSpec,
-    ForwardState, FrameError, HubSession, Request, Response, ServiceDescriptor, ServicesReport,
-    ServiceState, SessionState, StatusReport, MAX_CONTROL_FRAME,
+    ForwardState, FrameError, HubSession, Request, Response, ServiceDescriptor, ServiceState,
+    ServicesReport, SessionState, StatusReport, MAX_CONTROL_FRAME,
 };
 use wsnet_routing::{Destination, Proto};
 
@@ -51,7 +51,8 @@ fn platform_endpoint(name: &str) -> String {
 /// Named pipes use a bare name; Unix sockets live in a private temp directory.
 #[cfg(unix)]
 fn platform_endpoint(name: &str) -> String {
-    let directory = std::env::temp_dir().join(format!("wsnet-control-tests-{}", std::process::id()));
+    let directory =
+        std::env::temp_dir().join(format!("wsnet-control-tests-{}", std::process::id()));
     std::fs::create_dir_all(&directory).expect("the test temp directory must be creatable");
     directory
         .join(format!("{name}.sock"))
@@ -189,7 +190,9 @@ async fn a_status_request_round_trips_over_the_real_transport() {
     assert_eq!(response, Response::Status(status_report()));
 
     // The connection stays usable for a second command in the same CLI run.
-    let again = with_timeout(client.request(Request::ForwardList)).await.unwrap();
+    let again = with_timeout(client.request(Request::ForwardList))
+        .await
+        .unwrap();
     assert_eq!(
         again,
         Response::ForwardList(ForwardListReport {
@@ -220,7 +223,9 @@ async fn every_request_variant_round_trips_over_the_transport() {
             node: Some("client-a".into()),
         },
         Request::ForwardList,
-        Request::ForwardAdd { spec: spec("a-web") },
+        Request::ForwardAdd {
+            spec: spec("a-web"),
+        },
         Request::ForwardRemove {
             name: "a-web".into(),
         },
@@ -229,7 +234,10 @@ async fn every_request_variant_round_trips_over_the_transport() {
         let response = with_timeout(client.request(request.clone()))
             .await
             .unwrap_or_else(|error| panic!("{request:?} failed: {error}"));
-        assert!(!response.is_error(), "{request:?} was refused: {response:?}");
+        assert!(
+            !response.is_error(),
+            "{request:?} was refused: {response:?}"
+        );
     }
 
     serving.abort();
@@ -377,7 +385,10 @@ async fn an_undecodable_request_is_answered_and_then_closed() {
         other => panic!("expected a bad-request refusal, got {other:?}"),
     }
     // The stream is unsynchronised after a bad body, so the server closes it.
-    assert!(with_timeout(read_frame(&mut garbage)).await.unwrap().is_none());
+    assert!(with_timeout(read_frame(&mut garbage))
+        .await
+        .unwrap()
+        .is_none());
 
     serving.abort();
 }
@@ -474,10 +485,7 @@ async fn empty_input_is_refused_without_panicking() {
         decode_message::<Request>(&[]).unwrap_err(),
         FrameError::Truncated { .. }
     ));
-    assert_eq!(
-        decode_body::<Request>(&[]).unwrap_err(),
-        FrameError::Empty
-    );
+    assert_eq!(decode_body::<Request>(&[]).unwrap_err(), FrameError::Empty);
     let mut empty: &[u8] = &[];
     assert!(read_frame(&mut empty).await.unwrap().is_none());
     assert_eq!(
@@ -496,7 +504,10 @@ async fn garbage_bodies_are_refused_without_panicking() {
         &b"null"[..],
         &[0u8; 64][..],
     ] {
-        assert!(decode_body::<Request>(body).is_err(), "{body:?} was accepted");
+        assert!(
+            decode_body::<Request>(body).is_err(),
+            "{body:?} was accepted"
+        );
     }
     // A body larger than the bound is refused even though it is valid JSON.
     let oversized = format!("\"{}\"", "x".repeat(MAX_CONTROL_FRAME));
@@ -519,7 +530,9 @@ fn every_request_variant_round_trips_through_the_codec() {
             node: Some("client-a".into()),
         },
         Request::ForwardList,
-        Request::ForwardAdd { spec: spec("a-web") },
+        Request::ForwardAdd {
+            spec: spec("a-web"),
+        },
         Request::ForwardRemove {
             name: "a-web".into(),
         },

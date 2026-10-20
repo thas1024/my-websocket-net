@@ -41,7 +41,11 @@ use wsnet_node::{Node, NodeOptions};
 use wsnet_routing::Proto;
 
 #[derive(Debug, Parser)]
-#[command(name = "wsnet", version, about = "wsnet node client and management CLI")]
+#[command(
+    name = "wsnet",
+    version,
+    about = "wsnet node client and management CLI"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -191,11 +195,12 @@ async fn main() -> anyhow::Result<()> {
         Command::Run { config, endpoint } => run(&config, endpoint.as_deref()).await,
         Command::Status { endpoint } => status(endpoint.as_deref()).await,
         Command::Services {
-            command: ServicesCommand::List {
-                endpoint,
-                hub,
-                node,
-            },
+            command:
+                ServicesCommand::List {
+                    endpoint,
+                    hub,
+                    node,
+                },
         } => services(endpoint.as_deref(), hub, node).await,
         Command::Forward {
             command: ForwardCommand::List { endpoint },
@@ -236,8 +241,8 @@ async fn main() -> anyhow::Result<()> {
 }
 
 fn check(path: &Path) -> anyhow::Result<()> {
-    let config =
-        ClientConfig::load_from_path(path).with_context(|| format!("loading {}", path.display()))?;
+    let config = ClientConfig::load_from_path(path)
+        .with_context(|| format!("loading {}", path.display()))?;
     println!("configuration is valid");
     println!("  node id   : {}", config.client.node_id);
     println!("  socks     : {}", config.client.socks_listen);
@@ -248,8 +253,8 @@ fn check(path: &Path) -> anyhow::Result<()> {
 }
 
 async fn run(path: &Path, endpoint_override: Option<&str>) -> anyhow::Result<()> {
-    let config =
-        ClientConfig::load_from_path(path).with_context(|| format!("loading {}", path.display()))?;
+    let config = ClientConfig::load_from_path(path)
+        .with_context(|| format!("loading {}", path.display()))?;
 
     // The control handler needs the configured forward and service lists, so
     // keep a copy before the node takes ownership of the configuration.
@@ -336,7 +341,10 @@ async fn status(endpoint: Option<&str>) -> anyhow::Result<()> {
             println!("counters :");
             println!("  streams open      : {}", report.counters.streams_open);
             println!("  forwards active   : {}", report.counters.forwards_active);
-            println!("  services published: {}", report.counters.services_published);
+            println!(
+                "  services published: {}",
+                report.counters.services_published
+            );
             // `control_requests` is a real count of the management requests this
             // daemon has answered, so it belongs next to the other three live
             // numbers rather than staying inside the wire format.
@@ -365,10 +373,7 @@ async fn services(
     let mut client = ControlClient::connect(&endpoint)
         .await
         .with_context(|| format!("no running node on {}", endpoint.as_str()))?;
-    match client
-        .request(Request::ServicesList { hub, node })
-        .await?
-    {
+    match client.request(Request::ServicesList { hub, node }).await? {
         Response::Services(report) => {
             if report.services.is_empty() {
                 println!("no services");
@@ -762,7 +767,10 @@ fn the_services_list_filter_is_applied() {
     ];
     assert_eq!(filter_services(all.clone(), None, None).len(), 3);
     assert_eq!(filter_services(all.clone(), Some("hub-b"), None).len(), 1);
-    assert_eq!(filter_services(all.clone(), None, Some("client-b")).len(), 1);
+    assert_eq!(
+        filter_services(all.clone(), None, Some("client-b")).len(),
+        1
+    );
 
     let both = filter_services(all.clone(), Some("hub-a"), Some("client-a"));
     assert_eq!(both.len(), 1);

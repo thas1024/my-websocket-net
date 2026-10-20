@@ -63,9 +63,7 @@ fn a_node_address_forward_matches_the_configuration_form() {
     })
     .expect("host:port parses");
     let from_config = wsnet_node::forward::spec_of(&config_with(Destination::node_address(
-        "exit-1",
-        "10.0.0.5",
-        8080,
+        "exit-1", "10.0.0.5", 8080,
     )))
     .expect("the config names a destination");
     assert_eq!(wsnet::forward_spec(&spec), from_config);

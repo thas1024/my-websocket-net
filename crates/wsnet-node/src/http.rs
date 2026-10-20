@@ -21,8 +21,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use futures_util::StreamExt;
 use bytes::Bytes;
+use futures_util::StreamExt;
 use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, CONTENT_TYPE, USER_AGENT};
 use reqwest::Client;
 use tokio::sync::mpsc;
@@ -1434,9 +1434,12 @@ async fn run_post_lane(lane: PostLane) {
                 // fallback: a request with no records, which still carries
                 // downlink back.
                 if let Some(first) = first {
-                    if let Err(envelope) =
-                        append_post_envelope(&mut batch, &mut wire_bytes, first, batch_budget(carrier))
-                    {
+                    if let Err(envelope) = append_post_envelope(
+                        &mut batch,
+                        &mut wire_bytes,
+                        first,
+                        batch_budget(carrier),
+                    ) {
                         warn!(
                             bytes = envelope.as_ref().len(),
                             "a single envelope exceeds the POST batch cap"
@@ -1538,8 +1541,7 @@ impl PostInbound {
     /// ever dropped to satisfy it.
     fn has_room_for_a_response(&self) -> bool {
         self.pending_bytes.saturating_add(STAGED_RESPONSE_BYTES) <= STAGED_BYTES_CAPACITY
-            && self.pending.len().saturating_add(STAGED_RESPONSE_RECORDS)
-                <= STAGED_RECORDS_CAPACITY
+            && self.pending.len().saturating_add(STAGED_RESPONSE_RECORDS) <= STAGED_RECORDS_CAPACITY
     }
 
     /// Resolves when the ledger returns room, for a lane that is waiting.
@@ -2219,41 +2221,73 @@ mod tests {
                 [0x21; 16],
             )
             .expect("real session stream");
-        handle.send_data_business(stream_id, b"owned HTTP liability").expect("typed data");
+        handle
+            .send_data_business(stream_id, b"owned HTTP liability")
+            .expect("typed data");
         handle
             .liability_service_attestor(
                 1,
-                &PingFields { challenge: Challenge::from_bytes([0x33; 16]), round: 1, cut: 0, seen: 0 },
+                &PingFields {
+                    challenge: Challenge::from_bytes([0x33; 16]),
+                    round: 1,
+                    cut: 0,
+                    seen: 0,
+                },
             )
             .expect("real attestor queues its staged output");
 
         let before = handle.liability_ownership_snapshot();
-        assert!(before.staged_snapshot_instances > 0, "the real producer holds a staged snapshot lease");
-        assert!(before.queued_control_bytes > 0, "the real staged bytes are charged");
+        assert!(
+            before.staged_snapshot_instances > 0,
+            "the real producer holds a staged snapshot lease"
+        );
+        assert!(
+            before.queued_control_bytes > 0,
+            "the real staged bytes are charged"
+        );
         handle
             .liability_service_attestor(
                 2,
-                &PingFields { challenge: Challenge::from_bytes([0x34; 16]), round: 2, cut: 0, seen: 0 },
+                &PingFields {
+                    challenge: Challenge::from_bytes([0x34; 16]),
+                    round: 2,
+                    cut: 0,
+                    seen: 0,
+                },
             )
             .expect("a held snapshot is a normal wait for a later round");
-        assert_eq!(handle.liability_ownership_snapshot().staged_snapshot_instances,
+        assert_eq!(
+            handle
+                .liability_ownership_snapshot()
+                .staged_snapshot_instances,
             before.staged_snapshot_instances,
-            "a later round cannot replace the snapshot still owned by the carrier");
-        assert_eq!(before.staged_total_instances,
-            before.staged_snapshot_instances + before.staged_ordinary_control_instances);
-        assert!(before.core_control_capacity >= before.core_live_control_identities,
-            "core capacity is a separate ceiling, not the snapshot slot count");
+            "a later round cannot replace the snapshot still owned by the carrier"
+        );
+        assert_eq!(
+            before.staged_total_instances,
+            before.staged_snapshot_instances + before.staged_ordinary_control_instances
+        );
+        assert!(
+            before.core_control_capacity >= before.core_live_control_identities,
+            "core capacity is a separate ceiling, not the snapshot slot count"
+        );
 
         let mut batch = Vec::new();
         while let Ok(envelope) = session.outbound.try_recv() {
             batch.push(envelope);
         }
-        assert!(batch.iter().any(|envelope| envelope.record().is_some()), "batch has real business identity");
+        assert!(
+            batch.iter().any(|envelope| envelope.record().is_some()),
+            "batch has real business identity"
+        );
         let encoded = post::encode(&batch).expect("production POST encoding");
         let body = PostBody::for_batch(batch, encoded.clone());
         assert_eq!(body.bytes(), &encoded[..]);
         let accounting = CarrierAccounting::new(handle.clone());
-        let retry = body.fresh_body(&accounting).expect("refreeze for retry").expect("accounted body");
+        let retry = body
+            .fresh_body(&accounting)
+            .expect("refreeze for retry")
+            .expect("accounted body");
         assert_eq!(&retry.bytes()[..], &encoded[..]);
 
         // Production-compatible signed bytes are shared into reqwest Body/Request;
@@ -2270,27 +2304,38 @@ mod tests {
         drop(body);
         drop(retry);
         let held = handle.liability_ownership_snapshot();
-        assert_eq!(held.staged_snapshot_instances, before.staged_snapshot_instances);
+        assert_eq!(
+            held.staged_snapshot_instances,
+            before.staged_snapshot_instances
+        );
         assert_eq!(held.queued_control_bytes, before.queued_control_bytes);
         drop(retained_clone);
         let still_held = handle.liability_ownership_snapshot();
-        assert_eq!(still_held.staged_snapshot_instances, before.staged_snapshot_instances,
-            "dropping one clone does not release the request's owner share");
+        assert_eq!(
+            still_held.staged_snapshot_instances, before.staged_snapshot_instances,
+            "dropping one clone does not release the request's owner share"
+        );
         drop(request);
         let released = handle.liability_ownership_snapshot();
-        assert_eq!(released.staged_snapshot_instances, 0, "last request owner returns actual snapshot slots");
-        assert_eq!(released.queued_control_bytes, 0, "last request owner returns charged bytes");
+        assert_eq!(
+            released.staged_snapshot_instances, 0,
+            "last request owner returns actual snapshot slots"
+        );
+        assert_eq!(
+            released.queued_control_bytes, 0,
+            "last request owner returns charged bytes"
+        );
     }
 
     /// Two non-empty snapshot pages remain separately owned by real HTTP bodies.
     #[test]
     fn liability_http_two_real_snapshot_pages_are_independent_request_owners() {
         use wsnet_crypto::{Psk, SessionKeys};
-        use wsnet_session::{
-            Challenge, OpenResultFields, OpenStatus, PingFields, Session, SessionConfig, SessionState, Side,
-            LIABILITY_REQUIRED_CAPABILITIES,
-        };
         use wsnet_routing::{Destination, Proto};
+        use wsnet_session::{
+            Challenge, OpenResultFields, OpenStatus, PingFields, Session, SessionConfig,
+            SessionState, Side, LIABILITY_REQUIRED_CAPABILITIES,
+        };
 
         let keys_node = SessionKeys::derive(&Psk::from_bytes([3; 32]), b"auth", b"authok");
         let keys_hub = SessionKeys::derive(&Psk::from_bytes([3; 32]), b"auth", b"authok");
@@ -2305,48 +2350,119 @@ mod tests {
         let handle = node.handle.clone();
         handle.set_state(SessionState::Ready);
         hub.handle.set_state(SessionState::Ready);
-        let caps = LIABILITY_REQUIRED_CAPABILITIES.iter().map(|c| (*c).to_string()).collect::<Vec<_>>();
+        let caps = LIABILITY_REQUIRED_CAPABILITIES
+            .iter()
+            .map(|c| (*c).to_string())
+            .collect::<Vec<_>>();
         assert!(handle.liability_activate(caps.clone(), caps));
-        let (stream_id, request_id) = handle.open(
-            Destination::Address { host: "127.0.0.1".into(), port: 9 },
-            Vec::new(), Proto::Tcp, [0x21; 16],
-        ).expect("real Open");
+        let (stream_id, request_id) = handle
+            .open(
+                Destination::Address {
+                    host: "127.0.0.1".into(),
+                    port: 9,
+                },
+                Vec::new(),
+                Proto::Tcp,
+                [0x21; 16],
+            )
+            .expect("real Open");
         let open = node.outbound.try_recv().expect("Open envelope");
-        hub.handle.feed(open.as_bytes()).expect("peer accepts authenticated Open");
-        hub.handle.send_open_result(&OpenResultFields {
-            request_id, stream_id, status: OpenStatus::Ok, detail: String::new(),
-        }).expect("peer accepts stream");
+        hub.handle
+            .feed(open.as_bytes())
+            .expect("peer accepts authenticated Open");
+        hub.handle
+            .send_open_result(&OpenResultFields {
+                request_id,
+                stream_id,
+                status: OpenStatus::Ok,
+                detail: String::new(),
+            })
+            .expect("peer accepts stream");
         let accepted = hub.outbound.try_recv().expect("OpenResult envelope");
-        handle.feed(accepted.as_bytes()).expect("node receives accepted OpenResult");
-        handle.send_data_business(stream_id, b"responsible payload").expect("accepted stream Data");
+        handle
+            .feed(accepted.as_bytes())
+            .expect("node receives accepted OpenResult");
+        handle
+            .send_data_business(stream_id, b"responsible payload")
+            .expect("accepted stream Data");
 
-        let ping = PingFields { challenge: Challenge::from_bytes([0x33; 16]), round: 1, cut: 0, seen: 0 };
-        handle.liability_service_attestor(1, &ping).expect("production attestor pump");
+        let ping = PingFields {
+            challenge: Challenge::from_bytes([0x33; 16]),
+            round: 1,
+            cut: 0,
+            seen: 0,
+        };
+        handle
+            .liability_service_attestor(1, &ping)
+            .expect("production attestor pump");
         let mut bodies = Vec::new();
         while let Ok(envelope) = node.outbound.try_recv() {
-            let encoded = post::encode(std::slice::from_ref(&envelope)).expect("encode actual attestor record");
+            let encoded = post::encode(std::slice::from_ref(&envelope))
+                .expect("encode actual attestor record");
             let body = PostBody::for_batch(vec![envelope], encoded);
-            let request = reqwest::Client::new().post("http://127.0.0.1:9/m")
-                .body(reqwest::Body::from(body.owned_bytes())).build().expect("request body");
+            let request = reqwest::Client::new()
+                .post("http://127.0.0.1:9/m")
+                .body(reqwest::Body::from(body.owned_bytes()))
+                .build()
+                .expect("request body");
             bodies.push((body, request));
         }
         let two = handle.liability_ownership_snapshot();
-        assert_eq!(two.staged_snapshot_instances, 2, "non-empty PAGE + COMMIT must yield two actual staged owners");
+        assert_eq!(
+            two.staged_snapshot_instances, 2,
+            "non-empty PAGE + COMMIT must yield two actual staged owners"
+        );
         assert!(two.queued_control_bytes > 0);
-        handle.liability_service_attestor(2, &PingFields { round: 2, challenge: Challenge::from_bytes([0x34; 16]), cut: 0, seen: 0 })
+        handle
+            .liability_service_attestor(
+                2,
+                &PingFields {
+                    round: 2,
+                    challenge: Challenge::from_bytes([0x34; 16]),
+                    cut: 0,
+                    seen: 0,
+                },
+            )
             .expect("third snapshot attempt is bounded");
-        assert_eq!(handle.liability_ownership_snapshot().staged_snapshot_instances, 2,
-            "third owner is held back while two real owners remain");
-        assert!(bodies.len() >= 2, "both staged records have independent HTTP body owners");
+        assert_eq!(
+            handle
+                .liability_ownership_snapshot()
+                .staged_snapshot_instances,
+            2,
+            "third owner is held back while two real owners remain"
+        );
+        assert!(
+            bodies.len() >= 2,
+            "both staged records have independent HTTP body owners"
+        );
         let (first_body, first_request) = bodies.remove(0);
         drop(first_body);
         drop(first_request);
-        assert_eq!(handle.liability_ownership_snapshot().staged_snapshot_instances, 1,
-            "dropping one HTTP owner leaves the other PAGE/COMMIT lease");
+        assert_eq!(
+            handle
+                .liability_ownership_snapshot()
+                .staged_snapshot_instances,
+            1,
+            "dropping one HTTP owner leaves the other PAGE/COMMIT lease"
+        );
         drop(bodies);
-        assert_eq!(handle.liability_ownership_snapshot().staged_snapshot_instances, 0,
-            "last request/body owner returns the staged slots");
-        handle.liability_service_attestor(3, &PingFields { round: 3, challenge: Challenge::from_bytes([0x35; 16]), cut: 0, seen: 0 })
+        assert_eq!(
+            handle
+                .liability_ownership_snapshot()
+                .staged_snapshot_instances,
+            0,
+            "last request/body owner returns the staged slots"
+        );
+        handle
+            .liability_service_attestor(
+                3,
+                &PingFields {
+                    round: 3,
+                    challenge: Challenge::from_bytes([0x35; 16]),
+                    cut: 0,
+                    seen: 0,
+                },
+            )
             .expect("attestor resumes after owner release");
     }
 
@@ -2480,10 +2596,7 @@ mod tests {
     async fn an_unfunded_post_batch_waits_instead_of_ending_the_carrier() {
         let (accounting, body) = unfunded_retry_body();
         let (inbound, inbound_rx) = mpsc::unbounded_channel();
-        let ingress = IngressSender::new(
-            inbound,
-            crate::carrier::InboundBudget::session_default(),
-        );
+        let ingress = IngressSender::new(inbound, crate::carrier::InboundBudget::session_default());
         let mut feed = PostInbound::new(ingress.clone(), PostLaneId::Data);
         let ctx = PostAttemptContext {
             client: &Client::new(),
@@ -2523,12 +2636,7 @@ mod tests {
         // Four records, only one of which fits the ledger: the residue must keep the
         // rest, in order, and report that it is still waiting rather than dropping.
         let mut feed = PostInbound::new(IngressSender::new(tx, budget.clone()), PostLaneId::Data);
-        assert!(feed.accept(vec![
-            vec![1u8; 8],
-            vec![2u8; 8],
-            vec![3u8; 8],
-            vec![4u8; 8]
-        ]));
+        assert!(feed.accept(vec![vec![1u8; 8], vec![2u8; 8], vec![3u8; 8], vec![4u8; 8]]));
         let residue: Vec<Vec<u8>> = feed
             .pending
             .iter()
@@ -2543,7 +2651,10 @@ mod tests {
         // not hidden inside this lane's `VecDeque`.
         assert_eq!(budget.residency().staged_records, 3);
         assert_eq!(budget.residency().staged_bytes, 3 * 12);
-        assert!(feed.has_room_for_a_response(), "three small records leave room");
+        assert!(
+            feed.has_room_for_a_response(),
+            "three small records leave room"
+        );
         assert_eq!(budget.residency().in_flight_records, 1);
         // Taking the record out of the channel is what returns its charge, and the
         // very next record then goes through.
@@ -2579,7 +2690,10 @@ mod tests {
         // driver's responsibility, covered by real authenticated fallback tests.
         let expected = vec![vec![1, 3, 5, 7], vec![2, 4, 6, 8, 10]];
         let (transport, server) = bind_response("200 OK", expected.clone()).await;
-        let mut carriers = transport.bind(bind_session(), test_accounting()).await.unwrap();
+        let mut carriers = transport
+            .bind(bind_session(), test_accounting())
+            .await
+            .unwrap();
         let listener = server.await.unwrap();
         assert_eq!(carriers.len(), 2);
         let post = carriers
@@ -2629,7 +2743,13 @@ mod tests {
         let mut batch = vec![first.clone()];
         let mut bytes = first.len() + 4;
         let mut pending = None;
-        fill_post_batch(&mut batch, &mut bytes, &mut pending, &mut rx, MAX_POST_BATCH_BYTES);
+        fill_post_batch(
+            &mut batch,
+            &mut bytes,
+            &mut pending,
+            &mut rx,
+            MAX_POST_BATCH_BYTES,
+        );
 
         assert_eq!(batch, vec![first, second]);
         assert!(bytes <= MAX_POST_BATCH_BYTES);
@@ -2643,7 +2763,13 @@ mod tests {
         // record lost to the failed encoding of the previous one.
         let mut next = vec![pending.take().unwrap()];
         let mut next_bytes = next[0].len() + 4;
-        fill_post_batch(&mut next, &mut next_bytes, &mut pending, &mut rx, MAX_POST_BATCH_BYTES);
+        fill_post_batch(
+            &mut next,
+            &mut next_bytes,
+            &mut pending,
+            &mut rx,
+            MAX_POST_BATCH_BYTES,
+        );
         assert_eq!(next, vec![expected_third]);
         assert!(next_bytes <= MAX_POST_BATCH_BYTES);
         assert!(post::encode(&next).is_ok());
@@ -2661,7 +2787,13 @@ mod tests {
         let mut batch = vec![rx.try_recv().unwrap()];
         let mut bytes = batch[0].len() + 4;
         let mut pending = None;
-        fill_post_batch(&mut batch, &mut bytes, &mut pending, &mut rx, MAX_POST_BATCH_BYTES);
+        fill_post_batch(
+            &mut batch,
+            &mut bytes,
+            &mut pending,
+            &mut rx,
+            MAX_POST_BATCH_BYTES,
+        );
         assert_eq!(batch.len(), MAX_POST_BATCH_RECORDS);
         assert!(bytes <= MAX_POST_BATCH_BYTES);
         let extra = rx.try_recv().expect("the excess record must remain queued");
@@ -2702,7 +2834,8 @@ mod tests {
     fn an_unfittable_retained_record_is_reported() {
         let (_tx, mut rx) = mpsc::unbounded_channel();
         let mut pending = Some(vec![0u8; MAX_POST_BATCH_BYTES + 1]);
-        let outcome = retained_post_batch(&mut pending, &mut rx, MAX_POST_BATCH_BYTES).expect("a retained record");
+        let outcome = retained_post_batch(&mut pending, &mut rx, MAX_POST_BATCH_BYTES)
+            .expect("a retained record");
         assert!(outcome.is_err(), "an unfittable record must be reported");
         assert!(
             pending.is_none(),
@@ -2779,16 +2912,21 @@ mod tests {
         let mut retained = VecDeque::new();
 
         // A parked body covers stream 7, so only stream 9's record may go out now.
-        let batch =
-            match take_independent_batch(&mut pending, &mut retained, &mut rx, &[Some(7u64)], MAX_POST_BATCH_BYTES) {
-                LaneBatch::Ready(batch) => batch,
-                LaneBatch::Idle => {
-                    panic!("an independent record of another entry must be serviceable")
-                }
-                LaneBatch::Unfittable { bytes } => {
-                    panic!("a legal envelope cannot exceed the batch cap: {bytes}")
-                }
-            };
+        let batch = match take_independent_batch(
+            &mut pending,
+            &mut retained,
+            &mut rx,
+            &[Some(7u64)],
+            MAX_POST_BATCH_BYTES,
+        ) {
+            LaneBatch::Ready(batch) => batch,
+            LaneBatch::Idle => {
+                panic!("an independent record of another entry must be serviceable")
+            }
+            LaneBatch::Unfittable { bytes } => {
+                panic!("a legal envelope cannot exceed the batch cap: {bytes}")
+            }
+        };
         assert_eq!(batch.len(), 1, "only the independent entry is served");
         assert_eq!(record_id(&batch[0]), ids[2], "stream 9's record went out");
         assert!(
@@ -2803,7 +2941,13 @@ mod tests {
         );
 
         // With no parked body left, the carry is served oldest first and completely.
-        let batch = match take_independent_batch(&mut pending, &mut retained, &mut rx, &[], MAX_POST_BATCH_BYTES) {
+        let batch = match take_independent_batch(
+            &mut pending,
+            &mut retained,
+            &mut rx,
+            &[],
+            MAX_POST_BATCH_BYTES,
+        ) {
             LaneBatch::Ready(batch) => batch,
             _ => panic!("the carry was ready"),
         };
@@ -2896,8 +3040,13 @@ mod tests {
             !covered.contains(&Some(11)),
             "the fresh record's entry is not covered by any held body"
         );
-        let batch = match take_independent_batch(&mut pending, &mut retained, &mut uplink, &covered, MAX_POST_BATCH_BYTES)
-        {
+        let batch = match take_independent_batch(
+            &mut pending,
+            &mut retained,
+            &mut uplink,
+            &covered,
+            MAX_POST_BATCH_BYTES,
+        ) {
             LaneBatch::Ready(batch) => batch,
             _ => panic!("an eligible fresh entry must still be served with a full retry park"),
         };
@@ -2994,7 +3143,13 @@ mod tests {
             .expect("the test channel accepts");
         let mut pending = None;
         let mut retained = VecDeque::new();
-        match take_independent_batch(&mut pending, &mut retained, &mut rx, &[], MAX_POST_BATCH_BYTES) {
+        match take_independent_batch(
+            &mut pending,
+            &mut retained,
+            &mut rx,
+            &[],
+            MAX_POST_BATCH_BYTES,
+        ) {
             LaneBatch::Unfittable { bytes } => {
                 assert_eq!(bytes, MAX_POST_BATCH_BYTES + 1);
             }

@@ -120,7 +120,10 @@ mod tests {
     fn an_id_inside_the_window_is_admitted_once() {
         let mut window = DatagramWindow::with_window(4);
         assert!(window.admit(7), "the first claim of an id is admitted");
-        assert!(!window.admit(7), "a second claim of the same id is a duplicate");
+        assert!(
+            !window.admit(7),
+            "a second claim of the same id is a duplicate"
+        );
         assert_eq!(window.duplicates_dropped(), 1);
         // A different id is unrelated, and the window's identity is the id itself
         // rather than the payload or the arrival order.

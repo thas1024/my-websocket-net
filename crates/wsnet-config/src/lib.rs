@@ -1290,12 +1290,14 @@ impl ClientSection {
     pub fn socks_udp_advertise_addr(&self) -> Result<Option<SocketAddr>, ConfigError> {
         match &self.socks_udp_advertise {
             None => Ok(None),
-            Some(text) => text.parse::<SocketAddr>().map(Some).map_err(|_| {
-                ConfigError::InvalidSocketAddr {
-                    field: "client.socks_udp_advertise".to_string(),
-                    value: text.clone(),
-                }
-            }),
+            Some(text) => {
+                text.parse::<SocketAddr>()
+                    .map(Some)
+                    .map_err(|_| ConfigError::InvalidSocketAddr {
+                        field: "client.socks_udp_advertise".to_string(),
+                        value: text.clone(),
+                    })
+            }
         }
     }
 
@@ -2870,7 +2872,11 @@ listen = "127.0.0.1:18080"
                 .client
                 .socks_udp_advertise_addr()
                 .expect("a valid address parses"),
-            Some("127.0.0.5:0".parse::<SocketAddr>().expect("a socket address"))
+            Some(
+                "127.0.0.5:0"
+                    .parse::<SocketAddr>()
+                    .expect("a socket address")
+            )
         );
         // IPv6 is spelled the same way the listener is.
         let v6 = "[client]\nnode_id = \"client-a\"\nsocks_udp_advertise = \"[::1]:0\"\n";
@@ -2903,7 +2909,9 @@ listen = "127.0.0.1:18080"
         );
         // A hostname would need DNS at load time and is not a `BND.ADDR`.
         assert!(matches!(
-            client_err("[client]\nnode_id = \"client-a\"\nsocks_udp_advertise = \"example.com:0\"\n"),
+            client_err(
+                "[client]\nnode_id = \"client-a\"\nsocks_udp_advertise = \"example.com:0\"\n"
+            ),
             ConfigError::InvalidSocketAddr { .. }
         ));
     }

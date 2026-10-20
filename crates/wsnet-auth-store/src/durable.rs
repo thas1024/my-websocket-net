@@ -149,7 +149,8 @@ fn decode_record(line: &[u8]) -> Result<(NonceKey, i64), String> {
     }
 
     let mut nonce = [0u8; AUTH_NONCE_LEN];
-    let decoded = hex::decode(nonce_text).map_err(|_| "nonce field is not hexadecimal".to_string())?;
+    let decoded =
+        hex::decode(nonce_text).map_err(|_| "nonce field is not hexadecimal".to_string())?;
     if decoded.len() != AUTH_NONCE_LEN {
         return Err(format!("nonce field is {} bytes", decoded.len()));
     }
@@ -434,7 +435,10 @@ impl DurableNonceStore {
                 // storage loss: no retained record can be trusted to still be
                 // present, so the claim is suspended for the full hold.
                 store.state = Some(state);
-                store.note_hold(now, "the nonce log is gone although this store had been in use");
+                store.note_hold(
+                    now,
+                    "the nonce log is gone although this store had been in use",
+                );
             }
             Ok(Some(state)) => store.state = Some(state),
             Ok(None) => {
@@ -450,7 +454,10 @@ impl DurableNonceStore {
                 // durability a closed door rather than an open one, so this takes a
                 // fresh hold and rewrites the state from scratch.
                 store.state = Some(StoreState::fresh(now.wall_secs));
-                store.note_hold(now, &format!("the store state could not be read ({diagnosis})"));
+                store.note_hold(
+                    now,
+                    &format!("the store state could not be read ({diagnosis})"),
+                );
             }
         }
 
@@ -645,7 +652,10 @@ impl DurableNonceStore {
         let line = encode_record(key, last_acceptable_wall);
         let file = self.log.as_mut().expect("an append handle exists");
         let before = file.metadata()?.len();
-        if let Err(error) = file.write_all(line.as_bytes()).and_then(|()| file.sync_data()) {
+        if let Err(error) = file
+            .write_all(line.as_bytes())
+            .and_then(|()| file.sync_data())
+        {
             // A short write may have left a partial line: undo it so the log
             // stays parseable, and remember that it happened.
             let _ = file.set_len(before);
@@ -769,12 +779,7 @@ impl DurableNonceStore {
     ///
     /// Returns `Ok` only once the record is on stable storage, which is what
     /// §5.1 requires before an authentication may be answered.
-    pub fn register(
-        &mut self,
-        key: NonceKey,
-        ts: i64,
-        now: Now,
-    ) -> Result<(), AuthStoreError> {
+    pub fn register(&mut self, key: NonceKey, ts: i64, now: Now) -> Result<(), AuthStoreError> {
         self.store.admit(&key, ts, now)?;
 
         if self.path.is_some() {
@@ -870,11 +875,7 @@ impl DurableNonceStore {
 }
 
 /// Builds the error a failed file operation reports.
-fn storage_error(
-    path: &Path,
-    action: &str,
-    error: io::Error,
-) -> AuthStoreError {
+fn storage_error(path: &Path, action: &str, error: io::Error) -> AuthStoreError {
     AuthStoreError::Storage {
         path: path.display().to_string(),
         message: format!("{action}: {error}"),
@@ -908,8 +909,8 @@ fn truncate_to(path: &Path, bytes: u64) -> Result<(), AuthStoreError> {
 mod tests {
     use super::*;
     use crate::nonce::STORAGE_RECOVERY_MARGIN_SECS;
-    use wsnet_limits::AUTH_NONCE_LEN;
     use std::sync::atomic::{AtomicUsize, Ordering};
+    use wsnet_limits::AUTH_NONCE_LEN;
 
     static COUNTER: AtomicUsize = AtomicUsize::new(0);
 
@@ -921,12 +922,15 @@ mod tests {
     impl Scratch {
         fn new() -> Self {
             let unique = COUNTER.fetch_add(1, Ordering::SeqCst);
-            let dir = std::env::temp_dir().join(format!(
-                "wsnet-durable-{}-{unique}",
-                std::process::id()
-            ));
+            let dir =
+                std::env::temp_dir().join(format!("wsnet-durable-{}-{unique}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
-            fs::create_dir_all(&dir).unwrap_or_else(|error| panic!("cannot create the scratch directory {}: {error}", dir.display()));
+            fs::create_dir_all(&dir).unwrap_or_else(|error| {
+                panic!(
+                    "cannot create the scratch directory {}: {error}",
+                    dir.display()
+                )
+            });
             Scratch { dir }
         }
 
@@ -957,7 +961,10 @@ mod tests {
     fn crc32_matches_the_published_vectors() {
         assert_eq!(crc32(b""), 0x0000_0000);
         assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
-        assert_eq!(crc32(b"The quick brown fox jumps over the lazy dog"), 0x414F_A339);
+        assert_eq!(
+            crc32(b"The quick brown fox jumps over the lazy dog"),
+            0x414F_A339
+        );
     }
 
     #[test]
@@ -1060,7 +1067,11 @@ mod tests {
 
         // Lose exactly the final newline; every other byte is intact.
         let bytes = fs::read(&path).unwrap();
-        assert_eq!(bytes.last(), Some(&b'\n'), "the writer ends a record with \\n");
+        assert_eq!(
+            bytes.last(),
+            Some(&b'\n'),
+            "the writer ends a record with \\n"
+        );
         fs::write(&path, &bytes[..bytes.len() - 1]).unwrap();
 
         let mut reopened = DurableNonceStore::open(&path, config(), at(1_000)).unwrap();
@@ -1163,7 +1174,9 @@ mod tests {
             let wall = 1_000 + second;
             let now = Now::new(wall, (wall as u64) * 1_000);
             store.purge_expired(now);
-            store.register(key((second % 250) as u8), wall, now).unwrap();
+            store
+                .register(key((second % 250) as u8), wall, now)
+                .unwrap();
         }
         assert!(
             store.records_on_disk() <= store.len() + store.len() / 4 + COMPACT_SLACK_RECORDS + 1,
@@ -1174,12 +1187,7 @@ mod tests {
         drop(store);
 
         // And the compacted file still reloads to the same live set.
-        let reloaded = DurableNonceStore::open(
-            &path,
-            config,
-            Now::new(3_000, 3_000_000),
-        )
-        .unwrap();
+        let reloaded = DurableNonceStore::open(&path, config, Now::new(3_000, 3_000_000)).unwrap();
         assert_eq!(reloaded.loss_reason(), None);
         assert!(!reloaded.is_empty());
     }
@@ -1271,7 +1279,10 @@ mod tests {
             store
                 .register(key(1), base, now)
                 .expect("register a nonce inside the window");
-            assert!(store.loss_reason().is_none(), "a clean store is not on hold");
+            assert!(
+                store.loss_reason().is_none(),
+                "a clean store is not on hold"
+            );
         }
         let mut log = fs::read(&path).expect("read the log");
         log.extend_from_slice(b"junk that is not a record");
@@ -1379,7 +1390,10 @@ mod tests {
         fs::write(&path, b"this is not a nonce log\n").expect("write junk");
         {
             let store = DurableNonceStore::open(&path, config(), now).expect("open");
-            assert!(store.loss_reason().is_some(), "damage must suspend the claim");
+            assert!(
+                store.loss_reason().is_some(),
+                "damage must suspend the claim"
+            );
             assert!(
                 store.state_path().exists(),
                 "the hold must be recorded before the log is replaced"
@@ -1435,7 +1449,10 @@ mod tests {
         store
             .register(key(1), base, at(base))
             .expect("register a nonce inside the window");
-        assert!(store.state_path().exists(), "the first run must be recorded");
+        assert!(
+            store.state_path().exists(),
+            "the first run must be recorded"
+        );
     }
 
     /// A state file that cannot be decoded leaves the store unable to say whether a
@@ -1481,7 +1498,9 @@ mod tests {
 
         // A clock a long way *before* the hold, i.e. moved backwards past it.
         let store = DurableNonceStore::open(&path, config(), at(1_600_000_000)).expect("open");
-        let reason = store.loss_reason().expect("the hold must still be in force");
+        let reason = store
+            .loss_reason()
+            .expect("the hold must still be in force");
         assert!(
             reason.contains("moved back"),
             "the reason must explain the clock: {reason}"
@@ -1498,8 +1517,7 @@ mod tests {
 
         fs::write(&path, b"this is not a nonce log\n").expect("write junk");
         for offset in [0i64, 10, 20, 30] {
-            let store =
-                DurableNonceStore::open(&path, config(), at(start + offset)).expect("open");
+            let store = DurableNonceStore::open(&path, config(), at(start + offset)).expect("open");
             let state = StoreState::load(&path)
                 .expect("state readable")
                 .expect("state exists");

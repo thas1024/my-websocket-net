@@ -236,12 +236,7 @@ impl Registry {
     ///
     /// Returns `true` when an earlier lease (a different session or epoch) was
     /// replaced, which the caller can log as a reconnect rather than a duplicate.
-    pub fn register_ready(
-        &mut self,
-        node_id: &str,
-        session_id: [u8; 16],
-        epoch: [u8; 16],
-    ) -> bool {
+    pub fn register_ready(&mut self, node_id: &str, session_id: [u8; 16], epoch: [u8; 16]) -> bool {
         let replaced = self
             .nodes
             .get(node_id)
@@ -794,7 +789,9 @@ mod tests {
         // callback.
         let lease = registry.node("client-a").expect("the new lease survives");
         assert_eq!((lease.session_id, lease.epoch), (S1, E3));
-        let service = registry.lookup("client-a", "web").expect("service survives");
+        let service = registry
+            .lookup("client-a", "web")
+            .expect("service survives");
         assert_eq!(service.target, "127.0.0.1:10000");
         assert_eq!(service.revision, 1);
 

@@ -509,7 +509,9 @@ async fn self_loops_and_repeats_are_refused_without_poisoning_the_session() {
                 );
             }
             Ok(_) => panic!("`{via:?}` must be refused, but it opened a stream"),
-            Err(other) => panic!("`{via:?}` must be refused for choosing `{expected}`, got {other}"),
+            Err(other) => {
+                panic!("`{via:?}` must be refused for choosing `{expected}`, got {other}")
+            }
         }
     }
     assert_eq!(

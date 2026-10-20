@@ -304,7 +304,10 @@ fn drain_downlink(
 }
 
 fn owned_carrier_response(carrier: Carrier, envelopes: Vec<OutboundPayload>) -> Response {
-    let source_bytes: Vec<Vec<u8>> = envelopes.iter().map(|payload| payload.as_bytes().to_vec()).collect();
+    let source_bytes: Vec<Vec<u8>> = envelopes
+        .iter()
+        .map(|payload| payload.as_bytes().to_vec())
+        .collect();
     match carrier.encode(&source_bytes) {
         Ok(bytes) => {
             let payload = OutboundPayload::encoded(bytes, envelopes);
@@ -312,7 +315,8 @@ fn owned_carrier_response(carrier: Carrier, envelopes: Vec<OutboundPayload>) -> 
                 .status(StatusCode::OK)
                 .header(CONTENT_TYPE, content_type(carrier))
                 .header(CACHE_CONTROL, "no-store")
-                .body(Body::from(payload.into_bytes())) {
+                .body(Body::from(payload.into_bytes()))
+            {
                 Ok(response) => response,
                 Err(_) => plain(StatusCode::INTERNAL_SERVER_ERROR),
             }
@@ -1033,7 +1037,9 @@ async fn run_socket(
                         // This holds the original shared allocation and its liability
                         // lease through the native websocket send/flush boundary.
                         drop(envelope);
-                        if sent.is_err() { break; }
+                        if sent.is_err() {
+                            break;
+                        }
                     }
                 }
                 Err(RecvError::Lagged(missed)) => {

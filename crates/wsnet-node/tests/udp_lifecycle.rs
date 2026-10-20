@@ -71,8 +71,12 @@ fn psk_hex() -> String {
 fn scratch_dir(name: &str) -> PathBuf {
     let mut dir = std::env::temp_dir();
     dir.push(format!("wsnet-r09-{}-{name}", std::process::id()));
-    std::fs::create_dir_all(&dir)
-        .unwrap_or_else(|error| panic!("cannot create the scratch directory {}: {error}", dir.display()));
+    std::fs::create_dir_all(&dir).unwrap_or_else(|error| {
+        panic!(
+            "cannot create the scratch directory {}: {error}",
+            dir.display()
+        )
+    });
     dir
 }
 
@@ -266,10 +270,16 @@ async fn start_node(
 async fn wait_ready(node: &Arc<Node>, hub_id: &str) {
     let deadline = Instant::now() + WAIT;
     loop {
-        if node.session(hub_id).is_some_and(|session| session.is_ready()) {
+        if node
+            .session(hub_id)
+            .is_some_and(|session| session.is_ready())
+        {
             return;
         }
-        assert!(Instant::now() < deadline, "the node never reached Ready on {hub_id}");
+        assert!(
+            Instant::now() < deadline,
+            "the node never reached Ready on {hub_id}"
+        );
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
 }
@@ -299,7 +309,10 @@ async fn udp_associate(addr: SocketAddr) -> Result<(TcpStream, SocketAddr), Repl
         .await
         .expect("connect timed out")
         .expect("connect");
-    stream.write_all(&[0x05, 0x01, 0x00]).await.expect("greeting");
+    stream
+        .write_all(&[0x05, 0x01, 0x00])
+        .await
+        .expect("greeting");
     let mut method = [0u8; 2];
     stream.read_exact(&mut method).await.expect("method reply");
     assert_eq!(method, [0x05, 0x00], "the node must accept no-auth");
@@ -415,7 +428,10 @@ async fn two_associations_with_two_targets_each_do_not_cross() {
     let (_control_two, bind_two) = udp_associate(socks)
         .await
         .expect("datagram inbound is enabled, so the second association must succeed");
-    assert_ne!(bind_one, bind_two, "each association owns its own relay socket");
+    assert_ne!(
+        bind_one, bind_two,
+        "each association owns its own relay socket"
+    );
 
     let client_one = UdpSocket::bind("127.0.0.1:0").await.expect("client one");
     let client_two = UdpSocket::bind("127.0.0.1:0").await.expect("client two");
@@ -459,9 +475,17 @@ async fn two_associations_with_two_targets_each_do_not_cross() {
                 "{name} association: the header must name the target address"
             );
             if reply.payload.starts_with(b"ONE:") {
-                assert_eq!(reply.port, target_one.port(), "{name}: header port vs payload tag");
+                assert_eq!(
+                    reply.port,
+                    target_one.port(),
+                    "{name}: header port vs payload tag"
+                );
             } else {
-                assert_eq!(reply.port, target_two.port(), "{name}: header port vs payload tag");
+                assert_eq!(
+                    reply.port,
+                    target_two.port(),
+                    "{name}: header port vs payload tag"
+                );
             }
             seen.push(reply.payload);
         }
@@ -475,13 +499,27 @@ async fn two_associations_with_two_targets_each_do_not_cross() {
     }
 
     // Each target really received three datagrams from each association.
-    assert_eq!(count_one.load(Ordering::SeqCst), 6, "target one's own count");
-    assert_eq!(count_two.load(Ordering::SeqCst), 6, "target two's own count");
+    assert_eq!(
+        count_one.load(Ordering::SeqCst),
+        6,
+        "target one's own count"
+    );
+    assert_eq!(
+        count_two.load(Ordering::SeqCst),
+        6,
+        "target two's own count"
+    );
 
     let stats = node.udp_route_stats();
     assert_eq!(stats.associations_started, 2);
-    assert_eq!(stats.hub_pinned, 2, "each association pinned exactly one Hub");
-    assert_eq!(stats.routes_opened, 4, "each (association, target) is one route");
+    assert_eq!(
+        stats.hub_pinned, 2,
+        "each association pinned exactly one Hub"
+    );
+    assert_eq!(
+        stats.routes_opened, 4,
+        "each (association, target) is one route"
+    );
     assert_eq!(stats.live_routes, 4);
     assert_eq!(stats.targets, 4);
 
@@ -532,7 +570,11 @@ async fn frag_oversized_and_truncated_datagrams_are_dropped_whole() {
         1,
         "a non-zero FRAG must be counted as dropped"
     );
-    assert_eq!(count.load(Ordering::SeqCst), 1, "the fragment must not reach the target");
+    assert_eq!(
+        count.load(Ordering::SeqCst),
+        1,
+        "the fragment must not reach the target"
+    );
 
     // A payload over the accepted bound is dropped whole, never delivered short.
     // Two sizes cover both the "too large" and the "read was truncated" paths.
@@ -570,7 +612,11 @@ async fn frag_oversized_and_truncated_datagrams_are_dropped_whole() {
         .await
         .expect("send");
     tokio::time::sleep(Duration::from_millis(500)).await;
-    assert_eq!(count.load(Ordering::SeqCst), 2, "the legal maximum is forwarded");
+    assert_eq!(
+        count.load(Ordering::SeqCst),
+        2,
+        "the legal maximum is forwarded"
+    );
 
     node.shutdown();
     hub_task.abort();
@@ -692,7 +738,10 @@ async fn a_burst_is_bounded_by_the_route_queue_and_accounted_for() {
     loop {
         let stats = node.udp_route_stats();
         peak = peak.max(stats.queued);
-        assert!(stats.queued <= cap, "the route queue must respect its cap: {stats:?}");
+        assert!(
+            stats.queued <= cap,
+            "the route queue must respect its cap: {stats:?}"
+        );
         if count.load(Ordering::SeqCst) >= sent || Instant::now() > deadline {
             break;
         }
@@ -712,7 +761,10 @@ async fn a_burst_is_bounded_by_the_route_queue_and_accounted_for() {
         accounted, sent as u64,
         "delivered plus the producer's counted drops must equal what the client sent: {stats:?}"
     );
-    assert!(stats.peak_queued <= cap as u64, "the observed peak must respect the cap");
+    assert!(
+        stats.peak_queued <= cap as u64,
+        "the observed peak must respect the cap"
+    );
     assert!(peak <= cap, "the sampled depth must respect the cap");
     let socks = node.socks_stats().expect("the listener is running");
     assert_eq!(
@@ -761,7 +813,10 @@ async fn ipv6_loopback_is_exercised_for_real() {
     let (node, socks) = start_node(&[("hub-a", port)], &key, "[::1]:0", None)
         .await
         .expect("start the caller on the IPv6 loopback");
-    assert!(socks.is_ipv6(), "the node must have bound an IPv6 listener: {socks}");
+    assert!(
+        socks.is_ipv6(),
+        "the node must have bound an IPv6 listener: {socks}"
+    );
 
     let (_control, bind) = udp_associate(socks).await.expect("the association");
     assert!(
@@ -818,24 +873,25 @@ async fn socks_udp_advertise_is_a_single_optional_field_with_family_validation()
     default_node.shutdown();
 
     // A configured address is what the client is told to use, and it really works.
-    let (node, socks) = start_node(
-        &[("hub-a", port)],
-        &key,
-        "127.0.0.1:0",
-        Some("127.0.0.5:0"),
-    )
-    .await
-    .expect("start the advertising caller");
+    let (node, socks) = start_node(&[("hub-a", port)], &key, "127.0.0.1:0", Some("127.0.0.5:0"))
+        .await
+        .expect("start the advertising caller");
     let (target, count) = spawn_udp_echo(b"ADV:", "127.0.0.1:0")
         .await
         .expect("bind the target");
     let (_control, bind) = udp_associate(socks).await.expect("the association");
     assert_eq!(
         bind.ip(),
-        "127.0.0.5".parse::<IpAddr>().expect("the advertised address"),
+        "127.0.0.5"
+            .parse::<IpAddr>()
+            .expect("the advertised address"),
         "the configured address must be advertised"
     );
-    assert_ne!(bind.port(), 0, "the advertised port must be the real bound one");
+    assert_ne!(
+        bind.port(),
+        0,
+        "the advertised port must be the real bound one"
+    );
     let client = UdpSocket::bind("127.0.0.1:0").await.expect("client");
     let ipv4 = SocksTarget::Ip("127.0.0.1".parse().expect("loopback"));
     client
@@ -857,7 +913,9 @@ async fn socks_udp_advertise_is_a_single_optional_field_with_family_validation()
         Some("[::1]:0"),
     ))
     .map_err(|error| error.to_string())
-    .and_then(|config| Node::build(config, NodeOptions::default()).map_err(|error| error.to_string()));
+    .and_then(|config| {
+        Node::build(config, NodeOptions::default()).map_err(|error| error.to_string())
+    });
     assert!(
         mismatched.is_err(),
         "an IPv6 advertise with an IPv4 listener must be refused at build time"
@@ -901,9 +959,14 @@ async fn a_socks_association_keeps_its_hub_and_only_a_fresh_one_uses_the_backup(
         .await
         .expect("bind the second target");
 
-    let (node, socks) = start_node(&[("hub-a", port_a), ("hub-b", port_b)], &key, "127.0.0.1:0", None)
-        .await
-        .expect("start the caller");
+    let (node, socks) = start_node(
+        &[("hub-a", port_a), ("hub-b", port_b)],
+        &key,
+        "127.0.0.1:0",
+        None,
+    )
+    .await
+    .expect("start the caller");
     // Both Hubs are Ready and advertise pub-*/web as tcp; selection uses the real
     // directories, not an injected Hub id.
     wait_directory(&node, "hub-a", "pub-a").await;
@@ -914,8 +977,14 @@ async fn a_socks_association_keeps_its_hub_and_only_a_fresh_one_uses_the_backup(
     // it may still be lazy. `associations_started` moving without `hub_pinned` is
     // exactly that state.
     let before_first_datagram = node.udp_route_stats();
-    assert_eq!(before_first_datagram.hub_pinned, 0, "an empty scope has no Hub");
-    assert_eq!(before_first_datagram.routes_opened, 0, "an empty scope opens nothing");
+    assert_eq!(
+        before_first_datagram.hub_pinned, 0,
+        "an empty scope has no Hub"
+    );
+    assert_eq!(
+        before_first_datagram.routes_opened, 0,
+        "an empty scope opens nothing"
+    );
     let client = UdpSocket::bind("127.0.0.1:0").await.expect("client");
     let ipv4 = SocksTarget::Ip("127.0.0.1".parse().expect("loopback"));
     client
@@ -925,8 +994,11 @@ async fn a_socks_association_keeps_its_hub_and_only_a_fresh_one_uses_the_backup(
     let reply = recv_reply(&client).await;
     assert_eq!(reply.payload, b"T1:on-a");
     wait_for("the first Hub carries the association", || {
-        node.session("hub-a").is_some_and(|session| session.stream_count() == 1)
-            && node.session("hub-b").is_some_and(|session| session.stream_count() == 0)
+        node.session("hub-a")
+            .is_some_and(|session| session.stream_count() == 1)
+            && node
+                .session("hub-b")
+                .is_some_and(|session| session.stream_count() == 0)
     })
     .await;
     assert_eq!(
@@ -939,7 +1011,9 @@ async fn a_socks_association_keeps_its_hub_and_only_a_fresh_one_uses_the_backup(
     // degrades and stops being a selection candidate.
     task_a.abort();
     wait_for("Hub A stops being Ready for selection", || {
-        !node.session("hub-a").is_some_and(|session| session.is_ready())
+        !node
+            .session("hub-a")
+            .is_some_and(|session| session.is_ready())
     })
     .await;
 
@@ -956,7 +1030,11 @@ async fn a_socks_association_keeps_its_hub_and_only_a_fresh_one_uses_the_backup(
         before_b,
         "the failed Hub's scope must not migrate its new target to the backup"
     );
-    assert_eq!(count_two.load(Ordering::SeqCst), 0, "Hub B's target was not used");
+    assert_eq!(
+        count_two.load(Ordering::SeqCst),
+        0,
+        "Hub B's target was not used"
+    );
     assert_eq!(
         node.session("hub-b")
             .expect("the backup session")
@@ -979,22 +1057,34 @@ async fn a_socks_association_keeps_its_hub_and_only_a_fresh_one_uses_the_backup(
         .expect("send");
     let reply = recv_reply(&fresh_client).await;
     assert_eq!(reply.payload, b"T2:fresh");
-    wait_for("the fresh association is placed on the Ready backup", || {
-        node.session("hub-b").is_some_and(|session| session.stream_count() == 1)
-            && hub_b.active_stream_task_count() == 1
-    })
+    wait_for(
+        "the fresh association is placed on the Ready backup",
+        || {
+            node.session("hub-b")
+                .is_some_and(|session| session.stream_count() == 1)
+                && hub_b.active_stream_task_count() == 1
+        },
+    )
     .await;
     assert_eq!(count_two.load(Ordering::SeqCst), 1);
 
     let stats = node.udp_route_stats();
-    assert_eq!(stats.associations_started, 2, "a fresh scope is a new association");
-    assert_eq!(stats.hub_pinned, 2, "each association pinned its own Hub on first datagram");
+    assert_eq!(
+        stats.associations_started, 2,
+        "a fresh scope is a new association"
+    );
+    assert_eq!(
+        stats.hub_pinned, 2,
+        "each association pinned its own Hub on first datagram"
+    );
 
     // With the backup gone too, a third fresh scope must fail rather than invent a
     // path: no route, no target, and the selection failure is counted.
     task_b.abort();
     wait_for("Hub B stops being Ready for selection", || {
-        !node.session("hub-b").is_some_and(|session| session.is_ready())
+        !node
+            .session("hub-b")
+            .is_some_and(|session| session.is_ready())
     })
     .await;
     let opened_before = node.udp_route_stats().routes_opened;
@@ -1102,7 +1192,9 @@ async fn an_unconfirmed_open_on_a_failed_hub_still_releases_its_queued_datagram(
     // `Open` any more.
     task_a.abort();
     wait_for("Hub A stops being Ready for selection", || {
-        !node.session("hub-a").is_some_and(|session| session.is_ready())
+        !node
+            .session("hub-a")
+            .is_some_and(|session| session.is_ready())
     })
     .await;
 
@@ -1159,9 +1251,7 @@ async fn an_unconfirmed_open_on_a_failed_hub_still_releases_its_queued_datagram(
     drop(control);
     wait_for("the route owners exit", || {
         let stats = node.udp_route_stats();
-        stats.live_routes == 0
-            && stats.targets == 0
-            && stats.routes_exited == stats.routes_opened
+        stats.live_routes == 0 && stats.targets == 0 && stats.routes_exited == stats.routes_opened
     })
     .await;
     let settled = node.udp_route_stats();
@@ -1217,23 +1307,26 @@ async fn local_forward_first_packet_and_fresh_generation_after_a_real_failure() 
         .await
         .expect("bind the forward target");
 
-    let (node, _socks) = start_node(&[("hub-a", port_a), ("hub-b", port_b)], &key, "127.0.0.1:0", None)
-        .await
-        .expect("start the caller");
+    let (node, _socks) = start_node(
+        &[("hub-a", port_a), ("hub-b", port_b)],
+        &key,
+        "127.0.0.1:0",
+        None,
+    )
+    .await
+    .expect("start the caller");
 
     let manager = node
         .runtime()
         .forwards()
         .expect("a started node exposes its forward manager");
     let forward = manager
-        .add(
-            ForwardSpec::new(
-                "udp-e4",
-                "127.0.0.1:0",
-                Proto::Udp,
-                Destination::address(target.ip().to_string(), target.port()),
-            ),
-        )
+        .add(ForwardSpec::new(
+            "udp-e4",
+            "127.0.0.1:0",
+            Proto::Udp,
+            Destination::address(target.ip().to_string(), target.port()),
+        ))
         .expect("the UDP forward binds");
     let listen = forward.listen_addr();
 
@@ -1250,9 +1343,14 @@ async fn local_forward_first_packet_and_fresh_generation_after_a_real_failure() 
         .expect("a single datagram must be enough to reach the target and come back")
         .expect("recv");
     assert_eq!(&buffer[..len], b"FW:first");
-    assert_eq!(count.load(Ordering::SeqCst), 1, "the target received exactly one datagram");
+    assert_eq!(
+        count.load(Ordering::SeqCst),
+        1,
+        "the target received exactly one datagram"
+    );
     wait_for("Hub A carries the first Local Forward association", || {
-        node.session("hub-a").is_some_and(|session| session.stream_count() == 1)
+        node.session("hub-a")
+            .is_some_and(|session| session.stream_count() == 1)
     })
     .await;
     let first = manager
@@ -1266,8 +1364,15 @@ async fn local_forward_first_packet_and_fresh_generation_after_a_real_failure() 
     client.send_to(&oversized, listen).await.expect("send");
     tokio::time::sleep(Duration::from_millis(300)).await;
     let stats = manager.udp_stats("udp-e4").expect("stats");
-    assert_eq!(stats.oversized_dropped, 1, "an oversized datagram is counted once");
-    assert_eq!(count.load(Ordering::SeqCst), 1, "it must not reach the target");
+    assert_eq!(
+        stats.oversized_dropped, 1,
+        "an oversized datagram is counted once"
+    );
+    assert_eq!(
+        count.load(Ordering::SeqCst),
+        1,
+        "it must not reach the target"
+    );
 
     // A real failure: Hub A stops serving. The old owner's session dies, its
     // association finishes and releases its tuple.
@@ -1278,12 +1383,17 @@ async fn local_forward_first_packet_and_fresh_generation_after_a_real_failure() 
     })
     .await;
     wait_for("Hub A stops carrying the forward", || {
-        node.session("hub-a").is_some_and(|session| session.stream_count() == 0)
-            || !node.session("hub-a").is_some_and(|session| session.is_ready())
+        node.session("hub-a")
+            .is_some_and(|session| session.stream_count() == 0)
+            || !node
+                .session("hub-a")
+                .is_some_and(|session| session.is_ready())
     })
     .await;
     wait_for("Hub A stops being Ready for selection", || {
-        !node.session("hub-a").is_some_and(|session| session.is_ready())
+        !node
+            .session("hub-a")
+            .is_some_and(|session| session.is_ready())
     })
     .await;
 
@@ -1303,11 +1413,19 @@ async fn local_forward_first_packet_and_fresh_generation_after_a_real_failure() 
         second > first,
         "the fresh association must be a new owner, not the old one: {first} -> {second}"
     );
-    wait_for("the fresh association is placed on the Ready backup", || {
-        node.session("hub-b").is_some_and(|session| session.stream_count() == 1)
-    })
+    wait_for(
+        "the fresh association is placed on the Ready backup",
+        || {
+            node.session("hub-b")
+                .is_some_and(|session| session.stream_count() == 1)
+        },
+    )
     .await;
-    assert_eq!(count.load(Ordering::SeqCst), 2, "only the two real datagrams arrived");
+    assert_eq!(
+        count.load(Ordering::SeqCst),
+        2,
+        "only the two real datagrams arrived"
+    );
 
     node.shutdown();
     task_b.abort();
@@ -1341,7 +1459,10 @@ async fn a_non_loopback_udp_forward_still_requires_an_allowlist() {
         Destination::address("127.0.0.1", 9),
     ));
     assert!(
-        matches!(refused, Err(wsnet_forward::ForwardError::AllowListRequired { .. })),
+        matches!(
+            refused,
+            Err(wsnet_forward::ForwardError::AllowListRequired { .. })
+        ),
         "a non-loopback UDP listener without allow_from must be refused: {refused:?}"
     );
 
@@ -1356,7 +1477,10 @@ async fn a_non_loopback_udp_forward_still_requires_an_allowlist() {
         )
         .with_allow_from(vec!["127.0.0.0/8".to_string()]),
     );
-    assert!(accepted.is_ok(), "an allowlisted non-loopback UDP listener binds");
+    assert!(
+        accepted.is_ok(),
+        "an allowlisted non-loopback UDP listener binds"
+    );
     let allowed = accepted.expect("checked above");
     assert_eq!(manager.active_flows("udp-allow"), Some(0));
 
@@ -1369,17 +1493,14 @@ async fn a_non_loopback_udp_forward_still_requires_an_allowlist() {
     );
     let client_one = UdpSocket::bind("127.0.0.1:0").await.expect("client one");
     let client_two = UdpSocket::bind("127.0.0.1:0").await.expect("client two");
-    client_one
-        .send_to(b"one", destination)
-        .await
-        .expect("send");
-    client_two
-        .send_to(b"two", destination)
-        .await
-        .expect("send");
+    client_one.send_to(b"one", destination).await.expect("send");
+    client_two.send_to(b"two", destination).await.expect("send");
     tokio::time::sleep(Duration::from_millis(500)).await;
     let stats = manager.udp_stats("udp-allow").expect("stats");
-    assert_eq!(stats.associations, 2, "each source tuple is its own association");
+    assert_eq!(
+        stats.associations, 2,
+        "each source tuple is its own association"
+    );
     assert_eq!(stats.live_tasks, 2, "each association has its own task");
 
     node.shutdown();

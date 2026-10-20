@@ -60,9 +60,7 @@ use proxy::{
 use wsnet_config::{ClientConfig, ServerConfig};
 use wsnet_hub::{Hub, NodeSecrets};
 use wsnet_node::{Node, NodeOptions, WsTransportFactory};
-use wsnet_socks::{
-    encode_target, encode_udp_datagram, Command, ReplyCode, SocksTarget, UdpHeader,
-};
+use wsnet_socks::{encode_target, encode_udp_datagram, Command, ReplyCode, SocksTarget, UdpHeader};
 
 /// Installs the tracing subscriber the *shipped* code logs through, so a run with
 /// `RUST_LOG` set exposes the real engine/carrier verdicts instead of silence.
@@ -151,7 +149,10 @@ fn scratch_dir(name: &str) -> PathBuf {
     let mut dir = std::env::temp_dir();
     dir.push(format!("wsnet-r08-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap_or_else(|error| {
-        panic!("cannot create the scratch directory {}: {error}", dir.display())
+        panic!(
+            "cannot create the scratch directory {}: {error}",
+            dir.display()
+        )
     });
     dir
 }
@@ -890,7 +891,10 @@ impl Harness {
     /// Starts a real Hub and a real node. `proxy_fault` is `None` for a direct
     /// connection and `Some(false)`/`Some(true)` for the shipped proxy without and
     /// with the data-sized hold. `udp_enabled` is the node's section 7.4 switch.
-    async fn start(hold_data_posts: Option<bool>, udp_enabled: bool) -> (Harness, Arc<AtomicUsize>) {
+    async fn start(
+        hold_data_posts: Option<bool>,
+        udp_enabled: bool,
+    ) -> (Harness, Arc<AtomicUsize>) {
         Harness::start_with("post", hold_data_posts, udp_enabled).await
     }
 
@@ -1275,10 +1279,7 @@ async fn r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline()
         16 * 1024,
         Arc::clone(&stop),
     ));
-    let big_reader = tokio::spawn(read_until_eof_counting(
-        big_reader,
-        Arc::clone(&echoed_big),
-    ));
+    let big_reader = tokio::spawn(read_until_eof_counting(big_reader, Arc::clone(&echoed_big)));
     let small_reader = tokio::spawn(read_until_eof_counting(
         small_reader,
         Arc::clone(&echoed_small),
@@ -1908,9 +1909,7 @@ async fn peer_flood_case(carrier: &str) {
     eprintln!(
         "R08 INGRESS flood peak_bytes={peak} peak_records={peak_records} spendable={} \
          capacity_bytes={} capacity_records={} samples={samples:?}",
-        idle.spendable_bytes,
-        idle.capacity_bytes,
-        idle.capacity_records
+        idle.spendable_bytes, idle.capacity_bytes, idle.capacity_records
     );
 
     // Drain every application socket and hold the path to its contract.
@@ -2084,8 +2083,7 @@ async fn r08_hub_fanout_residence_has_a_finite_numeric_byte_bound() {
         2 * wsnet_hub::CONTROL_OWNER_GENERATIONS + wsnet_hub::CONTROL_LIVENESS_PROBES
     );
     assert!(
-        (wsnet_hub::DATA_POST_LANES_PER_SET + wsnet_hub::DATA_POST_PROBES_PER_SET)
-            as u64
+        (wsnet_hub::DATA_POST_LANES_PER_SET + wsnet_hub::DATA_POST_PROBES_PER_SET) as u64
             <= wsnet_hub::DATA_POST_SUBSCRIBER_SLOTS as u64,
         "the shipped node's own carrier set plus its acceptance probe always fit"
     );
@@ -2105,11 +2103,11 @@ async fn r08_hub_fanout_residence_has_a_finite_numeric_byte_bound() {
     // residue against the shared staging budget and the WS pump parks at most one
     // envelope, so the worst case is `2 × (capacity + one response allowance) + 1
     // envelope` bytes — every factor from a shipped constant or a counter.
-    let node_staging_bound = (2 * (ingress.staging_capacity_bytes as u64
-        + wsnet_node::STAGED_RESPONSE_BYTES as u64))
+    let node_staging_bound = (2
+        * (ingress.staging_capacity_bytes as u64 + wsnet_node::STAGED_RESPONSE_BYTES as u64))
         .saturating_add(max_envelope);
-    let node_staging_records = (2 * (ingress.staging_capacity_records as u64
-        + wsnet_node::STAGED_RESPONSE_RECORDS as u64))
+    let node_staging_records = (2
+        * (ingress.staging_capacity_records as u64 + wsnet_node::STAGED_RESPONSE_RECORDS as u64))
         .saturating_add(1);
     // R08 E1: the frozen submission core's own caps, read from the core rather than
     // from a copy of its constants. A prepared instance's ciphertext is a `Bytes`
@@ -2495,7 +2493,10 @@ async fn r08_udp_multiflow_mixed_payloads_are_fair_and_never_spliced() {
     // Two real associations, each with its own relay socket and its own payload size.
     let (_control_a, relay_a) = udp_associate(socks).await;
     let (_control_b, relay_b) = udp_associate(socks).await;
-    assert_ne!(relay_a, relay_b, "each association gets its own relay socket");
+    assert_ne!(
+        relay_a, relay_b,
+        "each association gets its own relay socket"
+    );
     let client_a = UdpSocket::bind("127.0.0.1:0").await.expect("client A bind");
     let client_b = UdpSocket::bind("127.0.0.1:0").await.expect("client B bind");
 
@@ -2605,7 +2606,12 @@ async fn r08_udp_multiflow_mixed_payloads_are_fair_and_never_spliced() {
         let (mut bytes, mut count) = (0usize, 0usize);
         reading_a.send_modify(|readers| *readers += 1);
         while Instant::now() < collection_deadline {
-            match timeout(Duration::from_millis(250), client_a_drain.recv_from(&mut buf)).await {
+            match timeout(
+                Duration::from_millis(250),
+                client_a_drain.recv_from(&mut buf),
+            )
+            .await
+            {
                 Ok(Ok((len, _))) => {
                     let (header, offset) = UdpHeader::parse(&buf[..len]).expect("valid header");
                     assert_eq!(header.frag, 0);
@@ -2642,7 +2648,12 @@ async fn r08_udp_multiflow_mixed_payloads_are_fair_and_never_spliced() {
         let (mut bytes, mut count) = (0usize, 0usize);
         reading_b.send_modify(|readers| *readers += 1);
         while Instant::now() < collection_deadline {
-            match timeout(Duration::from_millis(250), client_b_drain.recv_from(&mut buf)).await {
+            match timeout(
+                Duration::from_millis(250),
+                client_b_drain.recv_from(&mut buf),
+            )
+            .await
+            {
                 Ok(Ok((len, _))) => {
                     let (header, offset) = UdpHeader::parse(&buf[..len]).expect("valid header");
                     assert_eq!(header.frag, 0);

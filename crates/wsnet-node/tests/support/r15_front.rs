@@ -110,7 +110,10 @@ impl FrontEnv {
             front_script.display(),
             root.display()
         );
-        assert_ne!(ca_file, other_ca_file, "the negative control must be a different CA");
+        assert_ne!(
+            ca_file, other_ca_file,
+            "the negative control must be a different CA"
+        );
         assert_eq!(
             tls_url,
             format!("https://127.0.0.1:{TLS_PORT}"),
@@ -127,7 +130,10 @@ impl FrontEnv {
         );
         for (label, path) in [("CA", &ca_file), ("other CA", &other_ca_file)] {
             assert!(
-                std::fs::metadata(path).expect("inspect R15 certificate").len() > 0,
+                std::fs::metadata(path)
+                    .expect("inspect R15 certificate")
+                    .len()
+                    > 0,
                 "R15 {label} file must not be empty"
             );
         }
@@ -154,9 +160,9 @@ impl FrontEnv {
     /// the requested leaf before the gate dials it. The script never touches a system
     /// service and only ever signals the PID in the owned prefix's pid file.
     pub fn switch_certificate(&self, stem: &str) {
-        self.run_front(&["cert", stem]);        // `start-front.sh` already compared the served leaf with the requested one;
-        // this is the second, independent check that the file it copied is the one the
-        // fixture PKI holds.
+        self.run_front(&["cert", stem]); // `start-front.sh` already compared the served leaf with the requested one;
+                                         // this is the second, independent check that the file it copied is the one the
+                                         // fixture PKI holds.
         let stem_path = self.cert_dir.join(format!("leaf-{stem}-fullchain.pem"));
         assert!(
             stem_path.is_file() && std::fs::metadata(&stem_path).expect("stat stem").len() > 0,
@@ -183,14 +189,14 @@ impl FrontEnv {
             .args(args)
             .output()
             .unwrap_or_else(|error| {
-                panic!("run the owned front control {} {args:?}: {error}", self.front_script.display())
+                panic!(
+                    "run the owned front control {} {args:?}: {error}",
+                    self.front_script.display()
+                )
             });
         let stdout = String::from_utf8_lossy(&output.stdout);
         let stderr = String::from_utf8_lossy(&output.stderr);
-        println!(
-            "R15_FRONT_CONTROL args={args:?} status={:?}",
-            output.status
-        );
+        println!("R15_FRONT_CONTROL args={args:?} status={:?}", output.status);
         println!("{stdout}");
         if !stderr.is_empty() {
             println!("R15_FRONT_CONTROL_STDERR {stderr}");
@@ -265,7 +271,10 @@ impl CellEnv {
                     seconds, 15,
                     "the coder's SELF wiring cell runs each of the four cells once for 15 s"
                 );
-                assert_eq!(repeat, 1, "the SELF wiring run has exactly one repeat per cell");
+                assert_eq!(
+                    repeat, 1,
+                    "the SELF wiring run has exactly one repeat per cell"
+                );
             }
             "formal" => {
                 assert_eq!(
@@ -420,7 +429,10 @@ impl PublicTlsEnv {
                 entries
                     .filter_map(Result::ok)
                     .filter(|entry| {
-                        entry.file_name().to_string_lossy().ends_with(".receipt.txt")
+                        entry
+                            .file_name()
+                            .to_string_lossy()
+                            .ends_with(".receipt.txt")
                     })
                     .count()
             })
@@ -435,9 +447,11 @@ impl PublicTlsEnv {
             "the public TLS-only attempt budget is exhausted at reservation time: {used}/{PUBLIC_ATTEMPT_CAP}"
         );
         let started = utc_now();
-        let path = self
-            .receipts_dir
-            .join(format!("{started}-attempt{}-{}.receipt.txt", used + 1, self.label));
+        let path = self.receipts_dir.join(format!(
+            "{started}-attempt{}-{}.receipt.txt",
+            used + 1,
+            self.label
+        ));
         let body = format!(
             "label={label}\nattempt_index={index}\nstarted_utc={started}\nhost={host} port={port}\n\
              scope=DNS+TCP+TLS only; no HTTP request, no WS frame, no application/Auth/business/background payload\n\
@@ -449,8 +463,9 @@ impl PublicTlsEnv {
             port = self.port,
             pid = std::process::id(),
         );
-        std::fs::write(&path, body)
-            .unwrap_or_else(|error| panic!("write the attempt receipt {}: {error}", path.display()));
+        std::fs::write(&path, body).unwrap_or_else(|error| {
+            panic!("write the attempt receipt {}: {error}", path.display())
+        });
         path
     }
 
@@ -465,7 +480,9 @@ impl PublicTlsEnv {
         let mut file = std::fs::OpenOptions::new()
             .append(true)
             .open(receipt)
-            .unwrap_or_else(|error| panic!("append the attempt receipt {}: {error}", receipt.display()));
+            .unwrap_or_else(|error| {
+                panic!("append the attempt receipt {}: {error}", receipt.display())
+            });
         writeln!(
             file,
             "---\nfinished_utc={}\nresult={}\nattempts_used_total={}\n",
@@ -495,7 +512,8 @@ pub async fn public_tls_only_handshake(
         .map_err(|error| format!("dns+tcp: {error}"))?;
     // The server name is the configured host itself, so rustls verifies the SAN and
     // the chain exactly as it does on the carrier path.
-    let name = ServerName::try_from(host.to_string()).map_err(|error| format!("server name: {error}"))?;
+    let name =
+        ServerName::try_from(host.to_string()).map_err(|error| format!("server name: {error}"))?;
     let connector = tokio_rustls::TlsConnector::from(Arc::clone(config));
     let stream = connector
         .connect(name, tcp)

@@ -424,7 +424,8 @@ impl GateState {
             .max()
             .unwrap_or(attempt.0)
             .max(attempt.0);
-        self.revoked_attempt_floor = Some(self.revoked_attempt_floor.map_or(floor, |f| f.max(floor)));
+        self.revoked_attempt_floor =
+            Some(self.revoked_attempt_floor.map_or(floor, |f| f.max(floor)));
         self.revoked_attempt_count = 0;
         true
     }
@@ -722,9 +723,7 @@ impl CoreState {
         generation: SenderGeneration,
         attempt: AttemptId,
     ) -> Result<SubmissionCharge, FirstDataRefusal> {
-        let gate = self
-            .enter_gate()
-            .map_err(|_| FirstDataRefusal::Reentrant)?;
+        let gate = self.enter_gate().map_err(|_| FirstDataRefusal::Reentrant)?;
         if gate.is_closed() {
             drop(gate);
             return Err(FirstDataRefusal::Closed);
@@ -1864,11 +1863,7 @@ impl SubmissionCore {
                 // Ordered data that is already exposed no longer pins the span;
                 // a required instance keeps its slot until it is released, so a
                 // later allocation cannot pass it by a whole replay window.
-                if !instance
-                    .inner
-                    .lane
-                    .is_some_and(BusinessLane::is_required)
-                {
+                if !instance.inner.lane.is_some_and(BusinessLane::is_required) {
                     if let Some(index) = instance.inner.release_protected() {
                         if let Ok(mut protected) = self.state.protected.lock() {
                             protected.remove(index);
@@ -2227,7 +2222,9 @@ mod tests {
     fn definite_refusal_is_unbilled_and_retries_the_same_cached_bytes() {
         let core = business_core(8);
         let record = core.budget().new_record(1000);
-        let prepared = core.prepare(&record, BusinessLane::Data, b"payload").unwrap();
+        let prepared = core
+            .prepare(&record, BusinessLane::Data, b"payload")
+            .unwrap();
         let packet_no = prepared.packet_no();
         let bytes = prepared.bytes().clone();
         let mut refusing = ScriptedSink::new(RawStart::NotStarted);
@@ -2284,7 +2281,11 @@ mod tests {
         // The recovered copy is a repeated physical submission, charged as such.
         assert_eq!(receipt.charge.original_payload, 0);
         assert_eq!(receipt.charge.repeated_payload, 1000);
-        assert_eq!(core.snapshot().recovery_spent, 1, "no refund on close/retry");
+        assert_eq!(
+            core.snapshot().recovery_spent,
+            1,
+            "no refund on close/retry"
+        );
     }
 
     /// The prepared-instance path holds its pre-reserve from `prepare` to `start`,
@@ -2300,14 +2301,18 @@ mod tests {
         core.set_test_clock(Some(now));
         let record = core.budget().new_record(1000);
         // One original establishes the rolling denominator.
-        let prepared = core.prepare(&record, BusinessLane::Data, b"original").unwrap();
+        let prepared = core
+            .prepare(&record, BusinessLane::Data, b"original")
+            .unwrap();
         let mut first_sink = ScriptedSink::new(RawStart::Accepted);
         assert_eq!(
             core.start(prepared, &mut first_sink).outcome,
             StartOutcome::Accepted
         );
         // A repeat is PREPARED at `now`: 200 rolling + 800 lifetime.
-        let repeat = core.prepare(&record, BusinessLane::Data, b"repeat").unwrap();
+        let repeat = core
+            .prepare(&record, BusinessLane::Data, b"repeat")
+            .unwrap();
         let reserved = core.snapshot();
         assert_eq!(
             (
@@ -2376,11 +2381,10 @@ mod tests {
         );
 
         let record = core.budget().new_record(1000);
-        assert!(
-            core.budget()
-                .submit_at(std::slice::from_ref(&record), now)
-                .is_ok()
-        );
+        assert!(core
+            .budget()
+            .submit_at(std::slice::from_ref(&record), now)
+            .is_ok());
         assert!(
             observer.has_changed().unwrap(),
             "a real debit publishes a change"
@@ -2479,7 +2483,9 @@ mod tests {
         let now = Instant::now();
         core.set_test_clock(Some(now));
         let block = core.budget().new_record(800);
-        let original = core.prepare(&block, BusinessLane::Data, b"original").unwrap();
+        let original = core
+            .prepare(&block, BusinessLane::Data, b"original")
+            .unwrap();
         let mut first_sink = ScriptedSink::new(RawStart::Accepted);
         assert_eq!(
             core.start(original, &mut first_sink).outcome,
@@ -2523,7 +2529,9 @@ mod tests {
     fn close_winning_the_gate_prohibits_every_later_start() {
         let core = business_core(8);
         let record = core.budget().new_record(1000);
-        let prepared = core.prepare(&record, BusinessLane::Data, b"payload").unwrap();
+        let prepared = core
+            .prepare(&record, BusinessLane::Data, b"payload")
+            .unwrap();
         core.close();
         let mut sink = ScriptedSink::new(RawStart::Accepted);
         let receipt = core.start(prepared, &mut sink);
@@ -2544,7 +2552,9 @@ mod tests {
     fn completed_close_blocks_a_waiting_start() {
         let core = Arc::new(business_core(8));
         let record = core.budget().new_record(1000);
-        let prepared = core.prepare(&record, BusinessLane::Data, b"payload").unwrap();
+        let prepared = core
+            .prepare(&record, BusinessLane::Data, b"payload")
+            .unwrap();
         // Hold the real gate, let a closer wait on it, then release: the closer
         // completes first, so the start that follows must be refused.
         let holder = core.state.gate.lock().unwrap();
@@ -2559,7 +2569,10 @@ mod tests {
         let receipt = core.start(prepared, &mut sink);
         assert_eq!(receipt.outcome, StartOutcome::NotStarted);
         assert!(matches!(receipt.error, Some(SubmissionError::Closed)));
-        assert!(sink.seen.is_empty(), "no backend call after completed close");
+        assert!(
+            sink.seen.is_empty(),
+            "no backend call after completed close"
+        );
         assert_eq!(core.attempts(), 0);
         assert_eq!(core.snapshot().original_payload, 0);
     }
@@ -2568,7 +2581,9 @@ mod tests {
     fn close_after_an_accepted_attempt_never_refunds_the_charge() {
         let core = business_core(8);
         let record = core.budget().new_record(1000);
-        let prepared = core.prepare(&record, BusinessLane::Data, b"payload").unwrap();
+        let prepared = core
+            .prepare(&record, BusinessLane::Data, b"payload")
+            .unwrap();
         let mut sink = ScriptedSink::new(RawStart::Uncertain);
         let receipt = core.start(prepared, &mut sink);
         assert_eq!(receipt.outcome, StartOutcome::Uncertain);
@@ -2603,7 +2618,9 @@ mod tests {
         }
         let core = Arc::new(business_core(8));
         let record = core.budget().new_record(100);
-        let prepared = core.prepare(&record, BusinessLane::Data, b"payload").unwrap();
+        let prepared = core
+            .prepare(&record, BusinessLane::Data, b"payload")
+            .unwrap();
         let mut sink = Reentrant {
             core: Arc::clone(&core),
         };
@@ -2617,12 +2634,17 @@ mod tests {
         let first = core.budget().new_record(100);
         let prepared = core.prepare(&first, BusinessLane::Data, b"one").unwrap();
         let mut sink = ScriptedSink::new(RawStart::Accepted);
-        assert_eq!(core.start(prepared, &mut sink).outcome, StartOutcome::Accepted);
+        assert_eq!(
+            core.start(prepared, &mut sink).outcome,
+            StartOutcome::Accepted
+        );
         assert_eq!(core.snapshot().history_len, 1);
         let second = core.budget().new_record(100);
         assert!(matches!(
             core.prepare(&second, BusinessLane::Data, b"two"),
-            Err(SubmissionError::Budget(BudgetAdmissionError::HistoryFull { .. }))
+            Err(SubmissionError::Budget(
+                BudgetAdmissionError::HistoryFull { .. }
+            ))
         ));
         assert!(!second.is_submitted());
         assert_eq!(core.snapshot().history_len, 1, "no live sample was evicted");
@@ -2654,7 +2676,10 @@ mod tests {
         }
         assert_eq!(core.next_unused(), Some(REPLAY_MAX_FORWARD_JUMP - 1));
         let (_, anchor, burned) = core.exposure_snapshot();
-        assert_eq!(anchor, 0, "a refused/abandoned attempt never advances exposure");
+        assert_eq!(
+            anchor, 0,
+            "a refused/abandoned attempt never advances exposure"
+        );
         assert!(burned >= REPLAY_MAX_FORWARD_JUMP - 1);
         // One more preparation is still inside the gap...
         let recovering = core.prepare_control(b"b").unwrap();
@@ -2687,7 +2712,11 @@ mod tests {
         let receipt = core.start(fin, &mut accepting);
         assert_eq!(receipt.outcome, StartOutcome::Uncertain);
         let fin_attempt = receipt.attempt.expect("required attempt");
-        assert_eq!(core.protected_instances(), 1, "required instance stays pinned");
+        assert_eq!(
+            core.protected_instances(),
+            1,
+            "required instance stays pinned"
+        );
         // Advance the allocation counter with control allocations that are
         // exposed, so only the required pin can refuse the next preparation.
         while core.next_unused().unwrap() < fin_packet + REPLAY_WINDOW {
@@ -2760,7 +2789,9 @@ mod tests {
         let core = business_core(8);
         let first_generation = core.current_generation();
         let record = core.new_business_record(1000);
-        let prepared = core.prepare(&record, BusinessLane::Data, b"payload").unwrap();
+        let prepared = core
+            .prepare(&record, BusinessLane::Data, b"payload")
+            .unwrap();
         let packet = prepared.packet_no();
         let mut sink = ScriptedSink::new(RawStart::Accepted);
         assert_eq!(
@@ -2791,8 +2822,15 @@ mod tests {
         let refused = core.start(stale, &mut sink);
         assert_eq!(refused.outcome, StartOutcome::NotStarted);
         assert!(matches!(refused.error, Some(SubmissionError::Revoked)));
-        assert!(sink.seen.is_empty(), "no backend call for a revoked capability");
-        assert_eq!(core.snapshot(), charged, "the refused start refunded nothing extra");
+        assert!(
+            sink.seen.is_empty(),
+            "no backend call for a revoked capability"
+        );
+        assert_eq!(
+            core.snapshot(),
+            charged,
+            "the refused start refunded nothing extra"
+        );
         let fresh = core.prepare(&record, BusinessLane::Data, b"fresh").unwrap();
         assert_eq!(fresh.generation(), second_generation);
         let mut sink = ScriptedSink::new(RawStart::Accepted);
@@ -2815,7 +2853,10 @@ mod tests {
         assert!(!core.cancel_generation(generation), "idempotent");
         // Both capabilities lose the gate and reach no backend; nothing is charged.
         let mut sink = ScriptedSink::new(RawStart::Accepted);
-        assert_eq!(core.start(first, &mut sink).outcome, StartOutcome::NotStarted);
+        assert_eq!(
+            core.start(first, &mut sink).outcome,
+            StartOutcome::NotStarted
+        );
         assert_eq!(
             core.start(second, &mut sink).outcome,
             StartOutcome::NotStarted
@@ -2896,7 +2937,10 @@ mod tests {
         let receipt = core.start(control.pop().unwrap(), &mut sink);
         assert_eq!(receipt.outcome, StartOutcome::Accepted);
         assert_eq!(receipt.charge, SubmissionCharge::default());
-        assert_eq!(core.snapshot().original_payload, before_control.original_payload);
+        assert_eq!(
+            core.snapshot().original_payload,
+            before_control.original_payload
+        );
         assert_eq!(core.attempts(), 1);
     }
 

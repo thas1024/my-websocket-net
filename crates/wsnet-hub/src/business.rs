@@ -1052,14 +1052,21 @@ mod tests {
     /// Nominates a POST response and takes a bounded batch, as the handler does.
     fn take_batch(entry: &SharedSession) -> Vec<BacklogItem> {
         let route = entry.nominate_route(RouteKind::PostResponse);
-        entry.take_accounted_batch(route, MAX_ACCOUNTED_BATCH_RECORDS, MAX_ACCOUNTED_BATCH_BYTES)
+        entry.take_accounted_batch(
+            route,
+            MAX_ACCOUNTED_BATCH_RECORDS,
+            MAX_ACCOUNTED_BATCH_BYTES,
+        )
     }
 
     #[test]
     fn route_authority_nominates_one_ready_route_and_stale_routes_lose_it() {
         let mut authority = RouteAuthority::default();
         let (ws, superseded) = authority.nominate(RouteKind::Ws);
-        assert!(superseded.is_none(), "the first nomination supersedes nothing");
+        assert!(
+            superseded.is_none(),
+            "the first nomination supersedes nothing"
+        );
         assert_eq!(ws.kind(), RouteKind::Ws);
         assert_eq!(ws.kind().name(), "ws");
         assert!(authority.is_current(ws));
@@ -1118,16 +1125,8 @@ mod tests {
     #[test]
     fn the_backlog_ledger_keeps_both_frozen_bounds() {
         assert!(BusinessBacklog::fits(0, 0, 1));
-        assert!(!BusinessBacklog::fits(
-            MAX_IN_FLIGHT_RECORDS as usize,
-            0,
-            1
-        ));
-        assert!(!BusinessBacklog::fits(
-            0,
-            SESSION_WINDOW_BYTES as usize,
-            1
-        ));
+        assert!(!BusinessBacklog::fits(MAX_IN_FLIGHT_RECORDS as usize, 0, 1));
+        assert!(!BusinessBacklog::fits(0, SESSION_WINDOW_BYTES as usize, 1));
 
         let mut backlog = BusinessBacklog::default();
         for payload in [
@@ -1250,7 +1249,12 @@ mod tests {
         let entry = session_entry([9; 16], [10; 16]);
         entry
             .handle
-            .send_business(MessageKind::Data, empty_metadata(), b"owned".to_vec(), Some(1))
+            .send_business(
+                MessageKind::Data,
+                empty_metadata(),
+                b"owned".to_vec(),
+                Some(1),
+            )
             .expect("typed business");
         entry.flush_outbound();
 
@@ -1261,7 +1265,11 @@ mod tests {
         let _post = entry.nominate_route(RouteKind::PostResponse);
         assert!(!entry.route_is_current(ws));
         entry.requeue_accounted_front(item);
-        assert_eq!(entry.accounted_backlog_len(), 1, "no unstarted copy is lost");
+        assert_eq!(
+            entry.accounted_backlog_len(),
+            1,
+            "no unstarted copy is lost"
+        );
         assert!(
             entry.take_accounted_item(ws).is_none(),
             "a stale nomination may not take new items"
@@ -1414,10 +1422,7 @@ mod tests {
             tokio_tungstenite::tungstenite::Message::Binary(Vec::new()),
         ));
         assert_eq!(classify_ws_error(&write_full), RawStart::NotStarted);
-        assert_eq!(
-            classify_ws_error_owned(write_full),
-            RawStart::NotStarted
-        );
+        assert_eq!(classify_ws_error_owned(write_full), RawStart::NotStarted);
 
         assert_eq!(
             classify_ws_error(&axum::Error::new(WsError::AlreadyClosed)),
@@ -1596,9 +1601,11 @@ mod tests {
 
         let (server_io, client_io) = tokio::io::duplex(1 << 16);
         let sink =
-            tokio_tungstenite::WebSocketStream::from_raw_socket(server_io, Role::Server, None).await;
+            tokio_tungstenite::WebSocketStream::from_raw_socket(server_io, Role::Server, None)
+                .await;
         let mut client =
-            tokio_tungstenite::WebSocketStream::from_raw_socket(client_io, Role::Client, None).await;
+            tokio_tungstenite::WebSocketStream::from_raw_socket(client_io, Role::Client, None)
+                .await;
 
         let entry = session_entry([17; 16], [18; 16]);
         let core = entry.handle.submission();
@@ -1664,7 +1671,10 @@ mod tests {
         assert_eq!(receipt.charge, wsnet_session::SubmissionCharge::default());
         assert_eq!(entry.handle.submission().attempts(), 0);
         assert!(receipt.error.is_none(), "the refusal is the route guard");
-        assert!(sink.seen.is_empty(), "no frame may be written by a dead route");
+        assert!(
+            sink.seen.is_empty(),
+            "no frame may be written by a dead route"
+        );
         let retryable = receipt.retryable.expect("the unstarted copy is returned");
         entry.requeue_accounted_front(BacklogItem::Retry(retryable));
         assert_eq!(entry.accounted_backlog_len(), 1);
@@ -1815,7 +1825,10 @@ mod tests {
         let report = drain_accounted_ws(&entry, ws, &mut sink, &waker);
         assert_eq!(report, WsDrainReport::Drained);
         assert_eq!(sink.seen.len(), 1, "the frame is handed over exactly once");
-        assert_eq!(sink.flushes, 1, "the failed native flush was actually driven");
+        assert_eq!(
+            sink.flushes, 1,
+            "the failed native flush was actually driven"
+        );
         assert_eq!(entry.handle.submission().attempts(), 1);
         assert_eq!(
             entry.handle.submission().snapshot().original_payload,
@@ -1901,7 +1914,9 @@ mod tests {
             crate::server::budget_wake_armed(WsDrainReport::BudgetRefused),
             "a genuine budget refusal still arms the real change and finite deadline"
         );
-        assert!(!crate::server::budget_wake_armed(WsDrainReport::TransportBlocked));
+        assert!(!crate::server::budget_wake_armed(
+            WsDrainReport::TransportBlocked
+        ));
         assert!(!crate::server::budget_wake_armed(WsDrainReport::Drained));
     }
 
@@ -1933,7 +1948,11 @@ mod tests {
         assert_eq!(entry.handle.submission().snapshot().original_payload, 0);
         assert_eq!(entry.handle.submission().attempts(), 0);
         drop(body);
-        assert_eq!(entry.accounted_backlog_len(), 1, "the unstarted copy survives");
+        assert_eq!(
+            entry.accounted_backlog_len(),
+            1,
+            "the unstarted copy survives"
+        );
     }
 
     #[test]
@@ -1967,7 +1986,10 @@ mod tests {
         assert_eq!(pending.repeated_payload, 0);
         assert_eq!(pending.rolling_used, 0);
         assert_eq!(pending.initial_remaining, baseline.initial_remaining);
-        assert!(!record.is_submitted(), "an unpolled body has submitted nothing");
+        assert!(
+            !record.is_submitted(),
+            "an unpolled body has submitted nothing"
+        );
         assert_eq!(entry.handle.submission().attempts(), 0);
 
         // Dropped unpolled: the pending original reservation is rolled back to the
@@ -2015,22 +2037,28 @@ mod tests {
         let mut cx = Context::from_waker(&waker);
         let first = Pin::new(&mut body).poll_frame(&mut cx);
         let first_bytes = match first {
-            Poll::Ready(Some(Ok(frame))) => {
-                frame.into_data().expect("the first DATA frame carries the frozen body")
-            }
+            Poll::Ready(Some(Ok(frame))) => frame
+                .into_data()
+                .expect("the first DATA frame carries the frozen body"),
             other => panic!("the first DATA handoff must be accepted: {other:?}"),
         };
         assert_eq!(
-            first_bytes,
-            signed,
+            first_bytes, signed,
             "the emitted DATA frame is byte-identical to the frozen body"
         );
-        assert_eq!(body.bytes(), &signed, "the signed bytes are never rewritten");
+        assert_eq!(
+            body.bytes(),
+            &signed,
+            "the signed bytes are never rewritten"
+        );
         assert!(body.charged, "the first DATA handoff is the charge point");
         let committed = entry.handle.submission().snapshot();
         assert_eq!(committed.original_payload, declared);
         assert_eq!(committed.repeated_payload, 0);
-        assert!(record.is_submitted(), "the first DATA handoff commits the original");
+        assert!(
+            record.is_submitted(),
+            "the first DATA handoff commits the original"
+        );
         // The frozen counter is start-class only (`start_locked` is its only
         // increment): the POST first-DATA commit is not a `start`, so it must not
         // advance it. The charge itself is proven above by the committed original
@@ -2122,7 +2150,10 @@ mod tests {
         assert!(event.starts_with(b"data: "));
         assert!(event.ends_with(b"\n\n"));
         assert_eq!(entry.accounted_backlog_len(), 0);
-        assert_eq!(entry.handle.submission().snapshot().original_payload, declared);
+        assert_eq!(
+            entry.handle.submission().snapshot().original_payload,
+            declared
+        );
         assert_eq!(entry.handle.submission().attempts(), 1);
         assert!(
             Carrier::Sse.decode(&event).is_ok(),
@@ -2187,7 +2218,11 @@ mod tests {
         let ws = entry.nominate_route(RouteKind::Ws);
         assert!(!entry.route_is_current(route));
         drop(body);
-        assert_eq!(entry.accounted_backlog_len(), 1, "the unstarted copy survives");
+        assert_eq!(
+            entry.accounted_backlog_len(),
+            1,
+            "the unstarted copy survives"
+        );
         assert_eq!(entry.handle.submission().attempts(), 0);
         assert!(entry.route_is_current(ws), "a stale release is a no-op");
         assert!(entry.take_accounted_item(ws).is_some());

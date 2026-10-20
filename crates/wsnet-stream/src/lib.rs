@@ -19,8 +19,8 @@
 use std::collections::BTreeMap;
 
 use wsnet_limits::{
-    CONTROL_RESERVE_BYTES, REORDER_BUFFER_BYTES, REORDER_MAX_BLOCKS, REORDER_MAX_OUT_OF_ORDER_BYTES,
-    STREAM_MAX_CREDIT,
+    CONTROL_RESERVE_BYTES, REORDER_BUFFER_BYTES, REORDER_MAX_BLOCKS,
+    REORDER_MAX_OUT_OF_ORDER_BYTES, STREAM_MAX_CREDIT,
 };
 
 /// Errors from the stream state machines.
@@ -612,7 +612,9 @@ mod tests {
     fn a_block_far_ahead_of_the_expected_offset_is_refused() {
         let mut buffer = ReorderBuffer::new(0);
         assert_eq!(
-            buffer.insert(REORDER_BUFFER_BYTES as u64 + 1, b"tiny").unwrap_err(),
+            buffer
+                .insert(REORDER_BUFFER_BYTES as u64 + 1, b"tiny")
+                .unwrap_err(),
             StreamError::TooFarAhead {
                 offset: REORDER_BUFFER_BYTES as u64 + 1,
                 next: 0,
@@ -622,9 +624,7 @@ mod tests {
         );
         // Exactly at the bound is still accepted, because a peer that respects its
         // credit window can legitimately be that far ahead.
-        assert!(buffer
-            .insert(REORDER_BUFFER_BYTES as u64, b"tiny")
-            .is_ok());
+        assert!(buffer.insert(REORDER_BUFFER_BYTES as u64, b"tiny").is_ok());
     }
 
     /// The block budget counts buffered blocks, not delivered ones: closing a hole
@@ -685,9 +685,21 @@ mod tests {
         let delivered = buffer
             .insert(0, &vec![0u8; chunk])
             .expect("closing a gap may not be refused as an overflow");
-        assert_eq!(delivered.len(), 9, "the whole contiguous chain is delivered");
-        assert_eq!(delivered[0], vec![0u8; chunk], "the gap filler is delivered first");
-        assert_eq!(delivered[8], vec![8u8; chunk], "and the last buffered chunk follows in order");
+        assert_eq!(
+            delivered.len(),
+            9,
+            "the whole contiguous chain is delivered"
+        );
+        assert_eq!(
+            delivered[0],
+            vec![0u8; chunk],
+            "the gap filler is delivered first"
+        );
+        assert_eq!(
+            delivered[8],
+            vec![8u8; chunk],
+            "and the last buffered chunk follows in order"
+        );
         assert_eq!(
             delivered.iter().map(Vec::len).sum::<usize>(),
             9 * chunk,
@@ -703,7 +715,9 @@ mod tests {
             .unwrap()
             .is_empty());
         assert!(matches!(
-            buffer.insert(2 * chunk as u64, &vec![2u8; chunk]).unwrap_err(),
+            buffer
+                .insert(2 * chunk as u64, &vec![2u8; chunk])
+                .unwrap_err(),
             StreamError::ReorderOverflow { .. }
         ));
     }

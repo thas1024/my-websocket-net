@@ -292,8 +292,7 @@ async fn serve_connection(
     // The node sends the bootstrap as an `Auth` record, which is the same shape
     // the real Hub decodes. The stub mirrors that exactly so the two framings
     // cannot drift apart unnoticed.
-    let auth_record =
-        Record::decode(&auth_bytes).map_err(|error| invalid(error.to_string()))?;
+    let auth_record = Record::decode(&auth_bytes).map_err(|error| invalid(error.to_string()))?;
     if auth_record.kind != MessageKind::Auth {
         return Err(invalid(format!(
             "stub hub expected Auth, got {}",
@@ -614,7 +613,10 @@ impl HubTransport for StubCarrier {
         })
     }
 
-    fn health(&self, _session: BoundSession) -> BoxFuture<'static, Result<Vec<Vec<u8>>, NodeError>> {
+    fn health(
+        &self,
+        _session: BoundSession,
+    ) -> BoxFuture<'static, Result<Vec<Vec<u8>>, NodeError>> {
         // The stub's liveness is the connection itself, so a health round trip
         // succeeds until the connection is gone; the node's thresholds are
         // covered by the `HealthTracker` unit tests. Its probe owns no session

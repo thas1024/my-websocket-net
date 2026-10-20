@@ -17,7 +17,7 @@
 //! to be indistinguishable, so the API makes it impossible to leak the
 //! distinction by accident rather than relying on every call site to be careful.
 //!
-//! The design is explicit that this is *not* an indistinguishability guarantee 
+//! The design is explicit that this is *not* an indistinguishability guarantee
 //! "这只是减少特定错误差异，不是不可区分性保证" — so nothing here is presented
 //! as one.
 
@@ -44,7 +44,12 @@ pub struct Response {
 
 impl Response {
     /// Builds a response whose entity is the given body.
-    pub fn new(status: u16, content_type: &'static str, cache_control: &'static str, body: Vec<u8>) -> Self {
+    pub fn new(
+        status: u16,
+        content_type: &'static str,
+        cache_control: &'static str,
+        body: Vec<u8>,
+    ) -> Self {
         let content_length = body.len();
         Response {
             status,

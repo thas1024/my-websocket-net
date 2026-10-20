@@ -259,7 +259,12 @@ mod tests {
     fn scratch(name: &str) -> PathBuf {
         let mut dir = std::env::temp_dir();
         dir.push(format!("wsnet-lock-{}-{name}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap_or_else(|error| panic!("cannot create the scratch directory {}: {error}", dir.display()));
+        std::fs::create_dir_all(&dir).unwrap_or_else(|error| {
+            panic!(
+                "cannot create the scratch directory {}: {error}",
+                dir.display()
+            )
+        });
         dir
     }
 
@@ -297,7 +302,10 @@ mod tests {
     #[test]
     fn the_lock_does_not_reuse_the_log_path() {
         let log = PathBuf::from("/var/lib/wsnet/nonces.log");
-        assert_eq!(lock_path(&log), PathBuf::from("/var/lib/wsnet/nonces.log.lock"));
+        assert_eq!(
+            lock_path(&log),
+            PathBuf::from("/var/lib/wsnet/nonces.log.lock")
+        );
         assert_ne!(lock_path(&log), log);
     }
 }

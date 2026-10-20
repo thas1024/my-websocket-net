@@ -98,7 +98,8 @@ impl PaddingObservation {
     /// Records one padded record of `bytes` padding bytes.
     pub fn record(&self, bytes: u16) {
         if bytes > 0 {
-            self.produced_bytes.fetch_add(bytes as u64, Ordering::Relaxed);
+            self.produced_bytes
+                .fetch_add(bytes as u64, Ordering::Relaxed);
             self.padded_records.fetch_add(1, Ordering::Relaxed);
         }
     }
@@ -172,7 +173,11 @@ mod tests {
         assert_eq!(observation.produced_bytes(), 0);
         assert_eq!(observation.padded_records(), 0);
         observation.record(0);
-        assert_eq!(observation.produced_bytes(), 0, "a zero sample is not production");
+        assert_eq!(
+            observation.produced_bytes(),
+            0,
+            "a zero sample is not production"
+        );
         observation.record(400);
         observation.record(24);
         assert_eq!(observation.produced_bytes(), 424);

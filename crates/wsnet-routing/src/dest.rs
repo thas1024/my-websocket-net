@@ -228,7 +228,9 @@ impl Destination {
 
     /// Reads a destination back out of canonical metadata.
     pub fn from_canonical(value: &Canonical) -> Result<Destination, DestinationError> {
-        let kind = value.get_str("type").map_err(|_| DestinationError::EmptyHost)?;
+        let kind = value
+            .get_str("type")
+            .map_err(|_| DestinationError::EmptyHost)?;
         let destination = match kind {
             "address" => Destination::Address {
                 host: value
@@ -303,11 +305,15 @@ mod tests {
     #[test]
     fn service_destination_rejects_bad_slugs() {
         assert_eq!(
-            Destination::service("client/a", "web").validate().unwrap_err(),
+            Destination::service("client/a", "web")
+                .validate()
+                .unwrap_err(),
             DestinationError::NotASlug("client/a".into())
         );
         assert_eq!(
-            Destination::service("client-a", "a b").validate().unwrap_err(),
+            Destination::service("client-a", "a b")
+                .validate()
+                .unwrap_err(),
             DestinationError::NotASlug("a b".into())
         );
         assert!(Destination::service("client-a", "web").validate().is_ok());
@@ -316,7 +322,9 @@ mod tests {
     #[test]
     fn address_destination_rejects_zero_port_and_empty_host() {
         assert_eq!(
-            Destination::address("example.com", 0).validate().unwrap_err(),
+            Destination::address("example.com", 0)
+                .validate()
+                .unwrap_err(),
             DestinationError::ZeroPort
         );
         assert_eq!(
@@ -328,9 +336,11 @@ mod tests {
     /// §7.6: the union is strict, so a value cannot be two kinds at once.
     #[test]
     fn the_union_is_strict_on_the_wire() {
-        let service: Destination = toml::from_str(r#"type = "service"
+        let service: Destination = toml::from_str(
+            r#"type = "service"
 node = "client-a"
-name = "web""#)
+name = "web""#,
+        )
         .unwrap();
         assert_eq!(service, Destination::service("client-a", "web"));
 
@@ -343,9 +353,11 @@ host = "127.0.0.1""#;
 
         // And a target naming both a service and a raw address cannot be
         // expressed by picking a type and stuffing both fields in.
-        let address: Destination = toml::from_str(r#"type = "address"
+        let address: Destination = toml::from_str(
+            r#"type = "address"
 host = "example.com"
-port = 443"#)
+port = 443"#,
+        )
         .unwrap();
         assert_eq!(address, Destination::address("example.com", 443));
     }
@@ -420,7 +432,10 @@ port = 443"#)
 
     #[test]
     fn kind_matches_the_variant() {
-        assert_eq!(Destination::address("h", 1).kind(), DestinationKind::Address);
+        assert_eq!(
+            Destination::address("h", 1).kind(),
+            DestinationKind::Address
+        );
         assert_eq!(
             Destination::service("a", "b").kind(),
             DestinationKind::Service

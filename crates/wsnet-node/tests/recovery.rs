@@ -30,7 +30,6 @@ use wsnet_config::{ClientConfig, ServerConfig};
 use wsnet_hub::{Hub, NodeSecrets};
 use wsnet_node::{Node, NodeOptions};
 
-
 /// The shared secret both sides load from the same file.
 const PSK: [u8; 32] = [0x5A; 32];
 
@@ -51,7 +50,12 @@ fn psk_hex() -> String {
 fn scratch_dir(name: &str) -> PathBuf {
     let mut dir = std::env::temp_dir();
     dir.push(format!("wsnet-recovery-{}-{name}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap_or_else(|error| panic!("cannot create the scratch directory {}: {error}", dir.display()));
+    std::fs::create_dir_all(&dir).unwrap_or_else(|error| {
+        panic!(
+            "cannot create the scratch directory {}: {error}",
+            dir.display()
+        )
+    });
     dir
 }
 
@@ -251,7 +255,9 @@ final = "server"
     wait_until_ready(&node, "hub-a").await;
 
     let target = spawn_echo_target().await;
-    let socks = node.socks_addr().expect("the SOCKS5 listener must be bound");
+    let socks = node
+        .socks_addr()
+        .expect("the SOCKS5 listener must be bound");
     let mut client = timeout(
         Duration::from_secs(15),
         socks_connect(socks, &target.ip().to_string(), target.port()),
@@ -426,7 +432,9 @@ final = "server"
             .unwrap_or_else(|error| panic!("{name}: the node must build: {error}"));
         node.start().await.expect("the node must start");
         wait_until_ready(&node, "hub-a").await;
-        let socks = node.socks_addr().expect("the SOCKS5 listener must be bound");
+        let socks = node
+            .socks_addr()
+            .expect("the SOCKS5 listener must be bound");
         LiabilityRig { node, socks, hub }
     }
 
@@ -579,7 +587,9 @@ async fn a_withheld_h2n_proof_answer_closes_the_session_on_the_liability_bound()
     let armed = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let armed_for_proxy = Arc::clone(&armed);
     let proxy_port = scripted_proxy(hub.address, move |length| {
-        let small = length.map(|length| length < DATA_BODY_THRESHOLD).unwrap_or(true);
+        let small = length
+            .map(|length| length < DATA_BODY_THRESHOLD)
+            .unwrap_or(true);
         if armed_for_proxy.load(Ordering::SeqCst) && small {
             ProxyAction::Drop
         } else {

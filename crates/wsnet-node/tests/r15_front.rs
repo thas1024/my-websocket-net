@@ -93,7 +93,9 @@ async fn spawn_echo_target() -> (
     let counter = Arc::clone(&accepts);
     let task = tokio::spawn(async move {
         loop {
-            let Ok((mut socket, _)) = listener.accept().await else { break };
+            let Ok((mut socket, _)) = listener.accept().await else {
+                break;
+            };
             counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             tokio::spawn(async move {
                 let mut bytes = [0u8; 4096];
@@ -117,7 +119,10 @@ async fn spawn_echo_target() -> (
 async fn wait_until_ready(node: &Arc<Node>) {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
     loop {
-        if node.session(HUB_ID).is_some_and(|session| session.is_ready()) {
+        if node
+            .session(HUB_ID)
+            .is_some_and(|session| session.is_ready())
+        {
             return;
         }
         assert!(
@@ -157,8 +162,10 @@ allow = true
 "#,
             toml_path(key_path)
         );
-        let server_config = ServerConfig::from_toml(&server_toml).expect("parse the real Hub config");
-        let secrets = NodeSecrets::from_server_config(&server_config).expect("load the real Hub PSK");
+        let server_config =
+            ServerConfig::from_toml(&server_toml).expect("parse the real Hub config");
+        let secrets =
+            NodeSecrets::from_server_config(&server_config).expect("load the real Hub PSK");
         let hub = Arc::new(Hub::new(server_config, secrets).expect("construct the production Hub"));
         Self {
             task: tokio::spawn(Arc::clone(&hub).serve(hub_listener)),
@@ -198,12 +205,7 @@ struct NodeDocument<'a> {
 
 impl NodeDocument<'_> {
     /// Renders the client document, including the forward the gate drives.
-    fn render(
-        &self,
-        socks_port: u16,
-        forward_port: u16,
-        target: std::net::SocketAddr,
-    ) -> String {
+    fn render(&self, socks_port: u16, forward_port: u16, target: std::net::SocketAddr) -> String {
         let mut transport = format!(
             "[transport]\nprofiles = [{}]\npadding_max_bytes = {}\ndata_fallback = {}\n",
             self.profiles
@@ -269,7 +271,12 @@ destination = {{ type = "address", host = "{}", port = {} }}
         )
     }
 
-    fn config(&self, socks_port: u16, forward_port: u16, target: std::net::SocketAddr) -> ClientConfig {
+    fn config(
+        &self,
+        socks_port: u16,
+        forward_port: u16,
+        target: std::net::SocketAddr,
+    ) -> ClientConfig {
         ClientConfig::from_toml(&self.render(socks_port, forward_port, target))
             .expect("parse the production Node config")
     }
@@ -460,7 +467,8 @@ impl Fixture {
     /// How many TCP connections the target has accepted: `1` means the session and its
     /// target were reused across a carrier transition rather than re-dialled.
     fn target_accepts(&self) -> u64 {
-        self.target_accepts.load(std::sync::atomic::Ordering::SeqCst)
+        self.target_accepts
+            .load(std::sync::atomic::Ordering::SeqCst)
     }
 
     /// A document for this fixture with the fixture's own key file and target.
@@ -636,7 +644,10 @@ fn both_carriers_share_one_production_trust_construction() {
         .expect("the WebSocket carrier accepts the configured CA")
         .client_config()
         .expect("the WebSocket carrier's configured trust");
-    assert!(ws_with_extra.alpn_protocols.iter().any(|p| p == b"http/1.1"));
+    assert!(ws_with_extra
+        .alpn_protocols
+        .iter()
+        .any(|p| p == b"http/1.1"));
     // The same construction `reqwest`'s compiled-roots client is built on top of.
     assert!(wsnet_node::client_config(der).is_ok());
 }
@@ -698,7 +709,10 @@ async fn fallback_recovery_diagnostic() {
 
     // Exactly the gate's sequence: wait for Ready, then immediately reuse the stream.
     let recover_deadline = tokio::time::Instant::now() + Duration::from_secs(20);
-    while !node.session(HUB_ID).is_some_and(|session| session.is_ready()) {
+    while !node
+        .session(HUB_ID)
+        .is_some_and(|session| session.is_ready())
+    {
         assert!(
             tokio::time::Instant::now() < recover_deadline,
             "the session never returned to Ready after the fault"
@@ -707,7 +721,9 @@ async fn fallback_recovery_diagnostic() {
     }
     println!(
         "R15_DIAG_READY step=immediate attachments={} alive={}",
-        node.session(HUB_ID).expect("session").native_carrier_attachments(),
+        node.session(HUB_ID)
+            .expect("session")
+            .native_carrier_attachments(),
         stream.probe_alive().await
     );
     println!(
@@ -756,9 +772,7 @@ async fn fallback_recovery_diagnostic() {
                 .round_trip(CHAIN_PAYLOAD, Duration::from_secs(5))
                 .await;
             println!("R15_DIAG_RETRY_ON_SAME_STREAM {attempt:?}");
-            survived = attempt
-                .map(|bytes| bytes == CHAIN_PAYLOAD)
-                .unwrap_or(false);
+            survived = attempt.map(|bytes| bytes == CHAIN_PAYLOAD).unwrap_or(false);
         }
         tokio::time::sleep(Duration::from_millis(500)).await;
     }
@@ -840,7 +854,10 @@ async fn a_wss_carrier_failure_recovers_on_the_configured_fallback() {
         .round_trip(CHAIN_PAYLOAD, Duration::from_secs(20))
         .await
         .expect("the healthy WSS carrier must carry a round trip");
-    assert_eq!(before, CHAIN_PAYLOAD, "the healthy WSS carrier must carry bytes");
+    assert_eq!(
+        before, CHAIN_PAYLOAD,
+        "the healthy WSS carrier must carry bytes"
+    );
     assert_eq!(
         fixture.target_accepts(),
         1,
@@ -859,7 +876,10 @@ async fn a_wss_carrier_failure_recovers_on_the_configured_fallback() {
     // gate is about whether the recovered session carries the *same* stream, not
     // whether a degraded session accepts writes.
     let recover_deadline = tokio::time::Instant::now() + Duration::from_secs(20);
-    while !node.session(HUB_ID).is_some_and(|session| session.is_ready()) {
+    while !node
+        .session(HUB_ID)
+        .is_some_and(|session| session.is_ready())
+    {
         assert!(
             tokio::time::Instant::now() < recover_deadline,
             "the session never returned to Ready after a real WSS outage"
@@ -877,8 +897,13 @@ async fn a_wss_carrier_failure_recovers_on_the_configured_fallback() {
             "a `data_fallback = true` WebSocket deployment must recover on its POST fallback \
              after a real WSS outage, on the stream opened before the outage",
         );
-    assert_eq!(after, CHAIN_PAYLOAD, "the fallback round trip must be byte-exact");
-    let session_after = node.session(HUB_ID).expect("the Hub session must still exist");
+    assert_eq!(
+        after, CHAIN_PAYLOAD,
+        "the fallback round trip must be byte-exact"
+    );
+    let session_after = node
+        .session(HUB_ID)
+        .expect("the Hub session must still exist");
     assert_eq!(
         session_before, session_id_after,
         "the recovery must reuse the original session, not establish a new one"
@@ -1009,16 +1034,14 @@ async fn tls_handshake_facts_from_the_production_trust_config() {
 
 /// Drives one real TLS handshake with the production configuration and renders the
 /// negotiated facts, so the record is about this connection rather than a summary.
-async fn tls_probe(
-    config: &Arc<rustls::ClientConfig>,
-    port: u16,
-) -> Result<String, String> {
+async fn tls_probe(config: &Arc<rustls::ClientConfig>, port: u16) -> Result<String, String> {
     use rustls::pki_types::ServerName;
     let connector = tokio_rustls::TlsConnector::from(Arc::clone(config));
     let tcp = TcpStream::connect(("127.0.0.1", port))
         .await
         .map_err(|error| format!("tcp: {error}"))?;
-    let name = ServerName::try_from("127.0.0.1").map_err(|error| format!("server name: {error}"))?;
+    let name =
+        ServerName::try_from("127.0.0.1").map_err(|error| format!("server name: {error}"))?;
     let stream = connector
         .connect(name, tcp)
         .await

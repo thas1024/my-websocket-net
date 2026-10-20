@@ -20,8 +20,8 @@ use tokio::sync::mpsc;
 use tracing::debug;
 
 use wsnet_forward::{
-    BoxDuplex, BoxFuture as ForwardFuture, ForwardError, ForwardOpener, ForwardSpec, UdpForwardOpener,
-    UdpSession,
+    BoxDuplex, BoxFuture as ForwardFuture, ForwardError, ForwardOpener, ForwardSpec,
+    UdpForwardOpener, UdpSession,
 };
 use wsnet_limits::{MAX_DATAGRAM_QUEUE, UDP_QUEUE_TTL_DEFAULT_MS};
 use wsnet_routing::Proto;
@@ -187,14 +187,7 @@ impl UdpForwardOpener for ForwardUdpOpener {
             let (to_remote, mut outbound) = mpsc::channel(MAX_DATAGRAM_QUEUE);
             let (inbound, from_remote) = mpsc::channel(MAX_DATAGRAM_QUEUE);
             tokio::spawn(async move {
-                pump_forward_route(
-                    &mut stream,
-                    &mut outbound,
-                    &inbound,
-                    address,
-                    queue_ttl,
-                )
-                .await;
+                pump_forward_route(&mut stream, &mut outbound, &inbound, address, queue_ttl).await;
             });
             Ok(UdpSession {
                 to_remote,
@@ -503,10 +496,7 @@ mod tests {
         let result = bridge.open(&spec).await;
         assert!(matches!(result, Err(ForwardError::Offline { .. })));
         assert_eq!(recorder.calls.load(Ordering::SeqCst), 1);
-        assert_eq!(
-            recorder.opened()[0].2,
-            HubChoice::Hub("hub-b".to_string())
-        );
+        assert_eq!(recorder.opened()[0].2, HubChoice::Hub("hub-b".to_string()));
         assert_eq!(
             recorder.opened()[0].0,
             Destination::service("client-a", "web")
@@ -523,13 +513,8 @@ mod tests {
             .enable_all()
             .build()
             .unwrap();
-        let error = runtime.block_on(async {
-            bridge
-                .open(&web_spec("a-web", "auto"))
-                .await
-                .err()
-                .unwrap()
-        });
+        let error = runtime
+            .block_on(async { bridge.open(&web_spec("a-web", "auto")).await.err().unwrap() });
         assert!(matches!(error, ForwardError::Offline { .. }));
     }
 
@@ -645,9 +630,7 @@ mod tests {
         let recorder = Recorder::new();
         let bridge = Arc::new(ForwardBridge::new(recorder));
         assert_eq!(
-            ForwardUdpOpener::new(bridge)
-                .with_queue_ttl(ttl)
-                .queue_ttl,
+            ForwardUdpOpener::new(bridge).with_queue_ttl(ttl).queue_ttl,
             ttl,
             "the datagram grant must be the same configured budget"
         );
@@ -790,7 +773,10 @@ mod tests {
             .open_udp(&spec, "127.0.0.1:41234".parse().unwrap())
             .await
             .expect_err("the scripted UDP open failed");
-        assert!(matches!(error, ForwardError::RemoteOpen { .. }), "{error:?}");
+        assert!(
+            matches!(error, ForwardError::RemoteOpen { .. }),
+            "{error:?}"
+        );
         assert_eq!(error.lifecycle_state(), None);
     }
 }

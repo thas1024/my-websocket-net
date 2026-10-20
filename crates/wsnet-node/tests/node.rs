@@ -190,9 +190,7 @@ async fn hello_ok_gates_ready_and_refuses_an_early_open() {
             inbound_policy: wsnet_node::InboundPolicy::deny_all(),
             capabilities: capabilities(),
             budgets: SessionBudgets::default(),
-            udp_queue_ttl: std::time::Duration::from_millis(
-                wsnet_limits::UDP_QUEUE_TTL_DEFAULT_MS,
-            ),
+            udp_queue_ttl: std::time::Duration::from_millis(wsnet_limits::UDP_QUEUE_TTL_DEFAULT_MS),
             resume_grace: std::time::Duration::from_secs(wsnet_limits::CARRIER_GRACE_SECS),
             // R15 section 6.8 stays off in this suite: padding and background are
             // exercised by tests/r15_front.rs, not by the stub-Hub wiring tests.
@@ -240,9 +238,7 @@ async fn hello_ok_gates_ready_and_refuses_an_early_open() {
             inbound_policy: wsnet_node::InboundPolicy::deny_all(),
             capabilities: capabilities(),
             budgets: SessionBudgets::default(),
-            udp_queue_ttl: std::time::Duration::from_millis(
-                wsnet_limits::UDP_QUEUE_TTL_DEFAULT_MS,
-            ),
+            udp_queue_ttl: std::time::Duration::from_millis(wsnet_limits::UDP_QUEUE_TTL_DEFAULT_MS),
             resume_grace: std::time::Duration::from_secs(wsnet_limits::CARRIER_GRACE_SECS),
             // R15 section 6.8 stays off in this suite: padding and background are
             // exercised by tests/r15_front.rs, not by the stub-Hub wiring tests.
@@ -404,7 +400,11 @@ async fn a_lost_open_result_is_recovered_by_querying_for_it() {
         1,
         "the open must be sent exactly once, and the retry must not dial again"
     );
-    assert_eq!(opened.stream_id() % 2, 1, "the node side uses odd stream ids");
+    assert_eq!(
+        opened.stream_id() % 2,
+        1,
+        "the node side uses odd stream ids"
+    );
 
     drop(opened);
     node.shutdown();
@@ -454,8 +454,11 @@ async fn an_unknown_open_outcome_is_not_retried_on_another_hub() {
     // were not ready, an implementation that retried would have nothing to retry on, and
     // this test would pass for the wrong reason.
     wait_for(|| {
-        node.session("hub-a").is_some_and(|session| session.is_ready())
-            && node.session("hub-b").is_some_and(|session| session.is_ready())
+        node.session("hub-a")
+            .is_some_and(|session| session.is_ready())
+            && node
+                .session("hub-b")
+                .is_some_and(|session| session.is_ready())
     })
     .await;
 
@@ -750,12 +753,16 @@ async fn dynamic_forwards_select_and_pin_across_two_hub_directories() {
         node.runtime()
             .directory("hub-a")
             .is_some_and(|directory| directory.is_known() && directory.is_empty())
-            && node.runtime()
+            && node
+                .runtime()
                 .directory("hub-b")
                 .is_some_and(|directory| directory.contains("client-a", "web"))
     })
     .await;
-    let manager = node.runtime().forwards().expect("running node starts an empty manager");
+    let manager = node
+        .runtime()
+        .forwards()
+        .expect("running node starts an empty manager");
 
     let auto = manager
         .add(ForwardSpec::new(
@@ -765,7 +772,9 @@ async fn dynamic_forwards_select_and_pin_across_two_hub_directories() {
             Destination::service("client-a", "web"),
         ))
         .expect("dynamic auto forward binds");
-    let mut client = within(TcpStream::connect(auto.listen_addr())).await.unwrap();
+    let mut client = within(TcpStream::connect(auto.listen_addr()))
+        .await
+        .unwrap();
     within(client.write_all(b"auto-to-hub-b")).await.unwrap();
     let mut echoed = [0u8; 13];
     within(client.read_exact(&mut echoed)).await.unwrap();
@@ -784,7 +793,9 @@ async fn dynamic_forwards_select_and_pin_across_two_hub_directories() {
             .with_hub("hub-a"),
         )
         .expect("dynamic pinned forward binds");
-    let mut client = within(TcpStream::connect(pinned.listen_addr())).await.unwrap();
+    let mut client = within(TcpStream::connect(pinned.listen_addr()))
+        .await
+        .unwrap();
     within(client.write_all(b"pinned-to-hub-a")).await.unwrap();
     let mut echoed = [0u8; 15];
     within(client.read_exact(&mut echoed)).await.unwrap();

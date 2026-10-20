@@ -52,7 +52,12 @@ fn psk_hex() -> String {
 fn scratch_dir(name: &str) -> PathBuf {
     let mut dir = std::env::temp_dir();
     dir.push(format!("wsnet-peer-{}-{name}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap_or_else(|error| panic!("cannot create the scratch directory {}: {error}", dir.display()));
+    std::fs::create_dir_all(&dir).unwrap_or_else(|error| {
+        panic!(
+            "cannot create the scratch directory {}: {error}",
+            dir.display()
+        )
+    });
     dir
 }
 
@@ -143,9 +148,7 @@ async fn the_hub_tells_a_permitted_caller_what_it_may_reach() {
     let key = toml_path(&key_path);
     let target = spawn_echo_target().await;
 
-    let hub_listener = TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind hub");
+    let hub_listener = TcpListener::bind("127.0.0.1:0").await.expect("bind hub");
     let hub_port = hub_listener.local_addr().expect("hub addr").port();
 
     let server_toml = format!(
@@ -270,17 +273,16 @@ final = "server"
     ))
     .await;
 
-    let stranger_directory =
-        wait_for_directory(&stranger, "hub-a", "known", |directory| directory.is_known()).await;
+    let stranger_directory = wait_for_directory(&stranger, "hub-a", "known", |directory| {
+        directory.is_known()
+    })
+    .await;
     assert!(
         stranger_directory.is_empty(),
         "section 9.3: a caller with no rule must not be told the service exists, got {:?}",
         stranger_directory.entries().collect::<Vec<_>>()
     );
-    assert!(stranger_directory
-        .advertisements()
-        .next()
-        .is_none());
+    assert!(stranger_directory.advertisements().next().is_none());
 
     // --- withdrawal ----------------------------------------------------------
     // Releasing the lease is a directory change, so every remaining session gets a

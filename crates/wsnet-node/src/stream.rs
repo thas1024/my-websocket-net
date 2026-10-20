@@ -488,7 +488,10 @@ impl SessionStream {
         // refusal in a row waits instead of retrying.
         let mut registered = false;
         while !self.write_buf.is_empty() {
-            match self.handle.send_data_business(self.stream_id, &self.write_buf) {
+            match self
+                .handle
+                .send_data_business(self.stream_id, &self.write_buf)
+            {
                 // An empty payload is a no-op, so zero progress means the peer's
                 // window is zero; waiting for `Progress` is the correct answer.
                 Ok(0) => break,
@@ -1643,7 +1646,8 @@ mod tests {
         let mut stream = SessionStream::new(handle, stream_id, rx);
 
         tx.send(Delivered::new(StreamMsg::Fin(5), None)).unwrap();
-        tx.send(Delivered::new(StreamMsg::Data(b"hello".to_vec()), None)).unwrap();
+        tx.send(Delivered::new(StreamMsg::Data(b"hello".to_vec()), None))
+            .unwrap();
         drop(tx);
 
         let mut got = Vec::new();
@@ -1663,7 +1667,8 @@ mod tests {
         let (tx, rx) = mpsc::unbounded_channel();
         let mut stream = SessionStream::new(handle, 1, rx);
 
-        tx.send(Delivered::new(StreamMsg::Data(b"abc".to_vec()), None)).unwrap();
+        tx.send(Delivered::new(StreamMsg::Data(b"abc".to_vec()), None))
+            .unwrap();
         tx.send(Delivered::new(StreamMsg::Fin(10), None)).unwrap();
         let mut buf = [0u8; 8];
         assert_eq!(stream.read(&mut buf).await.unwrap(), 3);
@@ -1684,7 +1689,11 @@ mod tests {
         let handle = session.handle.clone();
         let (tx, rx) = mpsc::unbounded_channel();
         let mut stream = SessionStream::new(handle, 1, rx);
-        tx.send(Delivered::new(StreamMsg::Reset(ResetReason::Unreachable), None)).unwrap();
+        tx.send(Delivered::new(
+            StreamMsg::Reset(ResetReason::Unreachable),
+            None,
+        ))
+        .unwrap();
         let mut buf = [0u8; 8];
         let error = stream.read(&mut buf).await.unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::ConnectionReset);
@@ -1835,7 +1844,8 @@ mod tests {
         let mut stream = SessionStream::new(session.handle, 1, rx);
 
         // Some bytes arrived, then the carrier died before the peer's `Fin`.
-        tx.send(Delivered::new(StreamMsg::Data(b"part".to_vec()), None)).unwrap();
+        tx.send(Delivered::new(StreamMsg::Data(b"part".to_vec()), None))
+            .unwrap();
         drop(tx);
 
         let mut buf = [0u8; 8];
@@ -1855,7 +1865,8 @@ mod tests {
         let (tx, rx) = mpsc::unbounded_channel();
         let mut stream = SessionStream::new(session.handle, 1, rx);
 
-        tx.send(Delivered::new(StreamMsg::Data(b"part".to_vec()), None)).unwrap();
+        tx.send(Delivered::new(StreamMsg::Data(b"part".to_vec()), None))
+            .unwrap();
         tx.send(Delivered::new(StreamMsg::Fin(4), None)).unwrap();
         drop(tx);
 
@@ -1899,29 +1910,26 @@ mod tests {
         // The same id three times: one delivery, two drops.
         for _ in 0..3 {
             let (fields, payload) = datagram(7, b"once");
-            tx.send(Delivered::new(StreamMsg::Datagram(
-                Box::new(fields),
-                payload,
-                Instant::now(),
-            ), None))
+            tx.send(Delivered::new(
+                StreamMsg::Datagram(Box::new(fields), payload, Instant::now()),
+                None,
+            ))
             .unwrap();
         }
         // A different id is a different datagram.
         let (fields, payload) = datagram(8, b"twice");
-        tx.send(Delivered::new(StreamMsg::Datagram(
-            Box::new(fields),
-            payload,
-            Instant::now(),
-        ), None))
+        tx.send(Delivered::new(
+            StreamMsg::Datagram(Box::new(fields), payload, Instant::now()),
+            None,
+        ))
         .unwrap();
         // And one whose budget was spent upstream is dropped, not delivered late.
         let (mut spent, payload) = datagram(9, b"late");
         spent.remaining_ttl_ms = 0;
-        tx.send(Delivered::new(StreamMsg::Datagram(
-            Box::new(spent),
-            payload,
-            Instant::now(),
-        ), None))
+        tx.send(Delivered::new(
+            StreamMsg::Datagram(Box::new(spent), payload, Instant::now()),
+            None,
+        ))
         .unwrap();
 
         let first = stream.recv_datagram().await.expect("a queued datagram");
@@ -1955,20 +1963,18 @@ mod tests {
         let before = stream.duplicate_datagrams_dropped();
         for id in 0..(DATAGRAM_DEDUP_WINDOW as u64 + 2) {
             let (fields, payload) = datagram(10_000 + id, b"x");
-            tx.send(Delivered::new(StreamMsg::Datagram(
-                Box::new(fields),
-                payload,
-                Instant::now(),
-            ), None))
+            tx.send(Delivered::new(
+                StreamMsg::Datagram(Box::new(fields), payload, Instant::now()),
+                None,
+            ))
             .unwrap();
         }
         let _ = stream.recv_datagram().await;
         let (fields, payload) = datagram(7, b"again");
-        tx.send(Delivered::new(StreamMsg::Datagram(
-            Box::new(fields),
-            payload,
-            Instant::now(),
-        ), None))
+        tx.send(Delivered::new(
+            StreamMsg::Datagram(Box::new(fields), payload, Instant::now()),
+            None,
+        ))
         .unwrap();
         let _ = stream.recv_datagram().await;
         assert_eq!(
@@ -1998,11 +2004,10 @@ mod tests {
         let arrived_with = 5_000u64;
         let (mut fields, payload) = datagram(1, b"queued");
         fields.remaining_ttl_ms = arrived_with;
-        tx.send(Delivered::new(StreamMsg::Datagram(
-            Box::new(fields),
-            payload,
-            Instant::now(),
-        ), None))
+        tx.send(Delivered::new(
+            StreamMsg::Datagram(Box::new(fields), payload, Instant::now()),
+            None,
+        ))
         .unwrap();
 
         // Long enough for the millisecond clock to have moved, short enough that the
@@ -2048,11 +2053,10 @@ mod tests {
         let overflow = MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION + 8;
         for id in 0..overflow as u64 {
             let (fields, payload) = datagram(id, b"x");
-            tx.send(Delivered::new(StreamMsg::Datagram(
-                Box::new(fields),
-                payload,
-                Instant::now(),
-            ), None))
+            tx.send(Delivered::new(
+                StreamMsg::Datagram(Box::new(fields), payload, Instant::now()),
+                None,
+            ))
             .unwrap();
         }
         let first = stream.recv_datagram().await.expect("a queued datagram");
@@ -2076,11 +2080,10 @@ mod tests {
         let chunk = vec![0u8; MAX_QUEUED_DATAGRAM_BYTES / 4];
         for id in 0..8u64 {
             let (fields, payload) = datagram(id, &chunk);
-            tx.send(Delivered::new(StreamMsg::Datagram(
-                Box::new(fields),
-                payload,
-                Instant::now(),
-            ), None))
+            tx.send(Delivered::new(
+                StreamMsg::Datagram(Box::new(fields), payload, Instant::now()),
+                None,
+            ))
             .unwrap();
         }
         let first = stream.recv_datagram().await.expect("a queued datagram");
@@ -2116,12 +2119,12 @@ mod tests {
         let mut stream = SessionStream::new(session.handle, 1, rx);
 
         let (fields, payload) = datagram(7, b"dgram");
-        tx.send(Delivered::new(StreamMsg::Data(b"bytes".to_vec()), None)).unwrap();
-        tx.send(Delivered::new(StreamMsg::Datagram(
-            Box::new(fields.clone()),
-            payload,
-            Instant::now(),
-        ), None))
+        tx.send(Delivered::new(StreamMsg::Data(b"bytes".to_vec()), None))
+            .unwrap();
+        tx.send(Delivered::new(
+            StreamMsg::Datagram(Box::new(fields.clone()), payload, Instant::now()),
+            None,
+        ))
         .unwrap();
         tx.send(Delivered::new(StreamMsg::Fin(5), None)).unwrap();
         drop(tx);

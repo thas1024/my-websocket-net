@@ -40,7 +40,12 @@ fn psk_hex() -> String {
 fn scratch_dir(name: &str) -> PathBuf {
     let mut dir = std::env::temp_dir();
     dir.push(format!("wsnet-acceptance-{}-{name}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap_or_else(|error| panic!("cannot create the scratch directory {}: {error}", dir.display()));
+    std::fs::create_dir_all(&dir).unwrap_or_else(|error| {
+        panic!(
+            "cannot create the scratch directory {}: {error}",
+            dir.display()
+        )
+    });
     dir
 }
 
@@ -247,7 +252,9 @@ target = "127.0.0.1:8080"
 
     // --- target and the actual assertion -------------------------------------
     let target = spawn_echo_target().await;
-    let proxy = node.socks_addr().expect("the SOCKS5 listener must be bound");
+    let proxy = node
+        .socks_addr()
+        .expect("the SOCKS5 listener must be bound");
 
     let payload = b"hello wsnet";
     let mut client = timeout(

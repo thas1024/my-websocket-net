@@ -130,7 +130,10 @@ fn data_only_sse_should_forward(event: &[u8], requests: &FaultRequests) -> bool 
             .fetch_add(1, Ordering::SeqCst);
         return false;
     }
-    if envelopes.iter().any(|envelope| is_h2n_data_envelope(envelope)) {
+    if envelopes
+        .iter()
+        .any(|envelope| is_h2n_data_envelope(envelope))
+    {
         requests
             .sse_data_filtered_events
             .fetch_add(1, Ordering::SeqCst);

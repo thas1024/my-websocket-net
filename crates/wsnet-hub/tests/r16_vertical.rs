@@ -46,8 +46,8 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
 use r16_harness::{
-    env_for, minimize, verdict, ActiveCase, Artifact, ArtifactKind, CorpusWriter, Deadline, Outcome,
-    R16Env, Rng, Summary, Watchdog,
+    env_for, minimize, verdict, ActiveCase, Artifact, ArtifactKind, CorpusWriter, Deadline,
+    Outcome, R16Env, Rng, Summary, Watchdog,
 };
 
 use wsnet_config::{ServerConfig, ServerSection};
@@ -191,7 +191,8 @@ fn parse_response(raw: Vec<u8>) -> HttpResponse {
         .collect();
     let body = &raw[split + 4..];
     let chunked = headers.iter().any(|(key, value)| {
-        key.eq_ignore_ascii_case("transfer-encoding") && value.to_ascii_lowercase().contains("chunked")
+        key.eq_ignore_ascii_case("transfer-encoding")
+            && value.to_ascii_lowercase().contains("chunked")
     });
     let body = if chunked {
         decode_chunked(body)
@@ -427,11 +428,9 @@ impl NodeSession {
             services: Vec::new(),
             capabilities: vec!["flow.credit".to_string()],
         };
-        let body = post::encode(&[self.seal(&Record::new(
-            MessageKind::Hello,
-            hello.to_canonical(),
-        ))])
-        .unwrap();
+        let body =
+            post::encode(&[self.seal(&Record::new(MessageKind::Hello, hello.to_canonical()))])
+                .unwrap();
         self.post_bound(server, &body).await
     }
 }
@@ -808,10 +807,8 @@ fn build_case(
                 MessageKind::Hello,
             ];
             let kind = *rng.pick(&kinds);
-            let (open, request_id) = node.open_record(
-                Destination::address("127.0.0.1", allowed_port),
-                stream_id,
-            );
+            let (open, request_id) =
+                node.open_record(Destination::address("127.0.0.1", allowed_port), stream_id);
             let record = Record::new(kind, open.metadata.clone());
             let envelope = node.seal(&record);
             let body = post::encode(&[envelope]).unwrap();
@@ -831,10 +828,8 @@ fn build_case(
             // Layer B: the sealed envelope itself is mutated, and the BindProof is
             // recomputed over the mutated body so the binding still passes. The
             // engine must refuse at the MAC, before the semantic parser.
-            let (record, request_id) = node.open_record(
-                Destination::address("127.0.0.1", allowed_port),
-                stream_id,
-            );
+            let (record, request_id) =
+                node.open_record(Destination::address("127.0.0.1", allowed_port), stream_id);
             let mut envelope = node.seal(&record);
             let flips = rng.range(1, 8);
             let mut touched = Vec::new();
@@ -847,7 +842,9 @@ fn build_case(
             G5Case {
                 family,
                 layer: "pre_mac_envelope",
-                params: format!("index={index} case={case_index} flips={flips} offsets={touched:?}"),
+                params: format!(
+                    "index={index} case={case_index} flips={flips} offsets={touched:?}"
+                ),
                 expected: "refused at the MAC; no dial and no Open".to_string(),
                 body,
                 proof: None,
@@ -859,10 +856,8 @@ fn build_case(
         "D_bindproof_mutation" => {
             // The body is a legal, authorised Open, but the BindProof is damaged:
             // the refusal must happen at the binding, before any decode.
-            let (record, request_id) = node.open_record(
-                Destination::address("127.0.0.1", allowed_port),
-                stream_id,
-            );
+            let (record, request_id) =
+                node.open_record(Destination::address("127.0.0.1", allowed_port), stream_id);
             let body = post::encode(&[node.seal(&record)]).unwrap();
             let mut proof = node.fresh_proof(&body).into_bytes();
             let position = rng.below(proof.len());
@@ -920,7 +915,9 @@ fn build_case(
             G5Case {
                 family,
                 layer: "bind_proof",
-                params: format!("index={index} case={case_index} mutation={mutation} at={position}"),
+                params: format!(
+                    "index={index} case={case_index} mutation={mutation} at={position}"
+                ),
                 expected: "refused at the binding; no dial, no decode, no Open".to_string(),
                 body,
                 proof: Some(proof),
@@ -933,10 +930,8 @@ fn build_case(
             // E: batch semantics. Section 4.3 gives each record its own identity,
             // so a legal record in the same body as a corrupt one is allowed to be
             // consumed — and that is exactly what must happen, in either order.
-            let (legal_record, legal_request) = node.open_record(
-                Destination::address("127.0.0.1", allowed_port),
-                stream_id,
-            );
+            let (legal_record, legal_request) =
+                node.open_record(Destination::address("127.0.0.1", allowed_port), stream_id);
             let legal_envelope = node.seal(&legal_record);
             let corrupt_envelope = {
                 let (corrupt_record, _) = node.open_record(
@@ -1026,7 +1021,8 @@ async fn r16_g5_authenticated_vertical() {
         // family gets its own Hub: a session that ends mid-family is recorded and
         // the next family still starts from a clean, authenticated state.
         let family_server = start_hub(target.port).await;
-        let family_node = authenticate(&family_server, 1u8.wrapping_add(family_ordinal as u8)).await;
+        let family_node =
+            authenticate(&family_server, 1u8.wrapping_add(family_ordinal as u8)).await;
         let hello = family_node.hello(&family_server).await;
         assert_eq!(
             hello.status, 200,
@@ -1148,13 +1144,7 @@ async fn r16_g5_authenticated_vertical() {
             let outcome = judge(&case, &before, &after);
             summary.predicate_checks += 1;
             summary.max_input_bytes = summary.max_input_bytes.max(case.body.len() as u64);
-            corpus.maybe_persist(
-                case_index,
-                env.seed,
-                case.family,
-                &case.params,
-                &case.body,
-            );
+            corpus.maybe_persist(case_index, env.seed, case.family, &case.params, &case.body);
             if let Outcome::Red(reason) | Outcome::Panic(reason) = &outcome {
                 reds.report(
                     &env,
@@ -1183,12 +1173,7 @@ async fn r16_g5_authenticated_vertical() {
                 break;
             }
         }
-        stats.push((
-            family,
-            family_cases,
-            family_dials,
-            family_refusals,
-        ));
+        stats.push((family, family_cases, family_dials, family_refusals));
         family_sessions.push((family, session_closed_at));
         family_server.serve.abort();
         if deadline.expired() {
@@ -1320,10 +1305,7 @@ async fn r16_g5_diagnose_damaged_bindproof_does_not_end_the_session() {
             "truncated",
             Box::new(|proof: &str| proof[..proof.len() / 2].to_string()),
         ),
-        (
-            "empty",
-            Box::new(|_proof: &str| String::new()),
-        ),
+        ("empty", Box::new(|_proof: &str| String::new())),
         (
             "not a proof at all",
             Box::new(|_proof: &str| "!!!!not-a-proof!!!!".to_string()),
@@ -1468,12 +1450,16 @@ impl RedBudget {
         // The POST body is length-prefixed, so the only meaningful shrink that
         // preserves the failure is dropping whole records; a byte-level delta is
         // still recorded so the witness is as small as it can be made in-budget.
-        let minimized = minimize(body, Duration::from_secs(MINIMIZE_BUDGET_SECS), |candidate| {
-            matches!(
-                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| check(candidate))),
-                Ok(Outcome::Red(_)) | Err(_)
-            )
-        });
+        let minimized = minimize(
+            body,
+            Duration::from_secs(MINIMIZE_BUDGET_SECS),
+            |candidate| {
+                matches!(
+                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| check(candidate))),
+                    Ok(Outcome::Red(_)) | Err(_)
+                )
+            },
+        );
         r16_harness::write_artifact(
             &env.fail_dir,
             &format!("{stem}-minimized"),

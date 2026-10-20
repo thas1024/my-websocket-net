@@ -303,8 +303,14 @@ mod tests {
 
     #[test]
     fn an_empty_declared_body_is_refused() {
-        assert_eq!(frame_length(0u32.to_be_bytes()).unwrap_err(), FrameError::Empty);
-        assert_eq!(decode_message::<Request>(&0u32.to_be_bytes()).unwrap_err(), FrameError::Empty);
+        assert_eq!(
+            frame_length(0u32.to_be_bytes()).unwrap_err(),
+            FrameError::Empty
+        );
+        assert_eq!(
+            decode_message::<Request>(&0u32.to_be_bytes()).unwrap_err(),
+            FrameError::Empty
+        );
     }
 
     #[test]
@@ -345,7 +351,10 @@ mod tests {
             decode_message::<Request>(&frame).unwrap_err(),
             FrameError::InvalidUtf8
         );
-        assert_eq!(decode_body::<Request>(&body).unwrap_err(), FrameError::InvalidUtf8);
+        assert_eq!(
+            decode_body::<Request>(&body).unwrap_err(),
+            FrameError::InvalidUtf8
+        );
     }
 
     #[test]
@@ -359,7 +368,10 @@ mod tests {
             &[0u8; 32][..],
             &b"{\"response\":\"status\"}"[..],
         ] {
-            assert!(decode_body::<Request>(body).is_err(), "{body:?} was accepted");
+            assert!(
+                decode_body::<Request>(body).is_err(),
+                "{body:?} was accepted"
+            );
         }
     }
 

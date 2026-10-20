@@ -489,8 +489,8 @@ where
                         let _ = client.flush().await;
                         match observed.as_ref() {
                             None => {
-                                let _ = tokio::io::copy_bidirectional(&mut client, &mut upstream)
-                                    .await;
+                                let _ =
+                                    tokio::io::copy_bidirectional(&mut client, &mut upstream).await;
                             }
                             Some(counter) => {
                                 count_streamed_response(&mut client, &mut upstream, counter).await;
