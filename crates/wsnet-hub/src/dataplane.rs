@@ -1010,6 +1010,28 @@ pub(crate) mod tests {
             .unwrap_or_else(|_| panic!("timed out waiting for {what}"))
     }
 
+    /// The capability list this harness peer advertises.
+    ///
+    /// `flow.credit` is the only *required* capability a peer must not omit, but
+    /// the frozen strict dual-capability gate (`Hub::on_hello`, phase two) refuses
+    /// to lift the business barrier onto the legacy path for a peer that does not
+    /// also carry both [`wsnet_session::LIABILITY_REQUIRED_CAPABILITIES`]. The
+    /// already-green integration fixtures (`tests/hub.rs`, `tests/r16_vertical.rs`)
+    /// declare exactly these, and the shipped node advertises
+    /// `wsnet_session::SUPPORTED_CAPABILITIES`; a harness peer that omitted them
+    /// would be answered with `Bye` and closed instead of `HelloOk`, so no data
+    /// plane test could ever reach `Ready`. This is the harness declaring itself
+    /// the same kind of peer the product admits — no assertion moves.
+    pub(crate) fn harness_capabilities() -> Vec<String> {
+        let mut capabilities = vec!["flow.credit".to_string()];
+        capabilities.extend(
+            wsnet_session::LIABILITY_REQUIRED_CAPABILITIES
+                .iter()
+                .map(|capability| (*capability).to_string()),
+        );
+        capabilities
+    }
+
     /// A Hub and a node-side session wired to each other in-process.
     ///
     /// The carriers of section 4.3 are not needed to test the data plane: the
@@ -1170,7 +1192,7 @@ pub(crate) mod tests {
                     HelloFields {
                         request_id: [seed; 16],
                         services,
-                        capabilities: vec!["flow.credit".to_string()],
+                        capabilities: harness_capabilities(),
                     }
                     .to_canonical(),
                 )
@@ -1206,7 +1228,7 @@ pub(crate) mod tests {
             candidate_group_id: [seed.wrapping_add(1); 16],
             ts: now_secs(),
             nonce: [seed; 32],
-            capabilities: vec!["flow.credit".to_string()],
+            capabilities: harness_capabilities(),
         };
         let mac = auth_mac(&psk(), &fields);
         let auth = Record::new(MessageKind::Auth, fields.to_canonical(&mac));
@@ -1313,8 +1335,19 @@ pub(crate) mod tests {
                     }
                     Some(envelope) = outbound.recv() => {
                         // Detach one immutable record and release its queue permit.
-                        // A cancelled test capture drops it, never forwards/reseals it.
-                        let bytes = envelope.into_vec();
+                        // The frozen session API refuses `into_vec()` for a
+                        // liability-bearing record: a naked `Vec` would sever the
+                        // staged-slot lease from its physical owner. The production
+                        // carriers take `into_payload()`, so this harness does the
+                        // same and keeps that owner alive across the hand-off.
+                        // `feed_records` seals the copy into the Hub engine
+                        // synchronously, inside this arm, so the owner's drop below
+                        // is the carrier's real "the record has left the queue".
+                        // An armed test capture takes custody of the sealed bytes
+                        // only; it is a diagnostic detachment, not a carrier buffer,
+                        // so nothing here parks the staged release behind it.
+                        let payload = envelope.into_payload();
+                        let bytes = payload.as_bytes().to_vec();
                         if let Some(target) = capture.take() {
                             let _ = target.send(bytes);
                         } else {
@@ -2563,7 +2596,7 @@ pub(crate) mod tests {
                     HelloFields {
                         request_id: [0x33; 16],
                         services: Vec::new(),
-                        capabilities: vec!["flow.credit".to_string()],
+                        capabilities: harness_capabilities(),
                     }
                     .to_canonical(),
                 )

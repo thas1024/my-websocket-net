@@ -3479,6 +3479,8 @@ mod tests {
     use wsnet_routing::{AclAction, AclRule, Proto as RouteProto};
     use wsnet_session::DataFields;
 
+    use crate::dataplane::tests::harness_capabilities;
+
     const SID: [u8; 16] = [0x51; 16];
     const EPOCH: [u8; 16] = [0x6E; 16];
 
@@ -3580,7 +3582,7 @@ mod tests {
                 .expect("system time")
                 .as_secs() as i64,
             nonce,
-            capabilities: vec!["flow.credit".into()],
+            capabilities: harness_capabilities(),
         };
         let mac = wsnet_session::auth_mac(&psk(), &fields);
         (
@@ -4004,7 +4006,7 @@ mod tests {
                 proto: RouteProto::Tcp,
                 target: "127.0.0.1:1".into(),
             }],
-            capabilities: vec!["flow.credit".into()],
+            capabilities: harness_capabilities(),
         };
         hub.feed_records(
             &generation_one.entry,
@@ -4087,7 +4089,7 @@ mod tests {
                 proto: RouteProto::Tcp,
                 target: "127.0.0.1:2".into(),
             }],
-            capabilities: vec!["flow.credit".into()],
+            capabilities: harness_capabilities(),
         };
         hub.feed_records(
             &generation_two.entry,

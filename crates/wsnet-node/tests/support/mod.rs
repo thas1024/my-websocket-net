@@ -29,8 +29,8 @@ use wsnet_node::{
 use wsnet_protocol::{Canonical, MessageKind, Record};
 use wsnet_session::{
     auth_mac, authok_mac, fresh_epoch, fresh_nonce, fresh_session_id, session_keys, verify_auth,
-    AuthOkFields, HelloFields, HelloOkFields, OpenFields, OpenResultFields, OpenStatus, Session,
-    SessionConfig, SessionEvent, Side,
+    AuthOkFields, HelloFields, HelloOkFields, OpenFields, OpenResultFields, OpenStatus,
+    OutboundPayload, Session, SessionConfig, SessionEvent, Side,
 };
 
 /// Everything about the stub Hub's behaviour that a test may want to vary.
@@ -372,12 +372,21 @@ async fn serve_connection(
     let mut outbound = session.outbound;
 
     // --- carriers ----------------------------------------------------------
-    let (out_tx, mut out_rx) = mpsc::unbounded_channel::<Vec<u8>>();
+    // The frozen session API refuses `into_vec()` for a liability-bearing record:
+    // a naked `Vec` would sever the staged-slot lease from its physical owner.
+    // The production carriers take `into_payload()` and keep it alive until the
+    // bytes have actually been written, so this stub does the same: the payload
+    // rides with its copied body, and the writer task drops it only after the
+    // `write_frame` that put those bytes on the socket returned.
+    let (out_tx, mut out_rx) = mpsc::unbounded_channel::<(OutboundPayload, Vec<u8>)>();
     tokio::spawn(async move {
-        while let Some(body) = out_rx.recv().await {
+        while let Some((payload, body)) = out_rx.recv().await {
             if write_frame(&mut writer, &body).await.is_err() {
                 return;
             }
+            // The physical write completed, so this stub's last reference to the
+            // record is gone and any staged-liability release may run.
+            drop(payload);
         }
     });
 
@@ -398,7 +407,12 @@ async fn serve_connection(
     let pump = out_tx.clone();
     tokio::spawn(async move {
         while let Some(envelope) = outbound.recv().await {
-            if pump.send(envelope.into_vec()).is_err() {
+            // Production parity: the delivered record is taken as a payload so
+            // its staged-liability release stays attached to the bytes until the
+            // writer above has written them.
+            let payload = envelope.into_payload();
+            let body = payload.as_bytes().to_vec();
+            if pump.send((payload, body)).is_err() {
                 return;
             }
         }
