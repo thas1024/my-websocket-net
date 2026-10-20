@@ -1942,7 +1942,7 @@ final = "server"
             current
                 .iter()
                 .find(|(row, _)| row == name)
-                .map_or(true, |(_, holding)| holding == expected)
+                .is_none_or(|(_, holding)| holding == expected)
         });
         if rows_settled && hub.active_stream_task_count() == 0 {
             break;

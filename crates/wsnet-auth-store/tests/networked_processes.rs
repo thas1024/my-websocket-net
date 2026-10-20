@@ -48,7 +48,7 @@ fn dsn() -> Option<String> {
 /// or reports its skip on stderr (optional) — never passes quietly.
 fn authority(test: &str) -> Option<String> {
     if dsn().is_some()
-        && std::env::var_os("WSNET_TEST_PG_WITNESS").map_or(true, |path| path.is_empty())
+        && std::env::var_os("WSNET_TEST_PG_WITNESS").is_none_or(|path| path.is_empty())
     {
         let required = std::env::var("WSNET_REQUIRE_PG").is_ok_and(|value| value == "1");
         assert!(

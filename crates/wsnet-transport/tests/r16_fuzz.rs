@@ -604,7 +604,7 @@ fn g2_targeted() -> Vec<TargetedCase> {
     {
         let mut body = Vec::new();
         body.extend_from_slice(&(MAX_CARRIER_RECORD as u32).to_be_bytes());
-        body.extend(std::iter::repeat(0x5Au8).take(MAX_CARRIER_RECORD));
+        body.extend(std::iter::repeat_n(0x5Au8, MAX_CARRIER_RECORD));
         cases.push(case(
             ENTRY_POST,
             format!("single envelope at the bound ({MAX_CARRIER_RECORD} bytes)"),
@@ -1037,7 +1037,7 @@ fn g3_targeted() -> Vec<TargetedCase> {
     ));
     {
         let mut body = b"data: ".to_vec();
-        body.extend(std::iter::repeat(b'A').take(MAX_SSE_EVENT + 1));
+        body.extend(std::iter::repeat_n(b'A', MAX_SSE_EVENT + 1));
         cases.push(case(
             ENTRY_SSE,
             format!("data field {MAX_SSE_EVENT} + 1"),
@@ -1222,7 +1222,7 @@ fn g3_mutate(
         }
         4 => {
             let extra = rng.range(1, 32);
-            body.extend(std::iter::repeat(b'\n').take(extra));
+            body.extend(std::iter::repeat_n(b'\n', extra));
             format!("extra blank lines={extra} sizes={chosen:?}")
         }
         5 => {

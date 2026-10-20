@@ -120,7 +120,7 @@ pub fn sha256_hex(data: &[u8]) -> String {
     }
     message.extend_from_slice(&bit_len.to_be_bytes());
 
-    for chunk in message.chunks_exact(64) {
+    for chunk in message.as_chunks::<64>().0.iter() {
         let mut w = [0u32; 64];
         for (index, slot) in w.iter_mut().take(16).enumerate() {
             *slot = u32::from_be_bytes([
@@ -707,7 +707,7 @@ impl CorpusWriter {
 
     /// Whether this case index should be persisted.
     pub fn wanted(&self, case_index: u64) -> bool {
-        !self.capped && (case_index < 64 || case_index % self.stride == 0)
+        !self.capped && (case_index < 64 || case_index.is_multiple_of(self.stride))
     }
 
     /// Persists one case if it is inside the sample and under the cap.

@@ -698,7 +698,7 @@ fn targeted_cases(max_input: usize) -> Vec<TargetedCase> {
     // 9. Trailing bytes after a complete record, via the whole-input decoder.
     for trailing in [1usize, 2, 5] {
         let mut input = data.bytes.clone();
-        input.extend(std::iter::repeat(0u8).take(trailing));
+        input.extend(std::iter::repeat_n(0u8, trailing));
         cases.push(case(
             ENTRY_RECORD,
             format!("trailing {trailing}"),
@@ -1029,7 +1029,7 @@ fn mutate_canon(rng: &mut Rng, legal: &[(String, Vec<u8>)], bound: usize) -> (St
         }
         5 => {
             let extra = rng.range(1, 64);
-            input.extend(std::iter::repeat(b' ').take(extra));
+            input.extend(std::iter::repeat_n(b' ', extra));
             format!("trailing spaces {extra} base={}", chosen.0)
         }
         6 => {

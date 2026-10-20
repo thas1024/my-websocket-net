@@ -314,7 +314,7 @@ fn parse_hex16(text: &str, reason: &'static str) -> LResult<[u8; 16]> {
         return Err(bad(reason));
     }
     let mut out = [0u8; 16];
-    for (index, chunk) in bytes.chunks_exact(2).enumerate() {
+    for (index, chunk) in bytes.as_chunks::<2>().0.iter().enumerate() {
         let hi = lower_hex_digit(chunk[0]).ok_or(bad(reason))?;
         let lo = lower_hex_digit(chunk[1]).ok_or(bad(reason))?;
         out[index] = (hi << 4) | lo;

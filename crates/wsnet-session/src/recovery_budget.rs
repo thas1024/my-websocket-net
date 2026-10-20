@@ -415,7 +415,7 @@ impl Reservation {
         }
         // Lock order is always sender gate -> budget; the reverse never occurs.
         let mut state = self.owner.state.lock().expect("recovery budget poisoned");
-        debug_assert!(state.samples.back().map_or(true, |s| at >= s.at));
+        debug_assert!(state.samples.back().is_none_or(|s| at >= s.at));
         // The fresh instant may have retired samples the pre-reserve counted on.
         let expired = state.expire(at);
         let reserved_at = match self.undo {
@@ -982,7 +982,7 @@ impl RecoveryBudget {
             // Capture AFTER acquiring the shared lock: concurrent callers cannot
             // insert backdated samples or age credit while waiting for admission.
             let now = clock();
-            debug_assert!(state.samples.back().map_or(true, |s| now >= s.at));
+            debug_assert!(state.samples.back().is_none_or(|s| now >= s.at));
             let expired = state.expire(now);
             let result = self
                 .stage_locked(&mut state, records, now)
@@ -1018,7 +1018,7 @@ impl RecoveryBudget {
         // Capture AFTER acquiring the shared lock: concurrent callers cannot
         // insert backdated samples or age credit while waiting for admission.
         let now = clock();
-        debug_assert!(state.samples.back().map_or(true, |s| now >= s.at));
+        debug_assert!(state.samples.back().is_none_or(|s| now >= s.at));
         let expired = state.expire(now);
         let result = match self.stage_locked(&mut state, records, now) {
             Ok(staged) => {
@@ -1046,7 +1046,7 @@ impl RecoveryBudget {
         let (snapshot, changed) = {
             let mut state = self.0.state.lock().expect("recovery budget poisoned");
             let now = clock();
-            debug_assert!(state.samples.back().map_or(true, |s| now >= s.at));
+            debug_assert!(state.samples.back().is_none_or(|s| now >= s.at));
             let changed = state.expire(now);
             (state.snapshot(), changed)
         };

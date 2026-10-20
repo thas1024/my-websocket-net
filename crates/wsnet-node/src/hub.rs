@@ -1669,7 +1669,7 @@ impl Driver {
                     if self.health.is_degraded() && !self.rebinding {
                         let due = self
                             .last_rebind
-                            .map_or(true, |at| at.elapsed() >= REBIND_RETRY_INTERVAL);
+                            .is_none_or(|at| at.elapsed() >= REBIND_RETRY_INTERVAL);
                         if due {
                             self.spawn_rebind();
                         }
@@ -1910,7 +1910,7 @@ impl Driver {
         // tried once and dropped: asking the primary again after the fallback failed
         // is the same decision a fresh session would make, and the grace exists to
         // allow more than one attempt.
-        let use_fallback = self.fallback.is_some() && self.rebind_attempt % 2 == 0;
+        let use_fallback = self.fallback.is_some() && self.rebind_attempt.is_multiple_of(2);
         self.rebind_attempt += 1;
         let transport = if use_fallback {
             Arc::clone(

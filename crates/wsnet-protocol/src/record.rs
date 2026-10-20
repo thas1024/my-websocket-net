@@ -159,7 +159,7 @@ impl Record {
         out.extend_from_slice(&(self.payload.len() as u32).to_be_bytes());
         out.extend_from_slice(&self.payload);
         out.extend_from_slice(&self.padding_len.to_be_bytes());
-        out.extend(std::iter::repeat(0u8).take(self.padding_len as usize));
+        out.extend(std::iter::repeat_n(0u8, self.padding_len as usize));
     }
 
     /// Decodes exactly one record from `input`, rejecting trailing bytes.

@@ -339,7 +339,7 @@ mod tests {
     fn oversized_event_payload_is_rejected() {
         let mut decoder = SseDecoder::new();
         let mut body = b"data: ".to_vec();
-        body.extend(std::iter::repeat(b'A').take(MAX_SSE_EVENT + 1));
+        body.extend(std::iter::repeat_n(b'A', MAX_SSE_EVENT + 1));
         assert!(matches!(
             decoder.feed(&body).unwrap_err(),
             CarrierError::SseEventTooLarge { .. }
