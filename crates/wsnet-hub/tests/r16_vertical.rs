@@ -59,7 +59,7 @@ use wsnet_protocol::{MessageKind, Record};
 use wsnet_routing::{AclAction, AclRule, Destination, Proto};
 use wsnet_session::{
     auth_mac, session_keys, verify_authok, AuthFields, AuthOkFields, HelloFields, OpenFields,
-    OpenResultFields,
+    OpenResultFields, LIABILITY_REQUIRED_CAPABILITIES,
 };
 use wsnet_transport::post;
 
@@ -422,11 +422,26 @@ impl NodeSession {
         )
     }
 
+    /// This peer is a *positive* fixture: it must be admitted by the frozen strict
+    /// dual-capability gate. `hub.rs` phase two
+    /// (`crates/wsnet-hub/src/hub.rs:3011-3026`) refuses a session whose accepted
+    /// `Hello` list does not carry both `LIABILITY_REQUIRED_CAPABILITIES`
+    /// (`wsnet_session::liability::LIABILITY_REQUIRED_CAPABILITIES`), answering the
+    /// `Hello` with `Bye` and closing instead of writing `HelloOk`; the AuthOk list
+    /// installed at phase one (`hub.rs:2146-2152`) must carry them too, because
+    /// `LiabilityGate::liability_active` requires *both* accepted lists. So the
+    /// fixture declares them exactly as `crates/wsnet-hub/tests/hub.rs:815-819`
+    /// does. Only the fixture's own capability declaration changes here: no
+    /// assertion, expectation or product behaviour is touched.
     async fn hello(&self, server: &TestServer) -> HttpResponse {
         let hello = HelloFields {
             request_id: [0x31; 16],
             services: Vec::new(),
-            capabilities: vec!["flow.credit".to_string()],
+            capabilities: vec![
+                "flow.credit".to_string(),
+                LIABILITY_REQUIRED_CAPABILITIES[0].to_string(),
+                LIABILITY_REQUIRED_CAPABILITIES[1].to_string(),
+            ],
         };
         let body =
             post::encode(&[self.seal(&Record::new(MessageKind::Hello, hello.to_canonical()))])
@@ -445,6 +460,12 @@ async fn authenticate(server: &TestServer, tag: u8) -> NodeSession {
     }
     let mut attempt_id = [0u8; 16];
     attempt_id.copy_from_slice(&nonce[..16]);
+    // Positive peer fixture: the `Auth` list is the one the frozen Hub installs as
+    // phase one of the strict dual-capability gate (`hub.rs:2146-2152`), and
+    // `LiabilityGate::liability_active` requires both accepted lists — this one and
+    // the `Hello` one — to carry both `LIABILITY_REQUIRED_CAPABILITIES`. Declaring
+    // them here matches `crates/wsnet-hub/tests/hub.rs:619-626`; nothing but the
+    // fixture's own capability statement changes.
     let fields = AuthFields {
         version: 1,
         hub_id: HUB_ID.to_string(),
@@ -459,6 +480,8 @@ async fn authenticate(server: &TestServer, tag: u8) -> NodeSession {
             "carrier.post".to_string(),
             "carrier.ws".to_string(),
             "carrier.sse".to_string(),
+            LIABILITY_REQUIRED_CAPABILITIES[0].to_string(),
+            LIABILITY_REQUIRED_CAPABILITIES[1].to_string(),
         ],
     };
     let mac = auth_mac(&psk(), &fields);
