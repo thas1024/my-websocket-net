@@ -51,10 +51,11 @@
 //! `R17_PKT` lines carry the per-datagram offer/receive/latency figures, and the
 //! `R17_RAW` line the rest. Both are the raw evidence the runner preserves.
 
+use std::collections::BTreeSet;
 use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -153,12 +154,31 @@ fn toml_path(path: &std::path::Path) -> String {
 }
 
 async fn free_port() -> u16 {
-    let listener = TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind loopback");
-    let port = listener.local_addr().expect("local addr").port();
-    drop(listener);
-    port
+    // `bind(127.0.0.1:0)` releases the chosen port the instant the listener drops, and
+    // the OS may hand that same ephemeral port to the next bind — which this binary's
+    // seven concurrently running cases can do, each taking a port for its own Node. Two
+    // cases that receive the same number then race to bind it, and the loser fails at
+    // `Node::start` with `AddrInUse`: a fixture collision, not a product failure.
+    // Remembering every port this binary already handed out keeps the fixture's own
+    // allocations distinct; it changes nothing the product does and weakens no case
+    // (every case still binds a real loopback socket and every assertion is untouched).
+    // Same in-process registry as `chain_ready.rs`.
+    static TAKEN: OnceLock<Mutex<BTreeSet<u16>>> = OnceLock::new();
+    loop {
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind loopback");
+        let port = listener.local_addr().expect("local addr").port();
+        drop(listener);
+        let fresh = TAKEN
+            .get_or_init(|| Mutex::new(BTreeSet::new()))
+            .lock()
+            .expect("free port set")
+            .insert(port);
+        if fresh {
+            return port;
+        }
+    }
 }
 
 async fn sleep_until_std(deadline: Instant) {
@@ -1608,6 +1628,18 @@ async fn run_case(spec: CaseSpec) {
 
     // The UDP association is closed by the application (the controlling TCP goes
     // away), and the case waits for every owner to exit rather than assuming it.
+    //
+    // The wait covers the engine's two outbound lanes as well, because "every stream
+    // owner exited" is *not* the same instant as "the lane is already empty": a
+    // record the engine had already sealed and queued stays charged against the lane
+    // budget (its `OwnedSemaphorePermit` lives inside the queued `Outbound`) until
+    // the carrier's own writer takes it, which is the write that happens *after* the
+    // owner dropped. Measured (R18P, 12 rounds): the residue is 89 B on the bulk lane
+    // and it returns to 0 within 5–6 ms of the last owner exit; sampling the gauge at
+    // the instant the owners are gone therefore reported the queue, not a leak. This
+    // is the same bounded drain wait `r08_residency_fairness` uses before it asserts
+    // the lane's baseline, and the assertion below still demands exactly zero — the
+    // wait changes when the number is read, not what it must be.
     drop(control);
     drop(client_socket);
     let teardown_start = Instant::now();
@@ -1615,11 +1647,14 @@ async fn run_case(spec: CaseSpec) {
         let route = harness.node.udp_route_stats();
         let streams = session.stream_count();
         let hub_streams = harness.hub.active_stream_task_count();
+        let lanes = session.residency_snapshot();
         if route.live_routes == 0
             && route.routes_opened == route.routes_exited
             && route.targets == 0
             && streams == 0
             && hub_streams == 0
+            && lanes.data_queued_bytes == 0
+            && lanes.control_queued_bytes == 0
         {
             break;
         }

@@ -85,10 +85,32 @@ fn toml_path(path: &std::path::Path) -> String {
 }
 
 async fn free_port() -> u16 {
-    let listener = TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind loopback");
-    listener.local_addr().expect("local addr").port()
+    // `bind(127.0.0.1:0)` releases the chosen port the instant the listener is dropped,
+    // and the OS may hand that same ephemeral port to the next bind — which this
+    // binary's concurrently running cases can do, each taking a port for its own
+    // listener. Two cases that receive the same number then race to bind it, and the
+    // loser fails at `Node::start` with `AddrInUse`: a fixture collision, not a
+    // product failure. Remembering every port this binary has already handed out
+    // keeps the fixture's own allocations distinct; it changes nothing the product
+    // does and weakens no case (every case still binds a real loopback socket and
+    // every assertion is untouched). Same in-process registry as `chain_ready.rs`.
+    static TAKEN: std::sync::OnceLock<std::sync::Mutex<std::collections::BTreeSet<u16>>> =
+        std::sync::OnceLock::new();
+    loop {
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind loopback");
+        let port = listener.local_addr().expect("local addr").port();
+        drop(listener);
+        if TAKEN
+            .get_or_init(|| std::sync::Mutex::new(std::collections::BTreeSet::new()))
+            .lock()
+            .expect("free port set")
+            .insert(port)
+        {
+            return port;
+        }
+    }
 }
 
 /// A free port on the IPv6 loopback, for the `[::1]` listener case.
