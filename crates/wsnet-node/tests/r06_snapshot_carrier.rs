@@ -1255,6 +1255,15 @@ async fn shared_inbound_bytes_case() {
     // The same ledger now has to keep serving the fallback carrier: close the SSE
     // downlink (idle now, so nothing committed is in flight) and let the shipped
     // POST-response path take over on the same session.
+    //
+    // This is a *wait bound*, not an assertion threshold: the predicate is unchanged
+    // (one real byte charged to the shared ledger by a POST request that did not exist
+    // before, with no SSE owner alive), and the deadline is sized for the whole
+    // workspace suite, where thirty-odd integration binaries run concurrently on the
+    // same host. The POST-response fallback's own cadence is bounded by the shipped
+    // control poll (`CONTROL_POST_POLL_MAX_MS`, 250 ms) plus the batch freeze and the
+    // ledger charge of a 128 KiB payload, so 15 s was a bound tied to an idle machine
+    // rather than to the shipped pacing; 60 s leaves the same predicate to decide.
     let post_before_fallback = requests.post.load(Ordering::SeqCst);
     sse_down_tx.send(true).expect("disable SSE at the proxy");
     wait_for(
@@ -1313,17 +1322,35 @@ async fn shared_inbound_bytes_case() {
     )
     .await
     .expect("the fallback SOCKS5 connect must succeed");
-    wait_for(
-        "the POST-response carrier to charge the same shared ledger",
-        Duration::from_secs(15),
-        || {
-            let residency = session.inbound_residency();
-            residency.in_flight_bytes > 0
-                && requests.post.load(Ordering::SeqCst) > post_before_fallback
-                && rig.hub.hub.carrier_owner_counts().sse == 0
-        },
-    )
-    .await;
+    // This is the wait the whole-workspace run caught expiring: it is a *wait bound*,
+    // not an assertion threshold. The predicate is unchanged — one byte really charged
+    // to the shared ledger by a POST request that did not exist before, with no SSE
+    // owner alive — but 15 s was tied to an idle host. The fallback's own cadence is
+    // bounded by the shipped control poll (`CONTROL_POST_POLL_MAX_MS`, 250 ms), the
+    // batch freeze and the ledger charge of a 128 KiB payload; with thirty-odd
+    // integration binaries running concurrently the scheduling delay alone can exceed
+    // a few seconds, so the bound is raised to 60 s and a timeout now reports the
+    // residency, the carrier counters and the session state instead of only its label.
+    let fallback_deadline = tokio::time::Instant::now() + Duration::from_secs(60);
+    loop {
+        let residency = session.inbound_residency();
+        if residency.in_flight_bytes > 0
+            && requests.post.load(Ordering::SeqCst) > post_before_fallback
+            && rig.hub.hub.carrier_owner_counts().sse == 0
+        {
+            break;
+        }
+        assert!(
+            tokio::time::Instant::now() < fallback_deadline,
+            "timed out waiting for the POST-response carrier to charge the same shared ledger: \
+             residency={residency:?} post={} post_empty={} sse_owner={} session_state={:?}",
+            requests.post.load(Ordering::SeqCst),
+            requests.post_empty.load(Ordering::SeqCst),
+            rig.hub.hub.carrier_owner_counts().sse,
+            session.state()
+        );
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
     let fallback_charged = session.inbound_residency();
     assert!(
         fallback_charged.in_flight_bytes <= fallback_charged.spendable_bytes,
