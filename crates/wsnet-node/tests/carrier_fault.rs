@@ -158,8 +158,20 @@ const OBSERVE_TOLERANCE: Duration = Duration::from_millis(5);
 /// `a_hub_that_retires_the_target_ahead_of_the_node_close_is_rejected` exercise the
 /// same predicate the case below uses: the worst legitimate phase (one sampling tick
 /// per endpoint) passes, and anything past it must fail.
-const CROSS_ENDPOINT_TICK_TOLERANCE: Duration =
-    Duration::from_millis(2 * 250 + OBSERVE_TOLERANCE.as_millis() as u64);
+///
+/// 待绑定产品常量（见缺口 E-D）：两个 `250` 是测试侧镜像字面量，尚未在编译期绑定到
+/// `wsnet-node` 的 `LIABILITY_TICK_INTERVAL` 与 `wsnet-hub` 的
+/// `RECOVERY_SUPERVISOR_INTERVAL_MS`。推导：Node tick 250 ms + Hub tick 250 ms +
+/// 5 ms 观测容差 = 505 ms（两个端各一次采样量化）。产品侧常量目前是 crate 私有，
+/// 跨 crate 绑定需要 `const → pub const` 两处 + 一处重导出（见缺口 E-D）；在那之前，
+/// 改动任一产品 tick 都不会让本测试编译失败，只会让这个上界静默失真。crate 内部
+/// 的单测已各自钉住自身常量（`liability_tick_interval_…` /
+/// `recovery_supervisor_interval_…`），本文件的镜像值由
+/// `the_cross_endpoint_tolerance_is_exactly_two_endpoint_ticks` 钉住。
+const CROSS_ENDPOINT_TICK_TOLERANCE: Duration = Duration::from_millis(
+    // 待绑定产品常量（见缺口 E-D）：Node tick 250ms + Hub tick 250ms + 5ms 观测容差 = 505ms
+    2 * 250 + OBSERVE_TOLERANCE.as_millis() as u64,
+);
 /// The lower bound for anything anchored to the absolute proof deadline.
 ///
 /// The frozen bound is `PROOF_EXPIRY_MS - PROOF_DUE_MS` (the original 10 s grace)

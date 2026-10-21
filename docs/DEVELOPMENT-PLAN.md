@@ -2452,3 +2452,11 @@ cargo build --release --bin wsnet --bin wsnetd
 6. 本文件状态表是唯一关闭账；[README](<../README.md>)/[NEXT-STEPS](<NEXT-STEPS.md>)只同步摘要和链接。旧快照/历史日志只供追溯，不能覆盖冻结状态。
 
 **上述“只完成清单重建”是 R00 冻结时的历史基线；当前下一任务以第 3 节状态表及各 R ID 的关闭记录为准，不沿用冻结时的 R03 指针。**
+
+---
+
+**2026-10-21 追补三：E-C 完成、E-D 仅测试侧完成并登记缺口（选 B：严格测试-only）**。Root 裁决：另一执行者正以 `f2015ff` 源码身份跑双平台门，改 `const` → `pub const` 会让该门源码身份失效并需重跑整轮，故 E-D 的编译期绑定本轮不做。
+- **E-C（完成，主交付）**：`crates/wsnet-node/src/http.rs` 的 `#[cfg(test)] mod tests` 新增判别测试 `e_c_a_refused_reset_leaves_the_stream_unproven_and_keeps_the_parked_body`——关闭会话 outbound 队列使控制车道拒绝 `Reset`，断言 `resets_sent==0`、本地流已遗忘、退休证据为 `Unproven`、`release_unreachable` 释放 0 个 body 且队列许可仍被占用。判别性由临时变异验证：把 `send_reset_impl` 的退休判定改成无条件 `ResetQueued` 后该测试 `exit 101`（`left: Some(ResetQueued) / right: Some(Unproven)`），逐字节还原（SHA-256 `AA453FB3…FCFCED`）并强制重编译后 `exit 0`。
+- **E-D（部分完成）**：`crates/wsnet-node/tests/carrier_fault.rs:171` 的 `2 * 250` 就地标注"待绑定产品常量（见缺口 E-D）"并写明推导（Node tick 250 ms + Hub tick 250 ms + 5 ms 观测容差 = 505 ms）；在两个 crate 各自**既有**的 `#[cfg(test)] mod tests` 内各加一条常量钉住断言（`crates/wsnet-node/src/hub.rs` 的 `liability_tick_interval_pins_…`、`crates/wsnet-hub/src/hub.rs` 的 `recovery_supervisor_interval_pins_…`）。临时变异把两个 tick 各改为 251 后两条断言分别 `exit 101`（`left: 251ms / right: 250ms`、`left: 251 / right: 250`），还原后 `exit 0`；同一变异下 `carrier_fault` 的镜像断言仍 `exit 0`，**实测证明镜像仍未绑定产品常量**。
+- **缺口 E-D（未闭环）**：跨 crate 编译期绑定 505 推导需最小 3 处动作——`crates/wsnet-node/src/hub.rs:99` `const LIABILITY_TICK_INTERVAL` → `pub const`（该 crate 已 `pub mod hub`，无需重导出）、`crates/wsnet-hub/src/hub.rs:151` `const RECOVERY_SUPERVISOR_INTERVAL_MS` → `pub const`，并在 `crates/wsnet-hub/src/lib.rs`（`mod hub` 为私有）加 1 处重导出（如 `pub use hub::RECOVERY_SUPERVISOR_INTERVAL_MS;`）。本轮不做，以保住并发双平台门的 `f2015ff` 源码身份。缺口未解除期间，改任一产品 tick 都不会让 `carrier_fault` 编译失败，只会让 505 ms 上界静默失真（该盲区即 D5，需在交付清单登记）。
+- **门（本批写域内，均 `--offline --locked`、`CARGO_INCREMENTAL=0`、`TEMP/TMP=target/rust-tmp`）**：`wsnet-node --lib` 174 passed exit 0、`wsnet-hub --lib` 116 passed exit 0、`carrier_fault` 13 passed exit 0、`clippy -p wsnet-node -p wsnet-hub --all-targets -D warnings` exit 0、`cargo fmt --all -- --check` exit 0、`git diff --check` exit 0。未跑 `cargo test --workspace`，避免与并发门争用。

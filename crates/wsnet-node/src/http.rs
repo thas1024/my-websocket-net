@@ -2945,6 +2945,66 @@ mod tests {
         );
     }
 
+    /// E-C (refused-reset discriminator): a `Reset` the **control lane refused** is not a
+    /// peer-visible terminal, so the parked uplink body must stay parked with its queue
+    /// permit held.
+    ///
+    /// This is the arm the two existing tests cannot see: the E1 test above covers a clean
+    /// local close that sends no terminal record at all, and
+    /// [`a_parked_body_is_released_after_the_owner_resets_the_stream`] covers an *accepted*
+    /// `Reset` (`ResetQueued`). Here the owner-cancel tries to reset and the lane rejects
+    /// the record. The stream is still forgotten locally — teardown is deliberately not
+    /// conditional on carrier admission — but the peer was told nothing, so the engine must
+    /// record `Unproven` and this exit must keep the sealed bytes. Recording `ResetQueued`
+    /// on a refused send would return the body and silently truncate the peer's stream;
+    /// the mutation control for this test flips exactly that decision.
+    #[test]
+    fn e_c_a_refused_reset_leaves_the_stream_unproven_and_keeps_the_parked_body() {
+        let (handle, accounting, mut park, stream_id, queue) = parked_accounted_batch();
+        let before = accounting.queue_residency();
+        assert!(
+            before.data_queued_bytes > 0,
+            "the parked body owns the data-queue permit: {before:?}"
+        );
+        assert_eq!(park.held(), 1);
+        // Closing the outbound queue makes the control lane refuse every later record,
+        // which is the shipped `Closed` refusal a full/closed carrier produces.
+        drop(queue);
+        let refused = handle
+            .send_reset(stream_id, wsnet_session::ResetReason::Canceled)
+            .expect_err("a closed control lane must refuse the reset");
+        assert!(
+            matches!(refused, wsnet_session::SessionError::Closed),
+            "the fixture must exercise a refusal, not a different error: {refused:?}"
+        );
+        assert_eq!(
+            handle.stream_lifecycle_counts().resets_sent,
+            0,
+            "a refused reset was never sent"
+        );
+        assert!(
+            handle.stream_numbers(stream_id).is_none(),
+            "local teardown is not conditional on carrier admission"
+        );
+        assert_eq!(
+            handle.stream_retirement_evidence(stream_id),
+            Some(wsnet_session::StreamRetirement::Unproven),
+            "a refused reset leaves the peer with no terminal signal"
+        );
+        let released = park.release_unreachable(|id| accounting.stream_uplink_receiver_gone(id));
+        assert_eq!(
+            released, 0,
+            "a refused reset is not a peer-visible terminal: discarding the sealed uplink \
+             bytes here truncates the peer's stream without a Reset"
+        );
+        assert_eq!(park.held(), 1, "the body is still parked");
+        assert_eq!(
+            accounting.queue_residency().data_queued_bytes,
+            before.data_queued_bytes,
+            "keeping the body must keep its queue permit"
+        );
+    }
+
     /// An allowance denial at freeze is a Pending wait, not a carrier stop: the
     /// lane is still running where the previous implementation returned `false`.
     #[tokio::test]

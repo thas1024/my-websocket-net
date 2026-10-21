@@ -3053,6 +3053,19 @@ mod tests {
     use tokio::sync::mpsc;
     use wsnet_limits::CARRIER_GRACE_SECS;
 
+    /// E-D（测试侧钉住，非编译期绑定）：[`LIABILITY_TICK_INTERVAL`] 是跨端点 505 ms
+    /// 容差推导里的 Node 采样 tick —— Node tick 250 ms + Hub tick 250 ms + 5 ms 观测
+    /// 容差 = 505 ms。`carrier_fault` 里的 `2 * 250` 目前仍是测试侧镜像字面量（见缺口
+    /// E-D），所以至少在本 crate 内把产品常量本身钉住：它一旦变形，这里先红，而不是让
+    /// 那条跨 crate 的容差静默失真。本模块在 crate 内部，可直接读私有 const。
+    #[test]
+    fn liability_tick_interval_pins_the_node_half_of_the_cross_endpoint_tolerance() {
+        assert_eq!(
+            LIABILITY_TICK_INTERVAL,
+            std::time::Duration::from_millis(250)
+        );
+    }
+
     /// A transport that can never produce a carrier, so a re-bind fails visibly.
     struct BarrenTransport;
 

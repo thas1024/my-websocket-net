@@ -3481,6 +3481,17 @@ mod tests {
 
     use crate::dataplane::tests::harness_capabilities;
 
+    /// E-D（测试侧钉住，非编译期绑定）：[`RECOVERY_SUPERVISOR_INTERVAL_MS`] 是跨端点
+    /// 505 ms 容差推导里的 Hub 采样 tick —— Node tick 250 ms + Hub tick 250 ms +
+    /// 5 ms 观测容差 = 505 ms。`carrier_fault` 里的 `2 * 250` 目前仍是测试侧镜像
+    /// 字面量（见缺口 E-D），所以至少在本 crate 内把产品常量本身钉住：它一旦变形，
+    /// 这里先红，而不是让那条跨 crate 的容差静默失真。本模块在 crate 内部，可直接读
+    /// 私有 const；跨 crate 编译期绑定所需的 `pub const` + 重导出见缺口 E-D。
+    #[test]
+    fn recovery_supervisor_interval_pins_the_hub_half_of_the_cross_endpoint_tolerance() {
+        assert_eq!(RECOVERY_SUPERVISOR_INTERVAL_MS, 250);
+    }
+
     const SID: [u8; 16] = [0x51; 16];
     const EPOCH: [u8; 16] = [0x6E; 16];
 
