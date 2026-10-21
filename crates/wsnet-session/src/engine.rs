@@ -6082,6 +6082,20 @@ impl SessionHandle {
     /// passed since the first unsent grant; [`Self::flush_progress`] is the second
     /// half of that, for a reader that consumes a little and then stops.
     ///
+    /// The coalescing state is released only once the record is really queued. A
+    /// refusal (a full data/control lane or a full ordinary-control staging window)
+    /// is a *deferral*: the bytes stay recorded as outstanding, so the next
+    /// [`Self::flush_progress`] tick sends one cumulative record instead. Dropping the
+    /// record instead would not merely delay a grant — it would delete the only thing
+    /// that raises the peer's send limit (§7.5), and a reader that has already
+    /// consumed everything it received and is now waiting for the bytes that grant
+    /// would have released could never be woken again. For the same reason a
+    /// transient refusal is not reported as an error: `Ok(None)` says "coalesced, not
+    /// sent yet", which is the truth, and it keeps a caller that treats `Err` as
+    /// "tear the leg down" (the relay bridge and the Hub exit both do) from resetting
+    /// a healthy stream over a temporarily full control lane. Only a terminal
+    /// condition stays `Err`.
+    ///
     /// Returns the fields when a record was actually sent, so a caller can tell
     /// "coalesced" from "sent" without watching the queue.
     pub fn consume(
@@ -6089,7 +6103,7 @@ impl SessionHandle {
         stream_id: u64,
         bytes: u64,
     ) -> Result<Option<ProgressFields>, SessionError> {
-        let (fields, send_now) = {
+        let (fields, grant, send_now) = {
             let mut streams = self.inner.streams.lock().expect("streams mutex");
             let entry = streams
                 .get_mut(&stream_id)
@@ -6110,17 +6124,47 @@ impl SessionHandle {
                 consumed_offset: entry.credit.consumed(),
                 limit_offset: entry.credit.limit(),
             };
-            if send_now {
-                entry.progress_pending_since = None;
-                entry.progress_unsent_bytes = 0;
-            }
-            (fields, send_now)
+            (fields, grant, send_now)
         };
         if !send_now {
             return Ok(None);
         }
-        self.send_control(MessageKind::Progress, fields.to_canonical())?;
-        Ok(Some(fields))
+        match self.send_control(MessageKind::Progress, fields.to_canonical()) {
+            Ok(()) => {
+                self.release_sent_progress(stream_id, grant);
+                Ok(Some(fields))
+            }
+            // A transient refusal defers the cumulative grant to the tick; it is not
+            // an error and it loses nothing.
+            Err(error @ (SessionError::QueueFull { .. } | SessionError::ControlStagingFull(_))) => {
+                tracing::debug!(
+                    stream_id,
+                    %error,
+                    "a coalesced Progress was refused; its credit stays deferred for the tick"
+                );
+                Ok(None)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Releases the coalescing state one queued `Progress` record has carried.
+    ///
+    /// `grant` is exactly the credit that record included, so consumption that landed
+    /// while it was being queued is not dropped: the remainder stays outstanding and
+    /// the next tick carries it.
+    fn release_sent_progress(&self, stream_id: u64, grant: u64) {
+        let mut streams = self.inner.streams.lock().expect("streams mutex");
+        let Some(entry) = streams.get_mut(&stream_id) else {
+            return;
+        };
+        entry.progress_unsent_bytes = entry.progress_unsent_bytes.saturating_sub(grant);
+        if entry.progress_unsent_bytes == 0 {
+            entry.progress_pending_since = None;
+        } else {
+            // Re-arm: that remainder arrived after the record was sampled.
+            entry.progress_pending_since = Some(std::time::Instant::now());
+        }
     }
 
     /// Sends every coalesced `Progress` whose window has closed (§7.5).
@@ -6130,10 +6174,15 @@ impl SessionHandle {
     /// being re-sent has a reader that is waiting rather than consuming, so the
     /// consumption-driven path above would never fire.
     ///
-    /// Returns how many records went out. A refusal is not an error: control's
-    /// reserve can be spent, and the next tick tries again.
+    /// A refusal is not an error: control's reserve can be spent, and the next tick
+    /// tries again. That only holds if the state survives the refusal, so it is
+    /// cleared per stream *after* its record is queued — never up front. Clearing it
+    /// early is a lost credit grant, not a deferred one: `consume` has already
+    /// returned and will not fire again for a reader that consumed everything it has.
+    ///
+    /// Returns how many records went out.
     pub fn flush_progress(&self) -> usize {
-        let due: Vec<ProgressFields> = {
+        let due: Vec<(u64, ProgressFields, u64)> = {
             let mut streams = self.inner.streams.lock().expect("streams mutex");
             streams
                 .iter_mut()
@@ -6142,26 +6191,38 @@ impl SessionHandle {
                     if since.elapsed() < Duration::from_millis(PROGRESS_COALESCE_MS) {
                         return None;
                     }
-                    entry.progress_pending_since = None;
-                    entry.progress_unsent_bytes = 0;
-                    Some(ProgressFields {
-                        stream_id: *stream_id,
-                        received_offset: entry.credit.received(),
-                        consumed_offset: entry.credit.consumed(),
-                        limit_offset: entry.credit.limit(),
-                    })
+                    Some((
+                        *stream_id,
+                        ProgressFields {
+                            stream_id: *stream_id,
+                            received_offset: entry.credit.received(),
+                            consumed_offset: entry.credit.consumed(),
+                            limit_offset: entry.credit.limit(),
+                        },
+                        entry.progress_unsent_bytes,
+                    ))
                 })
                 .collect()
         };
         let mut sent = 0;
-        for fields in due {
-            if self
-                .send_control(MessageKind::Progress, fields.to_canonical())
-                .is_err()
-            {
-                break;
+        for (stream_id, fields, grant) in due {
+            match self.send_control(MessageKind::Progress, fields.to_canonical()) {
+                Ok(()) => {
+                    sent += 1;
+                    self.release_sent_progress(stream_id, grant);
+                }
+                Err(error) => {
+                    // The remaining streams keep their state armed, so a later tick
+                    // still carries their cumulative grants.
+                    tracing::debug!(
+                        stream_id,
+                        %error,
+                        sent,
+                        "a coalesced Progress was refused on the tick; the grant stays deferred"
+                    );
+                    break;
+                }
             }
-            sent += 1;
         }
         sent
     }
@@ -7683,6 +7744,117 @@ mod tests {
                 .unwrap()
                 .is_some(),
             "a grant at the coalescing size goes out immediately"
+        );
+    }
+
+    /// R18R: a coalesced `Progress` that cannot be queued right now is **deferred**,
+    /// not discarded.
+    ///
+    /// The credit the record carries is cumulative and it is the only thing that
+    /// raises the peer's send limit (§7.5), so losing it is not a missing
+    /// optimisation: a stream whose reader has finished consuming and is now waiting
+    /// for the bytes that grant would have released can never be woken again — the
+    /// deadlock this repo already documents for a full *data* lane, reached through
+    /// the ordinary-control staging instead. Here every ordinary-control slot is held
+    /// by a queued `Ping` owner (the same admission the shipped `ControlStagingFull`
+    /// path uses), so the immediate send is refused. Once a slot is returned, the
+    /// driver tick must still carry the whole cumulative grant out.
+    ///
+    /// The deferred-state retention is what is pinned; the exact return value of the
+    /// refused call is allowed to be either the honest deferral (`Ok(None)`) or the
+    /// underlying staging refusal, because neither of those is the property at stake —
+    /// the property is that the tick still delivers the credit afterwards.
+    #[tokio::test]
+    async fn a_refused_progress_is_deferred_and_the_tick_still_delivers_it() {
+        let node = Session::new(node_config(), keys());
+        let hub = Session::new(hub_config(), keys());
+        let node_handle = node.handle.clone();
+        let hub_handle = hub.handle.clone();
+        let mut node_session = node;
+        let mut hub_session = hub;
+        node_handle.set_state(SessionState::Ready);
+        hub_handle.set_state(SessionState::Ready);
+
+        let (stream_id, _) = node_handle
+            .open(Destination::address("a", 1), vec![], Proto::Tcp, [1u8; 16])
+            .unwrap();
+        let open = node_session.outbound.try_recv().expect("the Open envelope");
+        assert!(hub_handle.feed_lossy(open.as_bytes()));
+
+        // A grant at the coalescing size arrives, so the next consume wants to send
+        // the record immediately rather than waiting for the tick.
+        hub_handle
+            .send_data(stream_id, &vec![0x63; PROGRESS_COALESCE_BYTES])
+            .unwrap();
+        let burst: Vec<Outbound> =
+            std::iter::from_fn(|| hub_session.outbound.try_recv().ok()).collect();
+        assert!(!burst.is_empty());
+        for envelope in &burst {
+            assert!(node_handle.feed_lossy(envelope.as_bytes()));
+        }
+
+        // Every ordinary-control slot is held by a real queued owner, which is exactly
+        // the state that makes `send_control(Progress)` refuse.
+        let mut owners = Vec::new();
+        for _ in 0..crate::liability::ORDINARY_CONTROL_RESERVE_SLOTS {
+            node_handle
+                .send_ping()
+                .expect("a control record fits the reserve before it is full");
+            owners.push(
+                node_session
+                    .outbound
+                    .try_recv()
+                    .expect("queued control owner"),
+            );
+        }
+        assert_eq!(
+            node_handle
+                .liability_ownership_snapshot()
+                .staged_ordinary_control_instances,
+            crate::liability::ORDINARY_CONTROL_RESERVE_SLOTS,
+            "the staging must really be full before the refusal below is meaningful"
+        );
+
+        let refused = node_handle.consume(stream_id, PROGRESS_COALESCE_BYTES as u64);
+        assert!(
+            matches!(refused, Ok(None)),
+            "a refused immediate send is reported as \"coalesced, not sent yet\", never as a \
+             fatal error a caller would tear a healthy stream down for: {refused:?}"
+        );
+        assert!(
+            node_session.outbound.try_recv().is_err(),
+            "a refused Progress must not leave a half-queued record behind"
+        );
+
+        // A slot returns. Nothing consumes more bytes — the reader is waiting for the
+        // credit this very grant carries — so only the deferred state can save it.
+        drop(owners.remove(0));
+        tokio::time::sleep(Duration::from_millis(PROGRESS_COALESCE_MS + 20)).await;
+        assert_eq!(
+            node_handle.flush_progress(),
+            1,
+            "the tick must deliver the deferred cumulative grant instead of losing it"
+        );
+        let envelope = node_session
+            .outbound
+            .try_recv()
+            .expect("the deferred Progress envelope");
+        assert!(
+            !envelope.is_bulk(),
+            "Progress is control: the data lane is not involved"
+        );
+        assert_eq!(
+            node_handle
+                .progress_fields(stream_id)
+                .unwrap()
+                .consumed_offset,
+            PROGRESS_COALESCE_BYTES as u64,
+            "the delivered record carries what the application consumed"
+        );
+        assert_eq!(
+            node_handle.flush_progress(),
+            0,
+            "a delivered grant is not re-sent forever"
         );
     }
 

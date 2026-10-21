@@ -144,10 +144,22 @@ fn psk_hex() -> String {
     PSK.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-/// A per-test scratch directory for the key file both sides read.
+/// A per-harness scratch directory for the key file both sides read.
+///
+/// The thirteen cases of this binary run concurrently in one process, and every
+/// harness instance needs its *own* directory and key file: a path derived only from
+/// the process id and a constant suffix is shared by all of them, so the first case
+/// that finishes deletes the key file — or the whole directory — a still-starting
+/// case is about to write or read (`std::fs::write` then fails with
+/// `Os { code: 3, kind: NotFound }`, and `Node::start` reports
+/// `Secret { .. os error 3 }`). A per-instance serial keeps the fixture's own paths
+/// distinct; it changes nothing the product does and no case's deadline or assertion
+/// moves. Same in-process uniqueness idea as `chain_ready.rs`'s `free_port` registry.
 fn scratch_dir(name: &str) -> PathBuf {
+    static NEXT_SERIAL: AtomicUsize = AtomicUsize::new(0);
+    let serial = NEXT_SERIAL.fetch_add(1, Ordering::Relaxed);
     let mut dir = std::env::temp_dir();
-    dir.push(format!("wsnet-r08-{}-{name}", std::process::id()));
+    dir.push(format!("wsnet-r08-{}-{name}-{serial}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap_or_else(|error| {
         panic!(
             "cannot create the scratch directory {}: {error}",
@@ -248,6 +260,106 @@ async fn wait_until_ready(node: &Arc<Node>, hub_id: &str) {
         );
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
+}
+
+/// Whether the product's own Hub-selection gate currently admits a new flow.
+///
+/// `select_hub` hands out only a session that is `Ready` **and** whose health
+/// tracker is healthy, and since R18K the proof clock is part of health: a carrier
+/// episode can legitimately keep a session `Degraded` through its bounded due /
+/// expiry window even after the control lane answers a `Pong` again. A case whose
+/// subject is *bytes on an established flow* must wait for that observable admission
+/// state before opening one; opening into the window is refused by the product with
+/// SOCKS reply `0x01`, which is a fixture racing the product's own gate rather than
+/// a fact about the flow under test.
+fn new_flow_admitted(session: &wsnet_node::HubSession) -> bool {
+    session.is_ready() && session.health().is_healthy()
+}
+
+/// Waits (bounded) for the product's new-flow admission state, and says why it gave
+/// up. Not a retry of a flow and not a relaxed deadline: it only decides *when* the
+/// case opens the flow it asserts about.
+async fn wait_for_new_flow_admission(
+    session: &wsnet_node::HubSession,
+    label: &str,
+) -> std::time::Instant {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
+    loop {
+        if new_flow_admitted(session) {
+            return std::time::Instant::now();
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the {label} session never returned to the product's new-flow admission state \
+             (state={:?}, health={:?})",
+            session.state(),
+            session.health()
+        );
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+}
+
+/// Opens one SOCKS flow that the product must be willing to carry.
+///
+/// Two fixture races are handled here, and nothing else:
+///
+/// * the product's own §5.5 selection gate (`select_hub`) only hands out a session
+///   that is `Ready` **and** healthy. R18K made the proof clock part of health, so
+///   under load a session can legitimately sit outside that state for a moment; this
+///   waits for the observable state first.
+/// * a CONNECT can still be refused with SOCKS `0x01` because health flipped between
+///   the check above and the request (three consecutive probe failures are enough).
+///   That is a transient *admission* refusal — the Hub never received an `Open` for
+///   it — so it is retried a bounded number of times, exactly as R18L's accepted
+///   `r06_256_real` fixture does for the same product behaviour. Every other failure
+///   (an I/O error, a timeout, or a refusal that outlasts the bounded budget) still
+///   fails the case; no assertion, deadline or byte budget moves.
+async fn socks_connect_when_admitted(
+    session: &wsnet_node::HubSession,
+    socks: SocketAddr,
+    host: &str,
+    port: u16,
+    label: &str,
+) -> TcpStream {
+    const ATTEMPTS: usize = 4;
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
+    let mut last_refusal = None;
+    for attempt in 1..=ATTEMPTS {
+        let waited = wait_for_new_flow_admission(session, label).await;
+        let connected = timeout(Duration::from_secs(15), socks_connect(socks, host, port))
+            .await
+            .expect("connect timed out");
+        match connected {
+            Ok(stream) => {
+                if attempt > 1 {
+                    eprintln!(
+                        "R08 ADMISSION {label}: flow opened on attempt {attempt}/{ATTEMPTS} \
+                         after waiting {:?} for the product's new-flow gate",
+                        waited.elapsed()
+                    );
+                }
+                return stream;
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::ConnectionRefused => {
+                eprintln!(
+                    "R08 ADMISSION {label}: attempt {attempt}/{ATTEMPTS} refused by the \
+                     product's admission window ({error}); retrying after backoff"
+                );
+                last_refusal = Some(error);
+                assert!(
+                    tokio::time::Instant::now() < deadline,
+                    "the {label} flow was never admitted inside the bounded budget: {:?}",
+                    last_refusal
+                );
+                tokio::time::sleep(Duration::from_millis(200 * attempt as u64)).await;
+            }
+            Err(error) => panic!("the {label} flow must be openable: {error:?}"),
+        }
+    }
+    panic!(
+        "the {label} flow was still refused after {ATTEMPTS} bounded attempts: {:?}",
+        last_refusal
+    )
 }
 
 /// A real TCP target that echoes every byte it reads and counts what it read.
@@ -1742,25 +1854,130 @@ async fn spawn_pattern_target(seed: u8, total: usize) -> (SocketAddr, Arc<Atomic
     (addr, written)
 }
 
+/// How one application-side drain ended (read-only diagnosis).
+///
+/// It records *why* the loop stopped so a short total can be attributed: a complete
+/// read, a peer EOF/close, a genuine I/O error, or the per-read timeout. The caller's
+/// assertion still compares the exact total; nothing here is a verdict and no
+/// deadline is relaxed.
+#[derive(Debug, Clone)]
+struct DrainEvidence {
+    total: usize,
+    wrong: usize,
+    stop: &'static str,
+    reads: usize,
+    elapsed: Duration,
+    max_gap: Duration,
+    last_error: Option<String>,
+}
+
 /// Reads until `want` bytes arrived (or the connection ended), counting how many
 /// bytes did **not** match the stream's pattern.
 ///
 /// The pattern is the discriminant: a copy that lost, duplicated, reordered or
 /// spliced a record cannot leave every byte equal to its own flow's seed.
-async fn read_pattern_until(mut reader: OwnedReadHalf, seed: u8, want: usize) -> (usize, usize) {
+async fn read_pattern_until(
+    reader: &mut OwnedReadHalf,
+    seed: u8,
+    want: usize,
+    per_read: Duration,
+) -> DrainEvidence {
     let mut buffer = vec![0u8; 64 * 1024];
     let mut total = 0usize;
     let mut wrong = 0usize;
+    let mut reads = 0usize;
+    let mut max_gap = Duration::ZERO;
+    let started = Instant::now();
+    let mut last_progress = started;
+    let mut stop = "complete";
+    let mut last_error = None;
     while total < want {
-        match timeout(Duration::from_secs(10), reader.read(&mut buffer)).await {
-            Ok(Ok(0)) | Ok(Err(_)) | Err(_) => break,
+        match timeout(per_read, reader.read(&mut buffer)).await {
+            Ok(Ok(0)) => {
+                stop = "eof";
+                break;
+            }
+            Ok(Err(error)) => {
+                stop = "io_error";
+                last_error = Some(format!("{error:?}"));
+                break;
+            }
+            Err(_) => {
+                stop = "read_timeout";
+                break;
+            }
             Ok(Ok(read)) => {
+                let gap = last_progress.elapsed();
+                max_gap = max_gap.max(gap);
+                last_progress = Instant::now();
                 wrong += buffer[..read].iter().filter(|byte| **byte != seed).count();
                 total += read;
+                reads += 1;
             }
         }
     }
-    (total, wrong)
+    DrainEvidence {
+        total,
+        wrong,
+        stop,
+        reads,
+        elapsed: started.elapsed(),
+        max_gap,
+        last_error,
+    }
+}
+
+/// Prints both engines' per-stream numbers and every ledger when a drain came up
+/// short, so a short total is attributed from numbers rather than guessed.
+///
+/// Read-only by construction: every value is an existing snapshot getter, nothing is
+/// asserted from it, and it runs only on an already-failing path.
+fn dump_peer_flood_state(
+    harness: &Harness,
+    carrier: &str,
+    targets: &[(u8, SocketAddr, Arc<AtomicUsize>)],
+    drains: &[DrainEvidence],
+) {
+    let session = harness.node.session("hub-a").expect("the session is live");
+    let ids: Vec<u64> = session.stream_ids();
+    let node_numbers: Vec<_> = ids
+        .iter()
+        .map(|id| (*id, session.stream_numbers(*id)))
+        .collect();
+    let hub_numbers: Vec<_> = ids
+        .iter()
+        .map(|id| (*id, harness.hub.stream_numbers("client-a", *id)))
+        .collect();
+    eprintln!("R08 PEERFLOOD-STATE carrier={carrier} drains={drains:?} ids={ids:?}");
+    eprintln!("R08 PEERFLOOD-STATE node_numbers={node_numbers:?} hub_numbers={hub_numbers:?}");
+    eprintln!(
+        "R08 PEERFLOOD-STATE node_ingress={:?} node_queue={:?} targets_written={:?}",
+        session.inbound_residency(),
+        session.residency_snapshot(),
+        targets
+            .iter()
+            .map(|(seed, _, written)| (*seed, written.load(Ordering::SeqCst)))
+            .collect::<Vec<_>>()
+    );
+    // The node engine's own bounded phase trace names *why* a stream ended (the
+    // `ResetSent` reason and the call site that requested it), which is the fact that
+    // separates "the peer's stream was reset" from "the local consumer stopped".
+    eprintln!(
+        "R08 PEERFLOOD-STATE node_phase_trace={:?} node_lifecycle={:?}",
+        session.stream_phase_trace(),
+        session.stream_lifecycle_counts()
+    );
+    match harness.hub.residency_snapshot("client-a") {
+        Some(res) => eprintln!(
+            "R08 PEERFLOOD-STATE hub_engine={:?} hub_session={:?} hub_tasks={:?} ws_owners={} sse_owners={}",
+            res.engine, res.session, res.tasks, res.websocket_owners, res.sse_owners
+        ),
+        None => eprintln!("R08 PEERFLOOD-STATE the Hub has no session for client-a"),
+    }
+    eprintln!(
+        "R08 PEERFLOOD-STATE hub_owners={:?}",
+        harness.hub.carrier_owner_counts()
+    );
 }
 
 /// R08 E2: a peer-driven raw ingress flood with **paused consumers** must be bounded
@@ -1831,15 +2048,17 @@ async fn peer_flood_case(carrier: &str) {
     }
 
     // Every flow is opened and its application half is then left untouched.
+    let session = harness.node.session("hub-a").expect("the session is live");
     let mut sockets = Vec::new();
-    for (_, addr, _) in &targets {
-        let stream = timeout(
-            Duration::from_secs(15),
-            socks_connect(socks, "127.0.0.1", addr.port()),
+    for (index, (_, addr, _)) in targets.iter().enumerate() {
+        let stream = socks_connect_when_admitted(
+            &session,
+            socks,
+            "127.0.0.1",
+            addr.port(),
+            &format!("peer-flood flow {index}"),
         )
-        .await
-        .expect("connect timed out")
-        .expect("connect must succeed");
+        .await;
         sockets.push(stream);
     }
 
@@ -1942,13 +2161,59 @@ async fn peer_flood_case(carrier: &str) {
         readers.push((seed, reader));
     }
     let mut totals = Vec::new();
-    for (seed, reader) in readers {
-        let (total, wrong) = read_pattern_until(reader, seed, PER_FLOW).await;
-        assert_eq!(
-            wrong, 0,
-            "flow 0x{seed:02x} delivered {wrong} bytes that do not belong to it"
+    let mut drains: Vec<DrainEvidence> = Vec::new();
+    let mut extensions: Vec<Option<DrainEvidence>> = Vec::new();
+    for (seed, mut reader) in readers {
+        let drain = read_pattern_until(&mut reader, seed, PER_FLOW, Duration::from_secs(10)).await;
+        eprintln!(
+            "R08 PEERFLOOD-DRAIN carrier={carrier} flow=0x{seed:02x} total={} wrong={} stop={} \
+             reads={} elapsed_ms={} max_gap_ms={} last_error={:?}",
+            drain.total,
+            drain.wrong,
+            drain.stop,
+            drain.reads,
+            drain.elapsed.as_millis(),
+            drain.max_gap.as_millis(),
+            drain.last_error
         );
-        totals.push(total);
+        assert_eq!(
+            drain.wrong, 0,
+            "flow 0x{seed:02x} delivered {} bytes that do not belong to it",
+            drain.wrong
+        );
+        // Failure-only diagnosis: if the 10 s drain came up short, keep reading for a bounded
+        // 30 s per read purely to learn whether the remaining bytes are *still in
+        // flight* (product backpressure/stall) or were discarded (real loss). The
+        // assertion below is unchanged and still uses the first total only.
+        let extension = if drain.total != PER_FLOW {
+            let rest = PER_FLOW - drain.total;
+            eprintln!(
+                "R08 PEERFLOOD-EXTEND-BEGIN carrier={carrier} flow=0x{seed:02x} remaining={rest} \
+                 after_stop={}",
+                drain.stop
+            );
+            let extra = read_pattern_until(&mut reader, seed, rest, Duration::from_secs(30)).await;
+            eprintln!(
+                "R08 PEERFLOOD-EXTEND-END carrier={carrier} flow=0x{seed:02x} extra_total={} \
+                 extra_wrong={} stop={} reads={} elapsed_ms={} last_error={:?}",
+                extra.total,
+                extra.wrong,
+                extra.stop,
+                extra.reads,
+                extra.elapsed.as_millis(),
+                extra.last_error
+            );
+            Some(extra)
+        } else {
+            None
+        };
+        totals.push(drain.total);
+        drains.push(drain);
+        extensions.push(extension);
+    }
+    if totals.iter().any(|total| *total != PER_FLOW) {
+        eprintln!("R08 PEERFLOOD-SHORT totals={totals:?} extensions={extensions:?}");
+        dump_peer_flood_state(&harness, carrier, &targets, &drains);
     }
     for (index, total) in totals.iter().enumerate() {
         assert_eq!(
