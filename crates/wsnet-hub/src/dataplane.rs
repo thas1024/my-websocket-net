@@ -92,12 +92,12 @@ const READ_CHUNK: usize = MAX_TCP_PAYLOAD;
 /// carrier write or the peer's credit report behind it. It is armed only while
 /// something is actually waiting, so an idle stream pays nothing.
 ///
-/// The interval also bounds the one side effect a retry can have: a retry that gets
-/// past credit and reaches the queue-budget refusal has already sealed a fresh
-/// packet number (the engine allocates before it reserves), and `REPLAY_WINDOW`
-/// bounds how far ahead of the settled frontier those may run. Notification-driven
-/// retries are tied to real releases; this timeout retries at most four times a
-/// second per stuck stream.
+/// The interval also bounds what a retry can cost. The engine charges the queue
+/// budget *before* it seals a record and allocates the irreversible `packet_no`, so
+/// a `QueueFull` is a zero-consumption refusal even when this timer is what drove
+/// the retry: no packet-number/`REPLAY_WINDOW` budget is spent by repeating a push
+/// that was refused for lack of queue room. Notification-driven retries are tied to
+/// real releases; this timeout retries at most four times a second per stuck stream.
 const PUSH_RETRY_INTERVAL: Duration = Duration::from_millis(250);
 
 /// Detail used when a stream cannot be dialled because there is no runtime.

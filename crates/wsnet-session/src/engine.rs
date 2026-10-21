@@ -241,6 +241,21 @@ impl SessionConfig {
 /// an exact size; exceeding it would be a framing bug, not a budget one.
 const MAX_ENVELOPE_BYTES: usize = MAX_RECORD_PLAINTEXT + ENVELOPE_HEADER_LEN + AEAD_TAG_LEN + 64;
 
+/// Bytes one sealed envelope will occupy for a record's encoded plaintext.
+///
+/// Exact, unlike [`MAX_ENVELOPE_BYTES`]: sealing prepends the fixed cleartext header
+/// (`version | session_epoch | packet_no`) and appends the fixed AEAD tag, so the
+/// queue budget can be charged for the real envelope *before* `prepare`/`seal`
+/// allocates the irreversible `packet_no`. That order is the contract (E2): a
+/// `QueueFull` is a synchronous refusal a caller is expected to retry (the Hub
+/// exit's 250 ms safety net, a coalesced `Progress` tick), so it must consume no
+/// packet number — otherwise a merely congested producer burns the direction's
+/// `REPLAY_WINDOW` budget at retry rate. Every engine producer charges first and
+/// debug-asserts this prediction against the envelope it actually got.
+fn sealed_envelope_len(plaintext_len: usize) -> usize {
+    ENVELOPE_HEADER_LEN + plaintext_len + AEAD_TAG_LEN
+}
+
 /// How many unacknowledged bytes one stream's send side retains for recovery.
 ///
 /// Section 7.3 says "at most 256 KiB per direction per stream, counted against the
@@ -3231,16 +3246,6 @@ enum DataChunk {
     },
 }
 
-impl DataChunk {
-    /// The bytes of the envelope this chunk will queue.
-    fn wire_len(&self) -> usize {
-        match self {
-            DataChunk::Legacy(envelope) => envelope.len(),
-            DataChunk::Typed { prepared, .. } => prepared.bytes().len(),
-        }
-    }
-}
-
 struct StreamEntry {
     recv: ReorderBuffer,
     credit: CreditAccount,
@@ -3978,18 +3983,27 @@ impl SessionHandle {
     /// channel would be the only alternative -- which is exactly what let a slow
     /// consumer grow the process without limit.
     ///
-    /// Sealing happens before the budget is taken and the two are separate steps, so
-    /// a caller that has to queue several records can reserve for all of them before
-    /// any becomes visible. [`Self::send_data`] relies on that: a payload that is
-    /// refused part-way must leave no prefix behind.
+    /// The budget is taken before the envelope is sealed, so a refusal consumes no
+    /// `packet_no` (E2): the seal allocates an irreversible one, and a caller is
+    /// expected to retry a `QueueFull`. Charging the predicted envelope first also
+    /// keeps the original property that a caller queueing several records can
+    /// reserve for all of them before any becomes visible; [`Self::send_data`]
+    /// relies on that, because a payload refused part-way must leave no prefix
+    /// behind.
     pub fn send(
         &self,
         kind: MessageKind,
         metadata: Canonical,
         payload: Vec<u8>,
     ) -> Result<(), SessionError> {
-        let envelope = self.seal_message(kind, metadata, payload)?;
-        let permit = self.reserve(kind, envelope.len())?;
+        let plaintext = self.encode_record(kind, metadata, payload)?;
+        let permit = self.reserve(kind, sealed_envelope_len(plaintext.len()))?;
+        let envelope = self.inner.submission.seal_legacy(&plaintext)?;
+        debug_assert_eq!(
+            envelope.len(),
+            sealed_envelope_len(plaintext.len()),
+            "the queue charge must predict the real envelope"
+        );
         // `Open` is business stream admission, not ordinary session control.
         // Keep its existing queue/flow semantics and the 32-stream logical window;
         // only non-bulk control records participate in ordinary liability staging.
@@ -4072,11 +4086,16 @@ impl SessionHandle {
 
     /// Encodes, seals, and returns one envelope without taking any budget.
     ///
-    /// Legacy byte-output preparation, separated from queue reservation.
+    /// Test-only: every production producer now charges the queue budget *before* it
+    /// seals, so a refused retry consumes no packet number (E2). The tests keep this
+    /// seam to forge an authenticated envelope that must reach a peer without
+    /// occupying the sender's queue (replay, over-credit and gap fixtures).
+    ///
     /// Failed sealing/reservation can irreversibly consume a packet number;
     /// encryption is neither physical submission nor authenticated receipt.
     /// Typed identity, protected-span/genesis-gap and backend admission remain
     /// required before this compatibility path can be called accounted.
+    #[cfg(test)]
     fn seal_message(
         &self,
         kind: MessageKind,
@@ -4110,8 +4129,15 @@ impl SessionHandle {
             .inner
             .submission
             .new_business_record(plaintext.len() as u64);
+        // Charge the queue before `prepare` allocates the irreversible packet number
+        // (E2): a `QueueFull` must be a zero-consumption refusal.
+        let permit = self.reserve(kind, sealed_envelope_len(plaintext.len()))?;
         let prepared = self.inner.submission.prepare(&record, lane, &plaintext)?;
-        let permit = self.reserve(kind, prepared.bytes().len())?;
+        debug_assert_eq!(
+            prepared.bytes().len(),
+            sealed_envelope_len(plaintext.len()),
+            "the queue charge must predict the real envelope"
+        );
         self.enqueue(
             kind,
             Vec::new(),
@@ -4142,8 +4168,15 @@ impl SessionHandle {
             expected: "ordered business",
         })?;
         let plaintext = self.encode_record(kind, metadata, payload)?;
+        // Budget first, then the irreversible allocation (E2); a refused recovery
+        // selection must not also burn a packet number.
+        let permit = self.reserve(kind, sealed_envelope_len(plaintext.len()))?;
         let prepared = self.inner.submission.recover(record, lane, &plaintext)?;
-        let permit = self.reserve(kind, prepared.bytes().len())?;
+        debug_assert_eq!(
+            prepared.bytes().len(),
+            sealed_envelope_len(plaintext.len()),
+            "the queue charge must predict the real envelope"
+        );
         self.enqueue(
             kind,
             Vec::new(),
@@ -4175,8 +4208,15 @@ impl SessionHandle {
             });
         }
         let plaintext = self.encode_record(kind, metadata, payload)?;
+        // Same ordering rule as the business producers (E2): charge the queue first,
+        // so a refusal does not burn the control instance's packet number.
+        let permit = self.reserve(kind, sealed_envelope_len(plaintext.len()))?;
         let prepared = self.inner.submission.prepare_control(&plaintext)?;
-        let permit = self.reserve(kind, prepared.bytes().len())?;
+        debug_assert_eq!(
+            prepared.bytes().len(),
+            sealed_envelope_len(plaintext.len()),
+            "the queue charge must predict the real envelope"
+        );
         let liability = Some(self.stage_ordinary_control(prepared.bytes().len())?);
         self.enqueue_with(
             kind,
@@ -4390,8 +4430,14 @@ impl SessionHandle {
         payload: Vec<u8>,
         stream_id: u64,
     ) -> Result<(), SessionError> {
-        let envelope = self.seal_message(kind, metadata, payload)?;
-        let permit = self.reserve(kind, envelope.len())?;
+        let plaintext = self.encode_record(kind, metadata, payload)?;
+        let permit = self.reserve(kind, sealed_envelope_len(plaintext.len()))?;
+        let envelope = self.inner.submission.seal_legacy(&plaintext)?;
+        debug_assert_eq!(
+            envelope.len(),
+            sealed_envelope_len(plaintext.len()),
+            "the queue charge must predict the real envelope"
+        );
         self.enqueue(
             kind,
             envelope,
@@ -4644,10 +4690,11 @@ impl SessionHandle {
     /// returned count and keep the rest, exactly as it already does for a partial
     /// credit grant.
     ///
-    /// A refusal leaves *nothing* behind. The bytes are sealed and their budget is
-    /// taken before `send_offset` or the retention buffer move, so a caller that
-    /// retries cannot create a gap or a duplicate, and a caller that gives up cannot
-    /// leave a block retained that never went out.
+    /// A refusal leaves *nothing* behind. The queue budget is taken before any
+    /// sealed envelope allocates an irreversible `packet_no`, and before
+    /// `send_offset` or the retention buffer move, so a caller that retries cannot
+    /// create a gap, a duplicate or a burned packet number, and a caller that gives
+    /// up cannot leave a block retained that never went out.
     pub fn send_data(&self, stream_id: u64, payload: &[u8]) -> Result<usize, SessionError> {
         self.send_data_inner(stream_id, payload, false)
     }
@@ -4720,9 +4767,15 @@ impl SessionHandle {
         }
         let take = budget.min(payload.len());
 
-        // Seal/prepare every chunk first. Nothing is queued and nothing is retained
-        // yet, so a failure here leaves the stream exactly as it was.
-        let mut chunks: Vec<DataChunk> = Vec::with_capacity(take.div_ceil(MAX_TCP_PAYLOAD));
+        // Phase 1: encode every chunk and mint its retained identity, but allocate no
+        // packet number yet. Encoding is pure (padding is budgeted separately), so a
+        // failure here leaves the stream exactly as it was.
+        struct PlannedChunk {
+            record: Option<BusinessRecord>,
+            plaintext: Vec<u8>,
+        }
+        let mut planned_chunks: Vec<PlannedChunk> =
+            Vec::with_capacity(take.div_ceil(MAX_TCP_PAYLOAD));
         let mut chunk_offset = offset;
         let mut planned: Vec<(u64, usize)> = Vec::new();
         let mut done = 0usize;
@@ -4733,39 +4786,66 @@ impl SessionHandle {
                 offset: chunk_offset,
             };
             let metadata = fields.to_canonical();
-            let chunk = &payload[done..done + chunk_len];
-            if typed {
+            let plaintext = self.encode_record(
+                MessageKind::Data,
+                metadata,
+                payload[done..done + chunk_len].to_vec(),
+            )?;
+            let record = typed.then(|| {
                 // One retained identity per framed record: the engine is the only
                 // place that knows the encoded record's real length, so the
                 // declaration covers exactly what the carrier must write.
-                let plaintext = self.encode_record(MessageKind::Data, metadata, chunk.to_vec())?;
-                let record = self
-                    .inner
+                self.inner
                     .submission
-                    .new_business_record(plaintext.len() as u64);
-                let prepared =
-                    self.inner
-                        .submission
-                        .prepare(&record, BusinessLane::Data, &plaintext)?;
-                chunks.push(DataChunk::Typed { record, prepared });
-            } else {
-                chunks.push(DataChunk::Legacy(self.seal_message(
-                    MessageKind::Data,
-                    metadata,
-                    chunk.to_vec(),
-                )?));
-            }
+                    .new_business_record(plaintext.len() as u64)
+            });
+            planned_chunks.push(PlannedChunk { record, plaintext });
             planned.push((chunk_offset, chunk_len));
             chunk_offset += chunk_len as u64;
             done += chunk_len;
         }
 
-        // Take the queue budget for all of them before any becomes visible. A
-        // failure drops the permits already taken, so the lane is exactly as full as
-        // it was.
-        let mut permits = Vec::with_capacity(chunks.len());
-        for chunk in &chunks {
-            permits.push(self.reserve(MessageKind::Data, chunk.wire_len())?);
+        // Phase 2: take the queue budget for all of them before any becomes visible
+        // and before any packet number exists. A failure drops the permits already
+        // taken, so the lane is exactly as full as it was; because no seal has run
+        // yet, that `QueueFull` retry burns no packet number (E2).
+        let mut permits = Vec::with_capacity(planned_chunks.len());
+        for chunk in &planned_chunks {
+            permits.push(self.reserve(
+                MessageKind::Data,
+                sealed_envelope_len(chunk.plaintext.len()),
+            )?);
+        }
+
+        // Phase 3: seal/prepare with the budget already held. Only now is the
+        // irrevocable `packet_no` allocated, and nothing below can refuse on the
+        // queue.
+        let mut chunks: Vec<DataChunk> = Vec::with_capacity(planned_chunks.len());
+        for chunk in planned_chunks {
+            match chunk.record {
+                Some(record) => {
+                    let prepared = self.inner.submission.prepare(
+                        &record,
+                        BusinessLane::Data,
+                        &chunk.plaintext,
+                    )?;
+                    debug_assert_eq!(
+                        prepared.bytes().len(),
+                        sealed_envelope_len(chunk.plaintext.len()),
+                        "the queue charge must predict the real envelope"
+                    );
+                    chunks.push(DataChunk::Typed { record, prepared });
+                }
+                None => {
+                    let envelope = self.inner.submission.seal_legacy(&chunk.plaintext)?;
+                    debug_assert_eq!(
+                        envelope.len(),
+                        sealed_envelope_len(chunk.plaintext.len()),
+                        "the queue charge must predict the real envelope"
+                    );
+                    chunks.push(DataChunk::Legacy(envelope));
+                }
+            }
         }
 
         // Commit. Retention and `send_offset` move together with the queueing, and
@@ -5836,8 +5916,14 @@ impl SessionHandle {
             });
         }
         let plaintext = self.encode_record(MessageKind::Pong, fields.to_canonical(), Vec::new())?;
+        // Budget first, then the irreversible allocation (E2).
+        let permit = self.reserve(MessageKind::Pong, sealed_envelope_len(plaintext.len()))?;
         let prepared = self.inner.submission.prepare_control(&plaintext)?;
-        let permit = self.reserve(MessageKind::Pong, prepared.bytes().len())?;
+        debug_assert_eq!(
+            prepared.bytes().len(),
+            sealed_envelope_len(plaintext.len()),
+            "the queue charge must predict the real envelope"
+        );
         self.enqueue_with(
             MessageKind::Pong,
             Vec::new(),
@@ -9058,6 +9144,89 @@ mod tests {
             }
         }
         assert!(refused > 0, "the data lane never reached its budget");
+    }
+
+    /// E2 (R18 Post892): a refused queue-budget retry must consume no `packet_no`.
+    ///
+    /// The retry that exposed this is the Hub exit's refused push:
+    /// `push_pending_business` is synchronous, so a `QueueFull` refusal is handed
+    /// back to a caller that waits for the queue release and retries — at most once
+    /// per its 250 ms safety-net wake, i.e. four times a second. A
+    /// sealed-then-reserved producer burned one irreversible `packet_no` on every
+    /// one of those retries (the instance drop rolls the budget back but cannot roll
+    /// the allocator back), so a stream that was only congested, never broken, could
+    /// walk the direction's allocation frontier towards `REPLAY_MAX_FORWARD_JUMP`;
+    /// the retry then turns into `ForwardGapExceeded` -> `push` `Failed` -> stream
+    /// `Reset`. Charging the queue budget first makes the refusal zero-consumption,
+    /// which is the property this test pins for both the data record and the
+    /// half-close.
+    #[test]
+    fn a_refused_queue_budget_retry_consumes_no_packet_number() {
+        let mut session = Session::new(budgeted_config(Side::Node, 4096, 1024), keys());
+        let node = session.handle.clone();
+        node.set_state(SessionState::Ready);
+        let (stream_id, _) = node
+            .open(Destination::address("a", 1), vec![], Proto::Tcp, [1u8; 16])
+            .unwrap();
+        // Give the Open's lane budget back, so the case starts from a known queue.
+        while session.outbound.try_recv().is_ok() {}
+        let before = node.next_packet_no().expect("the allocator is live");
+        let mut accepted = 0u64;
+        let mut refused = 0u64;
+        for _ in 0..16 {
+            match node.send_data_business(stream_id, &[0x5Au8; 1024]) {
+                Ok(take) => {
+                    assert_eq!(take, 1024, "the whole chunk must fit the retention floor");
+                    accepted += 1;
+                }
+                Err(SessionError::QueueFull { lane, .. }) => {
+                    assert_eq!(lane, "data", "the case must exercise the queue budget");
+                    refused += 1;
+                }
+                Err(other) => panic!("unexpected refusal: {other:?}"),
+            }
+        }
+        assert!(accepted > 0, "the data lane never accepted a record");
+        assert!(refused > 0, "the data lane never reached its budget");
+        assert_eq!(
+            node.next_packet_no(),
+            Some(before + accepted),
+            "each accepted record allocates exactly one packet_no and each refused \
+             retry must allocate none: accepted={accepted}, refused={refused}"
+        );
+        // The reviewer's own measure: the submission authority counts an abandoned
+        // allocation as `burned`. Pre-fix every refused retry incremented it; the fix
+        // must leave it at exactly zero even though 14 pushes were refused.
+        assert_eq!(
+            node.submission().exposure_snapshot().2,
+            0,
+            "no allocation may be burned by a queue-budget refusal: refused={refused}"
+        );
+
+        // The half-close is the Hub exit's other refused push. A `QueueFull` is
+        // terminal for the half-close, so the retry loop is not its shape; it still
+        // must not burn a number for a record that never reached the queue. The data
+        // lane is narrowed to a single byte here so the Fin's own envelope (a few
+        // dozen bytes) is the record that cannot be afforded: `business_available`
+        // stays true, and the `Open` still goes out on control's reserve.
+        let mut fin_session = Session::new(budgeted_config(Side::Node, 1025, 1024), keys());
+        let fin_node = fin_session.handle.clone();
+        fin_node.set_state(SessionState::Ready);
+        let (fin_stream, _) = fin_node
+            .open(Destination::address("a", 1), vec![], Proto::Tcp, [1u8; 16])
+            .unwrap();
+        while fin_session.outbound.try_recv().is_ok() {}
+        let before_fin = fin_node.next_packet_no();
+        let fin_refusal = fin_node.send_fin_business(fin_stream).unwrap_err();
+        assert!(
+            matches!(&fin_refusal, SessionError::QueueFull { lane, .. } if *lane == "data"),
+            "a data lane that cannot afford the Fin must refuse it: {fin_refusal:?}"
+        );
+        assert_eq!(
+            fin_node.next_packet_no(),
+            before_fin,
+            "a refused Fin must not burn a packet_no either"
+        );
     }
 
     #[test]

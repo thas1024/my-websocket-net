@@ -150,6 +150,14 @@ const OBSERVE_TOLERANCE: Duration = Duration::from_millis(5);
 /// the frozen expiry plus the observation margin, and the retirement still cannot
 /// precede the Node's terminal close by more than this granularity — a Hub that retired
 /// the target while the session was still being served lands far outside it.
+///
+/// R18 Post892 E3: because the direction assertion is 100x looser than the original
+/// `+5 ms`, the bound is not merely documented but *controlled* —
+/// `the_cross_endpoint_tolerance_is_exactly_two_endpoint_ticks`,
+/// `a_tick_phase_inside_the_cross_endpoint_tolerance_is_accepted` and
+/// `a_hub_that_retires_the_target_ahead_of_the_node_close_is_rejected` exercise the
+/// same predicate the case below uses: the worst legitimate phase (one sampling tick
+/// per endpoint) passes, and anything past it must fail.
 const CROSS_ENDPOINT_TICK_TOLERANCE: Duration =
     Duration::from_millis(2 * 250 + OBSERVE_TOLERANCE.as_millis() as u64);
 /// The lower bound for anything anchored to the absolute proof deadline.
@@ -177,6 +185,129 @@ const CASE_LIMIT: Duration = Duration::from_secs(80);
 /// scheduling; the Open-answer assertions themselves are untouched, and every later
 /// bound still uses the frozen deadlines.
 const SOCKS_OPEN_WAIT: Duration = Duration::from_secs(OPERATION_OPEN_TIMEOUT_SECS + 1);
+
+// ===========================================================================
+// R18 Post892 E3 — the cross-endpoint ordering predicate and its negative control
+// ===========================================================================
+//
+// The parked-carrier case accepts either contractual terminal path for the parked
+// generation (the Node's own frozen 12 s proof expiry, or the Hub's), so the *order*
+// of the two observations is tick phase, not a requirement. That is why the bound is
+// `2 × 250 ms + 5 ms` rather than the original `+5 ms`. A widened bound is exactly
+// the shape that can quietly degenerate into an assertion that can no longer fail,
+// so the predicate itself is extracted here and pinned from both sides:
+//
+//   * the worst legitimate phase — one sampling tick per endpoint, plus observer
+//     tolerance — is accepted;
+//   * anything past that phase is rejected, permanently (`#[should_panic]`).
+//
+// The live case below calls the same function, so a regression that re-widens or
+// inverts the comparison also breaks the controls instead of only the slow case.
+
+/// The cross-endpoint ordering requirement: the Hub must not retire the target more
+/// than one observation tick per endpoint ahead of the Node's own terminal close.
+///
+/// A function rather than an inline `assert!` so the control tests exercise the exact
+/// predicate the live case relies on; a control over a copy could stay green while the
+/// live comparison regressed.
+fn assert_hub_retirement_not_early(target_eof: Instant, node_closed: Instant, context: &str) {
+    assert!(
+        target_eof + CROSS_ENDPOINT_TICK_TOLERANCE >= node_closed,
+        "the Hub retired the target before the Node's own terminal close by more than \
+         {tolerance_ms} ms (two endpoint liability ticks plus observer tolerance): \
+         target_minus_node_ms={gap_ms:.3}, {context}",
+        tolerance_ms = CROSS_ENDPOINT_TICK_TOLERANCE.as_millis(),
+        gap_ms = cross_endpoint_gap_ms(target_eof, node_closed),
+    );
+}
+
+/// `target_eof − node_closed` in milliseconds; negative when the Hub retired first.
+fn cross_endpoint_gap_ms(target_eof: Instant, node_closed: Instant) -> f64 {
+    if target_eof >= node_closed {
+        target_eof.duration_since(node_closed).as_secs_f64() * 1000.0
+    } else {
+        -(node_closed.duration_since(target_eof).as_secs_f64() * 1000.0)
+    }
+}
+
+/// The tolerance is the quantization sum, not a number chosen to make the case pass.
+///
+/// Both endpoints observe the same frozen `PROOF_EXPIRY_MS`; the Node samples it on
+/// `LIABILITY_TICK_INTERVAL` (mirrored here as [`LIABILITY_TICK`], 250 ms) and the Hub
+/// on its own `RECOVERY_SUPERVISOR_INTERVAL_MS` (also 250 ms; not exported, so this
+/// asserts the derived sum the live case actually uses). Add the 5 ms observer
+/// tolerance on top and the bound is exactly 505 ms — one sampling tick per endpoint.
+#[tokio::test]
+async fn the_cross_endpoint_tolerance_is_exactly_two_endpoint_ticks() {
+    assert_eq!(LIABILITY_TICK, Duration::from_millis(250));
+    assert_eq!(OBSERVE_TOLERANCE, Duration::from_millis(5));
+    assert_eq!(
+        CROSS_ENDPOINT_TICK_TOLERANCE,
+        2 * LIABILITY_TICK + OBSERVE_TOLERANCE,
+        "one sampling tick per endpoint plus the observer tolerance"
+    );
+    assert_eq!(CROSS_ENDPOINT_TICK_TOLERANCE, Duration::from_millis(505));
+}
+
+/// Positive half of the control: the worst legitimate tick phase is still accepted.
+///
+/// A Hub that retires the target one full sampling tick per endpoint ahead of the
+/// Node's close is observation granularity — the same frozen deadline, sampled twice —
+/// and must not make the case fail. This keeps the negative control meaningful rather
+/// than simply making everything red.
+#[tokio::test]
+async fn a_tick_phase_inside_the_cross_endpoint_tolerance_is_accepted() {
+    let node_closed = Instant::now();
+    // Exactly the whole tolerance early: the inclusive bound must still pass.
+    assert_hub_retirement_not_early(
+        node_closed - CROSS_ENDPOINT_TICK_TOLERANCE,
+        node_closed,
+        "boundary",
+    );
+    // Either endpoint's single tick early.
+    assert_hub_retirement_not_early(node_closed - LIABILITY_TICK, node_closed, "one tick");
+    assert_hub_retirement_not_early(node_closed - 2 * LIABILITY_TICK, node_closed, "two ticks");
+    // The Hub retiring after the Node's close (the common phase) is trivially inside.
+    assert_hub_retirement_not_early(node_closed + LIABILITY_TICK, node_closed, "Hub later");
+}
+
+/// Negative control: a Hub that retires the target materially ahead of the Node's own
+/// terminal close is still rejected by the widened bound.
+///
+/// This is the discrimination the 505 ms tolerance would otherwise lose. It asserts on
+/// the same [`assert_hub_retirement_not_early`] the end-to-end case uses, so it is not
+/// a separate re-implementation: a 600 ms head start is one sampling tick past the
+/// worst legitimate phase and must fail. Measured pre-widening, the live case's two
+/// instants were 40–66 ms apart (Node first) or up to 197 ms apart (Hub first on its
+/// own expiry) — both inside the bound, so the control sits well clear of legitimate
+/// phase noise.
+#[tokio::test]
+#[should_panic(expected = "the Hub retired the target before the Node's own terminal close")]
+async fn a_hub_that_retires_the_target_ahead_of_the_node_close_is_rejected() {
+    let node_closed = Instant::now();
+    assert_hub_retirement_not_early(
+        node_closed - Duration::from_millis(600),
+        node_closed,
+        "E3 negative control",
+    );
+}
+
+/// Boundary negative control: one millisecond past the quantization sum must fail.
+///
+/// Together with the positive half this fixes the predicate to the exact interval
+/// `[−tolerance, +∞)`: the old `+5 ms` direction assertion is gone, but the new one is
+/// not shape-only.
+#[tokio::test]
+#[should_panic(expected = "the Hub retired the target before the Node's own terminal close")]
+async fn one_millisecond_past_the_cross_endpoint_tolerance_is_rejected() {
+    let node_closed = Instant::now();
+    assert_hub_retirement_not_early(
+        node_closed - (CROSS_ENDPOINT_TICK_TOLERANCE + Duration::from_millis(1)),
+        node_closed,
+        "boundary past the tolerance",
+    );
+}
+
 /// Extra observation window for the Hub's own target retirement after the case's
 /// anchored deadline has passed.
 ///
@@ -3285,18 +3416,21 @@ final = "server"
     // `CROSS_ENDPOINT_TICK_TOLERANCE` is; the two bounds above (retirement at/after
     // `PROOF_GRACE_LOWER` and inside the frozen expiry plus the observation margin) are
     // what pin the deadline itself, so nothing here is excused — only the tick phase is.
-    assert!(
-        target_eof.as_ref().is_some_and(|(at, _)| {
-            *at + CROSS_ENDPOINT_TICK_TOLERANCE
-                >= closed_at.expect("a bounded local close has a Closed instant")
-        }),
-        "the Hub retired the target before the Node's own terminal close by more than one \
-         liability-tick observation of the same frozen proof deadline: \
-         target_EOF_ms={target_ms:?}, node_closed_ms={}, target_minus_node_ms={}, \
-         tolerance_ms={}, release_after_degraded={release_ms:?}",
-        opt(node_ms),
-        opt(target_minus_node_ms),
-        CROSS_ENDPOINT_TICK_TOLERANCE.as_millis(),
+    // The predicate is a named function because the E3 controls exercise it directly.
+    assert_hub_retirement_not_early(
+        target_eof
+            .as_ref()
+            .expect("the Hub never retired the target after the parked generation was released")
+            .0,
+        closed_at.expect("a bounded local close has a Closed instant"),
+        &format!(
+            "target_EOF_ms={}, node_closed_ms={}, target_minus_node_ms={}, \
+             release_after_degraded={}",
+            opt(target_ms),
+            opt(node_ms),
+            opt(target_minus_node_ms),
+            opt(release_ms)
+        ),
     );
     // Anchored to the release — the only point at which the test itself lets go of
     // the parked generation — the Hub's own carrier grace still bounds it, so a
