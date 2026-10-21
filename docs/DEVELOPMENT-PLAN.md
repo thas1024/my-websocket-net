@@ -2309,6 +2309,18 @@ tester交接后才新readonly reviewer，Lead未sourceReview/Cargo，R17原两�
 
 **2026-10-21 用户裁决：R06「截留未见记录」残余风险正式接受为已知设计边界**。用户授权"按顺序继续执行"并选择"正式接受为已知边界"。此项自 R06 状态表的"残余风险1项显式未决"改为"已由用户正式接受为已知边界"，R18 交付清单中的"带入交付的已知未解除项①"同步改为"已接受"。**未改动其技术表述、未删除 2026-10-07 原始决定记录、未声称该风险已技术性解除**——仅将处置状态由"待用户裁决"变更为"用户已裁决接受"。此后该项不再作为 R06/R18 的阻塞项。
 
+---
+
+**2026-10-21 追补：独立审查发现并修复一处数据完整性严重缺陷（`6c6c0ec`）**。对 `8920346` 之后 14 个从未独立审查的提交做 fresh readonly review（`target/r18-post892-review.md` 15882B/SHA256 `A4D94387371D15AC…`），结论：**1 严重阻塞 / 3 必需证据缺口 / 5 可延期**；5 项产品修复中 4 项可接受，**`d699576` 的 `PostPark` 释放被判不可接受**。
+- **缺陷**：`PostPark::release_retired` 以"引擎已忘记该流 ⇒ 不可能再投递"为前提，但该前提**对上行 POST 车道不成立**——lane 承载 `session.outbound`，接收方是对端 Hub，而本端干净结束只 `close_stream`、**不发 Reset**（`stream.rs` `ended_cleanly`）。故"本地双向干净结束 + 该流 sealed 上行批量因 allowance 拒绝驻留 park"时，循环顶释放会静默丢字节，其后 Fin 仍到对端 → `Resume` → 本端已遗忘 → `Reset`：**把延迟送达变成无信号截断**。
+- **修复**（`6c6c0ec`，5 文件 +399/−75）：释放改为 AND 条件——entries 非空、每个 entry 均为 `Some(stream_id)`、且每个流都有**对端可见终止证据**（`PeerReset` 或 `ResetQueued`）；`Unproven`（干净本地关闭/超时/直接 close_stream）一律**不释放**。证据表 256 槽定长、同 id 只留最强首条，淘汰只丢释放证明（更保守）。原则：**宁可驻留也不可丢字节**。
+- **判别性证据**：未修源码 E1 测试红（`released left:1 right:0`）；把谓词换回旧前提的变异负控同样红且日志含 `Compiling wsnet-node`（真重编译非 stale）；恢复后绿（27 passed）。既有 live/unnamed 严格语义保留。
+- **门**：fmt/clippy exit0；r08 13/0、r06_256_real 1/0、carrier_fault 9/0、r06_snapshot 4/0、recovery 6/0、wsnet-hub 115+59+2、node 13/0。Root 复跑 `cargo test --workspace` 两轮：**第二轮 82 套件 1222 passed / 0 failed**；第一轮 1 红为既有 flake（见下）。
+- **tag/远端**：`r18-delivery` 仍指向 `de2de13`（**未移动**，该 tag 内容含此缺陷，故若以 tag 为发布基线须改指或另打新 tag——待用户裁决）；修复提交 `6c6c0ec` 在 tag 之后。
+- **新发现（既有缺陷，非本次引入）**：`r08_peer_flood_with_paused_consumers_is_bounded_at_the_producer_and_loses_nothing` 仍偶发丢字节。**A/B 实测**：修复前基线 `de2de13` 8 轮 1 红（flow 2 收到 **0**/524288）、修复后 `6c6c0ec` 8 轮 1 红（98304/524288）——**频率相同（均 1/8），非本次引入**，且基线症状更极端（整条流零字节）。该用例断言 `ingress backpressure must never discard` 属数据完整性红线，**保持红、不放宽、不 ignore**，作为独立既有缺陷登记，owner=后续专项批次。
+- **仍未做**：审查指出的 E2（pump `QueueFull` 重试可能烧 packet_no）、E3（跨端点 505ms 容差缺"Hub 先退役仍能红"负控）未补，属写域外，交后续。
+
+
 
 
 
