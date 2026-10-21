@@ -2287,6 +2287,16 @@ tester交接后才新readonly reviewer，Lead未sourceReview/Cargo，R17原两�
 
 **下一步需用户决策**：(i) 继续治理全量套件遗留 flake（`udp_hol`、`r08` Reset）直至连续全绿，或 (ii) 以"分项门全绿 + 遗留 flake 逐条登记"口径交付。当前 HEAD `bba1887`，工作树 clean，无 worktree/cargo 残留。管理编辑前完整前像 `target/r18-root-preimages/20261021T041602026Z-before-r18-progress-update.md`。
 
+---
+
+**2026-10-21 交付清单产出（R18 目标要求的最后一项形态产出，已完成）**。用户未在 (i)/(ii) 间选择，但两项都不会改变"清单必须如实列出全量与 legacy flake"这一事实，故先按**(ii) 口径**产出清单并把 (i) 的全量绿缺口显式登记为已知项；若用户随后要求 (i)，清单可在此基础上升级而不需要重写。
+
+- **清单**：`target/r18-final-manifest.md` 71271B/SHA256 `16FEB69FA5AE72FF35CEE6867B4E9AC59CDC0B66164972A388612970D7892F8C`、`target/r18-final-manifest.json` 68661B/`7E44F81295CA808C0C452E2FEC51D9F5C5160E7B9C0FB266829C760CE293B459`。含：15 提交链逐条性质、平台专有产物字节+SHA、11 门矩阵（命令/exit/关键数字/证据路径/UTC）、14 行分项测试门、T01–T25 复用口径、独立审查结论及**"仅覆盖到 `8920346`、其后 9 个提交无第二次独立 review"**、未解除风险与全部 NE、Windows/Linux 最小复现命令集。
+- **本批双平台门（`r18z2`，全部在 HEAD `4a7a031` 上重做，不复用旧产物）**：报告 `target/r18z2-gates.md` 22645B/`612B7017C8C7F323677C3D4E7DA5A878D7A4AEF961A5AF6E02DF244FCCEDD68E`、index 11873B/`83F8C1856926D291E7B43DC3769324EBB3808E16A90BA6DFDA15BEF2C79EAACF`。实测：Windows release exit0/162.058s/19 Compiling；Windows plain-WS exit0/247.181s 3/3（`ws=1 post=0 sse=0`）；Linux 部署 **199/199 diff=0**（构建后复核仍 199/199）；Linux release exit0/450.119s/234 Compiling/0 Fresh（fresh target dir）；Linux plain-WS 3/3（Root 本轮补跑，`over raw websocket on linux`）；**Linux TLS/nginx 8/8**（Root 本轮补跑，含 `UnknownIssuer` 负例、`/w` 101、ALPN http/1.1、端口/进程全回收）；clippy exit0/49.97s；fmt exit0/4.474s；MSRV 1.88 exit0/52.018s 与 **fresh target** exit0/140.117s（200 Checking/0 Fresh/330 条 rustc 路径均 1.88）。
+- **最终产物身份**：Windows `wsnet.exe` 10,876,365B/`94D5D65AE7E35D047729E309E844ABF7D48A253D5BB7BF56232CA3E9FD718F91`、`wsnetd.exe` 10,022,888B/`AF0C51DD34BB81085FBC01803AD2B39124D431962FB91892E972BE8A98BACF7E`；Linux `wsnet` 11,111,296B/`1ea6df9f3a0a1e950edf5bd561f2943df7b2d6156ee65549cc5da9d4589d0807`、`wsnetd` 9,724,384B/`e2cfd4530dfc9f0720b1b143049324bdd7bd8877cdd008811ee8a72607057e25`；归档 2,151,766B/`a33be8e2e51ff898d88b966ecf322bb9251b16381d8ddd843b0b559c3681a53c`。
+- **明确未完成**：全量 `cargo test --workspace` 仍无法稳定连续全绿（遗留 `udp_hol post_data_retries` 基线 1/10、`r08 engine_stream_error` 偶发、`r08_tcp_saturation` 负载噪声、`r06_snapshot_carrier` 偶发且已证基线同红）；**R06「截留未见记录」保持 OPEN 未豁免**；T04 PG、Windows 无 nginx 为 NE；独立 review 未覆盖 `8920346` 之后 9 个提交。因此 **R18 不宣布正式关闭**，由用户/Root 就上述残留裁决。
+
+
 
 本次编辑前独立完整前像：`target/r18-root-preimages/20261017T103712980Z-before-next-scope-decision.md`705582B/SHA256 `84385135EB2E44F3AF273E81D035B71982CFC827CF6AD75B65B921C95B3C46A3`。
 
