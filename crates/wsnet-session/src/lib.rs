@@ -68,8 +68,9 @@ pub use engine::{
     OutboundPayload, OutboundProvenance, OutboundQueue, OutboundSender, PreparedOutbound,
     PushOutcome, QueueCapacity, QueueResidency, Session, SessionConfig, SessionError, SessionEvent,
     SessionEvents, SessionHandle, SessionOwnerProbe, SessionState, Side, StreamLifecycleCounts,
-    StreamNumbers, StreamPhase, StreamPhaseEvent, StreamPhaseTrace, DATA_LANE_QUANTUM_BYTES,
-    EVENT_ORDINARY_FLOOR, EVENT_SIGNAL_SLOTS, EVENT_TERMINAL_SLOTS, PHASE_TRACE_SLOTS,
+    StreamNumbers, StreamPhase, StreamPhaseEvent, StreamPhaseTrace, StreamRetirement,
+    DATA_LANE_QUANTUM_BYTES, EVENT_ORDINARY_FLOOR, EVENT_SIGNAL_SLOTS, EVENT_TERMINAL_SLOTS,
+    PHASE_TRACE_SLOTS,
 };
 pub use handshake::{
     auth_mac, auth_signing_fields, authok_mac, authok_signing_fields, fresh_attempt_id,

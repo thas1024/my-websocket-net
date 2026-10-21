@@ -1050,33 +1050,39 @@ impl PostPark {
         }
     }
 
-    /// Releases every held body whose business streams have **all** retired (R18O).
+    /// Releases every held body whose uplink bytes are **provably no longer wanted by the
+    /// peer** (R18O, repaired).
     ///
-    /// This is the park's one terminal exit besides delivery. A refused body can stay
-    /// parked for as long as its submission allowance refuses it; when the allowance's
-    /// own answer is `AllowanceExhausted { recheck_at: None }` there is no self-driven
-    /// budget change left to wait for, so without this exit the body's business bytes
-    /// keep their queue permit forever even though their streams are long gone. When
-    /// the engine reports every stream a body covers as forgotten, the sealed bytes
-    /// have no possible receiver, and dropping them returns exactly the residence the
-    /// failed generation had charged (R08 E4).
+    /// This is the park's one terminal exit besides delivery, and its premise is about the
+    /// bytes' *receiver*, which on an uplink POST lane is the peer Hub rather than the local
+    /// engine. `receiver_gone` is therefore asked only questions the peer side can answer —
+    /// the peer reset the stream, or this side's accepted `Reset` will be delivered to it
+    /// (see [`CarrierAccounting::stream_uplink_receiver_gone`]). A stream the engine merely
+    /// forgot locally is **not** such a proof: a clean two-way local end publishes no
+    /// terminal record (`SessionStream::drop`'s `ended_cleanly -> close_stream` path), so
+    /// discarding the sealed bytes then would truncate a stream the peer still expects,
+    /// with no `Reset` to signal it.
+    ///
+    /// The rule is deliberately one-sided: when a premise cannot be proven, the body stays
+    /// parked and keeps its queue permit. Residence is the safe failure mode; a dropped
+    /// byte cannot be recovered, so `宁可驻留也不可丢字节`.
     ///
     /// It is **not** a delivery, an acknowledgement or a refund: nothing is marked
     /// sent, no terminal or business identity moves, and the lifetime/rolling charge
     /// the first attempt already spent stays spent. Dropping the [`PostBody`] releases
     /// only the queue permit and the retained identities the body still owned. A body
     /// with a live stream — or with an entry that cannot name a stream at all — is
-    /// never touched by this method (see [`ParkedPostBatch::origins_all_retired`]).
+    /// never touched by this method (see [`ParkedPostBatch::origins_all_unreachable`]).
     ///
     /// Returns how many bodies were released.
-    fn release_retired(&mut self, is_live: impl Fn(u64) -> bool) -> usize {
+    fn release_unreachable(&mut self, receiver_gone: impl Fn(u64) -> bool) -> usize {
         let before = self.held();
         self.parked
-            .retain(|batch| !batch.origins_all_retired(&is_live));
+            .retain(|batch| !batch.origins_all_unreachable(&receiver_gone));
         if self
             .probe
             .as_ref()
-            .is_some_and(|batch| batch.origins_all_retired(&is_live))
+            .is_some_and(|batch| batch.origins_all_unreachable(&receiver_gone))
         {
             self.probe = None;
         }
@@ -1268,20 +1274,24 @@ async fn run_post_lane(lane: PostLane) {
         carrier,
         user_agent: &user_agent,
     };
-    // R18O: the engine's own release edge, subscribed once before the loop. A refused
-    // body whose streams all retire must be released even when the submission
-    // allowance has no self-driven change left (`AllowanceExhausted { recheck_at:
-    // None }`), so this wake — not the retry timer or the budget watch — is what makes
-    // the exit reachable. It carries a monotone retirement count only; the loop
-    // re-reads the live set itself.
+    // R18O repair: the engine's own release edge, subscribed once before the loop. A
+    // refused body can be released when the *peer-visible* terminal of every stream it
+    // covers is known — the peer reset it, or an accepted `Reset` will be delivered — and
+    // the wake is what makes that exit reachable even when the submission allowance has no
+    // self-driven change left (`AllowanceExhausted { recheck_at: None }`). It carries a
+    // monotone retirement count only; the loop asks the engine for the evidence itself.
     let mut stream_retirements = ctx.accounting.subscribe_stream_retirement();
     loop {
-        // R18O: a parked body whose business streams have all retired can never be
-        // delivered, so its sealed bytes must not keep the queue permit they hold.
+        // R18O repair: a parked body may be discarded only when the peer is provably done
+        // with every stream it covers. "The engine forgot the stream" is not that proof on
+        // an uplink lane: a clean two-way local close sends no `Reset`, so the peer still
+        // expects those bytes and dropping them would truncate its stream. Unprovable
+        // means keep — residence is the safe failure mode.
         // The check runs before the retry so a released body is never re-attempted.
         if park.held() > 0 {
-            let released =
-                park.release_retired(|stream_id| ctx.accounting.stream_is_live(stream_id));
+            let released = park.release_unreachable(|stream_id| {
+                ctx.accounting.stream_uplink_receiver_gone(stream_id)
+            });
             if released > 0 {
                 feed.note(PostLaneEvent::RetiredPark);
             }
@@ -1307,8 +1317,8 @@ async fn run_post_lane(lane: PostLane) {
                     feed.note(PostLaneEvent::FatalStop);
                     return;
                 }
-                // R18O: a retirement can free the parked bodies this lane is
-                // holding; the loop top releases them.
+                // R18O repair: a peer-visible retirement can make the parked bodies this
+                // lane holds releasable; the loop top asks for the evidence again.
                 () = retirement_edge(&mut stream_retirements) => continue,
             }
         }
@@ -1333,11 +1343,14 @@ async fn run_post_lane(lane: PostLane) {
                     // The retried body goes back to the owner it came from, so a
                     // later record of its entries still cannot overtake it.
                     park.put_back(batch, from_probe);
-                    // R18O: the body just retried may already be unreachable — a
-                    // stream can retire while its retry is in flight — so apply the
-                    // terminal exit here too instead of waiting for the next wake.
-                    if park.release_retired(|stream_id| ctx.accounting.stream_is_live(stream_id))
-                        > 0
+                    // R18O repair: the body just retried may have become peer-terminated
+                    // while its retry was in flight — a `Reset` can be sent or received
+                    // during it — so apply the terminal exit here too instead of waiting
+                    // for the next wake. The proof is still the peer-visible terminal,
+                    // never mere local forgetting.
+                    if park.release_unreachable(|stream_id| {
+                        ctx.accounting.stream_uplink_receiver_gone(stream_id)
+                    }) > 0
                     {
                         feed.note(PostLaneEvent::RetiredPark);
                         continue;
@@ -1390,10 +1403,11 @@ async fn run_post_lane(lane: PostLane) {
                             }
                         }
                         () = wait_budget_deadline(deadline) => {}
-                        // R18O: this is the self-driven wake for `recheck_at: None`.
-                        // The allowance has no future change to wait for, but a stream
-                        // retirement does; the loop top then releases any park whose
-                        // origins are all gone and returns its queue permit.
+                        // R18O repair: this is the self-driven wake for
+                        // `recheck_at: None`. The allowance has no future change to wait
+                        // for, but a peer-visible stream retirement does; the loop top
+                        // then releases any park whose receivers are all provably gone
+                        // and returns its queue permit.
                         () = retirement_edge(&mut stream_retirements) => continue,
                         item = uplink.recv(), if room_for_more => match item {
                             Some(record) => {
@@ -1750,28 +1764,31 @@ struct ParkedPostBatch {
 }
 
 impl ParkedPostBatch {
-    /// Whether every business stream this body's records belong to has left the
-    /// engine (R18O).
+    /// Whether the peer is provably done with **every** business stream this body's
+    /// records belong to (R18O, repaired).
     ///
     /// Deliberately an AND over **all** covered entries, and deliberately strict:
     ///
-    /// * one still-live stream means the body still has a receiver, so discarding it
-    ///   would be data loss, not cleanup — the park keeps it;
+    /// * one stream whose receiver cannot be proven gone means the body may still have a
+    ///   receiver, so discarding it could truncate that stream — the park keeps it;
     /// * an unnamed entry (`None`: control, `Datagram`, the explicitly untagged path)
-    ///   is not stream-bound, so its retireability cannot be proven from the stream
-    ///   set and the park keeps it too;
+    ///   is not stream-bound, so its reachability cannot be proven from the stream set
+    ///   and the park keeps it too;
     /// * an empty entry list proves nothing and is kept.
     ///
-    /// Only when the list is non-empty, every entry names a stream, and the engine no
-    /// longer owns any of those streams does this report `true`. The body's sealed
-    /// bytes then have no possible receiver; dropping them is terminal cleanup of
-    /// residence, never a delivery.
-    fn origins_all_retired(&self, is_live: impl Fn(u64) -> bool) -> bool {
+    /// `receiver_gone` is the engine's *peer-visible terminal* question (a forgotten
+    /// stream is not enough: the uplink lane's receiver is the peer, and a plain local
+    /// close tells it nothing). Only when the list is non-empty, every entry names a
+    /// stream, and every one of those streams has a peer-visible terminal does this
+    /// report `true`. Dropping the sealed bytes then is terminal cleanup of residence,
+    /// never a silent cut: the peer reset the stream itself, or an explicit `Reset`
+    /// accepted by the control lane will reach it.
+    fn origins_all_unreachable(&self, receiver_gone: impl Fn(u64) -> bool) -> bool {
         !self.entries.is_empty()
             && self
                 .entries
                 .iter()
-                .all(|entry| entry.is_some_and(|stream_id| !is_live(stream_id)))
+                .all(|entry| entry.is_some_and(&receiver_gone))
     }
 }
 
@@ -2707,11 +2724,17 @@ mod tests {
     /// The body is built exactly as [`send_batch`] builds it, so it owns the same
     /// `OutboundPayload` owners and therefore the same data-queue permits: the
     /// residence figures below are the shipped ones, not a fixture copy.
+    ///
+    /// The session's outbound queue is returned as well and must stay alive for the
+    /// whole test: it is the receiver an outbound sender sees, so dropping it would make
+    /// later terminal sends (`Fin`/`Reset`) fail with `Closed` and turn a test of the
+    /// release rule into a test of a dead session.
     fn parked_accounted_batch() -> (
         wsnet_session::SessionHandle,
         CarrierAccounting,
         PostPark,
         u64,
+        wsnet_session::OutboundQueue,
     ) {
         use wsnet_routing::{Destination, Proto};
         let session = outlet_session();
@@ -2754,6 +2777,7 @@ mod tests {
             CarrierAccounting::new(handle),
             park,
             stream_id,
+            queue,
         )
     }
 
@@ -2763,14 +2787,19 @@ mod tests {
     /// them, which is exactly what this exit must never do.
     #[test]
     fn a_parked_body_with_a_live_stream_keeps_its_queue_permit() {
-        let (handle, accounting, mut park, stream_id) = parked_accounted_batch();
+        let (handle, accounting, mut park, stream_id, _queue) = parked_accounted_batch();
         let before = accounting.queue_residency();
         assert!(
             before.data_queued_bytes > 0,
             "the parked body owns the data-queue permit: {before:?}"
         );
         assert_eq!(park.held(), 1);
-        let released = park.release_retired(|id| handle.stream_numbers(id).is_some());
+        assert_eq!(
+            handle.stream_retirement_evidence(stream_id),
+            None,
+            "a live stream has no retirement evidence at all"
+        );
+        let released = park.release_unreachable(|id| accounting.stream_uplink_receiver_gone(id));
         assert_eq!(
             released, 0,
             "a live stream's sealed bytes must never be discarded"
@@ -2787,29 +2816,49 @@ mod tests {
         );
     }
 
-    /// R18O, the **terminal exit**: once the engine has forgotten every stream the
-    /// body covers, its sealed bytes have no receiver, so the park drops the body and
-    /// the session's data-queue permit returns. This is cleanup of residence, not a
-    /// delivery: the release is asserted through the queue ledger only, and the
-    /// business/limitation semantics are untouched.
+    /// R18O repair, the **peer-visible terminal exit**: the owner-cancel path sends a
+    /// `Reset`, so once its control record is accepted the peer will be told the stream is
+    /// over. The parked data may then be discarded — that is cleanup of residence, not a
+    /// delivery — and the session's data-queue permit returns.
+    ///
+    /// The discriminator against the E1 test below is exactly the engine's evidence:
+    /// `ResetQueued` here, `Unproven` there. A live stream and a plain forgotten one both
+    /// keep the body.
     #[test]
-    fn a_parked_body_is_released_after_every_covered_stream_retires() {
-        let (handle, accounting, mut park, stream_id) = parked_accounted_batch();
+    fn a_parked_body_is_released_after_the_owner_resets_the_stream() {
+        let (handle, accounting, mut park, stream_id, mut queue) = parked_accounted_batch();
         assert!(
             accounting.queue_residency().data_queued_bytes > 0,
             "the parked body holds its permit before the retirement"
         );
-        handle.close_stream(stream_id);
+        handle
+            .send_reset(stream_id, wsnet_session::ResetReason::Canceled)
+            .expect("the owner cancel's reset is admitted");
+        assert_eq!(
+            handle.stream_lifecycle_counts().resets_sent,
+            1,
+            "the reset really reached the control lane"
+        );
         assert!(
             handle.stream_numbers(stream_id).is_none(),
             "the engine has forgotten the stream"
         );
-        let released = park.release_retired(|id| handle.stream_numbers(id).is_some());
+        assert_eq!(
+            handle.stream_retirement_evidence(stream_id),
+            Some(wsnet_session::StreamRetirement::ResetQueued),
+            "the accepted reset is the peer-visible terminal this exit needs"
+        );
+        let released = park.release_unreachable(|id| accounting.stream_uplink_receiver_gone(id));
         assert_eq!(
             released, 1,
-            "the terminal exit must release the unreachable body"
+            "a peer-visible terminal release returns the unreachable body"
         );
         assert_eq!(park.held(), 0);
+        // The accepted `Reset` envelope is still queued and holds its own transient
+        // accounting reservation (control records may draw on the data budget first).
+        // Draining it stands in for the delivery the evidence promises; the parked body's
+        // permit must already be back by then.
+        while queue.try_recv_tagged().is_ok() {}
         assert_eq!(
             accounting.queue_residency().data_queued_bytes,
             0,
@@ -2820,7 +2869,8 @@ mod tests {
     /// R18O, the strictness half: a body whose records were queued without a stream
     /// (`Datagram`, control, the explicitly untagged path) cannot be proven
     /// unreachable from the stream set, so it is never released by this exit. An
-    /// empty entry list proves nothing either.
+    /// empty entry list proves nothing either. The predicate is deliberately made
+    /// always-true here, so only the entry rules can keep the bodies.
     #[test]
     fn a_parked_body_without_named_streams_is_never_released() {
         let mut park = PostPark::new();
@@ -2832,9 +2882,67 @@ mod tests {
             body: PostBody::Legacy(Bytes::from_static(b"no entries at all")),
             entries: Vec::new(),
         });
-        let released = park.release_retired(|_| false);
+        let released = park.release_unreachable(|_| true);
         assert_eq!(released, 0, "unprovable reachability is not a release");
         assert_eq!(park.held(), 2);
+    }
+
+    /// E1 (direction discriminator): a parked body on the **uplink** POST lane whose
+    /// stream ends in a plain local teardown must not be discarded.
+    ///
+    /// The parked body carries `session.outbound` records; the receiver of those bytes is
+    /// the peer Hub, not the local engine. A clean two-way local end drops the
+    /// application half without a `Reset` (`SessionStream::drop`'s `ended_cleanly` path
+    /// calls `close_stream`), so "the local engine forgot the stream" is **not** a proof
+    /// that the peer no longer wants the sealed bytes. Dropping them here would truncate
+    /// a stream the peer still expects, without any explicit terminal signal.
+    ///
+    /// The assertion is deliberately the same one the pre-fix code violated: the body
+    /// stays parked and its queue permit stays held until the peer is provably done.
+    #[test]
+    fn e1_a_parked_uplink_body_survives_a_plain_local_close_without_reset() {
+        let (handle, accounting, mut park, stream_id, mut queue) = parked_accounted_batch();
+        let before = accounting.queue_residency();
+        assert!(
+            before.data_queued_bytes > 0,
+            "the parked body owns the data-queue permit: {before:?}"
+        );
+        // The clean local end: the application half-closed (a `Fin`, not a `Reset`) and
+        // then its owning half went away, so `SessionStream::drop` takes the
+        // `ended_cleanly -> close_stream` branch and sends no terminal record.
+        handle
+            .send_fin(stream_id)
+            .expect("the clean half-close is admitted");
+        assert_eq!(
+            handle.stream_lifecycle_counts().resets_sent,
+            0,
+            "the clean path must not reset the stream"
+        );
+        handle.close_stream(stream_id);
+        assert!(
+            handle.stream_numbers(stream_id).is_none(),
+            "the engine has forgotten the stream"
+        );
+        assert_eq!(
+            handle.stream_retirement_evidence(stream_id),
+            Some(wsnet_session::StreamRetirement::Unproven),
+            "a plain local close records no peer-visible terminal"
+        );
+        // The accepted `Fin` leaves the queue as a delivery would; what remains charged is
+        // exactly the parked body's own permit.
+        while queue.try_recv_tagged().is_ok() {}
+        let released = park.release_unreachable(|id| accounting.stream_uplink_receiver_gone(id));
+        assert_eq!(
+            released, 0,
+            "a plain local close is not a peer-visible terminal: discarding the sealed \
+             uplink bytes here truncates the peer's stream without a Reset"
+        );
+        assert_eq!(park.held(), 1, "the body is still parked");
+        assert_eq!(
+            accounting.queue_residency().data_queued_bytes,
+            before.data_queued_bytes,
+            "keeping the body must keep its queue permit"
+        );
     }
 
     /// An allowance denial at freeze is a Pending wait, not a carrier stop: the

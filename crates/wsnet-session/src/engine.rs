@@ -2560,6 +2560,62 @@ pub struct StreamLifecycleCounts {
     pub ready_events: u64,
 }
 
+/// Why the engine forgot one stream, as far as a still-held uplink body is concerned
+/// (R18O repair, read-only).
+///
+/// [`SessionHandle::close_stream`] means "this engine no longer owns the stream". That
+/// is a complete answer for local accounting, but it is **not** a statement that the
+/// peer no longer wants this side's not-yet-delivered uplink bytes: a carrier's POST lane
+/// carries `outbound` records whose receiver is the peer, and a plain local teardown
+/// publishes no terminal record to it. This evidence is the missing half — it records
+/// *how* the stream ended, so a carrier that still owns sealed bytes for it can tell
+/// "provably unreachable" from "merely forgotten locally".
+///
+/// Only [`Self::PeerReset`] and [`Self::ResetQueued`] license discarding uplink bytes:
+/// both mean the peer either declared the stream dead or will be told that it is. The
+/// other variants are deliberately not release proofs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum StreamRetirement {
+    /// The **peer** reset the stream. §7.2's `Reset` is terminal for both directions, so
+    /// the peer neither expects nor wants another byte of this stream's uplink.
+    PeerReset,
+    /// This side's own terminal `Reset` was accepted by the **control lane**. A true
+    /// control envelope is queued with the unnamed rotation entry, which a parked POST
+    /// body can never discard (only named business entries are releasable), so the peer
+    /// will be told the stream ended in an explicit `Reset` rather than by a silent cut.
+    ResetQueued,
+    /// A plain local teardown — the owner's clean two-way end (`Fin` both ways, no
+    /// `Reset`), an open/ready failure, a deadline path or a direct `close_stream`.
+    /// The engine has forgotten the stream but the peer was told nothing terminal, so
+    /// uplink bytes covered by it must be kept until the session itself ends.
+    Unproven,
+}
+
+impl StreamRetirement {
+    /// Whether the peer is provably done with this stream: it reset the stream itself,
+    /// or this side's `Reset` was accepted for delivery to it (R18O repair).
+    ///
+    /// This is the only question a carrier may ask before discarding sealed uplink
+    /// bytes. A live stream, [`Self::Unproven`], and "no retirement record at all"
+    /// all answer `false`.
+    pub fn is_peer_terminal(self) -> bool {
+        matches!(
+            self,
+            StreamRetirement::PeerReset | StreamRetirement::ResetQueued
+        )
+    }
+}
+
+/// How many stream-retirement evidence records the engine keeps (R18O repair).
+///
+/// A carrier's park holds a fixed, small number of bodies (a shipped cap of a few bodies
+/// per lane, each covering at most one POST batch of records), and it consults the
+/// evidence on every lane iteration, including the retirement edge wake. This bound is
+/// therefore far above what one release decision can need; exceeding it only evicts the
+/// oldest record, which makes a carrier keep the bytes (the conservative direction),
+/// never drop them.
+const STREAM_RETIREMENT_EVIDENCE_SLOTS: usize = 256;
+
 /// One live stream's numeric send/receive figures (R08 F1, read-only).
 ///
 /// Every field is an existing engine counter read under the stream lock: the two
@@ -3005,6 +3061,15 @@ struct Inner {
     /// else: no budget, credit, acknowledgement, terminal or stream state, and no
     /// engine decision consults it.
     stream_retirement: watch::Sender<u64>,
+    /// How the most recent stream retirements ended, for the carriers that still own
+    /// sealed uplink bytes for those streams (R18O repair, read-only).
+    ///
+    /// Bounded on purpose ([`STREAM_RETIREMENT_EVIDENCE_SLOTS`]): a record is inserted in
+    /// [`SessionHandle::close_stream`] after the stream state is really gone, and old
+    /// records are evicted oldest-first. Eviction only loses a release proof — a carrier
+    /// then keeps its bytes — so the bound cannot turn into data loss. No engine decision
+    /// reads this table; it grants, refunds and acknowledges nothing.
+    retirement_evidence: Mutex<VecDeque<(u64, StreamRetirement)>>,
     /// The bounded numeric phase ring (R10 D5-b/D2).
     ///
     /// A short-lived `std::sync::Mutex` and nothing else: no `await` is taken while
@@ -3411,6 +3476,7 @@ impl Session {
                 let (retirement, _) = watch::channel(0u64);
                 retirement
             },
+            retirement_evidence: Mutex::new(VecDeque::new()),
             phase_trace: Mutex::new(PhaseTraceRing::default()),
             config,
             submission,
@@ -4959,7 +5025,16 @@ impl SessionHandle {
         // draining), the teardown still happens and the refusal is logged — the
         // local reader learns from the queue/stream state instead of hanging.
         let notice = self.inner.events.fifo().reserve_signal();
-        self.close_stream(stream_id);
+        // R18O repair: a `Reset` the control lane accepted is the peer-visible terminal
+        // that licenses a carrier to discard its sealed uplink bytes for this stream; a
+        // refused one leaves the peer with no terminal signal, so the teardown stays
+        // `Unproven` and a carrier keeps those bytes.
+        let retirement = if sent.is_ok() {
+            StreamRetirement::ResetQueued
+        } else {
+            StreamRetirement::Unproven
+        };
+        self.close_stream_with(stream_id, retirement);
         match notice {
             Some(slot) => slot.queue(SessionEvent::Reset(fields)),
             None => tracing::warn!(
@@ -6290,7 +6365,23 @@ impl SessionHandle {
     }
 
     /// Forgets a stream's state.
+    ///
+    /// This is the plain local teardown: the stream is forgotten and the peer is told
+    /// nothing terminal (R18O repair). A carrier that still owns sealed uplink bytes for
+    /// the stream reads [`Self::stream_retirement_evidence`] rather than treating this as
+    /// "the receiver is gone".
     pub fn close_stream(&self, stream_id: u64) {
+        self.close_stream_with(stream_id, StreamRetirement::Unproven);
+    }
+
+    /// [`Self::close_stream`] with the peer-visible terminal that caused it (R18O repair).
+    ///
+    /// `retirement` is recorded **after** the stream state is gone, so an observer that
+    /// wakes on the retirement edge and then reads the evidence cannot see a proof that
+    /// the stream still exists. Only the first record for a stream id is kept: a later
+    /// teardown of the same (already forgotten) id cannot weaken a proof the engine
+    /// already published.
+    fn close_stream_with(&self, stream_id: u64, retirement: StreamRetirement) {
         // Serialize with both Fin producers: a close cannot observe a half-latched
         // send-side FIN between Core state and the pool's committed FIN edge.
         let _attempt = self.inner.fin_attempt.lock().expect("fin attempt mutex");
@@ -6318,8 +6409,51 @@ impl SessionHandle {
         // the live set and decides for itself. The published value is the release-edge
         // count, not a claim about any business byte.
         self.inner.stream_retirement.send_replace(retired);
+        // R18O repair: the *how* behind that edge, bounded and read-only. Recorded after
+        // the state is gone and the edge is published, so a reader woken by the edge sees
+        // exactly the stream set and the evidence that belong together.
+        self.note_stream_retirement(stream_id, retirement);
         // The release edge itself, in the session's own sequence (R10 D5-b/D2).
         self.note_phase(stream_id, StreamPhase::Retired);
+    }
+
+    /// Records how one stream ended, keeping the first (strongest) record per id
+    /// (R18O repair).
+    ///
+    /// Bounded: the oldest record is evicted when the fixed table is full. Eviction only
+    /// removes a release proof, so a carrier keeps its sealed bytes; it can never make a
+    /// release possible.
+    fn note_stream_retirement(&self, stream_id: u64, retirement: StreamRetirement) {
+        let mut evidence = self
+            .inner
+            .retirement_evidence
+            .lock()
+            .expect("retirement evidence mutex");
+        if evidence.iter().any(|(id, _)| *id == stream_id) {
+            return;
+        }
+        if evidence.len() >= STREAM_RETIREMENT_EVIDENCE_SLOTS {
+            evidence.pop_front();
+        }
+        evidence.push_back((stream_id, retirement));
+    }
+
+    /// How one forgotten stream ended, if the engine still remembers (R18O repair,
+    /// read-only).
+    ///
+    /// `None` means there is no record: the stream was never retired in this session, or
+    /// its record has been evicted by the fixed bound. Both answer "not provably gone",
+    /// so a caller that owns sealed uplink bytes for it keeps them.
+    pub fn stream_retirement_evidence(&self, stream_id: u64) -> Option<StreamRetirement> {
+        let evidence = self
+            .inner
+            .retirement_evidence
+            .lock()
+            .expect("retirement evidence mutex");
+        evidence
+            .iter()
+            .find(|(id, _)| *id == stream_id)
+            .map(|(_, retirement)| *retirement)
     }
 
     /// Records that a stream's owning half was dropped while the stream was still
@@ -6742,7 +6876,10 @@ impl SessionHandle {
             }
             Reset => {
                 let fields = ResetFields::from_canonical(&record.metadata)?;
-                self.close_stream(fields.stream_id);
+                // R18O repair: the peer's own terminal event ends both directions of the
+                // stream (§7.2), so it is the strongest release proof a carrier can get
+                // for sealed uplink bytes it still holds.
+                self.close_stream_with(fields.stream_id, StreamRetirement::PeerReset);
                 self.liability_on_reset_received(fields.stream_id);
                 admission.push(SessionEvent::Reset(fields));
             }
@@ -7204,6 +7341,77 @@ mod tests {
 
         wait_for(|| node.offsets(stream_id).is_none()).await;
         assert!(node.offsets(stream_id).is_none());
+    }
+
+    /// R18O repair: the engine records **how** a stream was forgotten, and only a
+    /// peer-visible terminal licenses discarding the sealed uplink bytes a carrier still
+    /// owns for it.
+    ///
+    /// The three cases are exactly the ones the node's POST park discriminates on:
+    ///
+    /// * a plain local close — the owner's clean two-way end (`ended_cleanly ->
+    ///   close_stream`), the open/ready failure path or a deadline — is `Unproven`, so a
+    ///   carrier keeps the bytes;
+    /// * this side's `Reset` that the control lane accepted is `ResetQueued`, so the peer
+    ///   will be told explicitly;
+    /// * the peer's own `Reset` is `PeerReset`, the peer declaring the stream dead.
+    ///
+    /// A stream that never existed (or whose bound-sized evidence record has been
+    /// evicted) answers `None`, which is likewise not a release proof.
+    #[tokio::test]
+    async fn stream_retirement_evidence_separates_peer_visible_terminals_from_plain_close() {
+        async fn open_stream(node: &SessionHandle, hub: &SessionHandle) -> u64 {
+            let (stream_id, _) = node
+                .open(
+                    Destination::service("client-a", "web"),
+                    Vec::new(),
+                    Proto::Tcp,
+                    [1u8; 16],
+                )
+                .unwrap();
+            wait_for(|| hub.offsets(stream_id).is_some()).await;
+            stream_id
+        }
+
+        let (node, hub, _pump) = pair();
+        node.set_state(SessionState::Ready);
+        hub.set_state(SessionState::Ready);
+
+        // 1. Plain local close: the engine forgets the stream, the peer is told nothing.
+        let plain = open_stream(&node, &hub).await;
+        node.close_stream(plain);
+        assert_eq!(
+            node.stream_retirement_evidence(plain),
+            Some(StreamRetirement::Unproven)
+        );
+        assert!(
+            !StreamRetirement::Unproven.is_peer_terminal(),
+            "local forgetting is not a peer-visible terminal"
+        );
+
+        // 2. This side's accepted Reset: the control lane will deliver the terminal.
+        let mine = open_stream(&node, &hub).await;
+        node.send_reset(mine, ResetReason::Canceled)
+            .expect("the reset is admitted");
+        assert_eq!(
+            node.stream_retirement_evidence(mine),
+            Some(StreamRetirement::ResetQueued)
+        );
+        assert!(StreamRetirement::ResetQueued.is_peer_terminal());
+
+        // 3. The peer's Reset: the peer declared the stream dead itself.
+        let peers = open_stream(&node, &hub).await;
+        hub.send_reset(peers, ResetReason::Canceled)
+            .expect("the peer reset is admitted");
+        wait_for(|| node.offsets(peers).is_none()).await;
+        assert_eq!(
+            node.stream_retirement_evidence(peers),
+            Some(StreamRetirement::PeerReset)
+        );
+        assert!(StreamRetirement::PeerReset.is_peer_terminal());
+
+        // A stream the engine never retired has no evidence at all, which is not a proof.
+        assert_eq!(node.stream_retirement_evidence(u64::MAX - 1), None);
     }
 
     /// §7.3: a receive gap has a deadline, and the receiver is the side that has

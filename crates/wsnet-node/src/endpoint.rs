@@ -253,14 +253,20 @@ impl CarrierAccounting {
         self.handle.subscribe_stream_retirement()
     }
 
-    /// Whether the session engine still owns a live stream entry for `stream_id`
-    /// (R18O, read-only).
+    /// Whether the engine can prove the peer no longer wants this stream's uplink bytes
+    /// (R18O repair, read-only).
     ///
-    /// `false` is the engine's own statement that it has forgotten the stream: its
-    /// slot, flow window and retained blocks are gone. Reading creates nothing and
-    /// returns nothing.
-    pub(crate) fn stream_is_live(&self, stream_id: u64) -> bool {
-        self.handle.stream_numbers(stream_id).is_some()
+    /// This is the only question a carrier may ask before discarding sealed outbound
+    /// bytes it still owns, because the receiver of those bytes is the peer, not this
+    /// engine: `close_stream` merely means the local state is gone. `true` therefore
+    /// requires a forgotten stream **and** a peer-visible terminal — the peer reset it,
+    /// or this side's own accepted `Reset` will be delivered to it. A live stream, a
+    /// stream retired by a plain local teardown, and a stream with no retirement record
+    /// all report `false`, and the caller keeps its bytes (R18O repair: never truncate).
+    pub(crate) fn stream_uplink_receiver_gone(&self, stream_id: u64) -> bool {
+        self.handle
+            .stream_retirement_evidence(stream_id)
+            .is_some_and(wsnet_session::StreamRetirement::is_peer_terminal)
     }
 
     /// The session engine's queue residency, for the R18O unit test that proves the

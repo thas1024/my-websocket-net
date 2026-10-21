@@ -156,10 +156,11 @@ pub(crate) enum PostLaneEvent {
     /// behind two unfundable ones. This counter makes that decision visible; it is
     /// a count of attempts, never a claim that they were funded.
     FreshProbe,
-    /// A refused body was released because **every business stream it covers has
-    /// retired** (R18O, R08 E4). The engine reported those stream ids gone, so the
-    /// sealed bytes can never reach a receiver and keeping their queue permit would
-    /// be pure residence. This is terminal cleanup: it is not a delivery, an
+    /// A refused body was released because the **peer is provably done with every
+    /// stream it covers** (R18O, repaired): the peer reset each of those streams, or an
+    /// accepted `Reset` from this side will be delivered. Mere local retirement is not
+    /// this proof — the uplink lane's receiver is the peer, so a body the engine merely
+    /// forgot is still kept. This is terminal cleanup: it is not a delivery, an
     /// acknowledgement or a refund, and no business identity changes.
     RetiredPark,
 }
