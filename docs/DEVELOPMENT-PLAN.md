@@ -2320,6 +2320,17 @@ tester交接后才新readonly reviewer，Lead未sourceReview/Cargo，R17原两�
 - **新发现（既有缺陷，非本次引入）**：`r08_peer_flood_with_paused_consumers_is_bounded_at_the_producer_and_loses_nothing` 仍偶发丢字节。**A/B 实测**：修复前基线 `de2de13` 8 轮 1 红（flow 2 收到 **0**/524288）、修复后 `6c6c0ec` 8 轮 1 红（98304/524288）——**频率相同（均 1/8），非本次引入**，且基线症状更极端（整条流零字节）。该用例断言 `ingress backpressure must never discard` 属数据完整性红线，**保持红、不放宽、不 ignore**，作为独立既有缺陷登记，owner=后续专项批次。
 - **仍未做**：审查指出的 E2（pump `QueueFull` 重试可能烧 packet_no）、E3（跨端点 505ms 容差缺"Hub 先退役仍能红"负控）未补，属写域外，交后续。
 
+---
+
+**2026-10-21 追补二：E2/E3 证据缺口已闭环（`f2015ff`），并取得首次连续两轮全量绿**。用户授权"后续自动审批"，Root 按序执行。
+- **E2 审查成立且是真实资源缺陷**：`QueueFull` 拒绝路径**确实消耗 packet_no**——修前 `send_data_inner` 逐 chunk 先 `prepare_locked`（内部 `allocator.allocate()`，注释明写不可回滚）再统一 `reserve`，`QueueFull` 时 drop 只回滚预算并 `exposure.burned += 1`。速率 **4 号/秒/流**（Hub exit `PUSH_RETRY_INTERVAL=250ms`），在 `REPLAY_WINDOW=65_536` 且 anchor 已被过去 Accepted/Uncertain 锚定时，单流约 **4.5 小时**可推到 `ForwardGapExceeded` → `push` Failed → `reset_stream(Unreachable)`。**实测**：判别测试 16 次推送 `accepted=2/refused=14`，修前 `next_packet_no` 17（期望 3，**14 次拒绝烧 14 个号**），修后 `== before+2` 且 `burned==0`。
+- **E2 修复**：8 条生产发包路径统一为 `encode_record → reserve(sealed_envelope_len) → seal/prepare`，新增精确信封长度预测 + 封包后 `debug_assert` 校验，`seal_message` 降为 `#[cfg(test)]`。**未改 `REPLAY_WINDOW`/`REPLAY_MAX_FORWARD_JUMP` 等任何安全常量**（Root 已核仍为 65_536）。
+- **E3 补齐**：把内联断言抽成具名谓词 `assert_hub_retirement_not_early()`（端到端与控制共用同一份）；新增 4 个常驻测试——容量推导（钉住 505ms = 250+250+5 的量化依据，防悄悄变形）、合法相位正控、**600ms 负控** `#[should_panic]`、**506ms 边界负控** `#[should_panic]`；另做**临时变异**把 target EOF 提前 600ms → exit 101（`target_minus_node_ms=-542.782`，真实绿轮为 `+53.668`），**完整删除并重编**后 exit 0。未放宽/未删断言/未加 ignore-allow。
+- **门（`f2015ff`）**：`wsnet-session --lib` 218、`wsnet-hub` 115+59+2、`carrier_fault` 13、`r06_256_real` 1、`r08` 13、`recovery` 6、clippy exit0、fmt exit0。**Root 独立复跑 `cargo test --workspace` 连续两轮：82 套件 1227 passed / 0 failed（414.5s / 412.8s）**——这是 R18 全程首次达成连续两轮全量零失败。
+- **发布状态**：`main` 已推送至 `f2015ff`；tag `r18-delivery` 已移至 `f2015ff`（远端 `2a064a0`，force 覆盖旧 `119b1ec`）。此前 tag 指向 `de2de13` 时含 PostPark 截断缺陷，故用户裁决后移动。
+- **仍如实保留**：`r08_peer_flood` 偶发丢字节为**既有缺陷**（A/B：基线 `de2de13` 1/8 且 flow 2 收到 0 字节；修复后 1/8 收到 98304 字节 → 频率同、非本轮引入），断言 `ingress backpressure must never discard` **保持红、未放宽**，owner=后续专项批次；T04 PG、Windows nginx 为 NE；独立 review 覆盖到 `de2de13`，其后的 `6c6c0ec`/`f2015ff` 属审查驱动修复，其本身尚未经第二轮独立 review。
+
+
 
 
 
