@@ -2498,6 +2498,24 @@ cargo build --release --bin wsnet --bin wsnetd
 - **影响与正确口径（写入 tag 说明与清单）**：Windows 产物 **SHA 不能作为源码身份、也不能作为"同一构建"的身份**；`(commit, 构建根, 工具链, flags)` 只能标识"构建配置"，**仍不能唯一标识产物**。可复现性在 Windows/GNU 目标下**当前不成立**。Linux 侧两不同部署根产物字节相同（旁证该随机性主要来自 PE/mingw 链接路径，未确证）。**产物与源码的绑定只能靠**：同根构建 + 树内 blob 比对（199/199）+ 同树内运行 live 门，三者合取；**绝不能**用"SHA 相等"证明任何跨轮等价。
 - **未做/NE**：`windows_sys` +2804 B 的确切来源未定域；未尝试 `--remap-path-prefix`、`-Zbuild-std`、`SOURCE_DATE_EPOCH` 或 mingw `--no-insert-timestamp` 等确定性构建手段（属独立工作项，**本轮不做**，避免在 R18 收口期引入构建系统改动）；未验证 Linux 侧强制重编是否同样不可复现（仅旁证跨根一致）。
 
+---
+
+**2026-10-22 Root 追补八：确定性构建实验（用户指示"试试"）。结论——部分可控，整体仍不可达**。全部实验为 Root 亲跑，源码 `af0354f` 导出树、`dbA1` 副本、`--offline --locked`、`CARGO_INCREMENTAL=0`，证据在 `target/db-repro-20261022T032544Z/`。
+- **实验矩阵与产物 SHA（同一源码，全部 exit 0）**：
+  | 实验 | 设置 | 产物 | 结果 |
+  |---|---|---|---|
+  | 等长路径 A/B | `target/dbA1`、`target/dbB1` 均 69 字符、各 fresh target | 均 10,883,800B | `2EECDF79…` vs `21300808…` **不同** |
+  | 同根重编 | `dbA1` touch 后重编 | 10,883,800B | `33341DAB…` → `2EECDF79…` **不同** |
+  | 固定 TEMP | run1/run2 同 target 同 `TEMP` | 10,883,800B | `C8594232…` → `752324D8…` **不同** |
+  | `--remap-path-prefix` | `RUSTFLAGS=--remap-path-prefix=C:\Users\…=/build` | 10,883,800B | `D96100C7…`；**符号内仍含 `C__Users_…_rustcJpxQzm_…`** → 无效 |
+  | `--no-insert-timestamp` | `-C link-arg=-Wl,--no-insert-timestamp` | 10,883,800B | `45EF5C43…`；**PE TimeDateStamp = 0x00000000（成功归零）** |
+  | sysroot 固定库 `-L` | 追加 `-L<sysroot>/self-contained` | — | **链接失败**（proc-macro2 build script 找不到库），此路不通 |
+- **结论一（部分可控）**：`-Wl,--no-insert-timestamp` **确实消除 PE 时间戳差异**（写入 0）。这是唯一被验证有效的确定性手段。
+- **结论二（根本不可控）**：剩余随机性来自 **linker 为 rustc 临时目录生成的 import lib 符号名**，形如 `_C__Users_…_target_<root>_release_deps_rustc<6随机字符>_ws2_32_dll_imports_lib_iname`，共 **12 个符号 / 1606 字节**。这些符号由 **GNU ld 生成**（发生在 rustc 交付参数之后），因此：① `--remap-path-prefix` 对其**无效**（实测符号内仍是原始绝对路径）；② 固定 `TEMP` **无效**（`rustcXXXXXX` 子目录名由 rustc 内部随机生成，与 TEMP 父目录无关）；③ sysroot 虽有**不含随机名**的 `libws2_32.a` 等固定库，但强行 `-L` 会破坏链接（实测 proc-macro2 失败）。
+- **最终判定（写入清单与 tag 说明）**：**Windows/GNU 目标下产物不可复现属工具链固有行为，当前无受支持的稳定手段可完全消除**。可做的只有「加 `--no-insert-timestamp` 消除时间戳」这一项（可显著缩小差异但不消除）。因此**继续坚持**：产物 SHA **不得**用作源码身份或"同一次构建"证明；绑定只能用「同根构建 + 树内 blob 199/199 + 同树内跑 live 门」三者合取。
+- **未做**：`-Zbuild-std` / nightly `-Z remap-cwd-prefix`（需 nightly，本项目 MSRV 1.88 stable，不在授权内）；`SOURCE_DATE_EPOCH` 对 GNU ld 的实测；自定义 wrapper linker 脚本改写 import lib 名（会引入新的构建系统复杂度与不可核验风险，**不建议在 R18 收口期做**）；Linux 侧同等实验（Linux 跨根已一致，未查同根重编）。
+
+
 
 - **门（本批写域内，均 `--offline --locked`、`CARGO_INCREMENTAL=0`、`TEMP/TMP=target/rust-tmp`）**：`wsnet-node --lib` 174 passed exit 0、`wsnet-hub --lib` 116 passed exit 0、`carrier_fault` 13 passed exit 0、`clippy -p wsnet-node -p wsnet-hub --all-targets -D warnings` exit 0、`cargo fmt --all -- --check` exit 0、`git diff --check` exit 0。未跑 `cargo test --workspace`，避免与并发门争用。
 
