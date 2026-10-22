@@ -2515,6 +2515,17 @@ cargo build --release --bin wsnet --bin wsnetd
 - **最终判定（写入清单与 tag 说明）**：**Windows/GNU 目标下产物不可复现属工具链固有行为，当前无受支持的稳定手段可完全消除**。可做的只有「加 `--no-insert-timestamp` 消除时间戳」这一项（可显著缩小差异但不消除）。因此**继续坚持**：产物 SHA **不得**用作源码身份或"同一次构建"证明；绑定只能用「同根构建 + 树内 blob 199/199 + 同树内跑 live 门」三者合取。
 - **未做**：`-Zbuild-std` / nightly `-Z remap-cwd-prefix`（需 nightly，本项目 MSRV 1.88 stable，不在授权内）；`SOURCE_DATE_EPOCH` 对 GNU ld 的实测；自定义 wrapper linker 脚本改写 import lib 名（会引入新的构建系统复杂度与不可核验风险，**不建议在 R18 收口期做**）；Linux 侧同等实验（Linux 跨根已一致，未查同根重编）。
 
+---
+
+**2026-10-22 Root 追补九：交付清单已更新至 `af0354f` 身份（schema v3）**。
+- **清单**：`target/r18-final-manifest.md` **104,349 B / `8DE1B618C912BD16CC84B1DB5FCDBD753EECCB9365BCBD16944CF355CF435B3D`**（668 行）；`target/r18-final-manifest.json` **100,451 B / `58956DE1F87A431BCB8C7192B0EFEF55A61E70BB6697C1E83A670B352AA3F3DA`**（1737 行，`schema=r18-final-manifest/v3`，`ConvertFrom-Json` 校验通过，22 顶层键）。旧版（锚定 `f2015ff`：91748B/80967B）已过期并被原地替换。
+- **已写入的实质内容**：发布身份 `af0354f`/tree `2ac60f2f…`/199 blob；tag `r18-delivery`=`eb6d94d`→peel `af0354f`；八门整表（`r18z6`：236/0 Fresh/222、3/3+214 采样、199/199、234/0/220、3/3、8/8、clippy-fmt-MSVR 均 0）；产物 `82BF2A35…8CDD`/`A033C18D…D52E`（Windows）与 `eda3d653…8faa`/`b42cffab…7bff`（Linux）；§7.1 已知项扩为 **R1–R22**；三方复核结论与三份并存说明；T01–T25 复用口径更正（`af0354f` 产品字节已变，只能按行为依赖复用）。
+- **四项缺陷均已入册且不淡化**：R18=D-A（暖缓存误报 + 正确三判据 + `Fresh=0` 无判别力）、R19=D-B（六项实验矩阵 + 12 符号/1606 字节成因 + "产物 SHA 不得作源码身份" + 绑定三合取）、R20=D-C（`live_ws.ps1` 恒 exit 0）、R21=D-D（nginx 探针退化）、R22（三轮并行编排事故，责任在 Root）。
+- **保留项**：R1（R06 截留未见记录=用户已接受为已知设计边界）、R13（`r08_peer_flood` 1/8 保持红未放宽）、T04 PG、Windows nginx、E-D 后未做连续两轮全绿、`b0a3757` 之后无第三轮代码 review。
+- **清单自身局限已如实声明**：本轮更新为纯文档汇总（Native 执行 0、未跑 git），JSON 的 `worktree_porcelain_lines` 置 `null` 并注明未重测，避免沿用旧值冒充本轮实测。
+- **未做**：R18 正式关闭裁决（属用户）；第三轮独立代码 review。
+
+
 
 
 - **门（本批写域内，均 `--offline --locked`、`CARGO_INCREMENTAL=0`、`TEMP/TMP=target/rust-tmp`）**：`wsnet-node --lib` 174 passed exit 0、`wsnet-hub --lib` 116 passed exit 0、`carrier_fault` 13 passed exit 0、`clippy -p wsnet-node -p wsnet-hub --all-targets -D warnings` exit 0、`cargo fmt --all -- --check` exit 0、`git diff --check` exit 0。未跑 `cargo test --workspace`，避免与并发门争用。
