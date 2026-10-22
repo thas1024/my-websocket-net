@@ -2563,6 +2563,19 @@ cargo build --release --bin wsnet --bin wsnetd
 - **关闭时的完整证据索引**：清单 v4（本条）→ 八门 `r18z6-gates.md` → 三方门级复核 `r18z5b-review*.md` → 四轮代码 review（`r18-final-review.md`/`r18-post892-review.md`/`r18-second-review.md`/`r18-third-review.md`）→ 两轮全绿收据 `r18x2-20261022T065350Z/RECEIPT.txt` → D-B 实验 `db-repro-20261022T032544Z/` → E-D 自检 `r18-w-edclose.md` → E-C 批次 `r18-v-eced.md`。
 - **关闭后仍有效的执行约定**：`r08_peer_flood` 等偶发 flake 的修复属后续独立批次；D-B 的确定性构建（nightly `-Z`、wrapper linker）属独立工作项；R06「截留未见记录」为用户已接受的已知设计边界（如需技术性消除另立项）；均**不回溯改动**本关闭身份（`af0354f` tag）。
 
+---
+
+**2026-10-22 Root 追补十二：关闭后完整构建 + 三项端到端验收（全部 PASS）**。用户指示"完整构建，然后端到端测试"，Root 亲跑。收据 `target/r18e2e-20261022T083244Z/RECEIPT.txt`。
+- **完整构建**：`cargo build --offline --locked --release`，touch 143 `.rs` 强制真重编，exit 0 / 169s / 19 Compiling（首行 `Compiling wsnet-limits`）。产物：`wsnet.exe` 10,883,656B/`12118E8794EBDE0770C8D3E2B5F947EE48C65C89306BED9700B510BAF0916369`、`wsnetd.exe` 10,027,936B/`E80F17AEDC1EF0F64C5AC7C8F729A686BD069543BA8B7A6A49FF81BECF77CF1F`。**SHA 与历次构建根均不同=D-B 预期行为**（产物绑定构建根，不影响源码身份 `af0354f`）。
+- **端到端验收（三项全 PASS，产物 SHA 全程一致 `12118E87…`，binary_stable=True）**：
+  1 **`live_ws.ps1`**：exit 0 / 245.3s / **3/3 PASS**（TCP over WS、UDP datagram over WS、仅绑定 ws 载体 `ws=1 post=0 sse=0`）。
+  2 **`live_forward.ps1`**：exit 0 / 127.9s / **10/10 PASS**（配置 entry 服务、动态添加返回绑定地址、运行时 forward 载流、status 报活跃流与动态 forward、关闭后 streams_open 归零、list 显示双 forward live 状态、remove 停监听、重复名拒绝 `Conflict`、配置 forward 拒绝运行时删除 `Unavailable`、仅绑定 ws 载体）。
+  3 **`live_udp.ps1`**：exit 0 / 123.5s / **PASS**（UDP association 绑定 + echo 往返）。
+- **判别力声明（依 D-C）**：三个 `live_*.ps1` 均无 `exit` 语句，exit=0 不具判别力；本验收判据 = 各检查行 PASS + `RESULT: PASS` + 产物 SHA 守卫（前后一致），**全部满足**。
+- **运行期泄漏旁证**：三项端到端结束后 `wsnet`/`wsnetd` 进程数 0（全部自然退出），端口无残留监听。
+- **R18 关闭状态不变**：本批为关闭后的确认性验收，不改变关闭身份与任何已知项登记。
+
+
 
 
 ---
