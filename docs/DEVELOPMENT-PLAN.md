@@ -2487,6 +2487,18 @@ cargo build --release --bin wsnet --bin wsnetd
 - **仍需更新**：`target/r18-final-manifest.*` 仍锚 `f2015ff` 身份与上一批产物 SHA，须按本 tag（`af0354f` + 导出树 B 产物）再更新一次，并在已知项补 **D-B/D-C** 与三方复核并存说明。
 - **未做**：第三轮独立 review；D-B 成因定位；E-D 后连续两轮 workspace 全绿。
 
+---
+
+**2026-10-22 Root 追补七：D-B 成因已定位（结论比原认知更严重）**。用户指示"先查 D-B"，Root 亲自做受控实验。
+- **实验设计与执行（全部 Root 亲跑，原生证据在 `target/db-repro-20261022T032544Z/`）**：取同一提交 `af0354f`，用 `git archive --format=zip` 导出**同一份源码**（199 文件、`Cargo.toml` SHA `27F6AD69…` 两处一致），分别解到**两个等长路径**的构建根（`target/dbA1` 与 `target/dbB1`，两者绝对路径均为 **69 字符**），各用**全新 `CARGO_TARGET_DIR`** 跑 `cargo build --offline --locked --release --bin wsnet`。
+- **结果一（等长路径仍不可复现）**：两轮均 exit 0、均 **226 Compiling**，产物**字节数完全相同（10,883,800 B）但 SHA 不同**（`33341DAB…` vs `21300808…`），差异 347,022 字节分布在 22,090 个小段。⇒ **排除"路径长度不同导致尺寸差异"这一解释**。
+- **结果二（同一构建根强制重编也不可复现）**：对 `dbA1` 构建根 touch 全部 144 个 `.rs` 后强制重编（15 Compiling），产物由 `33341DAB…` 变为 `2EECDF79…`。⇒ **即使在完全相同的构建根、相同源码、相同工具链下重新编译，产物也不可复现**。这一条比原 D-B 描述（"跨构建根不可复现"）**更严重**，如实更正。
+- **直接成因（已确证）**：二进制中嵌入的字符串含 **`rustc` 随机临时目录名**——形如 `…target_dbA1_target_release_deps_rustcu3a6En_ws2…`。统计：`dbA1` 产物内 `dbA1` 出现 12 次；`rustcXXXXXX` 随机 token 共 5 个，两次构建仅 2 个巧合相同。这些 token 由 rustc/linker 每次构建随机生成并被写入产物，故**任何两次构建都不可能字节相同**。
+- **次要成因（已确认存在、未定域）**：22 个依赖 rlib 中 `windows_sys` 尺寸差 +2804 B、`parking_lot_core` +16 B，且其差异**不含构建根路径**，属另一独立随机性来源（推测与 GNU 链接器输出/符号排序/调试段有关，本轮未深挖，登记 NE）。
+- **影响与正确口径（写入 tag 说明与清单）**：Windows 产物 **SHA 不能作为源码身份、也不能作为"同一构建"的身份**；`(commit, 构建根, 工具链, flags)` 只能标识"构建配置"，**仍不能唯一标识产物**。可复现性在 Windows/GNU 目标下**当前不成立**。Linux 侧两不同部署根产物字节相同（旁证该随机性主要来自 PE/mingw 链接路径，未确证）。**产物与源码的绑定只能靠**：同根构建 + 树内 blob 比对（199/199）+ 同树内运行 live 门，三者合取；**绝不能**用"SHA 相等"证明任何跨轮等价。
+- **未做/NE**：`windows_sys` +2804 B 的确切来源未定域；未尝试 `--remap-path-prefix`、`-Zbuild-std`、`SOURCE_DATE_EPOCH` 或 mingw `--no-insert-timestamp` 等确定性构建手段（属独立工作项，**本轮不做**，避免在 R18 收口期引入构建系统改动）；未验证 Linux 侧强制重编是否同样不可复现（仅旁证跨根一致）。
+
+
 - **门（本批写域内，均 `--offline --locked`、`CARGO_INCREMENTAL=0`、`TEMP/TMP=target/rust-tmp`）**：`wsnet-node --lib` 174 passed exit 0、`wsnet-hub --lib` 116 passed exit 0、`carrier_fault` 13 passed exit 0、`clippy -p wsnet-node -p wsnet-hub --all-targets -D warnings` exit 0、`cargo fmt --all -- --check` exit 0、`git diff --check` exit 0。未跑 `cargo test --workspace`，避免与并发门争用。
 
 ---
