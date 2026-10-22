@@ -2525,6 +2525,21 @@ cargo build --release --bin wsnet --bin wsnetd
 - **清单自身局限已如实声明**：本轮更新为纯文档汇总（Native 执行 0、未跑 git），JSON 的 `worktree_porcelain_lines` 置 `null` 并注明未重测，避免沿用旧值冒充本轮实测。
 - **未做**：R18 正式关闭裁决（属用户）；第三轮独立代码 review。
 
+---
+
+**2026-10-22 Root 追补十：E-D 落地后首次达成连续两轮全量 workspace 全绿（关键缺口闭合）**。用户指示"先补连续两轮全绿"，Root 亲跑。
+- **执行**：`cargo test --offline --locked --workspace`，HEAD `ca62b47`（产品源码身份 `af0354f`，其后仅 docs 提交），`TEMP=TMP=target/rust-tmp`、`CARGO_INCREMENTAL=0`，起点 `2026-10-22T06:53:50Z`，期间**未修改任何源/测试/锁/账**，工作树全程 `porcelain=0`。
+- **结果**：
+  | 轮次 | exit | wall | targets | passed | failed | 日志 SHA256 |
+  |---|---|---|---|---|---|---|
+  | ROUND 1 | **0** | 776.9s | 82 | **1230** | **0** | `5976CBCE3E3FDD0EFCD53B2624DB249493B955702ACCD321631E3997E8C805F0` |
+  | ROUND 2 | **0** | 415.1s | 82 | **1230** | **0** | `A964A5922C8B116C50D92B19F0A42580D2303E58CF5D32089270C77F0D5A2BAD` |
+  两轮日志**内容哈希不同**（非复制），各自独立完整执行；`test result: FAILED` 计数 0、`^error` 行 0。
+- **意义**：这是 **E-D 闭环（`af0354f`）之后的首次连续两轮全绿**，闭合了此前登记的"E-D 落地后未做连续两轮全绿"缺口（追补六/九中的"未做"项）。此前 `f2015ff` 曾有 1227/0 的连续两轮，但那是在 E-D 修复**之前**的身份；本轮 1230 passed（比 1227 多 3，对应新增的 E-C 判别测试与 E-D 绑定/钉住断言）。
+- **收据**：`target/r18x2-20261022T065350Z/RECEIPT.txt`（含 command/exit/UTC/wall/每轮 targets-passed-failed/日志字节+SHA），原始日志 `round1.log`（109,641B）、`round2.log`（107,484B）同目录只增保留。
+- **仍未解除（不因本轮变绿而撤销）**：`r08_peer_flood` 等既有 flake 属**偶发**，两轮全绿**不构成它们已修复**的证明（A/B 已证为既有缺陷，断言仍保持红未放宽）；`b0a3757` 之后仍无第三轮独立代码 review；T04 PG、Windows nginx 仍为 NE；D-B/D-C/D-D 三项缺陷不变。
+
+
 
 
 
