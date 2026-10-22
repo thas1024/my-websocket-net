@@ -41,10 +41,11 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{oneshot, watch};
 use tokio::time::{timeout, Instant};
 use wsnet_config::{ClientConfig, ServerConfig};
-use wsnet_hub::{Hub, NodeSecrets};
+use wsnet_hub::{Hub, NodeSecrets, RECOVERY_SUPERVISOR_INTERVAL_MS};
 use wsnet_limits::{
     CARRIER_GRACE_SECS, NO_CONTROL_PROGRESS_DEGRADED_MS, OPERATION_OPEN_TIMEOUT_SECS,
 };
+use wsnet_node::hub::LIABILITY_TICK_INTERVAL;
 use wsnet_node::{HttpTransportFactory, Node, NodeOptions};
 use wsnet_session::liability::{PROOF_DUE_MS, PROOF_EXPIRY_MS};
 use wsnet_session::SessionState;
@@ -118,10 +119,14 @@ const GRACE: Duration = Duration::from_secs(CARRIER_GRACE_SECS);
 const PROOF_DUE: Duration = Duration::from_millis(PROOF_DUE_MS);
 /// The frozen absolute proof expiry (`PROOF_EXPIRY_MS`, 2 s + the original 10 s).
 const PROOF_EXPIRY: Duration = Duration::from_millis(PROOF_EXPIRY_MS);
-/// One liability driver tick (`LIABILITY_TICK_INTERVAL` in the production Node
-/// driver). It is the resolution at which the proof clock's absolute due point is
-/// observed, so the *observed* `Degraded` transition can lag due by up to one tick.
-const LIABILITY_TICK: Duration = Duration::from_millis(250);
+/// One liability driver tick: the production Node driver's own
+/// `LIABILITY_TICK_INTERVAL`, referenced directly rather than mirrored (R18 E-D). It is
+/// the resolution at which the proof clock's absolute due point is observed, so the
+/// *observed* `Degraded` transition can lag due by up to one tick.
+const LIABILITY_TICK: Duration = LIABILITY_TICK_INTERVAL;
+/// One Hub recovery supervisor tick: the production Hub's own
+/// `RECOVERY_SUPERVISOR_INTERVAL_MS`, referenced directly rather than mirrored (R18 E-D).
+const HUB_TICK: Duration = Duration::from_millis(RECOVERY_SUPERVISOR_INTERVAL_MS);
 /// Sampling tolerance of the 2 ms state observers below.
 const OBSERVE_TOLERANCE: Duration = Duration::from_millis(5);
 /// How far apart the two ends' *observations* of the same frozen proof deadline may
@@ -159,18 +164,19 @@ const OBSERVE_TOLERANCE: Duration = Duration::from_millis(5);
 /// same predicate the case below uses: the worst legitimate phase (one sampling tick
 /// per endpoint) passes, and anything past it must fail.
 ///
-/// 待绑定产品常量（见缺口 E-D）：两个 `250` 是测试侧镜像字面量，尚未在编译期绑定到
+/// 已绑定产品常量（R18 E-D 已闭环）：上界不再含测试侧镜像字面量，而是直接由
 /// `wsnet-node` 的 `LIABILITY_TICK_INTERVAL` 与 `wsnet-hub` 的
-/// `RECOVERY_SUPERVISOR_INTERVAL_MS`。推导：Node tick 250 ms + Hub tick 250 ms +
-/// 5 ms 观测容差 = 505 ms（两个端各一次采样量化）。产品侧常量目前是 crate 私有，
-/// 跨 crate 绑定需要 `const → pub const` 两处 + 一处重导出（见缺口 E-D）；在那之前，
-/// 改动任一产品 tick 都不会让本测试编译失败，只会让这个上界静默失真。crate 内部
-/// 的单测已各自钉住自身常量（`liability_tick_interval_…` /
-/// `recovery_supervisor_interval_…`），本文件的镜像值由
-/// `the_cross_endpoint_tolerance_is_exactly_two_endpoint_ticks` 钉住。
+/// `RECOVERY_SUPERVISOR_INTERVAL_MS` 算出。推导：Node tick 250 ms + Hub tick 250 ms +
+/// 5 ms 观测容差 = 505 ms（两个端各一次采样量化）。两个产品常量已 `const → pub const`
+/// （Hub 侧另经 crate 根重导出，因为 `mod hub;` 是私有的）；因此改动任一 tick 都会同时
+/// 改变本上界，而 `the_cross_endpoint_tolerance_is_exactly_two_endpoint_ticks` 的 505 ms
+/// 等式会当场变红，上界不再能静默失真。crate 内部的单测仍各自钉住自身常量
+/// （`liability_tick_interval_…` / `recovery_supervisor_interval_…`）。
 const CROSS_ENDPOINT_TICK_TOLERANCE: Duration = Duration::from_millis(
-    // 待绑定产品常量（见缺口 E-D）：Node tick 250ms + Hub tick 250ms + 5ms 观测容差 = 505ms
-    2 * 250 + OBSERVE_TOLERANCE.as_millis() as u64,
+    // 已绑定产品常量（R18 E-D）：Node tick + Hub tick + 5ms 观测容差 = 505ms
+    LIABILITY_TICK.as_millis() as u64
+        + HUB_TICK.as_millis() as u64
+        + OBSERVE_TOLERANCE.as_millis() as u64,
 );
 /// The lower bound for anything anchored to the absolute proof deadline.
 ///
@@ -245,20 +251,27 @@ fn cross_endpoint_gap_ms(target_eof: Instant, node_closed: Instant) -> f64 {
 /// The tolerance is the quantization sum, not a number chosen to make the case pass.
 ///
 /// Both endpoints observe the same frozen `PROOF_EXPIRY_MS`; the Node samples it on
-/// `LIABILITY_TICK_INTERVAL` (mirrored here as [`LIABILITY_TICK`], 250 ms) and the Hub
-/// on its own `RECOVERY_SUPERVISOR_INTERVAL_MS` (also 250 ms; not exported, so this
-/// asserts the derived sum the live case actually uses). Add the 5 ms observer
-/// tolerance on top and the bound is exactly 505 ms — one sampling tick per endpoint.
+/// `LIABILITY_TICK_INTERVAL` (imported here as [`LIABILITY_TICK`]) and the Hub on its
+/// own `RECOVERY_SUPERVISOR_INTERVAL_MS` (imported here as [`HUB_TICK`]). Both are the
+/// production constants themselves — not mirrored literals (R18 E-D) — so the live bound
+/// and the product ticks cannot drift apart silently. Add the 5 ms observer tolerance on
+/// top and the bound is exactly 505 ms — one sampling tick per endpoint.
 #[tokio::test]
 async fn the_cross_endpoint_tolerance_is_exactly_two_endpoint_ticks() {
-    assert_eq!(LIABILITY_TICK, Duration::from_millis(250));
-    assert_eq!(OBSERVE_TOLERANCE, Duration::from_millis(5));
+    // Binding first: the live bound is derived from the two production tick constants,
+    // so a regression back to a test-side literal mirror breaks here.
     assert_eq!(
         CROSS_ENDPOINT_TICK_TOLERANCE,
-        2 * LIABILITY_TICK + OBSERVE_TOLERANCE,
+        LIABILITY_TICK + HUB_TICK + OBSERVE_TOLERANCE,
         "one sampling tick per endpoint plus the observer tolerance"
     );
+    // Value second: 250 ms + 250 ms + 5 ms is exactly 505 ms. This is the invariant the
+    // E-D gap was about — if a product tick changes, the bound changes with it and this
+    // pin fails loudly instead of the bound silently under-covering the real phase.
     assert_eq!(CROSS_ENDPOINT_TICK_TOLERANCE, Duration::from_millis(505));
+    assert_eq!(LIABILITY_TICK, Duration::from_millis(250));
+    assert_eq!(HUB_TICK, Duration::from_millis(250));
+    assert_eq!(OBSERVE_TOLERANCE, Duration::from_millis(5));
 }
 
 /// Positive half of the control: the worst legitimate tick phase is still accepted.

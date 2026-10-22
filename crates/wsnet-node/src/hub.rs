@@ -96,7 +96,7 @@ const BLACK_HOLE_AFTER: Duration = Duration::from_millis(NO_CONTROL_PROGRESS_DEG
 /// clock decides the 2 s/12 s outcome, this only decides how promptly the driver
 /// looks. It issues at most one round per [`wsnet_session::liability::PROMPT_MIN_MS`]
 /// because that gate is in the engine, not here.
-const LIABILITY_TICK_INTERVAL: Duration = Duration::from_millis(250);
+pub const LIABILITY_TICK_INTERVAL: Duration = Duration::from_millis(250);
 
 /// How long an `Open` may stay unanswered before the client asks about it.
 ///
@@ -3053,11 +3053,11 @@ mod tests {
     use tokio::sync::mpsc;
     use wsnet_limits::CARRIER_GRACE_SECS;
 
-    /// E-D（测试侧钉住，非编译期绑定）：[`LIABILITY_TICK_INTERVAL`] 是跨端点 505 ms
-    /// 容差推导里的 Node 采样 tick —— Node tick 250 ms + Hub tick 250 ms + 5 ms 观测
-    /// 容差 = 505 ms。`carrier_fault` 里的 `2 * 250` 目前仍是测试侧镜像字面量（见缺口
-    /// E-D），所以至少在本 crate 内把产品常量本身钉住：它一旦变形，这里先红，而不是让
-    /// 那条跨 crate 的容差静默失真。本模块在 crate 内部，可直接读私有 const。
+    /// E-D 已闭环（2026-10-22）：[`LIABILITY_TICK_INTERVAL`] 是跨端点 505 ms 容差推导
+    /// 里的 Node 采样 tick —— Node tick 250 ms + Hub tick 250 ms + 5 ms 观测容差 =
+    /// 505 ms。`carrier_fault` 现在直接引用本常量（不再是测试侧镜像字面量），改值会让
+    /// 那条跨 crate 的容差当场变红。本 crate 内这条断言保留为本地值钉住：常量一旦变形，
+    /// 这里也先红，而不是只在集成测试里才被发现。
     #[test]
     fn liability_tick_interval_pins_the_node_half_of_the_cross_endpoint_tolerance() {
         assert_eq!(

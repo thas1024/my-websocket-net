@@ -148,7 +148,7 @@ impl AsyncWrite for ChargedStream {
 }
 
 /// How often the Hub's supervisor looks for a stalled stream.
-const RECOVERY_SUPERVISOR_INTERVAL_MS: u64 = 250;
+pub const RECOVERY_SUPERVISOR_INTERVAL_MS: u64 = 250;
 
 /// How long a receive gap may stand before the stream fails (§7.3's deadline).
 ///
@@ -3481,12 +3481,11 @@ mod tests {
 
     use crate::dataplane::tests::harness_capabilities;
 
-    /// E-D（测试侧钉住，非编译期绑定）：[`RECOVERY_SUPERVISOR_INTERVAL_MS`] 是跨端点
-    /// 505 ms 容差推导里的 Hub 采样 tick —— Node tick 250 ms + Hub tick 250 ms +
-    /// 5 ms 观测容差 = 505 ms。`carrier_fault` 里的 `2 * 250` 目前仍是测试侧镜像
-    /// 字面量（见缺口 E-D），所以至少在本 crate 内把产品常量本身钉住：它一旦变形，
-    /// 这里先红，而不是让那条跨 crate 的容差静默失真。本模块在 crate 内部，可直接读
-    /// 私有 const；跨 crate 编译期绑定所需的 `pub const` + 重导出见缺口 E-D。
+    /// E-D 已闭环（2026-10-22）：[`RECOVERY_SUPERVISOR_INTERVAL_MS`] 是跨端点 505 ms
+    /// 容差推导里的 Hub 采样 tick —— Node tick 250 ms + Hub tick 250 ms + 5 ms 观测
+    /// 容差 = 505 ms。该常量已是 `pub const` 并经 crate 根重导出，`carrier_fault`
+    /// 直接引用它（不再是测试侧镜像字面量），改值会让那条跨 crate 的容差当场变红。
+    /// 本 crate 内这条断言保留为本地值钉住：常量一旦变形，这里也先红。
     #[test]
     fn recovery_supervisor_interval_pins_the_hub_half_of_the_cross_endpoint_tolerance() {
         assert_eq!(RECOVERY_SUPERVISOR_INTERVAL_MS, 250);

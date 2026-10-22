@@ -71,7 +71,7 @@ pub use error::HubStartError;
 pub use guard::{EntryLimits, PreauthSnapshot};
 pub use hub::{
     AuthOpenCounts, CarrierOwnerCounts, ExitPlan, Hub, HubResidency, HubTaskCounts, NodeSecrets,
-    OpenRefusal, ProfilePaths, DEFAULT_SESSION_TTL_SECS,
+    OpenRefusal, ProfilePaths, DEFAULT_SESSION_TTL_SECS, RECOVERY_SUPERVISOR_INTERVAL_MS,
 };
 pub use session::{
     SessionResidency, CONTROL_LIVENESS_PROBES, CONTROL_OWNER_GENERATIONS, CONTROL_SUBSCRIBER_SLOTS,
