@@ -2543,7 +2543,18 @@ cargo build --release --bin wsnet --bin wsnetd
 
 
 
-- **门（本批写域内，均 `--offline --locked`、`CARGO_INCREMENTAL=0`、`TEMP/TMP=target/rust-tmp`）**：`wsnet-node --lib` 174 passed exit 0、`wsnet-hub --lib` 116 passed exit 0、`carrier_fault` 13 passed exit 0、`clippy -p wsnet-node -p wsnet-hub --all-targets -D warnings` exit 0、`cargo fmt --all -- --check` exit 0、`git diff --check` exit 0。未跑 `cargo test --workspace`，避免与并发门争用。
+- **门（本批写域内，均 `--offline --locked`、`CARGO_INCREMENTAL=0`、`TEMP/TMP=target/rust-tmp`）**：`wsnet-node --lib` 174 passed exit 0、`wsnet-hub --lib` 116 passed exit 0、`carrier_fault` 13 passed exit 0、`clippy -p wsnet-node -p wsnet-hub --all-targets -D warnings` exit 0、`cargo fmt --all -- --check` exit 0、`git diff --check` exit 0。未跑 `cargo test --workspace`，避免与并发门争用。（**第三轮 review 勘误**：该轮 workspace 全量实为 **35/82 target 中止**——677 passed/1 failed 是 cargo 在 `r08` 失败处停止的局部读数，**不是全量**；其后的全量轮见追补五 677/1 与追补十 1230/0 两轮。）
+
+---
+
+**2026-10-22 第三轮独立代码 review 完成（严重阻塞 0 / 必需证据缺口 0；代码可接受进入交付）**。fresh reviewer（`deepseek-official/deepseek-flash`，Native=0）审查 `b0a3757`（E-C 判别测试）与 `af0354f`（E-D 闭环，3 处可见性/导出）——此前两轮 review 从未覆盖的两个代码提交。报告 `target/r18-third-review.md` 13207B、index 14318B。
+- **裁决**：**可接受进入交付**（tag `r18-delivery`=`af0354f`）；产品语义零行为变更，无最小修正要求。
+- **关键实测**：①`git diff --quiet af0354f 5407bd6 -- crates bins Cargo.toml Cargo.lock tools` exit 0（HEAD 产品码与 `af0354f` 逐字节相同）；②`b0a3757` 产品码 **0 行**（全部落在 `mod tests`/`tests/`），`af0354f` 实为 +48/−36（此前记录"+53/−20"不准，以本条为准）；③逐字节还原证据全部复算 MATCH（`engine.rs`=`AA453FB3…`=preimage，**无残留变异**）；④E-C 10 条断言逐条可失效，变异首红点 `Unproven`（http.rs:2989）；⑤E-D 容差静态精确 505ms，三层 pin 中**层②`==505` 才是漂移探测器**，层①定义式恒绿（故"退回字面量镜像则在①断"属过度声明——纯回退时三层都绿，但 D5 消除结论不变）；⑥limits/crypto/session/protocol/auth-store 在 `6b45fd2..af0354f` diff 为空 ⇒ REPLAY_WINDOW/PROOF_*/限额全未变；⑦红线 5 条逐条未触碰。
+- **Reviewer 勘误并已被 Root 采纳**：任务书中"`6b45fd2..5407bd6` 应 exit 0"表述错误（该区间含被审提交，实 exit 1）；`af0354f` 后为 **7 条**纯 docs 提交（非 6）。
+- **可延期建议 6 条（全部为账本/文档卫生，非代码）**：S1=S2 注释"full/closed"措辞（下次触碰 http.rs 时）、S3/S6 报告措辞与 z6 的 `HEAD^{tree}` 标注（归档时）、S4=追补四的过期声明（见下条处置）、S5=交付清单 v4（交付前）。
+- **账实不一致处置（Root 亲改）**：①本追补四原文仍写"E-D 未闭环/发布身份 `f2015ff`/tag 指向 `f2015ff`"——其物理位置在追补五~十之后，按账内时间序已被追补五（发布身份定案）、追补六（tag 移动）、E-D 追补（`af0354f` 闭环）**相继取代**；为免误读，在此显式声明：**追补四中关于"E-D 未闭环"与"tag/发布身份=`f2015ff`"的表述自追补五/六起不再有效**，其事故复盘与账本接管部分继续有效。②`:2546` 孤立 bullet 的"未跑 workspace"已加勘误（35/82 中止，非全量）。③"677 passed/1 failed 被称全量"已在追补五与上句同时勘误。④交付清单 v3 中"E-D 后未做连续两轮全绿""`b0a3757` 后无第三轮 review"两句已过时——实际状态：连续两轮全绿已达成（追补十）、第三轮 review 已完成（本条）；**清单 v4 待交付前刷新（owner=Root）**。⑤z6 报告的 `HEAD^{tree}` 标注问题留给归档时更正（S6）。
+- **至此 R18 质量门缺口全部闭合**：代码 review 三轮（`8920346` 前一轮、`8920346..de2de13` 一轮、`de2de13..6b45fd2` 一轮、`6b45fd2..5407bd6` 一轮——覆盖全部产品代码提交）；E-D 后连续两轮全量全绿（追补十）；八门在 `af0354f` 全 exit 0。**剩余未做**：交付清单 v4 刷新（账本工作，非门）；T04 PG、Windows nginx 仍为 NE；R06「截留未见记录」为用户已接受的已知设计边界；`r08_peer_flood` 1/8 偶发保持红未放宽。
+
 
 ---
 
