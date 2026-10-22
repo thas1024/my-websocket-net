@@ -2473,6 +2473,20 @@ cargo build --release --bin wsnet --bin wsnetd
   - **D-D（中）**：`gate-7` 原 `nginx_processes=0` 探针退化（本机确有 nginx 常驻，`pgrep -x` 仍为 0）；回收结论已改由 pidfile + 端口 + `/proc` owned-prefix 扫描三路重证成立。
 - **本轮最终可采信状态**：源码身份 `af0354f`（tag `r18-delivery` 仍指 `f2015ff`，**尚未移动到 `af0354f`**）；Windows 产物 `FB999BF4…`/`B0004894…`（fresh-target 构建根），Linux 产物 `eda3d653…`/`b42cffab…`；门 1–8 全部 PASS（gate-2/3 以复核轮重做为最终采信值）。**未宣布 R18 通过**，关闭权仍在用户/Root。
 - **未做**：`b0a3757` 之后仍无第三轮独立 review；D-B 成因未定位；E-D 落地后尚未做一轮 `cargo test --workspace` 连续两轮（该轮仅单轮，且含 1 个既有 r08 flake）。
+
+---
+
+**2026-10-22 Root 追补六：发布身份定案 `af0354f`、tag 移动与三方复核一致性**。
+- **用户裁决**：移 tag 到 `af0354f` 并声明构建根绑定（不采纳"先定位 D-B""tag 不动"两案）。
+- **tag 已移动**：`r18-delivery` 由 `f2015ff`（远端旧 `2a064a0`）改为**指向 `af0354f`**（新 annotated tag `eb6d94d`），已 force push；`main` 已推至 `87660aa`。本地与远端一致。
+- **tag 说明写入的关键声明（不再把单 SHA 当源码身份）**：同源码 `af0354f`、同 rustc 1.98.1 下，三个构建根产出三组字节——仓库根暖缓存 10,883,656B/`1951CA25…`（不合规）、fresh 导出树 A 10,883,872B/`FB999BF4…`、fresh 导出树 B 10,883,860B/`82BF2A35…`；`wsnet.exe` 逐字节差 306,764B / 2.819%，首处 offset 136（PE 调试路径区）；**而 Linux 侧两个不同部署根完全一致**。⇒ **产物身份键 = (commit, 构建根, 工具链, flags)**，单个 SHA 不能证明源码身份。成因登记为 D-B（NE）。
+- **本 tag 采信的产物（fresh 导出树 B 构建根）**：Windows `wsnet.exe` 10,883,860B/`82BF2A35…8CDD`、`wsnetd.exe` 10,028,174B/`A033C18D…D52E`；Linux `wsnet` 11,119,696B/`eda3d653…8faa`、`wsnetd` 9,730,824B/`b42cffab…7bff`。
+- **八门在 `af0354f` 上全部 exit 0 且有原生 receipt**（`r18z6` 轮为唯一跑齐八门者）：Windows release 236 Compiling/0 Fresh/222 unique；Windows plain-WS 3/3 + 214 采样单 SHA；Linux 部署 199/199；Linux release 234/0/220；Linux plain-WS 3/3；TLS/nginx 8/8（`UnknownIssuer` 负例）；clippy/fmt/MSRV 1.88 均 0。报告 `target/r18z6-gates.md` 26315B、index 10033B。
+- **三方复核结论一致**：①`r18z5` 主轮 gate-2 为暖缓存部分重编（19 Compiling，其中 18 个 rlib 为 `libwsnet*`，229 个第三方 rlib 复用），**不采信**；②证据索引 25/25 SHA+字节复算 0 不符 0 缺失；③其余门经双份独立复现采信。复核报告 `target/r18z5b-review.md`（先到）、`r18z5b-review-verify.md`（第二意见）、`r18z5b-review-adopting-r18z6.md`（采纳 r18z6）三份并存，**内容互证一致**，Root 不删任一份（保留完整过程）。
+- **方法学更正（写入账以免重犯）**：`Fresh=0` 几乎无判别力（cargo 仅在 `-v` 下打印 `Fresh` 行）；判别"真全量重编"的正确判据是 **(a) Compiling 行数是否接近全图（对照同候选 Linux fresh-target 参照）、(b) `CARGO_TARGET_DIR` 是否指向构建前不存在的目录**。
+- **仍需更新**：`target/r18-final-manifest.*` 仍锚 `f2015ff` 身份与上一批产物 SHA，须按本 tag（`af0354f` + 导出树 B 产物）再更新一次，并在已知项补 **D-B/D-C** 与三方复核并存说明。
+- **未做**：第三轮独立 review；D-B 成因定位；E-D 后连续两轮 workspace 全绿。
+
 - **门（本批写域内，均 `--offline --locked`、`CARGO_INCREMENTAL=0`、`TEMP/TMP=target/rust-tmp`）**：`wsnet-node --lib` 174 passed exit 0、`wsnet-hub --lib` 116 passed exit 0、`carrier_fault` 13 passed exit 0、`clippy -p wsnet-node -p wsnet-hub --all-targets -D warnings` exit 0、`cargo fmt --all -- --check` exit 0、`git diff --check` exit 0。未跑 `cargo test --workspace`，避免与并发门争用。
 
 ---
