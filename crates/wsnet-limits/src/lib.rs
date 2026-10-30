@@ -8,6 +8,10 @@
 
 #![forbid(unsafe_code)]
 
+pub mod replay;
+
+pub use replay::{ReplayError, ReplayWindow};
+
 /// KiB helper so the constants below read like the design document.
 const fn kib(n: usize) -> usize {
     n * 1024
@@ -26,7 +30,13 @@ const fn kib64(n: u64) -> u64 {
 ///
 /// Kept here rather than in `wsnet-protocol` because `wsnet-crypto` seals the
 /// envelope and must agree on the version without depending on the protocol crate.
-pub const PROTOCOL_VERSION: u8 = 1;
+///
+/// **2** since the WebSocket carrier moved from binary frames to
+/// `{"t":"<kind>","d":"<base64>"}` text frames (TRAFFIC.md section 6 item 6).
+/// The envelope bytes are unchanged, but a version-1 peer would read a text frame
+/// as a record and fail somewhere deep in the decoder; refusing at the handshake
+/// says "this build speaks a different protocol" instead.
+pub const PROTOCOL_VERSION: u8 = 2;
 
 /// Constant domain-separation prefix for the AEAD associated data (§4.2).
 pub const AAD_CONTEXT: &[u8] = b"wsnet/v1";
@@ -45,7 +55,19 @@ pub const MAX_TCP_PAYLOAD: usize = kib(16);
 pub const MAX_METADATA: usize = kib(4);
 
 /// Maximum padding appended to one record.
-pub const MAX_PADDING: usize = kib(1);
+///
+/// 16 KiB rather than 1 KiB because padding exists to reach a *target record
+/// length*, and the only targets worth reaching are the two peaks of real web
+/// traffic: about 1.4 KiB (one MSS) and 16 KiB (a full TLS record). A 1 KiB ceiling
+/// can reach the first from a small record but can never reach the second, which
+/// left the deployment's records unable to look like a page load at all.
+///
+/// **This is a wire-compatibility change.** An older peer validates
+/// `padding_len <= 1 KiB` and rejects a longer record as malformed, so a build with
+/// this bound must not pad above 1 KiB when talking to a peer that might be older.
+/// The sample ceiling is a configuration value (`transport.padding_max_bytes`), and
+/// the shipping default is still `0` — nothing pads unless an operator asks.
+pub const MAX_PADDING: usize = kib(16);
 
 /// Maximum total length of the authentication bootstrap record.
 pub const MAX_AUTH_BOOTSTRAP: usize = kib(4);

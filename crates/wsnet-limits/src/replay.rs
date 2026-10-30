@@ -17,7 +17,7 @@
 //! again re-seals the same `request_id` under a fresh `packet_no`, which this
 //! window accepts and `wsnet-operation` then collapses.
 
-use wsnet_limits::{REPLAY_MAX_FORWARD_JUMP, REPLAY_WINDOW};
+use crate::{REPLAY_MAX_FORWARD_JUMP, REPLAY_WINDOW};
 
 /// Number of 64-bit words backing a window.
 const WORDS: usize = (REPLAY_WINDOW as usize) / 64;

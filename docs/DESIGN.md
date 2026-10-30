@@ -1,6 +1,6 @@
 # wsnet — 混合载体轻量代理设计
 
-> 状态：本文是**契约**，不是进度报告。§4–§11 的正文与 §12 的验收清单仍按原样作为实现依据；哪些已实现、哪些还没实现，以 [README](../README.md) 的"当前实现状态"和"已知缺口"为准（本节曾写"尚未实现"，那在仓库还只有文档时是准确的，现在不再是）。
+> 状态：本文是**契约**，不是进度报告。§4–§11 的正文与 §12 的验收清单作为实现依据；当前源码接线、历史关闭、未验证项与已知失败统一见[开发账 §0](<DEVELOPMENT-PLAN.md#0-当前工作树状态校验2026-10-26>)，[README](<../README.md>)仅作摘要。本文的需求条目或历史风险描述，不单独构成“当前未实现”或“当前验收通过”的判断。
 > 参考 [Xray-core](https://github.com/XTLS/Xray-core) 的入站、出口、路由和传输分层思想；本协议不宣称与 Xray 线协议兼容。
 > 保留已有 §15 的问题编号与关注点；修复进入原正文，§15 用于跟踪仍需实现验证的风险。
 
@@ -21,8 +21,8 @@ Rust 单节点程序同时支持 SOCKS5 入站、主动连接 Hub、受授权的
 | 载体 | 上行 | 下行 | 职能 |
 | --- | --- | --- | --- |
 | HTTPS POST `/m` | 有界批量消息 | 响应批量消息/有界长轮询 | 认证引导、控制、TCP/UDP 业务数据 |
-| HTTPS GET `/e` | 仅订阅请求，不承载上行消息 | 标准 SSE 事件 | 认证后控制及业务数据 |
-| WSS `/w` | 标准 WS 消息 | 标准 WS 消息 | 认证引导、控制、业务数据 |
+| HTTPS GET `/api/stream` | 仅订阅请求，不承载上行消息 | 标准 SSE 事件 | 认证后控制及业务数据 |
+| WSS `/ws` | 标准 WS 消息 | 标准 WS 消息 | 认证引导、控制、业务数据 |
 
 POST 是有限请求，不意味着每次新建 TCP；HTTP/1.1 keepalive 与 HTTP/2 复用均可使用。SSE 不是认证发起通道，订阅必须携带独立绑定凭据。
 
@@ -151,8 +151,8 @@ K_bind = HKDF-Expand(PRK, "wsnet/v1/bind" || transcript, 32)
 sid 仅路由标识，不是 bearer 授权。Rust 客户端可自定义请求头，不受浏览器 EventSource 头部限制。
 
 - `/m` 未认证模式仅接受 Auth 引导；认证后每个 POST 带 sid 与 `BindProof` 请求头：`channel_id, bind_nonce, expires_at, mac`，MAC 使用 K_bind，绑定 method、规范化 path、hub/session/epoch、channel_id、body hash 与到期时间。有效期默认 30 秒且不超过会话到期；服务端验证并原子登记 bind_nonce，一次性使用；鉴权完成前不取出 sid 队列。
-- `/e` GET 与已有会话 `/w` upgrade 使用同一 BindProof（空 body hash）；每次重连用新 bind_nonce/channel_id。同会话 SSE 只允许一个活动订阅，替换先原子切 owner，再关闭旧订阅，不能让旧回调清除新 owner。
-- 新 `/w` 可先完成合法标准升级，再在 5 秒内收一次 Auth Text；此时没有业务权限。认证成功后才切 Binary 记录。SSE 不能用来上送 Auth。
+- `/api/stream` GET 与已有会话 `/ws` upgrade 使用同一 BindProof（空 body hash）；每次重连用新 bind_nonce/channel_id。同会话 SSE 只允许一个活动订阅，替换先原子切 owner，再关闭旧订阅，不能让旧回调清除新 owner。
+- 新 `/ws` 可先完成合法标准升级，再在 5 秒内收一次 Auth Text（`{"t":"auth","d":"<base64>"}`）；此时没有业务权限。认证成功后才切业务记录帧（`{"t":"msg","d":"<base64>"}`）。SSE 不能用来上送 Auth。
 - `/m` 响应严格属于已认证 `(hub_id, session_id, epoch)` 队列，与 IP、HTTP/2 stream ID 无关；SSE `Last-Event-ID` 不作为凭据或隐式恢复授权。交付不等于确认，需按 §7.3 保留可恢复记录。
 - 认证/绑定失败统一进入 §9.1 的对应协议阶段，不能某处返回 AuthErr、某处返回站点页。WS 已升级后只能 WS 帧/Close，不得再写 HTTP HTML；SSE 头已发送后只能 SSE 编码/结束。
 - 会话材料放 header/body，不放 URL；nginx 与应用禁止日志记录 Authorization/BindProof/PSK/完整消息。头部凭据也需要脱敏，不能因不在 URL 就认为安全。
@@ -188,7 +188,7 @@ Open/Hello 使用 128-bit request_id。服务端原子登记 `request_id + opera
 `Offline → Authenticating → Binding → HelloPending → Ready → Degraded → Ready/Closed`。
 
 - 新认证绑定至少一个可双向收发的组合（WS，或 POST 上行+SSE/POST 响应下行）。HelloOk 是业务屏障，不强制 WS 与 SSE 都成功。
-- 单载体损坏进入 Degraded，只在同 Hub 同 session/epoch 仍存在且状态完整时允许 §7.3 有界恢复，默认 grace=10 秒。
+- 单载体损坏进入 Degraded，只在同 Hub 同 session/epoch 仍存在且状态完整时允许 §7.3 有界恢复，默认 grace=10 秒。grace 是**绝对**的：一次载体丢失 episode 的 deadline 在其起点固定，恢复回执（一条首次被 engine 接收的认证记录）只结束当前降级、不重新锚定该 deadline；同一 episode 内再次降级仍按首次 deadline 到期。只有连续 Ready 满一个 grace 时长（真正稳定的恢复）才结束该 episode，使下一次丢失拥有自己的完整 grace。因此载体截留 Node 尚未见过的合法记录、待 Degraded 后择机投递所制造的反复假恢复，不能在单次 grace 之外续命。
 - grace 到期、会话失效、Hub/节点进程丢失：停止接收该会话新流、所有 pending 明确失败/结果未知、存量流 Reset，目标 socket 释放；失联一方靠本地超时回收。
 - 服务注册随所属会话 lease 删除，重连需重发 Hello；旧流和旧 target socket 不随服务重注册复活。
 - 认证与重连退避 1–30 秒并带抖动；配置/凭据错误停止忙重试并提示本地诊断。节点 SOCKS5 listener 可持续监听，但不可在不可用时伪报成功。
@@ -229,18 +229,39 @@ S→C 可选 WS、SSE 或当前/下一有界 POST 响应。没有活动 POST 时
 
 | 类别 | 业务承载 | 处理 |
 | --- | --- | --- |
-| HTML / JS / CSS profile | 可在认证后的受控 POST 请求/响应中携带 base64 信封列表 | HTML 用数据模板，JS 用数据字面量，CSS 用专用注释块；版本化有界解析，不执行 JS、不任意渲染 HTML |
-| 动态 JSON API profile | 可承载相同业务列表 | 真实 JSON schema，绑定请求体 hash；不能只改扩展名或 Content-Type |
-| 普通网页/资源 GET、HEAD | **不承载业务** | 无 request_id/credit；内容即取即弃，不计为代理建连成功 |
+| HTML / JS / CSS profile | 认证后的 `GET` 只带下行，`POST` 带上行+下行 | 响应体是**完整的** HTML/JS/CSS 文档，base64 信封在文档内的注释区；版本化有界解析，不执行 JS、不任意渲染 HTML |
+| 动态 JSON API profile | 可承载相同业务列表 | 真实 JSON schema（`{"events":[{"p":"…"}],"meta":{"v":1}}`），绑定请求体 hash；不能只改扩展名或 Content-Type |
+| 站点自身的 GET、HEAD | **不承载业务** | 无 request_id/credit；内容即取即弃，不计为代理建连成功 |
 | SSE | 下行业务记录 | `text/event-stream` 与标准事件 framing，不能把任意 HTML 直接当 SSE |
 
-profile 路径由部署固定配置、能力协商绑定（如 `/transport/page`、`/transport/script`、`/transport/style`），nginx 精确转发这些路径到同一后端。不得随机猜未配置路径后把真实站点响应误认为业务成功。认证成功仍以可验证 AuthOk 为准，不以 MIME/200 判断。
+profile 路径由部署固定配置、能力协商绑定（`/static/app.html`、`/static/app.js`、`/static/app.css`、`/api/events`），nginx 精确转发这些路径到同一后端。不得随机猜未配置路径后把真实站点响应误认为业务成功。认证成功仍以可验证 AuthOk 为准，不以 MIME/200 判断。
+
+一个 profile 路径**同时接受 `GET` 和 `POST`**：`GET` 没有请求体，只取下行；`POST` 带一批上行并捎带下行。这不是两种端点，是同一个端点的两种方法——真实站点用一个 `GET` 取样式表、用一个 `POST` 交埋点，若我们声称 `/static/app.css` 却只接受 `POST`，那正是 profile 机制本来要消除的反常。两种方法共用认证之后的一切（订阅槽许可、溢出处理、单主路由、drain 顺序），所以它们不会对"一条记录从哪个队列出去"给出两种答案。`BindProof` 的 MAC 覆盖方法，因此一种方法的证明不能重放成另一种。
+
+缓存的语义随载体走：静态形态（HTML/CSS/JS）声明 `no-cache`，API 形态（`/m`、`/api/events`）声明 `no-store`。**不使用 `immutable`**——它承诺"这个 URL 的字节永不改变"，而只有内容哈希 URL 才配得上；一个永不变的哈希配一个每次都变的 body，会让缓存按承诺行事，客户端随后把旧载荷当成新载荷。
 
 背景请求仅发往自有或明确授权的同站资源，不默认访问第三方。默认关闭；开启时 2–15 秒范围内抖动、每会话最多 1 个、最多 4 KiB/s/全局独立预算，弱网自动暂停。对方返回的 JS 永不执行。此项不能保证模拟浏览器或降低密文熵。
 
 ### 6.5 正常 Web 站点与失败外观
 
 部署可提供可浏览的首页、文章、CSS/JS、favicon、robots、sitemap 与标准 404；内容可注入而非所有实例固定模板。内置站点是降级外观，正常站点可由 nginx 独立提供。代理路径精确匹配后还必须鉴权，不能因路径匹配就分配目标连接。
+
+**站点人格。** `server.decoy_site` 选择这一层外观：`builtin` 是编进 `wsnet-site` 的最小页面（一个 h1、一份 404、透明 favicon），其余名字对应 `web/site/<name>/` 下的一套真实模板，由 `crates/wsnet-hub/build.rs` 像门户一样内嵌进二进制——所以「换一个形态」不需要另发文件，也不需要在 Hub 旁边放一个文档根。当前四种：
+
+| 名字 | 看起来像 | 典型路径 |
+| --- | --- | --- |
+| `forum` | 讨论板 | `/`、`/thread/<id>`、`/style.css`、`/app.js` |
+| `ai-relay` | 推理网关的文档首页 | `/`、`/docs`、`/models`、`/style.css` |
+| `netdisk` | 网盘文件浏览器 | `/`、`/b/<dir>`、`/app.js` |
+| `cdn` | CDN 落地页与 POP 状态表 | `/`、`/network`、`/status` |
+
+模板是**完整站点**，不是一页占位：有各自的配色与排版、各自的 `404.html`、各自指向自身内容的 `robots.txt`/`sitemap.xml`、各自 16×16 的 `favicon.ico`。四条模板互不相似，因为「所有实例长得一样」本身就是关联因素——而 §6.5 只承诺减少差异，不承诺不可区分。
+
+两处必须写清楚：
+
+- **名字不会被静默降级。** `decoy_site` 写了一个本二进制没有的模板，`hub check` 与启动都拒绝，而不是回落到 `builtin`。一个「配了人格却端出默认页」的部署，看起来是配好的、行为是没配的，这正是伪装层最不能有的失败。
+- **模板文件与载体路径不能重名。** `Site::from_files` 拒绝模板里出现 `/ws`、`/m`、`/api/stream`，Hub 再拒绝与 profile 路径冲突的模板资源。否则站点会「看起来提供」一个永远不会被问到的资源，因为载体先答了——那是一处无法从外部观察到的配置错误。
+- **`robots.txt` 不点名载体路径。** 站点是公开的（见 §9.4），所以 `robots.txt` 是一份公开文档；一行 `Disallow: /ws` 等于对外发布一份「值得一试的路径」清单。载体对爬虫本来就回 404，点名只会帮忙。
 
 未知路径按正常站点状态码/Content-Type 处理，不统一伪造 HTTP 200。状态码、缓存头、连接行为应与该站点一致；站点内容/随机性没有不可检测承诺。生产后端不公开监听；若需要直连后端，必须同样提供标准 TLS，不能绕过外层安全边界。
 
@@ -265,7 +286,9 @@ Rust TLS 库默认行为不一定与浏览器相同；**uTLS 主要是 Go 生态
 
 padding 默认关闭，可在 0–1 KiB 有界字节区间采样，真实 payload_len 在认证消息内。`next_power_of_two` 仍是离散量化，不叫连续分布；任何分布的抗分类收益需要测量。padding 加背景请求合计不得超过配置额外预算。
 
-控制消息不添加任意长随机延迟；交互流优先、小包有限合批，大流按字节公平轮转。UDP 排队过期即丢弃，TCP 无 credit 暂停读取。无业务时不强制制造流量；随机策略不得压倒可靠性和资源限制。
+控制消息不添加任意长随机延迟；交互流优先、小包有限合批，大流按字节公平轮转。UDP 排队过期即丢弃、TCP 无 credit 暂停读取。无业务时不强制制造流量；随机策略不得压倒可靠性和资源限制。
+
+padding 与"看起来像不像一个网站"是两件事：前者只改记录长度，后者还牵涉突发节律、子资源和连接数。TLS 之后外部看不到 path 与 header，所以伪装的有效面是**记录长度分布、方向比例、突发/静默节律、连接数**——完整分析、现状差距与落地顺序见 [`TRAFFIC.md`](TRAFFIC.md)。其中"把 `/w` 改成 `/ws`"对外部伪装没有价值，只影响反代日志的可读性；真正改变可观察面的那一半是**帧类型**——二进制帧换成 `{"t":"msg","d":"…"}` 文本帧之后，一条 `chat` 子协议的聊天 socket 与它自己无法区分（TRAFFIC §6 第 6 项）。
 
 ## 7. 数据面：TCP、UDP、多跳与背压
 
@@ -398,6 +421,48 @@ PeerList 只含调用者可见节点/服务，带 revision，迟到旧 revision 
 
 SOCKS5 默认 loopback。监听非 loopback 必須 username/password 加来源 allowlist，否则启动拒绝；RFC1929 口令本身不提供 LAN 加密，仍不能把入口直接开放公网。PSK/key_id 经权限受控文件或环境加载，不进日志/仓库；撤销 key_id 后终止其活动会话，替换密钥通过受信运维分发，不在旧受损信道明文广播新 secret。
 
+### 9.4 部署闸门、自助注册与管理面
+
+三层凭据，各自解决不同问题，任何一层都不替代另外两层：
+
+| 凭据 | 范围 | 载体 | 泄露后果 |
+| --- | --- | --- | --- |
+| 闸门密钥（`[server.gate]`） | 整个部署，一个 | 每个 HTTP 请求的头；浏览器在 WS 握手上放进 query | 只是"你能和这个 Hub 说话"；PSK 仍需认证 |
+| 节点 PSK（`[[nodes]]` / 注册表） | 每节点一把 | `Auth` 记录内的 MAC | 该节点身份被冒充 |
+| 管理员密钥（`[server.admin]`） | 管理监听器，一个 | 该端口的 Basic / cookie | 可以批准、撤销节点与改 ACL |
+
+闸门密钥有三种呈递方式，决定逻辑只有一个：`Authorization: Basic`（浏览器凭据框、`curl -u`，以及门户页自己的 `fetch`；任一半都算）、`X-Wsnet-Gate`（原生客户端，自带头）、`?gate=<key>`（浏览器在 `WebSocket` 握手时放进 URL，见下）。**没有 cookie，也不是三层凭据**——三种都是同一把闸门密钥的不同装束，任何一种泄露的后果与第一行相同。
+
+**为什么不用 cookie。** 早先的版本让 `/enter` 下发一个 12 小时的无状态 cookie，理由是"浏览器只能靠 cookie 在 `WebSocket` 握手上带凭据"。这句话本身没错，取舍错了：为了**一次握手**的方便，往浏览器的 cookie 罐里放一个长命凭据；而对**后台会话**一点用都没有——那个会话住在扩展的 offscreen 文档里，源是 `chrome-extension://<id>/`，跟 Hub 不同源，永远拿不到这个 cookie。现在页面自己持有密钥：`/enter` 把它放进重定向的 fragment（fragment 永不发往服务器），页面存进 `localStorage`（和它一直存着的节点 PSK 同一处、同样暴露），`fetch` 时放进 `Authorization`，握手时放进 URL 的 query。
+
+**闸门为什么在头上而不是在协议里。** 要求是"没带闸门密钥的请求直接 404"，也就是扫描者无法把 wsnet 和普通站点区分开。这个判断必须发生在解析任何协议字节之前——一旦读了信封，Hub 已经承认自己懂 wsnet。因此闸门是 HTTP 中间件，套在所有路由与 fallback 之外，`/ws`、`/m`、`/api/stream`、`/portal/`、`/download/` 无一例外。
+
+**站点是闸门外面的那块公共面。** §6.5 要的是"像一个正常站点"，而一个连 `GET /` 都回 404 的部署没有任何可验证的说法。所以闸门的边界是**除站点以外的一切**：`GET`/`HEAD` 打在站点确实拥有的资源上（`/`、模板的 `style.css`/`app.js`、`robots.txt`、`sitemap.xml`、`favicon.ico`）不带密钥也是 `200`；载体、门户、下载、`/api/*`、以及**未知路径**照旧 404。两条限制是有意的：只有读方法（`POST /` 不带密钥仍是 404——假站点不该接受写入），只有站点真有的路径（未知路径走失败外观而不是站点的 404 页，因为前者 `no-store`、后者是可缓存文档）。
+
+**404 必须逐字节相同。** 无密钥、错密钥、不存在的路径三者响应体完全一致（含 `Content-Length`、`Content-Type`、`Cache-Control`），只比较状态码不够。唯一例外是 `GET /enter`：浏览器只为 `401` 弹凭据框，所以 `/enter` 是部署里唯一会回 `401 + WWW-Authenticate` 的路径，校验通过后 303 到 `/portal/#gate=<key>`——**密钥走 fragment 而不是 query**，因为 fragment 永不被浏览器发往服务器，而 query 会进 `$request` 日志。
+
+**第三种呈递：握手上的 query 参数。** 浏览器无法给 `WebSocket` 设置任何头，**任何上下文都不能**；它也不能在握手时附加 cookie 之外的东西。若因此把 `/ws` 从闸门里豁免，就等于放弃"无凭据请求与不存在路径不可区分"这条性质——那是闸门存在的全部理由。所以凭据本身换个位置呈现：`wss://host/ws?gate=<key>`。这与普通 HTTP 把密钥放头里是同一件事，只是浏览器唯一允许页面在握手上影响的东西是 URL。它只被 `/ws` 接受，其他路径仍然只认头——在 `/portal/` 上收下 URL 里的密钥，等于把握手凭据提拔成站点凭据。
+
+代价说清楚，不遮掩：openresty 默认 `log_format main` 记录 `$request`，含 query string，所以 URL 里的闸门密钥会**明文进入访问日志**。缓解是部署决定，不是协议决定：日志格式去掉 query 后再记；或者只让页面从 fragment 读取密钥、由页面拼进第一次握手的 query；或者原生客户端继续用 `X-Wsnet-Gate`（它根本不用 URL）。
+
+**为什么不铸令牌。** 早先的版本在 `POST /api/carrier-token` 上铸一个 60 秒、单次使用的令牌，走 `Sec-WebSocket-Protocol`。它确实把密钥挡在了 URL 日志之外，代价却是每次连接多一个往返、每次重连重新铸一次，而**后台会话根本铸不了**——于是 Hub 重启对开了闸门的部署就是永久中断，直到有人重新打开门户。一把长期凭据、直接呈现，是更小的设计。
+
+它不授予任何访问权——PSK 仍然要认证，§9.2 的每源预算仍然照算。它买到的是"浏览器客户端在开了闸门的部署上能用"，而且重连时用同一把密钥即可。
+
+因为握手用的是**部署级长期密钥**而不是页面临时铸的东西，自动重启（"restart it when the browser starts"）在开了闸门的 Hub 上同样可用：扩展记住的配置里就有那把密钥，重连时照原样呈现。
+
+**注册表是状态，不是配置。** 待审请求、已批节点及其 PSK、管理页加的 ACL 规则写进独立 0600 JSON（`[server.enroll] state_file`），原子写（临时文件 + rename）。`server.toml` 保持静态基线，不被程序改写——否则每次批准都会抹掉操作员的注释与顺序，且两个写者一个文件迟早写坏。
+
+**注册表必须被实时查询，不能被快照。** 启动时把注册表并进 `NodeSecrets` 是显而易见且错误的做法：那份副本是快照，于是管理页的批准要等重启才生效（而客户端正在轮询等它），撤销也要等重启才生效（更糟）。`Auth` 因此先查 `server.toml` 的凭据表，再查注册表——前者优先，所以批准无法顶替手工写下的节点；两者都要求 `key_id` 与 `node_id` 同时匹配，所以撤销后重新注册拿到的新 `key_id` 会让旧的一把立刻失效。PSK 只交付一次：同一临界区内交付并清空，Hub 自己的副本留在节点表里。
+
+**管理面单独端口、单独凭据。** 管理监听器对所有路径回 `401`（不是 404）：这个端口不是秘密，它是操作员自己选的地址上的一扇锁着的门，而浏览器无法为 404 弹凭据框。非 loopback 监听必须配 `allow_from`，因为那是把"签发 PSK 的页面"暴露出去的决定，必须写下来——而且这个列表是**在运行期强制**的，不是只做 schema 校验：监听器带 `ConnectInfo`，来自列表外地址的请求在凭据校验之前就回 `403`（不是 `401`，否则操作员会看到一个永远不接受正确密码的凭据框）。名字不被检查就不算边界。列表为空时不做来源过滤，此时绑定地址就是全部边界；写了列表就穷尽适用，连 `127.0.0.1` 也要点名才放行。这是**唯一**做来源过滤的监听器：客户端端口在实际部署里挂在反向代理后面，所有对端都表现为 `127.0.0.1`，在那里检查来源只会是一句谎话。管理页从 `/api/state` 拿到的节点表**不含 PSK**——那是这张表里唯一绝不能离开 Hub 的字段，页面渲染它等于把每个节点的凭据送进截图和聊天记录。
+
+**谁在线是一份需要决定才公开的名单。** 门户的 "Who is online" 走 `GET /api/peers`，数据取自 registry 的租约表（`Ready` 注册、撤销消失），不是会话表——已注册但没发布服务的节点仍在名单里，还在握手的会话不在。这份名单**不按 ACL 过滤**，而这正是它默认关闭的原因：闸门密钥由部署内每个客户端持有，一份未过滤的在线节点名单放在受闸门保护的端口上，等于让任何客户端都能枚举其他所有客户端。要这个视图就得把 `server.gate.expose_peers = true` 写下来，等于明确接受这个取舍。它最常见的用途是排查 `Open(Service)` 被拒——名单里没有对方节点时，问题根本不在 ACL。
+
+**撤销的边界要说清楚。** 撤销让该节点在下一次 `Auth` 失败，立即生效；已经建立的会话持有自己的会话密钥，不会被追溯拆除（会话拆除是独立的后续工作，不在本节范围内）。
+
+**节点 ID 由硬件派生。** Windows 取 `HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid`，Linux 取 `/etc/machine-id`，macOS 取 `IOPlatformUUID`，`sha256("<来源>:<值>")` 截断 16 字节得到 `node-<32 hex>`，首次生成后持久化并记录来源（`hardware`/`persisted`/`generated`），读不到就退化为随机 ID 并如实标注，不谎称是硬件 ID。
+
 ## 10. 配置示例（设计 schema）
 
 以下值用于明确边界，非已可运行配置；部署需要显式授权，默认拒绝是预期行为。
@@ -405,33 +470,84 @@ SOCKS5 默认 loopback。监听非 loopback 必須 username/password 加来源 a
 ```toml
 [server]
 hub_id = "hub-a"
-listen = "127.0.0.1:8443"
-relay_allow = []
+listen = "127.0.0.1:8443"         # default; non-loopback requires allow_from
+allow_from = []                   # source CIDRs, required when listen is not loopback
+relay_allow = []                  # node ids allowed to relay for others; empty = nobody
 auth_window_secs = 120
 auth_nonce_max_per_node = 65536
-auth_nonce_store = "state/auth-nonces.sqlite"
-decoy_site = "builtin"
+# Exactly one nonce authority, or none (the default keeps them in memory):
+auth_nonce_store = "state/auth-nonces.log"   # single instance, exclusive lock
+# auth_nonce_db = "state/nonces.sqlite"      # several instances, one host
+# auth_nonce_dsn = "postgres://…"            # several hosts; needs auth_nonce_witness
+decoy_site = "builtin"            # builtin | forum | ai-relay | netdisk | cdn (§6.5)
+portal = true                     # serve /portal/ and /download/ from this binary
+flow_window_bytes = 262144
+session_window_bytes = 8388608
+
+# §9.4: the deployment's front door. Absent = ungated, which is the old behaviour.
+[server.gate]
+key_file = "secrets/gate.key"     # or `key = "…"` inline; not both, ≥16 chars
+protect_portal = true             # /portal/ and /download/ sit behind it too
+enter = true                      # serve GET /enter, which hands the key over in the
+                                  # redirect fragment (#gate=…) — no cookie is issued
+expose_peers = false               # serve GET /api/peers (the portal's node list)
+
+# §9.4: self-service enrollment. Requires the gate; absent = off.
+[server.enroll]
+enabled = true
+state_file = "state/enroll.json"  # omitted = in memory, wrong for anything real
+ttl_secs = 3600
+auto_approve = false              # a lab convenience, never a default
+
+# §9.4: the management page — separate port, separate credential.
+[server.admin]
+listen = "127.0.0.1:18444"        # default; non-loopback requires allow_from
+key_file = "secrets/admin.key"
+allow_from = []                   # required if `listen` is not loopback
+cookie_ttl_secs = 43200            # default is 3600; range 60..604800
+
+# Builds for platforms this Hub cannot produce from its own image. The name is
+# both the URL segment and the saved filename: one plain name, never `wsnet` or
+# `extension.zip`, and the route exists only for names listed here.
+[[server.downloads]]
+name = "wsnet-1.0.0-x86_64-pc-windows-msvc.exe"
+path = "/srv/wsnet/wsnet-1.0.0-x86_64-pc-windows-msvc.exe"
+summary = "Windows client"
 
 [[nodes]]
 id = "client-a"
 key_id = "a-1"
-secret_file = "secrets/client-a.key"
+secret_file = "secrets/client-a.key"   # the secret is never inline
+
+# §9.3: default-deny. A rule names exactly one thing it authorises.
+[[acl]]
+caller = "client-a"
+action = "connect_address"        # connect_service | connect_node_address | connect_address | relay
+allow = true
+host_cidr = "0.0.0.0/0"
+ports = [80, 443]
 ```
 
 ```toml
 [client]
-node_id = "client-a"
-socks_listen = "127.0.0.1:1080"
+node_id = "client-a"              # `wsnet init` derives this from the machine id
+socks_listen = "127.0.0.1:1080"   # non-loopback requires allow_from
+carrier = "auto"                  # auto | post | ws
+allow_from = []
 udp_enabled = true
+allow_node_address = []           # CIDRs this node will dial for a peer's raw address
+relay_forward = false             # carry someone else's chain onward
 udp_max_payload_bytes = 61440
 udp_queue_ttl_ms = 1000
+# socks_udp_advertise = "203.0.113.7:1080"   # BND.ADDR override; port is ignored
 
 [[servers]]
 hub_id = "hub-a"
-url = "https://a.example.com"
+url = "https://a.example.com"     # scheme + host[:port]; `wsnet init` normalises this
 key_id = "a-1"
 secret_file = "secrets/client-a-hub-a.key"
 priority = 1
+gate_file = "secrets/gate.key"    # or `gate = "…"`; not both. Absent = ungated Hub
 
 [[servers]]
 hub_id = "hub-b"
@@ -439,6 +555,7 @@ url = "https://b.example.com"
 key_id = "a-2"
 secret_file = "secrets/client-a-hub-b.key"
 priority = 2
+gate_file = "secrets/gate-b.key"
 
 [router]
 final = "server" # direct/server；节点链用显式数组
@@ -460,6 +577,13 @@ hub = "auto"
 via = []
 destination = { type = "service", node = "client-a", name = "web" }
 
+[[acl]]
+caller = "client-b"
+action = "connect_service"
+node = "client-a"
+service = "web"
+allow = true
+
 [socks_service_namespace]
 enabled = false
 suffix = "wsnet.invalid"
@@ -471,7 +595,11 @@ resume_grace_secs = 10
 flow_window_bytes = 262144
 session_window_bytes = 8388608
 control_reserve_bytes = 65536
-profiles = ["binary", "json", "html", "js", "css"]
+profiles = ["binary", "json", "html", "js", "css"]  # 缺省即后四个人格；显式 "binary" 才用裸 POST 载体
+extra_ca_files = []               # extra roots for HTTPS and WSS alike
+# user_agent = "…"                # one value for the session's whole lifetime
+padding_max_bytes = 0             # 0 disables the per-record padding sample
+page_load_prefix = false          # fetch the site's shell before the first carrier write
 
 [decoy]
 enabled = false
@@ -480,6 +608,10 @@ interval_max_secs = 15
 max_bytes_per_sec = 4096
 allowed_origins = ["https://a.example.com", "https://b.example.com"]
 ```
+
+两份文档都带 `deny_unknown_fields`：**写错一个键名是加载错误，不是静默忽略**。所以改完先跑 `wsnet hub check --config <file>`（Hub 侧）或 `wsnet check --config <file>`（客户端侧），它做的正是 `from_toml` 的解析加全部 `validate`，包括 `gate`/`gate_file` 能否解析出密钥。
+
+三个"缺席即关闭"的语义要分清：`[server.gate]` 无密钥 = 不设闸门；`[server.enroll]` 整段缺席 = 注册关闭（段存在则 `enabled` 默认 true）；`[server.admin]` 无密钥 = 管理端口不启动。反过来，`server.portal` 缺席是**开**——那是"自包含部署"的默认。
 
 规则匹配与权限是独立步骤：路由选中了节点，不代表访问一定被允许。错误的 hub_id、节点缺失、未注册目标或无 ACL 应返回明确的本地/认证后失败，不能自动退回绕过策略的 direct。
 
@@ -505,7 +637,7 @@ server {
         proxy_buffering off;
         proxy_read_timeout 30s;
     }
-    location = /e {
+    location = /api/stream {
         proxy_pass http://127.0.0.1:8443;
         proxy_http_version 1.1;
         proxy_set_header Connection "";
@@ -514,7 +646,7 @@ server {
         proxy_cache off;
         proxy_read_timeout 75s;
     }
-    location = /w {
+    location = /ws {
         proxy_pass http://127.0.0.1:8443;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
@@ -533,7 +665,9 @@ HTTP/2 需明确配置与协商，不是 nginx 版本升级自动开启；HTTP/2
 
 CDN 功能、套餐、超时/缓存/WAF限制随供应商配置变化，本轮未核实，不列固定“免费版100秒/必须Enterprise”等断言。部署验收分别测 WS upgrade、SSE flush、POST/profile 限长/缓存、连接寿命与来源头。per-message-deflate 默认不协商以控制压缩开销与攻击面，不以“浏览器默认不压缩”作为理由；浏览器行为与扩展协商需测。
 
-## 12. 验收设计测试清单（均待实现后运行）
+## 12. 验收设计测试清单（需求与判据，非当前执行状态）
+
+原冻结范围的历史验收关闭及当前扩展的证据边界见[开发账](<DEVELOPMENT-PLAN.md>)。下表列出必须判定的行为，不再统一标为“待实现”；测试存在、历史通过与当前版本通过须分别记录。
 
 **本节定义验收契约，不保存当前实现完成状态；唯一任务/关闭账见[冻结开发清单](<DEVELOPMENT-PLAN.md>)。** 正确性以受控故障注入/对照测试验证，不在真实外部目标上做无授权压力测试。
 

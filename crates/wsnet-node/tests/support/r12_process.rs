@@ -1,15 +1,16 @@
 //! R12 release-process fixtures.
 //!
-//! R12's four contracts are about the *shipped* `wsnet`/`wsnetd` binaries, so
-//! this module owns everything a real OS-process gate needs and nothing else:
-//! the `target/release` paths plus their freshness, tracked children whose
+//! R12's four contracts are about the *shipped* `wsnet` binary — one file, two
+//! roles (`wsnet run` is the node, `wsnet hub serve` is the Hub) — so this module
+//! owns everything a real OS-process gate needs and nothing else: the
+//! `target/release` path plus its freshness, tracked children whose
 //! PID/exit/stdout/stderr are reported, CLI runs with their real exit codes, and
 //! the TCP/UDP/TLS targets an in-test fixture serves.
 //!
 //! It deliberately does not use `CARGO_BIN_EXE_*`: that macro only exists for a
 //! package's own test targets, and this test lives in `wsnet-node`. It does not
-//! invoke Cargo either — the release binaries must already exist and be current
-//! (the batch builds them once, source-frozen).
+//! invoke Cargo either — the release binary must already exist and be current
+//! (the batch builds it once, source-frozen).
 
 #![allow(dead_code)]
 
@@ -38,17 +39,15 @@ pub fn psk_hex() -> String {
     PSK.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-/// The release binaries this gate drives.
+/// The release binary this gate drives.
 pub struct ReleaseBinaries {
     /// Workspace root, so the freshness check and the report can name it.
     pub root: PathBuf,
-    /// `target/release/wsnet.exe`.
+    /// `target/release/wsnet.exe` — the node *and* the Hub.
     pub wsnet: PathBuf,
-    /// `target/release/wsnetd.exe`.
-    pub wsnetd: PathBuf,
 }
 
-/// Resolves the workspace `target/release` binaries and refuses stale ones.
+/// Resolves the workspace `target/release` binary and refuses a stale one.
 ///
 /// A release binary older than any build input is exactly the failure mode R12
 /// calls out (`2026-10-02` artifacts must never stand in for current source), so
@@ -65,27 +64,16 @@ pub fn release_binaries() -> ReleaseBinaries {
         .join("target")
         .join("release")
         .join(format!("wsnet{suffix}"));
-    let wsnetd = root
-        .join("target")
-        .join("release")
-        .join(format!("wsnetd{suffix}"));
     assert_release_fresh(&wsnet, &root, "wsnet");
-    assert_release_fresh(&wsnetd, &root, "wsnetd");
-    ReleaseBinaries {
-        root,
-        wsnet,
-        wsnetd,
-    }
+    ReleaseBinaries { root, wsnet }
 }
 
 /// Fails unless `binary` exists and is newer than every input of its own build.
 ///
 /// The inputs are `Cargo.toml`/`Cargo.lock`, every workspace `crates/*` package,
-/// and the binary's own package under `bins/` — never the *other* binary's
-/// package, because `wsnetd` does not depend on `wsnet` and cargo correctly
-/// leaves `wsnetd.exe` alone when only `bins/wsnet/src` changes. Comparing
-/// against the other package would report a fresh, correctly-built binary as
-/// stale.
+/// and the binary's own package under `bins/`. There is one binary now, so the
+/// old "never compare against the other binary's package" caveat is gone with the
+/// second binary.
 pub fn assert_release_fresh(binary: &Path, root: &Path, package: &str) {
     let meta = std::fs::metadata(binary).unwrap_or_else(|error| {
         panic!(

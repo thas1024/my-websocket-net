@@ -9,7 +9,7 @@
 //! | path | carrier | who may use it |
 //! | --- | --- | --- |
 //! | `POST /m` | POST batch (section 4.3) | one `Auth` before authentication, then `BindProof`-bound records |
-//! | `GET /e` | SSE downlink (section 4.3) | an authenticated session with a `BindProof` |
+//! | `GET /api/stream` | SSE downlink (section 4.3) | an authenticated session with a `BindProof` |
 //! | `GET /w` | WebSocket (section 4.4) | a Text `Auth` bootstrap, or a `BindProof`-bound session |
 //! | configured profile paths | JSON/HTML/CSS/JS profiles (section 6.4) | the same rules as `POST /m` |
 //! | anything else | the deployment site ([`wsnet_site`]) | unauthenticated, public content only |
@@ -47,22 +47,31 @@
 //! refused with a distinct detail, because it needs the star-shaped chain of
 //! section 7.1 rather than one cooperating node. See [`Hub::authorize_open`].
 
+pub mod admin;
 pub mod bind;
 mod business;
 mod dataplane;
 pub mod egress;
+mod enroll;
 mod error;
+mod gate;
 mod guard;
 mod hub;
 mod relay;
 mod server;
 mod session;
+mod zip;
+
+pub mod assets;
 
 pub use bind::{
     binding_mac, body_hash, BindProof, BindProofError, BindProofRegistry, BindTarget,
     BIND_PROOF_HEADER,
 };
+pub use admin::{ADMIN_COOKIE, ADMIN_REALM};
+pub use gate::{ENTER_PATH, GATE_HEADER, GATE_REALM};
 pub use egress::{classify, AddressClass, EgressPolicy, EgressRefusal};
+pub use enroll::{EnrollError, EnrollRequest, EnrolledNode, Enrollment, PollReply, RequestStatus};
 pub use error::HubStartError;
 // R13: the entry-resource policy and its read-only snapshot. `guard` itself stays
 // private; only the two plain-data types the observability requirement needs are

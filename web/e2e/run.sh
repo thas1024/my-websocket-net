@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# End-to-end: the WASM browser core authenticates against a REAL Hub process.
+#
+#   wsnet hub (real Hub, separate process) <-WebSocket /ws-> Node 22 <-wasm-> wsnet-web core
+#
+# Usage (repo root):  bash web/e2e/run.sh
+# Prereqs: cargo build -p wsnet --offline
+#          cargo build -p wsnet-web --target wasm32-unknown-unknown
+#          wasm-bindgen --target nodejs --out-dir web/portal/pkg <wasm>   (0.2.128)
+set -e
+cd "$(dirname "$0")/../.."
+
+echo "=== starting real Hub (wsnet hub serve) on 127.0.0.1:18701 ==="
+./target/debug/wsnet.exe hub serve --config web/e2e/hub.toml &
+HUB_PID=$!
+trap 'kill $HUB_PID 2>/dev/null || true' EXIT
+
+sleep 1
+echo "=== running the wasm handshake e2e ==="
+node web/e2e/test-hub-handshake.mjs
+
+echo "=== running the wasm proxy-flow e2e (real TCP echo through the Hub) ==="
+node web/e2e/test-proxy-flow.mjs

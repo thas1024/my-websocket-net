@@ -7,7 +7,7 @@
 #   start-front.sh                 # render + start (valid certificate, WS proxied)
 #   start-front.sh start           # same
 #   start-front.sh cert <stem>     # serve leaf-<stem>.pem on the same TLS listener
-#   start-front.sh fault <0|1>     # refuse (`1`) or proxy (`0`) `GET /w` on the TLS listener
+#   start-front.sh fault <0|1>     # refuse (`1`) or proxy (`0`) `GET /ws` on the TLS listener
 #
 # Every nginx invocation carries its own owned prefix, error log and config file, and
 # only ever signals the PID recorded in the owned pid file. Nothing here uses a system
@@ -33,9 +33,9 @@ HUB_PORT=18491
 HTTP_PORT=18490
 TLS_PORT=18453
 SERVER_NAME=r15.wsnet.test
-# The normal `/w` handling: upgrade proxy to the same Hub as everything else.
+# The normal `/ws` handling: upgrade proxy to the same Hub as everything else.
 WS_PROXY='proxy_pass http://wsnet_hub; proxy_http_version 1.1; proxy_set_header Host $host; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection $connection_upgrade; proxy_read_timeout 75s;'
-# The fault: the TLS listener refuses the upgrade, while /m and /e still proxy. This is
+# The fault: the TLS listener refuses the upgrade, while /m and /api/stream still proxy. This is
 # a real front-side WebSocket outage, not a mock TLS layer.
 WS_FAULT='return 502 "R15-WS-FAULT";'
 

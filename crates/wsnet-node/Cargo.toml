@@ -43,12 +43,18 @@ thiserror.workspace = true
 tracing.workspace = true
 serde.workspace = true
 hex.workspace = true
+# The hardware-derived node id is a truncated SHA-256 of this machine's identifier.
+sha2.workspace = true
 ipnet.workspace = true
 
 [dev-dependencies]
 # The end-to-end acceptance test runs a real Hub in-process against a real node,
 # so the two halves are exercised over actual HTTP/SSE rather than a stub.
 wsnet-hub.workspace = true
+# The long-run acceptance compares what went into the tunnel with what came out,
+# and a length check is not a byte check: a stream that reorders or duplicates a
+# block passes one and fails the other.
+sha2.workspace = true
 # Test binaries install no subscriber by default, which makes a hung acceptance
 # test produce no output at all; this is what makes `RUST_LOG` work here.
 tracing-subscriber.workspace = true

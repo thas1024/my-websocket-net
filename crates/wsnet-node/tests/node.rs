@@ -45,6 +45,8 @@ fn client_config(servers: &[(&str, &str)], socks_listen: &str) -> ClientConfig {
             // The key is injected through `NodeOptions`, so the path is never read.
             secret_file: PathBuf::from("unused.key"),
             priority: index as u32 + 1,
+            gate: None,
+            gate_file: None,
         })
         .collect();
     config

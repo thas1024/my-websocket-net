@@ -1,59 +1,56 @@
 # wsnet
 
-Rust 轻量代理，采用职责分层的 workspace：消息保护、认证/replay、会话、载体、路由、SOCKS5、Local Forward、Hub/节点及管理 CLI。参考 [Xray-core](https://github.com/XTLS/Xray-core) 的分层思路，不声明线协议兼容、已验证抗封锁或完整发布验收通过。
+Rust 分层代理，包含消息保护、认证/replay、会话与载体、路由、SOCKS5、Local Forward、Hub/节点及管理 CLI。参考 [Xray-core](https://github.com/XTLS/Xray-core) 的分层思路，不声明线协议兼容或已经验证抗封锁。
 
-## 当前状态与唯一开发入口
+## 当前状态（2026-10-26 校验）
 
-**2026-10-02 已冻结剩余账，开发状态统一以[冻结开发清单](<docs/DEVELOPMENT-PLAN.md>)为准。**
+**原冻结计划已按历史账关闭；当前扩展工作树的同版本发布验收尚未闭环。** 唯一状态与证据入口是[开发清单 §0](<docs/DEVELOPMENT-PLAN.md#0-当前工作树状态校验2026-10-26>)，不以测试数量或历史关闭记录代替当前版本验收。
 
-- 基线：`main` / `1ebf2c7fb6b2d1edcd487dd607c7d3149eb39e68`。
-- 固定父任务 R00–R18：冻结基线及当前已关闭/待执行项统一查看清单当前状态表，不能用历史测试总数结项。
-- 分组：G0 冻结 → G1 实现与安全补缺 → G2 成套功能验收 → G3 外部专项与测量 → G4 同版本双平台发布。
-- 当前任务及执行顺序从清单当前状态表读取。完整依赖、子项和关闭证据见清单，不另维护第二套状态表；源码与测试按[项目索引](<AGENTS.md>)定位。
-- 核心功能已有大量实现、单元与集成测试。历史 Windows/Linux 810/0、release 构建与 plain-WS 往返不等于当前最终版本 T01–T25 全验收。
-- [会话引擎](<crates/wsnet-session/src/engine.rs>)的既有 T08 修改归入 R05，保留现有实现；验证与关闭状态按清单 R05 记录判断，不沿用冻结时的未验证描述。
+- 原冻结范围 `F20261002.1` 的 R00–R18 均有历史关闭决定；R18 最终关闭于 2026-10-22，发布源码身份 `af0354f`。历史结果不回溯撤销，也不自动覆盖后续扩展。
+- 本次校验对象是 `main` HEAD `25ace18` **加未提交的工作树**，包含单程序合并、浏览器/WASM/门户/扩展、注册/闸门/管理页及载体、配置变化；并非该提交的干净导出树。
+- 当前源码使用**一个 `wsnet` 程序、两种角色**：`wsnet run` 启动节点，`wsnet hub serve` 启动 Hub；旧 `wsnetd` 命令不再是当前工作区的构建入口。
+- 本次只读源码与现存日志核对，未重跑测试、构建、浏览器或远程验收。较新日志有长时转发字节摘要不一致、故障注入判据失败、控制延迟超 100ms 的记录，尚未绑定当前源码并完成定因；不能宣传当前版全绿或稳定性已证明。
+- 原交付清单和部分收据的本地原件已缺失；源码已接线、测试定义存在、历史文档记录、当前实际通过必须分层阅读。详见[唯一状态账](<docs/DEVELOPMENT-PLAN.md>)。
 
-当前确需收尾的内容包括：nonce 权威丢失/重建安全、DNS 重绑定判定性验证、动态 Hub pin/reconcile、全局 live 计数、Reset 清理、连续真实 TCP fallback、候选仲裁、全层驻留/控制时限，以及生命周期与专项验收。**P04/P06/P09 不能记为完整关闭。**
+## 已有实现与使用边界
 
-原文范围不缩成仅 plain-WS；复制 PostgreSQL HA、CDN/浏览器指纹额外 PoC 不自动升级为新必做开发。存储丢失恢复/fail-closed、标准 TLS 和原文专项验收仍保留。
+以下列举当前源码中的能力，不是本轮运行通过声明：
 
-## 能力与使用边界
+- WebSocket、HTTP POST、SSE；同会话载体 fallback/Resume 和有界恢复。载体恢复、运行中节点的 Hub 重建、进程重启及浏览器后台重连是不同层级，不能混同为“任何故障都无缝恢复”。
+- SOCKS5 TCP CONNECT / UDP ASSOCIATE、TCP/UDP Local Forward、命名服务、受控同 Hub chain；多 Hub 仅新连接转移，不迁移存量 socket/association。
+- 方向隔离的消息保护、认证 nonce 持久/共享登记、传输 replay、业务幂等、字节 credit 和恢复预算。
+- Hub 内嵌门户/WASM/扩展资产与下载分发；MV3 扩展支持受信任站点授权和 offscreen 后台会话。macOS 产物、Chrome 实测和有在线客户端的升级演练仍需补证；关标签页保持运行不等于 Hub 重启后自动重连。
+- 可选部署闸门、自助注册、独立管理端审批/撤销；限定 HTTP 失败响应等价不是“不可识别”保证。
+- 应用层 JSON/HTML/JS/CSS profile 与可选 padding；默认 padding 关闭，包装形态不等于真实浏览器行为或抗识别证明。
 
-以下是已有实现及目标能力概览，不是逐项完成声明：
+入口默认 loopback；非 loopback 的认证和来源规则按具体入口配置，详见[用法契约](<docs/USAGE.md>)。ACL 默认拒绝、Hub/出口二次检查，每条 relay edge 都需授权。UDP 在可靠 TLS/TCP 载体中受 HOL 影响，不保证实时或零丢包。门户及扩展可持久化连接凭据，应仅在可信设备使用；fragment 清理不等于凭据不落盘。不得为通过测试关闭证书校验，不得把密钥提交到仓库或日志。
 
-- HTTPS POST、SSE 下行、WebSocket；同会话数据 fallback/Resume。
-- SOCKS5 TCP CONNECT 与 UDP ASSOCIATE、TCP/UDP Local Forward、命名反向服务、受控同 Hub chain。
-- 方向隔离的消息保护、认证 nonce 持久/共享登记、传输 replay 与业务幂等。
-- 字节 credit、有界重排/恢复、控制预留和逐流调度；完整预算验收归 R08。
-- 多 Hub 仅新连接转移，不承诺存量 socket/association 跨 Hub 迁移。
-- 可配置站点/profile/背景流量；统计收益只按测量报告，不承诺不可识别。
+## 构建与使用
 
-入口默认 loopback；非 loopback 必须认证和来源 allowlist。ACL 默认拒绝、Hub/出口二次检查，每条 relay edge 都需授权。UDP 在可靠 TLS/TCP 载体中会受 HOL 影响，不能保证实时或零丢包。标准 TLS 证书校验与 PFS 不得为了通过测试关闭；密钥不得进入仓库或日志。
-
-## 构建与验证
-
-[工作区清单](<Cargo.toml>)声明 MSRV **1.88**。这是**由依赖图决定的**下界，不是人为提高：冻结的 `Cargo.lock` 中
-`icu_collections`/`icu_normalizer_data`/`icu_properties`/`icu_properties_data` 2.3.0、`icu_provider` 2.3.1、
-`icu_normalizer` 2.3.0 及 `time` 0.3.55／`time-core` 0.1.9 声明 `rust-version = "1.88"`，且依赖图内的
-`edition2024` manifest（如 `block-buffer` 0.12.1、`clap` 4.6.7）在 1.75 的工具链下连解析都不成立。
-最低工具链验证在 R18 执行，不能用较新 stable 构建代替。
+[工作区清单](<Cargo.toml>)声明 MSRV **1.88**；旧 R18 有最低工具链记录，但当前依赖/源码变化后仍需同版本复验，较新 stable 构建不能替代 MSRV 门。
 
 ```text
 cargo fmt --all -- --check
 cargo test --workspace --no-fail-fast
 cargo clippy --workspace --all-targets -- -D warnings
-cargo build --release --bin wsnet --bin wsnetd
+cargo build --release -p wsnet
+
+wsnet hub check --config server.toml
+wsnet hub serve --config server.toml
+wsnet check --config client.toml
+wsnet run --config client.toml
 ```
 
-以上是复现命令，不是本次新执行的通过结果。平台、后端门控、命令退出码及产物 SHA 应进入关闭记录。
+以上是复现命令，**不是本轮新执行的通过结果**。门户/扩展发布还需先生成 WASM 及共享资产；直接 Cargo 构建不等于这些生成物已更新。完整单文件发布流程和平台边界见[发布说明](<docs/RELEASE.md>)，首次配置见[用户指南](<docs/USER-GUIDE.md>)。Windows TOML 路径可用 `C:/...` 或字面串 `'C:\...'`，避免反斜杠被解释为转义。
 
-Windows TOML 路径可用 `C:/...` 或字面串 `'C:\...'`，避免反斜杠被解释为转义。具体配置、CLI 和部署方法见[使用契约](<docs/USAGE.md>)。
+## 文档入口
 
-## 文档与历史
-
-- [冻结开发清单与唯一关闭账](<docs/DEVELOPMENT-PLAN.md>)：R00–R18、分组/依赖、验收映射和证据规则。
-- [交接入口](<docs/NEXT-STEPS.md>)：链接到当前清单；旧交接只供追溯。
-- [设计与 T01–T25 契约](<docs/DESIGN.md>)：需求来源，不代替当前完成状态。
-- [用法与 Local Forward 契约](<docs/USAGE.md>)：配置、ACL、命名服务、多 Hub、TCP/UDP 生命周期。
-- [GFW 资料与证据边界](<docs/GFW-RESEARCH.md>)：研究观察与项目假设分开。
-- [计划历史快照](<docs/DEVELOPMENT-PLAN-HISTORY-2026-10-02.md>)及[旧 README 快照](<docs/README-HISTORY-2026-10-02.md>)：原样保存旧进度、变异验证和交接证据，旧完成判断不再作为当前账目。
+- [开发清单与唯一关闭账](<docs/DEVELOPMENT-PLAN.md>)：§0 当前代码校验、证据缺口及后续门；其后保留 R00–R18 历史关闭账。
+- [交接入口](<docs/NEXT-STEPS.md>)：当前入口与历史交接边界，不维护第二套状态表。
+- [用户指南](<docs/USER-GUIDE.md>)：启动、配置、门户/扩展和常见问题。
+- [用法契约](<docs/USAGE.md>)：CLI、配置、ACL、命名服务、多 Hub、TCP/UDP 生命周期。
+- [发布说明](<docs/RELEASE.md>)：单程序、资产生成/分发、历史验收记录与尚未覆盖项。
+- [设计与 T01–T25](<docs/DESIGN.md>)：需求契约，不代替当前完成状态。
+- [流量包装与测量边界](<docs/TRAFFIC.md>)、[浏览器客户端研究](<docs/RESEARCH-BROWSER-CLIENT.md>)、[GFW 资料](<docs/GFW-RESEARCH.md>)：实现/研究/测量证据各有边界，不构成不可识别承诺。
+- [项目索引](<AGENTS.md>)：模块与测试导航。
+- [计划历史快照](<docs/DEVELOPMENT-PLAN-HISTORY-2026-10-02.md>)、[旧 README 快照](<docs/README-HISTORY-2026-10-02.md>)：仅供追溯，不作为当前未实现清单。

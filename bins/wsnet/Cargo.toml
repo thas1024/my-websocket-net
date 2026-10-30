@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "wsnet node client and management CLI"
+description = "wsnet client, Hub daemon, and management CLI (one binary, two roles)"
 publish = false
 
 [[bin]]
@@ -18,6 +18,10 @@ path = "src/lib.rs"
 
 [dependencies]
 wsnet-node.workspace = true
+# The Hub role (`wsnet hub`) lives in this binary rather than in a second one:
+# the Hub is the deployment's only distribution point, and it hands out the
+# executable it is running.
+wsnet-hub.workspace = true
 wsnet-config.workspace = true
 wsnet-control.workspace = true
 wsnet-forward.workspace = true
@@ -29,6 +33,11 @@ tokio.workspace = true
 anyhow.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+# `wsnet enroll` is the one CLI command that talks to the Hub before it has any
+# configuration to load, so it carries its own client. Already in the lock through
+# `wsnet-node`, and `serde_json` through `wsnet-session`.
+reqwest.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 # The CLI-versus-`[[forwards]]` equivalence test (T21) drives both translations and

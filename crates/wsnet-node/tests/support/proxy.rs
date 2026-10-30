@@ -1,6 +1,6 @@
 //! A scripted HTTP proxy for the node's carrier tests.
 //!
-//! The node's shipped carrier is `POST /m` plus `GET /e`, so the interesting
+//! The node's shipped carrier is `POST /m` plus `GET /api/stream`, so the interesting
 //! failures — a request that hangs, a request that is lost — are injected on the
 //! wire rather than by reaching into the node. This proxy sits in front of a real
 //! Hub and decides per request.
@@ -735,7 +735,7 @@ pub async fn websocket_cutoff_proxy(
 }
 
 /// A total carrier outage, with the Node and Hub left running normally. Once
-/// signalled, all current pipes are dropped and new /w, /e and /m requests fail
+/// signalled, all current pipes are dropped and new /w, /api/stream and /m requests fail
 /// at the proxy, without forwarding authentication or stream records to the Hub.
 pub async fn websocket_outage_proxy(
     hub: SocketAddr,
@@ -770,14 +770,14 @@ async fn websocket_fault_proxy(
                 let text = String::from_utf8_lossy(&head);
                 let first = text.lines().next().unwrap_or_default();
                 let path = first.split_whitespace().nth(1).unwrap_or_default();
-                let websocket = path == "/w";
+                let websocket = path == "/ws";
                 let bound_websocket = websocket
                     && text.lines().skip(1).any(|line| {
                         line.split_once(':')
                             .is_some_and(|(name, _)| name.trim().eq_ignore_ascii_case("bindproof"))
                     });
                 match path {
-                    "/w" => {
+                    "/ws" => {
                         requests
                             .websocket
                             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -801,7 +801,7 @@ async fn websocket_fault_proxy(
                                 .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                         }
                     }
-                    "/e" => {
+                    "/api/stream" => {
                         requests
                             .sse
                             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -814,9 +814,10 @@ async fn websocket_fault_proxy(
                         ActiveCarrierKind::Post,
                     )
                 });
-                let outage =
-                    reject_all_after_cut && *cut.borrow() && matches!(path, "/w" | "/e" | "/m");
-                if outage || (path == "/e" && *sse_down.borrow()) {
+                let outage = reject_all_after_cut
+                    && *cut.borrow()
+                    && matches!(path, "/ws" | "/api/stream" | "/m");
+                if outage || (path == "/api/stream" && *sse_down.borrow()) {
                     if outage {
                         requests
                             .outage_rejections
@@ -876,7 +877,7 @@ async fn websocket_fault_proxy(
                             std::sync::Arc::clone(&requests),
                             kind,
                         ))
-                    } else if path == "/e" {
+                    } else if path == "/api/stream" {
                         Some(ActiveCarrierGuard::new(
                             std::sync::Arc::clone(&requests),
                             ActiveCarrierKind::Sse,
@@ -891,7 +892,7 @@ async fn websocket_fault_proxy(
                         }
                         return;
                     }
-                    if path == "/e" {
+                    if path == "/api/stream" {
                         tokio::select! {
                             _ = tokio::io::copy_bidirectional(&mut client, &mut upstream) => {},
                             _ = sse_down.changed() => {},

@@ -24,6 +24,8 @@
 mod budget_probe;
 #[path = "support/carrier_fault_proxy.rs"]
 mod fault_proxy;
+#[path = "support/a2_classifier.rs"]
+mod a2_classifier;
 
 use std::collections::BTreeSet;
 use std::net::SocketAddr;
@@ -601,7 +603,10 @@ allow = true
     let hub_task = tokio::spawn(Arc::clone(&hub).serve(hub_listener));
 
     // ---- fault proxy -------------------------------------------------------
-    let requests = Arc::new(FaultRequests::default());
+    let requests = Arc::new(FaultRequests {
+        classifier: data_case.then(|| a2_classifier::A2Classifier::new([0x5a; 32])),
+        ..FaultRequests::default()
+    });
     let (fault_tx, fault_rx) = watch::channel(CarrierFault::Healthy);
     let proxy_address =
         joint_carrier_fault_proxy(hub_address, fault_rx, Arc::clone(&requests)).await;
@@ -628,8 +633,16 @@ final = "server"
     ))
     .expect("parse Node config");
     let probe = BudgetProbe::new();
+    // A custom factory defaults to binary unless it receives this document's plan.
+    let http_factory = if data_case {
+        HttpTransportFactory::new().with_profiles(
+            wsnet_node::ProfilePlan::from_names(&client_config.transport.profiles).unwrap(),
+        )
+    } else {
+        HttpTransportFactory::new()
+    };
     let primary = Arc::new(BudgetProbeFactory::with_probe(
-        Arc::new(HttpTransportFactory::new()),
+        Arc::new(http_factory),
         probe.clone(),
     ));
     let node = Node::build(
@@ -1019,6 +1032,8 @@ final = "server"
             baseline_gap_reset, None,
             "baseline already contains a receive-gap reset"
         );
+        assert_eq!(requests.classifier_errors.load(Ordering::SeqCst), 0,
+            "fixture must authenticate every classified H2N envelope");
         let (gap_reset_stream, gap_reset_at) = actual_gap_reset.expect(
             "Node did not record the production receive-gap reset that should close this stream",
         );
@@ -1787,9 +1802,10 @@ final = "server"
 
 /// Independent real Hub/Node/SOCKS/counted-TCP vertical case. It first proves
 /// healthy H2N baseline bytes and complete Node-side proof counters, then filters
-/// only oversized sealed Data envelopes while forwarding fixed-framed POST
-/// controls and complete nonselected SSE events. No protocol decryption or test
-/// clock/deadline changes are involved.
+/// only authenticated Data using a fixture-owned handshake/key oracle, while
+/// forwarding the original control/proof envelopes over the configured profiles.
+/// This privileged test classifier never changes production replay state or keys;
+/// no production clock, budget, or deadline is changed.
 #[tokio::test]
 async fn h2n_data_only_loss_fails_with_current_proofs() {
     timeout(
@@ -2678,7 +2694,7 @@ async fn a_captured_authenticated_record_replayed_during_the_grace_is_the_discri
 //
 // This case runs the fault with the carriers parked: the established SSE is NOT
 // killed (the Hub keeps owning it and its keep-alive comments keep flowing), only
-// new `/e`/`/w` attempts are refused, and every `/m` is answered `200 OK` with a
+// new `/api/stream`/`/w` attempts are refused, and every `/m` is answered `200 OK` with a
 // record the proxy genuinely relayed from this session while it was healthy. The
 // required outcome is the same absolutely bounded close as the accepted Fake200
 // case — natural `Degraded` on the black-hole clock, one grace, local EOF, every
@@ -3145,7 +3161,7 @@ final = "server"
     // but `Healthy` would also let the Node's own supervisor bootstrap a brand-new
     // authenticated session for future work — honest Node behaviour, yet an
     // `authOpen` growth this case must not confuse with old-generation revival.
-    // Fake200 leaves `/e` and `/w` refused and answers `/m` with an empty `200`, so
+    // Fake200 leaves `/api/stream` and `/w` refused and answers `/m` with an empty `200`, so
     // no new session can authenticate (`Auth` bootstrap needs exactly one record)
     // and any assertion below about Auth/Open, redial and session count is a
     // statement about the retired generation rather than about supervisor traffic.

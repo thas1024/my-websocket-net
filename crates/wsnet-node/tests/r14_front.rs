@@ -475,10 +475,10 @@ struct AccessCase {
 
 fn encode_profile(path: &str, envelopes: &[Vec<u8>]) -> Vec<u8> {
     match path {
-        "/transport/page" => profile::TemplateProfile::HTML.encode(envelopes),
-        "/transport/script" => profile::TemplateProfile::JS.encode(envelopes),
-        "/transport/style" => profile::TemplateProfile::CSS.encode(envelopes),
-        "/transport/api" => profile::json::encode(envelopes),
+        "/static/app.html" => profile::TemplateProfile::HTML.encode(envelopes),
+        "/static/app.js" => profile::TemplateProfile::JS.encode(envelopes),
+        "/static/app.css" => profile::TemplateProfile::CSS.encode(envelopes),
+        "/api/events" => profile::json::encode(envelopes),
         _ => panic!("unknown R14 profile path {path}"),
     }
     .expect("encode request using the exact production profile codec")
@@ -486,10 +486,10 @@ fn encode_profile(path: &str, envelopes: &[Vec<u8>]) -> Vec<u8> {
 
 fn decode_profile(path: &str, body: &[u8]) -> Vec<Vec<u8>> {
     match path {
-        "/transport/page" => profile::TemplateProfile::HTML.decode(body),
-        "/transport/script" => profile::TemplateProfile::JS.decode(body),
-        "/transport/style" => profile::TemplateProfile::CSS.decode(body),
-        "/transport/api" => profile::json::decode(body),
+        "/static/app.html" => profile::TemplateProfile::HTML.decode(body),
+        "/static/app.js" => profile::TemplateProfile::JS.decode(body),
+        "/static/app.css" => profile::TemplateProfile::CSS.decode(body),
+        "/api/events" => profile::json::decode(body),
         _ => panic!("unknown R14 profile path {path}"),
     }
     .expect("decode response using the exact production profile codec")
@@ -1854,7 +1854,7 @@ fn build_chain_batch(batch: ChainBatch<'_>) -> Vec<TransferSpec> {
     let path_proof = session_a.proof("POST", "/m", &path_body, tag);
     specs.push(TransferSpec {
         tag: format!("{label}-path-mac"),
-        request_path: "/transport/api".to_string(),
+        request_path: "/api/events".to_string(),
         body: path_body,
         proof: path_proof,
         status: 404,
@@ -2149,9 +2149,9 @@ allow = true
     // Establish authenticated SSE for session B and prove the initial comment is
     // delivered before sending any business data (the live-flush property).
     let sse_tag = format!("{run_label}-sse");
-    let sse_proof = session_b.proof("GET", "/e", &[], 91);
+    let sse_proof = session_b.proof("GET", "/api/stream", &[], 91);
     let sse_response = client
-        .get(format!("{}/e", env.front_url))
+        .get(format!("{}/api/stream", env.front_url))
         .header("X-R14-Tag", &sse_tag)
         .header(BIND_PROOF_HEADER, sse_proof)
         .send()
@@ -2210,7 +2210,7 @@ allow = true
     matrix_cases.push(AccessCase {
         tag: sse_tag.clone(),
         method: "GET",
-        request_path: "/e",
+        request_path: "/api/stream",
         status: 200,
         protocol: "HTTP/2.0",
     });
@@ -2328,22 +2328,22 @@ allow = true
     // to that exact path, and a distinct target payload.
     let profile_cases = [
         (
-            "/transport/page",
+            "/static/app.html",
             "text/html; charset=utf-8",
             b"R14-PROFILE-HTML".as_slice(),
         ),
         (
-            "/transport/script",
+            "/static/app.js",
             "application/javascript",
             b"R14-PROFILE-JS".as_slice(),
         ),
         (
-            "/transport/style",
+            "/static/app.css",
             "text/css; charset=utf-8",
             b"R14-PROFILE-CSS".as_slice(),
         ),
         (
-            "/transport/api",
+            "/api/events",
             "application/json",
             b"R14-PROFILE-JSON".as_slice(),
         ),
@@ -2479,7 +2479,7 @@ allow = true
 
     let near_tag = format!("{run_label}-near-profile");
     let near = client
-        .get(format!("{}/transport/api/", env.front_url))
+        .get(format!("{}/api/events/", env.front_url))
         .header("X-R14-Tag", &near_tag)
         .send()
         .await
@@ -2503,14 +2503,14 @@ allow = true
     matrix_cases.push(AccessCase {
         tag: near_tag,
         method: "GET",
-        request_path: "/transport/api/",
+        request_path: "/api/events/",
         status: 404,
         protocol: "HTTP/2.0",
     });
 
     let method_tag = format!("{run_label}-profile-wrong-method");
     let wrong_method = client
-        .get(format!("{}/transport/api", env.front_url))
+        .get(format!("{}/api/events", env.front_url))
         .header("X-R14-Tag", &method_tag)
         .send()
         .await
@@ -2546,17 +2546,18 @@ allow = true
     matrix_cases.push(AccessCase {
         tag: method_tag,
         method: "GET",
-        request_path: "/transport/api",
+        request_path: "/api/events",
         status: 405,
         protocol: "HTTP/2.0",
     });
 
     // RFC6455 is exercised on the explicit cleartext HTTP/1.1 frontend. The
-    // handshake proof binds GET /w; a binary sealed Data envelope then traverses
-    // the upgraded socket and is verified at both target and client decryptor.
+    // handshake proof binds GET /ws; a text frame carrying a sealed Data envelope
+    // then traverses the upgraded socket and is verified at both target and
+    // client decryptor.
     let ws_tag = format!("{run_label}-websocket");
-    let ws_proof = session_a.proof("GET", "/w", &[], 120);
-    let mut ws_request = "ws://localhost:18480/w"
+    let ws_proof = session_a.proof("GET", "/ws", &[], 120);
+    let mut ws_request = "ws://localhost:18480/ws"
         .into_client_request()
         .expect("build standard RFC6455 HTTP/1.1 request");
     ws_request.headers_mut().insert(
@@ -2591,17 +2592,23 @@ allow = true
     matrix_cases.push(AccessCase {
         tag: ws_tag,
         method: "GET",
-        request_path: "/w",
+        request_path: "/ws",
         status: 101,
         protocol: "HTTP/1.1",
     });
-    let ws_payload = b"R14-WS-BINARY-ECHO";
+    let ws_payload = b"R14-WS-TEXT-ECHO";
     let ws_envelope =
         session_a.seal_record(&data_record(stream_a, expected_a.len() as u64, ws_payload));
     websocket
-        .send(WsMessage::Binary(ws_envelope))
+        .send(WsMessage::Text(
+            wsnet_transport::ws::encode_text(
+                wsnet_transport::ws::TEXT_KIND_MESSAGE,
+                &ws_envelope,
+            )
+            .expect("a legal carrier record"),
+        ))
         .await
-        .expect("send sealed carrier envelope as a real WebSocket binary frame");
+        .expect("send sealed carrier envelope as a real WebSocket text frame");
     let ws_deadline = tokio::time::Instant::now() + Duration::from_secs(5);
     let mut ws_echo_bytes = Vec::new();
     let mut ws_echoed = false;
@@ -2610,14 +2617,21 @@ allow = true
         let remaining = ws_deadline.saturating_duration_since(tokio::time::Instant::now());
         assert!(
             !remaining.is_zero(),
-            "WebSocket binary echo arrives within bounded deadline"
+            "WebSocket text echo arrives within bounded deadline"
         );
         let message = timeout(remaining, websocket.next())
             .await
             .expect("WebSocket echo arrives before deadline")
             .expect("WebSocket remains open for echo")
             .expect("read WebSocket echo frame");
-        if let WsMessage::Binary(envelope) = message {
+        if let WsMessage::Text(text) = message {
+            let (kind, envelope) = wsnet_transport::ws::decode_text(&text)
+                .expect("every downlink frame is a carrier text frame");
+            assert_eq!(
+                kind,
+                wsnet_transport::ws::TEXT_KIND_MESSAGE,
+                "business downlink never rides in an auth frame"
+            );
             let opened = open(
                 session_a.keys.message_key(Direction::ServerToClient),
                 &session_a.context,
@@ -2658,7 +2672,7 @@ allow = true
                 ws_echo_bytes.extend_from_slice(&record.payload);
                 assert!(
                     ws_payload.starts_with(&ws_echo_bytes),
-                    "WebSocket binary data remains a prefix of the target echo"
+                    "WebSocket text-carried data remains a prefix of the target echo"
                 );
                 ws_echoed = ws_echo_bytes == ws_payload;
             }
@@ -2678,7 +2692,7 @@ allow = true
     tokio::time::sleep(Duration::from_millis(100)).await;
 
     assert_matrix_access_log(&env, &run_label, &matrix_cases).await;
-    println!("R14_LIVE_MATRIX_OK sse_initial_flush=true sse_live_echo=true websocket=HTTP/1.1-RFC6455-binary profiles=4 cache_control=no-store site_home=200 near_path=404 wrong_method=405 target_bytes_a={} target_bytes_b={}", expected_a.len(), expected_b.len());
+    println!("R14_LIVE_MATRIX_OK sse_initial_flush=true sse_live_echo=true websocket=HTTP/1.1-RFC6455-text profiles=4 cache_control=no-store site_home=200 near_path=404 wrong_method=405 target_bytes_a={} target_bytes_b={}", expected_a.len(), expected_b.len());
 
     hub_task.abort();
     target_a_task.abort();

@@ -1,5 +1,6 @@
-//! R12 release CLI gates: real `target/release/wsnet.exe` / `wsnetd.exe`
-//! processes, real control-endpoint CLI calls, and real TCP/UDP/TLS targets.
+//! R12 release CLI gates: real `target/release/wsnet.exe` processes — one binary
+//! in both roles (`wsnet hub serve` for the Hub, `wsnet run` for the node), real
+//! control-endpoint CLI calls, and real TCP/UDP/TLS targets.
 //!
 //! The four contracts (plan lines 912–915) are:
 //!
@@ -67,9 +68,10 @@ async fn start_hub(
     let config = r12_process::write_scratch(scratch, &format!("server-{tag}.toml"), &document);
     let binaries = r12_process::release_binaries();
     let guard = ChildGuard::spawn(
-        &format!("wsnetd-{tag}"),
-        &binaries.wsnetd,
+        &format!("hub-{tag}"),
+        &binaries.wsnet,
         &[
+            "hub".to_string(),
             "serve".to_string(),
             "--config".to_string(),
             config.display().to_string(),
@@ -244,8 +246,9 @@ async fn e1_literal_empty_server_boots_on_the_default_loopback_port() {
     let binaries = r12_process::release_binaries();
     let mut hub = ChildGuard::spawn(
         "hub-empty-server",
-        &binaries.wsnetd,
+        &binaries.wsnet,
         &[
+            "hub".to_string(),
             "serve".to_string(),
             "--config".to_string(),
             config.display().to_string(),

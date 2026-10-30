@@ -1,0 +1,479 @@
+# 发布与简化使用（RELEASE）
+
+本文回答一个问题：**这套东西如何打包和部署**；不保证拿到即已跨平台验收。
+
+> **状态快照（2026-10-26）**：本页描述源码实现与历史发布记录，不是当前版本验收报告。2026-10-26 只读审计未运行 Cargo、测试、构建、部署或浏览器；测试源码/历史记录不得称为本次复验。macOS 构建、Chrome 实机、在线升级演练仍未覆盖。自动重连须区分 Node 进程内 Hub supervisor 与进程重启；浏览器扩展后台会话不会在 Hub 重启后自行重连。详见 [核心审计](../../_net/wsnet-status-core-20261026.md) 与 [扩展审计](../../_net/wsnet-status-extension-20261026.md)。
+
+结论先行：发布脚本产出一个 host-target 二进制。`wsnet` 既是客户端也是 Hub；Hub 可将门户、WASM、扩展等编译期资产与自身当前可执行文件通过 HTTP 提供。构建脚本只构建运行脚本的 host target，并非跨平台构建矩阵；编译期内嵌不等于端到端零拷贝。
+
+```bash
+bash scripts/release.sh                 # 输出当前 host 对应 target 的文件名
+# 仅当本机产物适用于服务器 OS/架构时再复制；Windows exe 不能作为 Linux Hub 示例
+scp release/wsnet-<version>-<host-target> server:/usr/local/bin/wsnet
+ssh server 'wsnet hub serve --config /etc/wsnet/server.toml'
+```
+
+启用 portal 时，`https://<hub>/portal/` 是入口，`/download/` 提供下载。Hub 发自身镜像不意味着外置平台构建或所有组件永远新鲜。
+
+---
+
+## 1. 两种角色，一个二进制
+
+```bash
+wsnet run   --config client.toml     # 客户端：SOCKS5 进，wsnet 出
+wsnet hub serve --config server.toml # Hub：认证、租约、中继、HTTP/WS/SSE
+```
+
+两者是同一个文件。`wsnet hub serve` 在 `/download/wsnet` 提供启动时读取的**当前 Hub 可执行文件镜像**（`std::env::current_exe()`）。这让该路由提供的文件与运行中的 Hub 来自同一可执行文件，但不保证 `server.downloads` 中的外置平台文件、门户缓存或所有组件同步更新；升级后需按部署流程重启 Hub 并核对实际下载物。
+
+| | 谁在用 | 需要什么 | 硬门槛 |
+|---|---|---|---|
+| **① 上网**（SOCKS5） | 想借 Hub 出网的人 | 一个 `wsnet` + 一个 `client.toml` | 无 |
+| **② 浏览器当出口** | 愿意把浏览器贡献成出口的人 | 浏览器 + **MV3 扩展** | **有：扩展必须装** |
+
+②的扩展是浏览器安全模型的硬约束（页面不能跨域，带 `host_permissions` 的扩展才能），
+**不是实现没做好**。所以扩展不上架商店，但**由 Hub 分发**（`/download/extension.zip`，
+解压 → `chrome://extensions` → 开发者模式 → 加载已解压的扩展程序）。上架只是省了这一步，
+不是能不能用的前提。
+
+装完还有**一步授权**，且只在非本机地址上需要：扩展注入所有页面（门户会出现在哪个 origin
+由部署者决定，manifest 的 `matches` 追不上），但**能不能驱动出口由用户授予**——弹窗里点一次
+`Trust this site`。`127.0.0.1`/`localhost`/`portal.local` 自动信任，所以 `wsnet portal` 零摩擦；
+公网 Hub 第一次会显示 `extension present, but this site is not trusted…`，点一下就好，**不用刷新**。
+设计取舍见 `docs/RESEARCH-BROWSER-CLIENT.md` §10.7，操作步骤见 `docs/USER-GUIDE.md` §8.3。
+
+---
+
+## 2. 三条命令
+
+### 2.1 Hub 侧：`wsnet hub node add`
+
+```bash
+wsnet hub node add --config /etc/wsnet/server.toml \
+                   --id laptop-1 --allow-connect-address --write
+```
+
+做四件事，并且是**幂等**的（重复跑不会轮换密钥、不会重复加节点）：
+
+- 生成密钥文件（已存在则沿用，绝不覆盖——覆盖会让已经在用的对端失效）；`0600` 是 Unix 权限语义，不能据此推断 Windows ACL 等价
+- 打印 `[[nodes]]` / `[[acl]]` 片段
+- `--write` 追加到配置后**立刻重新加载校验**，不通过就回滚
+- 打印对端可用的两种接入方式：`wsnet init` 命令，以及**一条门户链接**
+
+ACL 的两个坑（`host_cidr` 是显式规则、域名预检查 `ip=None` 匹配不上）由
+`--allow-connect-address` 直接生成正确形态，不需要使用者理解两闸机制。
+
+### 2.2 节点侧：`wsnet init`
+
+```bash
+wsnet init --hub https://your-hub:8443 --node laptop-1 --key-id laptop-1 \
+           --secret ./laptop-1.key --out ./wsnet-client
+```
+
+- **URL 归一化**：`https://h:p`、`wss://h:p/ws`、`ws://h:p` 都接受，统一成配置要的
+  `https://h:p`（粘贴错形态是首次失败最常见的原因）
+- **写之前先校验**：用守护进程同一个 `ClientConfig::from_toml` 解析，写错当场报错，
+  不会留下半配置目录
+- 密钥三种来源：`--secret <文件>`（沿用 Hub 给的）、`--psk-hex <hex>`、都不给则本地生成
+
+### 2.3 浏览器侧：什么都不装，打开 Hub 的 `/portal/`
+
+这是这一轮真正消掉摩擦的地方。原来要 `python -m http.server` 起门户、手拼
+`#hub=…&key=…&node=…&psk=…` 的 URL、再粘 64 位 hex；现在：
+
+```text
+https://<hub>/portal/#node=laptop-1&key=laptop-1&psk=<64 hex>
+```
+
+- **门户由 Hub 提供**：`/portal/`、`/portal/main.js`、`/portal/pkg-web/*.wasm` 全部内嵌在
+  `wsnet` 里，`application/wasm` 正确，路径穿越在结构上不可能（资源是一张编译期生成的
+  静态表，不是文件系统根目录）
+- **Hub URL 从来源推导**：页面发现自己在 `/portal/` 下，就知道 Hub 是 `location.origin`，
+  自动填 `wss://<同源>/ws`。链接里不需要 `hub` 参数——Hub 本来也不知道自己的公网 URL
+- **密钥走 fragment**：`#` 之后的部分浏览器**从不发给服务器**，也不进 Referer；页面读完
+  读完立即从当前地址栏移除，避免后续复制地址栏继续携带；这不能撤回已截取的截图、已记录的历史/同步记录或其他先前副本
+- **零输入连接**：有 `psk` 就自动连，`localStorage` 会持久保存连接配置（包括 PSK；同源作用域），
+  下次打开尝试复用；其可读性/持久性由浏览器 profile 和同源脚本安全边界决定，不是仅内存密钥。没 `psk` 就只预填表单，等粘贴
+
+`wsnet portal`（本地静态服务 + `/bootstrap.json`）仍然保留：它是**开发/离线**路径，
+一个 loopback-only 的 bootstrap 文件让页面打开即连，不需要 fragment。
+
+---
+
+### 2.4 闸门与自助注册：从"抄密钥"到"申请—批准"
+
+2.1/2.2 是**运维生成、再想办法把密钥传过去**的路径。它适合三台机器，不适合三十台。现在的默认路径是：
+
+```bash
+# 客户端机器上，一条命令
+wsnet enroll --hub https://your-hub:8443 --gate @gate.key --out ./wsnet-client --wait 300
+```
+
+1. 节点 ID 由**硬件派生**（`MachineGuid` / `machine-id` / `IOPlatformUUID`），客户端不能自选；
+2. 请求带着**闸门密钥**排队；
+3. 运维在**管理页**点批准；
+4. PSK 只交付一次，写成 `0600` 文件，`client.toml` 顺带生成。
+
+三个前提，都在 `server.toml` 里：
+
+```toml
+[server.gate]
+key_file = "/etc/wsnet/gate.key"     # 没带它的请求一律 404，和路径不存在逐字节相同
+
+[server.enroll]
+enabled = true
+state_file = "/var/lib/wsnet/enroll.json"
+
+[server.admin]
+listen = "127.0.0.1:18444"           # 独立端口、独立密钥；对外就配 allow_from
+key_file = "/etc/wsnet/admin.key"
+allow_from = []                      # listen 不是 loopback 时必填，运行期强制
+```
+
+为什么值得加这道门：**没有它，Hub 的 `/ws` 就是一个能被扫出来的特征。** 加了闸门之后，
+覆盖范围内没有密钥的请求拿到的是与"路径不存在"等价的 404（body、`Content-Length`、
+`Content-Type` 等指定字段一致）。这不证明域名、路径、TLS/HTTP 行为整体不可识别，也不意味着扫描器无法区分部署。闸门密钥不是 PSK 的替代品：
+它只说明"你被告知过这个部署"，会话仍要 PSK 认证。
+
+分发给**已经拿到闸门密钥**的人时，`/download/wsnet` 与 `/portal/` 也在闸门后面
+（`protect_portal = true`），所以"知道地址"不再等于"能下载客户端"。
+
+对既有部署的影响：**没有 `[server.gate]` 的配置行为完全不变**。闸门是显式开启的，
+`enroll` 也要求闸门存在（否则它就是一个谁都能排队的审批队列）。旧路径
+（`wsnet hub node add` + `wsnet init`）继续可用，只是 `wsnet init` 多了一个 `--gate` 可选参数
+（支持 `@文件`，写进 `client.toml` 的 `gate_file`，密钥本身落成 `gate.key` 而不是内联在配置里）——
+漏了它，客户端会认证成功却被 404 挡住，看起来像地址写错了。
+
+---
+
+## 3. Hub 即分发点：路由与边界
+
+`server.portal = true`（默认）时，Hub 多出这几条路由：
+
+| 路径 | 内容 | `Content-Type` | 缓存 |
+|---|---|---|---|
+| `/portal/` | 门户首页 | `text/html; charset=utf-8` | `no-cache` |
+| `/portal/main.js` 等 | 驱动 / 样式 / wasm 胶水 | `text/javascript` / `text/css` | `no-cache` |
+| `/portal/pkg-web/wsnet_web_bg.wasm` | wasm 协议核心 | **`application/wasm`** | `no-cache` |
+| `/download/` | 下载页 | `text/html` | — |
+| `/download/wsnet` | **Hub 自己的可执行文件** | `application/octet-stream` | `no-store` |
+| `/download/extension.zip` | 浏览器扩展（stored ZIP） | `application/zip` | `no-store` |
+| `/download/<name>` | 其它平台的构建，由 `server.downloads` 逐个声明 | `application/octet-stream` | `no-store` |
+
+四个刻意的设计决定：
+
+- **`no-cache` 而不是 `max-age`**：门户的 wasm 核心必须和发它的 Hub 同版本，缓存下来的
+  上一版会讲上一版协议。升级后浏览器自动重新拉。
+- **`application/wasm` 是功能性的**：任何别的类型都会让
+  `WebAssembly.instantiateStreaming` 拒绝编译，报错还完全不指向服务器。
+- **下载是 `no-store`**：下载是一次性的，重新下载必须拿到当前这版。
+- **响应体是 `Bytes::from_static`**：资产已在二进制只读段中，并以静态 Bytes 响应；这描述资产持有/响应构造方式，不足以证明端到端网络栈零拷贝。资产预算只管并发槽位（默认 8），不管字节——"charge the maximum the holder may own"在此只描述该响应实现的持有语义。
+
+`/download/<name>` 是唯一一个**不是** `from_static` 的下载：其它平台的构建在磁盘上，
+用 `ReaderStream` 边读边发，一个 17 MB 的下载在进程里只占一个 chunk。它同样只计槽位不
+计字节——理由没变，只是"它拥有多少"从"零"变成了"一个 64 KiB 的读缓冲"。
+
+### 3.0 发布其它平台的构建
+
+Hub 只能把自己这个镜像发出去，发不出"它在别的平台上编出来的样子"。Windows 版就是这么
+一个文件：
+
+```toml
+[[server.downloads]]
+name = "wsnet-x86_64-pc-windows-gnu.exe"    # 同时是 URL 段和保存的文件名
+path = "/opt/wsnet/downloads/wsnet-x86_64-pc-windows-gnu.exe"
+summary = "Windows 10/11 (x86_64) — the same program, Hub role included"
+```
+
+`name` 是唯一的安全边界，所以它在加载时就被限制成一个纯文件名：不能有 `/`、`\`、`:`、
+`..`、空白，也不能叫 `wsnet` 或 `extension.zip`（那两个是 Hub 自己产的，不能被顶掉）。
+路由只对**声明过的名字**存在，请求没法点名一个 Hub 没被告知要发布的文件——和内置资产
+"没有文档根，所以穿越不可表达"是同一个性质，只是从另一头得到的。
+
+代价要说清楚：`/download/wsnet` 永远等于"正在跑的这个二进制"，版本错配不可能；而
+`/download/<name>` 只是运维放上去的那个文件，**换 Hub 时要自己记得换它**。这是单文件
+模型在自家平台上买到的东西，在这里恰好丢了。
+
+
+`/portal` 会 308 跳到 `/portal/`：页面里的 `./main.js` 是相对**目录**解析的，少了斜杠
+整个页面就只剩一个 404。
+
+### 3.1 关掉它：`server.portal = false`
+
+```toml
+[server]
+hub_id = "hub-a"
+portal = false          # 回到 DESIGN §6.5 的纯诱饵站
+```
+
+这两件事是真的互斥的：一个发 wsnet 客户端的 Hub，**按定义**就是一个可识别的 wsnet Hub；
+一个不发客户端的 Hub 当不了分发点。选择权在运维，不在构建——资产永远编在二进制里，
+开关只决定暴露不暴露。
+
+---
+
+## 4. 发布：一个文件
+
+```bash
+bash scripts/release.sh             # release
+bash scripts/release.sh --debug     # 快，未优化，布局相同
+```
+
+它做两件事，顺序不能反：
+
+1. `bash scripts/build-wasm.sh` —— 编 wasm32 + 跑两次 `wasm-bindgen`
+   （`pkg-web` 给浏览器，`pkg` 给 e2e）。**必须在前**：`crates/wsnet-hub/build.rs`
+   要把 `web/portal/**` 编进去，核心缺失时它只发一条 `cargo:warning`（一个没有门户的
+   Hub 仍然是个 Hub），产物就会悄悄少一个页面。
+2. `cargo build --profile release -p wsnet` —— 唯一的二进制。
+
+`build.rs` 会内嵌四个目录：`web/portal/**`（浏览器客户端）、`web/extension/**`（扩展 zip）、
+`web/admin/**`（管理页）、`web/site/<name>/**`（站点人格，见 DESIGN §6.5）。四个都是「改完必须重编」——
+它们是编进二进制的，不是运行时读盘的。新增一个站点人格 = 在 `web/site/` 下新建一个目录，**并**把名字加进
+`wsnet_config::SITE_TEMPLATES`；只做前者，模板存在但没人能选，`crates/wsnet-hub` 的测试会直接失败。
+
+产物：
+
+```text
+release/wsnet-0.1.0-x86_64-pc-windows-gnu.exe
+```
+
+没有 tar.gz，没有目录树。**分发 = 拷贝这一个文件。**
+
+---
+
+## 5. 历史实测记录（2026-10-23；非当前复验）
+
+Hub 自托管门户的端到端验证（`web/e2e/test-hub-portal.cjs`，真实 Edge + 真实 Hub 进程）：
+
+```text
+ok   /portal/ is served — status 200
+ok   /portal redirects to /portal/ — 308 → /portal/
+ok   the wasm core is served — status 200
+ok   the wasm core is typed application/wasm
+ok   the core is a wasm module
+ok   traversal /portal/../etc/passwd is refused — status 404
+ok   the client download is served — status 200
+ok   the client download is a real binary — 345866418 bytes
+ok   the client download carries a filename — attachment; filename="wsnet-x86_64-pc-windows-gnu.exe"
+ok   the client download is an executable image
+ok   the extension archive is served — status 200
+ok   the archive is a ZIP / contains manifest.json, background.js, content.js
+state      : ready (proxy active)
+hub field  : ws://127.0.0.1:18701/ws (derived from the page origin)
+ok   the fragment is cleared after use — http://127.0.0.1:18701/portal/
+ok   the session is still ready after 12 s idle — ready (proxy active)
+E2E OK: the Hub served the portal, the wasm core, the client and the extension;
+        the page connected from its own origin
+```
+
+（原始测试输出中的 `345866418` 字节对应 **debug** 二进制，与本节标题不符；记录另称 release 为 `17,544,283` 字节 ≈ 17 MB，即 `release/wsnet-0.1.0-x86_64-pc-windows-gnu.exe`。保留两项历史数值，不将 debug 文件大小冒称 release 产物。）
+
+下载物本身也验过字节：`curl /portal/pkg-web/wsnet_web_bg.wasm` 与仓库里的文件
+`cmp` 一致；`extension.zip` 用 Python `zipfile.testzip()` 通过、三个文件 CRC 正确。
+
+### 5.1 三个被校验步骤抓出来的 bug
+
+- `wsnet hub node add --write` 是"追加 → 重新加载 → 失败即回滚"。开发时它真的触发过一次
+  回滚（追加的路径没转义），配置文件被原样还原。
+- `wsnet init` 是**先校验再落盘**。`canonicalize()` 在 Windows 返回 `\\?\C:\…` 逐字路径，
+  TOML 没有对应转义——这个错误在写文件之前就报了出来，没有留下半配置目录。
+- 门户从 Hub 加载时，fragment 只带 `node/key/psk` 不带 `hub`，最初的四选一引导链
+  （`applyBootstrap() || servedBootstrap() || remembered()`）直接返回了一个 `hubUrl` 为空
+  的对象，页面永远停在 `idle`。现在改成**分层合并**：来源各答各的问题（origin 答"Hub 在哪"、
+  fragment 答"我是谁"、bootstrap 答两者、localStorage 答"上次什么能用"），后者覆盖前者，
+  每个来源只贡献自己真正有的字段。
+
+### 5.2 已部署的 Hub（`wsnet.thas.cc:8443`）
+
+单文件模型上线后的第一次真实升级：远程 Hub 从旧的 `wsnetd serve` 换成了
+`wsnet hub serve`，二进制 `/usr/local/bin/wsnet`（Linux x86_64；2026-10-24 后台会话版为
+`17,627,392` 字节），systemd 单元 `wsnet.service`，仍只监听 `127.0.0.1:18443`，
+openresty 在前面终止 TLS（`location ^~ /` 全量转发，所以 `/portal/`、`/download/`
+不需要额外配置）。
+
+构建方式：**wasm 产物在本地构建后随源码同步过去**（wasm32 与宿主平台无关），远程只跑
+`cargo build --release -p wsnet`——远程没有 wasm32 target，也不需要装。
+注意同步**必须包含 `web/extension/pkg/` 与 `web/extension/shared/`**：前者是扩展 zip 里的
+wasm 核心，后者是后台会话跑的同一套模块，两者都由 `scripts/build-wasm.sh` 生成，
+远程生成不了。
+
+```text
+portal/      200    /portal 308 → /portal/
+wasm         application/wasm, 599003 bytes
+traversal    404
+download/    200
+wsnet dl     200, 17461424 bytes, 7f454c46 (ELF), 与 /usr/local/bin/wsnet 逐字节相同
+ext.zip      9678 bytes, 3 个条目, DOS 日期 1980-01-01（可复现）
+经 TLS        /portal/ 200 text/html · wasm application/wasm · /download/wsnet 17461424
+真实浏览器    state: ready (proxy active), carrier wss://wsnet.thas.cc:8443/ws
+              （截图 web/portal/portal-remote.png）
+```
+
+出口链路用新增的 `web/e2e/test-hub-exit-http.mjs` 验证（远程 Hub + 公网目标）：
+
+```text
+[e2e] stream 1 opened to example.com:80
+[e2e] 881 bytes back, status line: HTTP/1.1 200 OK
+E2E OK: wss://wsnet.thas.cc:8443/ws exited a real HTTP request to example.com:80
+```
+
+**升级时暴露的一个配置缺口**：这台主机的 DNS 是 fake-ip 透明代理，`example.com` 解析成
+`198.18.130.139`（RFC2544 段）。`198.18.0.0/15` 的显式 ACL 规则原来只给了 `local-1`，
+没给 `browser-1`——门户能认证、`HelloOk` 也能过，但**每次 `open` 都被
+`egress refused a reserved address` 拒掉**。补上 `browser-1` 的同一条规则后恢复正常。
+教训：**ACL 要按"谁能拨号"配，不是按"谁是主力客户端"配**；换节点形态（SOCKS5 → 浏览器）
+时，原来只给旧节点开的那条 CIDR 规则不会自动跟过去。
+
+**一个不是 wsnet 的问题**：客户端在读到响应之前先 `Fin`（HTTP/1.0 的半关闭用法）时，
+远程这条链路拿不到响应。排查结论是中间设备——在 Hub 主机上用**原生 Python socket**
+做同样的 `send` + `shutdown(SHUT_WR)`，对同一个目标同样是 0 字节；而本地 Hub + 一个
+"看到 EOF 才应答"的目标，26 字节原样回来（`HALF-CLOSE OK`）。所以 wsnet 的半关闭是对的，
+是那台主机的透明代理不容忍半关闭。浏览器不会这么用，门户不受影响。
+`test-hub-exit-http.mjs` 默认不 `Fin`（靠 `Connection: close` 让目标自己挂断），
+需要复现时加 `HALF_CLOSE=1`。
+
+### 5.3 本轮重新部署（2026-10-24，闸门/注册/管理页）
+
+同一台 `192.168.100.71`，`server.toml` **一字未改**（闸门与注册都是可选段，缺席即关闭），
+只换二进制：
+
+```text
+/usr/local/bin/wsnet            18,594,624 B   （旧件留在 wsnet.bak-20261024-112016）
+/download/wsnet                 18,594,624 B   （公网取回 md5 与本地 release 一致）
+/download/wsnet-x86_64-pc-windows-gnu.exe  18,663,442 B  md5 27bc2507…
+/portal/                        200, 5,498 B
+/download/extension.zip         200, 699,422 B
+```
+
+回归（全部经公网 TLS）：
+
+```text
+test-hub-handshake.mjs    AuthOk verified, 方向隔离成立            → E2E OK
+test-hub-exit-http.mjs    example.com:80 → HTTP/1.1 200 OK, 881 B  → E2E OK
+```
+
+**踩到一个坑，值得写下来**：`test-hub-exit-http.mjs` 的 `NODE_ID` 默认值是 `browser-1`
+（那是 `[[nodes]]` 里的节点 id），而 `KEY_ID` 是 `b-1`。把 `NODE_ID` 也设成 `b-1` 时，
+Hub 会在 Auth 处拒绝并以"站点失败外观"的 `1000` 关闭连接，客户端只看到
+`hub closed before Ready (code=1000 reason="")`——看起来像服务端崩了，实际是**节点 id 写错**。
+这个测试不需要设 `NODE_ID`，默认值就是对的。
+
+---
+
+## 6. 还差什么（按收益排序）
+
+### P1 — 配对链接，替掉"抄密钥"
+
+现在密钥仍要人工搬运（`--secret`、`--psk-hex`，或门户链接里的 `psk=`）。真正的简化是
+**一次性配对链接**：
+
+```text
+wsnet hub node add --id laptop-1 --pair-link   # wsnet://pair?hub=…&node=…&token=…
+wsnet pair wsnet://pair?…                      # 换回 PSK，写配置
+```
+
+需要的协议改动：
+
+- Hub 增加一次性 token（短时效、单次消费、绑定 `node_id`），存内存 + 现有 nonce store
+- `GET /pair/<token>` 返回一次性凭据（可复用现有 AEAD 封装）
+- 客户端消费它，写 `client.toml`；链接用后即废
+
+风险点：token 端点会成为新的攻击面，必须限速 + 单次消费 + 短 TTL，且不返回长期密钥。
+
+### P2 — 扩展的两个小摩擦
+
+- **Chrome 137+ 忽略了 `--load-extension`**：自动化测试要加
+  `--disable-features=DisableLoadExtensionCommandLineSwitch`，真人安装不受影响。
+- 自签 `.crx` + 企业策略可以省掉"开发者模式"这一步，只对内网部署有意义。
+- **首次授权仍是手动一步**：公网 Hub 上要点一次 `Trust this site`。可以做成"门户链接里带
+  一次性授权码，扩展自动接受"，但那等于把授权手势交回给网页——与 §10.7 的取舍相反，
+  要做也得先想清楚怎么证明"这个 origin 确实是用户刚才打开的 Hub"。当前状态是可接受的：
+  一次点击，且可见、可撤销。
+
+### P3 — 运维面
+
+- Hub 配置热重载（例如 `wsnet hub reload`）仍是运维增强候选；目前 Hub 重启会中断该 Hub 的会话。
+- 原生 Node 在进程仍运行时，对可重试的 Hub session 故障由 per-Hub supervisor 自动尝试重建：退避为 1–30 秒指数区间并加至多四分之一 jitter；Handshake、Secret、UnknownHub、UnsafeSocksListen 等终止类错误不重试。此路径只重建 Hub session，不迁移既有流，也不跨 Hub 补做结果未知的 Open。它不负责重启已崩溃或退出的 `wsnet` 进程，后者仍需外部进程管理器/操作者重启；浏览器扩展后台 Hub 会话在 Hub 重启/断线后当前不会自动重连，需 Stop/Start。
+- 结构化日志 + `wsnet status --json` 仍属候选；当前 `wsnet status` 为人类可读文本输出。
+
+---
+
+## 7. 版本与兼容
+
+- `--version` 来自 workspace 版本；`scripts/release.sh` 用它命名产物。
+- **协议能力是运行时协商的**（Auth/Hello 的 capability 列表），新客户端连旧 Hub 会
+  **拒绝升级到 Ready**，而不是半通——所以升级顺序是 **Hub 先升**。
+- wasm 与门户输入应从匹配版本生成：`pkg-web` 是 `wasm-bindgen` 产物，胶水和 `.wasm` 不同版本
+  会在实例化时失败。`scripts/build-wasm.sh` 一次产出两者，不要手工替换其中一个。
+- 门户、WASM 与共享模块等内嵌资产只绑定**本次构建实际输入**；内嵌本身不能证明生成物相对当前源码新鲜，旧生成物仍可能被编译进去。Hub `/download/wsnet` 返回运行中的 Hub `current_exe` 镜像，但这不证明该已部署二进制或其资产是最新版本。
+- 缓存资产、外置 `server.downloads`、手工安装的扩展及已部署旧二进制都可能各自落后或版本分叉。发布和升级时须核对实际资产的新鲜度与版本身份，不能仅凭“内嵌”或单一 Hub 版本号推断门户/WASM/共享模块/扩展一致。
+- 门户读取 content script 报告的 `version` 只表示扩展自报版本/能力，不自动证明资产新鲜或当前端到端兼容：`0.3.0` 起才有后台会话（`CTL` + offscreen），更老的扩展会看到"this extension cannot host a background session — reinstall it from /download/extension.zip"，而不是一个转不动的按钮。**后台会话要求用户重装一次扩展。**
+
+---
+
+## 8. 历史发布验收记录（2026-10-23 至 2026-10-24；非本次复验）
+
+以下勾选、日志片段、数字与远端部署描述均保留为当时记录，不代表 2026-10-26 当前源码/产物已复验。特别是本轮只读审计未运行相关命令；当前状态必须按开发账 §0 的源码身份和逐门证据判定。测试目标未绑定当前源码身份的历史通过不能推定适用于当前工作树。以下项目未覆盖仍是明确缺口。
+
+- [x] `bash scripts/release.sh` 成功，`release/` 里只有一个文件
+- [x] `web/e2e/test-hub-portal.cjs` 全绿（Hub 自托管门户 + 真实浏览器 + 12 s 空闲存活）
+- [x] `/download/wsnet` 与 `/portal/pkg-web/wsnet_web_bg.wasm` 字节与仓库一致
+- [x] `extension.zip` 通过 `zipfile.testzip()`，五个文件 CRC 正确（含授权弹窗 `popup.html`/`popup.js`）
+- [x] 出口臂 origin 授权 + 状态可见：`web/e2e/test-exit-trust.cjs` 12 项全绿（回环免点击自动配对 /
+      非回环被拒 / 弹窗记录申请 / 授权不刷新即生效 / 自动配对成功 / **弹窗同报 paired** /
+      撤销立刻生效 / **撤销后弹窗退回未配对**）
+- [x] 出口臂能带什么：`web/e2e/test-arm-protocol.cjs` 8 项全绿（POST 的方法/头/体、256 字节二进制
+      逐字节一致、WS 开流并回显、**开流前发出的第一帧被排队而不是丢弃**）
+- [x] 服务流协议：`web/e2e/test-exit-service.cjs` 8 项全绿（真 Hub + 两个真 wasm 客户端：
+      POST 过服务流、二进制 256 字节、WS 双向帧）
+- [x] 后台会话：`web/e2e/test-exit-background.cjs` 21 项全绿（交接后**真的关掉门户标签页**，
+      POST 带体仍 200 且逐字节一致 / 弹窗报 `running as "browser-1"` / 重开门户不产生第二个会话 /
+      autostart 偏好跨刷新保留 / `Take over in this tab` 搬回且目标仍可达）
+- [x] 前端模块语义检查：`node --experimental-vm-modules web/e2e/check-modules.cjs` 14 个文件全过
+      （`node --check` 会漏掉模块里的重复 `const`，本次实际踩到）
+- [x] `/portal/../etc/passwd` 之类返回 404（资产是静态表，穿越不可表达）
+- [x] `server.portal = false` 时 `/portal/` 回到 404
+- [x] `wsnet hub node add` 重复执行两次：第二次报"已注册"，不轮换密钥
+- [x] `wsnet hub check` 通过（追加配置后）
+- [x] 出口路径：`web/e2e/test-exit-node.cjs` 全绿
+- [x] 本地 e2e：`bash web/e2e/run.sh` 两段全绿
+- [x] Linux x86_64 产物：远程 Hub 现在跑的就是它（2026-10-24 版 `17,627,392` 字节，
+      `/download/wsnet` 与安装件 md5 一致 `5811cde4…`，systemd `wsnet.service`）
+- [x] 远程分发的扩展 zip 含后台会话全套：`offscreen.html` / `offscreen.js` / `arm-bridge.js` /
+      `pkg/*` / `shared/{session-link,arm,bytes,exit-service}.js`（14 个文件，`unzip` 实测）
+- [x] 远程回归：`test-hub-handshake.mjs`（wasm 认证 + 方向隔离）、`test-hub-exit-http.mjs`
+      （经远端出口取 `example.com`，`HTTP/1.1 200 OK` 881 字节）全绿
+- [x] Hub 先行升级：远程 Hub 从 `wsnetd serve` 换成 `wsnet hub serve`，同一份 `server.toml`、
+      同一套协议，切换后 `wsnet status` / 门户 / 下载全部正常
+- [x] 远程出口：`test-hub-exit-http.mjs` 对公网目标 `HTTP/1.1 200 OK`（881 字节）
+- [x] 远程门户：真实 Edge 打开 `https://wsnet.thas.cc:8443/portal/#…` 到达 `ready (proxy active)`
+- [x] 其它平台的构建可从 `/download/<name>` 下载：Windows 版 17,639,616 B，经公网 TLS 取回的
+      sha256 与本地构建逐字节一致；未配置的名字 404；`/download/wsnet` 仍是 Hub 自己的镜像
+
+闸门 / 注册 / 管理页（本轮）：
+
+- [x] 闸门 404 逐字节一致：无密钥、错密钥、不存在路径三者 body md5 相同
+      （`6459585fbdbc20ccdb7a9241d395bb59`），状态码同为 404
+- [x] `/enter` 无凭据 401（带 `WWW-Authenticate: Basic realm="wsnet"`），带凭据 303 +
+      `HttpOnly` cookie，该 cookie 可访问 `/portal/`、`/portal/main.js`、`/download/wsnet`
+- [x] 管理端口：无凭据 401、带管理员密钥 200；闸门密钥打管理端口仍 401；管理员密钥打客户端端口 404
+- [x] 完整注册：`wsnet enroll --gate @gate.txt --wait 90` → 管理页 `/api/state` 出现待审请求 →
+      `/api/approve` → 客户端取到 PSK 并写出 `identity.txt`（`source=hardware`）、`<node>.key`、
+      `client.toml`（含 `gate_file`）
+- [x] **批准即时生效**：不重启 Hub，`wsnet run` 直接 `hub session authenticated` → `hub session ready`
+- [x] **撤销即时生效**：`/api/revoke` 后重启客户端，下一次 `Auth` 被拒（404，与未知路径同形）
+- [x] `/api/state` 不含任何 PSK（节点表与待领取副本都不含）
+- [x] `cargo test -p wsnet-hub --test enroll` 4 项全绿（完整对话 / 重试不灌队列 / 撤销清历史 /
+      管理端口不是闸门）
+- [x] `cargo test -p wsnet-hub --test gate` 5 项全绿
+- [x] Hub 单测 152 项全绿（含"批准与撤销都是即时的""配置节点不被注册表顶替""管理页规则进活表"）
+
+未覆盖、发布前要补的：
+
+- [ ] macOS 构建产物（脚本平台无关，但只在 Windows 与 Linux 上跑过）
+- [ ] 扩展在 Chrome 上再装一次（`test-exit-node.cjs` 与 `test-exit-trust.cjs` 用的都是 Edge；
+      `chrome.tabs.lastAccessed` 这个字段 Chrome 121+ 才有，弹窗的"这个标签页"回退逻辑
+      在更老的 Chrome 上会退化，需要实测确认只是退化、不是报错）
+- [ ] **升级时有在线客户端**的演练：本次换 Hub 时没有客户端在线，所以"旧客户端停在
+      `Ready` 之前而不是半通"这条只验证了协议层（能力协商），没验证真实进程

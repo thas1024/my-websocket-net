@@ -1,0 +1,58 @@
+[package]
+name = "wsnet-web"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "wsnet browser client: handshake, crypto, and carrier framing compiled to wasm (docs/RESEARCH-BROWSER-CLIENT.md)"
+
+# `cdylib` produces the `.wasm` the portal/Node loads; `rlib` lets the protocol
+# core be unit-tested on the host (the crypto/handshake path is transport-free,
+# so a host test exercises the exact bytes a browser would).
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# A marker only: the wasm-bindgen stack lives in the `cfg(target_arch =
+# "wasm32")` dependency table (host builds never compile it), so this feature
+# has no dep edges. Kept so builds can signal intent (`--features wasm`).
+default = []
+wasm = []
+
+[dependencies]
+wsnet-limits.workspace = true
+wsnet-protocol.workspace = true
+wsnet-crypto.workspace = true
+wsnet-transport.workspace = true
+# `Destination`/`Proto` for `SessionDriver::open_*` (wasm-safe: pure data, and
+# already an unconditional dependency of wsnet-session).
+wsnet-routing.workspace = true
+# Browser builds compile the FULL session engine: since the replay window moved
+# to `wsnet-limits`, the engine no longer needs wsnet-auth-store, so
+# `default-features = false` only drops `bind`'s durable-nonce registry (which
+# nothing in the browser build uses). NOTE: this is a direct path dependency
+# because workspace inheritance would ignore the member `default-features =
+# false` (the workspace definition wins). See wsnet-session/Cargo.toml.
+wsnet-session = { path = "../wsnet-session", default-features = false }
+thiserror.workspace = true
+hex.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["WebSocket", "MessageEvent", "BinaryType", "console"] }
+# `rand`'s OsRng needs an entropy source on wasm32-unknown-unknown. The graph
+# carries TWO getrandom versions (0.2 via rand 0.8, 0.4 via rand_core 0.10) with
+# differently named wasm features (`js` vs `wasm_js`), so both are enabled under
+# renamed aliases — feature unification then fixes the real consumers.
+getrandom = { version = "0.2", package = "getrandom", features = ["js"] }
+getrandom04 = { version = "0.4", package = "getrandom", features = ["wasm_js"] }
+
+[dev-dependencies]
+tokio = { workspace = true }
+tokio-tungstenite.workspace = true
+futures-util.workspace = true
+wsnet-hub.workspace = true
+wsnet-config.workspace = true

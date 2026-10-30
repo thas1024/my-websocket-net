@@ -1,7 +1,7 @@
 //! End-to-end acceptance: a real Hub, a real node, and a real SOCKS5 client.
 //!
 //! Everything here is the production path rather than a stub: the Hub serves
-//! `POST /m` and `GET /e` over a real loopback listener, the node authenticates
+//! `POST /m` and `GET /api/stream` over a real loopback listener, the node authenticates
 //! with `Auth`/`AuthOk`, presents a `BindProof` on every bound request, reaches
 //! `Ready`, and exposes a real SOCKS5 listener. The assertion that matters is the
 //! last one: bytes written by a SOCKS5 client are echoed back by a target socket

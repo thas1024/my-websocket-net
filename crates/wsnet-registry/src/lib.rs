@@ -211,6 +211,27 @@ impl Registry {
         self.nodes.len()
     }
 
+    /// Every registered node and the services it publishes, with no ACL applied.
+    ///
+    /// Distinct from [`Self::peer_list`], which answers "what may *this caller*
+    /// see". This one answers "who is here", and the difference matters in both
+    /// directions: a node that registered but publishes nothing is still online,
+    /// and a service a caller may not reach still has an owner worth naming.
+    ///
+    /// Precisely because it is not filtered, it is only ever served behind the
+    /// operator's own switch (`server.gate.expose_peers`, off by default). The
+    /// gate key is shared by every client in the deployment, so an unfiltered
+    /// directory on a gated port would let any client enumerate every other one.
+    pub fn directory(&self) -> Vec<PeerNode> {
+        self.nodes
+            .iter()
+            .map(|(node_id, lease)| PeerNode {
+                node_id: node_id.clone(),
+                services: lease.services.values().map(descriptor).collect(),
+            })
+            .collect()
+    }
+
     /// The lease for one node, if live.
     pub fn node(&self, node_id: &str) -> Option<&NodeLease> {
         self.nodes.get(node_id)
@@ -490,6 +511,53 @@ mod tests {
         assert_eq!(lease.target, "127.0.0.1:8080");
         assert_eq!(lease.proto, Proto::Tcp);
         assert_eq!(lease.hub_id, "hub-a");
+    }
+
+    /// The portal's network view lists a node that publishes nothing, which is
+    /// what makes it a *presence* list rather than a service directory.
+    #[test]
+    fn the_directory_lists_a_node_that_publishes_nothing() {
+        let mut registry = Registry::new("hub-a");
+        registry.register_ready("quiet-a", S1, E1);
+        registry.register_ready("loud-a", S2, E2);
+        registry
+            .publish("loud-a", &S2, &E2, "web-exit", Proto::Tcp, "198.18.0.1:443")
+            .unwrap();
+        let directory = registry.directory();
+        assert_eq!(directory.len(), 2, "both nodes are online");
+        let quiet = directory
+            .iter()
+            .find(|node| node.node_id == "quiet-a")
+            .expect("a node with no services is still online");
+        assert!(quiet.services.is_empty());
+        let loud = directory
+            .iter()
+            .find(|node| node.node_id == "loud-a")
+            .expect("the publishing node");
+        assert_eq!(loud.services.len(), 1);
+        assert_eq!(loud.services[0].service_name, "web-exit");
+        assert_eq!(loud.services[0].node_id, "loud-a");
+    }
+
+    /// The directory is *not* the ACL-filtered `peer_list`: a caller that may not
+    /// reach a service still sees its owner. That is why the endpoint serving it
+    /// is off by default.
+    #[test]
+    fn the_directory_is_not_filtered_by_the_acl() {
+        let registry = registry_with_web();
+        // `client-b` may reach nothing.
+        let acl = AclTable::new(Vec::new()).unwrap();
+        let visible = registry.peer_list("client-b", &acl);
+        assert!(
+            visible.nodes.iter().all(|node| node.services.is_empty()),
+            "an unauthorised caller sees no services"
+        );
+        let directory = registry.directory();
+        assert_eq!(
+            directory[0].services.len(),
+            1,
+            "the directory still names the service"
+        );
     }
 
     /// USAGE §7: the same name re-published to the same target keeps its

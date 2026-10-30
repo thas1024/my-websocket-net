@@ -15,10 +15,10 @@ members = [
     "crates/wsnet-socks",
     "crates/wsnet-forward",
     "crates/wsnet-session",
+    "crates/wsnet-web",
     "crates/wsnet-hub",
     "crates/wsnet-node",
     "crates/wsnet-control",
-    "bins/wsnetd",
     "bins/wsnet",
 ]
 

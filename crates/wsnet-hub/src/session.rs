@@ -1,6 +1,6 @@
 //! One Hub-side session: the engine plus the downlink fan-out (DESIGN.md sections 4.4, 6.3).
 //!
-//! A carrier never owns session state. `POST /m`, `GET /e`, and `GET /w` all feed
+//! A carrier never owns session state. `POST /m`, `GET /api/stream`, and `GET /w` all feed
 //! *sealed envelopes* into the same [`SessionHandle`] and read replies from the
 //! same downlink channel, which is what lets section 6.3's rule that a stream id
 //! survives a carrier switch hold: the engine's `packet_no` counters, replay
@@ -290,6 +290,17 @@ pub(crate) struct SessionEntry {
     /// metadata may only be handed to a peer that negotiated it, and the Hub is the
     /// only place that can see both ends of a route at once.
     capabilities: Mutex<Vec<String>>,
+    /// Serializes each complete drain-and-dispatch cycle for this session.
+    ///
+    /// `pump` protects only the event receiver itself; it must be released before
+    /// Hub dispatch because routing a stream event locks `pump` again. Keeping this
+    /// distinct lock across `drain` and event dispatch preserves the Session FIFO
+    /// order when concurrent carriers call `feed_records`.
+    pub(crate) dispatch: Mutex<()>,
+    /// Advances only after an accepted Resume actually enqueues retained data.
+    pub(crate) resume_dispatch_generation: AtomicU64,
+    #[cfg(test)]
+    pub(crate) after_drain_hook: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
     pump: Mutex<Pump>,
     /// Cumulative typed physical-start classifications (read-only observation).
     ///
@@ -458,6 +469,10 @@ impl SessionEntry {
             operations: Mutex::new(OperationTable::new(OperationConfig::default())),
             clock: Clock::new(),
             capabilities: Mutex::new(Vec::new()),
+            dispatch: Mutex::new(()),
+            resume_dispatch_generation: AtomicU64::new(0),
+            #[cfg(test)]
+            after_drain_hook: Mutex::new(None),
             pump: Mutex::new(Pump {
                 events: session.events,
                 outbound: session.outbound,
@@ -817,6 +832,9 @@ impl SessionEntry {
             .map(|deadline| deadline.saturating_duration_since(now))
             .unwrap_or(std::time::Duration::ZERO);
         if remaining.is_zero() {
+            if std::env::var_os("WSNET_A1_CLOSE_DIAG").is_some() {
+                eprintln!("WSNET_A1_CLOSE_DIAG event=ownerless_session_close side=hub callsite=SessionEntry::mark_closed_if_idle reason=ownerless_grace_expired ws_owner={:?} sse_owner={:?} deadline={deadline:?} remaining={remaining:?} monotonic={:?}", pump.ws_owner, pump.sse_owner, std::time::Instant::now());
+            }
             self.closed.store(true, Ordering::SeqCst);
         }
         Some(remaining)
@@ -1220,8 +1238,27 @@ impl SessionEntry {
     /// registered POST-batch capability is cancelled OUTSIDE this lock, on the
     /// accepted B sender gate, so its first DATA is refused with zero charge.
     pub(crate) fn nominate_route(&self, kind: RouteKind) -> RouteNomination {
+        self.nominate_route_policy(kind, false)
+            .expect("an unconditional route nomination succeeds")
+    }
+
+    /// An ordinary response takes only a free route. Switching healthy carriers
+    /// can reorder a full flow window beyond the smaller receive reorder bound.
+    /// Explicit binds and accepted recovery requests use force nomination instead.
+    pub(crate) fn nominate_post_response(&self) -> Option<RouteNomination> {
+        self.nominate_route_policy(RouteKind::PostResponse, true)
+    }
+
+    fn nominate_route_policy(
+        &self,
+        kind: RouteKind,
+        only_if_free: bool,
+    ) -> Option<RouteNomination> {
         let (nomination, superseded, wake) = {
             let mut pump = self.pump.lock().expect("pump mutex");
+            if only_if_free && pump.routes.current().is_some() {
+                return None;
+            }
             let (nomination, superseded) = pump.routes.nominate(kind);
             tracing::trace!(
                 session = %hex::encode(self.session_id),
@@ -1239,7 +1276,7 @@ impl SessionEntry {
         // stop taking new items instead of draining another round. Published with
         // no pump lock held.
         publish_route_wake(&wake);
-        nomination
+        Some(nomination)
     }
 
     /// Nominates `kind` only when no carrier currently owns delivery.

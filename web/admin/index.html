@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- CSP: this page mints PSKs, so an XSS here is the whole deployment.
+         `script-src 'self'` (no inline, no eval) is mandatory; there is no wasm
+         on this page, so it needs no further permission. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>wsnet 管理</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>wsnet 管理</h1>
+      <p class="muted">
+        这个 Hub 的入网审批与访问控制。本页监听独立的端口、使用独立的凭据；客户端流量永远不会到这里。
+      </p>
+
+      <section>
+        <h2>待处理的申请</h2>
+        <p class="muted">
+          一条申请意味着某个持有闸门密钥的人请求加入。批准会铸出一份 PSK，客户端
+          <em>只领取一次</em>。
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>节点 ID</th>
+              <th>平台</th>
+              <th>备注</th>
+              <th>申请时间</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="requests"></tbody>
+        </table>
+        <p id="requests-empty" class="muted" hidden>没有等待中的申请。</p>
+      </section>
+
+      <section>
+        <h2>已批准的节点</h2>
+        <p class="muted">
+          撤销会立刻收回凭据：该节点下一次 <code>Auth</code> 会被当作任何未知节点一样拒绝。
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>节点 ID</th>
+              <th>key ID</th>
+              <th>批准时间</th>
+              <th>备注</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="nodes"></tbody>
+        </table>
+        <p id="nodes-empty" class="muted" hidden>还没有批准过任何节点。</p>
+      </section>
+
+      <section>
+        <h2>访问控制</h2>
+        <p class="muted">
+          这里的规则叠加在 <code>server.toml</code> 的 <code>[[acl]]</code> 之上，后者仍然是运维方的静态基线。
+          空表等于什么都不放行——Hub 默认拒绝。在这里增删的规则对下一次 <code>Open</code> 生效；
+          已经在跑流量的连接沿用它们开始时的规则。
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>调用方</th>
+              <th>动作</th>
+              <th>目标</th>
+              <th>放行</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="acl"></tbody>
+        </table>
+        <form id="acl-form">
+          <label>调用方 <input id="acl-caller" placeholder="node-abc" required /></label>
+          <label>
+            动作
+            <select id="acl-action">
+              <option value="connect_service">connect_service</option>
+              <option value="connect_node_address">connect_node_address</option>
+              <option value="publish_service">publish_service</option>
+              <option value="relay">relay</option>
+            </select>
+          </label>
+          <label>节点 <input id="acl-node" placeholder="node-xyz" /></label>
+          <label>服务 <input id="acl-service" placeholder="web" /></label>
+          <label>host_cidr <input id="acl-cidr" placeholder="10.0.0.0/8" /></label>
+          <label>端口 <input id="acl-ports" placeholder="22,443" /></label>
+          <label>协议
+            <select id="acl-proto">
+              <option value="">不限</option>
+              <option value="tcp">tcp</option>
+              <option value="udp">udp</option>
+            </select>
+          </label>
+          <button type="submit">添加规则</button>
+        </form>
+      </section>
+
+      <p id="status" class="state" data-state="loading">正在加载…</p>
+    </main>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

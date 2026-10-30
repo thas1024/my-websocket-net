@@ -68,6 +68,7 @@ fn carrier_error_name(error: &CarrierError) -> String {
         E::UnsupportedProfileVersion { profile, .. } => {
             format!("UnsupportedProfileVersion({profile})")
         }
+        E::MalformedTextFrame { reason } => format!("MalformedTextFrame({reason})"),
     }
 }
 
@@ -1430,68 +1431,68 @@ fn g4_targeted() -> Vec<TargetedCase> {
     let json_refusals: Vec<(&str, Vec<u8>, &str)> = vec![
         (
             "version 0",
-            b"{\"d\":[],\"v\":0}".to_vec(),
+            b"{\"events\":[],\"meta\":{\"v\":0}}".to_vec(),
             "UnsupportedProfileVersion(json)",
         ),
         (
             "version 2",
-            b"{\"d\":[],\"v\":2}".to_vec(),
+            b"{\"events\":[],\"meta\":{\"v\":2}}".to_vec(),
             "UnsupportedProfileVersion(json)",
         ),
         (
             "version -1",
-            b"{\"d\":[],\"v\":-1}".to_vec(),
+            b"{\"events\":[],\"meta\":{\"v\":-1}}".to_vec(),
             "UnsupportedProfileVersion(json)",
         ),
         (
             "version as string",
-            b"{\"d\":[],\"v\":\"1\"}".to_vec(),
+            b"{\"events\":[],\"meta\":{\"v\":\"1\"}}".to_vec(),
             "MalformedProfile(json)",
         ),
         (
             "missing version",
-            b"{\"d\":[]}".to_vec(),
+            b"{\"events\":[]}".to_vec(),
             "MalformedProfile(json)",
         ),
         (
             "missing data",
-            b"{\"v\":1}".to_vec(),
+            b"{\"meta\":{\"v\":1}}".to_vec(),
             "MalformedProfile(json)",
         ),
         (
             "duplicate data key",
-            b"{\"d\":[],\"d\":[],\"v\":1}".to_vec(),
+            b"{\"events\":[],\"events\":[],\"meta\":{\"v\":1}}".to_vec(),
             "MalformedProfile(json)",
         ),
         (
             "duplicate version key",
-            b"{\"d\":[],\"v\":1,\"v\":1}".to_vec(),
+            b"{\"events\":[],\"meta\":{\"v\":1,\"v\":1}}".to_vec(),
             "MalformedProfile(json)",
         ),
         (
             "data not an array",
-            b"{\"d\":{},\"v\":1}".to_vec(),
+            b"{\"events\":{},\"meta\":{\"v\":1}}".to_vec(),
             "MalformedProfile(json)",
         ),
         (
             "item not a string",
-            b"{\"d\":[1],\"v\":1}".to_vec(),
+            b"{\"events\":[1],\"meta\":{\"v\":1}}".to_vec(),
             "MalformedProfile(json)",
         ),
         (
             "nested array item",
-            b"{\"d\":[[\"x\"]],\"v\":1}".to_vec(),
+            b"{\"events\":[[\"x\"]],\"meta\":{\"v\":1}}".to_vec(),
             "MalformedProfile(json)",
         ),
         (
             "float version",
-            b"{\"d\":[],\"v\":1.0}".to_vec(),
+            b"{\"events\":[],\"meta\":{\"v\":1.0}}".to_vec(),
             "MalformedProfile(json)",
         ),
         (
             "invalid base64 item",
-            b"{\"d\":[\"***\"],\"v\":1}".to_vec(),
-            "InvalidBase64(json data item)",
+            b"{\"events\":[{\"p\":\"***\"}],\"meta\":{\"v\":1}}".to_vec(),
+            "InvalidBase64(json event payload)",
         ),
         ("empty body", Vec::new(), "MalformedProfile(json)"),
         ("garbage", b"not json".to_vec(), "MalformedProfile(json)"),
@@ -1796,17 +1797,17 @@ fn g4_mutate(
                 2 => {
                     body = rng
                         .pick(&[
-                            b"{\"d\":[],\"d\":[],\"v\":1}".to_vec(),
-                            b"{\"d\":[1],\"v\":1}".to_vec(),
-                            b"{\"d\":[\"***\"],\"v\":1}".to_vec(),
-                            b"{\"d\":[],\"v\":1.0}".to_vec(),
-                            b"{\"d\":[],\"v\":\"1\"}".to_vec(),
+                            b"{\"events\":[],\"events\":[],\"meta\":{\"v\":1}}".to_vec(),
+                            b"{\"events\":[1],\"meta\":{\"v\":1}}".to_vec(),
+                            b"{\"events\":[{\"p\":\"***\"}],\"meta\":{\"v\":1}}".to_vec(),
+                            b"{\"events\":[],\"meta\":{\"v\":1.0}}".to_vec(),
+                            b"{\"events\":[],\"meta\":{\"v\":\"1\"}}".to_vec(),
                         ])
                         .clone();
                     "json hostile literal".to_string()
                 }
                 3 => {
-                    body.extend_from_slice(b"{\"d\":[]}");
+                    body.extend_from_slice(b"{\"events\":[]}");
                     "json append".to_string()
                 }
                 _ => {

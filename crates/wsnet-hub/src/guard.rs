@@ -67,6 +67,14 @@ pub(crate) const DEFAULT_MAX_ACCEPTED_CONNECTIONS: usize = 512;
 pub(crate) const DEFAULT_MAX_SITE_RESPONSES: usize = 64;
 /// The process-wide failure-appearance response budget (R13 policy default).
 pub(crate) const DEFAULT_MAX_FAILURE_RESPONSES: usize = 64;
+/// The process-wide budget for the Hub's own embedded assets (portal, wasm,
+/// downloads).
+///
+/// Small on purpose: these bodies are `Bytes::from_static` over data already in
+/// the binary, so a response costs a socket, not a copy. The bound is there to
+/// stop a download flood from pinning every accepted connection to one 12 MiB
+/// write, not to bound memory.
+pub(crate) const DEFAULT_MAX_ASSET_RESPONSES: usize = 8;
 
 /// Why a request was refused before authentication.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -95,6 +103,8 @@ pub(crate) enum EntryRefusal {
     SiteResponses,
     /// The global failure-appearance response budget is full.
     FailureResponses,
+    /// The global embedded-asset response budget is full.
+    AssetResponses,
 }
 
 /// The R13 entry-resource policy.
@@ -132,6 +142,12 @@ pub struct EntryLimits {
     pub max_failure_responses: usize,
     /// Maximum aggregated failure-appearance bytes charged to the process.
     pub max_failure_bytes: usize,
+    /// Maximum concurrent embedded-asset responses charged to the process.
+    ///
+    /// There is no matching byte budget: an asset body is a `&'static [u8]` in
+    /// the binary, handed to the response as `Bytes::from_static`, so a response
+    /// owns no bytes of its own to charge.
+    pub max_asset_responses: usize,
 }
 
 impl Default for EntryLimits {
@@ -145,6 +161,7 @@ impl Default for EntryLimits {
             max_site_bytes: DEFAULT_MAX_SITE_RESPONSES * MAX_SITE_RESOURCE,
             max_failure_responses: DEFAULT_MAX_FAILURE_RESPONSES,
             max_failure_bytes: DEFAULT_MAX_FAILURE_RESPONSES * FAILURE_MAX_BODY,
+            max_asset_responses: DEFAULT_MAX_ASSET_RESPONSES,
         }
     }
 }
@@ -230,6 +247,12 @@ pub struct PreauthSnapshot {
     pub failure_bytes_peak: usize,
     /// Failure responses refused by their budget (cumulative).
     pub failure_refused: u64,
+    /// Concurrent embedded-asset responses currently charged to the process.
+    pub asset_responses_current: usize,
+    /// High-water mark of [`Self::asset_responses_current`].
+    pub asset_responses_peak: usize,
+    /// Embedded-asset responses refused by their budget (cumulative).
+    pub asset_refused: u64,
 }
 
 /// The occupied counters behind the global entry budgets.
@@ -253,6 +276,8 @@ struct EntryState {
     failure_bytes: usize,
     failure_responses_peak: usize,
     failure_bytes_peak: usize,
+    asset_responses: usize,
+    asset_responses_peak: usize,
 }
 
 /// The process-wide entry-resource boundary.
@@ -271,6 +296,7 @@ pub(crate) struct EntryAdmission {
     body_timeouts: AtomicU64,
     site_refused: AtomicU64,
     failure_refused: AtomicU64,
+    asset_refused: AtomicU64,
 }
 
 impl EntryAdmission {
@@ -286,6 +312,7 @@ impl EntryAdmission {
             body_timeouts: AtomicU64::new(0),
             site_refused: AtomicU64::new(0),
             failure_refused: AtomicU64::new(0),
+            asset_refused: AtomicU64::new(0),
         }
     }
 
@@ -373,6 +400,15 @@ impl EntryAdmission {
         self.begin_response(ResponseKind::Failure)
     }
 
+    /// Charges one embedded-asset response before the response is built.
+    ///
+    /// Only a slot is charged: the body is already in the binary, so the permit
+    /// guards how many asset writes may be in flight, never how many bytes they
+    /// own.
+    pub(crate) fn begin_asset_response(self: &Arc<Self>) -> Result<ResponsePermit, EntryRefusal> {
+        self.begin_response(ResponseKind::Asset)
+    }
+
     fn begin_response(
         self: &Arc<Self>,
         kind: ResponseKind,
@@ -390,11 +426,21 @@ impl EntryAdmission {
                 FAILURE_MAX_BODY,
                 EntryRefusal::FailureResponses,
             ),
+            // Zero bytes, zero reserve: an asset body is `Bytes::from_static`
+            // over the binary's own pages, so the response owns nothing that
+            // could be charged. The slot bound is the whole policy.
+            ResponseKind::Asset => (
+                self.limits.max_asset_responses,
+                0,
+                0,
+                EntryRefusal::AssetResponses,
+            ),
         };
         let mut state = self.state.lock().expect("guard mutex");
         let (responses, bytes) = match kind {
             ResponseKind::Site => (state.site_responses, state.site_bytes),
             ResponseKind::Failure => (state.failure_responses, state.failure_bytes),
+            ResponseKind::Asset => (state.asset_responses, 0),
         };
         if responses + 1 > max_responses || bytes.saturating_add(reserve) > max_bytes {
             drop(state);
@@ -415,6 +461,11 @@ impl EntryAdmission {
                     state.failure_responses_peak.max(state.failure_responses);
                 state.failure_bytes_peak = state.failure_bytes_peak.max(state.failure_bytes);
             }
+            ResponseKind::Asset => {
+                state.asset_responses += 1;
+                state.asset_responses_peak =
+                    state.asset_responses_peak.max(state.asset_responses);
+            }
         }
         drop(state);
         Ok(ResponsePermit {
@@ -428,6 +479,7 @@ impl EntryAdmission {
         match kind {
             ResponseKind::Site => &self.site_refused,
             ResponseKind::Failure => &self.failure_refused,
+            ResponseKind::Asset => &self.asset_refused,
         }
     }
 
@@ -464,6 +516,8 @@ impl EntryAdmission {
         out.failure_responses_peak = state.failure_responses_peak;
         out.failure_bytes_current = state.failure_bytes;
         out.failure_bytes_peak = state.failure_bytes_peak;
+        out.asset_responses_current = state.asset_responses;
+        out.asset_responses_peak = state.asset_responses_peak;
         drop(state);
         out.accepted_refused = self.accepted_refused.load(Ordering::SeqCst);
         out.accepted_retired = self.accepted_retired.load(Ordering::SeqCst);
@@ -472,6 +526,7 @@ impl EntryAdmission {
         out.body_timeouts = self.body_timeouts.load(Ordering::SeqCst);
         out.site_refused = self.site_refused.load(Ordering::SeqCst);
         out.failure_refused = self.failure_refused.load(Ordering::SeqCst);
+        out.asset_refused = self.asset_refused.load(Ordering::SeqCst);
     }
 }
 
@@ -482,6 +537,9 @@ pub(crate) enum ResponseKind {
     Site,
     /// The deployment's ordinary pre-authentication failure appearance.
     Failure,
+    /// One of the Hub's own embedded assets: the portal, its wasm core, the
+    /// client binary, the extension archive.
+    Asset,
 }
 
 /// One charged body read; releases its slot and bytes when dropped.
@@ -518,6 +576,9 @@ impl Drop for ResponsePermit {
             ResponseKind::Failure => {
                 state.failure_responses = state.failure_responses.saturating_sub(1);
                 state.failure_bytes = state.failure_bytes.saturating_sub(self.bytes);
+            }
+            ResponseKind::Asset => {
+                state.asset_responses = state.asset_responses.saturating_sub(1);
             }
         }
     }

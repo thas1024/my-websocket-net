@@ -1,14 +1,14 @@
-//! WebSocket-carrier acceptance: the node reaches a Hub over `GET /w` alone.
+//! WebSocket-carrier acceptance: the node reaches a Hub over `GET /ws` alone.
 //!
 //! DESIGN.md section 6.1 allows client-to-server data over a WebSocket *or* over
 //! HTTPS `POST`, and section 6.2 allows server-to-client data over a WebSocket,
 //! SSE, or a bounded `POST` response. The shipped node used only the `POST /m`
-//! plus `GET /e` pair, which left a deployment that disables `POST /m` with no
+//! plus `GET /api/stream` pair, which left a deployment that disables `POST /m` with no
 //! carrier at all. This test pins the other choice end to end:
 //!
 //! ```text
 //!   tcp client -> node's forward listener -> node
-//!              -> Hub's GET /w (both directions) -> Hub exit -> echo target
+//!              -> Hub's GET /ws (both directions) -> Hub exit -> echo target
 //! ```
 //!
 //! Nothing here is stubbed and nothing is faked: one real Hub and one real node
@@ -193,7 +193,7 @@ async fn spawn_counted_echo_target(
     (addr, accepts)
 }
 
-/// A forward carried entirely by `GET /w` echoes a client's bytes back.
+/// A forward carried entirely by `GET /ws` echoes a client's bytes back.
 #[tokio::test]
 async fn a_forward_is_carried_over_the_websocket_carrier() {
     init_tracing();
@@ -256,6 +256,12 @@ priority = 1
 [router]
 final = "server"
 
+# The carrier is forced to the WebSocket factory rather than trusted to the
+# document, so this test cannot pass by silently using `POST /m`; the POST
+# fallback set is pinned to the same pair the rig's proxy counts.
+[transport]
+profiles = ["binary"]
+
 # The destination is a raw address in the Hub's own view, which the Hub dials;
 # the node never reaches the target itself on this path.
 [[forwards]]
@@ -282,7 +288,7 @@ destination = {{ type = "address", host = "127.0.0.1", port = {target_port} }}
     assert_eq!(
         hub.session_count(),
         1,
-        "the Hub must hold exactly the session this node authenticated over GET /w"
+        "the Hub must hold exactly the session this node authenticated over GET /ws"
     );
 
     // --- the actual assertion ------------------------------------------------
@@ -306,11 +312,11 @@ destination = {{ type = "address", host = "127.0.0.1", port = {target_port} }}
         .expect("the echo must arrive");
     assert_eq!(
         &echoed, payload,
-        "bytes must survive node -> GET /w -> Hub exit -> echo target and back"
+        "bytes must survive node -> GET /ws -> Hub exit -> echo target and back"
     );
 
     // Section 5.5's periodic liveness check must be non-destructive on this
-    // carrier: the Hub ends a session when a *bound* `GET /w` socket ends, so a
+    // carrier: the Hub ends a session when a *bound* `GET /ws` socket ends, so a
     // health check that opened and dropped a second upgrade would kill the very
     // session it was checking. Probing the carrier in place has to leave both the
     // session and the Hub's lease intact.
@@ -415,6 +421,12 @@ priority = 1
 
 [router]
 final = "server"
+
+# The fallback set this test waits for is the `/m` POST pair the rig's proxy
+# counts, so the carrier is pinned rather than inherited from the shipped
+# default.
+[transport]
+profiles = ["binary"]
 "#,
         socks = socks,
         proxy = proxy_addr,

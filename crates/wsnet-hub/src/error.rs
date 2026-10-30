@@ -37,10 +37,28 @@ pub enum HubStartError {
         /// Operating-system message.
         message: String,
     },
+    /// The enrollment state file exists but cannot be parsed.
+    ///
+    /// Refused rather than replaced with an empty table: an operator whose approvals
+    /// silently vanished could not tell that from a Hub that never had any.
+    #[error("`{path}` is not a readable enrollment state file: {message}")]
+    EnrollState {
+        /// Path that failed.
+        path: String,
+        /// The parser's message.
+        message: String,
+    },
     /// A node's credential file did not hold a 32-byte key.
     #[error("`{path}` does not hold a 32-byte key, in raw or hex form")]
     BadSecret {
         /// Path that failed.
         path: String,
     },
+    /// The site template could not be built from the files this binary carries.
+    ///
+    /// A template is compiled in, so this is a build defect rather than an
+    /// operator mistake — but it is reported like any other startup failure,
+    /// because a Hub whose face failed to load is a Hub that should not serve.
+    #[error("site: {0}")]
+    Site(#[from] wsnet_site::SiteError),
 }

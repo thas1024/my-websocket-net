@@ -12,7 +12,7 @@
 //! left half-open), so the Hub's own carrier grace can run and its target socket
 //! can be retired — that retirement is one of D2's required observations.
 //!
-//! The proxy is deliberately path-aware so `/m`, `/e` and `/w` can be faulted
+//! The proxy is deliberately path-aware so `/m`, `/api/stream` and `/w` can be faulted
 //! independently, and it records what it actually did so the fixture can prove
 //! that the fault it meant to inject is the fault that happened.
 #![allow(dead_code)]
@@ -26,7 +26,10 @@ use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
-use wsnet_transport::{post, SseDecoder};
+use wsnet_transport::{post, Carrier, SseDecoder};
+
+use super::a2_classifier::A2Classifier;
+use wsnet_protocol::{MessageKind, Record};
 
 /// What the proxy does with the joint carrier.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,15 +37,15 @@ pub enum CarrierFault {
     /// Relay every carrier to the real Hub (the established baseline).
     Healthy,
     /// `/m` is answered `200 OK` with an empty body: success without any
-    /// authenticated record. `/e` and `/w` are refused before reaching the Hub,
+    /// authenticated record. `/api/stream` and `/w` are refused before reaching the Hub,
     /// and the established SSE pipe is closed.
     Fake200,
-    /// `/m` is accepted and never answered. `/e` and `/w` are refused, and the
+    /// `/m` is accepted and never answered. `/api/stream` and `/w` are refused, and the
     /// established SSE pipe is closed.
     SilentStall,
     /// The replay discriminator: an authenticated record the proxy genuinely
     /// relayed while the carrier was healthy is answered as the body of every
-    /// faulted `/m`. `/e` and `/w` are refused and the established SSE pipe is
+    /// faulted `/m`. `/api/stream` and `/w` are refused and the established SSE pipe is
     /// closed, exactly as [`CarrierFault::Fake200`] does.
     ///
     /// The body is whatever [`ReplayCapture`] holds at request time; with nothing
@@ -53,7 +56,7 @@ pub enum CarrierFault {
     /// down — it is parked, still relaying whatever the Hub sends (its periodic
     /// keep-alive comments) and never a fresh sealed record — while every `/m`,
     /// including each rebind's authenticated empty health probe, is answered
-    /// `200 OK` with the captured same-session record. Only *new* `/e` and `/w`
+    /// `200 OK` with the captured same-session record. Only *new* `/api/stream` and `/w`
     /// attempts are refused, exactly as in [`CarrierFault::Fake200`].
     ///
     /// This is the fault shape a middlebox makes when it keeps a carrier open,
@@ -80,16 +83,16 @@ pub enum CarrierFault {
     /// `Duplicate`. With nothing released the answer is the bodyless `200` of
     /// [`CarrierFault::Fake200`].
     WithheldFresh,
-    /// Test-only TCP carrier fault: forward complete SSE events and native
-    /// length-prefixed POST response records byte-for-byte except sealed
-    /// envelopes above the legal payload-free control bound. Request bodies and
-    /// all payload-free control records remain forwarded; no decryption occurs.
+    /// Test-only TCP fault with a fixture-owned authenticated kind oracle.
+    /// Suppress only H2N Data, including records smaller than padded controls.
+    /// Control envelopes and signed request bodies remain byte-for-byte intact;
+    /// the oracle never feeds the production session or changes replay state.
     DataOnlySseFilter,
 }
 
 /// Maximum sealed-envelope size of a legal payload-free control record:
 /// record framing is RECORD_OVERHEAD (kind + metadata_len + payload_len +
-/// padding_len = 11 bytes), metadata is bounded to 4 KiB, padding to 1 KiB,
+/// padding_len = 11 bytes), metadata is bounded to 4 KiB, padding to 16 KiB,
 /// and the envelope adds the fixed header and AEAD tag. This is an inclusive
 /// conservative control bound, not a guessed observed Data length.
 const H2N_CONTROL_ENVELOPE_MAX: usize = wsnet_protocol::RECORD_OVERHEAD
@@ -98,12 +101,35 @@ const H2N_CONTROL_ENVELOPE_MAX: usize = wsnet_protocol::RECORD_OVERHEAD
     + wsnet_limits::ENVELOPE_HEADER_LEN
     + wsnet_limits::AEAD_TAG_LEN;
 
-/// Length-only selector for this TCP-only test carrier. The sealed envelope
-/// hides kind; this rejects only frames strictly larger than every legal
-/// payload-free control frame. The fixture excludes UDP/Datagram traffic. No
-/// AEAD decode, authenticated byte edits, or record reconstruction occurs.
-fn is_h2n_data_envelope(envelope: &[u8]) -> bool {
-    envelope.len() > H2N_CONTROL_ENVELOPE_MAX
+/// This is a privileged test-only oracle, not a middlebox capability claim.
+/// Length alone cannot distinguish 16KiB Data from a legal padded control.
+fn is_h2n_data_envelope(envelope: &[u8], requests: &FaultRequests) -> bool {
+    match requests
+        .classifier
+        .as_ref()
+        .expect("DataOnly fault needs a fixture oracle")
+        .is_data(envelope)
+    {
+        Ok(data) => data,
+        Err(_) => {
+            requests.classifier_errors.fetch_add(1, Ordering::SeqCst);
+            // Never discard an unclassified control as though it were Data.
+            // The fixture asserts the error counter, so this cannot pass green.
+            false
+        }
+    }
+}
+
+/// Maps every H2N downlink endpoint to the same codec used by the Node.
+fn carrier_for_downlink_path(path: &str) -> Option<Carrier> {
+    match path {
+        "/m" => Some(Carrier::Post),
+        "/api/events" => Some(Carrier::JsonProfile),
+        "/static/app.html" => Some(Carrier::HtmlProfile),
+        "/static/app.js" => Some(Carrier::JsProfile),
+        "/static/app.css" => Some(Carrier::CssProfile),
+        _ => None,
+    }
 }
 
 /// Decodes exactly one complete, already-delimited SSE event. A framing or
@@ -132,7 +158,7 @@ fn data_only_sse_should_forward(event: &[u8], requests: &FaultRequests) -> bool 
     }
     if envelopes
         .iter()
-        .any(|envelope| is_h2n_data_envelope(envelope))
+        .any(|envelope| is_h2n_data_envelope(envelope, requests))
     {
         requests
             .sse_data_filtered_events
@@ -151,6 +177,11 @@ fn data_only_sse_should_forward(event: &[u8], requests: &FaultRequests) -> bool 
 /// What the fault proxy actually did, for the evidence table.
 #[derive(Default)]
 pub struct FaultRequests {
+    pub classifier: Option<A2Classifier>,
+    /// Diagnostic fault variant: keep POST/profile Data while dropping SSE Data.
+    /// False preserves every existing DataOnlySseFilter case.
+    pub sse_data_only: AtomicBool,
+    pub classifier_errors: AtomicUsize,
     pub post: AtomicUsize,
     pub post_data: AtomicUsize,
     pub post_empty: AtomicUsize,
@@ -225,6 +256,16 @@ pub struct FaultRequests {
     pub post_data_forwarded_controls: AtomicUsize,
     /// POST responses with unsupported/non-fixed framing (invalid fixture).
     pub post_data_unframed_responses: AtomicUsize,
+    /// Complete profile-coded downlink responses examined by the selector.
+    pub profile_data_filtered_bodies: AtomicUsize,
+    /// Large profile-coded H2N envelopes suppressed by the selector.
+    pub profile_data_filtered_envelopes: AtomicUsize,
+    /// Control envelopes retained byte-for-byte inside profile responses.
+    pub profile_data_forwarded_controls: AtomicUsize,
+    /// Profile-coded responses rejected because decoding/framing failed.
+    pub profile_data_invalid_responses: AtomicUsize,
+    /// Requests routed to a supported profile endpoint while DataOnly was armed.
+    pub profile_data_selected_paths: AtomicUsize,
 }
 
 impl FaultRequests {
@@ -294,7 +335,7 @@ impl FaultRequests {
 
     pub fn data_only_snapshot(&self) -> String {
         format!(
-            "{{\"sse_data_filtered_events\":{},\"sse_data_filtered_bytes\":{},\"sse_data_forwarded_events\":{},\"sse_data_invalid_events\":{},\"post_data_filtered_bodies\":{},\"post_data_filtered_envelopes\":{},\"post_data_invalid_responses\":{},\"post_data_forwarded_controls\":{},\"post_data_unframed_responses\":{}}}",
+            "{{\"sse_data_filtered_events\":{},\"sse_data_filtered_bytes\":{},\"sse_data_forwarded_events\":{},\"sse_data_invalid_events\":{},\"post_data_filtered_bodies\":{},\"post_data_filtered_envelopes\":{},\"post_data_invalid_responses\":{},\"post_data_forwarded_controls\":{},\"post_data_unframed_responses\":{},\"profile_data_filtered_bodies\":{},\"profile_data_filtered_envelopes\":{},\"profile_data_forwarded_controls\":{},\"profile_data_invalid_responses\":{},\"profile_data_selected_paths\":{}}}",
             self.sse_data_filtered_events.load(Ordering::SeqCst),
             self.sse_data_filtered_bytes.load(Ordering::SeqCst),
             self.sse_data_forwarded_events.load(Ordering::SeqCst),
@@ -304,6 +345,11 @@ impl FaultRequests {
             self.post_data_invalid_responses.load(Ordering::SeqCst),
             self.post_data_forwarded_controls.load(Ordering::SeqCst),
             self.post_data_unframed_responses.load(Ordering::SeqCst),
+            self.profile_data_filtered_bodies.load(Ordering::SeqCst),
+            self.profile_data_filtered_envelopes.load(Ordering::SeqCst),
+            self.profile_data_forwarded_controls.load(Ordering::SeqCst),
+            self.profile_data_invalid_responses.load(Ordering::SeqCst),
+            self.profile_data_selected_paths.load(Ordering::SeqCst),
         )
     }
 }
@@ -720,7 +766,7 @@ async fn spawn_joint_carrier_fault_proxy(
                 let mode = *fault.borrow();
                 let length = content_length(&head);
                 match path.as_str() {
-                    "/w" => {
+                    "/ws" => {
                         requests.websocket.fetch_add(1, Ordering::SeqCst);
                         if mode != CarrierFault::Healthy {
                             requests.websocket_refused.fetch_add(1, Ordering::SeqCst);
@@ -734,12 +780,13 @@ async fn spawn_joint_carrier_fault_proxy(
                             length,
                             fault.clone(),
                             false,
+                            None,
                             requests.clone(),
                             capture.clone(),
                         )
                         .await;
                     }
-                    "/e" => {
+                    "/api/stream" => {
                         requests.sse.fetch_add(1, Ordering::SeqCst);
                         if mode != CarrierFault::Healthy {
                             requests.sse_refused.fetch_add(1, Ordering::SeqCst);
@@ -753,6 +800,7 @@ async fn spawn_joint_carrier_fault_proxy(
                             length,
                             fault.clone(),
                             true,
+                            None,
                             requests.clone(),
                             capture.clone(),
                         )
@@ -802,6 +850,7 @@ async fn spawn_joint_carrier_fault_proxy(
                                         length,
                                         fault.clone(),
                                         false,
+                                        Some(Carrier::Post),
                                         requests.clone(),
                                         capture.clone(),
                                     )
@@ -893,6 +942,7 @@ async fn spawn_joint_carrier_fault_proxy(
                                     length,
                                     fault.clone(),
                                     false,
+                                    Some(Carrier::Post),
                                     requests.clone(),
                                     capture.clone(),
                                 )
@@ -945,6 +995,28 @@ async fn spawn_joint_carrier_fault_proxy(
                             }
                         }
                     }
+                    _ if carrier_for_downlink_path(&path).is_some() => {
+                        let carrier =
+                            carrier_for_downlink_path(&path).expect("matched profile path");
+                        let filter = (mode == CarrierFault::DataOnlySseFilter).then_some(carrier);
+                        if filter.is_some() {
+                            requests
+                                .profile_data_selected_paths
+                                .fetch_add(1, Ordering::SeqCst);
+                        }
+                        forward_once(
+                            &mut client,
+                            hub,
+                            &head,
+                            length,
+                            fault.clone(),
+                            false,
+                            filter,
+                            requests.clone(),
+                            capture.clone(),
+                        )
+                        .await;
+                    }
                     _ => {
                         refuse(&mut client).await;
                     }
@@ -953,6 +1025,147 @@ async fn spawn_joint_carrier_fault_proxy(
         }
     });
     addr
+}
+
+// Decode HTTP chunk framing before editing SSE events. Dropping raw SSE bytes
+// inside an unchanged HTTP chunk would corrupt the chunk length and kill a
+// supposedly healthy control carrier. The client side is close-delimited SSE.
+async fn chunk_line<R: tokio::io::AsyncRead + Unpin>(reader: &mut R) -> std::io::Result<Vec<u8>> {
+    let mut line = Vec::new();
+    for _ in 0..1024 {
+        line.push(reader.read_u8().await?);
+        if line.ends_with(b"\r\n") {
+            line.truncate(line.len() - 2);
+            return Ok(line);
+        }
+    }
+    Err(std::io::Error::new(
+        std::io::ErrorKind::InvalidData,
+        "fixture HTTP chunk line too long",
+    ))
+}
+
+async fn chunk_payload<R: tokio::io::AsyncRead + Unpin>(
+    reader: &mut R,
+) -> std::io::Result<Option<Vec<u8>>> {
+    let line = chunk_line(reader).await?;
+    let size = std::str::from_utf8(&line)
+        .ok()
+        .and_then(|line| usize::from_str_radix(line.split(';').next()?.trim(), 16).ok())
+        .filter(|size| *size <= wsnet_limits::MAX_HTTP_BODY)
+        .ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "invalid fixture chunk size",
+            )
+        })?;
+    if size == 0 {
+        for _ in 0..64 {
+            if chunk_line(reader).await?.is_empty() {
+                return Ok(None);
+            }
+        }
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "too many fixture trailers",
+        ));
+    }
+    let mut payload = vec![0; size];
+    reader.read_exact(&mut payload).await?;
+    let mut end = [0; 2];
+    reader.read_exact(&mut end).await?;
+    if end != *b"\r\n" {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "invalid fixture chunk ending",
+        ));
+    }
+    Ok(Some(payload))
+}
+
+async fn forward_oracle_sse(
+    client: &mut TcpStream,
+    upstream: &mut TcpStream,
+    head: &[u8],
+    fault: watch::Receiver<CarrierFault>,
+    requests: &FaultRequests,
+) {
+    let text = String::from_utf8_lossy(head);
+    let chunked = text.lines().any(|line| {
+        line.split_once(':').is_some_and(|(key, value)| {
+            key.eq_ignore_ascii_case("transfer-encoding")
+                && value.trim().eq_ignore_ascii_case("chunked")
+        })
+    });
+    let mut output = String::new();
+    for line in text.lines().filter(|line| !line.is_empty()) {
+        if line.split_once(':').is_some_and(|(key, _)| {
+            ["transfer-encoding", "content-length", "connection"]
+                .iter()
+                .any(|name| key.eq_ignore_ascii_case(name))
+        }) {
+            continue;
+        }
+        output.push_str(line);
+        output.push_str("\r\n");
+    }
+    output.push_str("connection: close\r\n\r\n");
+    if client.write_all(output.as_bytes()).await.is_err() {
+        return;
+    }
+    let mut reader = tokio::io::BufReader::new(upstream);
+    let mut pending = Vec::new();
+    loop {
+        let payload = if chunked {
+            match chunk_payload(&mut reader).await {
+                Ok(Some(payload)) => payload,
+                Ok(None) => break,
+                Err(_) => {
+                    requests
+                        .sse_data_invalid_events
+                        .fetch_add(1, Ordering::SeqCst);
+                    return;
+                }
+            }
+        } else {
+            let mut bytes = vec![0; 8192];
+            match reader.read(&mut bytes).await {
+                Ok(0) => break,
+                Ok(size) => {
+                    bytes.truncate(size);
+                    bytes
+                }
+                Err(_) => return,
+            }
+        };
+        pending.extend_from_slice(&payload);
+        if pending.len() > wsnet_limits::MAX_HTTP_BODY {
+            requests
+                .sse_data_invalid_events
+                .fetch_add(1, Ordering::SeqCst);
+            return;
+        }
+        while let Some(end) = sse_event_end(&pending) {
+            let event: Vec<_> = pending.drain(..end).collect();
+            let mode = *fault.borrow();
+            if !matches!(
+                mode,
+                CarrierFault::Healthy | CarrierFault::DataOnlySseFilter
+            ) {
+                return;
+            }
+            if (mode == CarrierFault::Healthy || data_only_sse_should_forward(&event, requests))
+                && client.write_all(&event).await.is_err()
+            {
+                return;
+            }
+        }
+    }
+    if !pending.is_empty() {
+        requests
+            .sse_data_invalid_events
+            .fetch_add(1, Ordering::SeqCst);
+    }
 }
 
 /// Relays one request to the real Hub.
@@ -968,6 +1181,7 @@ async fn forward_once(
     length: Option<usize>,
     mut fault: watch::Receiver<CarrierFault>,
     stream: bool,
+    downlink_carrier: Option<Carrier>,
     requests: Arc<FaultRequests>,
     capture: Option<Arc<ReplayCapture>>,
 ) {
@@ -977,10 +1191,38 @@ async fn forward_once(
     if upstream.write_all(head).await.is_err() {
         return;
     }
+    let path = String::from_utf8_lossy(head)
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .split_whitespace()
+        .nth(1)
+        .unwrap_or_default()
+        .to_string();
+    let request_carrier = carrier_for_downlink_path(&path);
+    // An already in-flight healthy poll must also filter its response if the
+    // fault is armed while it waits upstream.
+    let downlink_carrier = downlink_carrier.or(request_carrier);
+    let mut auth_record = None;
     if let Some(length) = length {
         let mut body = vec![0u8; length];
         if client.read_exact(&mut body).await.is_err() || upstream.write_all(&body).await.is_err() {
             return;
+        }
+        if let (Some(oracle), Some(carrier)) = (requests.classifier.as_ref(), request_carrier) {
+            if let Ok(records) = carrier.decode(&body) {
+                for bytes in records {
+                    if let Ok(record) = Record::decode(&bytes) {
+                        if record.kind == MessageKind::Auth {
+                            if oracle.observe_auth(&record).is_err() {
+                                requests.classifier_errors.fetch_add(1, Ordering::SeqCst);
+                                return;
+                            }
+                            auth_record = Some(record);
+                        }
+                    }
+                }
+            }
         }
     }
     if upstream.flush().await.is_err() {
@@ -989,6 +1231,10 @@ async fn forward_once(
     let Some(response_head) = read_head(&mut upstream).await else {
         return;
     };
+    if stream && requests.classifier.is_some() {
+        forward_oracle_sse(client, &mut upstream, &response_head, fault, &requests).await;
+        return;
+    }
     if stream && client.write_all(&response_head).await.is_err() {
         return;
     }
@@ -1168,40 +1414,103 @@ async fn forward_once(
         Some(length) => {
             let mut body = vec![0u8; length];
             if upstream.read_exact(&mut body).await.is_ok() {
-                let filter_post = !stream && *fault.borrow() == CarrierFault::DataOnlySseFilter;
-                if filter_post {
-                    requests
-                        .post_data_filtered_bodies
-                        .fetch_add(1, Ordering::SeqCst);
-                    match post::decode(&body) {
+                if let Some(auth) = auth_record.as_ref() {
+                    let oracle = requests
+                        .classifier
+                        .as_ref()
+                        .expect("observed Auth has oracle");
+                    let response = request_carrier
+                        .and_then(|carrier| carrier.decode(&body).ok())
+                        .and_then(|records| {
+                            records.into_iter().find_map(|bytes| {
+                                Record::decode(&bytes)
+                                    .ok()
+                                    .filter(|record| record.kind == MessageKind::AuthOk)
+                            })
+                        });
+                    if response
+                        .as_ref()
+                        .is_none_or(|reply| oracle.observe_authok(auth, reply).is_err())
+                    {
+                        requests.classifier_errors.fetch_add(1, Ordering::SeqCst);
+                        return;
+                    }
+                    // Bootstrap is unsealed and was authenticated above. Never run
+                    // it through the sealed H2N classifier, including on reconnect.
+                    if client.write_all(&response_head).await.is_ok() {
+                        let _ = client.write_all(&body).await;
+                        let _ = client.flush().await;
+                    }
+                    return;
+                }
+                let filter_carrier = downlink_carrier.filter(|_| {
+                    *fault.borrow() == CarrierFault::DataOnlySseFilter
+                        && !requests.sse_data_only.load(Ordering::SeqCst)
+                });
+                if let Some(carrier) = filter_carrier {
+                    let profile = !matches!(carrier, Carrier::Post);
+                    if profile {
+                        requests
+                            .profile_data_filtered_bodies
+                            .fetch_add(1, Ordering::SeqCst);
+                    } else {
+                        requests
+                            .post_data_filtered_bodies
+                            .fetch_add(1, Ordering::SeqCst);
+                    }
+                    match carrier.decode(&body) {
                         Ok(envelopes) => {
                             let mut kept = Vec::with_capacity(envelopes.len());
                             for envelope in envelopes {
-                                if is_h2n_data_envelope(&envelope) {
-                                    requests
-                                        .post_data_filtered_envelopes
-                                        .fetch_add(1, Ordering::SeqCst);
+                                if is_h2n_data_envelope(&envelope, &requests) {
+                                    if profile {
+                                        requests
+                                            .profile_data_filtered_envelopes
+                                            .fetch_add(1, Ordering::SeqCst);
+                                    } else {
+                                        requests
+                                            .post_data_filtered_envelopes
+                                            .fetch_add(1, Ordering::SeqCst);
+                                    }
                                 } else {
-                                    requests
-                                        .post_data_forwarded_controls
-                                        .fetch_add(1, Ordering::SeqCst);
+                                    if profile {
+                                        requests
+                                            .profile_data_forwarded_controls
+                                            .fetch_add(1, Ordering::SeqCst);
+                                    } else {
+                                        requests
+                                            .post_data_forwarded_controls
+                                            .fetch_add(1, Ordering::SeqCst);
+                                    }
                                     kept.push(envelope);
                                 }
                             }
-                            let filtered = match post::encode(&kept) {
+                            let filtered = match carrier.encode(&kept) {
                                 Ok(bytes) => bytes,
                                 Err(_) => {
-                                    requests
-                                        .post_data_invalid_responses
-                                        .fetch_add(1, Ordering::SeqCst);
+                                    if profile {
+                                        requests
+                                            .profile_data_invalid_responses
+                                            .fetch_add(1, Ordering::SeqCst);
+                                    } else {
+                                        requests
+                                            .post_data_invalid_responses
+                                            .fetch_add(1, Ordering::SeqCst);
+                                    }
                                     return;
                                 }
                             };
                             let Some(head) = replace_content_length(&response_head, filtered.len())
                             else {
-                                requests
-                                    .post_data_unframed_responses
-                                    .fetch_add(1, Ordering::SeqCst);
+                                if profile {
+                                    requests
+                                        .profile_data_invalid_responses
+                                        .fetch_add(1, Ordering::SeqCst);
+                                } else {
+                                    requests
+                                        .post_data_unframed_responses
+                                        .fetch_add(1, Ordering::SeqCst);
+                                }
                                 return;
                             };
                             if client.write_all(&head).await.is_err() {
@@ -1212,9 +1521,15 @@ async fn forward_once(
                             return;
                         }
                         Err(_) => {
-                            requests
-                                .post_data_invalid_responses
-                                .fetch_add(1, Ordering::SeqCst);
+                            if profile {
+                                requests
+                                    .profile_data_invalid_responses
+                                    .fetch_add(1, Ordering::SeqCst);
+                            } else {
+                                requests
+                                    .post_data_invalid_responses
+                                    .fetch_add(1, Ordering::SeqCst);
+                            }
                             // A malformed response cannot bypass the selector by
                             // falling back to transparent forwarding.
                             return;
@@ -1234,11 +1549,19 @@ async fn forward_once(
             }
         }
         None => {
-            let filter_post = !stream && *fault.borrow() == CarrierFault::DataOnlySseFilter;
-            if filter_post {
-                requests
-                    .post_data_unframed_responses
-                    .fetch_add(1, Ordering::SeqCst);
+            let filter_response = downlink_carrier.is_some()
+                && *fault.borrow() == CarrierFault::DataOnlySseFilter
+                && !requests.sse_data_only.load(Ordering::SeqCst);
+            if filter_response {
+                if downlink_carrier.is_some_and(|carrier| !matches!(carrier, Carrier::Post)) {
+                    requests
+                        .profile_data_invalid_responses
+                        .fetch_add(1, Ordering::SeqCst);
+                } else {
+                    requests
+                        .post_data_unframed_responses
+                        .fetch_add(1, Ordering::SeqCst);
+                }
                 // Unsupported response framing is invalid under the selector;
                 // never fall back to a transparent byte relay.
                 return;
@@ -1406,6 +1729,125 @@ fn replace_content_length(head: &[u8], length: usize) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn authenticated_data_selector_preserves_maximum_padded_controls_on_every_profile() {
+        use wsnet_crypto::{seal, Direction, EnvelopeContext, PacketNoAllocator, Psk};
+        use wsnet_protocol::Canonical;
+        use wsnet_session::{auth_mac, authok_mac, session_keys, AuthFields, AuthOkFields};
+
+        let psk = Psk::from_bytes([0x5a; 32]);
+        let auth = AuthFields {
+            version: 1,
+            hub_id: "fixture-hub".into(),
+            key_id: "fixture-key".into(),
+            node_id: "fixture-node".into(),
+            attempt_id: [1; 16],
+            candidate_group_id: [2; 16],
+            ts: 1000,
+            nonce: [3; 32],
+            capabilities: vec![],
+        };
+        let auth_mac = auth_mac(&psk, &auth);
+        let auth_record = Record::new(MessageKind::Auth, auth.to_canonical(&auth_mac));
+        let authok = AuthOkFields {
+            attempt_id: auth.attempt_id,
+            capabilities: vec![],
+            expires_at: 2000,
+            server_nonce: [4; 32],
+            session_epoch: [5; 16],
+            session_id: [6; 16],
+        };
+        let ok_mac = authok_mac(&psk, &auth_mac, &authok);
+        let ok_record = Record::new(MessageKind::AuthOk, authok.to_canonical(&ok_mac));
+        let oracle = A2Classifier::new([0x5a; 32]);
+        oracle.observe_auth(&auth_record).unwrap();
+        oracle.observe_authok(&auth_record, &ok_record).unwrap();
+        let keys = session_keys(&psk, &auth, &authok);
+        let ctx = EnvelopeContext::new(&auth.hub_id, authok.session_id, authok.session_epoch);
+        let numbers = PacketNoAllocator::new();
+        let mut control = Record::new(MessageKind::Ping, Canonical::empty_object());
+        control.padding_len = wsnet_limits::MAX_PADDING as u16;
+        let data = Record::with_payload(
+            MessageKind::Data,
+            Canonical::empty_object(),
+            vec![7; 15 * 1024],
+        );
+        let sealed = |record: &Record| {
+            seal(
+                keys.message_key(Direction::ServerToClient),
+                &ctx,
+                Direction::ServerToClient,
+                numbers.allocate().unwrap(),
+                &record.encode().unwrap(),
+            )
+            .unwrap()
+        };
+        let control = sealed(&control);
+        let data = sealed(&data);
+        assert!(data.len() < control.len());
+        assert!(
+            data.len() <= H2N_CONTROL_ENVELOPE_MAX,
+            "old length-only selection misses this real Data"
+        );
+        let requests = FaultRequests {
+            classifier: Some(oracle.clone()),
+            ..FaultRequests::default()
+        };
+        for carrier in [
+            Carrier::Post,
+            Carrier::JsonProfile,
+            Carrier::HtmlProfile,
+            Carrier::JsProfile,
+            Carrier::CssProfile,
+        ] {
+            let body = carrier.encode(&[control.clone(), data.clone()]).unwrap();
+            let records = carrier.decode(&body).unwrap();
+            let kept: Vec<_> = records
+                .into_iter()
+                .filter(|record| !is_h2n_data_envelope(record, &requests))
+                .collect();
+            assert_eq!(kept, vec![control.clone()], "profile {carrier:?}");
+            assert_eq!(
+                carrier.decode(&carrier.encode(&kept).unwrap()).unwrap(),
+                kept
+            );
+        }
+        let control_event = wsnet_transport::sse::encode(std::slice::from_ref(&control)).unwrap();
+        let data_event = wsnet_transport::sse::encode(std::slice::from_ref(&data)).unwrap();
+        assert!(data_only_sse_should_forward(&control_event, &requests));
+        assert!(!data_only_sse_should_forward(&data_event, &requests));
+        assert_eq!(requests.sse_data_filtered_events.load(Ordering::SeqCst), 1);
+        assert_eq!(requests.classifier_errors.load(Ordering::SeqCst), 0);
+        assert!(
+            oracle.is_data(&data).unwrap(),
+            "classification must not consume replay state"
+        );
+        let mut tampered = data;
+        *tampered.last_mut().unwrap() ^= 1;
+        assert!(oracle.is_data(&tampered).is_err());
+    }
+
+    #[tokio::test]
+    async fn sse_http_chunks_are_decoded_before_event_filtering() {
+        let events = b"data: AQID\n\ndata: BAUG\n\n";
+        // Two events coalesced into one HTTP chunk, with an extension and trailer.
+        let wire = format!(
+            "{:x};fixture=1\r\n{}\r\n0\r\nx-fixture: end\r\n\r\n",
+            events.len(),
+            std::str::from_utf8(events).unwrap()
+        );
+        let mut reader = wire.as_bytes();
+        let decoded = chunk_payload(&mut reader).await.unwrap().unwrap();
+        assert_eq!(decoded, events);
+        assert_eq!(
+            SseDecoder::new().feed(&decoded).unwrap(),
+            vec![vec![1, 2, 3], vec![4, 5, 6]]
+        );
+        assert_eq!(chunk_payload(&mut reader).await.unwrap(), None);
+        let mut invalid: &[u8] = b"1\r\naXX";
+        assert!(chunk_payload(&mut invalid).await.is_err());
+    }
 
     /// The capture evidence claims a SHA-256, so the digest itself is pinned
     /// against the FIPS 180-4 vectors.

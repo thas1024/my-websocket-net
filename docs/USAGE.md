@@ -1,28 +1,29 @@
 # wsnet 各端用法与 Local Forward 设计契约
 
-> 状态：本文是**接口契约**。`wsnet`/`wsnetd` 二进制、配置 schema、控制面与 Local Forward 均已实现并有测试；实现进度与已知缺口见 [README](../README.md)。
+> 状态：本文记录当前操作接口与行为边界。当前源码使用单一 `wsnet` 二进制，`wsnet hub ...` 启动 Hub、`wsnet run` 启动客户端；不再以规划中的独立 `wsnetd` 为当前 CLI。源码存在或开发账曾关闭不等于当前工作树已重新验收。具体当前范围与验收证据见 [开发清单](DEVELOPMENT-PLAN.md)，开发入口见 [AGENTS](../AGENTS.md)。
 >
-> 本文写于仓库还只有文档时，因此个别条目描述的是目标行为；凡是与 README 冲突的地方，以 README 列出的"已知缺口"为准。
+> 旧版 `wsnetd check/serve` 和本文早期的“计划 CLI”是历史设计，不可照抄；部署迁移为同一 `wsnet` 可执行文件，通过 `wsnet hub check/serve` 操作 Hub。
 
 ## 1. 各端职责
 
 | 端 | 用法 |
 | --- | --- |
 | nginx / Web 站点 | 公网监听 443、终结标准 TLS；精确转发 wsnet 载体路径，其他路径提供正常站点 |
-| Hub（规划二进制 `wsnetd`） | 认证节点、维护 lease/服务目录/ACL、编排流与中转，可作为直接出口 |
-| 节点（规划二进制 `wsnet`） | 主动连接一个或多个 Hub，提供本地 SOCKS5、发布服务、接受授权出口/中转请求 |
+| Hub（`wsnet hub`） | 认证节点、维护 lease/服务目录/ACL、编排流与中转，可作为直接出口 |
+| 节点（`wsnet run`） | 主动连接一个或多个 Hub，提供本地 SOCKS5、发布服务、接受授权出口/中转请求 |
 | 本地应用 | 通过 SOCKS5 访问普通地址；通过 Local Forward 访问“节点 + 服务名” |
 | 本地管理 CLI | 仅经本机 IPC 控制运行中的 `wsnet`，查看服务并增删临时 forward，不开放公网管理 API |
 
-## 2. 计划 CLI
+## 2. 当前 CLI 与迁移
 
 ```text
-wsnetd check --config /etc/wsnet/server.toml
-wsnetd serve --config /etc/wsnet/server.toml
+wsnet hub check --config /etc/wsnet/server.toml
+wsnet hub serve --config /etc/wsnet/server.toml
 
 wsnet check --config ~/.config/wsnet/client.toml
 wsnet run --config ~/.config/wsnet/client.toml
-wsnet status
+wsnet status [--endpoint ENDPOINT]
+wsnet status --json [--endpoint ENDPOINT]
 wsnet services list [--hub HUB] [--node NODE]
 wsnet forward add ...
 wsnet forward list
@@ -30,19 +31,36 @@ wsnet forward remove NAME
 wsnet keygen --node NODE
 ```
 
-`wsnet status/services/forward` 通过 Unix domain socket（Windows 为 named pipe）访问同一用户的本地守护进程。IPC 文件权限默认仅当前 OS 用户可读写；不得把该控制接口绑定公网 TCP。
+`wsnet` 是一个二进制的两个运行角色：`wsnet hub ...` 进入 Hub 子命令，`wsnet run` 运行 Node 客户端。早期文档里的独立 `wsnetd` 与“计划 CLI”仅为历史草案；将旧 `wsnetd check/serve` 操作迁移为 `wsnet hub check/serve`，并使用当前同一个 `wsnet` 可执行文件。旧 `wsnetd` 文件名不是当前源码承诺的兼容入口。
+
+`wsnet status/services/forward` 通过 Unix domain socket（Windows 为 named pipe）访问同一用户的本地控制服务。IPC 文件权限/绑定范围依操作系统与配置实现，不在此推断跨平台 ACL 等价；不得把该控制接口绑定公网 TCP。
 
 动态 `forward add` 默认只存内存，进程重启即消失；持久 forward 写进配置文件 `[[forwards]]`，CLI 不自动改写主配置。
 
 `wsnet status` 报告 `streams open`／`forwards active`／`services published`／`control requests` 四个真实计数。控制面 wire 上另有 `bytes_sent`／`bytes_received`，但当前实现没有载体字节计数生产者（daemon 用默认值填这两个字段），`status` 会明确打印 `bytes counters not wired`，而不是用默认 0 冒充流量；本波 traffic 证据是 `forward list` 的 `flows=N`（连接前后回落）与真实 TCP/UDP 目标侧观测到的收/发字节，本文不承诺累计字节统计（真载体物理计量另归后续 scope）。
+
+### 2.1 机器可读状态
+
+`wsnet status --json` 使用与文本模式相同的本机 IPC 与 `--endpoint` 选择规则；不连远程管理 API，不读取客户端配置或密钥。成功时 stdout 只有一行完整 JSON（加换行），诊断写 stderr；连接失败、非法 endpoint、daemon 拒绝或不匹配的回复均沿用非零退出码，stdout 为空，不输出伪造的成功对象。省略 `--json` 保持原人读文本。
+
+```json
+{"schema":"wsnet.status/v1","endpoint":"wsnet-example","daemon":"running","node_id":"client-a","uptime_secs":12,"hubs":[{"hub_id":"hub-a","state":"ready"}],"counters":{"streams_open":0,"forwards_active":0,"services_published":0,"control_requests":3,"bytes_sent":null,"bytes_received":null},"unavailable":["counters.bytes_sent","counters.bytes_received"],"unavailable_reason":"no carrier byte accounting producer in this build"}
+```
+
+- `schema` 固定为 `wsnet.status/v1`；同版本可增加字段，消费者不应依赖字段顺序。
+- `endpoint` 为实际使用的本机控制端点（Windows 是去除 `\\.\pipe\` 前缀的 pipe 名，Unix 是 socket 路径），不是 Hub URL。
+- `daemon`：`starting`、`running`、`stopping`。`hubs` 保留控制回复顺序；`state` 为 `offline`、`authenticating`、`binding`、`hello_pending`、`ready`、`degraded`、`closed`，无 Hub 时为空数组。
+- `uptime_secs` 与四个已接线计数是非负整数；真实零仍为 `0`。字节计数在本构建中**始终为 `null`**并列入 `unavailable`，是否可用不根据数值为零或非零猜测。它们不是流量为零的证据；未来接线须显式更新能力与对应测试。
+- JSON 保留完整的 u64 十进制数；JavaScript 等以双精度解析数字的消费者应注意超过 2^53 的精度边界，必要时使用支持大整数的解析器。
+- 输出不含 PSK、载体闸门令牌、密钥路径或客户端配置；节点和 Hub 身份与 endpoint 是本机状态的公开部分。
 
 ## 3. Hub 与节点启动
 
 ### 3.1 Hub
 
 ```bash
-wsnetd check --config /etc/wsnet/server.toml
-wsnetd serve --config /etc/wsnet/server.toml
+wsnet hub check --config /etc/wsnet/server.toml
+wsnet hub serve --config /etc/wsnet/server.toml
 ```
 
 Hub 后端只监听 loopback / Unix socket，由 nginx 对外暴露标准 HTTPS、SSE、WebSocket。节点凭据和 ACL 必须显式配置，默认不允许任意节点互为中转。
@@ -159,6 +177,233 @@ auth_nonce_witness = "/var/lib/wsnet/auth-nonce-witness.state"
 - 门控验收：`crates/wsnet-auth-store/tests/networked_processes.rs` 与 `crates/wsnet-hub/tests/hub.rs` 里的
   `two_hubs_on_a_networked_authority_accept_the_same_auth_only_once` 需要一台服务器。设 `WSNET_TEST_PG_DSN`
   才会跑；设 `WSNET_REQUIRE_PG=1` 时缺少 DSN 会**失败**而不是跳过，脚本 `/root/remote_pg_test.sh` 就是这么调的。
+
+### 3.4 部署闸门、自助注册与管理页
+
+三样东西，一套流程。**闸门密钥**让扫描器无法把部署和普通站点区分开；**自助注册**让客户端自己申请节点 ID 与 PSK，
+不必由运维手工生成再想办法传过去；**管理页**在独立端口上批准、撤销与维护 ACL。
+
+Hub 侧配置（`server.toml`）：
+
+```toml
+[server.gate]
+key_file = "/etc/wsnet/gate.key"   # 或者 key = "…"；至少 16 个字符
+
+[server.enroll]
+enabled = true
+state_file = "/var/lib/wsnet/enroll.json"
+
+[server.admin]
+listen = "127.0.0.1:18444"         # 想对外就配 allow_from
+key_file = "/etc/wsnet/admin.key"
+allow_from = []                    # listen 不是 loopback 时必填，例如 ["192.168.100.0/24"]
+```
+
+`[server.admin] allow_from` 是**真的在检查**的，不只是 schema 校验：监听器带连接来源信息，
+来自列表外地址的请求在凭据校验之前就被 `403` 拒掉（不是 `401`——否则操作员会看到一个永远不接受
+正确密码的凭据框）。列表为空时不做来源过滤，此时绑定地址就是全部边界；写了列表就穷尽适用，
+连 `127.0.0.1` 也要点名才放行。这是唯一做来源过滤的监听器：客户端端口在反向代理后面，
+所有对端都表现为 `127.0.0.1`，在那里检查来源没有意义。
+
+`wsnet hub check --config …` 会把三段逐条报告出来（`gate` / `enrollment` / `management`），配置写错在这里就会失败，
+而不是等到第一个客户端连不上。
+
+#### 3.4.1 闸门：没带密钥就是 404
+
+配了 `[server.gate]` 之后，没带闸门密钥的请求——`/ws`、`/m`、`/api/stream`、`/portal/`、`/download/`、`/api/*`、任何未知路径——都得到
+与"路径不存在"**逐字节相同**的 404。这不是状态码层面的伪装：body、`Content-Length`、`Content-Type` 全部一致。
+
+**唯一的例外是站点本身**（`GET`/`HEAD` 打在站点真有的路径上）：`/`、`/style.css`、`/robots.txt` 这些不带密钥也回
+`200`。理由很直接——一个自称是网站、却连 `GET /` 都用同一张 404 打发的部署，没有对来访者说过任何可验证的话。
+所以闸门保护的是**除站点以外的一切**：载体、门户、下载、节点名单、管理 API。陌生人找到端口，看到的是一个网站。
+写入不算：`POST /` 不带密钥仍然是 404，站点是给人看的东西，不是给人写的东西。
+
+客户端携带方式，按场景选一个：
+
+| 场景 | 头部 |
+| --- | --- |
+| 原生客户端（`wsnet run` / `wsnet enroll`） | `X-Wsnet-Gate: <key>`，写在 `[[servers]] gate` 或 `gate_file` |
+| curl / 脚本 | `-H "X-Wsnet-Gate: $(cat gate.key)"` |
+| 浏览器 | `Authorization: Basic`，任意一半字段填密钥即可 |
+| 浏览器 WebSocket（门户） | `?gate=<key>` 放在升级 URL 上，见下 |
+
+**没有 cookie。** 门户需要的密钥由 `/enter` 交给页面，页面自己保存、自己出示：
+
+1. 打开 `https://<hub>/enter`，浏览器弹出凭据框——**用户名或密码任一**填闸门密钥即可；
+2. 校验通过后 Hub 返回 303，`Location` 是 `/portal/#gate=<key>`。密钥放在 **fragment** 里，因为 fragment
+   永不被浏览器发往服务器；换成 `?gate=` 就会明文落进 nginx 的 `$request` 日志；
+3. 页面读到之后立刻 `replaceState` 把地址栏里的 fragment 擦掉，把密钥存进 `localStorage`（和它一直存着的
+   节点 PSK 同一处），此后每个 `fetch` 都带 `Authorization: Basic`；
+4. 需要开 `WebSocket` 时，页面把**同一把密钥**拼进升级 URL（`?gate=<key>`，下一节），因为浏览器**任何上下文都不能**给握手设头。
+
+不想走 `/enter` 也可以：直接把密钥粘进门户的 **gate key** 输入框，它同样会被记住。轮换闸门密钥后，
+两边都要重新给一次。
+
+`/enter` 是整个部署里**唯一**会回 `401` 的路径。想彻底不要这个入口，设 `enter = false`——那时浏览器只能靠
+`Authorization: Basic` 访问 HTTP 部分，WebSocket 走不通，门户在闸门开启时无法使用。
+
+##### 浏览器怎么在握手上带密钥 `?gate=`
+
+浏览器**任何上下文**都不能给 `WebSocket` 握手设头：页面不行，扩展的 offscreen 文档也不行。而后者还是
+`chrome-extension://…`，跟 Hub 不同源，连 cookie 这条路都没有（何况闸门已经不发 cookie 了）。
+
+做法就是普通 HTTP 的走法换个位置：**把同一把闸门密钥放进升级 URL 的 query**。
+
+```text
+wss://your-hub.example/ws?gate=<gate key>
+```
+
+它只被 `/ws` 接受，且只认这一把部署密钥——不铸令牌、不过期、不需要再换一次，所以 Hub 重启后扩展用记下来的
+同一把密钥就能重连。其他路径仍然只认请求头：在 `/portal/` 上收下 URL 里的密钥等于把握手凭据提拔成站点凭据，
+所以不这么做。
+
+```toml
+[server.gate]
+key_file = "/etc/wsnet/gate.key"
+```
+
+**代价（请务必知悉）**：openresty/nginx 默认 `log_format` 会记录 `$request`，含 query string，所以密钥会
+**明文进入访问日志**。缓解办法三选一，都是部署侧的事：
+
+- 访问日志格式去掉 query（`$uri` 代替 `$request`）；
+- 页面只从 `/enter` 的 fragment 取密钥，握手时由页面拼进去，日志侧同样要脱敏；
+- 原生客户端继续用 `X-Wsnet-Gate` 头，它根本不用 URL。
+
+早先的版本铸 60 秒单次令牌（`POST /api/carrier-token` + `Sec-WebSocket-Protocol`）来避免上面这条，
+但它让每次重连都要重新铸，而**后台会话根本铸不了**——Hub 重启就变成永久中断。那个开关
+（`carrier_token_ttl_secs`）已随之移除：配置里若还留着它，`wsnet hub check` 会直接报错，而不是静默忽略。
+#### 3.4.2 站点人格：这个部署对外长什么样
+
+没带密钥的请求看到的是**站点**，不是错误页。`server.decoy_site` 选这套外观：
+
+```toml
+[server]
+decoy_site = "forum"     # builtin | forum | ai-relay | netdisk | cdn
+```
+
+| 名字 | 看起来像 | 首页/资源 |
+| --- | --- | --- |
+| `builtin`（默认） | 一页最小站点 | 一个 h1、一份 404、透明 favicon |
+| `forum` | 讨论板 | `/`、`/thread/<id>`、`/style.css`、`/app.js`、`/favicon.ico` |
+| `ai-relay` | 推理网关的文档首页 | `/`、`/docs`、`/models`、`/status` |
+| `netdisk` | 网盘文件浏览器 | `/`、`/b/<dir>`、`/app.js` |
+| `cdn` | CDN 落地页 + POP 状态表 | `/`、`/network`、`/pricing` |
+
+模板编在二进制里（`web/site/<name>/` 由 `build.rs` 内嵌），所以换人格不用另发文件，Hub 旁边也不需要文档根。
+每个模板自带 `404.html`、`robots.txt`、`sitemap.xml`、`favicon.ico`——未知路径拿到的是**这个站点的** 404，
+不是内置页。
+
+```console
+$ wsnet hub check --config /etc/wsnet/server.toml | grep site
+  site          : forum (6 static files)
+```
+
+`hub check` 会把名字和静态文件数一起报出来：「我设了人格」和「人格真的有文件」是两件事，只有后者意味着
+部署不再像默认页。写了一个本二进制没有的名字，`check` 和启动都会拒绝并列出可选名字——**不会**回落到
+`builtin`。
+
+自定义站点也可以：`Site::from_dir` 吃一个目录，规则与内嵌模板完全一致（`index.html` 必须有，其余按扩展名
+定 `Content-Type`，`.`/`..` 路径一律拒绝）。
+
+三点值得知道：
+
+- **这个端点本身也在闸门内**，所以"持有令牌"蕴含"已持有闸门凭据"。它不是第二扇门。
+- **令牌不用 query 参数，是刻意的**：nginx 默认的 `log_format main` 记录 `$request`，含 query string，
+  放 URL 里会明文落进访问日志。改日志格式之前，任何想走 URL 的令牌都是在往磁盘上写凭据。
+- **它只被 `/ws` 接受，且只对真正的 upgrade 请求有效**。在 `/portal/` 上收下它，等于把一个 60 秒的握手凭证
+  提拔成站点凭证。
+
+代价是一个必须写下来的限制：**"restart it when the browser starts" 在开了闸门的 Hub 上不可能工作。**
+自动重启重放的是一份存下来的*身份*，而配套的那把令牌只有持有密钥的页面才铸得出来——重启后恰好没有这个页面。
+门户会如实说明，不假装它能用。不开闸门的部署没有这个问题，也没有令牌这回事（端点是 404，扩展直接无令牌连接）。
+
+> **以上三段是历史说明，描述的是已被移除的方案，不是当前行为。** 现在浏览器把**同一把部署闸门密钥**放进
+> WebSocket 升级 URL（`?gate=`，见 §3.4.1），不再铸令牌、不再有过期时间，因此"开了闸门就无法自动重启"这条限制
+> 也随之消失：扩展把密钥和 PSK 一起记住，重连时照原样出示。代价改成了"URL 里的密钥会进默认访问日志"，缓解办法
+> 见 §3.4.1。
+
+##### 可选的节点列表 `GET /api/peers`
+
+门户有一个 "Who is online" 区块，每 5 秒问一次 Hub 当前持有哪些租约。它需要 Hub 端显式打开：
+
+```toml
+[server.gate]
+key_file = "/etc/wsnet/gate.key"
+expose_peers = true          # 默认 false
+```
+
+**默认关闭，而且理由就在闸门本身**：闸门密钥是这个部署里每个客户端都持有的，一份未按 ACL 过滤的在线节点名单放在受闸门保护的端口上，
+等于让任何客户端都能枚举其他所有客户端。开了就是接受这个取舍——运维要看"出口节点在不在线"时它很有用，尤其是排查
+`Open(Service)` 被拒：名单里没有对方节点，问题就不在 ACL。
+
+名单读自 registry 而不是会话表，因为"在线"的定义是**租约在**（`Ready` 注册、撤销时消失）：一个已注册但没发布任何服务的节点也在名单里，
+一个还在握手的会话不在。未开启时门户会显示 `this Hub does not publish a node list`，那是 404，不是错误。
+
+#### 3.4.2 自助注册：`wsnet enroll`
+
+客户端机器上一条命令：
+
+```bash
+wsnet enroll --hub https://hub.example.com:8443 \
+             --gate @/path/to/gate.key \
+             --out ~/.config/wsnet \
+             --note "ops laptop" \
+             --wait 300
+```
+
+它做四件事：
+
+1. 从硬件派生节点 ID（Windows `MachineGuid`、Linux `/etc/machine-id`、macOS `IOPlatformUUID`），
+   首次生成后写进 `identity.txt`，并记下来源（`hardware` / `persisted` / `generated`）；
+2. 带着闸门密钥 `POST /enroll`，排队等运维批准；
+3. 批准后**只取一次** PSK，写进 `0600` 的 `<node>.key`；
+4. 用 `wsnet init` 的同一套写入器生成 `client.toml`，其中 `secret_file` 与 `gate_file` 都指向文件而不是内联密钥，
+   所以配置本身可以安全复制。
+
+`--wait 0` 只提交不等待，之后可以手工取：
+
+```bash
+curl -H "X-Wsnet-Gate: $(cat gate.key)" https://hub.example.com:8443/enroll/<request_id>
+```
+
+几个边界：
+
+- 404 有**三种**可能：Hub 地址不对、闸门密钥不对、注册没开。设计上它们不可区分，所以命令会把三种都说出来。
+- PSK 只交付一次。第二次轮询得到 `expired`——Hub 保留的是节点表里的副本，不是"待领取"的那份。
+- 同一节点重复提交不会灌满队列：还在待审时会拿回原来那个 `request_id`。
+- `identity.txt` 里的 ID 就是运维在管理页看到的名字，客户端不能自选（`--node` 只在测试/迁移时用）。
+
+##### 在门户里直接注册
+
+没有命令行的那台机器（机房、网吧、手机）用门户的 **Join this Hub** 区块：填 node id（或点 `Generate one`）、写一句备注给运维，
+按 `Ask to join`，页面开始轮询，运维在管理页批准后密钥自动填进上面的连接表单，按 Connect 就行。
+
+两点和命令行的差别要知道：
+
+- **node id 是随机的，不是硬件派生的**。浏览器拿不到 `MachineGuid` 这类标识，所以门户只能生成一个随机名字。
+  这台机器以后要还用同一个身份，就把生成的名字记下来——否则下次是新节点，得重新批。
+- **页面不会替你按 Connect**。PSK 只交付一次，自动连接意味着一把没人看着到来的密钥自己进了会话；
+  填好表单、明确告诉你是你自己按的，这个取舍更诚实。
+
+轮询上限 5 分钟；超时了就再按一次 `Ask to join`（同一节点会拿回原来的 `request_id`，不会重复排队）。
+
+#### 3.4.3 管理页
+
+浏览器打开 `[server.admin] listen` 的地址，用管理员密钥登录（Basic，任意一半字段）。页面做三件事：
+
+- **待审请求**：显示节点 ID、平台、备注与提交时间，可以批准或拒绝；
+- **已批准节点**：显示节点 ID 与 key id，可以撤销；
+- **访问控制**：在 `server.toml` 的 `[[acl]]` 之上追加/删除规则，提交前就在页面里校验 CIDR。
+
+语义边界，值得先知道：
+
+- **批准与撤销都是即时的**，不需要重启 Hub。批准后该节点下一次 `Auth` 就能通过；撤销后下一次 `Auth` 就失败。
+- **已建立的会话不会被追溯拆除**：它持有自己的会话密钥。撤销的生效点是下一次 `Auth`。
+- **新增的 ACL 规则对下一次 `Open` 生效**，已经在跑的连接保持它开始时那份策略。
+- **页面永远看不到 PSK**。`/api/state` 返回的节点表里没有这个字段——它是这张表里唯一绝不能离开 Hub 的东西。
+- 管理端口对所有路径回 `401`（不是 404）：浏览器只为 401 弹凭据框。这与客户端端口的 404 伪装是两套语义，
+  因为它们防的不是同一种人。
+- 管理端口的 cookie 用独立 MAC domain，与客户端闸门密钥不通用，所以一个不能当另一个用；闸门密钥也**不能**管理任何东西。
 
 ## 4. 为什么反向服务不用自定义 SOCKS5 字段
 
@@ -463,16 +708,21 @@ allow = true
 
 多跳还需每条 relay edge 的独立 permit。Hub 先检查，最终发布/出口节点再次检查本地服务和目标；服务目录只返回调用方被允许发现的项。
 
-## 13. 待实现验收
+## 13. 验收映射（历史关闭不等于当前复验）
 
-- CLI 与静态配置产生相同 `Open` 目标选择器。
-- `listen=:0` 返回可连接的实际端口；重复 name/listen 原子拒绝。
-- 服务 offline/重注册/换 revision 时，只影响符合生命周期约定的新连接。
-- raw node address 默认拒绝，仅显式 ACL 生效。
-- 虚拟域名只接受 SOCKS ATYP=DOMAIN；本地 DNS 路径不能误匹配。
-- UDP forward 来源隔离、TTL、队列和 association 清理符合 §7.4。
-- 多 Hub 仅恢复新连接，不迁移存量 socket。
-- 非 loopback listener 无来源 allowlist 时拒绝启动。
+以下是契约到实现/证据入口的导航，**不是待实现清单，也不是本轮验收通过声明**。开发账曾将 R01–R13 标记关闭；该历史决定/记录不证明当前工作树重新通过同一门。本轮（2026-10-26）仅作只读源码与文档核查，未执行测试、构建或 live 门。逐项当前状态、关闭证据与剩余验证只以[开发清单](DEVELOPMENT-PLAN.md)为准。
+
+| 契约/场景 | 实现或测试入口 | 证据边界 |
+| --- | --- | --- |
+| CLI 与静态配置的 Open 目标选择 | `bins/wsnet/src/main.rs`、`crates/wsnet-node/tests/` | 源码/测试存在不代表当前运行通过 |
+| `listen=:0`、重复 name/listen | `crates/wsnet-node/` 与相关集成测试 | 核对开发账的具体门及源码身份 |
+| 服务 offline/重注册/revision 生命周期 | `crates/wsnet-registry/`、Node 集成测试 | 不由设计描述推断验收 |
+| raw node address ACL 与虚拟域名 ATYP | `crates/wsnet-hub/`、`crates/wsnet-socks/` | 需区分实现、测试定义、实际执行 |
+| UDP 来源隔离、TTL、队列与清理 | `crates/wsnet-node/tests/`、`crates/wsnet-hub/tests/` | 审计输入仅索引，未完整追踪/执行 |
+| 多 Hub 恢复与存量连接边界 | `crates/wsnet-node/src/node.rs`、`tests/multi_hub_forward.rs` | Node 进程级重启另需 supervisor/operator；不等同于进程自动重启 |
+| 非 loopback listener 的 allowlist 约束 | `crates/wsnet-hub/` 与 admin/gate 集成测试 | 当前复验状态见开发账 |
+
+“测试文件存在”只证明用例定义存在；“开发账历史关闭”只描述其记录时点。两者均不得在没有对应当前版本、命令、原生退出码和身份依据时改写成当前全绿。
 
 ## 14. R14 隔离 nginx 原生门复现
 
@@ -498,20 +748,22 @@ cleanup 只对 marker 匹配、可证实属于该 prefix 的 nginx master 发 gr
 
 ## 15. R15 传输配置键与测量边界
 
-### 14.1 `[transport]` 新增键
+### 15.1 `[transport]` 新增键
 
 | 键 | 类型 | 默认 | 语义与边界 |
 | --- | --- | --- | --- |
 | `extra_ca_files` | 字符串数组（≤8） | `[]` | 每个元素是一个 PEM 文件绝对路径（≤4096 字节），**追加**到两载体共同的编译期公共信任根之上，绝不是替换。HTTP 侧是 `reqwest` 的 `rustls-tls-webpki-roots` 编译根集；WSS 侧由 `crates/wsnet-node/src/tls.rs` 以同一个 `webpki-roots` 快照（`=1.0.9`，`Cargo.lock` 中已存在的版本）为底，再逐条 `add` 配置的额外 CA（`Connector::Rustls`）。因此 `extra_ca_files = []` 与非空两种情况，`carrier = "post"` 与 `carrier = "ws"` 看到的锚集合完全一致；不再读取任何平台 bundle（`/etc/ssl/...`），也没有「读不到 bundle 就降级/仅告警」的分支。配置的 CA 文件读不到、不是 PEM、或解码不出证书，都是**构造期配置错误**（节点启动失败），绝不静默丢弃该锚。hostname、有效期与链校验始终开启，全 API 无「关闭校验」入口。 |
 | `user_agent` | 字符串（≤128 字节，可打印 ASCII，无控制字符/前后空白） | 未设置 | 唯一稳定的应用标识；未设置时取本构建自身的 `wsnet/<version>`。它**不是**每请求轮换的浏览器头，也不由对端提供。所有载体（POST/profile/SSE/WS 握手与升级探测）发送同一个值。 |
-| `padding_max_bytes` | 整数 0..=1024 | `0` | 默认关闭的填充上界。`0` 表示不产生填充；非 0 时每条**新封装**的明文记录在 `0..=min(上界, 记录明文余量)` 内独立取值（离散、上限有界），复用既有线协议的 `padding_len` 字段，不改封包格式、不改 nonce。填充与后台请求共用同一个额外预算，预算不足时填充为 0 并照常发送业务，不影响 credit、FIFO 或产品 TTL 期限。 |
-| `profiles` | 字符串数组 | `[]` | 既有的 profile 列表，R15 起真正被消费：节点按 Hub 端点做一次确定性选择（单元素列表直接取该元素），该选择在会话生命周期内固定，并同时决定请求路径与 body 编码，两者不会逐请求漂移。路径取 DESIGN §6.4 与 Hub `ProfilePaths::default()` 的规范值（`binary`=`/m`、`json`=`/transport/api`、`html`=`/transport/page`、`js`=`/transport/script`、`css`=`/transport/style`）。 |
+| `padding_max_bytes` | 整数 0..=16384 | `0` | 默认关闭的填充上界。`0` 表示不产生填充；非 0 时每条**新封装**的明文记录按 `padding_shape` 取样，样本不超过 `min(上界, 记录明文余量)`（离散、上限有界），复用既有线协议的 `padding_len` 字段，不改封包格式、不改 nonce。填充与后台请求共用同一个额外预算，预算不足时填充为 0 并照常发送业务，不影响 credit、FIFO 或产品 TTL 期限。上界从 1 KiB 放宽到 16 KiB 是**线协议兼容性变更**：老客户端会拒绝超限记录，所以两端必须同版本。 |
+| `padding_shape` | `"uniform"` / `"web"` | `"uniform"` | 取样方式。`uniform` 在 `0..=padding_max_bytes` 上均匀取值，不看记录本身；`web` 对准真实 Web 流量的两个峰（约一个 MSS ≈ 1400 B，和一个满 TLS 记录 ≈ 16 KiB），中间稀疏区不付钱，够不到峰值时也不付部分钱。`padding_max_bytes` 对两者都是上界，`0` 仍然完全关闭填充。 |
+| `profiles` | 字符串数组 | `["json", "html", "js", "css"]` | 既有的 profile 列表，R15 起真正被消费：**默认即四个人格 profile**（不写这个键也一样生效），想要裸 POST 载体才显式写 `["binary"]`。节点按 Hub 端点做一次确定性选择（单元素列表直接取该元素），该选择在会话生命周期内固定，并同时决定请求路径与 body 编码，两者不会逐请求漂移。路径取 DESIGN §6.4 与 Hub `ProfilePaths::default()` 的规范值（`binary`=`/m`、`json`=`/api/events`、`html`=`/static/app.html`、`js`=`/static/app.js`、`css`=`/static/app.css`）。 |
+| `page_load_prefix` | 布尔 | `false` | 会话建立时先按浏览器的样子把站点外壳取一遍：`GET /` → `GET /style.css` → `GET /app.js` → `GET /favicon.ico`，然后才发第一笔带凭据的载体请求。四条请求都**不带**闸门密钥与 `BindProof`（站点本来就是闸门外的公共面），带 `Referer`、`Sec-Fetch-Dest/Mode/Site` 与 `Accept`，用与全会话相同的 `user-agent`；整组共享 3 秒预算，超时或失败都只是放弃，不影响会话。同一 transport 实例只发一次（`Auth` 重试不会重取页面）。模板缺某个文件时那条回 `404`——浏览器在坏链站点上看到的也是 404。默认关闭：它只在 TLS 被上游终结的地方有价值，且是四次纯开销请求。 |
 
 这些键都经既有 CLI 配置装配路径（`ClientConfig` → `Node::build`）生效，未新增 CLI flag，也不存在「只有测试 API 能构造、产品路径不消费」的键。
 
 `carrier = "ws"` 且 `[transport] data_fallback = true` 时，降级回退的 POST 载体由**同一份**配置装配（同样的 `extra_ca_files`、`profiles`、`user_agent`），不再构造一个丢弃这些键的默认工厂；因此私有 CA 部署在 WSS 上认证成功后，回退的 POST 载体同样信任该 CA。`carrier = "post"`/`"auto"` 时回退集为空（POST 对本身没有可区分的回退族）。
 
-### 14.2 `[decoy]` 后台请求
+### 15.2 `[decoy]` 后台请求
 
 `[decoy]` 沿用既有字段（`enabled` 默认 `false`、`interval_min_secs`/`interval_max_secs` 落在 2–15 秒、`max_bytes_per_sec`、`allowed_origins`）。R15 的实际边界：
 
@@ -520,7 +772,7 @@ cleanup 只对 marker 匹配、可证实属于该 prefix 的 nginx master 发 gr
 - 跟随重定向被禁用；不执行同站资源里的任何脚本，不读取无界 body，按**实际读取字节**扣费。
 - 会话进入终态（`Closed`/`Offline`）即退出，`Degraded` 或未 `Ready` 时暂停；持有的是 Hub 会话的 `Weak` 引用，不会用 `Arc` 环把 Hub/Node 钉住不放。
 
-### 14.3 测量语义边界（不得越界声明）
+### 15.3 测量语义边界（不得越界声明）
 
 R15 的 SELF 与正式采样只声明以下语义，任何报告都不得扩大。Task37 只读裁决 N1–N3 的方法澄清已并入本节；澄清只限定读法，不新增测量、不改任何 raw 值：
 
@@ -537,7 +789,7 @@ R15 的 SELF 与正式采样只声明以下语义，任何报告都不得扩大�
 - 采样只统计**真实原生生产者**流量；`sample 0` 如实报告，不预设效应、不伪造效果。
 - 不引入浏览器相似度、不可区分性、抗封锁或性能通过阈值；数据吞吐/延迟/资源多计数来源须各自说明，常量形状不当作真实计数器。
 
-### 14.4 R15 隔离前端门复现
+### 15.4 R15 隔离前端门复现
 
 R15 native gate 与 R14 同构但完全隔离：批准的隔离机 `root@192.168.100.71:22`、新 root `/root/wsnet-r15-isolated-20261016`（0700 owner marker）、**仅三个回环端口** `18490`（明文 H1/WS）、`18453`（TLS H1.1/H2）、`18491`（真实 Hub）。三种证书场景（有效 / hostname 不匹配 / 已过期）在**同一个 `18453` TLS listener** 上按顺序切换证书完成：`tools/r15/start-front.sh cert <valid|wrong-name|expired>` 会先 graceful quit 本 prefix 自己的 master 并等待其退出，再把 `certs/active/` 指向对应叶证书、重渲染配置、重启，并用自带 `openssl s_client` 回读确认实际服务的叶指纹后才返回成功；不新开端口、不碰系统服务、不读既有业务配置。**不读取/复制 R14 的私钥、nonce、业务配置或旧源码包**；只读复用 R14 已验证的官方 nginx 1.30.6 二进制（SHA-256 `00e4114d5c7109e02eded67f90afd5b1d294ea584c9b65cb9e2644ce65f4394a`，每次启动前重新校验）。新 CA、`CA:FALSE` 叶证书与测试私钥全部只在该 root 下生成。
 
@@ -565,7 +817,7 @@ cargo test -p wsnet-node --test r15_front -- --ignored public_wss_context_tls_on
 
 R15 门全部是 `#[ignore]` 的显式门，读取 runner 提供的必需环境变量；变量缺失即失败，不会静默跳过为通过。前端用自签 CA 时只作为该测试客户端显式信任的 root，hostname/链/有效期/PFS 校验全部保持开启。
 
-### 14.5 R16 协议/载体 parser 持续 fuzz 的复现与边界
+### 15.5 R16 协议/载体 parser 持续 fuzz 的复现与边界
 
 R16 用**可复现 seed 的变异 harness 真实调用生产 parser**（T20）：不是 coverage-guided，不是 sanitizer/ASAN，不是 libFuzzer，项目里也没有任何仪器化覆盖率；零新依赖，RNG 与 SHA-256 都在 harness 文件内。
 

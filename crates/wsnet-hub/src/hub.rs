@@ -29,7 +29,7 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -45,7 +45,7 @@ use wsnet_auth_store::{
     AuthStoreError, DurableNonceStore, NetworkedNonceStore, NonceAuthority, NonceKey,
     NonceStoreConfig, Now, SharedNonceStore,
 };
-use wsnet_config::{ServerConfig, ServerSection};
+use wsnet_config::{ConfigError, ServerConfig, ServerSection};
 use wsnet_crypto::Psk;
 use wsnet_limits::BIND_PROOF_TTL_SECS;
 use wsnet_operation::{Admit, OperationHash, OperationState};
@@ -62,10 +62,13 @@ use wsnet_session::{
 use wsnet_site::{FailureStage, Response as SiteResponse, Site, StageResponse};
 use wsnet_transport::Carrier;
 
+use crate::admin::Admin;
 use crate::bind::{verify_binding_mac, BindProof, BindProofError, BindProofRegistry, BindTarget};
 use crate::dataplane::{system_resolver, AddressResolver};
 use crate::egress::EgressPolicy;
+use crate::enroll::Enrollment;
 use crate::error::HubStartError;
+use crate::gate::Gate;
 use crate::guard::{
     AcceptPermit, BodyReadPermit, DosGuards, EntryAdmission, EntryLimits, EntryRefusal, GuardError,
     PreauthSnapshot, ResponsePermit, UnauthenticatedConnection,
@@ -164,7 +167,11 @@ const REORDER_GAP_TIMEOUT: Duration = Duration::from_secs(10);
 pub const DEFAULT_SESSION_TTL_SECS: i64 = 900;
 
 /// Paths the carrier endpoints own; the site must never serve them (section 6.5).
-pub const CARRIER_PATHS: [&str; 3] = ["/m", "/e", "/w"];
+///
+/// `/api/stream` sits in the same namespace as the JSON profile's `/api/events`
+/// — one ingest endpoint and one stream endpoint is what a site with telemetry
+/// looks like, and neither collides with the site's own resources.
+pub const CARRIER_PATHS: [&str; 3] = ["/m", "/api/stream", "/ws"];
 
 /// How many times one carrier may drain the engine before it stops looking for
 /// follow-on replies.
@@ -332,10 +339,10 @@ pub struct ProfilePaths {
 impl Default for ProfilePaths {
     fn default() -> Self {
         ProfilePaths {
-            page: "/transport/page".to_string(),
-            script: "/transport/script".to_string(),
-            style: "/transport/style".to_string(),
-            json: "/transport/api".to_string(),
+            page: "/static/app.html".to_string(),
+            script: "/static/app.js".to_string(),
+            style: "/static/app.css".to_string(),
+            json: "/api/events".to_string(),
         }
     }
 }
@@ -771,10 +778,20 @@ pub struct Hub {
     secrets: NodeSecrets,
     site: Site,
     profiles: ProfilePaths,
-    acl: AclTable,
+    /// The compiled ACL.
+    ///
+    /// Behind a lock rather than frozen at start-up because the management page can
+    /// add or remove a rule while the Hub is serving: an ACL change that needs a
+    /// restart is an ACL change the operator will forget they made. Reads are the
+    /// common case and a `RwLock` read is a counter, not a syscall.
+    acl: RwLock<AclTable>,
     relay: RelayAllow,
     /// Section 9.3's egress guard, derived from the same ACL rules.
-    egress: EgressPolicy,
+    ///
+    /// Rebuilt together with the ACL, so a rule added on the management page
+    /// permits an egress address as well as an `Open`. Connections already dialing
+    /// keep the snapshot they started with; the next one sees the new table.
+    egress: RwLock<EgressPolicy>,
     /// Resolver used by every Hub-exit TCP and UDP dial.
     resolver: Arc<dyn AddressResolver>,
     nonces: Mutex<NonceAuthority>,
@@ -815,6 +832,23 @@ pub struct Hub {
     /// shares this single buffer, so serving more concurrent failures cannot grow
     /// the failure footprint and no failure path allocates a second copy.
     failure_page: FailurePage,
+    /// The deployment's front door (§9.3): the second, deployment-wide credential
+    /// that decides whether a request is allowed to reach the router at all.
+    ///
+    /// Resolved once here — including a `key_file` read — so that a missing key
+    /// file is a startup error rather than a first-request surprise.
+    front_door: Gate,
+    /// The management listener's credential (`[server.admin]`), when it is enabled.
+    ///
+    /// `None` means no management port is served at all — the page is not merely
+    /// protected, it does not exist.
+    admin: Option<Admin>,
+    /// The self-service enrollment table (`[server.enroll]`), when it is enabled.
+    ///
+    /// `None` means `POST /enroll` does not exist. Its admitted nodes are merged
+    /// into `secrets` at construction, so an enrolled node authenticates exactly
+    /// like one the operator added by hand — there is no second code path.
+    enrollment: Option<Enrollment>,
     clock: Clock,
     session_ttl_secs: i64,
     /// R11 E2: the private per-Hub hold for one real teardown (test builds only).
@@ -828,7 +862,7 @@ impl core::fmt::Debug for Hub {
             .field("hub_id", &self.hub_id)
             .field("listen", &self.listen)
             .field("nodes", &self.secrets.len())
-            .field("acl_rules", &self.acl.len())
+            .field("acl_rules", &self.acl_len())
             .field("sessions", &self.sessions.len())
             .finish()
     }
@@ -897,7 +931,7 @@ impl Hub {
     }
 
     fn with_profiles_and_limits(
-        config: ServerConfig,
+        mut config: ServerConfig,
         secrets: NodeSecrets,
         profiles: ProfilePaths,
         resolver: Arc<dyn AddressResolver>,
@@ -906,7 +940,55 @@ impl Hub {
         let listen = parse_listen(&config.server.listen)?;
         config.validate().map_err(HubStartError::Config)?;
 
-        let mut site = Site::builtin();
+        // The two newer sections are resolved before anything is compiled from the
+        // configuration, because both of them *contribute* to it: enrolled nodes
+        // authenticate against the enrollment table and management-page rules join
+        // the ACL.
+        let front_door = Gate::from_section(&config.server.gate).map_err(HubStartError::Config)?;
+        let admin = Admin::from_section(&config.server.admin)?;
+        let enrollment = if config.server.enroll.enabled {
+            let enrollment = Enrollment::open(&config.server.enroll)?;
+            // The enrollment table is **not** copied into `secrets`. Copying it here
+            // was the obvious thing and the wrong one: the copy is a snapshot, so a
+            // node approved on the management page would authenticate only after a
+            // restart, and — worse — a node *revoked* on that page would keep
+            // working until one. `secrets` stays what `server.toml` says, and the
+            // table is consulted live during `Auth`.
+            config.acl.extend(enrollment.acl_rules());
+            Some(enrollment)
+        } else {
+            None
+        };
+
+        // §6.5: the site is the deployment's face. `decoy_site` names a template
+        // this build embedded; `builtin` is the one that needs no files. A name the
+        // configuration accepted but the binary does not carry is a build problem,
+        // so it stops startup rather than quietly serving the built-in page — the
+        // operator asked for a personality, and a Hub that answers with a different
+        // one is a Hub that lies about its own configuration.
+        let mut site = match config.server.decoy_site.as_str() {
+            "builtin" => Site::builtin(),
+            template => match crate::assets::site_files(template) {
+                Some(files) => {
+                    // The label has to be `'static`, and the configured name is not:
+                    // take the one from the table so `Site::template()` reports the
+                    // name the build actually carries rather than a copy of it.
+                    let label = wsnet_config::SITE_TEMPLATES
+                        .iter()
+                        .copied()
+                        .find(|name| *name == template)
+                        .unwrap_or("custom");
+                    Site::from_files(label, files)?
+                }
+                None => {
+                    return Err(HubStartError::Config(ConfigError::UnknownSite {
+                        field: "server.decoy_site".to_string(),
+                        value: template.to_string(),
+                        known: wsnet_config::SITE_TEMPLATES.join(", "),
+                    }))
+                }
+            },
+        };
         for path in CARRIER_PATHS {
             site.reserve_path(path);
         }
@@ -1041,9 +1123,9 @@ impl Hub {
             secrets,
             site,
             profiles,
-            acl,
+            acl: RwLock::new(acl),
             relay,
-            egress,
+            egress: RwLock::new(egress),
             resolver,
             nonces: Mutex::new(nonces),
             binds: Mutex::new(BindProofRegistry::new()),
@@ -1059,6 +1141,9 @@ impl Hub {
             guards: Arc::new(DosGuards::with_source_cap(limits.max_source_buckets)),
             admission,
             failure_page,
+            front_door,
+            admin,
+            enrollment,
             clock,
             session_ttl_secs: DEFAULT_SESSION_TTL_SECS,
             config,
@@ -1097,6 +1182,107 @@ impl Hub {
         &self.profiles
     }
 
+    /// Whether this Hub serves its own browser client and downloads.
+    ///
+    /// `server.portal = false` is the pure-decoy deployment of DESIGN.md §6.5:
+    /// the site answers every path it does not own with a 404, and nothing on the
+    /// Hub admits to being a wsnet deployment. Turning it on is what makes the
+    /// Hub a distribution point — and what makes it identifiable, which is why
+    /// the choice belongs to the operator rather than to the build.
+    pub fn portal_enabled(&self) -> bool {
+        self.config.server.portal && crate::assets::is_bundled()
+    }
+
+    /// The deployment's front door (§9.3).
+    pub(crate) fn gate(&self) -> &Gate {
+        &self.front_door
+    }
+
+    /// The management listener's credential, when `[server.admin]` enabled it.
+    pub(crate) fn admin(&self) -> Option<&Admin> {
+        self.admin.as_ref()
+    }
+
+    /// Whether this deployment serves a management page.
+    pub fn admin_enabled(&self) -> bool {
+        self.admin.is_some()
+    }
+
+    /// The address the management listener should bind.
+    ///
+    /// Always the configured value; `[server.admin] listen` is validated at load
+    /// time (loopback unless `allow_from` names the sources), so this never returns
+    /// an address the operator did not write down. `allow_from` is not merely
+    /// validated: the listener enforces it per request, so the two together are a
+    /// boundary rather than a description of one.
+    pub fn admin_bind_address(&self) -> Option<String> {
+        self.admin.as_ref()?;
+        Some(self.config.server.admin.bind_address())
+    }
+
+    /// Serves the management listener until it stops.
+    ///
+    /// Separate from [`Hub::serve`] because it is a separate port with a separate
+    /// credential: sharing one accept loop would also mean sharing its connection
+    /// budget, and a management page competing with client traffic for admission is
+    /// the wrong failure mode.
+    pub async fn serve_admin(
+        self: Arc<Self>,
+        listener: tokio::net::TcpListener,
+    ) -> std::io::Result<()> {
+        crate::admin::serve(self, listener).await
+    }
+
+    /// The self-service enrollment table, when `[server.enroll]` enabled it.
+    pub(crate) fn enrollment(&self) -> Option<&Enrollment> {
+        self.enrollment.as_ref()
+    }
+
+    /// The PSK for one node, from whichever table knows it.
+    ///
+    /// Two sources, deliberately ordered: `server.toml` first, because a node the
+    /// operator wrote down by hand is the one an approval must not be able to
+    /// shadow; the enrollment table second, read **live** so that an approval and a
+    /// revocation both take effect on the next `Auth` instead of the next restart.
+    ///
+    /// The key id has to match as well as the node id, exactly as
+    /// [`NodeSecrets::get`] requires: a revoked node that re-enrolls is minted a
+    /// new key id, and the old one must stop authenticating immediately.
+    fn node_psk(&self, key_id: &str, node_id: &str) -> Option<Psk> {
+        if let Some(psk) = self.secrets.get(key_id, node_id) {
+            // A copy of 32 bytes, once per `Auth`. Worth it to keep one return type
+            // for both tables: the enrollment branch has to own what it returns, and
+            // threading a borrow through the two sources would tie the auth path to
+            // the lifetime of a mutex guard.
+            return Some(psk.clone());
+        }
+        self.enrollment
+            .as_ref()
+            .and_then(|enrollment| enrollment.psk_for(key_id, node_id))
+    }
+
+    /// Whether `POST /enroll` exists on this deployment.
+    pub fn enrollment_enabled(&self) -> bool {
+        self.enrollment.is_some()
+    }
+
+    /// Whether this deployment is gated at all.
+    ///
+    /// Public because the CLI reports it at startup: an operator who meant to gate
+    /// a deployment and accidentally left `[server.gate]` empty should hear about it
+    /// from `wsnet hub check`, not from a scanner.
+    pub fn gate_enabled(&self) -> bool {
+        self.front_door.is_enabled()
+    }
+
+    /// The current wall clock, in seconds since the Unix epoch.
+    ///
+    /// The gate's cookie expiry is wall-clock, not monotonic: the cookie has to
+    /// mean the same thing after a restart.
+    pub(crate) fn wall_secs(&self) -> i64 {
+        self.clock.now().wall_secs
+    }
+
     /// The carrier one path is served with.
     pub(crate) fn carrier_for_path(&self, path: &str) -> Carrier {
         if path == "/m" {
@@ -1106,8 +1292,42 @@ impl Hub {
     }
 
     /// Section 9.3's egress guard, as the data plane uses it.
-    pub(crate) fn egress_policy(&self) -> &EgressPolicy {
-        &self.egress
+    ///
+    /// Cloned rather than borrowed: the data plane keeps one policy per connection,
+    /// which is also what makes a rule added later apply to the next dial instead of
+    /// rewriting a connection that is already running.
+    pub(crate) fn egress_policy(&self) -> EgressPolicy {
+        self.egress.read().expect("egress lock").clone()
+    }
+
+    /// Number of compiled ACL rules, from `server.toml` plus the management page.
+    pub(crate) fn acl_len(&self) -> usize {
+        self.acl.read().expect("acl lock").len()
+    }
+
+    /// Recompiles the ACL from `server.toml`'s rules plus the management page's.
+    ///
+    /// Called after the page adds or removes a rule, so the change is in force for
+    /// the next `Open` rather than for the next restart. A rule the page accepted is
+    /// already compiled once by the caller, so a failure here can only mean the
+    /// combined table is invalid — in which case the previous table is kept, which
+    /// is the safe direction: the deployment continues with the rules it had.
+    ///
+    /// Returns the new rule count, so the page can report it.
+    pub(crate) fn reload_acl(&self) -> Result<usize, String> {
+        let mut rules = self.config.acl.clone();
+        if let Some(enrollment) = self.enrollment.as_ref() {
+            rules.extend(enrollment.acl_rules());
+        }
+        // The egress guard is derived from the *same* combined list, exactly as it
+        // is at start-up: a rule that permits an `Open` to a reserved range is also
+        // the rule that permits dialing it.
+        let egress = EgressPolicy::from_rules(&rules);
+        let table = AclTable::new(rules).map_err(|error| error.to_string())?;
+        let count = table.len();
+        *self.acl.write().expect("acl lock") = table;
+        *self.egress.write().expect("egress lock") = egress;
+        Ok(count)
     }
 
     /// Resolver used for Hub-exit targets; cloned into each dialing task.
@@ -1118,6 +1338,20 @@ impl Hub {
     /// Number of live sessions.
     pub fn session_count(&self) -> usize {
         self.sessions.len()
+    }
+
+    /// Who is online right now, as the portal's network view reports it.
+    ///
+    /// Read from the registry rather than the session table, because a node is
+    /// "here" from the moment its `Ready` registers the lease until the lease is
+    /// withdrawn — which is exactly the window in which another node can reach it.
+    /// A session with no registered lease is still bootstrapping and cannot be
+    /// dialled, so listing it would promise something the Hub will not honour.
+    ///
+    /// Unfiltered by ACL: the caller is the deployment's own portal, and the
+    /// endpoint only exists when `server.gate.expose_peers` says so.
+    pub fn peer_directory(&self) -> Vec<wsnet_registry::PeerNode> {
+        self.registry.lock().expect("registry mutex").directory()
     }
 
     /// Snapshot the number of registered Hub data-plane stream tasks.
@@ -1511,6 +1745,11 @@ impl Hub {
         self.admission.begin_failure_response()
     }
 
+    /// Charges one embedded-asset response against its own slot budget (R13).
+    pub(crate) fn begin_asset_response(&self) -> Result<ResponsePermit, EntryRefusal> {
+        self.admission.begin_asset_response()
+    }
+
     /// Records one body read that ended at the existing handshake deadline.
     pub(crate) fn note_body_timeout(&self) {
         self.admission.note_body_timeout();
@@ -1790,6 +2029,13 @@ impl Hub {
             // A newer epoch already owns this id; nothing to tear down.
             return;
         }
+        if std::env::var_os("WSNET_A1_CLOSE_DIAG").is_some() {
+            eprintln!(
+                "A1_TERMINAL event=hub_close node={} sid={session_id:?} reason={reason:?} at={:?}",
+                entry.node_id,
+                std::time::Instant::now()
+            );
+        }
         // R10 F1/G1: section 5.3 tears this session down without waiting for its
         // peer, and section 7.1 gives every leg its own local mapping — so each leg
         // this session still has installed is released through the engine's own
@@ -2000,11 +2246,16 @@ impl Hub {
             if entry.is_closed() {
                 continue;
             }
+            // The ACL is read under its lock for the length of one list build.
+            // Lock order is acl-then-registry everywhere, so a management-page write
+            // can never wait on a registry mutex while holding the ACL.
+            let acl = self.acl.read().expect("acl lock");
             let list = self
                 .registry
                 .lock()
                 .expect("registry mutex")
-                .peer_list(&entry.node_id, &self.acl);
+                .peer_list(&entry.node_id, &acl);
+            drop(acl);
             let metadata = peer_list_canonical(&list);
             if let Err(error) = entry.handle.send_peer_list(metadata) {
                 tracing::debug!(
@@ -2052,16 +2303,15 @@ impl Hub {
             return Err(AuthFailure::UnknownNode);
         }
         let psk = self
-            .secrets
-            .get(&fields.key_id, &fields.node_id)
+            .node_psk(&fields.key_id, &fields.node_id)
             .ok_or(AuthFailure::UnknownNode)?;
 
         // Section 5.1: the MAC is checked in constant time before the nonce is
         // spent, so forged records cannot burn replay-window entries.
-        verify_auth(psk, &record.metadata).map_err(|_| AuthFailure::BadMac)?;
+        verify_auth(&psk, &record.metadata).map_err(|_| AuthFailure::BadMac)?;
         let capabilities = negotiate_capabilities(&fields.capabilities)
             .map_err(|_| AuthFailure::UnsupportedCapability)?;
-        let auth_mac = wsnet_session::auth_mac(psk, &fields);
+        let auth_mac = wsnet_session::auth_mac(&psk, &fields);
 
         {
             let nonce = NonceKey::new(
@@ -2124,10 +2374,10 @@ impl Hub {
             expires_at: now.wall_secs + self.session_ttl_secs,
             capabilities,
         };
-        let mac = authok_mac(psk, &auth_mac, &authok);
+        let mac = authok_mac(&psk, &auth_mac, &authok);
         let authok_record = Record::new(MessageKind::AuthOk, authok.to_canonical(&mac));
 
-        let keys = Arc::new(session_keys(psk, &fields, &authok));
+        let keys = Arc::new(session_keys(&psk, &fields, &authok));
         let config = SessionConfig {
             // A's wiring: the Hub's §7.5 windows are the configured ones. The
             // defaults of both keys are the shipped constants, so an unchanged
@@ -2142,7 +2392,7 @@ impl Hub {
                 Side::Hub,
             )
         };
-        let session = Session::new(config, session_keys(psk, &fields, &authok));
+        let session = Session::new(config, session_keys(&psk, &fields, &authok));
         // Strict liability gate, phase one: the accepted `Auth` capability list is
         // installed before `Hello`; the accepted `Hello` list completes it and a
         // peer without both mandatory capabilities is refused at the Ready
@@ -2428,8 +2678,16 @@ impl Hub {
                 // Section 9.1: a forged or malformed record is counted and
                 // dropped; it never reaches business state. It is also not a
                 // carrier proof.
-                Err(_) => tracing::debug!(
+                // The reason is logged rather than discarded: a dropped record
+                // is the one event an operator has to act on, and "an envelope
+                // was dropped" without the error leaves the two real causes — a
+                // wrong key and a stale peer — looking identical. Not
+                // hypothetical: a binary that embedded a browser core built
+                // before a protocol change failed exactly here, and the bare
+                // message is why it took a wire capture to tell which.
+                Err(error) => tracing::debug!(
                     session = %hex::encode(entry.session_id),
+                    %error,
                     "dropping an unauthenticated envelope"
                 ),
             }
@@ -2450,8 +2708,25 @@ impl Hub {
     /// Moves engine output to the downlink fan-out and handles the events a Hub
     /// must respond to.
     pub(crate) fn pump_session(&self, entry: &SharedSession) {
+        // `drain()` protects only the event receiver. Keep this distinct session
+        // lock across the full drain-and-dispatch cycle so concurrent carriers
+        // cannot route later Session FIFO events before earlier ones. Do not hold
+        // `pump`: stream routing may lock it again while installing an owner.
+        let _dispatch = entry.dispatch.lock().expect("session dispatch mutex");
         for _ in 0..MAX_PUMP_ROUNDS {
             let round = entry.drain();
+            #[cfg(test)]
+            let hook = {
+                entry
+                    .after_drain_hook
+                    .lock()
+                    .expect("after-drain test hook mutex")
+                    .clone()
+            };
+            #[cfg(test)]
+            if let Some(hook) = hook {
+                hook();
+            }
             // The accounted business backlog is a bounded single-owner ledger; a
             // refused push is recorded rather than silently dropped, and the session
             // must fail loudly instead of continuing with a lost unstarted copy.
@@ -2733,6 +3008,11 @@ impl Hub {
                     "answered a resume"
                 );
                 entry.flush_outbound();
+                if resent > 0 {
+                    entry
+                        .resume_dispatch_generation
+                        .fetch_add(1, Ordering::AcqRel);
+                }
             }
             Err(error) => tracing::debug!(
                 session = %hex::encode(entry.session_id),
@@ -3277,8 +3557,13 @@ impl Hub {
             port,
             proto: fields.proto,
         };
-        if !self.acl.check(&query).is_allowed() {
-            return Err(OpenRefusal::denied(DETAIL_ACL_DENIED));
+        // Scoped so the read guard is dropped before anything below can await: the
+        // check itself is a pure function over the compiled table.
+        {
+            let acl = self.acl.read().expect("acl lock");
+            if !acl.check(&query).is_allowed() {
+                return Err(OpenRefusal::denied(DETAIL_ACL_DENIED));
+            }
         }
 
         if !fields.via.is_empty() {
@@ -3295,8 +3580,11 @@ impl Hub {
                     port: None,
                     proto: fields.proto,
                 };
-                if !self.acl.check(&relay_query).is_allowed() {
-                    return Err(OpenRefusal::denied(DETAIL_RELAY_ACL_DENIED));
+                {
+                    let acl = self.acl.read().expect("acl lock");
+                    if !acl.check(&relay_query).is_allowed() {
+                        return Err(OpenRefusal::denied(DETAIL_RELAY_ACL_DENIED));
+                    }
                 }
             }
             return Ok(ExitPlan::Relay {
@@ -3494,6 +3782,29 @@ mod tests {
     const SID: [u8; 16] = [0x51; 16];
     const EPOCH: [u8; 16] = [0x6E; 16];
 
+    #[derive(Default)]
+    struct TestDispatchGate {
+        released: std::sync::Mutex<bool>,
+        changed: std::sync::Condvar,
+    }
+
+    impl TestDispatchGate {
+        fn wait(&self) {
+            let mut released = self.released.lock().expect("test dispatch gate mutex");
+            while !*released {
+                released = self
+                    .changed
+                    .wait(released)
+                    .expect("test dispatch gate condition variable");
+            }
+        }
+
+        fn release(&self) {
+            *self.released.lock().expect("test dispatch gate mutex") = true;
+            self.changed.notify_all();
+        }
+    }
+
     fn psk() -> Psk {
         Psk::from_bytes([0x42; PSK_LEN])
     }
@@ -3527,6 +3838,198 @@ mod tests {
         config.acl = rules;
         config.server.relay_allow = relay.into_iter().map(|s| s.to_string()).collect();
         Hub::new(config, NodeSecrets::new().with("client-a", "a-1", psk())).unwrap()
+    }
+
+    /// Every template directory the build embedded is a name configuration can
+    /// select, and every name configuration accepts is either the built-in site or
+    /// a template the build embedded.
+    ///
+    /// The two lists live in different crates — the names in `wsnet-config`
+    /// because `hub check` validates before a Hub exists, the files in this crate
+    /// because that is where `build.rs` runs — so the only way they stay in step is
+    /// a test that compares them. Without this, adding `web/site/blog/` would
+    /// produce a template nobody can select, and adding `"blog"` to the list would
+    /// produce a name that fails at startup.
+    #[test]
+    fn the_embedded_templates_and_the_configured_names_agree() {
+        let embedded: Vec<&str> = crate::assets::site_templates().to_vec();
+        for name in &embedded {
+            assert!(
+                wsnet_config::SITE_TEMPLATES.contains(name),
+                "`{name}` is embedded but configuration does not accept it"
+            );
+        }
+        for name in wsnet_config::SITE_TEMPLATES {
+            if name == "builtin" {
+                continue;
+            }
+            assert!(
+                embedded.contains(&name),
+                "`{name}` is configurable but this build embeds no such template"
+            );
+        }
+    }
+
+    /// A configured personality is the site the Hub actually serves, and the
+    /// carrier paths stay reserved inside it.
+    #[test]
+    fn the_configured_site_is_the_site_the_hub_serves() {
+        let mut config = config();
+        config.server.decoy_site = "forum".into();
+        let hub = Hub::new(config, NodeSecrets::new()).unwrap();
+
+        assert_eq!(hub.site().template(), "forum");
+        // A template asset, with the type its extension implies.
+        let css = hub
+            .site()
+            .route("/style.css")
+            .expect("the template ships it");
+        assert_eq!(css.status, 200);
+        assert_eq!(css.content_type, "text/css; charset=utf-8");
+        // The template's own 404 page, not the built-in one.
+        let missing = hub.site().route("/no/such/thread").unwrap();
+        assert_eq!(missing.status, 404);
+        assert!(
+            String::from_utf8_lossy(&missing.body).contains("Hollow"),
+            "the forum's 404 should be the forum's"
+        );
+        // And the carrier paths are still the proxy's, not the site's.
+        for path in CARRIER_PATHS {
+            assert!(
+                hub.site().route(path).is_none(),
+                "{path} belongs to the carrier, not the site"
+            );
+        }
+    }
+
+    /// A name the configuration accepted but the binary does not carry stops
+    /// startup. Falling back to `builtin` would leave a deployment looking
+    /// configured while serving the default page.
+    #[test]
+    fn an_unavailable_personality_stops_startup() {
+        let mut config = config();
+        // `hub check` would have refused this, so build the section directly.
+        config.server.decoy_site = "no-such-site".into();
+        match Hub::new(config, NodeSecrets::new()) {
+            Err(HubStartError::Config(ConfigError::UnknownSite { value, .. })) => {
+                assert_eq!(value, "no-such-site")
+            }
+            Err(other) => panic!("expected UnknownSite, got {other:?}"),
+            Ok(_) => panic!("a personality this build does not carry must not start"),
+        }
+    }
+
+    /// A Hub with enrollment on and the gate it requires, for the tests below.
+    fn enrolling_hub() -> Hub {
+        let mut config = config();
+        config.server.gate = wsnet_config::GateSection {
+            key: "0123456789abcdef".into(),
+            ..wsnet_config::GateSection::default()
+        };
+        config.server.enroll = wsnet_config::EnrollSection {
+            enabled: true,
+            ..wsnet_config::EnrollSection::default()
+        };
+        Hub::new(config, NodeSecrets::new()).expect("an enrolling Hub must start")
+    }
+
+    /// The property the management page exists for: a decision made while the Hub is
+    /// serving takes effect on the **next** `Auth`, without a restart.
+    ///
+    /// The earlier version of this code copied the table into `NodeSecrets` at
+    /// start-up, which made every approval and every revocation wait for a restart —
+    /// the one thing an approval queue cannot ask for, because the client is sitting
+    /// there polling.
+    #[test]
+    fn an_approval_and_a_revocation_are_both_live() {
+        let hub = enrolling_hub();
+        let enrollment = hub.enrollment().expect("enrollment is on");
+
+        let request = enrollment
+            .request("node-live-1", "linux-x86_64", "a test", hub.wall_secs())
+            .expect("the request is accepted");
+        let node = enrollment
+            .approve(&request.request_id, hub.wall_secs())
+            .expect("the request is approved");
+
+        assert!(
+            hub.node_psk(&node.key_id, &node.node_id).is_some(),
+            "an approved node must authenticate without a restart"
+        );
+        assert!(
+            hub.node_psk(&node.key_id, "node-other").is_none(),
+            "the node id is part of the credential, not just the key id"
+        );
+        assert!(
+            hub.node_psk("auto-00000000", &node.node_id).is_none(),
+            "a stale key id must not authenticate the same node"
+        );
+
+        enrollment
+            .revoke(&node.node_id)
+            .expect("the node is revoked");
+        assert!(
+            hub.node_psk(&node.key_id, &node.node_id).is_none(),
+            "a revoked node must stop authenticating without a restart"
+        );
+    }
+
+    /// `server.toml`'s credentials are not shadowed by an enrollment with the same
+    /// node id: the operator's static baseline wins, which is what makes an approval
+    /// unable to take over a node that was written down by hand.
+    #[test]
+    fn a_configured_node_is_not_shadowed_by_an_enrollment() {
+        let mut config = config();
+        config.server.gate = wsnet_config::GateSection {
+            key: "0123456789abcdef".into(),
+            ..wsnet_config::GateSection::default()
+        };
+        config.server.enroll = wsnet_config::EnrollSection {
+            enabled: true,
+            ..wsnet_config::EnrollSection::default()
+        };
+        let hub = Hub::new(config, NodeSecrets::new().with("client-a", "a-1", psk()))
+            .expect("the Hub must start");
+        let enrollment = hub.enrollment().expect("enrollment is on");
+
+        let request = enrollment
+            .request("client-a", "linux-x86_64", "", hub.wall_secs())
+            .unwrap();
+        let minted = enrollment
+            .approve(&request.request_id, hub.wall_secs())
+            .unwrap();
+
+        let resolved = hub
+            .node_psk("a-1", "client-a")
+            .expect("the configured credential still resolves");
+        assert_eq!(resolved, psk(), "server.toml's key must be the one used");
+        assert_ne!(minted.key_id, "a-1");
+        assert!(
+            hub.node_psk(&minted.key_id, "client-a").is_some(),
+            "the minted key is a second credential for the same node"
+        );
+    }
+
+    /// A rule added on the management page is in force for the next `Open`.
+    #[test]
+    fn a_management_rule_reaches_the_live_acl() {
+        let hub = enrolling_hub();
+        assert_eq!(hub.acl_len(), 0, "the Hub is default-deny");
+
+        let enrollment = hub.enrollment().expect("enrollment is on");
+        let rule = rule(
+            "client-a",
+            AclAction::ConnectService,
+            Some("client-b"),
+            Some("web"),
+        );
+        let index = enrollment.add_acl(rule).expect("the rule is stored");
+        assert_eq!(hub.reload_acl().expect("the table compiles"), 1);
+        assert_eq!(hub.acl_len(), 1, "the page's rule is in the live table");
+
+        enrollment.remove_acl(index).expect("the rule is removed");
+        assert_eq!(hub.reload_acl().expect("the table compiles"), 0);
+        assert_eq!(hub.acl_len(), 0);
     }
 
     #[tokio::test]
@@ -3737,6 +4240,245 @@ mod tests {
             )
             .expect("the record must seal under the session keys")
         }
+    }
+
+    #[test]
+    fn only_fresh_resume_that_queues_retained_data_authorizes_response_takeover() {
+        let hub = hub_with(vec![], vec![]);
+        let segment = SessionSegment::establish(&hub, [0x91; 16], [0x92; 16], [0x93; 32]);
+        segment.entry.handle.set_state(SessionState::Ready);
+        let (stream_id, _) = segment
+            .entry
+            .handle
+            .open(
+                Destination::address("127.0.0.1", 80),
+                Vec::new(),
+                RouteProto::Tcp,
+                [0x94; 16],
+            )
+            .unwrap();
+        // Legacy bytes isolate the replay/authority boundary; real accounted
+        // recovery is exercised by the native finless SSE-blackhole integration.
+        assert_eq!(
+            segment
+                .entry
+                .handle
+                .send_data(stream_id, b"retained")
+                .unwrap(),
+            8
+        );
+        segment.entry.flush_outbound();
+        let before = segment
+            .entry
+            .resume_dispatch_generation
+            .load(Ordering::Acquire);
+        let resume = segment.seal(
+            MessageKind::Resume,
+            ResumeFields {
+                stream_id,
+                received_offset: 0,
+            }
+            .to_canonical(),
+            Vec::new(),
+        );
+        hub.feed_records(&segment.entry, std::slice::from_ref(&resume));
+        let accepted = segment
+            .entry
+            .resume_dispatch_generation
+            .load(Ordering::Acquire);
+        assert!(
+            accepted > before,
+            "accepted Resume enqueued real retained bytes"
+        );
+        hub.feed_records(&segment.entry, &[resume]);
+        assert_eq!(
+            segment
+                .entry
+                .resume_dispatch_generation
+                .load(Ordering::Acquire),
+            accepted,
+            "a captured duplicate cannot authorize another takeover"
+        );
+        let no_tail = segment.seal(
+            MessageKind::Resume,
+            ResumeFields {
+                stream_id,
+                received_offset: 8,
+            }
+            .to_canonical(),
+            Vec::new(),
+        );
+        hub.feed_records(&segment.entry, &[no_tail]);
+        assert_eq!(
+            segment
+                .entry
+                .resume_dispatch_generation
+                .load(Ordering::Acquire),
+            accepted,
+            "a fresh Resume with no missing bytes cannot authorize takeover"
+        );
+        let unknown = segment.seal(
+            MessageKind::Resume,
+            ResumeFields {
+                stream_id: stream_id + 200,
+                received_offset: 0,
+            }
+            .to_canonical(),
+            Vec::new(),
+        );
+        hub.feed_records(&segment.entry, &[unknown]);
+        assert_eq!(
+            segment
+                .entry
+                .resume_dispatch_generation
+                .load(Ordering::Acquire),
+            accepted,
+            "an unknown stream cannot authorize recovery routing"
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn concurrent_session_pumps_keep_open_before_data_for_hub_exit_target() {
+        let target = std::net::TcpListener::bind("127.0.0.1:0").expect("bind target");
+        let target_address = target.local_addr().expect("target address");
+        let (accepted_tx, accepted_rx) = std::sync::mpsc::channel();
+        let (bytes_tx, bytes_rx) = std::sync::mpsc::channel();
+        let payload = vec![0x22; 1_024];
+        let expected = payload.clone();
+        let expected_len = expected.len();
+        std::thread::spawn(move || {
+            let Ok((mut socket, _)) = target.accept() else {
+                return;
+            };
+            let _ = accepted_tx.send(());
+            let mut bytes = vec![0; expected_len];
+            if socket.read_exact(&mut bytes).is_ok() {
+                let _ = bytes_tx.send(bytes);
+            }
+        });
+
+        let mut target_rule = rule("client-a", AclAction::ConnectAddress, None, None);
+        target_rule.host_cidr = Some("127.0.0.1/32".into());
+        target_rule.ports = Some(vec![target_address.port()]);
+        let hub = Arc::new(hub_with(vec![target_rule], vec![]));
+        let segment = SessionSegment::establish(&hub, [0x31; 16], [0x41; 16], [0x41; 32]);
+        let hello = HelloFields {
+            request_id: [0x90; 16],
+            services: Vec::new(),
+            capabilities: harness_capabilities(),
+        };
+        hub.feed_records(
+            &segment.entry,
+            &[segment.seal(MessageKind::Hello, hello.to_canonical(), Vec::new())],
+        );
+        assert!(hub.is_node_registered("client-a"));
+        let stream_id = 17;
+        let open = OpenFields {
+            request_id: [0x91; 16],
+            stream_id,
+            proto: RouteProto::Tcp,
+            destination: Destination::address(
+                target_address.ip().to_string(),
+                target_address.port(),
+            ),
+            via: Vec::new(),
+        };
+        let first_gate = Arc::new(TestDispatchGate::default());
+        let second_gate = Arc::new(TestDispatchGate::default());
+        let (first_paused_tx, first_paused_rx) = std::sync::mpsc::channel();
+        let (second_drained_tx, second_drained_rx) = std::sync::mpsc::channel();
+        let hook_call = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        *segment
+            .entry
+            .after_drain_hook
+            .lock()
+            .expect("install after-drain hook") = Some(Arc::new({
+            let first_gate = Arc::clone(&first_gate);
+            let second_gate = Arc::clone(&second_gate);
+            move || match hook_call.fetch_add(1, Ordering::SeqCst) {
+                0 => {
+                    first_paused_tx.send(()).expect("first pump pause receiver");
+                    first_gate.wait();
+                }
+                1 => {
+                    second_drained_tx.send(()).expect("second drain receiver");
+                    second_gate.wait();
+                }
+                _ => {}
+            }
+        }));
+
+        let first_record = segment.seal(MessageKind::Open, open.to_canonical(), Vec::new());
+        let first_hub = Arc::clone(&hub);
+        let first_entry = Arc::clone(&segment.entry);
+        let first_runtime = tokio::runtime::Handle::current();
+        let first_pump = std::thread::spawn(move || {
+            let _runtime = first_runtime.enter();
+            first_hub.feed_records(&first_entry, &[first_record]);
+        });
+        first_paused_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the first pump paused after its FIFO drain");
+
+        let second_record = segment.seal(
+            MessageKind::Data,
+            DataFields {
+                stream_id,
+                offset: 0,
+            }
+            .to_canonical(),
+            payload,
+        );
+        let second_hub = Arc::clone(&hub);
+        let second_entry = Arc::clone(&segment.entry);
+        let second_runtime = tokio::runtime::Handle::current();
+        let (second_done_tx, second_done_rx) = std::sync::mpsc::channel();
+        let second_pump = std::thread::spawn(move || {
+            let _runtime = second_runtime.enter();
+            second_hub.feed_records(&second_entry, &[second_record]);
+            let _ = second_done_tx.send(());
+        });
+
+        // On the unguarded preimage, the second drain reaches this barrier while
+        // the first dispatch is paused. Releasing the later Data first routes it
+        // before the Open has installed its real HubExit owner, so the Hub refuses
+        // the stream event and the target receives no bytes. With the per-session
+        // dispatch guard, Open is routed before the second drain can dispatch Data.
+        let second_drained_while_first_paused =
+            match second_drained_rx.recv_timeout(Duration::from_secs(2)) {
+                Ok(()) => {
+                    second_gate.release();
+                    second_done_rx
+                        .recv_timeout(Duration::from_secs(5))
+                        .expect("second unguarded pump completes before first resumes");
+                    first_gate.release();
+                    true
+                }
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                    first_gate.release();
+                    second_gate.release();
+                    false
+                }
+                Err(error) => panic!("second pump hook disconnected: {error}"),
+            };
+
+        first_pump.join().expect("first pump thread");
+        second_pump.join().expect("second pump thread");
+        let target_accepted = accepted_rx.recv_timeout(Duration::from_secs(5)).is_ok();
+        let received = bytes_rx.recv_timeout(Duration::from_secs(5)).ok();
+        println!(
+            "SECOND_DRAINED_WHILE_FIRST_PAUSED={second_drained_while_first_paused} TARGET_ACCEPTED={target_accepted} TARGET_BYTES={}",
+            received.as_ref().map_or(0, Vec::len)
+        );
+        assert!(
+            !second_drained_while_first_paused,
+            "the second Hub drain must not overtake the first dispatch"
+        );
+        assert!(
+            target_accepted,
+            "the real HubExit task connected to the target"
+        );
+        assert_eq!(received, Some(expected), "target bytes must arrive intact");
     }
 
     #[test]
@@ -4598,11 +5340,13 @@ mod tests {
                 .expect("the service must publish");
         }
 
+        let acl = hub.acl.read().expect("acl lock");
         let permitted = hub
             .registry
             .lock()
             .expect("registry mutex")
-            .peer_list("client-b", &hub.acl);
+            .peer_list("client-b", &acl);
+        drop(acl);
         let document = peer_list_canonical(&permitted);
         let services = document.get_array("services").expect("a services array");
         assert_eq!(services.len(), 1);
@@ -4622,11 +5366,13 @@ mod tests {
         // A caller with no rule sees an empty snapshot, never the full directory:
         // section 9.3 makes an unlisted service indistinguishable from an absent
         // one, so the Hub must not send it at all.
+        let acl = hub.acl.read().expect("acl lock");
         let stranger = hub
             .registry
             .lock()
             .expect("registry mutex")
-            .peer_list("client-c", &hub.acl);
+            .peer_list("client-c", &acl);
+        drop(acl);
         let stranger_document = peer_list_canonical(&stranger);
         assert!(stranger_document
             .get_array("services")

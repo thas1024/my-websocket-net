@@ -1,0 +1,7 @@
+# Edgecast
+# The dashboard needs an account; everything else is a marketing page.
+User-agent: *
+Disallow: /dashboard
+Allow: /
+
+Sitemap: /sitemap.xml

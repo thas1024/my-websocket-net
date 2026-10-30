@@ -292,6 +292,11 @@ priority = 1
 
 [router]
 final = "server"
+
+# The rig's proxy speaks the `/m` POST pair, so the carrier is pinned rather than
+# inherited from the shipped default.
+[transport]
+profiles = ["binary"]
 "#,
             key = toml_path(&hub.key_path)
         );
@@ -359,7 +364,7 @@ struct HoldProxy {
 
 /// Starts the proven `scripted_proxy` with the two additive actions:
 ///
-/// * SSE (`GET /e`, no `Content-Length`) is forwarded while the downlink bytes the
+/// * SSE (`GET /api/stream`, no `Content-Length`) is forwarded while the downlink bytes the
 ///   Hub really sent are counted, so a re-challenge on the live downlink is a
 ///   number instead of an inference;
 /// * while the hold is armed every `POST /m` is parked after its body is consumed
@@ -1328,7 +1333,7 @@ async fn shared_inbound_bytes_case() {
     );
 
     // A second real stream now receives its payload with the SSE owner gone and new
-    // `/e` requests refused, so those bytes can only have crossed POST-response. A
+    // `/api/stream` requests refused, so those bytes can only have crossed POST-response. A
     // tiny receive buffer again makes the local application the blocked consumer, so
     // the fallback carrier's bytes really dwell in the same session ledger and its
     // bound can be observed instead of inferred.
@@ -1621,7 +1626,7 @@ async fn over_budget_refusal_case() {
                     ProxyAction::Forward
                 }
             }
-            // SSE (`GET /e`) and small control POSTs keep the real forwarding path.
+            // SSE (`GET /api/stream`) and small control POSTs keep the real forwarding path.
             _ => ProxyAction::Forward,
         })
         .await

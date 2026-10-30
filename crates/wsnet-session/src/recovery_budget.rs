@@ -19,7 +19,10 @@ pub mod ws;
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+// `std::time::Instant` panics on wasm32-unknown-unknown; this alias is the std
+// type on native and a `Date.now()` stand-in on wasm32 (src/instant.rs).
+use crate::instant::Instant;
 use tokio::sync::watch;
 
 const WINDOW: Duration = Duration::from_secs(10);

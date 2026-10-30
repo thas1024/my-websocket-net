@@ -1375,6 +1375,29 @@ struct CarrierHealth {
     uplink: Option<u64>,
     /// When the session first had no uplink, if it currently has none.
     degraded_since: Option<Instant>,
+    /// The absolute origin of the *current* carrier-loss episode, if one is open.
+    ///
+    /// `degraded_since` is cleared by every recovery receipt, so on its own it
+    /// re-anchors the deadline each time the session is degraded again — and that
+    /// is exactly what R06's remaining risk does: a carrier withholds a record the
+    /// node has never seen, hands it over once the node is degraded, and repeats.
+    /// Every hand-over is a first-time admission, so the engine says `Fresh`, the
+    /// grace is cleared, the carrier goes quiet again, and the caller's deadline is
+    /// pushed back forever.
+    ///
+    /// This field is what makes §5.3's grace *absolute*: it is set when an episode
+    /// opens and is deliberately **not** cleared by a recovery receipt, so the
+    /// deadline of a re-degradation inside the same episode stays the first one.
+    /// Only a genuinely stable recovery — [`Self::clear_anchor_if_stable`] — closes
+    /// the episode and lets the next loss start its own full grace.
+    grace_anchor: Option<Instant>,
+    /// When the current uninterrupted `Ready` stretch began, if the session is whole.
+    ///
+    /// The other half of the absolute grace: a recovery that lasts a full grace is
+    /// a real one, and the episode ends. A carrier that recovers only by replaying
+    /// withheld records never reaches this, because it degrades again inside the
+    /// grace and clears the mark.
+    ready_since: Option<Instant>,
     /// §5.3's recovery grace.
     grace: Duration,
     /// The independent proof round (`LiabilityTick::degraded`) is past its 2 s
@@ -1400,6 +1423,8 @@ impl CarrierHealth {
             live: std::collections::BTreeMap::new(),
             uplink: None,
             degraded_since: None,
+            grace_anchor: None,
+            ready_since: None,
             grace,
             proof_degraded: false,
         }
@@ -1455,10 +1480,25 @@ impl CarrierHealth {
             // caller. Only an authenticated record ends it.
             return false;
         }
-        if self.degraded_since.is_none() {
-            self.degraded_since = Some(Instant::now());
-        }
+        self.note_degraded(Instant::now());
         true
+    }
+
+    /// Opens (or continues) a degraded episode at `now`.
+    ///
+    /// `degraded_since` is the *current* degradation, which a recovery receipt
+    /// clears; `grace_anchor` is the episode's absolute origin, which it does not.
+    /// Keeping them apart is what stops a re-degradation from re-anchoring the
+    /// deadline: inside one episode the caller is owed one grace, not one per
+    /// recovery. `ready_since` is cleared because the session is no longer whole.
+    fn note_degraded(&mut self, now: Instant) {
+        if self.degraded_since.is_none() {
+            self.degraded_since = Some(now);
+        }
+        if self.grace_anchor.is_none() {
+            self.grace_anchor = Some(now);
+        }
+        self.ready_since = None;
     }
 
     /// Whether the session currently has no carrier that can carry uplink data.
@@ -1495,8 +1535,19 @@ impl CarrierHealth {
     }
 
     /// The moment §5.3's grace runs out, if the session is degraded.
+    ///
+    /// The origin is the episode's **anchor**, not the most recent degradation: a
+    /// session that is degraded, recovers on a withheld record, and degrades again
+    /// inside the same episode must meet the first deadline. Using
+    /// `degraded_since` here is precisely the R06 loop — each hand-over would buy
+    /// the carrier another full grace.
     fn deadline(&self) -> Option<Instant> {
-        self.degraded_since.map(|since| since + self.grace)
+        let degraded_since = self.degraded_since?;
+        // `note_degraded` always sets the anchor together with `degraded_since`,
+        // so a degraded session has one; the fallback only keeps the invariant
+        // local rather than panicking on a state that cannot occur.
+        let origin = self.grace_anchor.unwrap_or(degraded_since);
+        Some(origin + self.grace)
     }
 
     /// Whether the grace has expired, which §5.3 answers by closing the session.
@@ -1518,8 +1569,40 @@ impl CarrierHealth {
     /// that merely *attached* has proved nothing of the sort — a bodyless `2xx`
     /// success status is exactly what an honest Hub would answer with too — so the
     /// attachment must not be able to clear the deadline the caller is owed.
+    ///
+    /// It ends the *current degradation* but not the *episode*: `grace_anchor`
+    /// survives so that a re-degradation inside the same episode meets the first
+    /// deadline. [`Self::clear_anchor_if_stable`] closes the episode once the
+    /// recovery has actually lasted.
     fn received_authenticated_record(&mut self) {
         self.degraded_since = None;
+        if self.ready_since.is_none() {
+            self.ready_since = Some(Instant::now());
+        }
+    }
+
+    /// Closes the carrier-loss episode once the recovery has lasted a full grace.
+    ///
+    /// This is the other half of the absolute deadline: without it a session that
+    /// recovered honestly would carry a spent anchor forever, and its next loss —
+    /// minutes later — would be closed instantly instead of getting its own grace.
+    /// The test is an uninterrupted `Ready` stretch of at least one grace, which a
+    /// carrier recovering only on withheld records can never satisfy: it goes quiet
+    /// again inside the grace, which clears `ready_since`.
+    ///
+    /// Returns whether the episode was closed, so the caller can log it once.
+    fn clear_anchor_if_stable(&mut self, now: Instant) -> bool {
+        if self.is_degraded() || self.degraded_since.is_some() {
+            return false;
+        }
+        let (Some(_anchor), Some(ready)) = (self.grace_anchor, self.ready_since) else {
+            return false;
+        };
+        if now.saturating_duration_since(ready) < self.grace {
+            return false;
+        }
+        self.grace_anchor = None;
+        true
     }
 
     /// §5.3's second failure shape: the carriers are attached and making no progress.
@@ -1537,9 +1620,7 @@ impl CarrierHealth {
             return false;
         }
         self.uplink = None;
-        if self.degraded_since.is_none() {
-            self.degraded_since = Some(Instant::now());
-        }
+        self.note_degraded(Instant::now());
         true
     }
 }
@@ -1685,7 +1766,8 @@ impl Driver {
                     // §5.3's grace, checked here because the failing case produces no
                     // events at all: a session with no carrier left receives nothing,
                     // so nothing would ever wake this loop to notice.
-                    if self.health.grace_expired(Instant::now()) {
+                    let now = Instant::now();
+                    if self.health.grace_expired(now) {
                         self.give_up_degraded();
                         break;
                     }
@@ -1733,6 +1815,17 @@ impl Driver {
                         if due {
                             self.spawn_rebind();
                         }
+                    }
+                    // §5.3's absolute grace, second half: a session that has stayed
+                    // whole for a full grace really did recover, so the episode is
+                    // closed and the next loss gets its own deadline. A carrier that
+                    // only recovers by handing over withheld records never gets here:
+                    // it degrades again inside the grace, which clears the mark.
+                    if self.health.clear_anchor_if_stable(now) {
+                        debug!(
+                            hub = %self.handle.config().hub_id,
+                            "the session stayed whole for a full grace; the next loss starts its own"
+                        );
                     }
                     // Recovery first, then the deadline: a stream that a re-send
                     // rescued must not be reset in the same tick.
@@ -1872,6 +1965,9 @@ impl Driver {
                 Wake::Event(Some(event)) => self.on_event(event, None),
             }
         }
+        if std::env::var_os("WSNET_A1_CLOSE_DIAG").is_some() {
+            eprintln!("A1_TERMINAL event=driver_end node={} sid={:?} streams={} live={} state={:?} at={:?}", self.handle.config().node_id, self.bound.session_id, self.streams.len(), self.health.live.len(), self.handle.state(), Instant::now());
+        }
         self.handle.set_state(SessionState::Closed);
         self.closed.store(true, Ordering::SeqCst);
         self.gone.notify_waiters();
@@ -1928,7 +2024,11 @@ impl Driver {
     /// *result unknown* rather than a plain failure. A record is settled with that
     /// verdict so a retry inside the idempotency window cannot be answered as if the
     /// operation never ran.
+    #[track_caller]
     fn give_up_degraded(&mut self) {
+        if std::env::var_os("WSNET_A1_CLOSE_DIAG").is_some() {
+            eprintln!("A1_TERMINAL event=give_up node={} sid={:?} streams={} live={} carrier_degraded={} state={:?} source={} at={:?}", self.handle.config().node_id, self.bound.session_id, self.streams.len(), self.health.live.len(), self.health.carrier_degraded(), self.handle.state(), std::panic::Location::caller(), Instant::now());
+        }
         let stream_ids: Vec<u64> = self.streams.keys().copied().collect();
         for stream_id in stream_ids {
             let Some(mut slot) = self.streams.remove(&stream_id) else {
@@ -2184,6 +2284,9 @@ impl Driver {
         let now = self.handle.liability_now_ms();
         let tick = self.handle.liability_tick(now);
         if tick.proof_expired {
+            if std::env::var_os("WSNET_A1_CLOSE_DIAG").is_some() {
+                eprintln!("WSNET_A1_CLOSE_DIAG event=proof_expired side=caller_node callsite=Driver::liability_tick reason=proof_scope_expired round={:?} now_ms={now} degraded={} monotonic={:?}", tick.current_round, tick.degraded, std::time::Instant::now());
+            }
             warn!(
                 hub = %self.handle.config().hub_id,
                 round = ?tick.current_round,
@@ -2198,6 +2301,9 @@ impl Driver {
             return true;
         }
         for stream_id in tick.expired_debts {
+            if std::env::var_os("WSNET_A1_CLOSE_DIAG").is_some() {
+                eprintln!("WSNET_A1_CLOSE_DIAG event=delivery_debt_expired side=caller_node callsite=Driver::liability_tick reason=timeout stream_id={stream_id} snapshot={:?} now_ms={now} monotonic={:?}", self.handle.liability_debt_snapshot(stream_id), std::time::Instant::now());
+            }
             warn!(
                 hub = %self.handle.config().hub_id,
                 stream_id,
@@ -2812,7 +2918,13 @@ impl Driver {
     /// over. It moves into the queued [`Delivered`] value and is returned when the
     /// consumer absorbs it — or here, immediately, when there is no stream to
     /// deliver to, which is the only correct release for a payload nobody keeps.
+    #[track_caller]
     fn deliver(&mut self, stream_id: u64, message: StreamMsg, charge: Option<InboundCharge>) {
+        if let StreamMsg::Reset(reason) = &message {
+            if std::env::var_os("WSNET_A1_CLOSE_DIAG").is_some() {
+                eprintln!("A1_TERMINAL event=deliver_reset node={} sid={:?} stream={stream_id} reason={reason:?} progress={:?} source={} at={:?}", self.handle.config().node_id, self.bound.session_id, self.handle.progress_fields(stream_id), std::panic::Location::caller(), Instant::now());
+            }
+        }
         let Some(slot) = self.streams.get(&stream_id) else {
             return;
         };
@@ -2922,10 +3034,39 @@ impl Driver {
     /// the side that owns the retained blocks, so the engine enforces it. Counting
     /// again here would give the same budget two owners and two meanings.
     fn resume_stalled_streams(&mut self) {
-        let stalled = self.handle.stalled_streams(
+        let mut stalled = self.handle.stalled_streams(
             std::time::Instant::now(),
             Duration::from_millis(RETRANSMIT_TIMEOUT_MIN_MS),
         );
+        // A complete authenticated responsibility table also reveals a missing
+        // tail with no later Data/Fin. Use its existing no-progress debt clock;
+        // neither observing it nor requesting Resume renews the debt deadline.
+        let now_ms = self.handle.liability_now_ms();
+        let retry_after_ms = self
+            .handle
+            .retransmit_timeout()
+            .as_millis()
+            .min(u128::from(u64::MAX)) as u64;
+        for stream_id in self.handle.stream_ids() {
+            if let Some((
+                _,
+                _,
+                required,
+                delivered,
+                Some((_, last_progress, _, expired, cleared)),
+            )) = self.handle.liability_debt_snapshot(stream_id)
+            {
+                if required > delivered
+                    && !expired
+                    && !cleared
+                    && now_ms.saturating_sub(last_progress) >= retry_after_ms
+                {
+                    stalled.push(stream_id);
+                }
+            }
+        }
+        stalled.sort_unstable();
+        stalled.dedup();
         for stream_id in stalled {
             let Ok(progress) = self.handle.progress_fields(stream_id) else {
                 continue;
@@ -4064,6 +4205,75 @@ mod tests {
         assert_eq!(driver.rebind_attempt, 0);
     }
 
+    /// R06's remaining risk on the real driver: repeated first-time admissions of
+    /// withheld records must not keep a degraded session alive.
+    ///
+    /// Every record below is one the session has never seen, so the engine answers
+    /// `Fresh` each time and the *current* degradation really does end. What the
+    /// absolute anchor forbids is the deadline moving: the episode opened at the
+    /// first silence, and every later silence inside it meets that same deadline,
+    /// so the loop terminates at the first grace instead of running forever.
+    #[tokio::test]
+    async fn a_withheld_record_cannot_keep_a_degraded_session_alive() {
+        let operations = Arc::new(Mutex::new(OperationTable::new(OperationConfig::default())));
+        let (mut driver, _source, _alive) = test_driver(operations);
+        let receipts = test_hub_receipts(4);
+
+        // One genuine admission before the fault, so the later ones are unambiguously
+        // first-time admissions rather than replays.
+        assert_eq!(
+            driver.feed_envelope(&receipts[0]),
+            FeedOutcome::Fresh,
+            "the baseline admission"
+        );
+
+        // The uplink dies and a replacement attaches without a proof.
+        assert!(
+            driver.health.black_hole(),
+            "the lost uplink starts the grace"
+        );
+        driver.handle.set_state(SessionState::Degraded);
+        driver.health.attach(true);
+        driver.recovery_pending = true;
+        let first_deadline = driver
+            .health
+            .deadline()
+            .expect("the grace is running at its first value");
+
+        // Round 1: a withheld record arrives. `Fresh` is correct — it is news — and
+        // it ends the current degradation, exactly as §5.3 says.
+        assert_eq!(driver.feed_envelope(&receipts[1]), FeedOutcome::Fresh);
+        assert!(!driver.health.grace_running(), "the degradation ended");
+        assert_eq!(driver.handle.state(), SessionState::Ready);
+
+        // Round 2: the carrier goes quiet again inside the same episode.
+        assert!(driver.health.black_hole());
+        driver.handle.set_state(SessionState::Degraded);
+        driver.health.attach(true);
+        driver.recovery_pending = true;
+        assert_eq!(
+            driver.health.deadline(),
+            Some(first_deadline),
+            "the second silence must meet the first deadline, not start a new grace"
+        );
+
+        // Round 3: another withheld record, another silence. Still the same deadline.
+        assert_eq!(driver.feed_envelope(&receipts[2]), FeedOutcome::Fresh);
+        assert!(driver.health.black_hole());
+        assert_eq!(
+            driver.health.deadline(),
+            Some(first_deadline),
+            "no number of withheld records may push the deadline back"
+        );
+
+        // And the episode still expires at its first deadline, which is what closes
+        // the session and releases the caller instead of hanging it forever.
+        assert!(
+            driver.health.grace_expired(first_deadline),
+            "the absolute deadline is what ends the episode"
+        );
+    }
+
     /// §5.3 / B-L1: a carrier that stays **attached** and answers only with an
     /// already-admitted record must not be able to hide the black hole.
     ///
@@ -4294,6 +4504,144 @@ mod tests {
             "a complete proof makes the session whole again — the edge is two-way"
         );
         assert!(health.deadline().is_none());
+    }
+
+    /// R06's remaining risk: a carrier that withholds a record the node has never
+    /// seen and hands it over only once the session is degraded must not be able to
+    /// buy itself another grace, over and over.
+    ///
+    /// Each hand-over really is a first-time admission, so the engine answers
+    /// `Fresh` and the *current* degradation ends. What must not move is the
+    /// episode's deadline: the anchor is set when the episode opens and a recovery
+    /// receipt deliberately leaves it alone. The loop below is the exact attack —
+    /// recover, go quiet, recover, go quiet — and the deadline stays the first one
+    /// until it expires and closes the session.
+    #[test]
+    fn a_withheld_record_cannot_re_anchor_the_absolute_grace() {
+        let grace = Duration::from_secs(10);
+        let mut health = CarrierHealth::new(grace);
+        let first_generation = health.attach(true);
+        assert!(health.carrier_gone(first_generation));
+        let first_deadline = health.deadline().expect("the grace started");
+
+        // Round 1: a replacement binds and a withheld record arrives. That is a
+        // genuine receipt for the *current* degradation, so the session is whole.
+        let mut generation = health.attach(true);
+        health.received_authenticated_record();
+        assert!(!health.is_degraded(), "the replacement restored the uplink");
+        assert!(health.deadline().is_none(), "the current degradation ended");
+
+        // Round 2: the carrier goes quiet again inside the same episode. This is
+        // where the R06 loop used to win: `degraded_since` would be re-set to
+        // *now*, buying another full grace.
+        assert!(health.carrier_gone(generation));
+        assert_eq!(
+            health.deadline(),
+            Some(first_deadline),
+            "a re-degradation inside the same episode must meet the first deadline"
+        );
+
+        // Round 3: another withheld record, another silence. The deadline still
+        // does not move.
+        generation = health.attach(true);
+        health.received_authenticated_record();
+        assert!(health.carrier_gone(generation));
+        assert_eq!(
+            health.deadline(),
+            Some(first_deadline),
+            "no number of withheld records may push the deadline back"
+        );
+
+        // And when the episode's deadline arrives the session is closed, however
+        // many times it appeared to recover in between.
+        assert!(!health.grace_expired(first_deadline - Duration::from_millis(1)));
+        assert!(
+            health.grace_expired(first_deadline),
+            "the absolute deadline is what ends the episode"
+        );
+    }
+
+    /// The other half of the absolute deadline: a recovery that really lasted a
+    /// full grace closes the episode, so a loss minutes later gets its own grace.
+    ///
+    /// Without this the anchor would outlive its episode and every later loss would
+    /// be closed instantly — the fix would trade a false recovery for a false
+    /// expiry.
+    #[test]
+    fn a_stable_recovery_closes_the_episode_so_the_next_loss_gets_its_own_grace() {
+        let grace = Duration::from_secs(10);
+        let mut health = CarrierHealth::new(grace);
+        let first_generation = health.attach(true);
+        assert!(health.carrier_gone(first_generation));
+        let first_deadline = health.deadline().expect("the grace started");
+
+        // A replacement binds and a real record arrives.
+        let replacement = health.attach(true);
+        health.received_authenticated_record();
+        assert!(!health.is_degraded());
+
+        // Not yet: the recovery has not lasted a full grace.
+        assert!(
+            !health.clear_anchor_if_stable(Instant::now()),
+            "a recovery that has not lasted a full grace is not stable"
+        );
+
+        // Now it has. The episode is closed once, and only once.
+        let stable_at = first_deadline + grace + Duration::from_millis(1);
+        assert!(
+            health.clear_anchor_if_stable(stable_at),
+            "a recovery that lasted a full grace ends the episode"
+        );
+        assert!(
+            !health.clear_anchor_if_stable(stable_at),
+            "a closed episode is not closed twice"
+        );
+
+        // The next loss therefore starts its own deadline instead of inheriting a
+        // spent anchor.
+        assert!(health.carrier_gone(replacement));
+        let next_deadline = health
+            .deadline()
+            .expect("the next loss starts its own grace");
+        assert!(
+            next_deadline > first_deadline,
+            "the next loss must get a fresh deadline, not the old one"
+        );
+        assert!(
+            !health.grace_expired(first_deadline),
+            "a fresh episode is not expired just because the previous one was"
+        );
+    }
+
+    /// The R06 loop in full: every recovery ends inside the grace, so the episode
+    /// is never closed and the absolute deadline is never renewed.
+    #[test]
+    fn a_carrier_recovering_only_on_withheld_records_never_closes_its_episode() {
+        let grace = Duration::from_secs(10);
+        let mut health = CarrierHealth::new(grace);
+        let first_generation = health.attach(true);
+        assert!(health.carrier_gone(first_generation));
+        let first_deadline = health.deadline().expect("the grace started");
+
+        for round in 0..5 {
+            let generation = health.attach(true);
+            health.received_authenticated_record();
+            assert!(
+                !health.clear_anchor_if_stable(Instant::now()),
+                "round {round}: a recovery that ends inside the grace is not stable"
+            );
+            assert!(health.carrier_gone(generation));
+            assert_eq!(
+                health.deadline(),
+                Some(first_deadline),
+                "round {round}: the deadline never moves"
+            );
+        }
+
+        assert!(
+            health.grace_expired(first_deadline),
+            "the episode still expires at its first deadline"
+        );
     }
 
     /// The lifecycle mirror itself: health is the only input, and both directions of

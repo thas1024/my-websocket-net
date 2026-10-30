@@ -24,9 +24,18 @@ pub mod durable;
 pub mod lock;
 pub mod networked;
 pub mod nonce;
-pub mod replay;
 pub mod shared;
 pub mod state;
+
+// The transport replay window moved to `wsnet-limits` (its only dependencies are
+// the two limits constants and `thiserror`), so a wasm32 build of the session
+// engine no longer pulls this crate's SQLite/Postgres stack. The historical
+// paths stay valid for every existing consumer: `wsnet_auth_store::ReplayWindow`
+// and `wsnet_auth_store::replay::ReplayWindow` both resolve to the same types.
+pub mod replay {
+    //! Compatibility re-export: the implementation lives in `wsnet-limits`.
+    pub use wsnet_limits::{ReplayError, ReplayWindow};
+}
 
 pub use durable::{DurableNonceStore, LOG_HEADER};
 pub use lock::StoreLock;
@@ -35,6 +44,6 @@ pub use nonce::{
     AuthStoreError, CapacityScope, NonceKey, NonceStore, NonceStoreConfig, Now,
     STORAGE_RECOVERY_MARGIN_SECS,
 };
-pub use replay::{ReplayError, ReplayWindow};
+pub use wsnet_limits::{ReplayError, ReplayWindow};
 pub use shared::{NonceAuthority, SharedNonceStore};
 pub use state::{StoreState, STATE_HEADER};

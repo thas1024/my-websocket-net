@@ -1,7 +1,7 @@
 //! R08 vertical evidence: residence, fairness, the ≤100 ms control deadline, and
 //! release back to baseline on the **real** Node/Hub/TCP path.
 //!
-//! Every seam here is production code: the Hub serves `POST /m` and `GET /e` on a
+//! Every seam here is production code: the Hub serves `POST /m` and `GET /api/stream` on a
 //! real loopback listener, the node authenticates and reaches `Ready` through its
 //! shipped HTTP carrier (a separate control `POST` lane, a bulk data `POST` lane and
 //! the SSE downlink), and the bytes are echoed by real TCP targets that the *Hub*
@@ -602,8 +602,9 @@ async fn write_until(mut writer: OwnedWriteHalf, chunk: usize, stop: Arc<AtomicB
     let payload = vec![0x41u8; chunk];
     let mut written = 0usize;
     while !stop.load(Ordering::SeqCst) {
-        match timeout(Duration::from_millis(50), writer.write_all(&payload)).await {
-            Ok(Ok(())) => written += chunk,
+        match timeout(Duration::from_millis(50), writer.write(&payload)).await {
+            Ok(Ok(0)) => break,
+            Ok(Ok(n)) => written += n,
             // The peer closed: nothing more can be sent.
             Ok(Err(error)) => {
                 if std::env::var("R08_TRACE").is_ok() {
@@ -645,13 +646,9 @@ async fn write_budget_then_park(
     let mut written = 0usize;
     while written < budget && !stop.load(Ordering::SeqCst) {
         let take = (budget - written).min(payload.len());
-        match timeout(
-            Duration::from_millis(50),
-            stream.write_all(&payload[..take]),
-        )
-        .await
-        {
-            Ok(Ok(())) => written += take,
+        match timeout(Duration::from_millis(50), stream.write(&payload[..take])).await {
+            Ok(Ok(0)) => break,
+            Ok(Ok(n)) => written += n,
             // The peer closed: nothing more can be sent.
             Ok(Err(error)) => {
                 if std::env::var("R08_TRACE").is_ok() {
@@ -683,33 +680,136 @@ async fn write_budget_then_park(
 ///
 /// `echoed` is the peer's echo counter for the same stream: it is the acknowledgement
 /// this pacing uses, so nothing here invents a clock or a sleep-based deadline.
-async fn write_paced(
-    mut writer: OwnedWriteHalf,
+#[derive(Debug, Default)]
+struct PacedWriteStats {
+    written: usize,
+    partial_writes: usize,
+    timeouts: usize,
+    window_waits: usize,
+    peak_in_flight: usize,
+}
+
+async fn write_paced<W: tokio::io::AsyncWrite + Unpin>(
+    mut writer: W,
     echoed: Arc<AtomicUsize>,
     chunk: usize,
     max_in_flight: usize,
     stop: Arc<AtomicBool>,
-) -> usize {
+) -> PacedWriteStats {
     let payload = vec![0x41u8; chunk];
-    let mut written = 0usize;
+    let mut stats = PacedWriteStats::default();
+    let mut offset = 0;
     while !stop.load(Ordering::SeqCst) {
-        if written.saturating_sub(echoed.load(Ordering::SeqCst)) >= max_in_flight {
+        let in_flight = stats.written.saturating_sub(echoed.load(Ordering::SeqCst));
+        if in_flight >= max_in_flight {
+            stats.window_waits += 1;
             tokio::time::sleep(Duration::from_millis(1)).await;
             continue;
         }
-        match timeout(Duration::from_millis(50), writer.write_all(&payload)).await {
-            Ok(Ok(())) => written += chunk,
+        let take = (chunk - offset).min(max_in_flight - in_flight);
+        // write_all is not cancellation-safe: after a timeout a prefix may
+        // already be in the socket. Count every committed write and retain its
+        // chunk cursor instead of silently resending/unaccounting that prefix.
+        match timeout(
+            Duration::from_millis(50),
+            writer.write(&payload[offset..offset + take]),
+        )
+        .await
+        {
+            Ok(Ok(0)) => break,
+            Ok(Ok(n)) => {
+                stats.written += n;
+                stats.peak_in_flight = stats
+                    .peak_in_flight
+                    .max(stats.written.saturating_sub(echoed.load(Ordering::SeqCst)));
+                stats.partial_writes += usize::from(n < take);
+                offset = (offset + n) % chunk;
+            }
             Ok(Err(error)) => {
                 if std::env::var("R08_TRACE").is_ok() {
-                    eprintln!("R08 TRACE paced writer stopped after {written} bytes: {error:?}");
+                    eprintln!(
+                        "R08 TRACE paced writer stopped after {} bytes: {error:?}",
+                        stats.written
+                    );
                 }
                 break;
             }
-            Err(_) => tokio::time::sleep(Duration::from_millis(2)).await,
+            Err(_) => {
+                stats.timeouts += 1;
+                tokio::time::sleep(Duration::from_millis(2)).await;
+            }
         }
     }
     let _ = writer.shutdown().await;
-    written
+    stats
+}
+
+/// A real bounded writer proves that a cancelled partial write still counts.
+#[tokio::test]
+async fn paced_writer_counts_committed_prefix_when_a_later_write_times_out() {
+    use std::pin::Pin;
+    use std::task::{Context, Poll};
+    use tokio::io::AsyncWrite;
+    use tokio::sync::Notify;
+
+    struct Probe {
+        stream: tokio::io::DuplexStream,
+        blocked: Arc<Notify>,
+    }
+    impl AsyncWrite for Probe {
+        fn poll_write(
+            mut self: Pin<&mut Self>,
+            cx: &mut Context<'_>,
+            bytes: &[u8],
+        ) -> Poll<std::io::Result<usize>> {
+            let result = Pin::new(&mut self.stream).poll_write(cx, bytes);
+            if result.is_pending() {
+                self.blocked.notify_one();
+            }
+            result
+        }
+        fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+            Pin::new(&mut self.stream).poll_flush(cx)
+        }
+        fn poll_shutdown(
+            mut self: Pin<&mut Self>,
+            cx: &mut Context<'_>,
+        ) -> Poll<std::io::Result<()>> {
+            Pin::new(&mut self.stream).poll_shutdown(cx)
+        }
+    }
+    let (stream, mut peer) = tokio::io::duplex(3);
+    let blocked = Arc::new(Notify::new());
+    let stop = Arc::new(AtomicBool::new(false));
+    let task = tokio::spawn(write_paced(
+        Probe {
+            stream,
+            blocked: Arc::clone(&blocked),
+        },
+        Arc::new(AtomicUsize::new(0)),
+        7,
+        7,
+        Arc::clone(&stop),
+    ));
+    timeout(Duration::from_secs(1), blocked.notified())
+        .await
+        .expect("the real bounded socket writer blocks");
+    stop.store(true, Ordering::SeqCst);
+    let stats = timeout(Duration::from_secs(1), task)
+        .await
+        .unwrap()
+        .unwrap();
+    let mut bytes = Vec::new();
+    peer.read_to_end(&mut bytes).await.unwrap();
+    assert_eq!(bytes, vec![0x41; 3]);
+    assert_eq!(
+        stats.written,
+        bytes.len(),
+        "a committed prefix is never lost from pacing accounting"
+    );
+    assert_eq!(stats.partial_writes, 1);
+    assert_eq!(stats.timeouts, 1);
+    assert_eq!(stats.peak_in_flight, 3);
 }
 
 /// A real UDP socket that echoes every datagram back to its sender.
@@ -1151,6 +1251,11 @@ priority = 1
 
 [router]
 final = "server"
+
+# The proxies these rigs sit behind count the `/m` POST pair, so the carrier is
+# pinned rather than inherited from the shipped default.
+[transport]
+profiles = ["binary"]
 "#,
             key = toml_path(&key_path)
         );
@@ -1179,7 +1284,7 @@ final = "server"
     /// carries the session; signalling `cut` drops every live WS tunnel on the wire
     /// (a real TCP close of the carrier owner, not a `Pong` heuristic and not a
     /// counter), which is the owner-side death this case needs. `POST /m` and
-    /// `GET /e` keep being forwarded to the real Hub, so the shipped §5.3 re-bind has
+    /// `GET /api/stream` keep being forwarded to the real Hub, so the shipped §5.3 re-bind has
     /// a working Hub to install its next generation against.
     async fn start_ws_with_physical_cut(
         cut: tokio::sync::watch::Receiver<bool>,
@@ -1241,6 +1346,11 @@ priority = 1
 
 [router]
 final = "server"
+
+# The cutoff proxy counts the `/m` POST pair, so the carrier is pinned rather
+# than inherited from the shipped default.
+[transport]
+profiles = ["binary"]
 "#,
             proxy_port = proxy_addr.port(),
             key = toml_path(&key_path)
@@ -1408,7 +1518,11 @@ async fn r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline()
         small_writer,
         Arc::clone(&echoed_small),
         1024,
-        16 * 1024,
+        // Match A's offered window, increasing B's pressure rather than reducing
+        // A. A one-quantum 16KiB source spends most turns waiting on its own echo;
+        // the former 128/16 window ratio equalled the asserted 8x ceiling and
+        // made ordinary finite-window/teardown phase differences look unfair.
+        128 * 1024,
         Arc::clone(&stop),
     ));
     let big_reader = tokio::spawn(read_until_eof_counting(big_reader, Arc::clone(&echoed_big)));
@@ -1495,8 +1609,8 @@ async fn r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline()
     // A fixed real service window, then stop the writers.
     tokio::time::sleep(Duration::from_millis(900)).await;
     stop.store(true, Ordering::SeqCst);
-    let _ = big_writer.await.expect("writer A");
-    let _ = small_writer.await.expect("writer B");
+    let big_stats = big_writer.await.expect("writer A");
+    let small_stats = small_writer.await.expect("writer B");
     let echoed_big = timeout(Duration::from_secs(10), big_reader)
         .await
         .expect("reader A timed out")
@@ -1510,6 +1624,18 @@ async fn r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline()
 
     let read_big = received_big.load(Ordering::SeqCst);
     let read_small = received_small.load(Ordering::SeqCst);
+    eprintln!("R08 PACING A={big_stats:?} B={small_stats:?}");
+    assert!(big_stats.peak_in_flight >= 2 * wsnet_limits::MAX_TCP_PAYLOAD
+        && small_stats.peak_in_flight >= 2 * wsnet_limits::MAX_TCP_PAYLOAD,
+        "both producers must offer more than one data quantum, not just wait on their own echo: A={big_stats:?} B={small_stats:?}");
+    assert_eq!(
+        read_big, big_stats.written,
+        "A target must receive exactly the actual committed bytes"
+    );
+    assert_eq!(
+        read_small, small_stats.written,
+        "B target must receive exactly the actual committed bytes"
+    );
     assert!(
         read_big > 0 && read_small > 0,
         "both application streams must make progress: A={read_big} B={read_small}"

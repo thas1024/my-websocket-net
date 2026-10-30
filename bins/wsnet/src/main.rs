@@ -1,6 +1,11 @@
-//! `wsnet` - the wsnet node client and its management CLI (USAGE.md section 2).
+//! `wsnet` - the wsnet client, the Hub, and the management CLI (USAGE.md §2).
+//!
+//! One binary, two roles. It is the node client, and `wsnet hub` is the Hub
+//! daemon; the Hub serves this very executable at `/download/`, so a deployment
+//! ships one file and hands out the same file it is running.
 //!
 //! ```text
+//! wsnet init    --hub https://host:8443 --node laptop-1   # config + key
 //! wsnet check   --config ~/.config/wsnet/client.toml
 //! wsnet run     --config ~/.config/wsnet/client.toml
 //! wsnet status
@@ -8,6 +13,8 @@
 //! wsnet forward list
 //! wsnet forward remove NAME
 //! wsnet keygen --node NODE
+//! wsnet portal  [--config FILE]                           # browser portal
+//! wsnet hub check|serve|node add --config server.toml     # the Hub role
 //! ```
 //!
 //! `status`, `services`, and `forward` talk to the *running* daemon over the
@@ -40,11 +47,16 @@ use wsnet_forward::ForwardError;
 use wsnet_node::{Node, NodeOptions};
 use wsnet_routing::Proto;
 
+mod enroll;
+mod hub;
+mod init;
+mod portal;
+
 #[derive(Debug, Parser)]
 #[command(
     name = "wsnet",
     version,
-    about = "wsnet node client and management CLI"
+    about = "wsnet client, Hub daemon, and management CLI (one binary, two roles)"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -88,6 +100,12 @@ enum Command {
         /// Override the local control endpoint.
         #[arg(long, value_name = "ENDPOINT")]
         endpoint: Option<String>,
+        /// Print one machine-readable JSON object on stdout instead of the
+        /// human report. Diagnostics still go to stderr, and a failure exits
+        /// non-zero with nothing on stdout, so a script never parses half an
+        /// object.
+        #[arg(long)]
+        json: bool,
     },
     /// Ask the running node about services.
     Services {
@@ -104,6 +122,113 @@ enum Command {
         /// Node the key is for, used only in the printed hint.
         #[arg(long, value_name = "NODE")]
         node: String,
+    },
+    /// Write a `client.toml` and its key file, then print the next step.
+    ///
+    /// The configuration is validated by the same parser the daemon uses before
+    /// anything is written, so a bad node id or URL fails here rather than at the
+    /// first connection.
+    Init {
+        /// Directory to write `client.toml` and `<node>.key` into.
+        #[arg(long, value_name = "DIR", default_value = "wsnet-client")]
+        out: PathBuf,
+        /// Hub URL — `https://host:port`, or the portal's `wss://host:port/ws`.
+        #[arg(long, value_name = "URL")]
+        hub: String,
+        /// Hub identity, which must match the Hub's own `hub_id`.
+        #[arg(long, value_name = "HUB", default_value = "hub-a")]
+        hub_id: String,
+        /// This node's identity, as registered on the Hub.
+        #[arg(long = "node", value_name = "NODE")]
+        node_id: String,
+        /// Key identifier registered for this node (defaults to the node id).
+        #[arg(long, value_name = "KEY-ID")]
+        key_id: Option<String>,
+        /// Local SOCKS5 address.
+        #[arg(long, value_name = "ADDR", default_value = "127.0.0.1:1080")]
+        socks: String,
+        /// Adopt an existing key file (e.g. the one `wsnet hub node add` created).
+        #[arg(long, value_name = "FILE")]
+        secret: Option<PathBuf>,
+        /// Use this key (hex) instead of generating one.
+        #[arg(long, value_name = "HEX")]
+        psk_hex: Option<String>,
+        /// The deployment's gate key, or `@FILE` naming a file that holds it.
+        ///
+        /// Required for any Hub that runs with `[server.gate]`: without it every
+        /// request is answered as a 404, which looks like a wrong URL.
+        #[arg(long, value_name = "KEY|@FILE")]
+        gate: Option<String>,
+        /// Replace an existing configuration.
+        #[arg(long)]
+        force: bool,
+    },
+    /// Ask a Hub to admit this machine, and collect the key it mints.
+    ///
+    /// This is the alternative to `wsnet hub node add` plus carrying a key across
+    /// the network: the id comes from this machine's hardware, the request carries
+    /// the deployment's gate key, and an operator approves it on the Hub's
+    /// management page. The key is handed over exactly once, and `client.toml` is
+    /// generated around it.
+    Enroll {
+        /// Hub URL — `https://host:port`, or the portal's `wss://host:port/ws`.
+        #[arg(long, value_name = "URL")]
+        hub: String,
+        /// The deployment's gate key, or `@FILE` naming a file that holds it.
+        #[arg(long, value_name = "KEY|@FILE")]
+        gate: String,
+        /// Directory to write the identity, key and `client.toml` into.
+        #[arg(long, value_name = "DIR", default_value = "wsnet-client")]
+        out: PathBuf,
+        /// Enroll under this id instead of the hardware-derived one.
+        #[arg(long = "node", value_name = "NODE")]
+        node_id: Option<String>,
+        /// Hub identity, which must match the Hub's own `hub_id`.
+        #[arg(long, value_name = "HUB", default_value = "hub-a")]
+        hub_id: String,
+        /// Local SOCKS5 address for the generated `client.toml`.
+        #[arg(long, value_name = "ADDR", default_value = "127.0.0.1:1080")]
+        socks: String,
+        /// Free text the operator sees on the management page.
+        #[arg(long, value_name = "TEXT", default_value = "")]
+        note: String,
+        /// Seconds to wait for an operator; 0 submits and returns.
+        #[arg(long, value_name = "SECS", default_value_t = 300)]
+        wait: u64,
+        /// Replace an existing `client.toml`.
+        #[arg(long)]
+        force: bool,
+    },
+    /// Serve the browser portal (wasm client + exit arm).
+    ///
+    /// The portal is compiled into this binary, so a release needs nothing on
+    /// disk. With `--config`, the page opens already connected: the connection
+    /// parameters are served from `/bootstrap.json`, which is loopback-only and
+    /// never cached, so nobody has to paste a 64-character key by hand.
+    Portal {
+        /// Serve from this directory instead (development only).
+        #[arg(long, value_name = "DIR")]
+        dir: Option<PathBuf>,
+        /// Loopback address to bind; the portal refuses anything else.
+        #[arg(long, value_name = "ADDR", default_value = "127.0.0.1:8080")]
+        listen: String,
+        /// `client.toml` whose Hub URL / node / key prefill the page.
+        #[arg(long, value_name = "FILE")]
+        config: Option<PathBuf>,
+        /// Publish this service name from the page (browser as an exit node).
+        #[arg(long, value_name = "NAME")]
+        exit_service: Option<String>,
+        /// Do not open a browser window.
+        #[arg(long)]
+        no_open: bool,
+    },
+    /// Run the Hub — the same binary, the other role.
+    ///
+    /// The Hub is the deployment's only distribution point: this executable
+    /// serves the browser portal, its own binary, and the browser extension.
+    Hub {
+        #[command(subcommand)]
+        command: hub::HubCommand,
     },
 }
 
@@ -188,12 +313,38 @@ async fn main() -> anyhow::Result<()> {
         // supervisor with its output in a file, and an escape sequence in the middle
         // of `carrier=...` turns a log line into something grep cannot find.
         .with_ansi(std::io::stderr().is_terminal())
+        // stdout is a data channel (notably `status --json`).
+        .with_writer(std::io::stderr)
         .init();
 
     match Cli::parse().command {
         Command::Check { config } => check(&config),
+        Command::Enroll {
+            hub,
+            gate,
+            out,
+            node_id,
+            hub_id,
+            socks,
+            note,
+            wait,
+            force,
+        } => {
+            enroll::run(&enroll::Options {
+                hub,
+                gate,
+                out,
+                node_id,
+                hub_id,
+                socks,
+                note,
+                wait,
+                force,
+            })
+            .await
+        }
         Command::Run { config, endpoint } => run(&config, endpoint.as_deref()).await,
-        Command::Status { endpoint } => status(endpoint.as_deref()).await,
+        Command::Status { endpoint, json } => status(endpoint.as_deref(), json).await,
         Command::Services {
             command:
                 ServicesCommand::List {
@@ -237,7 +388,126 @@ async fn main() -> anyhow::Result<()> {
             command: ForwardCommand::Remove { name, endpoint },
         } => forward_remove(endpoint.as_deref(), &name).await,
         Command::Keygen { node } => keygen(&node),
+        Command::Init {
+            out,
+            hub,
+            hub_id,
+            node_id,
+            key_id,
+            socks,
+            secret,
+            psk_hex,
+            gate,
+            force,
+        } => {
+            // The key id defaults to the node id: that is the convention
+            // `wsnet hub node add` prints, so a copied command works as-is.
+            let key_id = key_id.unwrap_or_else(|| node_id.clone());
+            init_command(init::Options {
+                out,
+                hub,
+                hub_id,
+                node_id,
+                key_id,
+                socks,
+                force,
+                secret,
+                psk_hex,
+                // `--gate` takes the same `@FILE` shape `wsnet enroll` does, so an
+                // operator who has the Hub's key file does not retype it.
+                gate_key: gate.as_deref().map(enroll::resolve_gate).transpose()?,
+            })
+        }
+        Command::Portal {
+            dir,
+            listen,
+            config,
+            exit_service,
+            no_open,
+        } => portal_command(dir, &listen, config.as_deref(), exit_service, no_open).await,
+        Command::Hub { command } => hub::run(command).await,
     }
+}
+
+/// `wsnet init`: write the configuration, then say exactly what to run next.
+fn init_command(options: init::Options) -> anyhow::Result<()> {
+    let node_id = options.node_id.clone();
+    let socks = options.socks.clone();
+    let written = init::run(&options)?;
+    println!("configuration: {}", written.config.display());
+    println!("key file     : {} (0600)", written.key.display());
+    println!("key (hex)    : {}", written.psk);
+    println!();
+    println!("Register this node on the Hub — the Hub needs the SAME key:");
+    println!(
+        "  wsnet hub node add --config <server.toml> --id {node_id} --secret-file {}",
+        written.key.display()
+    );
+    println!();
+    println!("Then run the node:");
+    println!("  wsnet check --config {}", written.config.display());
+    println!("  wsnet run   --config {}", written.config.display());
+    println!();
+    println!("Point a browser at it (SOCKS5, no extension needed):");
+    println!("  socks5://{socks}");
+    println!();
+    println!("To use this machine as a BROWSER EXIT instead:");
+    println!(
+        "  wsnet portal --config {} --exit-service web-exit",
+        written.config.display()
+    );
+    Ok(())
+}
+
+/// `wsnet portal`: resolve the directory and the prefill, then serve.
+async fn portal_command(
+    dir: Option<PathBuf>,
+    listen: &str,
+    config: Option<&Path>,
+    exit_service: Option<String>,
+    no_open: bool,
+) -> anyhow::Result<()> {
+    let listen = portal::parse_listen(listen)?;
+    let prefill = match config {
+        Some(path) => match prefill_from(path, exit_service.unwrap_or_default()) {
+            Ok(prefill) => prefill,
+            Err(error) => {
+                eprintln!("warning: not prefilling the page: {error}");
+                None
+            }
+        },
+        None => None,
+    };
+    portal::serve(portal::Options {
+        dir,
+        listen,
+        prefill,
+        open: !no_open,
+    })
+    .await
+}
+
+/// Reads the first `[[servers]]` entry and its key into the page's bootstrap.
+fn prefill_from(path: &Path, exit_service: String) -> anyhow::Result<Option<portal::Prefill>> {
+    let config = ClientConfig::load_from_path(path)
+        .with_context(|| format!("loading {}", path.display()))?;
+    let Some(server) = config.servers.first() else {
+        anyhow::bail!("{} has no [[servers]] entry", path.display());
+    };
+    let psk = std::fs::read_to_string(&server.secret_file)
+        .with_context(|| format!("reading {}", server.secret_file.display()))?
+        .trim()
+        .to_string();
+    if psk.is_empty() {
+        anyhow::bail!("{} is empty", server.secret_file.display());
+    }
+    Ok(Some(portal::Prefill {
+        hub: server.url.clone(),
+        key_id: server.key_id.clone(),
+        node_id: config.client.node_id.clone(),
+        psk,
+        exit_service,
+    }))
 }
 
 fn check(path: &Path) -> anyhow::Result<()> {
@@ -249,6 +519,28 @@ fn check(path: &Path) -> anyhow::Result<()> {
     println!("  hubs      : {}", config.servers.len());
     println!("  services  : {}", config.services.len());
     println!("  forwards  : {}", config.forwards.len());
+
+    // The gate key is resolved here as well as at start-up: `Node::build` reads it,
+    // so a `gate_file` that has been moved or emptied should fail in `check` too,
+    // rather than only when the daemon comes up. The key itself is never printed.
+    let mut gated = Vec::new();
+    for server in &config.servers {
+        if server
+            .resolve_gate()
+            .with_context(|| format!("resolving the gate key for `{}`", server.hub_id))?
+            .is_some()
+        {
+            gated.push(server.hub_id.clone());
+        }
+    }
+    if gated.is_empty() {
+        println!("  gate      : none — every Hub is expected to be ungated");
+    } else {
+        println!(
+            "  gate      : set for {} (a Hub without `[server.gate]` ignores it)",
+            gated.join(", ")
+        );
+    }
     Ok(())
 }
 
@@ -324,13 +616,17 @@ fn endpoint_from(override_value: Option<&str>) -> anyhow::Result<Endpoint> {
     }
 }
 
-async fn status(endpoint: Option<&str>) -> anyhow::Result<()> {
+async fn status(endpoint: Option<&str>, json: bool) -> anyhow::Result<()> {
     let endpoint = endpoint_from(endpoint)?;
     let mut client = ControlClient::connect(&endpoint)
         .await
         .with_context(|| format!("no running node on {}", endpoint.as_str()))?;
     match client.request(Request::Status).await? {
         Response::Status(report) => {
+            if json {
+                println!("{}", status_json(&report, endpoint.as_str())?);
+                return Ok(());
+            }
             println!("daemon   : {:?}", report.daemon);
             println!("node     : {}", report.node_id);
             println!("uptime   : {}s", report.uptime_secs);
@@ -361,6 +657,125 @@ async fn status(endpoint: Option<&str>) -> anyhow::Result<()> {
         }
         Response::Error(error) => anyhow::bail!("{} ({:?})", error.message, error.code),
         other => anyhow::bail!("unexpected reply: {other:?}"),
+    }
+}
+
+/// One JSON object describing the same facts the human report prints.
+///
+/// Built from the control wire's own `StatusReport`, so a script sees exactly
+/// what this build's daemon knows and nothing invented. Two deliberate choices:
+///
+/// * `bytes_sent` / `bytes_received` are reported as `null` with an explicit
+///   availability note, because no producer in this build increments them (see
+///   the human path). Emitting the wire's hard zero would fabricate traffic.
+/// * `endpoint` is the control endpoint actually used, which is how a caller
+///   tells several local nodes apart.
+fn status_json(report: &StatusReport, endpoint: &str) -> anyhow::Result<String> {
+    // Availability is a capability of this build, never inferred from a value.
+    // Zero can be real on a producer-backed counter; these have no producer.
+    let value = serde_json::json!({
+        "schema": "wsnet.status/v1",
+        "endpoint": endpoint,
+        "daemon": match report.daemon {
+            wsnet_control::DaemonState::Starting => "starting",
+            wsnet_control::DaemonState::Running => "running",
+            wsnet_control::DaemonState::Stopping => "stopping",
+        },
+        "node_id": report.node_id,
+        "uptime_secs": report.uptime_secs,
+        "hubs": report
+            .hubs
+            .iter()
+            .map(|hub| {
+                serde_json::json!({
+                    "hub_id": hub.hub_id,
+                    "state": session_state_name(hub.state),
+                })
+            })
+            .collect::<Vec<_>>(),
+        "counters": {
+            "streams_open": report.counters.streams_open,
+            "forwards_active": report.counters.forwards_active,
+            "services_published": report.counters.services_published,
+            "control_requests": report.counters.control_requests,
+            "bytes_sent": null,
+            "bytes_received": null,
+        },
+        "unavailable": ["counters.bytes_sent", "counters.bytes_received"],
+        "unavailable_reason": "no carrier byte accounting producer in this build",
+    });
+    // Serialize completely before printing; serialization failures must not
+    // leave a partial JSON document on stdout.
+    Ok(serde_json::to_string(&value)?)
+}
+
+#[cfg(test)]
+mod status_json_tests {
+    use super::*;
+
+    #[test]
+    fn json_flag_is_additive_and_does_not_change_default_endpoint_selection() {
+        assert!(matches!(
+            Cli::try_parse_from(["wsnet", "status"]).unwrap().command,
+            Command::Status {
+                endpoint: None,
+                json: false
+            }
+        ));
+        assert!(matches!(
+            Cli::try_parse_from(["wsnet", "status", "--json"])
+                .unwrap()
+                .command,
+            Command::Status {
+                endpoint: None,
+                json: true
+            }
+        ));
+    }
+
+    #[test]
+    fn availability_is_not_inferred_from_a_zero_or_nonzero_sample() {
+        for daemon in [
+            DaemonState::Starting,
+            DaemonState::Running,
+            DaemonState::Stopping,
+        ] {
+            for bytes in [0, 123] {
+                let report = StatusReport {
+                    daemon,
+                    node_id: "zero-live-counters".into(),
+                    uptime_secs: 0,
+                    hubs: Vec::new(),
+                    counters: Counters {
+                        bytes_sent: bytes,
+                        bytes_received: bytes,
+                        ..Counters::default()
+                    },
+                };
+                let text = status_json(&report, "local-only").unwrap();
+                let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+                assert_eq!(value["daemon"], serde_json::to_value(daemon).unwrap());
+                assert_eq!(value["hubs"], serde_json::json!([]));
+                assert_eq!(value["counters"]["streams_open"], 0);
+                assert!(value["counters"]["bytes_sent"].is_null());
+                assert!(value["counters"]["bytes_received"].is_null());
+                assert_eq!(value["unavailable"].as_array().unwrap().len(), 2);
+            }
+        }
+    }
+}
+
+/// The wire name of a session state, so the JSON matches the control protocol's
+/// own `snake_case` spelling rather than Rust's debug formatting.
+fn session_state_name(state: wsnet_control::SessionState) -> &'static str {
+    match state {
+        wsnet_control::SessionState::Offline => "offline",
+        wsnet_control::SessionState::Authenticating => "authenticating",
+        wsnet_control::SessionState::Binding => "binding",
+        wsnet_control::SessionState::HelloPending => "hello_pending",
+        wsnet_control::SessionState::Ready => "ready",
+        wsnet_control::SessionState::Degraded => "degraded",
+        wsnet_control::SessionState::Closed => "closed",
     }
 }
 

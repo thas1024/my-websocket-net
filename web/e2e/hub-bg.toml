@@ -1,0 +1,35 @@
+[server]
+hub_id = "hub-a"
+listen = "127.0.0.1:18702"
+
+# Two nodes on purpose: the background-session test needs a real exit node
+# (browser-1) AND a real peer to call it (b-2). `hub.toml` is the
+# self-hosting fixture and stays single-node.
+
+[[nodes]]
+id = "browser-1"
+key_id = "b-1"
+secret_file = "web/e2e/browser-1.key"
+
+[[nodes]]
+id = "b-2"
+key_id = "k-2"
+secret_file = "web/e2e/b-2.key"
+
+# The exit node dials the test target on loopback, so loopback has to be
+# explicitly allowed — a reserved range is refused by default.
+[[acl]]
+caller = "browser-1"
+action = "connect_address"
+host_cidr = "127.0.0.0/8"
+allow = true
+
+# The peer may open the exit node's published service. A missing
+# `connect_service` rule is `Denied` before the publisher is ever asked, which
+# is what "no acl rule permits this access" means.
+[[acl]]
+caller = "b-2"
+action = "connect_service"
+node = "browser-1"
+service = "web-exit"
+allow = true

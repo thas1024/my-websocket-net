@@ -7,23 +7,43 @@ license.workspace = true
 repository.workspace = true
 description = "wsnet session engine: handshake, carriers, and stream multiplexing (DESIGN.md sections 4-7)"
 
+[features]
+# `registry` pulls the durable nonce registry (`wsnet-auth-store`, SQLite/
+# Postgres), which cannot compile for wasm32. Only `bind` consumes it; the
+# engine itself now takes the replay window from the wasm-safe `wsnet-limits`,
+# so the browser (wasm32) build compiles this crate with
+# `default-features = false` and still gets the full engine. See web/README.md.
+default = ["registry"]
+registry = ["dep:wsnet-auth-store"]
+
 [dependencies]
 wsnet-limits.workspace = true
 wsnet-protocol.workspace = true
 wsnet-crypto.workspace = true
-wsnet-auth-store.workspace = true
+wsnet-auth-store = { workspace = true, optional = true }
 wsnet-operation.workspace = true
 wsnet-stream.workspace = true
 wsnet-transport.workspace = true
 wsnet-routing.workspace = true
-tokio.workspace = true
-tokio-util.workspace = true
+# Minimal, wasm-safe tokio feature set: every module this crate ships (gated or
+# not) uses only rt (spawn), macros (select), sync, and time. Deliberately NOT
+# the workspace entry — its fixed feature list enables tokio/net, which pulls
+# `mio`, which does not compile for wasm32, and feature unification means a
+# target-specific override cannot subtract it.
+tokio = { version = "1", default-features = false, features = [
+    "rt",
+    "sync",
+    "time",
+    "macros",
+] }
 futures-util.workspace = true
 bytes.workspace = true
 # The owned audited POST adapter must implement the same body trait the HTTP
 # stack consumes, so a signed batch can be handed over without a copy or an
 # arbitrary callback. This is a trait-only crate (MSRV 1.61) already in the
-# workspace lock; it adds no new dependency to the build graph.
+# workspace lock; it adds no new dependency to the build graph and is pure
+# trait/bytes code, so it is an unconditional dependency (the recovery-budget
+# module that uses it is no longer feature-gated).
 http-body.workspace = true
 base64.workspace = true
 rand.workspace = true
@@ -32,6 +52,18 @@ tracing.workspace = true
 serde.workspace = true
 hex.workspace = true
 sha2.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# The engine's `Instant` stand-in (src/instant.rs) reads `Date.now()` —
+# available in every browser and in Node, and already in the workspace lock
+# via wsnet-web.
+js-sys = "0.3"
+# The same dual-getrandom unification fix wsnet-web carries: rand 0.8's
+# getrandom 0.2 needs `js`, rand_core 0.10's getrandom 0.4 needs `wasm_js`.
+# (Necessary when this crate is built for wasm32 directly; harmless under the
+# wsnet-web graph, where the same entries are already present.)
+getrandom = { version = "0.2", package = "getrandom", features = ["js"] }
+getrandom04 = { version = "0.4", package = "getrandom", features = ["wasm_js"] }
 
 [dev-dependencies]
 serde_json.workspace = true

@@ -1,0 +1,22 @@
+[server]
+hub_id = "hub-a"
+listen = "127.0.0.1:18701"
+
+[[nodes]]
+id = "browser-1"
+key_id = "b-1"
+secret_file = "web/e2e/browser-1.key"
+
+[[acl]]
+caller = "browser-1"
+action = "connect_address"
+host_cidr = "127.0.0.0/8"
+allow = true
+
+# The published-download route (`/download/<name>`) needs a file that is NOT the
+# Hub's own image, so the fixture points at itself: the bytes are already known,
+# and nothing has to be created, synced, or cleaned up.
+[[server.downloads]]
+name = "fixture.toml"
+path = "web/e2e/hub.toml"
+summary = "This very fixture config, served as a download"

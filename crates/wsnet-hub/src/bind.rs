@@ -11,7 +11,7 @@
 //! server and any client cannot disagree about the bytes being signed. The body
 //! hash covers the request body, which is what stops a proof captured on one
 //! request from being replayed onto another; the canonical path is signed for the
-//! same reason, which is what makes a proof for `/m` unusable on `/transport/page`.
+//! same reason, which is what makes a proof for `/m` unusable on `/static/app.html`.
 //!
 //! The header is a semicolon-separated `key=value` list so that the proof carries
 //! its own session id:
@@ -423,7 +423,7 @@ mod tests {
         other.method = "GET";
         assert_ne!(binding_mac(&key, &other), original);
         other = baseline;
-        other.path = "/e";
+        other.path = "/api/stream";
         assert_ne!(binding_mac(&key, &other), original);
         other = baseline;
         other.body_hash = body_hash(b"other");

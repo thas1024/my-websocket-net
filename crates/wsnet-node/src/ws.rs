@@ -2,7 +2,7 @@
 //!
 //! Section 6.1 allows client-to-server data over a WebSocket or over HTTPS
 //! `POST`, and section 6.2 allows server-to-client data over a WebSocket, SSE, or
-//! a bounded `POST` response. The Hub serves the WebSocket form at `GET /w`, so a
+//! a bounded `POST` response. The Hub serves the WebSocket form at `GET /ws`, so a
 //! deployment that switches `POST /m` off still has a carrier pair that satisfies
 //! section 5.3's "at least one combination that can send and receive" — and it
 //! satisfies it with a *single* carrier, because a WebSocket is uplink- and
@@ -13,7 +13,7 @@
 //! * the bootstrap form, which presents no `BindProof` because no session exists
 //!   yet, and exchanges one hex-encoded `Auth` for one hex-encoded `AuthOk` in
 //!   Text frames inside `WS_AUTH_DEADLINE_SECS`;
-//! * the bound form, which presents the section 4.4 `BindProof` for `GET /w` and
+//! * the bound form, which presents the section 4.4 `BindProof` for `GET /ws` and
 //!   then carries exactly one sealed envelope per Binary frame.
 //!
 //! A Text frame after a bound upgrade is a protocol violation, and so is a Binary
@@ -22,7 +22,7 @@
 //! only thing a WebSocket carrier may move.
 //!
 //! The bootstrap socket is deliberately *retained* rather than dropped once
-//! `AuthOk` arrives. The Hub's `GET /w` handler continues the same socket into
+//! `AuthOk` arrives. The Hub's `GET /ws` handler continues the same socket into
 //! the bound loop, so that socket owns the session's lifetime: closing it would
 //! tear down the lease before `bind` could present a proof for it. It is held for
 //! as long as this transport lives, which is exactly as long as its session.
@@ -35,7 +35,7 @@ use std::time::Duration;
 
 use futures_util::sink::Sink;
 use futures_util::{SinkExt, Stream, StreamExt};
-use reqwest::header::{HeaderMap, HeaderValue, USER_AGENT};
+use reqwest::header::{HeaderMap, HeaderValue, SEC_WEBSOCKET_PROTOCOL, USER_AGENT};
 use tokio::net::TcpStream;
 use tokio::sync::{mpsc, oneshot};
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
@@ -58,6 +58,7 @@ use wsnet_session::{
 };
 
 use crate::carrier::{CarrierIo, CarrierKind, IngressSender, IngressTryError, StagedRecord};
+use crate::gate::{gate_header, GateKeys, GATE_HEADER};
 use crate::endpoint::{
     BoundSession, CarrierAccounting, HubEndpoint, HubTransport, TransportFactory,
 };
@@ -75,8 +76,8 @@ type ProbeSender = mpsc::UnboundedSender<Probe>;
 ///
 /// DESIGN.md section 6.1 makes the choice a deployment decision rather than a
 /// capability the node may guess, so the mapping is total and explicit: `Auto`
-/// and `Post` keep the shipped `POST /m` plus `GET /e` pair, and only an explicit
-/// `Ws` moves the node onto `GET /w`. That is what keeps an existing deployment's
+/// and `Post` keep the shipped `POST /m` plus `GET /api/stream` pair, and only an explicit
+/// `Ws` moves the node onto `GET /ws`. That is what keeps an existing deployment's
 /// behaviour unchanged across an upgrade.
 pub fn factory_for(carrier: ClientCarrier) -> Arc<dyn TransportFactory> {
     match carrier {
@@ -98,6 +99,10 @@ pub struct WsTransportFactory {
     roots: Vec<Vec<u8>>,
     /// The stable application identifier sent on every upgrade.
     user_agent: Option<HeaderValue>,
+    /// The gate key of every Hub this node may talk to (§9.3). Empty means every
+    /// Hub is ungated, which is the case that must stay byte-identical to what this
+    /// carrier sent before the gate existed.
+    gates: GateKeys,
 }
 
 impl Default for WsTransportFactory {
@@ -106,6 +111,7 @@ impl Default for WsTransportFactory {
             request_timeout: Duration::from_millis(HANDSHAKE_TIMEOUT_MS),
             roots: Vec::new(),
             user_agent: None,
+            gates: GateKeys::new(),
         }
     }
 }
@@ -148,6 +154,16 @@ impl WsTransportFactory {
         self
     }
 
+    /// Sets the gate keys this carrier presents, one per Hub (§9.3).
+    ///
+    /// The key is looked up by `hub_id` when a transport is opened, so a node with
+    /// several Hubs sends each one its own deployment's key and none to a Hub that
+    /// never asked for one.
+    pub fn with_gates(mut self, gates: GateKeys) -> Self {
+        self.gates = gates;
+        self
+    }
+
     /// The exact rustls client configuration this factory's connector uses.
     ///
     /// Exposed for the env-required TLS-only trust gate, which must hand a real
@@ -177,6 +193,10 @@ impl TransportFactory for WsTransportFactory {
         let request_timeout = self.request_timeout;
         let user_agent = self.user_agent.clone();
         let roots = self.roots.clone();
+        // §9.3: this Hub's key, or nothing when this Hub is ungated. Resolved here
+        // because `open` is the one place that knows *which* Hub the transport will
+        // talk to; a factory-wide key would send hub-a's secret to hub-b.
+        let gate = gate_header(self.gates.for_hub(&endpoint.hub_id));
         Box::pin(async move {
             let connector = connector_from_roots(&roots)?;
             let transport = WsTransport {
@@ -184,6 +204,7 @@ impl TransportFactory for WsTransportFactory {
                 request_timeout,
                 connector,
                 user_agent,
+                gate,
                 bootstrap: Arc::new(Mutex::new(None)),
                 probe: Arc::new(Mutex::new(None)),
             };
@@ -235,6 +256,10 @@ pub struct WsTransport {
     connector: Connector,
     /// The stable application identifier sent on every upgrade.
     user_agent: Option<HeaderValue>,
+    /// This Hub's gate key, if it has one (§9.3). Sent on the bootstrap and on every
+    /// bound upgrade: the Hub checks it before it reads a protocol byte, so a
+    /// missing key on *either* would be answered as a path that does not exist.
+    gate: Option<HeaderValue>,
     /// The socket the section 4.4 bootstrap was answered on.
     ///
     /// The Hub keeps using it as the session's carrier after authentication, so it
@@ -246,7 +271,7 @@ pub struct WsTransport {
 }
 
 impl WsTransport {
-    /// The `GET /w` endpoint, derived by upgrading the configured base URL's
+    /// The `GET /ws` endpoint, derived by upgrading the configured base URL's
     /// scheme rather than by rewriting it, so a deployment's `http(s)` spelling
     /// survives.
     fn carrier_url(&self) -> String {
@@ -258,22 +283,22 @@ impl WsTransport {
             // upgrade fail is better than inventing a scheme.
             _ => self.base.clone(),
         };
-        format!("{base}/w")
+        format!("{base}/ws")
     }
 
     /// A bootstrap upgrade request, which carries no proof because section 4.4
-    /// reserves an unauthenticated `GET /w` for exactly this exchange.
+    /// reserves an unauthenticated `GET /ws` for exactly this exchange.
     fn bootstrap_request(&self) -> Result<Request, NodeError> {
         let url = self.carrier_url();
         let mut request = url
             .as_str()
             .into_client_request()
             .map_err(|error| NodeError::Transport(error.to_string()))?;
-        self.add_user_agent(&mut request);
+        self.add_common_headers(&mut request);
         Ok(request)
     }
 
-    /// A bound upgrade request, carrying the section 4.4 proof for `GET /w`.
+    /// A bound upgrade request, carrying the section 4.4 proof for `GET /ws`.
     fn bound_request(&self, session: &BoundSession) -> Result<Request, NodeError> {
         let url = self.carrier_url();
         let mut request = url
@@ -282,20 +307,36 @@ impl WsTransport {
             .map_err(|error| NodeError::Transport(error.to_string()))?;
         request
             .headers_mut()
-            .extend(Self::bind_headers(session, "GET", "/w", &[]));
-        self.add_user_agent(&mut request);
+            .extend(Self::bind_headers(session, "GET", "/ws", &[]));
+        self.add_common_headers(&mut request);
         Ok(request)
     }
 
-    /// Adds the one stable application identifier (DESIGN.md section 6.6).
+    /// Adds the headers every upgrade carries: the stable application identifier
+    /// (DESIGN.md section 6.6) and, when this Hub has one, the gate key (§9.3).
     ///
-    /// Never a per-request browser header: the same value goes on every upgrade of
-    /// this transport, which is what the deployment configured.
-    fn add_user_agent(&self, request: &mut Request) {
+    /// Never a per-request browser header: the same values go on every upgrade of
+    /// this transport, which is what the deployment configured. The gate key belongs
+    /// here rather than on one request in particular because the Hub checks it before
+    /// it reads a protocol byte — a bootstrap without it is answered as a path that
+    /// does not exist, so there would be nothing to authenticate afterwards.
+    fn add_common_headers(&self, request: &mut Request) {
         let value = self.user_agent.clone().unwrap_or_else(|| {
             crate::transport_policy::user_agent_value(None).expect("a static value")
         });
-        request.headers_mut().insert(USER_AGENT, value);
+        let headers = request.headers_mut();
+        headers.insert(USER_AGENT, value);
+        // TRAFFIC.md section 6 item 6: the subprotocol is negotiated in the clear,
+        // so it is one of the few strings an observer reads without breaking
+        // anything. A socket that offers nothing at all is less ordinary than one
+        // that offers `chat`, and the Hub echoes it back.
+        headers.insert(
+            SEC_WEBSOCKET_PROTOCOL,
+            HeaderValue::from_static(wsnet_transport::ws::CARRIER_SUBPROTOCOL),
+        );
+        if let Some(gate) = &self.gate {
+            headers.insert(GATE_HEADER, gate.clone());
+        }
     }
 
     /// Builds the `BindProof` header for one request.
@@ -304,7 +345,7 @@ impl WsTransport {
     /// session identity, the channel, the *body hash*, and an expiry, and makes
     /// the nonce single-use. A proof is therefore built once per request rather
     /// than once per session, which is why this cannot be a cached header map:
-    /// a proof for an empty-body `GET /w` must not be replayable onto a `POST /m`
+    /// a proof for an empty-body `GET /ws` must not be replayable onto a `POST /m`
     /// carrying a batch.
     fn bind_headers(session: &BoundSession, method: &str, path: &str, body: &[u8]) -> HeaderMap {
         let mut headers = HeaderMap::new();
@@ -390,12 +431,17 @@ impl HubTransport for WsTransport {
         Box::pin(async move {
             let request = request?;
             let mut socket = WsTransport::connect(request, timeout, connector).await?;
-            // Section 4.4 transports the unsealed `Auth` as hex inside a Text
-            // frame, because a Text frame has to stay valid UTF-8 while the record
-            // is arbitrary bytes. The record itself stays unsealed: no session key
-            // exists yet, which is what makes this the bootstrap.
+            // Section 4.4 transports the unsealed `Auth` in a Text frame, because a
+            // Text frame has to stay valid UTF-8 while the record is arbitrary
+            // bytes. TRAFFIC.md section 6 item 6 gives it the same shape every later
+            // record uses — `{"t":"auth","d":"<base64>"}` — instead of a bare hex
+            // string, which is the one thing no JSON socket ever sends. The record
+            // itself stays unsealed: no session key exists yet, which is what makes
+            // this the bootstrap.
+            let auth_frame = wsnet_transport::ws::encode_text(wsnet_transport::ws::TEXT_KIND_AUTH, &auth)
+                .map_err(|error| NodeError::Transport(error.to_string()))?;
             socket
-                .send(Message::Text(hex::encode(&auth)))
+                .send(Message::Text(auth_frame))
                 .await
                 .map_err(|error| NodeError::Transport(error.to_string()))?;
             // The Hub gives the peer `WS_AUTH_DEADLINE_SECS` to produce the `Auth`
@@ -427,9 +473,14 @@ impl HubTransport for WsTransport {
                     ))
                 }
             };
-            let bytes = hex::decode(text.trim())
+            let (kind, bytes) = wsnet_transport::ws::decode_text(&text)
                 .map_err(|error| NodeError::Transport(error.to_string()))?;
-            // The Hub's `GET /w` handler carries this same socket on into the bound
+            if kind != wsnet_transport::ws::TEXT_KIND_AUTH {
+                return Err(NodeError::Transport(format!(
+                    "the hub answered the Auth bootstrap with kind `{kind}`"
+                )));
+            }
+            // The Hub's `GET /ws` handler carries this same socket on into the bound
             // loop, so the socket *is* the session's lifetime. Handing it to the
             // transport is what keeps the session alive until `bind` presents its
             // proof, and what lets the session end the moment the carrier does.
@@ -570,8 +621,15 @@ enum Writable {
 impl Writable {
     /// Wraps a control frame the peer asked for back, or the legacy bytes of one
     /// envelope. Returns `None` for a frame the carrier never generates.
+    ///
+    /// Since TRAFFIC.md section 6 item 6 the record carrier is a JSON text frame,
+    /// so a `Text` message round-trips back to its envelope here; the `Binary` arm
+    /// stays because a `Message` can still be handed in from outside this module.
     fn from_message(message: Message) -> Option<Self> {
         match message {
+            Message::Text(text) => wsnet_transport::ws::decode_text(&text)
+                .ok()
+                .map(|(_kind, bytes)| Writable::Legacy(bytes)),
             Message::Binary(bytes) => Some(Writable::Legacy(bytes)),
             Message::Ping(payload) => Some(Writable::Ping(payload)),
             Message::Pong(payload) => Some(Writable::Pong(payload)),
@@ -662,9 +720,18 @@ impl<S: Sink<Message, Error = WsError> + Unpin + ?Sized> AuditedSink for Account
         self.flush_owed = false;
         // Section 4.3's bound is enforced before anything is written, so an
         // envelope the shared codec would refuse is a definite non-start.
-        if wsnet_transport::ws::decode_ref(envelope).is_err() {
-            return RawStart::NotStarted;
-        }
+        //
+        // TRAFFIC.md section 6 item 6: the record is framed as
+        // `{"t":"msg","d":"<base64>"}` — the shape a real socket app sends. The
+        // framing check is part of `encode_text`, so a refused envelope never
+        // reaches the sink.
+        let frame = match wsnet_transport::ws::encode_text(
+            wsnet_transport::ws::TEXT_KIND_MESSAGE,
+            envelope,
+        ) {
+            Ok(frame) => frame,
+            Err(_) => return RawStart::NotStarted,
+        };
         let waker = self.waker.clone();
         let mut cx = Context::from_waker(&waker);
         match Pin::new(&mut *self.socket).poll_ready(&mut cx) {
@@ -679,7 +746,7 @@ impl<S: Sink<Message, Error = WsError> + Unpin + ?Sized> AuditedSink for Account
         }
         let waker = self.waker.clone();
         let mut cx = Context::from_waker(&waker);
-        match Pin::new(&mut *self.socket).start_send(Message::Binary(envelope.to_vec())) {
+        match Pin::new(&mut *self.socket).start_send(Message::Text(frame)) {
             Ok(()) => match Pin::new(&mut *self.socket).poll_flush(&mut cx) {
                 Poll::Ready(Ok(())) => RawStart::Accepted,
                 // The handoff already succeeded, so this is not a refusal: the
@@ -1012,11 +1079,26 @@ async fn pump_socket<S>(
                     other => {
                         let mut owner = None;
                         let message = match other {
-                            Writable::Legacy(bytes) => Message::Binary(bytes),
+                            Writable::Legacy(bytes) => {
+                                let Ok(frame) = wsnet_transport::ws::encode_text(
+                                    wsnet_transport::ws::TEXT_KIND_MESSAGE,
+                                    &bytes,
+                                ) else {
+                                    continue;
+                                };
+                                Message::Text(frame)
+                            }
                             Writable::LegacyPayload(payload) => {
                                 let bytes = payload.as_bytes().to_vec();
+                                let Ok(frame) = wsnet_transport::ws::encode_text(
+                                    wsnet_transport::ws::TEXT_KIND_MESSAGE,
+                                    &bytes,
+                                ) else {
+                                    drop(payload);
+                                    continue;
+                                };
                                 owner = Some(payload);
-                                Message::Binary(bytes)
+                                Message::Text(frame)
                             }
                             Writable::Ping(payload) => Message::Ping(payload),
                             Writable::Pong(payload) => Message::Pong(payload),
@@ -1032,10 +1114,16 @@ async fn pump_socket<S>(
                             }
                             LegacyStep::NotWritable(message) => {
                                 if let Some(owner) = owner {
-                                    if let Some(Message::Binary(bytes)) = Some(message) {
-                                        writable.push_front(Writable::LegacyPayload(
-                                            OutboundPayload::encoded(bytes, vec![owner]),
-                                        ));
+                                    // Put the same envelope back in front, still
+                                    // framed the way the peer expects.
+                                    if let Message::Text(text) = &message {
+                                        if let Ok((_, bytes)) =
+                                            wsnet_transport::ws::decode_text(text)
+                                        {
+                                            writable.push_front(Writable::LegacyPayload(
+                                                OutboundPayload::encoded(bytes, vec![owner]),
+                                            ));
+                                        }
                                     }
                                 } else if let Some(frame) = Writable::from_message(message) {
                                     writable.push_front(frame);
@@ -1092,13 +1180,19 @@ async fn pump_socket<S>(
                     }
                     WsIo::WriteFailed => break,
                     WsIo::Incoming(incoming) => match incoming {
-                        Some(Ok(Message::Binary(bytes))) => {
-                            match wsnet_transport::ws::decode_ref(&bytes) {
-                                Ok(envelope) => {
+                        Some(Ok(Message::Text(text))) => {
+                            // TRAFFIC.md section 6 item 6: the record arrives as
+                            // `{"t":"msg","d":"<base64>"}`, so the text frame is
+                            // decoded first and the envelope bound is checked on the
+                            // decoded bytes.
+                            match wsnet_transport::ws::decode_text(&text) {
+                                Ok((kind, envelope))
+                                    if kind == wsnet_transport::ws::TEXT_KIND_MESSAGE =>
+                                {
                                     // The envelope is in hand, so this is the first
                                     // moment it can be charged — and it must be
                                     // charged before it may be queued anywhere.
-                                    match ingress.try_send(envelope.to_vec()) {
+                                    match ingress.try_send(envelope) {
                                         Ok(()) => {}
                                         // The ledger is spent, so this record waits
                                         // here and the read half stops until a
@@ -1120,14 +1214,24 @@ async fn pump_socket<S>(
                                     }
                                 }
                                 // Section 4.3 lets a peer frame nothing but one
-                                // sealed envelope per Binary message, so a record
-                                // the codec refuses is a protocol violation rather
-                                // than a message to skip.
+                                // sealed envelope per text frame, so a frame the
+                                // codec refuses is a protocol violation rather than
+                                // a message to skip.
+                                Ok((kind, _)) => {
+                                    debug!(%kind, "the hub sent an unexpected websocket frame kind");
+                                    break;
+                                }
                                 Err(error) => {
                                     debug!(%error, "the hub sent a websocket record the codec refuses");
                                     break;
                                 }
                             }
+                        }
+                        Some(Ok(Message::Binary(_))) => {
+                            // A binary record is the version-1 shape; a peer that
+                            // speaks it is not this build's protocol.
+                            debug!("the hub sent a binary websocket record; the carrier speaks text");
+                            break;
                         }
                         Some(Ok(Message::Ping(payload))) => {
                             writable.push_back(Writable::Pong(payload));
@@ -1139,14 +1243,8 @@ async fn pump_socket<S>(
                                 }
                             }
                         }
-                        // Text is legal only in the bootstrap exchange, so after an
-                        // upgrade it is the violation the Hub itself would close on.
-                        Some(Ok(Message::Text(_))) => {
-                            debug!("the hub sent a text frame after the upgrade");
-                            break;
-                        }
                         // The library's raw-frame variant is never handed to a
-                        // caller; ignoring it keeps the record channel Binary-only.
+                        // caller; ignoring it keeps the record channel text-only.
                         Some(Ok(Message::Frame(_))) => {}
                         Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break,
                     },
@@ -1251,16 +1349,16 @@ async fn upgrade_probe(
                     ));
                 }
             }
-            Ok(Some(Ok(Message::Pong(_)))) | Ok(Some(Ok(Message::Binary(_)))) => continue,
+            // A record frame is not the probe's answer, and a bound socket may
+            // legitimately receive one before the Pong: the probe only cares that
+            // the socket is alive and the Hub answered its control frame.
+            Ok(Some(Ok(Message::Pong(_))))
+            | Ok(Some(Ok(Message::Text(_))))
+            | Ok(Some(Ok(Message::Binary(_)))) => continue,
             Ok(Some(Ok(Message::Frame(_)))) => continue,
             Ok(Some(Ok(Message::Close(_)))) | Ok(None) => {
                 return Err(NodeError::Transport(
                     "the hub closed the bound websocket health probe".to_string(),
-                ))
-            }
-            Ok(Some(Ok(Message::Text(_)))) => {
-                return Err(NodeError::Transport(
-                    "the hub sent a text frame after the upgrade".to_string(),
                 ))
             }
             Ok(Some(Err(error))) => return Err(NodeError::Transport(error.to_string())),
@@ -1325,6 +1423,7 @@ mod tests {
             // with nothing added on top.
             connector: connector_from_roots(&[]).expect("the production connector"),
             user_agent: None,
+            gate: None,
             bootstrap: Arc::new(Mutex::new(None)),
             probe: Arc::new(Mutex::new(None)),
         }
@@ -1333,21 +1432,21 @@ mod tests {
     /// Section 4.4: the configured base is upgraded in scheme, not rewritten.
     #[test]
     fn the_carrier_url_keeps_the_configured_scheme_and_gains_the_path() {
-        assert_eq!(transport().carrier_url(), "ws://hub.example:8443/w");
+        assert_eq!(transport().carrier_url(), "ws://hub.example:8443/ws");
 
         let secure = WsTransport {
             base: "https://hub.example".to_string(),
             ..transport()
         };
-        assert_eq!(secure.carrier_url(), "wss://hub.example/w");
+        assert_eq!(secure.carrier_url(), "wss://hub.example/ws");
     }
 
-    /// Section 4.4: a bound upgrade must present a proof over `GET /w` with an
+    /// Section 4.4: a bound upgrade must present a proof over `GET /ws` with an
     /// empty body, so a proof made for `POST /m` can never be replayed onto it.
     #[test]
-    fn the_bound_upgrade_proof_covers_get_slash_w_and_an_empty_body() {
+    fn the_bound_upgrade_proof_covers_get_slash_ws_and_an_empty_body() {
         let session = session();
-        let headers = WsTransport::bind_headers(&session, "GET", "/w", &[]);
+        let headers = WsTransport::bind_headers(&session, "GET", "/ws", &[]);
         let value = headers
             .get(BIND_PROOF_HEADER)
             .expect("the proof header must be present")
@@ -1358,7 +1457,7 @@ mod tests {
 
         let target = BindTarget {
             method: "GET",
-            path: "/w",
+            path: "/ws",
             hub_id: &session.hub_id,
             session_id: proof.session_id,
             session_epoch: session.session_epoch,
@@ -1380,8 +1479,8 @@ mod tests {
     #[test]
     fn every_bound_request_gets_its_own_nonce_and_channel() {
         let session = session();
-        let first = WsTransport::bind_headers(&session, "GET", "/w", &[]);
-        let second = WsTransport::bind_headers(&session, "GET", "/w", &[]);
+        let first = WsTransport::bind_headers(&session, "GET", "/ws", &[]);
+        let second = WsTransport::bind_headers(&session, "GET", "/ws", &[]);
         let read = |headers: &HeaderMap| {
             BindProof::parse(
                 headers
@@ -1396,6 +1495,77 @@ mod tests {
         let second = read(&second);
         assert_ne!(first.bind_nonce, second.bind_nonce);
         assert_ne!(first.channel_id, second.channel_id);
+    }
+
+    /// §9.3: the gate key rides on the bootstrap *and* on every bound upgrade.
+    ///
+    /// Both, because the Hub checks it before it reads a protocol byte: a key on
+    /// only one of the two would leave the other answered as a path that does not
+    /// exist, which is a connection that fails halfway through its own handshake.
+    #[test]
+    fn the_gate_key_rides_on_every_upgrade() {
+        let key = "0123456789abcdef";
+        let gated = WsTransport {
+            gate: Some(HeaderValue::from_str(key).expect("a legal header value")),
+            ..transport()
+        };
+        let bootstrap = gated.bootstrap_request().expect("a bootstrap request");
+        assert_eq!(
+            bootstrap.headers().get(GATE_HEADER).and_then(|v| v.to_str().ok()),
+            Some(key),
+            "the bootstrap must carry the gate key"
+        );
+        let bound = gated.bound_request(&session()).expect("a bound request");
+        assert_eq!(
+            bound.headers().get(GATE_HEADER).and_then(|v| v.to_str().ok()),
+            Some(key),
+            "a bound upgrade must carry the gate key too"
+        );
+
+        // An ungated deployment sends no such header at all: the request must stay
+        // byte-identical to what this carrier sent before the gate existed.
+        let open = transport();
+        assert!(open
+            .bootstrap_request()
+            .expect("a bootstrap request")
+            .headers()
+            .get(GATE_HEADER)
+            .is_none());
+        assert!(open
+            .bound_request(&session())
+            .expect("a bound request")
+            .headers()
+            .get(GATE_HEADER)
+            .is_none());
+    }
+
+    /// Every upgrade offers the carrier subprotocol (TRAFFIC.md section 6 item 6).
+    ///
+    /// Both forms, gated or not: the subprotocol is negotiated in the clear, so an
+    /// upgrade that offers nothing at all is one of the few avoidable oddities
+    /// left on this carrier.
+    #[test]
+    fn every_upgrade_offers_the_carrier_subprotocol() {
+        for gated in [false, true] {
+            let transport = WsTransport {
+                gate: gated.then(|| HeaderValue::from_static("0123456789abcdef")),
+                ..transport()
+            };
+            for (label, request) in [
+                ("bootstrap", transport.bootstrap_request()),
+                ("bound", transport.bound_request(&session())),
+            ] {
+                let request = request.expect("an upgrade request");
+                assert_eq!(
+                    request
+                        .headers()
+                        .get(SEC_WEBSOCKET_PROTOCOL)
+                        .and_then(|value| value.to_str().ok()),
+                    Some(wsnet_transport::ws::CARRIER_SUBPROTOCOL),
+                    "the {label} upgrade (gated: {gated}) must offer the carrier subprotocol"
+                );
+            }
+        }
     }
 
     /// Every configured carrier must produce a usable factory without connecting.
@@ -1610,8 +1780,15 @@ mod tests {
         assert!(!target.owes_flush());
         assert_eq!(lock(&sink.written).len(), 1, "one start is one frame");
         match &lock(&sink.written)[0] {
-            Message::Binary(bytes) => assert_eq!(&bytes[..], &expected[..]),
-            other => panic!("expected a binary frame, got {other:?}"),
+            // TRAFFIC.md section 6 item 6: the frame is a JSON text frame carrying
+            // exactly the engine's envelope, base64-encoded.
+            Message::Text(text) => {
+                let (kind, bytes) = wsnet_transport::ws::decode_text(text)
+                    .expect("an accounted frame is a legal text frame");
+                assert_eq!(kind, wsnet_transport::ws::TEXT_KIND_MESSAGE);
+                assert_eq!(&bytes[..], &expected[..]);
+            }
+            other => panic!("expected a text frame, got {other:?}"),
         }
         assert_eq!(core.attempts(), 1);
         assert_eq!(
@@ -1836,16 +2013,17 @@ mod tests {
         lock(written)
             .iter()
             .map(|message| match message {
-                Message::Binary(bytes) => {
-                    let envelope = wsnet_transport::ws::decode_ref(bytes)
+                Message::Text(text) => {
+                    let (_kind, envelope) = wsnet_transport::ws::decode_text(text)
                         .expect("an accounted frame is a legal carrier record");
-                    let opened = wsnet_crypto::open(key, &ctx, Direction::ClientToServer, envelope)
-                        .expect("the frame is sealed under this session's key");
+                    let opened =
+                        wsnet_crypto::open(key, &ctx, Direction::ClientToServer, &envelope)
+                            .expect("the frame is sealed under this session's key");
                     wsnet_protocol::Record::decode(&opened.plaintext)
                         .expect("a legal record")
                         .kind
                 }
-                other => panic!("expected a binary frame, got {other:?}"),
+                other => panic!("expected a text frame, got {other:?}"),
             })
             .collect()
     }

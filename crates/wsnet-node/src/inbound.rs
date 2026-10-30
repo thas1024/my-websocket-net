@@ -15,11 +15,15 @@
 //!   in [`InboundPolicy`], and publishing a service never implies access to any
 //!   other address on this host.
 
+use std::collections::VecDeque;
+use std::future::poll_fn;
+use std::io;
 use std::net::IpAddr;
+use std::task::Poll;
 use std::time::Duration;
 
 use ipnet::IpNet;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpStream, UdpSocket};
 use tokio::sync::mpsc;
 use tracing::{debug, trace};
@@ -28,9 +32,11 @@ use wsnet_limits::MAX_UDP_PAYLOAD;
 use wsnet_routing::Proto;
 use wsnet_session::{
     DatagramFields, OpenFields, OpenResultFields, OpenStatus, ResetReason, ServiceRegistration,
-    SessionHandle,
+    SessionError, SessionHandle, SubmissionError,
 };
+use wsnet_stream::StreamError;
 
+use crate::carrier::InboundCharge;
 use crate::stream::{Delivered, SessionStream, StreamMsg};
 
 /// How much a single read from the local target may carry.
@@ -322,6 +328,52 @@ fn parse_target(target: &str) -> Option<ResolvedTarget> {
     Some(ResolvedTarget { host, port })
 }
 
+/// Result of attempting to publish bytes buffered from the local TCP target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PublishPending {
+    Drained,
+    PeerCapacity,
+}
+
+/// The publisher's real pending-data admission path, shared by `serve_inbound`
+/// and focused tests. Local refusal installs the carrier-release waker and
+/// retries once before parking, closing release-before-registration races.
+/// Accepted prefixes are removed synchronously before any later poll/await.
+fn poll_publish_pending(
+    handle: &SessionHandle,
+    stream_id: u64,
+    pending: &mut Vec<u8>,
+    cx: &mut std::task::Context<'_>,
+) -> Poll<Result<PublishPending, SessionError>> {
+    let mut registered = false;
+    loop {
+        if pending.is_empty() {
+            return Poll::Ready(Ok(PublishPending::Drained));
+        }
+        match handle.send_data_business(stream_id, pending) {
+            Ok(0) => return Poll::Ready(Ok(PublishPending::Drained)),
+            Ok(sent) => {
+                pending.drain(..sent);
+            }
+            Err(SessionError::QueueFull { lane: "data", .. })
+            | Err(SessionError::Submission(SubmissionError::StagingFull)) => {
+                handle.register_queue_waker(cx);
+                if registered {
+                    return Poll::Pending;
+                }
+                registered = true;
+            }
+            Err(SessionError::Stream(StreamError::CreditExceeded { .. }))
+            | Err(SessionError::QueueFull {
+                lane: "retransmit", ..
+            }) => {
+                return Poll::Ready(Ok(PublishPending::PeerCapacity));
+            }
+            Err(error) => return Poll::Ready(Err(error)),
+        }
+    }
+}
+
 /// Dials one inbound target, answers the Hub, and carries bytes both ways.
 ///
 /// Everything after the `Open` is owned by this task, so one slow target cannot
@@ -360,7 +412,7 @@ pub(crate) async fn serve_inbound(
 
     // The dial happens before the answer, because section 7.1 only allows a
     // success to be reported once the target really exists.
-    let mut socket = match TcpStream::connect((target.host.as_str(), target.port)).await {
+    let socket = match TcpStream::connect((target.host.as_str(), target.port)).await {
         Ok(socket) => socket,
         Err(error) => {
             // The OS message is localized and unstable, so only the kind is
@@ -394,39 +446,54 @@ pub(crate) async fn serve_inbound(
     }
     debug!(%stream_id, host = %target.host, port = target.port, "inbound stream established");
 
+    let (reader, writer) = socket.into_split();
+    pump_inbound_tcp(&handle, stream_id, reader, writer, &mut events).await;
+}
+
+enum InboundPumpAction {
+    Publish(Result<PublishPending, SessionError>),
+    Read(io::Result<usize>),
+    Write(io::Result<usize>),
+    Message(Option<Delivered>),
+}
+
+/// The production TCP pump, generic only so the exact pump can be driven by
+/// bounded duplex I/O in regression tests. The two socket directions are polled
+/// independently; no write future is awaited inside an event branch.
+async fn pump_inbound_tcp<R, W>(
+    handle: &SessionHandle,
+    stream_id: u64,
+    mut reader: R,
+    mut writer: W,
+    events: &mut mpsc::UnboundedReceiver<Delivered>,
+) where
+    R: AsyncRead + Unpin,
+    W: AsyncWrite + Unpin,
+{
     let mut buffer = vec![0u8; READ_CHUNK];
-    // Bytes read from the target that the peer's credit has not accepted yet.
+    // Target-originated bytes awaiting peer credit (at most one read chunk).
     let mut pending: Vec<u8> = Vec::new();
+    // Incoming messages retain their existing Session ingress charges while
+    // queued here. Moving from the existing event receiver does not duplicate
+    // payloads or create another unbudgeted channel.
+    let mut pending_to_target: VecDeque<(Vec<u8>, usize, Option<InboundCharge>)> = VecDeque::new();
     let mut target_eof = false;
     let mut fin_sent = false;
-    // The peer's `Fin`, remembered until every byte below it reached the socket.
     let mut final_offset: Option<u64> = None;
     let mut written = 0u64;
     let mut write_shutdown = false;
+    let mut peer_capacity_waiting = false;
 
     loop {
-        // Move whatever the peer's credit allows. A short send is normal: the
-        // rest stays here and is retried when `Progress` raises the limit.
-        while !pending.is_empty() {
-            match handle.send_data_business(stream_id, &pending) {
-                Ok(0) => break,
-                Ok(sent) => {
-                    pending.drain(..sent);
-                }
-                Err(_) => break,
-            }
-        }
-
         if target_eof && pending.is_empty() && !fin_sent {
             if handle.send_fin_business(stream_id).is_err() {
                 return;
             }
             fin_sent = true;
         }
-
         if let Some(offset) = final_offset {
             if !write_shutdown && written >= offset {
-                let _ = socket.shutdown().await;
+                let _ = writer.shutdown().await;
                 write_shutdown = true;
             }
         }
@@ -434,52 +501,96 @@ pub(crate) async fn serve_inbound(
             return;
         }
 
-        tokio::select! {
-            // Backpressure is a paused read, never a dropped byte (section 7.5).
-            read = socket.read(&mut buffer), if !target_eof && pending.is_empty() => {
-                match read {
-                    Ok(0) => target_eof = true,
-                    Ok(n) => pending.extend_from_slice(&buffer[..n]),
-                    Err(error) => {
-                        debug!(%error, %stream_id, "the published target failed");
-                        let _ = handle.send_reset(stream_id, ResetReason::Unreachable);
-                        return;
-                    }
+        let action = tokio::select! {
+            publish = poll_fn(|cx| poll_publish_pending(handle, stream_id, &mut pending, cx)),
+                if !pending.is_empty() && !peer_capacity_waiting => InboundPumpAction::Publish(publish),
+            // Keep reading while the write half is blocked. `poll_write` reports
+            // each committed prefix; the offset below survives every select turn.
+            result = poll_fn(|cx| {
+                let Some((payload, offset, _charge)) = pending_to_target.front() else {
+                    return Poll::Pending;
+                };
+                std::pin::Pin::new(&mut writer).poll_write(cx, &payload[*offset..])
+            }), if !pending_to_target.is_empty() => InboundPumpAction::Write(result),
+            read = reader.read(&mut buffer), if !target_eof && pending.is_empty() => InboundPumpAction::Read(read),
+            message = events.recv() => InboundPumpAction::Message(message),
+        };
+
+        match action {
+            InboundPumpAction::Publish(Ok(PublishPending::Drained)) => {
+                peer_capacity_waiting = false;
+            }
+            InboundPumpAction::Publish(Ok(PublishPending::PeerCapacity)) => {
+                peer_capacity_waiting = true;
+            }
+            InboundPumpAction::Publish(Err(error)) => {
+                if std::env::var_os("WSNET_A1_CLOSE_DIAG").is_some() {
+                    eprintln!("WSNET_A1_CLOSE_DIAG event=inbound_fatal side=publisher_node callsite=inbound_tcp_pump.publish reason=session_error error={error:?} stream_id={stream_id} pending_bytes={} target_queue_bytes={} written={written} monotonic={:?}", pending.len(), pending_to_target.iter().map(|(payload, offset, _)| payload.len().saturating_sub(*offset)).sum::<usize>(), std::time::Instant::now());
+                }
+                debug!(%error, %stream_id, "publisher send failed terminally");
+                let _ = handle.send_reset(stream_id, ResetReason::Unreachable);
+                return;
+            }
+            InboundPumpAction::Read(Ok(0)) => target_eof = true,
+            InboundPumpAction::Read(Ok(n)) => {
+                pending.extend_from_slice(&buffer[..n]);
+                peer_capacity_waiting = false;
+            }
+            InboundPumpAction::Read(Err(error)) => {
+                if std::env::var_os("WSNET_A1_CLOSE_DIAG").is_some() {
+                    eprintln!("WSNET_A1_CLOSE_DIAG event=target_io_error side=publisher_node callsite=inbound_tcp_pump.target_read reason=io_error error_kind={:?} error={error} stream_id={stream_id} pending_bytes={} written={written} monotonic={:?}", error.kind(), pending.len(), std::time::Instant::now());
+                }
+                debug!(%error, %stream_id, "the published target failed");
+                let _ = handle.send_reset(stream_id, ResetReason::Unreachable);
+                return;
+            }
+            InboundPumpAction::Write(Ok(0)) => {
+                if std::env::var_os("WSNET_A1_CLOSE_DIAG").is_some() {
+                    eprintln!("WSNET_A1_CLOSE_DIAG event=target_io_error side=publisher_node callsite=inbound_tcp_pump.target_write reason=write_zero stream_id={stream_id} pending_bytes={} written={written} monotonic={:?}", pending_to_target.iter().map(|(payload, offset, _)| payload.len().saturating_sub(*offset)).sum::<usize>(), std::time::Instant::now());
+                }
+                let _ = handle.send_reset(stream_id, ResetReason::Unreachable);
+                return;
+            }
+            InboundPumpAction::Write(Ok(n)) => {
+                let (payload, offset, _charge) = pending_to_target
+                    .front_mut()
+                    .expect("write is enabled only with data");
+                *offset += n;
+                if *offset == payload.len() {
+                    let (payload, _, _charge) = pending_to_target
+                        .pop_front()
+                        .expect("completed data is queued");
+                    written += payload.len() as u64;
+                    let _ = handle.consume(stream_id, payload.len() as u64);
                 }
             }
-            message = events.recv() => {
-                // The charge travels with the payload and is held across the write
-                // below, so the session's ledger covers bytes until the target has
-                // really taken them.
-                let message = message.map(Delivered::into_parts);
+            InboundPumpAction::Write(Err(error)) => {
+                if std::env::var_os("WSNET_A1_CLOSE_DIAG").is_some() {
+                    eprintln!("WSNET_A1_CLOSE_DIAG event=target_io_error side=publisher_node callsite=inbound_tcp_pump.target_write reason=io_error error_kind={:?} error={error} stream_id={stream_id} pending_bytes={} written={written} monotonic={:?}", error.kind(), pending_to_target.iter().map(|(payload, offset, _)| payload.len().saturating_sub(*offset)).sum::<usize>(), std::time::Instant::now());
+                }
+                debug!(%error, %stream_id, "the published target write failed");
+                let _ = handle.send_reset(stream_id, ResetReason::Unreachable);
+                return;
+            }
+            InboundPumpAction::Message(Some(message)) => {
+                let (message, charge) = message.into_parts();
                 match message {
-                    Some((StreamMsg::Data(payload), _charge)) => {
-                        if socket.write_all(&payload).await.is_err() {
-                            let _ = handle.send_reset(stream_id, ResetReason::Unreachable);
-                            return;
-                        }
-                        written += payload.len() as u64;
-                        // Section 7.5: credit follows consumption, so it is
-                        // granted only after the bytes reached the target.
-                        let _ = handle.consume(stream_id, payload.len() as u64);
-                    }
-                    Some((StreamMsg::Fin(offset), _)) => final_offset = Some(offset),
-                    Some((StreamMsg::Reset(_), _)) => {
-                        let _ = socket.shutdown().await;
+                    StreamMsg::Data(payload) => pending_to_target.push_back((payload, 0, charge)),
+                    StreamMsg::Fin(offset) => final_offset = Some(offset),
+                    StreamMsg::Reset(_) => {
+                        let _ = writer.shutdown().await;
                         return;
                     }
-                    // A raised limit is picked up by the next delivery attempt.
-                    Some((StreamMsg::Credit, _)) => trace!(%stream_id, "credit raised"),
-                    // Section 7.4 keeps datagrams on UDP routes. A `Datagram` on a
-                    // TCP route has no association it could belong to, so it is
-                    // dropped rather than written into the byte stream as if it
-                    // were ordered data.
-                    Some((StreamMsg::Datagram(_, _, _), _)) => {
+                    StreamMsg::Credit => {
+                        peer_capacity_waiting = false;
+                        trace!(%stream_id, "credit raised");
+                    }
+                    StreamMsg::Datagram(_, _, _) => {
                         debug!(%stream_id, "dropping a datagram on a tcp route");
                     }
-                    None => return,
                 }
             }
+            InboundPumpAction::Message(None) => return,
         }
     }
 }
@@ -989,6 +1100,240 @@ mod tests {
                 other => panic!("a hop without relay permission must refuse: {other:?}"),
             }
         }
+    }
+
+    #[tokio::test]
+    async fn inbound_tcp_pump_reads_reverse_bytes_while_target_write_is_blocked() {
+        use std::pin::Pin;
+        use std::task::{Context, Poll};
+        use tokio::io::{AsyncWrite, DuplexStream, WriteHalf};
+        use tokio::sync::oneshot;
+        use wsnet_crypto::{Psk, SessionKeys};
+        use wsnet_routing::Destination;
+        use wsnet_session::{Session, SessionConfig, SessionState, Side};
+
+        struct BlockObservedWriter {
+            inner: WriteHalf<DuplexStream>,
+            blocked: Option<oneshot::Sender<()>>,
+        }
+        impl AsyncWrite for BlockObservedWriter {
+            fn poll_write(
+                mut self: Pin<&mut Self>,
+                cx: &mut Context<'_>,
+                bytes: &[u8],
+            ) -> Poll<io::Result<usize>> {
+                let result = Pin::new(&mut self.inner).poll_write(cx, bytes);
+                if result.is_pending() {
+                    if let Some(blocked) = self.blocked.take() {
+                        let _ = blocked.send(());
+                    }
+                }
+                result
+            }
+            fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+                Pin::new(&mut self.inner).poll_flush(cx)
+            }
+            fn poll_shutdown(
+                mut self: Pin<&mut Self>,
+                cx: &mut Context<'_>,
+            ) -> Poll<io::Result<()>> {
+                Pin::new(&mut self.inner).poll_shutdown(cx)
+            }
+        }
+
+        let keys = SessionKeys::derive(&Psk::from_bytes([0x5a; 32]), br#"{"a":1}"#, br#"{"b":2}"#);
+        let mut node = Session::new(
+            SessionConfig::new("hub-a", "publisher", [1; 16], [2; 16], Side::Node),
+            keys,
+        );
+        let handle = node.handle.clone();
+        handle.set_state(SessionState::Ready);
+        let (stream_id, _) = handle
+            .open(
+                Destination::address("127.0.0.1", 80),
+                Vec::new(),
+                Proto::Tcp,
+                [9; 16],
+            )
+            .unwrap();
+        let _open = node.outbound.try_recv().expect("drain the open envelope");
+
+        // The tiny duplex capacity makes the publisher's write to the target
+        // deterministically Pending. Reverse bytes are already readable meanwhile.
+        let (mut target, socket) = tokio::io::duplex(32);
+        let returned = b"target-return";
+        target
+            .write_all(returned)
+            .await
+            .expect("queue reverse bytes");
+        let (read_half, write_half) = tokio::io::split(socket);
+        let (blocked_tx, blocked_rx) = oneshot::channel();
+        let writer = BlockObservedWriter {
+            inner: write_half,
+            blocked: Some(blocked_tx),
+        };
+        let (events_tx, mut events_rx) = mpsc::unbounded_channel();
+        events_tx
+            .send(Delivered::new(StreamMsg::Data(vec![0x5a; 1024]), None))
+            .unwrap();
+
+        let pump_handle = handle.clone();
+        let pump = tokio::spawn(async move {
+            pump_inbound_tcp(&pump_handle, stream_id, read_half, writer, &mut events_rx).await;
+        });
+        tokio::time::timeout(Duration::from_secs(2), blocked_rx)
+            .await
+            .expect("the write must reach controlled backpressure")
+            .expect("writer reports its blocked poll");
+        let _return_envelope = tokio::time::timeout(Duration::from_secs(2), node.outbound.recv())
+            .await
+            .expect("reverse target bytes must be published while write is blocked")
+            .expect("Session outbound remains open");
+        assert_eq!(
+            handle.offsets(stream_id).map(|offsets| offsets.0),
+            Some(returned.len() as u64),
+            "reverse bytes must enter the real Session send path exactly once"
+        );
+        drop(events_tx);
+        tokio::time::timeout(Duration::from_secs(2), pump)
+            .await
+            .expect("pump must exit when its event stream closes")
+            .expect("pump task must not panic");
+    }
+
+    #[tokio::test]
+    async fn publisher_pending_waits_for_its_real_carrier_budget_waker() {
+        use std::sync::{
+            atomic::{AtomicBool, Ordering},
+            Arc,
+        };
+        use std::task::{Context, Wake, Waker};
+        use wsnet_crypto::{Psk, SessionKeys};
+        use wsnet_routing::Destination;
+        use wsnet_session::{Session, SessionConfig, SessionState, Side};
+
+        struct Flag(AtomicBool);
+        impl Wake for Flag {
+            fn wake(self: Arc<Self>) {
+                self.0.store(true, Ordering::SeqCst);
+            }
+            fn wake_by_ref(self: &Arc<Self>) {
+                self.0.store(true, Ordering::SeqCst);
+            }
+        }
+        let keys =
+            || SessionKeys::derive(&Psk::from_bytes([0x5a; 32]), br#"{"a":1}"#, br#"{"b":2}"#);
+        let mut config = SessionConfig::new("hub-a", "client-a", [1u8; 16], [2u8; 16], Side::Node);
+        config.flow_window = 64 * 1024;
+        config.queue_window_bytes = Some(21_024);
+        config.control_queue_bytes = 1024;
+        let node = Session::new(config, keys());
+        let handle = node.handle.clone();
+        handle.set_state(SessionState::Ready);
+        let (blocker, _) = handle
+            .open(
+                Destination::address("example.com", 80),
+                Vec::new(),
+                Proto::Tcp,
+                [9; 16],
+            )
+            .unwrap();
+        let (publisher_stream, _) = handle
+            .open(
+                Destination::address("example.com", 80),
+                Vec::new(),
+                Proto::Tcp,
+                [10; 16],
+            )
+            .unwrap();
+        let mut node = node;
+        let filler = vec![0x41; 16 * 1024];
+        assert_eq!(
+            handle.send_data_business(blocker, &filler).unwrap(),
+            filler.len()
+        );
+        let small = vec![0x42; 256];
+        loop {
+            match handle.send_data_business(blocker, &small) {
+                Ok(count) => assert_eq!(count, small.len()),
+                Err(SessionError::QueueFull { lane: "data", .. }) => break,
+                Err(error) => panic!("unexpected blocker send error: {error:?}"),
+            }
+        }
+
+        let pending_bytes = vec![0x7b; 1024];
+        let mut pending = pending_bytes.clone();
+        let flag = Arc::new(Flag(AtomicBool::new(false)));
+        let waker = Waker::from(flag.clone());
+        let mut cx = Context::from_waker(&waker);
+        let initial = poll_publish_pending(&handle, publisher_stream, &mut pending, &mut cx);
+        assert!(
+            matches!(initial, Poll::Pending),
+            "expected the real local-capacity wait, got {initial:?}"
+        );
+        assert_eq!(
+            pending, pending_bytes,
+            "local rejection must preserve every pending byte"
+        );
+        assert_eq!(
+            handle.offsets(publisher_stream).map(|offsets| offsets.0),
+            Some(0),
+            "refusal must not advance the stream offset"
+        );
+        assert!(!flag.0.load(Ordering::SeqCst));
+
+        // Release only carrier-owned outbound envelopes: no peer Progress or
+        // unrelated SessionEvent is fed to the publisher.
+        while let Ok(envelope) = node.outbound.try_recv() {
+            drop(envelope);
+        }
+        assert!(
+            flag.0.load(Ordering::SeqCst),
+            "releasing the real local permit must wake the publisher poll"
+        );
+        assert!(matches!(
+            poll_publish_pending(&handle, publisher_stream, &mut pending, &mut cx),
+            Poll::Ready(Ok(PublishPending::Drained))
+        ));
+        assert!(pending.is_empty());
+        assert_eq!(
+            handle.offsets(publisher_stream).map(|offsets| offsets.0),
+            Some(pending_bytes.len() as u64),
+            "retry commits the exact pending prefix once"
+        );
+        assert!(matches!(
+            poll_publish_pending(&handle, publisher_stream, &mut pending, &mut cx),
+            Poll::Ready(Ok(PublishPending::Drained))
+        ));
+        assert_eq!(
+            handle.offsets(publisher_stream).map(|offsets| offsets.0),
+            Some(pending_bytes.len() as u64),
+            "re-poll cannot duplicate accepted bytes"
+        );
+
+        let (peer_limited, _) = handle
+            .open(
+                Destination::address("example.com", 80),
+                Vec::new(),
+                Proto::Tcp,
+                [11; 16],
+            )
+            .unwrap();
+        let mut over_credit = vec![0x55; 65 * 1024];
+        assert!(matches!(
+            poll_publish_pending(&handle, peer_limited, &mut over_credit, &mut cx),
+            Poll::Ready(Ok(PublishPending::PeerCapacity))
+        ));
+        assert_eq!(
+            over_credit.len(),
+            65 * 1024,
+            "local permit release cannot bypass peer credit"
+        );
+        let mut terminal = vec![1];
+        assert!(matches!(
+            poll_publish_pending(&handle, u64::MAX, &mut terminal, &mut cx),
+            Poll::Ready(Err(SessionError::UnknownStream(u64::MAX)))
+        ));
     }
 
     /// §7.4's exit, end to end: a datagram in, the target's answer out.

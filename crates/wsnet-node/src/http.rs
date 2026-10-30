@@ -1,4 +1,4 @@
-//! The shipped carrier set: `POST /m` for uplink, `GET /e` SSE for downlink.
+//! The shipped carrier set: `POST /m` for uplink, `GET /api/stream` SSE for downlink.
 //!
 //! DESIGN.md section 6.1 allows client-to-server data over WebSocket or HTTPS
 //! POST and forbids SSE; section 6.2 allows server-to-client data over
@@ -47,8 +47,9 @@ use crate::carrier::{
 use crate::endpoint::{
     BoundSession, CarrierAccounting, HubEndpoint, HubTransport, TransportFactory,
 };
+use crate::gate::{gate_header, GateKeys, GATE_HEADER};
 use crate::node::NodeError;
-use crate::transport_policy::{path_for_carrier, ProfilePlan};
+use crate::transport_policy::{path_for_carrier, uplink_carrier, uplink_path, ProfilePlan};
 use crate::ws::wait_budget_deadline;
 use crate::BoxFuture;
 
@@ -148,6 +149,13 @@ pub struct HttpTransportFactory {
     profiles: ProfilePlan,
     /// The stable application identifier sent on every request (DESIGN.md 6.6).
     user_agent: Option<HeaderValue>,
+    /// The gate key of every Hub this node may talk to (§9.3). Empty means every
+    /// Hub is ungated, which is the case that must stay byte-identical to what this
+    /// carrier sent before the gate existed.
+    gates: GateKeys,
+    /// Fetch the decoy site's shell before the first carrier request
+    /// (TRAFFIC.md §5, second layer; `transport.page_load_prefix`).
+    page_load_prefix: bool,
 }
 
 impl Default for HttpTransportFactory {
@@ -157,6 +165,8 @@ impl Default for HttpTransportFactory {
             request_timeout: Duration::from_millis(HANDSHAKE_TIMEOUT_MS),
             profiles: ProfilePlan::default(),
             user_agent: None,
+            gates: GateKeys::new(),
+            page_load_prefix: false,
         }
     }
 }
@@ -182,6 +192,23 @@ impl HttpTransportFactory {
     /// Sends one stable application identifier on every request (R15).
     pub fn with_user_agent(mut self, user_agent: HeaderValue) -> Self {
         self.user_agent = Some(user_agent);
+        self
+    }
+
+    /// Fetches the decoy site's shell before the session's first carrier request
+    /// (TRAFFIC.md §5, second layer).
+    pub fn with_page_load_prefix(mut self, enabled: bool) -> Self {
+        self.page_load_prefix = enabled;
+        self
+    }
+
+    /// Sets the gate keys this carrier presents, one per Hub (§9.3).
+    ///
+    /// The key is looked up by `hub_id` when a transport is opened, so a node with
+    /// several Hubs sends each one its own deployment's key and none to a Hub that
+    /// never asked for one.
+    pub fn with_gates(mut self, gates: GateKeys) -> Self {
+        self.gates = gates;
         self
     }
 
@@ -213,10 +240,30 @@ impl HttpTransportFactory {
     /// retried by this carrier like any other refusal. reqwest exposes no
     /// request-retry knob, and this says nothing about hyper-util's separate
     /// unstarted-connection retry.
+    /// The client with no gate key, kept for the carrier tests that build one
+    /// directly instead of opening a transport.
+    #[cfg(test)]
     fn client(&self) -> Result<Client, NodeError> {
+        self.client_with_gate(None)
+    }
+
+    /// The same client, carrying the gate key on **every** request it sends.
+    ///
+    /// A default header rather than a per-request one because this carrier has four
+    /// request shapes — the `Auth` bootstrap, the health probe, the session's POST
+    /// batch, and the `GET /api/stream` downlink — and the Hub refuses all four before it
+    /// reads a byte. Threading the key through four call sites would make "the
+    /// gate works except on the one path nobody remembered" a permanent possibility;
+    /// the client cannot forget it.
+    fn client_with_gate(&self, gate: Option<HeaderValue>) -> Result<Client, NodeError> {
         let mut builder = Client::builder();
         for root in &self.roots {
             builder = builder.add_root_certificate(root.clone());
+        }
+        if let Some(gate) = gate {
+            let mut headers = HeaderMap::new();
+            headers.insert(GATE_HEADER, gate);
+            builder = builder.default_headers(headers);
         }
         builder
             .redirect(reqwest::redirect::Policy::none())
@@ -230,7 +277,14 @@ impl TransportFactory for HttpTransportFactory {
         &self,
         endpoint: &HubEndpoint,
     ) -> BoxFuture<'static, Result<Arc<dyn HubTransport>, NodeError>> {
-        let client = self.client();
+        // §9.3: this Hub's key, or nothing when this Hub is ungated. Resolved here
+        // because `open` is the one place that knows *which* Hub this transport will
+        // talk to; a factory-wide key would send hub-a's secret to hub-b.
+        let client = self.client_with_gate(gate_header(self.gates.for_hub(&endpoint.hub_id)));
+        // A second client with no default gate header, for the page-load prefix
+        // alone: the site is public, and a page load that presents the gate key
+        // on every subresource is a shape no browser produces.
+        let site_client = self.page_load_prefix.then(|| self.client_with_gate(None));
         let base = endpoint.url.trim_end_matches('/').to_string();
         let request_timeout = self.request_timeout;
         // R15: one profile per transport instance. A transport instance belongs to
@@ -239,6 +293,7 @@ impl TransportFactory for HttpTransportFactory {
         let carrier = self.profiles.select(&endpoint.hub_id, &endpoint.url);
         let path = path_for_carrier(carrier).unwrap_or(crate::transport_policy::BINARY_PATH);
         let user_agent = self.user_agent.clone();
+        let page_load_prefix = self.page_load_prefix;
         Box::pin(async move {
             let transport = HttpTransport {
                 client: client?,
@@ -247,6 +302,9 @@ impl TransportFactory for HttpTransportFactory {
                 carrier,
                 path,
                 user_agent,
+                page_load_prefix,
+                site_client: site_client.transpose()?,
+                page_load_done: Arc::new(AtomicBool::new(false)),
             };
             Ok(Arc::new(transport) as Arc<dyn HubTransport>)
         })
@@ -261,24 +319,71 @@ pub struct HttpTransport {
     client: Client,
     base: String,
     request_timeout: Duration,
-    /// The one profile this session uses (R15).
+    /// The one profile this session uses (R15) — and, since TRAFFIC.md §6 item 7,
+    /// the **downlink** codec specifically.
     carrier: Carrier,
-    /// The path that profile is served on; the `BindProof` covers exactly this.
+    /// The profile's own path, which is the **downlink** path: a `BindProof` for a
+    /// `GET` poll covers exactly this, and the writes go to
+    /// [`Self::uplink_path`] instead.
     path: &'static str,
     /// The stable application identifier, when one was configured.
     user_agent: Option<HeaderValue>,
+    /// Whether the session opens with the decoy site's shell
+    /// (TRAFFIC.md §5, second layer).
+    page_load_prefix: bool,
+    /// The client the shell fetch uses: the same one, minus the gate key.
+    ///
+    /// The site is the public face of the deployment (DESIGN.md §9.3), so a
+    /// browser asking for `/style.css` carries no gate credential — and the
+    /// session's own client carries the key as a **default header**, which means
+    /// every request it makes has it. Reusing that client for the prefix would
+    /// put `x-wsnet-gate` on four requests that do not need it, which is both a
+    /// worse shape than the one this prefix imitates and four more places the
+    /// key appears. `None` when the prefix is off.
+    site_client: Option<Client>,
+    /// Fires the shell fetch at most once per transport instance.
+    ///
+    /// A transport instance is one Hub session, so this is "once per session"
+    /// for the happy path; the flag exists for the other one — a failed `Auth`
+    /// is retried on the same transport, and refetching the page before every
+    /// retry would be a burst no browser produces.
+    page_load_done: Arc<AtomicBool>,
 }
 
 impl HttpTransport {
-    /// The configured profile's POST endpoint, which DESIGN.md section 4.4 reserves
-    /// for the bootstrap before authentication and for protected bodies afterwards.
-    fn message_url(&self) -> String {
+    /// The codec this session's **uplink** is framed with (TRAFFIC.md §6 item 7).
+    ///
+    /// A website reads `/static/*` and writes to one API endpoint, so the three
+    /// template profiles are downlink-only: everything this client writes is
+    /// framed and addressed as the JSON API carrier.
+    fn uplink_carrier(&self) -> Carrier {
+        uplink_carrier(self.carrier)
+    }
+
+    /// The path this session's writes land on.
+    fn uplink_path(&self) -> &'static str {
+        uplink_path(self.carrier)
+    }
+
+    /// The **uplink** endpoint: the bootstrap `Auth` POST, the bind-acceptance
+    /// probe, and every batch the client sends.
+    fn uplink_url(&self) -> String {
+        format!("{}{}", self.base, self.uplink_path())
+    }
+
+    /// The **downlink** endpoint: the response-only `GET` poll.
+    ///
+    /// This is the profile's own path — `/static/app.js` and friends — because
+    /// that is the half a real site serves with `GET`. A poll here and a batch on
+    /// [`Self::uplink_url`] is exactly the read/write split a captured session
+    /// should show.
+    fn poll_url(&self) -> String {
         format!("{}{}", self.base, self.path)
     }
 
-    /// The `GET /e` endpoint, the SSE downlink of section 6.2.
+    /// The SSE downlink endpoint of section 6.2.
     fn events_url(&self) -> String {
-        format!("{}/e", self.base)
+        format!("{}/api/stream", self.base)
     }
 
     /// The one stable application identifier, defaulted to this build's own.
@@ -288,7 +393,7 @@ impl HttpTransport {
         })
     }
 
-    /// The body of an *empty* carrier request on this session's profile (R15).
+    /// The body of an *empty* carrier request on `carrier` (R15).
     ///
     /// `Carrier::Post` keeps the shipped zero-length body verbatim. A profile
     /// carrier cannot: every profile path is decoded with the profile's own codec
@@ -297,8 +402,12 @@ impl HttpTransport {
     /// malformed. The encoding of zero envelopes is the profile's own well-formed
     /// empty document, which decodes back to zero records — the same meaning as an
     /// empty POST, expressed in the codec the path is served with.
-    fn empty_body(&self) -> Result<Vec<u8>, NodeError> {
-        match self.carrier {
+    ///
+    /// `carrier` is the codec of the path the body will be sent on, which is no
+    /// longer always the session's profile: since TRAFFIC.md §6 item 7 the uplink
+    /// and the downlink can be different carriers.
+    fn empty_body(carrier: Carrier) -> Result<Vec<u8>, NodeError> {
+        match carrier {
             Carrier::Post => Ok(Vec::new()),
             profile => profile
                 .encode(&[])
@@ -312,7 +421,7 @@ impl HttpTransport {
     /// session identity, the channel, the *body hash*, and an expiry, and makes
     /// the nonce single-use. A proof is therefore built once per request rather
     /// than once per session, which is why this cannot be a cached header map:
-    /// a proof for an empty-body `GET /e` must not be replayable onto a `POST /m`
+    /// a proof for an empty-body `GET /api/stream` must not be replayable onto a `POST /m`
     /// carrying a batch.
     fn bind_headers(session: &BoundSession, method: &str, path: &str, body: &[u8]) -> HeaderMap {
         let mut headers = HeaderMap::new();
@@ -366,16 +475,142 @@ fn unix_seconds() -> i64 {
         .unwrap_or(0)
 }
 
+// ---------------------------------------------------------------------------
+// The page-load prefix (TRAFFIC.md section 5, second layer)
+// ---------------------------------------------------------------------------
+
+/// One request of the shell a browser fetches when it opens the decoy site.
+struct ShellRequest {
+    /// Path relative to the Hub's origin. Every shipped site template serves
+    /// these four; a template that does not answers `404`, exactly as it would
+    /// to a browser.
+    path: &'static str,
+    /// What a browser accepts for this kind of subresource.
+    accept: &'static str,
+    /// `Sec-Fetch-Dest`, the one header that says *why* the request was made.
+    dest: &'static str,
+}
+
+/// The four requests of a page load, in the order a browser makes them.
+/// This is the whole of TRAFFIC.md section 5's "页面加载前缀": the document,
+/// then its stylesheet and script, then the icon. The order matters — a browser
+/// discovers the subresources only after parsing the document, so a stylesheet
+/// before its document would be the anomaly this prefix exists to avoid.
+const SHELL_REQUESTS: [ShellRequest; 4] = [
+    ShellRequest {
+        path: "/",
+        accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        dest: "document",
+    },
+    ShellRequest {
+        path: "/style.css",
+        accept: "text/css,*/*;q=0.1",
+        dest: "style",
+    },
+    ShellRequest {
+        path: "/app.js",
+        accept: "*/*",
+        dest: "script",
+    },
+    ShellRequest {
+        path: "/favicon.ico",
+        accept: "image/avif,image/webp,image/apng,*/*;q=0.8",
+        dest: "image",
+    },
+];
+
+/// The deadline the whole prefix shares.
+///
+/// Four requests on a healthy link finish in a few round trips. A link that
+/// cannot manage that must not delay the session's first authenticated write,
+/// so the prefix is abandoned rather than waited on.
+pub(crate) const PREFIX_BUDGET: Duration = Duration::from_secs(3);
+
+/// Fetches the decoy site's shell, best-effort, before the session's first
+/// carrier request.
+///
+/// Every part of this is deliberately unremarkable: no credentials (the site is
+/// the public face of the deployment, DESIGN.md section 9.3), no `BindProof`,
+/// the same stable `User-Agent` the session uses everywhere, and a `Referer`
+/// pointing at the document for the subresources. Failures are swallowed on
+/// purpose — the site is not the tunnel, and a Hub that answers `404` or drops
+/// the connection still has to be usable, because the deployment may have
+/// replaced the decoy site with one that does not ship these files.
+///
+/// The whole prefix shares one deadline: four requests that cannot finish must
+/// not hold up the session's first authenticated write.
+pub(crate) async fn page_load_prefix(
+    client: &Client,
+    base: &str,
+    user_agent: &HeaderValue,
+    budget: Duration,
+) {
+    let deadline = Instant::now() + budget;    let referer = format!("{base}/");
+    for request in SHELL_REQUESTS {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            debug!("page-load prefix ran out of budget before {}", request.path);
+            return;
+        }
+        let url = format!("{base}{}", request.path);
+        let mut builder = client
+            .get(url)
+            .header(USER_AGENT, user_agent.clone())
+            .header(ACCEPT, request.accept)
+            .header("sec-fetch-dest", request.dest)
+            .header("sec-fetch-mode", "no-cors")
+            .header("sec-fetch-site", "same-origin")
+            .timeout(remaining);
+        // The document is the referrer; it does not refer to itself.
+        if request.path != "/" {
+            builder = builder.header("referer", referer.clone());
+        }
+        match builder.send().await {
+            // The body is read so the exchange completes the way a browser's
+            // does. A prefix whose responses are abandoned mid-body is a shape
+            // no page load has.
+            Ok(response) => {
+                let status = response.status();
+                if let Err(error) = read_bounded_response(response, MAX_RESPONSE_BODY_BYTES).await {
+                    debug!("page-load prefix: {} body unread: {error}", request.path);
+                } else {
+                    debug!("page-load prefix: {} -> {status}", request.path);
+                }
+            }
+            Err(error) => {
+                debug!("page-load prefix: {} failed: {error}", request.path);
+            }
+        }
+    }
+}
+
 impl HubTransport for HttpTransport {
     fn authenticate(&self, auth: Vec<u8>) -> BoxFuture<'static, Result<Vec<u8>, NodeError>> {
         let client = self.client.clone();
-        let url = self.message_url();
+        // The bootstrap is a write, so it lands on the uplink path — a `POST` to
+        // `/static/app.css` would be the anomaly TRAFFIC.md §6 item 7 removes.
+        let url = self.uplink_url();
         let timeout = self.request_timeout;
-        // The configured profile's own codec, identical to the Hub carrier serving
-        // this path; for the `binary` profile that is the shipped POST framing.
-        let carrier = self.carrier;
+        // The uplink path's own codec, identical to the Hub carrier serving it;
+        // for the `binary` profile that is the shipped POST framing.
+        let carrier = self.uplink_carrier();
         let user_agent = self.user_agent();
+        // TRAFFIC.md §5: a page load comes first, once per session, and the
+        // session's first authenticated write follows it. `swap` rather than a
+        // load/store pair so a retried `Auth` cannot start a second burst.
+        let prefix = (self.page_load_prefix
+            && !self.page_load_done.swap(true, Ordering::SeqCst))
+        .then(|| {
+            (
+                self.site_client.clone(),
+                self.base.clone(),
+                user_agent.clone(),
+            )
+        });
         Box::pin(async move {
+            if let Some((Some(site), base, agent)) = prefix {
+                page_load_prefix(&site, &base, &agent, PREFIX_BUDGET).await;
+            }
             // Section 4.3 fixes the POST body as a carrier batch, so the `Auth`
             // record is length-prefixed rather than sent bare, and the reply is
             // read back through the same framing. The record itself stays
@@ -386,7 +621,7 @@ impl HubTransport for HttpTransport {
                 .map_err(|error| NodeError::Transport(error.to_string()))?;
             let response = client
                 .post(url)
-                .header(CONTENT_TYPE, "application/octet-stream")
+                .header(CONTENT_TYPE, carrier.content_type())
                 .header(USER_AGENT, user_agent)
                 .timeout(timeout)
                 .body(body)
@@ -425,10 +660,12 @@ impl HubTransport for HttpTransport {
         // and falsely cancel the driver's original carrier-grace deadline.
         let acceptance = self.health(session.clone());
         let client = self.client.clone();
-        let message_url = self.message_url();
+        let uplink_url = self.uplink_url();
+        let poll_url = self.poll_url();
         let events_url = self.events_url();
         let timeout = self.request_timeout;
-        let profile_carrier = self.carrier;
+        let downlink_carrier = self.carrier;
+        let uplink_carrier = self.uplink_carrier();
         let user_agent = self.user_agent();
         Box::pin(async move {
             // One authenticated empty POST per bind attempt establishes actual
@@ -458,14 +695,16 @@ impl HubTransport for HttpTransport {
 
             spawn_post_carrier(PostCarrierConfig {
                 client: client.clone(),
-                url: message_url,
+                uplink_url,
+                poll_url,
                 timeout,
                 session: session.clone(),
                 uplink: uplink_rx,
                 inbound: post_ingress,
                 sse_active: Arc::clone(&sse_active),
                 accounting,
-                carrier: profile_carrier,
+                uplink_carrier,
+                downlink_carrier,
                 user_agent: user_agent.clone(),
             });
             spawn_sse_carrier(
@@ -489,20 +728,22 @@ impl HubTransport for HttpTransport {
 
     fn health(&self, session: BoundSession) -> BoxFuture<'static, Result<Vec<Vec<u8>>, NodeError>> {
         let client = self.client.clone();
-        let url = self.message_url();
+        // The probe is a write, so it goes to the uplink path — and the proof, the
+        // body and the response codec all follow that path, not the downlink one.
+        let url = self.uplink_url();
         let timeout = self.request_timeout;
-        // The proof covers the configured profile's own path, and the response is
-        // decoded with that profile's codec — a proof for `/m` would not verify on a
-        // profile path, and the Hub's carrier for this path is what framed the body.
-        let path = self.path;
-        let carrier = self.carrier;
+        // The proof covers the uplink path, and the response is decoded with that
+        // path's codec — a proof for `/m` would not verify on `/api/events`, and the
+        // Hub's carrier for this path is what framed the body.
+        let path = self.uplink_path();
+        let carrier = self.uplink_carrier();
         let user_agent = self.user_agent();
         // The probe must be a well-formed request *on this path's codec*, so its
         // body is the profile's empty document rather than a bare zero-length body
         // (see `empty_body`). A codec that cannot express zero records fails the
         // probe as a transport error rather than sending a body the Hub would
         // refuse.
-        let probe_body = match self.empty_body() {
+        let probe_body = match Self::empty_body(carrier) {
             Ok(body) => body,
             Err(error) => return Box::pin(async move { Err(error) }),
         };
@@ -519,6 +760,7 @@ impl HubTransport for HttpTransport {
                 .post(url)
                 .headers(headers)
                 .header(USER_AGENT, user_agent)
+                .header(CONTENT_TYPE, carrier.content_type())
                 .timeout(timeout)
                 .body(probe_body)
                 .send()
@@ -775,14 +1017,16 @@ impl Drop for SseActiveGuard {
 fn spawn_post_carrier(carrier_config: PostCarrierConfig) {
     let PostCarrierConfig {
         client,
-        url,
+        uplink_url,
+        poll_url,
         timeout,
         session,
         uplink,
         inbound,
         sse_active,
         accounting,
-        carrier,
+        uplink_carrier,
+        downlink_carrier,
         user_agent,
     } = carrier_config;
     let (control, data) = uplink.split();
@@ -795,26 +1039,30 @@ fn spawn_post_carrier(carrier_config: PostCarrierConfig) {
     polls.set_missed_tick_behavior(MissedTickBehavior::Delay);
     tokio::spawn(run_post_lane(PostLane {
         client: client.clone(),
-        url: url.clone(),
+        uplink_url: uplink_url.clone(),
+        poll_url: poll_url.clone(),
         timeout,
         session: session.clone(),
         uplink: TaggedUplink { lane: control },
         inbound: control_inbound,
         polls: PostPoll::Bounded(polls, Arc::clone(&sse_active)),
         accounting: accounting.clone(),
-        carrier,
+        uplink_carrier,
+        downlink_carrier,
         user_agent: user_agent.clone(),
     }));
     tokio::spawn(run_post_lane(PostLane {
         client,
-        url,
+        uplink_url,
+        poll_url,
         timeout,
         session,
         uplink: TaggedUplink { lane: data },
         inbound,
         polls: PostPoll::UplinkDriven,
         accounting,
-        carrier,
+        uplink_carrier,
+        downlink_carrier,
         user_agent,
     }));
 }
@@ -822,7 +1070,10 @@ fn spawn_post_carrier(carrier_config: PostCarrierConfig) {
 /// Everything one POST carrier pair is built from.
 struct PostCarrierConfig {
     client: Client,
-    url: String,
+    /// Where a `POST` (a batch) goes: the API path (TRAFFIC.md §6 item 7).
+    uplink_url: String,
+    /// Where a response-only `GET` poll goes: the profile's own path.
+    poll_url: String,
     timeout: Duration,
     session: BoundSession,
     uplink: wsnet_session::OutboundQueue,
@@ -831,8 +1082,10 @@ struct PostCarrierConfig {
     /// The session's physical-start authority: an accounted batch is charged
     /// there at its first DATA handoff.
     accounting: CarrierAccounting,
-    /// The one profile codec this session's path is served with (R15).
-    carrier: Carrier,
+    /// The codec the uplink path is served with (R15, TRAFFIC.md §6 item 7).
+    uplink_carrier: Carrier,
+    /// The codec the downlink path is served with (R15).
+    downlink_carrier: Carrier,
     /// The stable application identifier (R15).
     user_agent: HeaderValue,
 }
@@ -840,15 +1093,20 @@ struct PostCarrierConfig {
 /// Everything one POST lane loop is built from.
 struct PostLane {
     client: Client,
-    url: String,
+    /// Where a `POST` (a batch) goes.
+    uplink_url: String,
+    /// Where a response-only `GET` poll goes.
+    poll_url: String,
     timeout: Duration,
     session: BoundSession,
     uplink: TaggedUplink,
     inbound: IngressSender,
     polls: PostPoll,
     accounting: CarrierAccounting,
-    /// The one profile codec this session's path is served with (R15).
-    carrier: Carrier,
+    /// The codec the uplink path is served with (R15, TRAFFIC.md §6 item 7).
+    uplink_carrier: Carrier,
+    /// The codec the downlink path is served with (R15).
+    downlink_carrier: Carrier,
     /// The stable application identifier (R15).
     user_agent: HeaderValue,
 }
@@ -1126,16 +1384,22 @@ impl PostPark {
 #[derive(Clone, Copy)]
 struct PostAttemptContext<'a> {
     client: &'a Client,
-    url: &'a str,
+    /// Where a `POST` carrying a batch goes.
+    uplink_url: &'a str,
+    /// Where a response-only `GET` poll goes.
+    poll_url: &'a str,
     timeout: Duration,
     session: &'a BoundSession,
     accounting: &'a CarrierAccounting,
-    /// The one profile codec this session's path is served with (R15).
+    /// The codec the uplink path is served with (R15, TRAFFIC.md §6 item 7).
     ///
     /// For the `binary` profile this is `Carrier::Post`, whose framing is the
     /// shipped POST framing; a profile carrier frames the same envelopes as a
     /// document, which is exactly what the Hub's `carrier_for_path` decodes.
-    carrier: Carrier,
+    uplink_carrier: Carrier,
+    /// The codec the downlink path is served with — what a `GET` poll's response
+    /// is framed in.
+    downlink_carrier: Carrier,
     /// The stable application identifier sent on every attempt.
     user_agent: &'a HeaderValue,
 }
@@ -1164,7 +1428,10 @@ async fn send_batch(
     // inside a document, which is why its batch budget is the smaller one
     // `batch_budget` returns. The copies are of the already-sealed envelope bytes
     // only: no record is re-sealed, re-encoded or re-charged.
-    let encoded = match ctx.carrier {
+    //
+    // TRAFFIC.md §6 item 7: a batch is a write, so it is framed with the **uplink**
+    // codec — the JSON API carrier for the three template profiles.
+    let encoded = match ctx.uplink_carrier {
         Carrier::Post => post::encode(&batch),
         profile => {
             let envelopes: Vec<Vec<u8>> = batch
@@ -1229,14 +1496,16 @@ async fn retirement_edge(retirements: &mut tokio::sync::watch::Receiver<u64>) {
 async fn run_post_lane(lane: PostLane) {
     let PostLane {
         client,
-        url,
+        uplink_url,
+        poll_url,
         timeout,
         session,
         mut uplink,
         inbound,
         mut polls,
         accounting,
-        carrier,
+        uplink_carrier,
+        downlink_carrier,
         user_agent,
     } = lane;
     // The oldest not-yet-batched record, then the newer ones behind it (R08 F1).
@@ -1267,11 +1536,13 @@ async fn run_post_lane(lane: PostLane) {
     // The lane's immutable attempt facts, borrowed for the whole loop.
     let ctx = &PostAttemptContext {
         client: &client,
-        url: &url,
+        uplink_url: &uplink_url,
+        poll_url: &poll_url,
         timeout,
         session: &session,
         accounting: &accounting,
-        carrier,
+        uplink_carrier,
+        downlink_carrier,
         user_agent: &user_agent,
     };
     // R18O repair: the engine's own release edge, subscribed once before the loop. A
@@ -1370,7 +1641,7 @@ async fn run_post_lane(lane: PostLane) {
                             &mut retained,
                             &mut uplink,
                             &covered,
-                            batch_budget(carrier),
+                            batch_budget(uplink_carrier),
                         ) {
                             LaneBatch::Ready(batch) => {
                                 if !send_batch(ctx, &mut feed, batch, &mut park, &mut retry_delay)
@@ -1440,7 +1711,7 @@ async fn run_post_lane(lane: PostLane) {
             &mut retained,
             &mut uplink,
             &[],
-            batch_budget(carrier),
+            batch_budget(uplink_carrier),
         ) {
             LaneBatch::Ready(batch) => {
                 if !send_batch(ctx, &mut feed, batch, &mut park, &mut retry_delay).await {
@@ -1457,7 +1728,7 @@ async fn run_post_lane(lane: PostLane) {
             LaneBatch::Idle => {}
         }
 
-        let batch = match retained_post_batch(&mut pending, &mut uplink, batch_budget(carrier)) {
+        let batch = match retained_post_batch(&mut pending, &mut uplink, batch_budget(uplink_carrier)) {
             // A retained record is the oldest work: send it now rather than
             // waiting for an uplink item that may never arrive.
             Some(Ok(batch)) => batch,
@@ -1533,7 +1804,7 @@ async fn run_post_lane(lane: PostLane) {
                         &mut batch,
                         &mut wire_bytes,
                         first,
-                        batch_budget(carrier),
+                        batch_budget(uplink_carrier),
                     ) {
                         warn!(
                             bytes = envelope.as_ref().len(),
@@ -1547,7 +1818,7 @@ async fn run_post_lane(lane: PostLane) {
                         &mut wire_bytes,
                         &mut pending,
                         &mut uplink,
-                        batch_budget(carrier),
+                        batch_budget(uplink_carrier),
                     );
                 }
                 batch
@@ -1792,12 +2063,23 @@ impl ParkedPostBatch {
     }
 }
 
-/// The body of one POST attempt.
+/// The body of one carrier attempt.
 ///
-/// The two variants differ in accounting, never in the wire bytes: both carry
-/// exactly what `wsnet_transport::post::encode` produced.
+/// The variants differ in accounting and in the HTTP method they are sent with,
+/// never in the meaning of the bytes: `Poll` and `Legacy` both carry exactly what
+/// the profile's codec produced for zero records.
 enum PostBody {
-    /// Explicitly unaccounted legacy/control bytes.
+    /// The response-only poll: no records, no envelopes.
+    ///
+    /// This is the one body that is sent as a `GET`. A real site serves a resource
+    /// with `GET` and receives a beacon with `POST`; a session that has nothing to
+    /// submit and still opens a `POST` every poll interval is the pattern the
+    /// carrier profiles exist to avoid. The body still has to exist — the profile
+    /// codecs refuse an empty document on decode — but it is what a `GET` would
+    /// have returned, not what it sends.
+    Poll(Bytes),
+    /// Explicitly unaccounted bytes that are still real uplink: control records
+    /// such as a liability tick. These stay `POST`.
     Legacy(Bytes),
     /// The exact signed bytes of an accounted batch plus the retained identities
     /// the FIRST DATA handoff charges.
@@ -1812,10 +2094,15 @@ enum PostBody {
 }
 
 impl PostBody {
+    /// Whether this body is the empty poll, which travels as a `GET`.
+    fn is_poll(&self) -> bool {
+        matches!(self, PostBody::Poll(_))
+    }
+
     /// The exact signed bytes, identical for the body's whole life.
     fn bytes(&self) -> &[u8] {
         match self {
-            PostBody::Legacy(bytes) => bytes,
+            PostBody::Poll(bytes) | PostBody::Legacy(bytes) => bytes,
             PostBody::Accounted { bytes, .. } => bytes,
         }
     }
@@ -1823,7 +2110,7 @@ impl PostBody {
     /// Clones the immutable owner-backed bytes into a physical request body.
     fn owned_bytes(&self) -> Bytes {
         match self {
-            PostBody::Legacy(bytes) => bytes.clone(),
+            PostBody::Poll(bytes) | PostBody::Legacy(bytes) => bytes.clone(),
             PostBody::Accounted { bytes, .. } => bytes.clone(),
         }
     }
@@ -1836,6 +2123,11 @@ impl PostBody {
     /// charges it, and the ciphertext, packet number and business identity are
     /// unchanged.
     fn for_batch(batch: Vec<Outbound>, encoded: Vec<u8>) -> Self {
+        // Recorded before the envelopes are consumed: a batch with no envelope at
+        // all is the empty poll, and that is the only body allowed to become a
+        // `GET`. A batch that holds control envelopes but no accounted business
+        // record is real uplink and stays a `POST`.
+        let no_envelopes = batch.is_empty();
         let mut records = Vec::new();
         let mut holds = Vec::with_capacity(batch.len());
         for envelope in batch {
@@ -1849,7 +2141,11 @@ impl PostBody {
         }
         let owned_bytes = OutboundPayload::encoded(encoded, holds).into_bytes();
         if records.is_empty() {
-            return PostBody::Legacy(owned_bytes);
+            return if no_envelopes {
+                PostBody::Poll(owned_bytes)
+            } else {
+                PostBody::Legacy(owned_bytes)
+            };
         }
         PostBody::Accounted {
             bytes: owned_bytes,
@@ -1869,7 +2165,9 @@ impl PostBody {
         accounting: &CarrierAccounting,
     ) -> Result<Option<AccountedPostBody>, SubmissionError> {
         match self {
-            PostBody::Legacy(_) => Ok(None),
+            // Both unaccounted variants own nothing that a freeze could mint a
+            // capability over, and the poll never carries a record to charge.
+            PostBody::Poll(_) | PostBody::Legacy(_) => Ok(None),
             PostBody::Accounted { bytes, records } => {
                 let batch = accounting.freeze_post_batch(bytes.clone(), records.clone())?;
                 Ok(Some(batch.into_body()))
@@ -1915,12 +2213,28 @@ async fn post_attempt(
     mut retry_delay: Duration,
 ) -> (AttemptOutcome, Duration) {
     loop {
+        // A poll is a read and a batch is a write, so the two halves of the same
+        // carrier pair address different paths (TRAFFIC.md §6 item 7): the poll
+        // goes to the profile's own resource path, the batch to the API path. The
+        // proof, the body hash and the response codec all follow the path the
+        // request actually lands on — a proof minted for one path would not verify
+        // on the other, and the Hub frames its answer with the path's carrier.
+        let poll = body.is_poll();
+        let (url, carrier) = if poll {
+            (ctx.poll_url, ctx.downlink_carrier)
+        } else {
+            (ctx.uplink_url, ctx.uplink_carrier)
+        };
         // Bind nonces are one-shot, so every network retry signs a fresh
-        // proof over the exact same retained body. The proof covers the configured
-        // profile's own path, which is where the request is actually sent.
-        let proof_path =
-            path_for_carrier(ctx.carrier).unwrap_or(crate::transport_policy::BINARY_PATH);
-        let headers = HttpTransport::bind_headers(ctx.session, "POST", proof_path, body.bytes());
+        // proof over the exact same retained body.
+        let proof_path = path_for_carrier(carrier).unwrap_or(crate::transport_policy::BINARY_PATH);
+        // An empty poll is a `GET` of the downlink path and signs the empty body's
+        // hash. The method is part of the MAC (§4.4), so a poll's proof is useless
+        // as an uplink proof and vice versa — the change of method costs no
+        // authentication strength.
+        let method = if poll { "GET" } else { "POST" };
+        let signed_bytes: &[u8] = if poll { b"" } else { body.bytes() };
+        let headers = HttpTransport::bind_headers(ctx.session, method, proof_path, signed_bytes);
         // The owned body for THIS attempt: an accounted batch is frozen here, so
         // the charge happens at the first DATA handoff and an attempt whose body
         // is never polled (connection refused, cancelled, stale, closed gate)
@@ -1944,21 +2258,47 @@ async fn post_attempt(
                 return (AttemptOutcome::Stop, retry_delay);
             }
         };
-        let request = ctx
-            .client
-            .post(ctx.url)
+        let builder = if poll {
+            ctx.client.get(url)
+        } else {
+            ctx.client.post(url)
+        };
+        let request = builder
             .headers(headers)
             .header(USER_AGENT, ctx.user_agent.clone())
             .timeout(ctx.timeout);
-        let request = match owned {
+        // The body is framed in this carrier's codec, so a request that carries
+        // one says so: a POST to `/api/events` holding a JSON document while
+        // announcing nothing — or announcing `octet-stream` — is the header
+        // handing back what the framing just spent. A `GET` poll has no body, and
+        // a declared type over no entity is its own anomaly, so only the POST
+        // declares one.
+        //
+        // Both methods still say what they will accept: the answer is framed in the
+        // *request path's* carrier (the Hub's `serve_downlink` uses
+        // `carrier_for_path`), so a `GET /static/app.css` answers in CSS and a
+        // `POST /api/events` answers in JSON. Declaring it costs one header and
+        // keeps the pair consistent — TRAFFIC.md §3.1.2's "headers come as a set".
+        let request = if poll {
+            request.header(ACCEPT, carrier.content_type())
+        } else {
+            request
+                .header(CONTENT_TYPE, carrier.content_type())
+                .header(ACCEPT, carrier.content_type())
+        };
+        let request = match (poll, owned) {
+            // A `GET` has no body. Sending one would be a second, louder anomaly:
+            // the request would claim to be a resource fetch while carrying an
+            // entity a resource fetch never carries.
+            (true, _) => request,
             // The owned accounted body: the first DATA handoff commits the whole
             // surviving batch exactly once, and a body that is never polled
             // (connection refused, cancelled, stale, closed gate) costs zero start
             // and zero charge.
-            Some(owned) => request.body(reqwest::Body::wrap(owned)),
+            (false, Some(owned)) => request.body(reqwest::Body::wrap(owned)),
             // Retain the exact owner-backed encoded bytes through reqwest's request
             // body rather than copying them into an unowned Vec.
-            None => request.body(reqwest::Body::from(body.owned_bytes())),
+            (false, None) => request.body(reqwest::Body::from(body.owned_bytes())),
         };
         feed.note(PostLaneEvent::Request);
         let response = request.send().await;
@@ -2012,7 +2352,7 @@ async fn post_attempt(
             feed.note(PostLaneEvent::ResponseOk);
             return (AttemptOutcome::Delivered, retry_delay);
         }
-        match ctx.carrier.decode(&response_body) {
+        match carrier.decode(&response_body) {
             Ok(envelopes) => {
                 // The batch is appended in wire order and charged from the front, so
                 // the session sees exactly the sequence the peer framed. A residue
@@ -2087,7 +2427,7 @@ async fn post_batch(ctx: &PostAttemptContext<'_>, feed: &mut PostInbound, body: 
     }
 }
 
-/// Streams `GET /e` and feeds every decoded event into the session.
+/// Streams `GET /api/stream` and feeds every decoded event into the session.
 ///
 /// The request carries no overall deadline: an SSE subscription is a long-lived
 /// response by definition, so bounding it with a per-request timeout would end
@@ -2103,8 +2443,8 @@ fn spawn_sse_carrier(
 ) {
     tokio::spawn(async move {
         // A `GET` carries no body, so the proof commits to the hash of an empty
-        // body and to the `/e` path, which is what stops it being reused on `/m`.
-        let headers = HttpTransport::bind_headers(&session, "GET", "/e", &[]);
+        // body and to the `/api/stream` path, which is what stops it being reused on `/m`.
+        let headers = HttpTransport::bind_headers(&session, "GET", "/api/stream", &[]);
         let request = client
             .get(&url)
             .headers(headers)
@@ -2191,6 +2531,53 @@ mod tests {
         }
     }
 
+    fn transport_with(carrier: Carrier) -> HttpTransport {
+        HttpTransport {
+            client: Client::new(),
+            base: "https://hub.test".into(),
+            request_timeout: Duration::from_secs(1),
+            carrier,
+            path: path_for_carrier(carrier).expect("a POST-shaped carrier"),
+            user_agent: None,
+            page_load_prefix: false,
+            site_client: None,
+            page_load_done: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    /// TRAFFIC.md section 6 item 7, end to end at the transport's own URLs.
+    ///
+    /// A template profile is a **read** shape: the response-only poll fetches its
+    /// own resource (`/static/app.css`), while every write — the Auth bootstrap,
+    /// the bind probe and each batch — lands on the API path. A captured session
+    /// that `POST`s to a stylesheet is the anomaly this split removes.
+    #[test]
+    fn the_downlink_poll_reads_the_profile_path_while_every_write_lands_on_the_api_path() {
+        for (carrier, downlink) in [
+            (Carrier::CssProfile, "/static/app.css"),
+            (Carrier::JsProfile, "/static/app.js"),
+            (Carrier::HtmlProfile, "/static/app.html"),
+            (Carrier::JsonProfile, "/api/events"),
+            (Carrier::Post, "/m"),
+        ] {
+            let transport = transport_with(carrier);
+            assert_eq!(
+                transport.poll_url(),
+                format!("https://hub.test{downlink}"),
+                "{carrier:?} must keep its own read path"
+            );
+            assert_eq!(
+                transport.uplink_url(),
+                format!("https://hub.test{}", uplink_path(carrier)),
+                "{carrier:?} writes to the wrong path"
+            );
+            assert!(
+                !transport.uplink_url().contains("/static/"),
+                "{carrier:?} would write to a static resource path"
+            );
+        }
+    }
+
     async fn bind_response(
         status: &'static str,
         records: Vec<Vec<u8>>,
@@ -2252,6 +2639,9 @@ mod tests {
                 carrier: Carrier::Post,
                 path: crate::transport_policy::BINARY_PATH,
                 user_agent: None,
+                page_load_prefix: false,
+                site_client: None,
+                page_load_done: Arc::new(AtomicBool::new(false)),
             },
             server,
         )
@@ -3015,11 +3405,13 @@ mod tests {
         let mut feed = PostInbound::new(ingress.clone(), PostLaneId::Data);
         let ctx = PostAttemptContext {
             client: &Client::new(),
-            url: "http://127.0.0.1:9/m",
+            uplink_url: "http://127.0.0.1:9/m",
+            poll_url: "http://127.0.0.1:9/m",
             timeout: Duration::from_millis(50),
             session: &session(),
             accounting: &accounting,
-            carrier: Carrier::Post,
+            uplink_carrier: Carrier::Post,
+            downlink_carrier: Carrier::Post,
             user_agent: &crate::transport_policy::user_agent_value(None)
                 .expect("the build's own identifier is a legal header value"),
         };
@@ -3633,6 +4025,9 @@ mod tests {
             carrier: Carrier::Post,
             path: crate::transport_policy::BINARY_PATH,
             user_agent: None,
+            page_load_prefix: false,
+            site_client: None,
+            page_load_done: Arc::new(AtomicBool::new(false)),
         };
         let records = transport
             .health(session())
@@ -3687,6 +4082,9 @@ mod tests {
             carrier: Carrier::Post,
             path: crate::transport_policy::BINARY_PATH,
             user_agent: None,
+            page_load_prefix: false,
+            site_client: None,
+            page_load_done: Arc::new(AtomicBool::new(false)),
         };
         let error = transport
             .health(session())
@@ -3721,6 +4119,9 @@ mod tests {
             carrier: Carrier::Post,
             path: crate::transport_policy::BINARY_PATH,
             user_agent: None,
+            page_load_prefix: false,
+            site_client: None,
+            page_load_done: Arc::new(AtomicBool::new(false)),
         };
         assert!(transport.health(session()).await.unwrap().is_empty());
         serving.await.expect("the test server finished");
@@ -3760,6 +4161,9 @@ mod tests {
             carrier: Carrier::Post,
             path: crate::transport_policy::BINARY_PATH,
             user_agent: None,
+            page_load_prefix: false,
+            site_client: None,
+            page_load_done: Arc::new(AtomicBool::new(false)),
         };
         let decoded = transport
             .health(session())
@@ -3812,6 +4216,9 @@ mod tests {
             carrier: Carrier::Post,
             path: crate::transport_policy::BINARY_PATH,
             user_agent: None,
+            page_load_prefix: false,
+            site_client: None,
+            page_load_done: Arc::new(AtomicBool::new(false)),
         };
         let error = transport
             .health(session())
@@ -3877,6 +4284,9 @@ mod tests {
             carrier: Carrier::Post,
             path: crate::transport_policy::BINARY_PATH,
             user_agent: None,
+            page_load_prefix: false,
+            site_client: None,
+            page_load_done: Arc::new(AtomicBool::new(false)),
         };
         let error = transport
             .health(session())
@@ -3933,6 +4343,239 @@ mod tests {
             (counts.control_budget_waits, counts.control_fatal_stops),
             (0, 0),
             "the control lane must not inherit the bulk lane's stop: {counts:?}"
+        );
+    }
+
+    // -----------------------------------------------------------------------
+    // The page-load prefix (TRAFFIC.md section 5, second layer)
+    // -----------------------------------------------------------------------
+
+    /// One request head, as the fake Hub saw it.
+    type Seen = Arc<std::sync::Mutex<Vec<String>>>;
+
+    /// Reads exactly one request (head plus its declared body) and answers it.
+    ///
+    /// One request per connection, with `Connection: close`, so the client opens
+    /// a fresh socket for each — which also makes the recorded order the order
+    /// on the wire rather than an artefact of connection reuse.
+    async fn answer_one_exchange(
+        mut socket: tokio::net::TcpStream,
+        body: &[u8],
+        seen: &Seen,
+    ) -> bool {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let mut head = Vec::new();
+        let mut byte = [0u8; 1];
+        while !head.ends_with(b"\r\n\r\n") {
+            match socket.read(&mut byte).await {
+                Ok(0) | Err(_) => return false,
+                Ok(_) => head.push(byte[0]),
+            }
+        }
+        let text = String::from_utf8_lossy(&head).to_string();
+        let length: usize = text
+            .lines()
+            .find_map(|line| {
+                let (name, value) = line.split_once(':')?;
+                name.trim()
+                    .eq_ignore_ascii_case("content-length")
+                    .then(|| value.trim().parse().ok())?
+            })
+            .unwrap_or(0);
+        let mut rest = vec![0u8; length];
+        if length > 0 && socket.read_exact(&mut rest).await.is_err() {
+            return false;
+        }
+        seen.lock().expect("the recorder").push(text);
+
+        let response = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n\
+             Content-Length: {}\r\nConnection: close\r\n\r\n",
+            body.len()
+        );
+        let _ = socket.write_all(response.as_bytes()).await;
+        let _ = socket.write_all(body).await;
+        let _ = socket.flush().await;
+        true
+    }
+
+    /// A transport whose first four requests are the shell and whose fifth is the
+    /// `Auth` bootstrap, plus the heads the fake Hub recorded.
+    async fn prefix_rig(enabled: bool) -> (HttpTransport, Seen, Vec<u8>) {
+        let auth_reply = post::encode(std::slice::from_ref(&vec![0x7a_u8; 16]))
+            .expect("a carrier batch carrying one record");
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("a listener");
+        let addr = listener.local_addr().expect("a bound address");
+        let seen: Seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let recorder = Arc::clone(&seen);
+        let reply = auth_reply.clone();
+        tokio::spawn(async move {
+            while let Ok((socket, _)) = listener.accept().await {
+                if !answer_one_exchange(socket, &reply, &recorder).await {
+                    return;
+                }
+            }
+        });
+
+        // A gated client for the carrier, and — when the prefix is on — a plain
+        // one for the site, exactly as `open` builds them.
+        let mut gate = HeaderMap::new();
+        gate.insert(GATE_HEADER, HeaderValue::from_static("test-gate-key"));
+        let gated = Client::builder()
+            .default_headers(gate)
+            .build()
+            .expect("a gated client");
+        let plain = Client::new();
+        let transport = HttpTransport {
+            client: gated,
+            base: format!("http://{addr}"),
+            request_timeout: Duration::from_secs(5),
+            carrier: Carrier::Post,
+            path: crate::transport_policy::BINARY_PATH,
+            user_agent: None,
+            page_load_prefix: enabled,
+            site_client: enabled.then_some(plain),
+            page_load_done: Arc::new(AtomicBool::new(false)),
+        };
+        (transport, seen, auth_reply)
+    }
+
+    fn request_line(head: &str) -> &str {
+        head.lines().next().unwrap_or_default()
+    }
+
+    fn header_of<'a>(head: &'a str, name: &str) -> Option<&'a str> {
+        head.lines().skip(1).find_map(|line| {
+            let (key, value) = line.split_once(':')?;
+            key.trim()
+                .eq_ignore_ascii_case(name)
+                .then(|| value.trim())
+        })
+    }
+
+    /// The prefix is a page load: document, stylesheet, script, icon, in that
+    /// order, with the subresources referring to the document — and the session's
+    /// first authenticated write comes *after* it.
+    #[tokio::test]
+    async fn the_page_load_prefix_runs_before_the_first_carrier_request() {
+        let (transport, seen, reply) = prefix_rig(true).await;
+        let got = transport
+            .authenticate(vec![0x11_u8; 8])
+            .await
+            .expect("the bootstrap must succeed after the prefix");
+        assert_eq!(got, vec![0x7a_u8; 16], "the Auth reply is unchanged");
+        assert_eq!(
+            reply,
+            post::encode(std::slice::from_ref(&vec![0x7a_u8; 16])).unwrap()
+        );
+
+        let heads = seen.lock().expect("the recorder").clone();
+        let lines: Vec<&str> = heads.iter().map(|head| request_line(head)).collect();
+        assert_eq!(
+            lines,
+            vec![
+                "GET / HTTP/1.1",
+                "GET /style.css HTTP/1.1",
+                "GET /app.js HTTP/1.1",
+                "GET /favicon.ico HTTP/1.1",
+                "POST /m HTTP/1.1",
+            ],
+            "a page load, then the session's first write: {lines:?}"
+        );
+
+        // The subresources refer to the document, and the document does not
+        // refer to itself. A stylesheet fetched without a `Referer` is a request
+        // a browser never makes.
+        assert!(
+            header_of(&heads[0], "referer").is_none(),
+            "the document does not refer to itself"
+        );
+        let base = transport.base.clone();
+        for head in &heads[1..4] {
+            assert_eq!(
+                header_of(head, "referer"),
+                Some(format!("{base}/").as_str()),
+                "every subresource refers to the document"
+            );
+        }
+        assert_eq!(header_of(&heads[1], "sec-fetch-dest"), Some("style"));
+        assert_eq!(header_of(&heads[2], "sec-fetch-dest"), Some("script"));
+        assert_eq!(header_of(&heads[3], "sec-fetch-dest"), Some("image"));
+        assert_eq!(header_of(&heads[0], "sec-fetch-dest"), Some("document"));
+
+        // The site is the public face of the deployment (DESIGN.md §9.3): the
+        // prefix carries no session credential and no gate key, or it would be
+        // four authenticated reads of a public page. The carrier request *does*
+        // carry the gate key, so this assertion is not vacuous.
+        for head in &heads[..4] {
+            assert!(
+                header_of(head, "bindproof").is_none(),
+                "the prefix is not a bound carrier request: {head}"
+            );
+            assert!(
+                header_of(head, GATE_HEADER).is_none(),
+                "the prefix carries no gate key: {head}"
+            );
+        }
+        assert_eq!(
+            header_of(&heads[4], GATE_HEADER),
+            Some("test-gate-key"),
+            "the carrier request itself still presents the gate key"
+        );
+        // The one stable application identifier is used everywhere, including
+        // the prefix: a page load under a different agent than the session's API
+        // calls is itself a fingerprint.
+        let agent = header_of(&heads[0], "user-agent").expect("an agent");
+        assert_eq!(header_of(&heads[4], "user-agent"), Some(agent));
+    }
+
+    /// Off is the default, and off means byte-for-byte what this carrier sent
+    /// before the prefix existed: the bootstrap is the first request.
+    #[tokio::test]
+    async fn without_the_prefix_the_bootstrap_is_the_first_request() {
+        let (transport, seen, _reply) = prefix_rig(false).await;
+        transport
+            .authenticate(vec![0x11_u8; 8])
+            .await
+            .expect("the bootstrap must succeed");
+        let heads = seen.lock().expect("the recorder").clone();
+        assert_eq!(
+            heads.len(),
+            1,
+            "no page load was requested: {:?}",
+            heads.iter().map(|head| request_line(head)).collect::<Vec<_>>()
+        );
+        assert_eq!(request_line(&heads[0]), "POST /m HTTP/1.1");
+    }
+
+    /// A retried `Auth` does not refetch the page: one session opens one page.
+    #[tokio::test]
+    async fn a_retried_bootstrap_does_not_refetch_the_page() {
+        let (transport, seen, _reply) = prefix_rig(true).await;
+        transport
+            .authenticate(vec![0x11_u8; 8])
+            .await
+            .expect("the first bootstrap");
+        transport
+            .authenticate(vec![0x11_u8; 8])
+            .await
+            .expect("the retried bootstrap");
+        let heads = seen.lock().expect("the recorder").clone();
+        let lines: Vec<&str> = heads.iter().map(|head| request_line(head)).collect();
+        assert_eq!(
+            lines,
+            vec![
+                "GET / HTTP/1.1",
+                "GET /style.css HTTP/1.1",
+                "GET /app.js HTTP/1.1",
+                "GET /favicon.ico HTTP/1.1",
+                "POST /m HTTP/1.1",
+                "POST /m HTTP/1.1",
+            ],
+            "the retry adds a write, not a second page load: {lines:?}"
         );
     }
 }

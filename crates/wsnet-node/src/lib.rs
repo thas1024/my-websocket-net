@@ -18,7 +18,7 @@
 //!
 //! * [`HubTransport`] is everything the node needs from one Hub's plumbing. The
 //!   shipped [`HttpTransport`] speaks `POST /m` for authentication and uplink
-//!   plus `GET /e` SSE for downlink, and [`WsTransport`] speaks the `GET /w`
+//!   plus `GET /api/stream` SSE for downlink, and [`WsTransport`] speaks the `GET /w`
 //!   WebSocket carrier of DESIGN.md section 6.1; a test can supply its own.
 //! * [`FlowOpener`] is what the local entry points call to obtain a remote
 //!   stream, so the SOCKS5 and Local Forward layers never touch a session
@@ -35,9 +35,11 @@ pub mod background;
 pub mod carrier;
 pub mod endpoint;
 pub mod forward;
+pub mod gate;
 pub mod health;
 pub mod http;
 pub mod hub;
+pub mod identity;
 pub mod inbound;
 pub mod node;
 pub mod select;
@@ -57,12 +59,14 @@ pub use carrier::{
 };
 pub use endpoint::{BoundSession, CarrierAccounting, HubEndpoint, HubTransport, TransportFactory};
 pub use forward::ForwardBridge;
+pub use gate::{GateKeys, GATE_HEADER};
 pub use health::HealthTracker;
 pub use http::{
     HttpTransport, HttpTransportFactory, MAX_PARKED_POST_BATCHES, MAX_PARKED_PROBE_BATCHES,
     MAX_RESPONSE_BODY_BYTES, MAX_RETAINED_POST_RECORDS,
 };
 pub use hub::{HubSession, SessionBudgets, SessionParams};
+pub use identity::{Identity, IdentityError, IdSource};
 pub use inbound::{
     plan_inbound, resolve_inbound, ChainLeg, InboundPlan, InboundPolicy, InboundRefusal,
     ResolvedTarget,

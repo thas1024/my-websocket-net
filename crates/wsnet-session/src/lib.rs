@@ -19,11 +19,21 @@
 
 #![forbid(unsafe_code)]
 
+// The `registry` feature pulls in `wsnet-auth-store` (SQLite/Postgres), which
+// cannot compile for wasm32 — but only `bind` actually consumes it. The engine
+// takes its replay window from the wasm-safe `wsnet-limits`, so `engine` and
+// `recovery_budget` ship unconditionally and the wasm32 browser build (compiled
+// with `default-features = false`) gets the full session engine
+// (docs/RESEARCH-BROWSER-CLIENT.md §3, web/README.md).
+#[cfg(feature = "registry")]
 pub mod bind;
 pub mod datagram;
 pub mod engine;
 pub mod extra_budget;
 pub mod handshake;
+// The engine's clock type: `std::time::Instant` on native, a `Date.now()`
+// stand-in on wasm32 (where the std type panics). See instant.rs.
+pub mod instant;
 pub mod liability;
 pub mod message;
 pub mod padding;
@@ -52,6 +62,7 @@ pub use recovery_budget::{
     RECOVERY_LIFETIME_BYTES,
 };
 
+#[cfg(feature = "registry")]
 pub use bind::{
     binding_fields, binding_mac, body_hash, verify_binding_mac, BindProof, BindProofError,
     BindProofRegistry, BindTarget, BIND_NONCE_MAX, BIND_PROOF_HEADER, BIND_PROOF_VERSION,
@@ -60,7 +71,7 @@ pub use bind::{
 pub use datagram::DatagramWindow;
 
 pub use extra_budget::{BackgroundPermit, ExtraBudget};
-pub use padding::{PaddingObservation, PaddingPolicy};
+pub use padding::{PaddingObservation, PaddingPolicy, PaddingShape};
 
 pub use engine::{
     outbound_lanes, push_pending, push_pending_business, LiabilityCounters, LiabilityDebtSnapshot,

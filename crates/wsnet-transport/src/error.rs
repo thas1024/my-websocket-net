@@ -65,6 +65,12 @@ pub enum CarrierError {
     /// The decoder was handed a complete-body call while a partial event was open.
     #[error("SSE stream ended with an incomplete event")]
     IncompleteEvent,
+    /// A WebSocket text frame did not have the expected shape.
+    #[error("malformed websocket text frame: {reason}")]
+    MalformedTextFrame {
+        /// What was wrong.
+        reason: &'static str,
+    },
     /// A site profile body did not have the expected shape.
     #[error("malformed {profile} profile: {reason}")]
     MalformedProfile {

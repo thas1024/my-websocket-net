@@ -930,8 +930,8 @@ async fn a_wss_carrier_failure_recovers_on_the_configured_fallback() {
     let log = std::fs::read_to_string(&fixture.env.access_log)
         .expect("read the isolated nginx access log");
     assert!(
-        log.contains("/transport/api"),
-        "the fallback must use the configured json profile path `/transport/api`"
+        log.contains("/api/events"),
+        "the fallback must use the configured json profile path `/api/events`"
     );
     assert!(
         log.contains(agent),
@@ -1107,10 +1107,10 @@ async fn configured_profiles_and_user_agent_reach_the_target() {
     for profile in ["binary", "json", "html", "js", "css"] {
         let path = match profile {
             "binary" => "/m",
-            "json" => "/transport/api",
-            "html" => "/transport/page",
-            "js" => "/transport/script",
-            "css" => "/transport/style",
+            "json" => "/api/events",
+            "html" => "/static/app.html",
+            "js" => "/static/app.js",
+            "css" => "/static/app.css",
             _ => unreachable!(),
         };
         assert!(

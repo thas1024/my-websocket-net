@@ -27,12 +27,15 @@ use std::collections::{HashMap, VecDeque};
 use std::fmt;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Weak};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+// `std::time::Instant` panics on wasm32-unknown-unknown; this alias is the std
+// type on native and a `Date.now()` stand-in on wasm32 (src/instant.rs).
+use crate::instant::Instant;
 
 use bytes::Bytes;
 use tokio::sync::{mpsc, watch};
 
-use wsnet_auth_store::{ReplayError, ReplayWindow};
+use wsnet_limits::{ReplayError, ReplayWindow};
 use wsnet_crypto::{open, Direction, EnvelopeContext, EnvelopeError, PacketNoError, SessionKeys};
 use wsnet_limits::{
     AEAD_TAG_LEN, CONTROL_QUEUE_BYTES, ENVELOPE_HEADER_LEN, FLOW_WINDOW_BYTES, MAX_CARRIER_RECORD,
@@ -3135,7 +3138,7 @@ struct Inner {
     ///
     /// Taken on `Pong` so one round trip yields one sample: an unsolicited `Pong`
     /// measures nothing and must not be folded in as a zero.
-    ping_sent_at: Mutex<Option<std::time::Instant>>,
+    ping_sent_at: Mutex<Option<Instant>>,
     /// How many `Ping`→`Pong` round trips completed with a real sample.
     ///
     /// A read-only observation for the ≤100 ms control-latency evidence: a `Pong`
@@ -3149,7 +3152,7 @@ struct Inner {
     /// is the lower end of that measurement: it is written inside [`Session::send_ping`]
     /// after the control lane accepted the record, which is the last moment the
     /// engine owns the message. Read-only.
-    ping_enqueued_at: Mutex<Option<std::time::Instant>>,
+    ping_enqueued_at: Mutex<Option<Instant>>,
     /// When the most recent solicited `Pong` was decoded from the peer.
     ///
     /// The peer-observed end of the control-latency measurement: a `Pong` exists
@@ -3157,7 +3160,7 @@ struct Inner {
     /// makes this "the control record reached and was answered by the peer" rather
     /// than "we wrote bytes". An unsolicited `Pong` measures nothing and does not
     /// move it. Read-only.
-    pong_observed_at: Mutex<Option<std::time::Instant>>,
+    pong_observed_at: Mutex<Option<Instant>>,
     /// The session's liability runtime (challenger proof clock, snapshot
     /// receiver, delivery debts and the dual-capability gate).
     ///
@@ -3220,9 +3223,9 @@ struct Retransmit {
     /// starts a fresh one. Counting per stream lifetime instead — which is what
     /// `rounds` did — meant a long flow could exhaust its budget in the first
     /// minute and then be unable to recover for the rest of the session.
-    window_started: Option<std::time::Instant>,
+    window_started: Option<Instant>,
     /// When the next request may be answered.
-    next_at: Option<std::time::Instant>,
+    next_at: Option<Instant>,
     /// Backoff, doubling up to [`RETRANSMIT_TIMEOUT_MAX_MS`].
     ///
     /// `None` until the first re-send of an interval, which is when it is seeded
@@ -3257,7 +3260,7 @@ struct StreamEntry {
     ///
     /// §7.3 gives recovery a deadline, so the receiver has to know how long the
     /// buffer has been waiting rather than only which blocks are in it.
-    gap_since: Option<std::time::Instant>,
+    gap_since: Option<Instant>,
     /// What the peer last told us it received, from `Progress`.
     ///
     /// Distinct from `credit.received()`, which is *our* receive side once the
@@ -3271,7 +3274,7 @@ struct StreamEntry {
     /// §7.5 coalesces `Progress`: one record per read would make a fast local reader
     /// the session's busiest writer, and the credit it carries is cumulative, so
     /// batching loses nothing. `None` means nothing is outstanding.
-    progress_pending_since: Option<std::time::Instant>,
+    progress_pending_since: Option<Instant>,
     /// Credit granted since the last `Progress` went out.
     progress_unsent_bytes: u64,
     /// The granted flow window, held against the session ledger.
@@ -3762,7 +3765,7 @@ impl SessionHandle {
     /// oldest retained sample expires), or `None` when no self-driven change is
     /// scheduled. Read-only: it never refills the allowance, resets the lifetime
     /// supplement or extends a recovery selection.
-    pub fn next_submission_budget_change(&self) -> Option<std::time::Instant> {
+    pub fn next_submission_budget_change(&self) -> Option<Instant> {
         self.inner.submission.next_budget_change()
     }
 
@@ -3801,7 +3804,7 @@ impl SessionHandle {
     /// The lower end of §7.5's control-latency measurement: taken after the control
     /// lane accepted the record, so it is an enqueue observation rather than a
     /// scheduling guess, and it is not affected by the caller's own wake-up delay.
-    pub fn ping_enqueued_at(&self) -> Option<std::time::Instant> {
+    pub fn ping_enqueued_at(&self) -> Option<Instant> {
         *self
             .inner
             .ping_enqueued_at
@@ -3814,7 +3817,7 @@ impl SessionHandle {
     /// The peer-observed end of the same measurement: the peer cannot answer a
     /// record it did not open under the session keys. An unsolicited `Pong` does not
     /// move it.
-    pub fn pong_observed_at(&self) -> Option<std::time::Instant> {
+    pub fn pong_observed_at(&self) -> Option<Instant> {
         *self.inner.pong_observed_at.lock().expect("pong mutex")
     }
 
@@ -4060,7 +4063,7 @@ impl SessionHandle {
             // is what padding may occupy.
             let base = record.encoded_len()?;
             let room = MAX_RECORD_PLAINTEXT.saturating_sub(base);
-            let mut sample = policy.sample() as usize;
+            let mut sample = policy.sample_for(base) as usize;
             if sample > room {
                 sample = room;
             }
@@ -4921,7 +4924,7 @@ impl SessionHandle {
         stream_id: u64,
         received_offset: u64,
     ) -> Result<usize, SessionError> {
-        let now = std::time::Instant::now();
+        let now = Instant::now();
         // Read outside the stream lock: the measurement has its own mutexes, and the
         // stream table must not be held across them.
         let seed = self.retransmit_timeout();
@@ -5081,7 +5084,14 @@ impl SessionHandle {
         cause: &'static str,
     ) -> Result<(), SessionError> {
         let fields = ResetFields { stream_id, reason };
+        let diagnostic = std::env::var_os("WSNET_A1_CLOSE_DIAG").is_some();
+        if diagnostic {
+            eprintln!("WSNET_A1_CLOSE_DIAG event=reset_attempt side=session_engine callsite=SessionHandle::send_reset_impl reason={reason:?} stream_id={stream_id} monotonic={:?}", std::time::Instant::now());
+        }
         let sent = self.send_control(MessageKind::Reset, fields.to_canonical());
+        if diagnostic {
+            eprintln!("WSNET_A1_CLOSE_DIAG event=reset_admission side=session_engine callsite=SessionHandle::send_reset_impl reason={reason:?} stream_id={stream_id} admitted={} error={:?} monotonic={:?}", sent.is_ok(), sent.as_ref().err(), std::time::Instant::now());
+        }
         // Counted only when the control lane really accepted the record, so the
         // figure means "the peer was told", not "a teardown was attempted".
         if sent.is_ok() {
@@ -5158,7 +5168,7 @@ impl SessionHandle {
         // Recorded before the send so the measurement includes the queueing time a
         // saturated carrier would add — that delay is part of this session's actual
         // round trip, and excluding it would understate the timeout.
-        *self.inner.ping_sent_at.lock().expect("ping mutex") = Some(std::time::Instant::now());
+        *self.inner.ping_sent_at.lock().expect("ping mutex") = Some(Instant::now());
         self.send_control(MessageKind::Ping, crate::message::empty_metadata())?;
         // §7.5's deadline is about a control record reaching the peer, so the
         // enqueue instant is taken only once the control lane really accepted it.
@@ -5166,7 +5176,7 @@ impl SessionHandle {
             .inner
             .ping_enqueued_at
             .lock()
-            .expect("ping enqueue mutex") = Some(std::time::Instant::now());
+            .expect("ping enqueue mutex") = Some(Instant::now());
         Ok(())
     }
 
@@ -5179,7 +5189,7 @@ impl SessionHandle {
         };
         let sample = sent.elapsed().as_millis().min(u128::from(u64::MAX)) as u64;
         self.inner.rtt_samples.fetch_add(1, Ordering::AcqRel);
-        *self.inner.pong_observed_at.lock().expect("pong mutex") = Some(std::time::Instant::now());
+        *self.inner.pong_observed_at.lock().expect("pong mutex") = Some(Instant::now());
         let mut srtt = self.inner.srtt_ms.lock().expect("srtt mutex");
         // The standard 1/8 gain: one slow sample moves the estimate without letting
         // a single outlier become the estimate.
@@ -6276,7 +6286,7 @@ impl SessionHandle {
             entry.progress_unsent_bytes += grant;
             let since = *entry
                 .progress_pending_since
-                .get_or_insert_with(std::time::Instant::now);
+                .get_or_insert_with(Instant::now);
             let send_now = entry.progress_unsent_bytes >= PROGRESS_COALESCE_BYTES as u64
                 || since.elapsed() >= Duration::from_millis(PROGRESS_COALESCE_MS);
             let fields = ProgressFields {
@@ -6324,7 +6334,7 @@ impl SessionHandle {
             entry.progress_pending_since = None;
         } else {
             // Re-arm: that remainder arrived after the record was sampled.
-            entry.progress_pending_since = Some(std::time::Instant::now());
+            entry.progress_pending_since = Some(Instant::now());
         }
     }
 
@@ -6678,7 +6688,7 @@ impl SessionHandle {
     /// application hanging instead of failing.
     pub fn stalled_streams(
         &self,
-        now: std::time::Instant,
+        now: Instant,
         timeout: std::time::Duration,
     ) -> Vec<u64> {
         let streams = self.inner.streams.lock().expect("streams mutex");
@@ -6913,7 +6923,7 @@ impl SessionHandle {
                     // reader waiting on a stream whose peer clearly disagrees about the
                     // bytes, and logging it would hide the disagreement from the
                     // application.
-                    Err(SessionError::Stream(
+                    Err(error @ SessionError::Stream(
                         StreamError::ConflictingOverlap { .. }
                         | StreamError::ReorderOverflow { .. }
                         | StreamError::TooManyBlocks { .. }
@@ -6921,6 +6931,9 @@ impl SessionHandle {
                         | StreamError::OffsetOverflow
                         | StreamError::CreditExceeded { .. },
                     )) => {
+                        if std::env::var_os("WSNET_A1_CLOSE_DIAG").is_some() {
+                            eprintln!("A1_TERMINAL event=stream_error node={} side={:?} sid={:?} stream={stream_id} error={error:?} progress={:?} at={:?}", self.inner.config.node_id, self.inner.config.side, self.inner.config.session_id, self.progress_fields(stream_id), Instant::now());
+                        }
                         // `send_reset` also forgets the stream locally, so the reader
                         // observes a close instead of a hang.
                         let _ = self.send_reset_observed(
@@ -6952,7 +6965,7 @@ impl SessionHandle {
                         // eternal wait into a recovery request, and then — if the
                         // request cannot be answered — into an explicit failure.
                         entry.gap_since = if entry.missing_bytes() {
-                            entry.gap_since.or_else(|| Some(std::time::Instant::now()))
+                            entry.gap_since.or_else(|| Some(Instant::now()))
                         } else {
                             None
                         };
@@ -7090,25 +7103,26 @@ impl SessionHandle {
         payload: Vec<u8>,
         admission: &mut EventAdmission<'_>,
     ) -> Result<(), SessionError> {
-        let delivered = {
-            let mut streams = self.inner.streams.lock().expect("streams mutex");
-            let entry = streams
-                .get_mut(&fields.stream_id)
-                .ok_or(SessionError::UnknownStream(fields.stream_id))?;
-            let delivered = entry.recv.insert_offsets(fields.offset, &payload)?;
-            for (offset, bytes) in &delivered {
-                entry.credit.record_received(*offset, bytes.len())?;
-            }
-            // §7.3's recovery deadline starts when the gap appears and is
-            // cleared when it closes, so a stream that is merely slow is not
-            // reset and one that lost a record is not left hanging forever.
-            entry.gap_since = if entry.missing_bytes() {
-                entry.gap_since.or_else(|| Some(std::time::Instant::now()))
-            } else {
-                None
-            };
-            delivered
+        let mut streams = self.inner.streams.lock().expect("streams mutex");
+        let entry = streams
+            .get_mut(&fields.stream_id)
+            .ok_or(SessionError::UnknownStream(fields.stream_id))?;
+        let delivered = entry.recv.insert_offsets(fields.offset, &payload)?;
+        for (offset, bytes) in &delivered {
+            entry.credit.record_received(*offset, bytes.len())?;
+        }
+        // §7.3's recovery deadline starts when the gap appears and is
+        // cleared when it closes, so a stream that is merely slow is not
+        // reset and one that lost a record is not left hanging forever.
+        entry.gap_since = if entry.missing_bytes() {
+            entry.gap_since.or_else(|| Some(Instant::now()))
+        } else {
+            None
         };
+        // Publish while the stream lock still serializes receive-offset insertion.
+        // Otherwise two concurrent carriers could release adjacent in-order blocks
+        // under this lock, then enqueue them in the opposite order after unlocking;
+        // byte-stream consumers would append the later block first.
         for (offset, bytes) in delivered {
             // The record reserved 1 + REORDER_MAX_BLOCKS ordinary slots, which is
             // exactly the most one `insert_offsets` can release, so every block
@@ -7533,7 +7547,7 @@ mod tests {
         }
         assert!(hub_handle.offsets(stream_id).is_some());
 
-        let now = std::time::Instant::now();
+        let now = Instant::now();
         // A block with no gap is never stalled, however long it stays quiet.
         hub_handle.send_data(stream_id, b"ok").unwrap();
         let first: Vec<Outbound> =
@@ -7573,7 +7587,7 @@ mod tests {
         // so the driver resets it instead of letting the reader wait forever.
         // The reference instant is read now, after the gap exists, because the
         // window is measured from when the gap appeared.
-        let gapped = std::time::Instant::now();
+        let gapped = Instant::now();
         assert!(
             node_handle.stalled_streams(gapped, timeout).is_empty(),
             "the gap is still inside its recovery window"
@@ -7849,7 +7863,7 @@ mod tests {
         // the whole stream is what says otherwise.
         assert!(
             node_handle
-                .stalled_streams(std::time::Instant::now() + timeout, timeout)
+                .stalled_streams(Instant::now() + timeout, timeout)
                 .is_empty(),
             "a contiguous prefix with no Fin is not a stall"
         );
@@ -7863,7 +7877,7 @@ mod tests {
 
         // Inside the window it is a recoverable stall; past it the driver resets the
         // stream and the reader gets an error instead of waiting forever.
-        let stalled_at = std::time::Instant::now();
+        let stalled_at = Instant::now();
         assert!(
             node_handle.stalled_streams(stalled_at, timeout).is_empty(),
             "the tail gap is still inside its recovery window"
@@ -8917,7 +8931,10 @@ mod tests {
     #[test]
     fn the_protocol_version_is_the_shared_constant() {
         assert_eq!(PROTOCOL_VERSION, wsnet_limits::PROTOCOL_VERSION);
-        assert_eq!(PROTOCOL_VERSION, 1);
+        // 2 since TRAFFIC.md section 6 item 6: the envelope did not change, but
+        // a v1 peer reads a carrier text frame as a record and fails deep in the
+        // decoder. Refusing at the handshake is the honest failure.
+        assert_eq!(PROTOCOL_VERSION, 2);
     }
 
     // --- R17 N1: a refused Fin is zero-consumption and retryable ---------------

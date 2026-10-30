@@ -22,7 +22,7 @@ user root;
 # shutdown deadline, `nginx -s reload` keeps that worker until the peer closes, and a
 # fault switch would then depend on the client. This build accepts the directive in
 # the main context only (verified with `nginx -t`; http/server reject it). One second
-# is enough for the long-poll `/e` owner to notice and short enough to keep a gate
+# is enough for the long-poll `/api/stream` owner to notice and short enough to keep a gate
 # deterministic.
 worker_shutdown_timeout 1s;
 
@@ -65,7 +65,7 @@ http {
         server_name localhost;
 
         location = /m { proxy_pass http://wsnet_hub; proxy_http_version 1.1; proxy_set_header Host $host; proxy_set_header Connection ""; proxy_buffering off; proxy_read_timeout 30s; }
-        location = /e { proxy_pass http://wsnet_hub; proxy_http_version 1.1; proxy_set_header Host $host; proxy_set_header Connection ""; proxy_buffering off; proxy_cache off; proxy_read_timeout 75s; proxy_pass_header X-Accel-Buffering; }
+        location = /api/stream { proxy_pass http://wsnet_hub; proxy_http_version 1.1; proxy_set_header Host $host; proxy_set_header Connection ""; proxy_buffering off; proxy_cache off; proxy_read_timeout 75s; proxy_pass_header X-Accel-Buffering; }
         location = /w { proxy_pass http://wsnet_hub; proxy_http_version 1.1; proxy_set_header Host $host; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection $connection_upgrade; proxy_read_timeout 75s; }
         location = /transport/page  { proxy_pass http://wsnet_hub; proxy_http_version 1.1; proxy_set_header Host $host; proxy_set_header Connection ""; proxy_buffering off; proxy_read_timeout 30s; }
         location = /transport/script { proxy_pass http://wsnet_hub; proxy_http_version 1.1; proxy_set_header Host $host; proxy_set_header Connection ""; proxy_buffering off; proxy_read_timeout 30s; }
@@ -98,7 +98,7 @@ http {
         ssl_prefer_server_ciphers off;
 
         location = /m { proxy_pass http://wsnet_hub; proxy_http_version 1.1; proxy_set_header Host $host; proxy_set_header Connection ""; proxy_buffering off; proxy_read_timeout 30s; }
-        location = /e { proxy_pass http://wsnet_hub; proxy_http_version 1.1; proxy_set_header Host $host; proxy_set_header Connection ""; proxy_buffering off; proxy_cache off; proxy_read_timeout 75s; proxy_pass_header X-Accel-Buffering; }
+        location = /api/stream { proxy_pass http://wsnet_hub; proxy_http_version 1.1; proxy_set_header Host $host; proxy_set_header Connection ""; proxy_buffering off; proxy_cache off; proxy_read_timeout 75s; proxy_pass_header X-Accel-Buffering; }
         location = /w { {{TLS_WS_BODY}} }
         location = /transport/page  { proxy_pass http://wsnet_hub; proxy_http_version 1.1; proxy_set_header Host $host; proxy_set_header Connection ""; proxy_buffering off; proxy_read_timeout 30s; }
         location = /transport/script { proxy_pass http://wsnet_hub; proxy_http_version 1.1; proxy_set_header Host $host; proxy_set_header Connection ""; proxy_buffering off; proxy_read_timeout 30s; }

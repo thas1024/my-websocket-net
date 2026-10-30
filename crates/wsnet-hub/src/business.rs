@@ -63,6 +63,7 @@ use wsnet_session::{
     AccountedPostBody, AttemptId, AuditedSink, BusinessRecord, PreparedInstance, PreparedOutbound,
     RawStart, SenderGeneration, StartOutcome, SubmissionBodyError, SubmissionCore, SubmissionError,
 };
+use wsnet_transport::ws as ws_carrier;
 use wsnet_transport::Carrier;
 
 use crate::session::{PhysicalStart, SharedSession};
@@ -428,7 +429,12 @@ impl WsFrameHandoff for WebSocket {
     }
 
     fn start_frame_send(&mut self, frame: Vec<u8>) -> Result<(), axum::Error> {
-        Pin::new(self).start_send(Message::Binary(frame))
+        // TRAFFIC.md section 6 item 6: the record rides in a JSON text frame. An
+        // envelope the carrier cannot frame is a definite non-start, which is what
+        // `start_frame_send`'s `Err` means to its caller.
+        let text = ws_carrier::encode_text(ws_carrier::TEXT_KIND_MESSAGE, &frame)
+            .map_err(axum::Error::new)?;
+        Pin::new(self).start_send(Message::Text(text))
     }
 
     fn poll_frame_flush(&mut self, cx: &mut Context<'_>) -> Poll<Result<(), axum::Error>> {
@@ -1580,8 +1586,12 @@ mod tests {
         }
 
         fn start_frame_send(&mut self, frame: Vec<u8>) -> Result<(), axum::Error> {
+            // The real adapter frames a record as JSON text; the test sink does the
+            // same so the adapter is exercised against the shipped shape.
+            let text = ws_carrier::encode_text(ws_carrier::TEXT_KIND_MESSAGE, &frame)
+                .map_err(axum::Error::new)?;
             Pin::new(&mut self.0)
-                .start_send(tokio_tungstenite::tungstenite::Message::Binary(frame))
+                .start_send(tokio_tungstenite::tungstenite::Message::Text(text))
                 .map_err(axum::Error::new)
         }
 
@@ -1625,7 +1635,8 @@ mod tests {
             .expect("one frame")
             .expect("a valid frame");
         match frame {
-            tokio_tungstenite::tungstenite::Message::Binary(bytes) => {
+            tokio_tungstenite::tungstenite::Message::Text(text) => {
+                let (_kind, bytes) = ws_carrier::decode_text(&text).expect("a record frame");
                 assert_eq!(Bytes::from(bytes), expected)
             }
             other => panic!("unexpected frame: {other:?}"),
@@ -1953,6 +1964,82 @@ mod tests {
             1,
             "the unstarted copy survives"
         );
+    }
+
+    #[test]
+    fn a_parallel_ordinary_post_does_not_revoke_an_existing_response_body() {
+        use bytes::Buf;
+        let entry = session_entry([73; 16], [74; 16]);
+        enqueue_owned(&entry, b"first healthy response");
+        let first_route = crate::server::post_response_route(&entry).unwrap();
+        let items = entry.take_accounted_batch(
+            first_route,
+            MAX_ACCOUNTED_BATCH_RECORDS,
+            MAX_ACCOUNTED_BATCH_BYTES,
+        );
+        let mut first = prepare_accounted_post(
+            &entry,
+            entry.handle.submission(),
+            Carrier::Post,
+            first_route,
+            items,
+        )
+        .unwrap();
+        let expected = first.bytes().to_vec();
+        // The HTTP stack has not polled this accepted response's first DATA yet.
+        // A second normal request arrives with more genuine business queued.
+        enqueue_owned(&entry, b"second healthy response");
+        let competing = crate::server::post_response_route(&entry);
+        let waker = futures_util::task::noop_waker();
+        let mut cx = Context::from_waker(&waker);
+        match Pin::new(&mut first).poll_frame(&mut cx) {
+            Poll::Ready(Some(Ok(frame))) => {
+                let data = frame.into_data().expect("a DATA frame");
+                assert_eq!(data.chunk(), expected.as_slice());
+            }
+            other => {
+                panic!("a healthy parallel POST must not break the first HTTP body: {other:?}")
+            }
+        }
+        assert!(
+            competing.is_none(),
+            "an ordinary poll waits for the existing owner"
+        );
+        assert!(entry.route_is_current(first_route));
+        drop(first);
+        let next = crate::server::post_response_route(&entry)
+            .expect("released route is available to POST");
+        assert_eq!(next.kind(), RouteKind::PostResponse);
+        assert_eq!(entry.accounted_backlog_len(), 1);
+    }
+
+    #[test]
+    fn ordinary_post_keeps_streaming_owner_and_explicit_recovery_can_take_over() {
+        for (kind, identity) in [(RouteKind::Sse, 75), (RouteKind::Ws, 77)] {
+            let entry = session_entry([identity; 16], [identity + 1; 16]);
+            enqueue_owned(
+                &entry,
+                b"a streaming carrier may be attached but blackholed",
+            );
+            let streaming = entry.nominate_route(kind);
+            assert!(
+                crate::server::post_response_route(&entry).is_none(),
+                "an ordinary poll must not stripe healthy streaming Data"
+            );
+            assert!(entry.route_is_current(streaming));
+            // The HTTP handler may force this only after accepted Resume queued
+            // retained bytes; explicit generation replacement uses the same gate.
+            let post = entry.nominate_route(RouteKind::PostResponse);
+            assert!(!entry.route_is_current(streaming));
+            assert!(entry.route_is_current(post));
+            assert!(crate::server::post_response_route(&entry).is_none());
+            assert_eq!(entry.accounted_backlog_len(), 1);
+            assert!(entry.release_route(post));
+            let next = crate::server::post_response_route(&entry)
+                .expect("released response route is reclaimable");
+            assert_eq!(next.kind(), RouteKind::PostResponse);
+            assert!(entry.take_accounted_item(next).is_some());
+        }
     }
 
     #[test]

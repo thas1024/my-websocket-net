@@ -53,7 +53,10 @@ const NODE_B: &str = "client-b";
 const CAPABILITY: &str = "datagram.route";
 const KEY_B: &str = "b-1";
 const LISTEN: &str = "127.0.0.1:8443";
-const PAGE_PATH: &str = "/transport/page";
+const PAGE_PATH: &str = "/static/app.html";
+const SCRIPT_PATH: &str = "/static/app.js";
+const STYLE_PATH: &str = "/static/app.css";
+const JSON_PATH: &str = "/api/events";
 
 fn psk() -> Psk {
     Psk::from_bytes([0x42; 32])
@@ -645,9 +648,9 @@ struct NodeSession {
 fn encode_for_path(path: &str, envelopes: &[Vec<u8>]) -> Vec<u8> {
     match path {
         "/m" => post::encode(envelopes).unwrap(),
-        "/transport/script" => profile::TemplateProfile::JS.encode(envelopes).unwrap(),
-        "/transport/style" => profile::TemplateProfile::CSS.encode(envelopes).unwrap(),
-        "/transport/api" => profile::json::encode(envelopes).unwrap(),
+        SCRIPT_PATH => profile::TemplateProfile::JS.encode(envelopes).unwrap(),
+        STYLE_PATH => profile::TemplateProfile::CSS.encode(envelopes).unwrap(),
+        JSON_PATH => profile::json::encode(envelopes).unwrap(),
         _ => profile::TemplateProfile::HTML.encode(envelopes).unwrap(),
     }
 }
@@ -2071,7 +2074,8 @@ async fn bind_proofs_cannot_be_replayed_expired_or_moved_between_paths() {
             page.header("content-type"),
             Some("text/html; charset=utf-8")
         );
-        assert_eq!(page.header("cache-control"), Some("no-store"));
+        // A document that is served as a page caches like a page.
+        assert_eq!(page.header("cache-control"), Some("no-cache"));
     })
     .await;
 }
@@ -2424,11 +2428,11 @@ async fn profile_paths_accept_their_own_encoding() {
         let server = start_with(Vec::new(), Vec::new()).await;
         let node = authenticate(&server).await;
 
-        for (tag, (path, content_type)) in [
-            (PAGE_PATH, "text/html; charset=utf-8"),
-            ("/transport/script", "application/javascript"),
-            ("/transport/style", "text/css; charset=utf-8"),
-            ("/transport/api", "application/json"),
+        for (tag, (path, content_type, cache)) in [
+            (PAGE_PATH, "text/html; charset=utf-8", "no-cache"),
+            (SCRIPT_PATH, "text/javascript; charset=utf-8", "no-cache"),
+            (STYLE_PATH, "text/css; charset=utf-8", "no-cache"),
+            (JSON_PATH, "application/json", "no-store"),
         ]
         .into_iter()
         .enumerate()
@@ -2449,8 +2453,110 @@ async fn profile_paths_accept_their_own_encoding() {
                 Some(content_type),
                 "{path}"
             );
-            assert_eq!(response.header("cache-control"), Some("no-store"), "{path}");
+            assert_eq!(response.header("cache-control"), Some(cache), "{path}");
+            // The body is a document of the declared type, not a marker with a
+            // blob in it — and it never names this software, because a captured
+            // body is searchable without a key.
+            let text = String::from_utf8(response.body.clone()).expect("a text document");
+            assert!(
+                !text.to_ascii_lowercase().contains("wsnet"),
+                "{path} names the software"
+            );
         }
+    })
+    .await;
+}
+
+/// A profile path is a *resource*, so a real site serves it with `GET`.
+///
+/// The Hub answers both methods on the same path, and the `GET` returns the same
+/// encoding. A stylesheet that only answers `POST` is precisely the anomaly the
+/// profile mechanism exists to avoid, so this is asserted rather than assumed.
+#[tokio::test]
+async fn profile_paths_answer_a_get_with_their_own_encoding() {
+    within(async {
+        let server = start_with(Vec::new(), Vec::new()).await;
+        let node = authenticate(&server).await;
+
+        for (tag, (path, content_type, cache)) in [
+            (PAGE_PATH, "text/html; charset=utf-8", "no-cache"),
+            (SCRIPT_PATH, "text/javascript; charset=utf-8", "no-cache"),
+            (STYLE_PATH, "text/css; charset=utf-8", "no-cache"),
+            (JSON_PATH, "application/json", "no-store"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            // A `GET` has no body, so its proof covers the empty body's hash. The
+            // method is inside the MAC, so this proof cannot be replayed as an
+            // uplink proof — and the `POST` proof above cannot be replayed here.
+            let proof = node.proof("GET", path, b"", 0x50 + tag as u8);
+            let response = http_request(
+                server.addr,
+                "GET",
+                path,
+                &[(BIND_PROOF_HEADER, proof.as_str())],
+                b"",
+            )
+            .await;
+            assert_eq!(response.status, 200, "{path} refused a bound GET");
+            assert_eq!(response.header("content-type"), Some(content_type), "{path}");
+            assert_eq!(response.header("cache-control"), Some(cache), "{path}");
+            let text = String::from_utf8(response.body.clone()).expect("a text document");
+            assert!(!text.is_empty(), "{path} answered a GET with no document");
+            assert!(
+                !text.to_ascii_lowercase().contains("wsnet"),
+                "{path} names the software"
+            );
+            // An empty downlink is still a document of the declared type: that is
+            // what "the shell is real" means. A `text/css` body with no rule in it
+            // would be the giveaway the shell exists to remove.
+            match path {
+                SCRIPT_PATH => assert!(text.starts_with("\"use strict\";"), "{text}"),
+                STYLE_PATH => assert!(text.contains(":root{"), "{text}"),
+                PAGE_PATH => assert!(text.starts_with("<!doctype html>"), "{text}"),
+                _ => assert!(text.starts_with("{\"events\":["), "{text}"),
+            }
+        }
+    })
+    .await;
+}
+
+/// The same path, two methods, two proofs that cannot be swapped.
+#[tokio::test]
+async fn a_get_proof_is_not_an_uplink_proof() {
+    within(async {
+        let server = start_with(Vec::new(), Vec::new()).await;
+        let node = authenticate(&server).await;
+
+        let get_proof = node.proof("GET", PAGE_PATH, b"", 0x60);
+        let posted = http_request(
+            server.addr,
+            "POST",
+            PAGE_PATH,
+            &[(BIND_PROOF_HEADER, get_proof.as_str())],
+            b"",
+        )
+        .await;
+        assert_eq!(
+            posted.status, 404,
+            "a GET proof must not authorize an uplink"
+        );
+
+        let body = encode_for_path(PAGE_PATH, &[]);
+        let post_proof = node.proof("POST", PAGE_PATH, &body, 0x61);
+        let fetched = http_request(
+            server.addr,
+            "GET",
+            PAGE_PATH,
+            &[(BIND_PROOF_HEADER, post_proof.as_str())],
+            b"",
+        )
+        .await;
+        assert_eq!(
+            fetched.status, 404,
+            "a POST proof must not authorize a downlink fetch"
+        );
     })
     .await;
 }
@@ -2482,18 +2588,18 @@ async fn assert_idle_carrier_ends_on_supersession(websocket: bool) {
     let old = authenticate(&server).await;
     old.register(&server, Vec::new(), 0x31).await;
     let mut socket = if websocket {
-        let proof = old.proof("GET", "/w", b"", 0x51);
-        Some(WebSocketClient::connect_bound(server.addr, "/w", &proof).await)
+        let proof = old.proof("GET", "/ws", b"", 0x51);
+        Some(WebSocketClient::connect_bound(server.addr, "/ws", &proof).await)
     } else {
         None
     };
     let mut events = if websocket {
         None
     } else {
-        let proof = old.proof("GET", "/e", b"", 0x52);
+        let proof = old.proof("GET", "/api/stream", b"", 0x52);
         let mut conn = RawConn::connect(server.addr).await;
         conn.write(
-            format!("GET /e HTTP/1.1\r\nHost: 127.0.0.1\r\n{BIND_PROOF_HEADER}: {proof}\r\n\r\n")
+            format!("GET /api/stream HTTP/1.1\r\nHost: 127.0.0.1\r\n{BIND_PROOF_HEADER}: {proof}\r\n\r\n")
                 .as_bytes(),
         )
         .await;
@@ -2690,7 +2796,7 @@ async fn three_real_generations_keep_the_newest_lease_and_refuse_stale_hellos() 
 async fn a_websocket_bootstrap_authenticates_on_a_text_frame_then_carries_binary_records() {
     within(async {
         let server = start_with(Vec::new(), Vec::new()).await;
-        let mut socket = WebSocketClient::connect(server.addr, "/w").await;
+        let mut socket = WebSocketClient::connect(server.addr, "/ws").await;
 
         // The bootstrap frame is the unsealed Auth record, hex-encoded so that the
         // Text frame stays valid UTF-8.
@@ -2698,12 +2804,12 @@ async fn a_websocket_bootstrap_authenticates_on_a_text_frame_then_carries_binary
         let mac = auth_mac(&psk(), &fields);
         let record = Record::new(MessageKind::Auth, fields.to_canonical(&mac));
         socket
-            .send_text(&hex::encode(record.encode().unwrap()))
+            .send_text(&auth_text_frame(&record.encode().unwrap()))
             .await;
 
         let (opcode, payload) = socket.read_frame().await.expect("an AuthOk frame");
         assert_eq!(opcode, OPCODE_TEXT);
-        let authok_record = Record::decode(&hex::decode(&payload).unwrap()).unwrap();
+        let authok_record = Record::decode(&auth_payload(&payload)).unwrap();
         assert_eq!(authok_record.kind, MessageKind::AuthOk);
         verify_authok(&psk(), &fields.attempt_id, &mac, &authok_record.metadata).unwrap();
         let (authok, _) = AuthOkFields::from_canonical(&authok_record.metadata).unwrap();
@@ -2729,10 +2835,11 @@ async fn a_websocket_bootstrap_authenticates_on_a_text_frame_then_carries_binary
             ],
         };
         socket
-            .send_binary(&node.seal(MessageKind::Hello, hello.to_canonical(), Vec::new()))
+            .send_record(&node.seal(MessageKind::Hello, hello.to_canonical(), Vec::new()))
             .await;
         let (opcode, payload) = socket.read_frame().await.expect("a HelloOk frame");
-        assert_eq!(opcode, OPCODE_BINARY);
+        assert_eq!(opcode, OPCODE_TEXT);
+        let payload = record_payload(opcode, &payload).expect("a record frame");
         assert_eq!(node.open_envelope(&payload).kind, MessageKind::HelloOk);
         assert!(server.hub.is_node_registered(NODE_ID));
         assert_eq!(
@@ -2789,12 +2896,12 @@ async fn a_websocket_bootstrap_authenticates_on_a_text_frame_then_carries_binary
 async fn a_bad_websocket_auth_is_closed_rather_than_answered_with_http() {
     within(async {
         let server = start_with(Vec::new(), Vec::new()).await;
-        let mut socket = WebSocketClient::connect(server.addr, "/w").await;
+        let mut socket = WebSocketClient::connect(server.addr, "/ws").await;
         let fields = auth_fields("ghost-node", [0x34; 32]);
         let mac = auth_mac(&psk(), &fields);
         let record = Record::new(MessageKind::Auth, fields.to_canonical(&mac));
         socket
-            .send_text(&hex::encode(record.encode().unwrap()))
+            .send_text(&auth_text_frame(&record.encode().unwrap()))
             .await;
         let (opcode, payload) = socket.read_frame().await.expect("a close frame");
         assert_eq!(opcode, OPCODE_CLOSE, "section 9.1 allows only a Close");
@@ -2814,10 +2921,10 @@ async fn sse_emits_a_well_formed_event_for_a_downlink_record() {
         let server = start_with(Vec::new(), Vec::new()).await;
         let node = authenticate(&server).await;
 
-        let proof = node.proof("GET", "/e", b"", 0x05);
+        let proof = node.proof("GET", "/api/stream", b"", 0x05);
         let mut conn = RawConn::connect(server.addr).await;
         conn.write(
-            format!("GET /e HTTP/1.1\r\nHost: 127.0.0.1\r\n{BIND_PROOF_HEADER}: {proof}\r\n\r\n")
+            format!("GET /api/stream HTTP/1.1\r\nHost: 127.0.0.1\r\n{BIND_PROOF_HEADER}: {proof}\r\n\r\n")
                 .as_bytes(),
         )
         .await;
@@ -2951,10 +3058,10 @@ async fn a_resume_makes_the_hub_resend_the_missing_block_as_a_new_record() {
         // Hub produces for this stream has a carrier waiting for it. A Hub exit
         // answers from its own task rather than inside the POST that asked for it, so
         // the reply is read off the subscription instead of racing a drain.
-        let proof = node.proof("GET", "/e", b"", 0x21);
+        let proof = node.proof("GET", "/api/stream", b"", 0x21);
         let mut conn = RawConn::connect(server.addr).await;
         conn.write(
-            format!("GET /e HTTP/1.1\r\nHost: 127.0.0.1\r\n{BIND_PROOF_HEADER}: {proof}\r\n\r\n")
+            format!("GET /api/stream HTTP/1.1\r\nHost: 127.0.0.1\r\n{BIND_PROOF_HEADER}: {proof}\r\n\r\n")
                 .as_bytes(),
         )
         .await;
@@ -3133,7 +3240,7 @@ async fn a_resume_for_an_unknown_stream_is_ignored_rather_than_reset() {
 async fn an_unbound_sse_subscription_is_refused_with_the_site_failure() {
     within(async {
         let server = start_with(Vec::new(), Vec::new()).await;
-        let response = http_request(server.addr, "GET", "/e", &[], b"").await;
+        let response = http_request(server.addr, "GET", "/api/stream", &[], b"").await;
         assert_eq!(response.status, 404);
         assert_eq!(
             response.header("content-type"),
@@ -3174,12 +3281,12 @@ async fn unknown_paths_use_the_site_404_and_reserved_paths_are_not_served_by_it(
         // Reserved paths are the proxy's, never the site's.
         for path in [
             "/m",
-            "/e",
-            "/w",
-            "/transport/page",
-            "/transport/script",
-            "/transport/style",
-            "/transport/api",
+            "/api/stream",
+            "/ws",
+            "/static/app.html",
+            "/static/app.js",
+            "/static/app.css",
+            "/api/events",
         ] {
             assert!(
                 server.hub.site().route(path).is_none(),
@@ -3188,9 +3295,12 @@ async fn unknown_paths_use_the_site_404_and_reserved_paths_are_not_served_by_it(
         }
         assert_eq!(server.hub.site().route("/nope").unwrap().status, 404);
 
-        // `GET /m` is not a carrier request at all.
-        let wrong_method = http_request(server.addr, "GET", "/m", &[], b"").await;
-        assert_eq!(wrong_method.status, 405);
+        // `GET /m` is a carrier request now — the empty poll — and an unbound one
+        // gets the same answer as a path that does not exist. The `405` this test
+        // used to expect was itself the leak: `405` plus an `Allow` header says
+        // "this path exists and takes POST".
+        let unbound_get = http_request(server.addr, "GET", "/m", &[], b"").await;
+        assert_eq!(unbound_get.status, 404);
     })
     .await;
 }
@@ -3248,10 +3358,38 @@ async fn oversized_bodies_and_failures_stay_inside_their_limits() {
 // ---------------------------------------------------------------------------
 
 const OPCODE_TEXT: u8 = 0x1;
-const OPCODE_BINARY: u8 = 0x2;
 const OPCODE_CLOSE: u8 = 0x8;
 const OPCODE_PING: u8 = 0x9;
 const OPCODE_PONG: u8 = 0xA;
+
+/// The envelope inside one record frame, or `None` for a frame that is not one.
+///
+/// Since TRAFFIC.md section 6 item 6 a record is a JSON text frame carrying the
+/// envelope base64-encoded. A Ping/Pong/Close is not a record, and neither is a
+/// text frame that is not `{"t":"msg","d":"…"}`.
+fn record_payload(opcode: u8, payload: &[u8]) -> Option<Vec<u8>> {
+    if opcode != OPCODE_TEXT {
+        return None;
+    }
+    let text = std::str::from_utf8(payload).ok()?;
+    let (kind, envelope) = wsnet_transport::ws::decode_text(text).ok()?;
+    (kind == wsnet_transport::ws::TEXT_KIND_MESSAGE).then_some(envelope)
+}
+
+/// The bootstrap `Auth` frame: `{"t":"auth","d":"<base64>"}`.
+fn auth_text_frame(record: &[u8]) -> String {
+    wsnet_transport::ws::encode_text(wsnet_transport::ws::TEXT_KIND_AUTH, record)
+        .expect("a legal Auth record")
+}
+
+/// The `AuthOk` record inside the Hub's bootstrap reply.
+fn auth_payload(frame: &[u8]) -> Vec<u8> {
+    let text = std::str::from_utf8(frame).expect("the bootstrap reply is UTF-8 text");
+    let (kind, record) =
+        wsnet_transport::ws::decode_text(text).expect("the bootstrap reply is a text frame");
+    assert_eq!(kind, wsnet_transport::ws::TEXT_KIND_AUTH);
+    record
+}
 
 struct WebSocketClient {
     conn: RawConn,
@@ -3303,7 +3441,7 @@ impl WebSocketClient {
         };
         conn.write(
             format!(
-                "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n{proof}\r\n"
+                "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: chat\r\n{proof}\r\n"
             )
             .as_bytes(),
         )
@@ -3339,8 +3477,15 @@ impl WebSocketClient {
         self.send_frame(OPCODE_TEXT, text.as_bytes()).await;
     }
 
-    async fn send_binary(&mut self, payload: &[u8]) {
-        self.send_frame(OPCODE_BINARY, payload).await;
+    /// Sends one sealed envelope in the carrier's current framing.
+    ///
+    /// TRAFFIC.md section 6 item 6: a record is a JSON text frame carrying the
+    /// envelope base64-encoded — `{"t":"msg","d":"…"}` — not a binary frame.
+    async fn send_record(&mut self, envelope: &[u8]) {
+        let text =
+            wsnet_transport::ws::encode_text(wsnet_transport::ws::TEXT_KIND_MESSAGE, envelope)
+                .expect("a legal envelope");
+        self.send_text(&text).await;
     }
 
     /// Waits for one `OpenResult` on `stream_id` among the records this carrier carries.
@@ -3365,9 +3510,9 @@ impl WebSocketClient {
             else {
                 panic!("the carrier closed before answering stream {stream_id}");
             };
-            if opcode != OPCODE_BINARY {
+            let Some(payload) = record_payload(opcode, &payload) else {
                 continue;
-            }
+            };
             let record = node.open_envelope(&payload);
             if record.kind != MessageKind::OpenResult {
                 continue;
@@ -3426,9 +3571,9 @@ impl WebSocketClient {
             let Some((opcode, payload)) = frame else {
                 panic!("the carrier closed before delivering the expected record");
             };
-            if opcode != OPCODE_BINARY {
+            let Some(payload) = record_payload(opcode, &payload) else {
                 continue;
-            }
+            };
             return node.open_envelope(&payload);
         }
     }
@@ -3475,9 +3620,9 @@ impl WebSocketClient {
             else {
                 return None;
             };
-            if opcode != OPCODE_BINARY {
+            let Some(payload) = record_payload(opcode, &payload) else {
                 continue;
-            }
+            };
             let record = node.open_envelope(&payload);
             if record.kind == kind {
                 return Some(record);
@@ -3526,10 +3671,10 @@ async fn open_address_through_hub(
 
     // A bind proof is single-use, so the proof gets its own nonce: reusing the
     // registration's tag would be refused as a replay before any `Open` is read.
-    let proof = node.proof("GET", "/e", b"", tag.wrapping_add(0x40));
+    let proof = node.proof("GET", "/api/stream", b"", tag.wrapping_add(0x40));
     let mut conn = RawConn::connect(server.addr).await;
     conn.write(
-        format!("GET /e HTTP/1.1\r\nHost: 127.0.0.1\r\n{BIND_PROOF_HEADER}: {proof}\r\n\r\n")
+        format!("GET /api/stream HTTP/1.1\r\nHost: 127.0.0.1\r\n{BIND_PROOF_HEADER}: {proof}\r\n\r\n")
             .as_bytes(),
     )
     .await;
@@ -4749,8 +4894,8 @@ async fn a_retried_open_on_a_second_carrier_is_answered_from_the_session_table()
         let stream_id = 9u64;
 
         // The first attempt travels on a WebSocket carrier bound to the session.
-        let proof = node.proof("GET", "/w", b"", 0x30);
-        let mut socket = WebSocketClient::connect_bound(server.addr, "/w", &proof).await;
+        let proof = node.proof("GET", "/ws", b"", 0x30);
+        let mut socket = WebSocketClient::connect_bound(server.addr, "/ws", &proof).await;
         let open = OpenFields {
             request_id,
             stream_id,
@@ -4759,7 +4904,7 @@ async fn a_retried_open_on_a_second_carrier_is_answered_from_the_session_table()
             via: Vec::new(),
         };
         socket
-            .send_binary(&node.seal(MessageKind::Open, open.to_canonical(), Vec::new()))
+            .send_record(&node.seal(MessageKind::Open, open.to_canonical(), Vec::new()))
             .await;
 
         // A Hub exit answers from its own task, so the answer arrives on the downlink
@@ -4774,7 +4919,7 @@ async fn a_retried_open_on_a_second_carrier_is_answered_from_the_session_table()
         // that lost the answer never got a stream to keep. That id is also what makes the
         // dial count below the real discriminator: a Hub that ignored the table would
         // claim this fresh id successfully and dial the target again.
-        let records = node
+        let _ = node
             .open_reply_as(
                 &server,
                 request_id,
@@ -4798,7 +4943,13 @@ async fn a_retried_open_on_a_second_carrier_is_answered_from_the_session_table()
             1,
             "the retry dialled the target a second time"
         );
-        let cached = NodeSession::open_result_of(&records);
+        // The answer is delivered on the route that owns delivery, not in this POST's
+        // reply. §7.5's single-primary rule is why: an ordinary response may only take a
+        // *free* route, so a healthy WebSocket keeps it, and the refusal is queued for
+        // that carrier instead of superseding it. Reading it from the socket is what
+        // proves the retry answer actually arrives; asserting it in the POST reply would
+        // only prove which carrier happened to answer.
+        let cached = socket.read_open_result(&node, stream_id + 2).await;
         assert_eq!(
             cached.status,
             OpenStatus::Conflict,
@@ -4814,7 +4965,7 @@ async fn a_retried_open_on_a_second_carrier_is_answered_from_the_session_table()
 
         // Same id, different content: §5.2's other refusal, and nothing dials either.
         let other = Destination::address("127.0.0.1", port.wrapping_add(1));
-        let records = node
+        let _ = node
             .open_reply_as(
                 &server,
                 request_id,
@@ -4825,7 +4976,7 @@ async fn a_retried_open_on_a_second_carrier_is_answered_from_the_session_table()
                 0x32,
             )
             .await;
-        let conflict = NodeSession::open_result_of(&records);
+        let conflict = socket.read_open_result(&node, stream_id + 4).await;
         assert_eq!(
             conflict.status,
             OpenStatus::Conflict,
@@ -4894,8 +5045,8 @@ async fn a_hub_exit_delivers_a_repeated_datagram_id_once() {
         node.register(&server, Vec::new(), 1).await;
 
         let stream_id = 7u64;
-        let proof = node.proof("GET", "/w", b"", 0x40);
-        let mut socket = WebSocketClient::connect_bound(server.addr, "/w", &proof).await;
+        let proof = node.proof("GET", "/ws", b"", 0x40);
+        let mut socket = WebSocketClient::connect_bound(server.addr, "/ws", &proof).await;
         let open = OpenFields {
             request_id: [0x77u8; 16],
             stream_id,
@@ -4904,7 +5055,7 @@ async fn a_hub_exit_delivers_a_repeated_datagram_id_once() {
             via: Vec::new(),
         };
         socket
-            .send_binary(&node.seal(MessageKind::Open, open.to_canonical(), Vec::new()))
+            .send_record(&node.seal(MessageKind::Open, open.to_canonical(), Vec::new()))
             .await;
         let answered = socket.read_open_result(&node, stream_id).await;
         assert_eq!(
@@ -4945,14 +5096,14 @@ async fn a_hub_exit_delivers_a_repeated_datagram_id_once() {
             }
         };
 
-        socket.send_binary(&datagram(1, b"one")).await;
+        socket.send_record(&datagram(1, b"one")).await;
         wait_for(1).await;
 
         // The same id again. §7.4's unit is the id, so this must not reach the target.
-        socket.send_binary(&datagram(1, b"one")).await;
+        socket.send_record(&datagram(1, b"one")).await;
         // A different id, which must reach it — otherwise "the target saw it once" would
         // also be satisfied by a route that delivers nothing.
-        socket.send_binary(&datagram(2, b"two")).await;
+        socket.send_record(&datagram(2, b"two")).await;
         wait_for(2).await;
         // Give a second delivery of id 1 time to arrive before concluding it did not.
         tokio::time::sleep(Duration::from_millis(300)).await;
@@ -5043,16 +5194,16 @@ async fn live_bootstrap_ws_exit(payload: Vec<u8>) -> LiveWsDelivery {
 
     // §4.4's bootstrap barrier: this socket authenticates and therefore owns the
     // session, which is what makes the WebSocket owner count below a real one.
-    let mut socket = WebSocketClient::connect(server.addr, "/w").await;
+    let mut socket = WebSocketClient::connect(server.addr, "/ws").await;
     let fields = auth_fields(NODE_ID, [0x62; 32]);
     let mac = auth_mac(&psk(), &fields);
     let auth_record = Record::new(MessageKind::Auth, fields.to_canonical(&mac));
     socket
-        .send_text(&hex::encode(auth_record.encode().unwrap()))
+        .send_text(&auth_text_frame(&auth_record.encode().unwrap()))
         .await;
     let (opcode, authok_bytes) = socket.read_frame().await.expect("an AuthOk frame");
     assert_eq!(opcode, OPCODE_TEXT);
-    let authok_record = Record::decode(&hex::decode(&authok_bytes).unwrap()).expect("AuthOk");
+    let authok_record = Record::decode(&auth_payload(&authok_bytes)).expect("AuthOk");
     assert_eq!(authok_record.kind, MessageKind::AuthOk);
     verify_authok(&psk(), &fields.attempt_id, &mac, &authok_record.metadata)
         .expect("the bootstrap AuthOk must verify");
@@ -5080,7 +5231,7 @@ async fn live_bootstrap_ws_exit(payload: Vec<u8>) -> LiveWsDelivery {
         ],
     };
     socket
-        .send_binary(&node.seal(MessageKind::Hello, hello.to_canonical(), Vec::new()))
+        .send_record(&node.seal(MessageKind::Hello, hello.to_canonical(), Vec::new()))
         .await;
     assert_eq!(
         socket.read_record(&node, deadline).await.kind,
@@ -5097,7 +5248,7 @@ async fn live_bootstrap_ws_exit(payload: Vec<u8>) -> LiveWsDelivery {
         via: Vec::new(),
     };
     socket
-        .send_binary(&node.seal(MessageKind::Open, open.to_canonical(), Vec::new()))
+        .send_record(&node.seal(MessageKind::Open, open.to_canonical(), Vec::new()))
         .await;
 
     let mut kinds = Vec::new();
@@ -5129,7 +5280,7 @@ async fn live_bootstrap_ws_exit(payload: Vec<u8>) -> LiveWsDelivery {
                     limit_offset: 256 * 1024,
                 };
                 socket
-                    .send_binary(&node.seal(
+                    .send_record(&node.seal(
                         MessageKind::Progress,
                         progress.to_canonical(),
                         Vec::new(),
@@ -5242,7 +5393,7 @@ async fn a_live_hub_exit_delivers_ready_then_exact_data_then_fin_over_a_bootstra
             .to_canonical(),
             Vec::new(),
         );
-        flow.socket.send_binary(&peer_fin).await;
+        flow.socket.send_record(&peer_fin).await;
         let retired = tokio::time::Instant::now() + Duration::from_secs(5);
         while flow.server.hub.active_stream_task_count() != 0
             || flow.server.hub.task_counts().stream_tasks != 0
@@ -5300,7 +5451,7 @@ async fn a_live_accounted_websocket_owner_loop_retires_inside_a_bound() {
             .to_canonical(),
             Vec::new(),
         );
-        flow.socket.send_binary(&peer_fin).await;
+        flow.socket.send_record(&peer_fin).await;
         let retired = tokio::time::Instant::now() + Duration::from_secs(5);
         while flow.server.hub.task_counts().stream_tasks != 0 {
             assert!(
@@ -5355,16 +5506,16 @@ async fn bootstrap_websocket(
     node_id: &str,
     nonce: [u8; 32],
 ) -> (WebSocketClient, NodeSession) {
-    let mut socket = WebSocketClient::connect(server.addr, "/w").await;
+    let mut socket = WebSocketClient::connect(server.addr, "/ws").await;
     let fields = auth_fields(node_id, nonce);
     let mac = auth_mac(&psk(), &fields);
     let auth_record = Record::new(MessageKind::Auth, fields.to_canonical(&mac));
     socket
-        .send_text(&hex::encode(auth_record.encode().unwrap()))
+        .send_text(&auth_text_frame(&auth_record.encode().unwrap()))
         .await;
     let (opcode, authok_bytes) = socket.read_frame().await.expect("an AuthOk frame");
     assert_eq!(opcode, OPCODE_TEXT);
-    let authok_record = Record::decode(&hex::decode(&authok_bytes).unwrap()).expect("AuthOk");
+    let authok_record = Record::decode(&auth_payload(&authok_bytes)).expect("AuthOk");
     assert_eq!(authok_record.kind, MessageKind::AuthOk);
     verify_authok(&psk(), &fields.attempt_id, &mac, &authok_record.metadata)
         .expect("the bootstrap AuthOk must verify");
@@ -5390,7 +5541,7 @@ async fn bootstrap_websocket(
         ],
     };
     socket
-        .send_binary(&node.seal(MessageKind::Hello, hello.to_canonical(), Vec::new()))
+        .send_record(&node.seal(MessageKind::Hello, hello.to_canonical(), Vec::new()))
         .await;
     let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
     socket
@@ -5508,18 +5659,18 @@ async fn a_bound_probe_earns_the_route_only_with_an_authenticated_accepted_recor
             ],
         };
         let hello_envelope = node.seal(MessageKind::Hello, hello.to_canonical(), Vec::new());
-        owner.send_binary(&hello_envelope).await;
+        owner.send_record(&hello_envelope).await;
         let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
         owner.read_kind(&node, MessageKind::HelloOk, deadline).await;
 
         // A second, bound carrier of the same session.
-        let proof = node.proof("GET", "/w", b"", 0x51);
-        let mut probe = WebSocketClient::connect_bound(server.addr, "/w", &proof).await;
+        let proof = node.proof("GET", "/ws", b"", 0x51);
+        let mut probe = WebSocketClient::connect_bound(server.addr, "/ws", &proof).await;
 
         // (a) Arbitrary bytes are not a record at all.
-        probe.send_binary(b"not a sealed record at all").await;
+        probe.send_record(b"not a sealed record at all").await;
         // (b) The exact envelope this session already consumed: a replay.
-        probe.send_binary(&hello_envelope).await;
+        probe.send_record(&hello_envelope).await;
         // (c) A record of a DIFFERENT session, sealed with that session's keys.
         let other = authenticate_second_identity(&server).await;
         let other_hello = HelloFields {
@@ -5528,7 +5679,7 @@ async fn a_bound_probe_earns_the_route_only_with_an_authenticated_accepted_recor
             capabilities: vec!["flow.credit".to_string()],
         };
         probe
-            .send_binary(&other.seal(MessageKind::Hello, other_hello.to_canonical(), Vec::new()))
+            .send_record(&other.seal(MessageKind::Hello, other_hello.to_canonical(), Vec::new()))
             .await;
 
         // Order the scenario on a Hub reply rather than on a timer: a Ping is
@@ -5578,7 +5729,7 @@ async fn a_bound_probe_earns_the_route_only_with_an_authenticated_accepted_recor
             ],
         };
         probe
-            .send_binary(&node.seal(
+            .send_record(&node.seal(
                 MessageKind::Hello,
                 accepted_hello.to_canonical(),
                 Vec::new(),
@@ -5630,8 +5781,8 @@ async fn a_closed_session_gate_never_nominates_a_bound_probe() {
         assert_eq!(server.hub.session_count(), 1);
         assert_eq!(server.hub.carrier_owner_counts().websocket, 1);
 
-        let proof = node.proof("GET", "/w", b"", 0x52);
-        let mut probe = WebSocketClient::connect_bound(server.addr, "/w", &proof).await;
+        let proof = node.proof("GET", "/ws", b"", 0x52);
+        let mut probe = WebSocketClient::connect_bound(server.addr, "/ws", &proof).await;
 
         // §5.3: the peer's `Bye` closes this session's gate.
         let bye = node.seal(
@@ -5642,7 +5793,7 @@ async fn a_closed_session_gate_never_nominates_a_bound_probe() {
             .to_canonical(),
             Vec::new(),
         );
-        owner.send_binary(&bye).await;
+        owner.send_record(&bye).await;
         let closed = tokio::time::Instant::now() + Duration::from_secs(5);
         while server.hub.session_count() != 0 {
             assert!(
@@ -5661,8 +5812,13 @@ async fn a_closed_session_gate_never_nominates_a_bound_probe() {
         };
         let _ = probe
             .try_send_frame(
-                OPCODE_BINARY,
-                &node.seal(MessageKind::Hello, late_hello.to_canonical(), Vec::new()),
+                OPCODE_TEXT,
+                wsnet_transport::ws::encode_text(
+                    wsnet_transport::ws::TEXT_KIND_MESSAGE,
+                    &node.seal(MessageKind::Hello, late_hello.to_canonical(), Vec::new()),
+                )
+                .expect("a legal envelope")
+                .as_bytes(),
             )
             .await;
         tokio::time::sleep(Duration::from_millis(100)).await;
@@ -6380,8 +6536,8 @@ async fn r08_control_admission_is_enforced_and_released_on_the_real_http_path() 
         // Fill the rest of the control class with real bound upgrades (`GET /w`).
         let mut probes = Vec::new();
         for index in 0..(CONTROL_SUBSCRIBER_SLOTS - 1) {
-            let proof = node.proof("GET", "/w", b"", 0x60 + index as u8);
-            probes.push(WebSocketClient::connect_bound(server.addr, "/w", &proof).await);
+            let proof = node.proof("GET", "/ws", b"", 0x60 + index as u8);
+            probes.push(WebSocketClient::connect_bound(server.addr, "/ws", &proof).await);
         }
         // Admission runs in the socket's own task after the 101, so wait for the
         // observation to reach the bound instead of assuming it.
@@ -6426,8 +6582,8 @@ async fn r08_control_admission_is_enforced_and_released_on_the_real_http_path() 
         // The next bound upgrade is refused on the real path: the socket is closed
         // instead of being given a receiver. The write is allowed to fail (the peer may
         // already have closed) — what matters is that no `Pong` ever comes back.
-        let refused_proof = node.proof("GET", "/w", b"", 0x7F);
-        let mut refused = WebSocketClient::connect_bound(server.addr, "/w", &refused_proof).await;
+        let refused_proof = node.proof("GET", "/ws", b"", 0x7F);
+        let mut refused = WebSocketClient::connect_bound(server.addr, "/ws", &refused_proof).await;
         let _ = refused.try_send_frame(OPCODE_PING, b"past the bound").await;
         assert!(
             !refused
@@ -6481,8 +6637,8 @@ async fn r08_control_admission_is_enforced_and_released_on_the_real_http_path() 
             CONTROL_SUBSCRIBER_SLOTS - 2,
             "dropping a carrier must return exactly its own permit"
         );
-        let fresh_proof = node.proof("GET", "/w", b"", 0x7E);
-        let mut fresh = WebSocketClient::connect_bound(server.addr, "/w", &fresh_proof).await;
+        let fresh_proof = node.proof("GET", "/ws", b"", 0x7E);
+        let mut fresh = WebSocketClient::connect_bound(server.addr, "/ws", &fresh_proof).await;
         fresh.send_frame(OPCODE_PING, b"fresh").await;
         assert!(
             fresh.read_opcode(OPCODE_PONG, Duration::from_secs(5)).await,

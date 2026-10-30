@@ -409,6 +409,7 @@ fn configured_transport(
     transport: &wsnet_config::TransportSection,
     trust: &crate::tls::TrustConfig,
     user_agent: Option<reqwest::header::HeaderValue>,
+    gates: &crate::gate::GateKeys,
 ) -> Result<Arc<dyn TransportFactory>, NodeError> {
     let mut roots = Vec::with_capacity(trust.extra_ca_pem().len());
     for pem in trust.extra_ca_pem() {
@@ -423,17 +424,21 @@ fn configured_transport(
             if let Some(agent) = user_agent {
                 factory = factory.with_user_agent(agent);
             }
+            factory = factory.with_gates(gates.clone());
             Ok(Arc::new(factory))
         }
         wsnet_config::ClientCarrier::Auto | wsnet_config::ClientCarrier::Post => {
             let profiles = crate::transport_policy::ProfilePlan::from_names(&transport.profiles)?;
-            let mut factory = crate::http::HttpTransportFactory::new().with_profiles(profiles);
+            let mut factory = crate::http::HttpTransportFactory::new()
+                .with_profiles(profiles)
+                .with_page_load_prefix(transport.page_load_prefix);
             for pem in &roots {
                 factory = factory.with_root_certificate(pem)?;
             }
             if let Some(agent) = user_agent {
                 factory = factory.with_user_agent(agent);
             }
+            factory = factory.with_gates(gates.clone());
             Ok(Arc::new(factory))
         }
     }
@@ -461,6 +466,7 @@ fn fallback_factory(
     carrier: wsnet_config::ClientCarrier,
     trust: &crate::tls::TrustConfig,
     user_agent: Option<reqwest::header::HeaderValue>,
+    gates: &crate::gate::GateKeys,
 ) -> Result<Option<Arc<dyn TransportFactory>>, NodeError> {
     match explicit {
         // A caller that named a set gets that set: it is the only thing that can know
@@ -472,6 +478,7 @@ fn fallback_factory(
                 transport,
                 trust,
                 user_agent,
+                gates,
             )?))
         }
         None => Ok(None),
@@ -1163,12 +1170,17 @@ impl Node {
         let user_agent = Some(crate::transport_policy::user_agent_value(
             config.transport.user_agent.as_deref(),
         )?);
+        // §9.3: the gate keys, one per Hub, read here — including any `gate_file` —
+        // so an unreadable key file is a start-up error rather than a session that
+        // silently cannot connect because every request came back as a 404.
+        let gates = crate::gate::GateKeys::from_servers(&config.servers)?;
         let transport: Arc<dyn TransportFactory> = if options.transport_from_config {
             configured_transport(
                 effective_carrier,
                 &config.transport,
                 &trust,
                 user_agent.clone(),
+                &gates,
             )?
         } else {
             Arc::clone(&options.transport)
@@ -1179,8 +1191,12 @@ impl Node {
         let extra_budget = Arc::new(wsnet_session::ExtraBudget::new(
             config.decoy.max_bytes_per_sec.max(1),
         ));
-        let padding = wsnet_session::PaddingPolicy::bounded(
+        let padding = wsnet_session::PaddingPolicy::bounded_with(
             config.transport.padding_max_bytes.min(u16::MAX as u64) as u16,
+            match config.transport.padding_shape {
+                wsnet_config::PaddingShapeName::Uniform => wsnet_session::PaddingShape::Uniform,
+                wsnet_config::PaddingShapeName::Web => wsnet_session::PaddingShape::WebRecords,
+            },
         );
         let background = crate::background::BackgroundSettings::from_config(
             &config.decoy,
@@ -1211,6 +1227,7 @@ impl Node {
                 effective_carrier,
                 &trust,
                 user_agent.clone(),
+                &gates,
             )?,
             hello_timeout: options.hello_timeout,
             // The `[transport]` budgets the configuration asked for, unless the
@@ -1689,7 +1706,8 @@ mod tests {
                 &transport,
                 wsnet_config::ClientCarrier::Ws,
                 &trust,
-                None
+                None,
+                &crate::gate::GateKeys::new()
             )
             .expect("the fallback must build")
             .is_some(),
@@ -1704,7 +1722,15 @@ mod tests {
         let mut bogus = transport.clone();
         bogus.profiles = vec!["not-a-profile".to_string()];
         assert!(
-            fallback_factory(&None, &bogus, wsnet_config::ClientCarrier::Ws, &trust, None).is_err(),
+            fallback_factory(
+                &None,
+                &bogus,
+                wsnet_config::ClientCarrier::Ws,
+                &trust,
+                None,
+                &crate::gate::GateKeys::new()
+            )
+            .is_err(),
             "the fallback must consume `[transport] profiles`, not ignore the document"
         );
 
@@ -1716,7 +1742,8 @@ mod tests {
             &transport,
             wsnet_config::ClientCarrier::Auto,
             &trust,
-            None
+            None,
+            &crate::gate::GateKeys::new()
         )
         .expect("no fallback is not an error")
         .is_none());
@@ -1725,7 +1752,8 @@ mod tests {
             &transport,
             wsnet_config::ClientCarrier::Post,
             &trust,
-            None
+            None,
+            &crate::gate::GateKeys::new()
         )
         .expect("no fallback is not an error")
         .is_none());
@@ -1739,7 +1767,8 @@ mod tests {
                 &transport,
                 wsnet_config::ClientCarrier::Ws,
                 &trust,
-                None
+                None,
+                &crate::gate::GateKeys::new()
             )
             .expect("no fallback is not an error")
             .is_none(),
@@ -1756,7 +1785,8 @@ mod tests {
                 &transport,
                 wsnet_config::ClientCarrier::Auto,
                 &trust,
-                None
+                None,
+                &crate::gate::GateKeys::new()
             )
             .expect("an explicit fallback is not an error")
             .is_some(),
@@ -1938,6 +1968,8 @@ mod tests {
                 key_id: "a-2".to_string(),
                 secret_file: PathBuf::from("b.key"),
                 priority: 2,
+                gate: None,
+                gate_file: None,
             },
             wsnet_config::ServerEntry {
                 hub_id: "hub-a".to_string(),
@@ -1945,6 +1977,8 @@ mod tests {
                 key_id: "a-1".to_string(),
                 secret_file: PathBuf::from("a.key"),
                 priority: 1,
+                gate: None,
+                gate_file: None,
             },
         ];
         let node = Node::build(config, NodeOptions::default()).unwrap();

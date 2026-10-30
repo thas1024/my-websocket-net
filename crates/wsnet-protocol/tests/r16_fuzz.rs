@@ -1518,18 +1518,26 @@ fn r16_harness_self_test() {
         Outcome::Accepted
     );
 
-    // The captured sample itself must still be readable and unchanged on disk.
+    // The captured sample itself, when the round's artifacts are still on disk,
+    // must be readable and unchanged. `target/` is build output and is not part
+    // of the repository, so a fresh checkout legitimately has no `r16-fail/`
+    // directory: the pinned bytes above are the authoritative copy, and this is
+    // the extra on-disk comparison for the tree that produced them.
     let sample_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../target/r16-fail/red-G1-8896736046450947017-10171455.raw");
-    let sample = std::fs::read(&sample_path).unwrap_or_else(|error| {
-        panic!(
-            "the R16 regression sample {} must stay readable: {error}",
-            sample_path.display()
-        )
-    });
-    assert_eq!(
-        sample, NONCANONICAL_REGRESSION,
-        "the captured regression sample changed on disk"
-    );
-    assert_eq!(check_record_acceptance(&sample), Outcome::Accepted);
+    match std::fs::read(&sample_path) {
+        Ok(sample) => {
+            assert_eq!(
+                sample, NONCANONICAL_REGRESSION,
+                "the captured regression sample changed on disk"
+            );
+            assert_eq!(check_record_acceptance(&sample), Outcome::Accepted);
+        }
+        Err(error) => {
+            eprintln!(
+                "r16 self-test: no captured artifact at {} ({error}); the pinned bytes stand alone",
+                sample_path.display()
+            );
+        }
+    }
 }

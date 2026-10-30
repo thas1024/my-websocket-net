@@ -8,3 +8,13 @@
 
 # 构建产物：任意深度的 target 目录（含 crates/*/target 与嵌套误放目录）
 **/target/
+
+# 发布产物：`scripts/release.sh` 写出的那一个文件（不随仓库提交）
+/release/
+# 旧的分发目录（dist.sh 已删除，保留忽略以免残留文件被误提交）
+/dist/
+
+# 本地运行时目录（构建临时目录、会话数据、浏览器自动化产物）
+/tmp/
+/.workbuddy-ai/
+/.playwright-cli/

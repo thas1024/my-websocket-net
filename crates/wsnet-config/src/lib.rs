@@ -95,6 +95,17 @@ pub enum ConfigError {
         /// Offending value.
         value: String,
     },
+    /// A field is present but unusable, with the reason spelled out.
+    ///
+    /// Used where the rule is not worth a dedicated variant but the operator
+    /// still has to be told exactly what to change.
+    #[error("{field}: {message}")]
+    InvalidValue {
+        /// Field path.
+        field: String,
+        /// What is wrong with it.
+        message: String,
+    },
     /// A service target was not a usable `host:port`.
     #[error("{field}: `{value}` is not a usable `host:port` target")]
     InvalidTarget {
@@ -126,6 +137,19 @@ pub enum ConfigError {
         field: String,
         /// Offending value.
         value: String,
+    },
+    /// A site personality this build does not carry.
+    ///
+    /// The valid names are listed in the message, because the operator's next
+    /// question is always "then what can I write here".
+    #[error("{field}: `{value}` is not a site this build carries (known: {known})")]
+    UnknownSite {
+        /// Field path.
+        field: String,
+        /// Offending value.
+        value: String,
+        /// The names that would have been accepted.
+        known: String,
     },
     /// A required string was empty.
     #[error("{field}: must not be empty")]
@@ -163,6 +187,17 @@ pub enum ConfigError {
     #[error("servers: hub_id `{value}` is declared more than once")]
     DuplicateHubId {
         /// Repeated hub id.
+        value: String,
+    },
+    /// A `[[server.downloads]]` entry was not a plain filename.
+    #[error(
+        "{field}: `{value}` must be one filename — no `/`, `\\`, `:`, `..`, or whitespace, \
+         and not one of the names the Hub already serves (`wsnet`, `extension.zip`)"
+    )]
+    InvalidDownloadName {
+        /// Field path.
+        field: String,
+        /// Offending value.
         value: String,
     },
     /// A non-loopback listener had no source allowlist (USAGE.md section 12).
@@ -343,6 +378,11 @@ fn default_decoy_site() -> String {
     "builtin".to_string()
 }
 
+/// The Hub serves its own browser client and downloads unless told not to.
+fn default_portal() -> bool {
+    true
+}
+
 /// DESIGN.md section 5.1 default acceptance window.
 fn default_auth_window() -> u64 {
     AUTH_WINDOW_DEFAULT_SECS
@@ -393,11 +433,21 @@ fn default_control_reserve() -> usize {
     CONTROL_QUEUE_BYTES
 }
 
-/// The conservative profile set: only the binary carrier is enabled unless a
-/// deployment opts into the HTTP-shaped profiles, which need matching front-end
-/// locations (DESIGN.md section 6.4).
+/// The profile set a document gets when it says nothing about `profiles`.
+///
+/// The four HTTP-shaped carriers are the default, not an opt-in: a request line
+/// is one of the few things a reverse proxy's access log records, so a default
+/// session must look like a site fetching its own resources (DESIGN.md section
+/// 6.4, TRAFFIC.md section 2). `binary` remains available — a deployment that
+/// wants the bare POST carrier names it explicitly, which is also the only way
+/// to keep a pre-R15 traffic shape byte-identical.
 fn default_profiles() -> Vec<String> {
-    vec!["binary".to_string()]
+    vec![
+        "json".to_string(),
+        "html".to_string(),
+        "js".to_string(),
+        "css".to_string(),
+    ]
 }
 
 /// Lower bound of the background-request jitter range (DESIGN.md section 6.4).
@@ -768,6 +818,21 @@ impl ServerConfig {
             check_slug(&format!("server.relay_allow[{index}]"), node)?;
         }
 
+        // The extra downloads are served by name, so the names have to be names:
+        // one path segment each, unique, and never one of the two the Hub already
+        // produces from its own binary.
+        let mut download_names: Vec<&str> = Vec::with_capacity(self.server.downloads.len());
+        for (index, download) in self.server.downloads.iter().enumerate() {
+            download.validate(index)?;
+            if download_names.contains(&download.name.as_str()) {
+                return Err(ConfigError::Duplicate {
+                    field: format!("server.downloads[{index}].name"),
+                    value: download.name.clone(),
+                });
+            }
+            download_names.push(download.name.as_str());
+        }
+
         check_acl(&self.acl)
     }
 
@@ -780,6 +845,62 @@ impl ServerConfig {
     pub fn relay_allow(&self) -> RelayAllow {
         RelayAllow::new(self.server.relay_allow.clone())
     }
+}
+
+/// One extra file the Hub publishes under `/download/`.
+///
+/// See [`ServerSection::downloads`] for why this exists. The short version: the
+/// Hub can hand out its own binary, but not a binary for a platform it is not
+/// running on, so those are named here instead.
+///
+/// `name` is the whole security boundary — it is both the URL segment and the
+/// filename the browser saves, so it must be exactly one plain filename. The
+/// route is generated from this list, so nothing outside it is reachable.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DownloadEntry {
+    /// Filename it is served and saved as. One path segment.
+    #[serde(default)]
+    pub name: String,
+    /// The file on this host. Read at request time, never cached.
+    #[serde(default)]
+    pub path: PathBuf,
+    /// One line describing it, shown in the `/download/` listing.
+    #[serde(default)]
+    pub summary: String,
+}
+
+impl DownloadEntry {
+    fn validate(&self, index: usize) -> Result<(), ConfigError> {
+        check_download_name(&format!("server.downloads[{index}].name"), &self.name)?;
+        check_secret_file(&format!("server.downloads[{index}].path"), &self.path)
+    }
+}
+
+/// The two names the Hub already produces from its own binary.
+///
+/// A configured entry may not shadow them: `/download/wsnet` must keep meaning
+/// "the binary that is running", because that is the property that makes version
+/// skew impossible. Another platform's build gets its own name — the target
+/// triple, which is what `scripts/release.sh` already calls it.
+const RESERVED_DOWNLOAD_NAMES: [&str; 2] = ["wsnet", "extension.zip"];
+
+/// Rejects anything that is not a single, plain filename.
+fn check_download_name(field: &str, name: &str) -> Result<(), ConfigError> {
+    let rejected = name.is_empty()
+        || name.len() > 128
+        || name == "."
+        || name == ".."
+        || name.contains(['/', '\\', ':', '\0'])
+        || name.contains(char::is_whitespace)
+        || RESERVED_DOWNLOAD_NAMES.contains(&name);
+    if rejected {
+        return Err(ConfigError::InvalidDownloadName {
+            field: field.to_string(),
+            value: name.to_string(),
+        });
+    }
+    Ok(())
 }
 
 /// The `[server]` table (DESIGN.md section 10).
@@ -848,9 +969,55 @@ pub struct ServerSection {
     /// SQLite stores its recovery witness beside `auth_nonce_db` automatically.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auth_nonce_witness: Option<PathBuf>,
-    /// Site served to unauthenticated or unrecognised requests.
+    /// Which public face this deployment presents.
+    ///
+    /// `builtin` is the minimal site compiled into `wsnet-site`; every other name
+    /// selects a template under `web/site/` that `crates/wsnet-hub/build.rs`
+    /// embedded into this binary (see [`SITE_TEMPLATES`]). It decides what an
+    /// unauthenticated or unrecognised request sees — and, because §6.4 keeps
+    /// ordinary GETs out of the data path, nothing else.
+    ///
+    /// A name this build does not carry is refused at load time rather than served
+    /// as `builtin`. A deployment that asked for a personality and silently got the
+    /// default would look configured and behave unconfigured, which is the one
+    /// failure mode a decoy cannot afford.
     #[serde(default = "default_decoy_site")]
     pub decoy_site: String,
+    /// Serve the built-in browser client and the downloads from this Hub.
+    ///
+    /// On by default, because it is what makes a deployment self-contained: a
+    /// machine with nothing but a browser can open `https://<hub>/portal/` and
+    /// join, and `/download/` hands out the client binary and the browser
+    /// extension — all of it inside the binary the Hub is already running, so
+    /// there is no second artifact to ship or keep in step.
+    ///
+    /// Turning it off restores the pure decoy deployment of DESIGN.md §6.5. The
+    /// two are genuinely different postures and the choice is the operator's: a
+    /// Hub that serves a wsnet client is, by that fact, identifiable as a wsnet
+    /// Hub, and a Hub that does not cannot be a distribution point.
+    #[serde(default = "default_portal")]
+    pub portal: bool,
+    /// Extra files published under `/download/`.
+    ///
+    /// The Hub already hands out the two things that come from its own binary —
+    /// the client (which *is* the binary) and the extension archive. This covers
+    /// the one case that cannot come from it: a build for **another platform**. A
+    /// Linux Hub cannot hand out a Windows client by reading its own image, so the
+    /// operator drops that file on disk and names it here.
+    ///
+    /// Publishing is per-file and by name, never a directory: the route only
+    /// exists for the names listed below, so a request cannot ask for a file this
+    /// Hub was not told to publish. That is the same property the embedded assets
+    /// have ("there is no document root, so traversal is unrepresentable"),
+    /// reached the other way around.
+    ///
+    /// Each entry is one build of the same program. The version a client gets
+    /// this way is whatever the operator put on disk, so it is the operator's job
+    /// to replace it when the Hub moves — the two are separate files here, which
+    /// is exactly the coupling the single-binary design removes for the Hub's own
+    /// platform.
+    #[serde(default)]
+    pub downloads: Vec<DownloadEntry>,
     /// Per-stream flow-control window for the sessions this Hub serves, in bytes.
     ///
     /// The Hub is the receiving side of the node's business `Open`s, and DESIGN.md
@@ -868,6 +1035,22 @@ pub struct ServerSection {
     /// control reserve. The default is the shipped [`SESSION_WINDOW_BYTES`].
     #[serde(default = "default_session_window")]
     pub session_window_bytes: u64,
+    /// The deployment's front door: one key, shared by every client, carried in
+    /// an HTTP header and never used for content encryption.
+    ///
+    /// Off unless a key is configured, so an existing `server.toml` keeps
+    /// behaving exactly as it did. See [`GateSection`].
+    #[serde(default)]
+    pub gate: GateSection,
+    /// Self-service enrollment: a client asks to join, an operator approves, the
+    /// Hub mints the node's PSK. See [`EnrollSection`].
+    #[serde(default)]
+    pub enroll: EnrollSection,
+    /// The management listener — a **separate port** with its own credential,
+    /// so the page an operator uses can never be reached through the surface a
+    /// client uses. See [`AdminSection`].
+    #[serde(default)]
+    pub admin: AdminSection,
 }
 
 impl Default for ServerSection {
@@ -884,8 +1067,13 @@ impl Default for ServerSection {
             auth_nonce_dsn: None,
             auth_nonce_witness: None,
             decoy_site: default_decoy_site(),
+            portal: default_portal(),
+            downloads: Vec::new(),
             flow_window_bytes: default_flow_window(),
             session_window_bytes: default_session_window(),
+            gate: GateSection::default(),
+            enroll: EnrollSection::default(),
+            admin: AdminSection::default(),
         }
     }
 }
@@ -988,8 +1176,404 @@ impl ServerSection {
             self.flow_window_bytes,
             self.session_window_bytes,
         )?;
-        check_non_empty("server.decoy_site", &self.decoy_site)
+        // The three newer sections are validated here rather than lazily at first
+        // use: a gate key that is too short, or an admin listener with no
+        // credential, is a mistake to hear about at startup, not the first time a
+        // stranger knocks. `enroll` takes the gate because enrollment without it is
+        // an approval queue with no reason to believe anyone.
+        self.gate.validate()?;
+        self.enroll.validate(&self.gate)?;
+        self.admin.validate()?;
+        if !SITE_TEMPLATES.contains(&self.decoy_site.as_str()) {
+            return Err(ConfigError::UnknownSite {
+                field: "server.decoy_site".to_string(),
+                value: self.decoy_site.clone(),
+                known: SITE_TEMPLATES.join(", "),
+            });
+        }
+        Ok(())
     }
+}
+
+/// The site personalities this build carries.
+///
+/// `builtin` is the one that needs no files: it is compiled into `wsnet-site`, and
+/// a Hub with nothing else configured serves it. The rest name directories under
+/// `web/site/`, which `crates/wsnet-hub/build.rs` embeds.
+///
+/// Kept here rather than derived from the embedded table because this is what
+/// `wsnet hub check` validates against, and it runs before any Hub exists. A
+/// template directory that is not listed here is therefore invisible to
+/// configuration, and `crates/wsnet-hub` has a test that fails when the two lists
+/// disagree — so adding a directory without adding a name here breaks the build
+/// instead of producing a personality nobody can select.
+pub const SITE_TEMPLATES: [&str; 5] = ["builtin", "forum", "ai-relay", "netdisk", "cdn"];
+
+/// The deployment's front door (`[server.gate]`).
+///
+/// One key, shared by every client of this deployment, sent as an HTTP header and
+/// **never** used for content encryption. It answers one question — "does this
+/// request come from someone who was told about this Hub?" — and it answers it
+/// before any protocol byte is read, which is what makes the deployment
+/// uninteresting to a scanner: a request without the key is answered exactly like
+/// a request for a path that does not exist.
+///
+/// Why a second key rather than reusing the node PSK: the PSK is per node and is
+/// the input to the session's key schedule (DESIGN.md §4.2). Presenting it in a
+/// header would put the session's root secret on every request, and it could not
+/// be rotated without breaking that node's sessions. The gate key is the opposite:
+/// deployment-wide, cheap to rotate, and useless if leaked beyond "you may talk to
+/// this Hub" — the PSK still has to authenticate.
+///
+/// Configured by either `key` (inline) or `key_file`. An empty section means the
+/// gate is **off**, so an existing document keeps its current behaviour.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GateSection {
+    /// The key itself, inline. Convenient for a test deployment; a real one uses
+    /// `key_file` so the secret is not in the config's history.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub key: String,
+    /// File holding the key. Trailing whitespace and newlines are trimmed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_file: Option<PathBuf>,
+    /// Whether `/portal/` and `/download/` sit behind the gate too.
+    ///
+    /// On by default, because the point of the gate is that the deployment cannot
+    /// be discovered. Turning it off keeps the distribution story of §3 (any
+    /// browser can open `/portal/` and download the client) at the cost of
+    /// announcing what this host is.
+    #[serde(default = "default_true")]
+    pub protect_portal: bool,
+    /// Whether `/enter` exists. That is the one path that answers `401` instead of
+    /// `404`, because a browser only shows its credential prompt for a `401` —
+    /// without it, a browser could never present the key. It is the single
+    /// deliberate exception to "everything 404s", and an operator who does not
+    /// want it sets `enter = false` and reaches the portal some other way.
+    #[serde(default = "default_true")]
+    pub enter: bool,
+    /// Whether the portal may ask who else is online (`GET /api/peers`).
+    ///
+    /// Off by default, and the reason is the gate key itself: it is shared by every
+    /// client in the deployment, so an unfiltered directory of live nodes on a
+    /// gated port would let any client enumerate every other one. An operator who
+    /// wants the portal's network view says so here, accepting that trade.
+    #[serde(default)]
+    pub expose_peers: bool,
+}
+
+/// A defaulted gate is an **off** gate: no key, so nothing is checked.
+///
+/// Spelled out rather than derived so that "the section is absent" and "the section
+/// is present and empty" produce the same thing. A derived `Default` would leave
+/// the booleans at `false`, which would silently unprotect the portal — an empty
+/// document would then open the front door, which is not what "off by default"
+/// means.
+impl Default for GateSection {
+    fn default() -> Self {
+        Self {
+            key: String::new(),
+            key_file: None,
+            protect_portal: true,
+            enter: true,
+            expose_peers: false,
+        }
+    }
+}
+
+impl GateSection {
+    /// Whether the gate is configured at all.
+    pub fn is_enabled(&self) -> bool {
+        !self.key.trim().is_empty() || self.key_file.is_some()
+    }
+
+    /// The key to compare presented credentials against, or `None` when the gate
+    /// is off.
+    ///
+    /// Trimmed on both sides of the comparison's input: a `key_file` written by
+    /// `echo` ends in a newline, and an operator pasting a key into a header will
+    /// not have typed one.
+    pub fn resolve_key(&self) -> Result<Option<String>, ConfigError> {
+        if let Some(path) = &self.key_file {
+            let text = fs::read_to_string(path).map_err(|error| ConfigError::Io {
+                path: path.display().to_string(),
+                message: error.to_string(),
+            })?;
+            let text = text.trim();
+            if text.is_empty() {
+                return Err(ConfigError::EmptyField {
+                    field: format!("server.gate.key_file ({})", path.display()),
+                });
+            }
+            return Ok(Some(text.to_string()));
+        }
+        let key = self.key.trim();
+        Ok((!key.is_empty()).then(|| key.to_string()))
+    }
+
+    fn validate(&self) -> Result<(), ConfigError> {
+        if !self.key.trim().is_empty() && self.key_file.is_some() {
+            return Err(ConfigError::InvalidValue {
+                field: "server.gate".to_string(),
+                message: "set `key` or `key_file`, not both — two sources leave no rule for which one decides"
+                    .to_string(),
+            });
+        }
+        if self.is_enabled()
+            && self.key.trim().len() < GATE_KEY_MIN_CHARS
+            && self.key_file.is_none()
+        {
+            return Err(ConfigError::InvalidValue {
+                field: "server.gate.key".to_string(),
+                message: format!(
+                    "the gate key must be at least {GATE_KEY_MIN_CHARS} characters; it is the only \
+                     thing standing between a scanner and the protocol endpoint"
+                ),
+            });
+        }
+        if let Some(path) = &self.key_file {
+            if path.as_os_str().is_empty() {
+                return Err(ConfigError::EmptyField {
+                    field: "server.gate.key_file".to_string(),
+                });
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Self-service enrollment (`[server.enroll]`).
+///
+/// The manual path — `wsnet hub node add` on the Hub, carry the PSK to the client
+/// — is fine for three machines and miserable for thirty. This replaces it: a
+/// client presents the gate key, says "I am node X, please let me in", an operator
+/// approves it on the management page, and the Hub mints that node's PSK and hands
+/// it over exactly once.
+///
+/// Enrollment is **off unless a gate key is configured**, because without the gate
+/// there is nothing that distinguishes "a client that was told about this Hub"
+/// from "anyone who found the port", and an approval queue full of strangers is
+/// not a security control.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EnrollSection {
+    /// Whether `POST /enroll` exists.
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    /// Where the enrollment state lives: pending requests, approved nodes and
+    /// their PSKs, and the ACL rules an operator adds from the management page.
+    ///
+    /// A separate file rather than `server.toml`, because this is *state*, not
+    /// configuration: rewriting the operator's document on every approval would
+    /// throw away its comments and ordering, and two writers to one file is how
+    /// configurations get corrupted. `None` keeps the state in memory, which is
+    /// fine for a test and wrong for anything else — the Hub says so at startup.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state_file: Option<PathBuf>,
+    /// How long a pending request stays answerable, in seconds.
+    #[serde(default = "default_enroll_ttl")]
+    pub ttl_secs: u64,
+    /// Approve requests as they arrive, without an operator.
+    ///
+    /// Off by default and it should stay off: the gate key is shared, so
+    /// auto-approval means anyone holding it joins without ever appearing in front
+    /// of a human. It exists for a lab where the gate key *is* the admission
+    /// decision.
+    #[serde(default)]
+    pub auto_approve: bool,
+}
+
+/// An **absent** `[server.enroll]` means enrollment is off, while a **present**
+/// section turns it on (`enabled` defaults to `true` inside the section).
+///
+/// That asymmetry is the point: adding a gate key must not silently open an
+/// approval endpoint that strangers can queue into. Turning enrollment on is
+/// something an operator writes down.
+impl Default for EnrollSection {
+    fn default() -> Self {
+        EnrollSection {
+            enabled: false,
+            state_file: None,
+            ttl_secs: default_enroll_ttl(),
+            auto_approve: false,
+        }
+    }
+}
+
+impl EnrollSection {
+    fn validate(&self, gate: &GateSection) -> Result<(), ConfigError> {
+        if self.enabled && !gate.is_enabled() {
+            return Err(ConfigError::InvalidValue {
+                field: "server.enroll".to_string(),
+                message:
+                    "enrollment needs `[server.gate]`: without it, the request carries no proof \
+                          of having been told about this Hub"
+                        .to_string(),
+            });
+        }
+        if let Some(path) = &self.state_file {
+            if path.as_os_str().is_empty() {
+                return Err(ConfigError::EmptyField {
+                    field: "server.enroll.state_file".to_string(),
+                });
+            }
+        }
+        check_range("server.enroll.ttl_secs", self.ttl_secs, 60, 86_400)?;
+        Ok(())
+    }
+}
+
+/// The management listener (`[server.admin]`).
+///
+/// A **separate port with a separate credential**, on purpose. The page that
+/// approves nodes can mint PSKs, so it must not be reachable through the surface a
+/// client uses: one listener terminates client traffic and answers 404 to anything
+/// unrecognised, the other answers only the management page and its API. Sharing a
+/// port would mean sharing a router, and the two have nothing in common to share.
+///
+/// Off unless `listen` and a key are both configured, and loopback-only unless
+/// `allow_from` says otherwise — the same rule `[server] listen` follows.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AdminSection {
+    /// Address the management page listens on. Defaults to loopback when a key is
+    /// configured and this is left empty.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub listen: String,
+    /// The administrator key, inline.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub key: String,
+    /// File holding the administrator key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_file: Option<PathBuf>,
+    /// Source CIDRs permitted to reach the management listener.
+    ///
+    /// Required whenever `listen` is not loopback, exactly as for `server.listen`:
+    /// exposing the page that mints PSKs to the world is a decision that has to be
+    /// written down.
+    #[serde(default)]
+    pub allow_from: Vec<String>,
+    /// How long an admin session cookie stays valid, in seconds.
+    #[serde(default = "default_admin_cookie_ttl")]
+    pub cookie_ttl_secs: u64,
+}
+
+/// An empty admin section is an **off** admin section: no key, no listener.
+///
+/// Spelled out for the same reason as [`GateSection`]: a derived `Default` would
+/// leave `cookie_ttl_secs` at `0`, so the day an operator added just a key would be
+/// the day the schema started rejecting a field they never wrote.
+impl Default for AdminSection {
+    fn default() -> Self {
+        Self {
+            listen: String::new(),
+            key: String::new(),
+            key_file: None,
+            allow_from: Vec::new(),
+            cookie_ttl_secs: default_admin_cookie_ttl(),
+        }
+    }
+}
+
+impl AdminSection {
+    /// Whether the management listener should be started.
+    pub fn is_enabled(&self) -> bool {
+        !self.key.trim().is_empty() || self.key_file.is_some()
+    }
+
+    /// The key to compare presented credentials against.
+    ///
+    /// `None` only when the section is disabled; `validate` already refused a
+    /// listener without a key, so an enabled section always resolves one.
+    pub fn resolve_key(&self) -> Result<Option<String>, ConfigError> {
+        if let Some(path) = &self.key_file {
+            let text = fs::read_to_string(path).map_err(|error| ConfigError::Io {
+                path: path.display().to_string(),
+                message: error.to_string(),
+            })?;
+            let text = text.trim();
+            if text.is_empty() {
+                return Err(ConfigError::EmptyField {
+                    field: format!("server.admin.key_file ({})", path.display()),
+                });
+            }
+            return Ok(Some(text.to_string()));
+        }
+        let key = self.key.trim();
+        Ok((!key.is_empty()).then(|| key.to_string()))
+    }
+
+    /// The address to bind, defaulting to loopback.
+    pub fn bind_address(&self) -> String {
+        if self.listen.trim().is_empty() {
+            default_admin_listen()
+        } else {
+            self.listen.trim().to_string()
+        }
+    }
+
+    fn validate(&self) -> Result<(), ConfigError> {
+        if !self.key.trim().is_empty() && self.key_file.is_some() {
+            return Err(ConfigError::InvalidValue {
+                field: "server.admin".to_string(),
+                message: "set `key` or `key_file`, not both".to_string(),
+            });
+        }
+        if !self.is_enabled() {
+            if !self.listen.trim().is_empty() {
+                return Err(ConfigError::InvalidValue {
+                    field: "server.admin".to_string(),
+                    message:
+                        "`listen` is set but no key is: the management listener would have no \
+                              credential, so it is refused rather than started open"
+                            .to_string(),
+                });
+            }
+            return Ok(());
+        }
+        check_listener(
+            "server.admin.listen",
+            &self.bind_address(),
+            &self.allow_from,
+            false,
+        )?;
+        check_range(
+            "server.admin.cookie_ttl_secs",
+            self.cookie_ttl_secs,
+            COOKIE_MIN_SECS,
+            COOKIE_MAX_SECS,
+        )?;
+        Ok(())
+    }
+}
+
+/// Shortest gate key the schema will accept.
+///
+/// Not a strength claim — the key is a shared secret, so its strength is the
+/// operator's business — but a 6-character key is a typo, not a decision.
+pub const GATE_KEY_MIN_CHARS: usize = 16;
+/// Bounds on a cookie's lifetime: a minute is the shortest that is usable, a week
+/// is the longest a stolen cookie should live.
+///
+/// The gate has no cookie any more — it presents the key itself — so this now
+/// bounds the management listener's alone.
+pub const COOKIE_MIN_SECS: u64 = 60;
+/// See [`COOKIE_MIN_SECS`].
+pub const COOKIE_MAX_SECS: u64 = 7 * 24 * 3600;
+fn default_enroll_ttl() -> u64 {
+    3600
+}
+
+fn default_admin_cookie_ttl() -> u64 {
+    3600
+}
+
+fn default_admin_listen() -> String {
+    "127.0.0.1:18444".to_string()
+}
+
+fn default_true() -> bool {
+    true
 }
 
 /// One `[[nodes]]` entry: an accepted identity and where its PSK lives.
@@ -1182,7 +1766,7 @@ impl ClientConfig {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ClientCarrier {
-    /// Keep the shipped `POST /m` uplink plus `GET /e` downlink pair.
+    /// Keep the shipped `POST /m` uplink plus `GET /api/stream` downlink pair.
     Auto,
     /// The same pair, named explicitly.
     Post,
@@ -1210,7 +1794,7 @@ pub struct ClientSection {
     pub socks_listen: String,
     /// Carrier family used to reach every Hub.
     ///
-    /// Defaults to the shipped `POST /m` plus `GET /e` pair; a deployment whose
+    /// Defaults to the shipped `POST /m` plus `GET /api/stream` pair; a deployment whose
     /// network disables `POST /m` sets `carrier = "ws"` to move both directions
     /// onto `GET /w`.
     #[serde(default)]
@@ -1360,6 +1944,17 @@ pub struct ServerEntry {
     /// Failover order; lower is tried first (DESIGN.md section 8).
     #[serde(default = "default_priority")]
     pub priority: u32,
+    /// The gate key this Hub wants, inline.
+    ///
+    /// Per entry rather than per client because two Hubs in one `client.toml` are
+    /// two deployments and need not share a front door. This is *not* the PSK: it
+    /// says "I was told about this Hub", travels in a header, and is the only
+    /// credential the Hub will look at before it reads a protocol byte.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gate: Option<String>,
+    /// File holding this Hub's gate key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gate_file: Option<PathBuf>,
 }
 
 impl ServerEntry {
@@ -1367,8 +1962,87 @@ impl ServerEntry {
         check_slug(&format!("servers[{index}].hub_id"), &self.hub_id)?;
         check_url(&format!("servers[{index}].url"), &self.url)?;
         check_non_empty(&format!("servers[{index}].key_id"), &self.key_id)?;
-        check_secret_file(&format!("servers[{index}].secret_file"), &self.secret_file)
+        check_secret_file(&format!("servers[{index}].secret_file"), &self.secret_file)?;
+        // A client does not get to judge how long the Hub's key should be — the Hub
+        // does that, and an older Hub may have a shorter one — so only the shape is
+        // checked here: one source, and not empty.
+        if self.gate.is_some() && self.gate_file.is_some() {
+            return Err(ConfigError::ConflictingFields {
+                fields: vec![
+                    format!("servers[{index}].gate"),
+                    format!("servers[{index}].gate_file"),
+                ],
+            });
+        }
+        if let Some(key) = &self.gate {
+            check_non_empty(&format!("servers[{index}].gate"), key)?;
+            // A key carrying a control character cannot be put in a header. The
+            // client would drop it and every request would come back as the 404 the
+            // gate uses for "no key" — the one failure this design makes
+            // indistinguishable from a wrong URL, so it must not be reachable by
+            // accident from a pasted secret with a stray newline.
+            if key.chars().any(char::is_control) {
+                return Err(ConfigError::InvalidValue {
+                    field: format!("servers[{index}].gate"),
+                    message: "the gate key contains a control character and cannot be sent in a \
+                              header; remove the line break"
+                        .to_string(),
+                });
+            }
+        }
+        if let Some(path) = &self.gate_file {
+            check_secret_file(&format!("servers[{index}].gate_file"), path)?;
+        }
+        Ok(())
     }
+
+    /// The gate key to present to this Hub, or `None` when the Hub is ungated.
+    ///
+    /// Reading the file here rather than at parse time keeps `Config::validate`
+    /// free of I/O, and keeps a rotation — rewrite the file, restart the client —
+    /// from needing a config change too.
+    pub fn resolve_gate(&self) -> Result<Option<String>, ConfigError> {
+        if let Some(key) = &self.gate {
+            let key = key.trim();
+            reject_control_chars("servers.gate", key)?;
+            return Ok((!key.is_empty()).then(|| key.to_string()));
+        }
+        let Some(path) = &self.gate_file else {
+            return Ok(None);
+        };
+        let text = fs::read_to_string(path).map_err(|error| ConfigError::Io {
+            path: path.display().to_string(),
+            message: error.to_string(),
+        })?;
+        let text = text.trim();
+        if text.is_empty() {
+            return Err(ConfigError::EmptyField {
+                field: format!("servers.gate_file ({})", path.display()),
+            });
+        }
+        // The file is the common case, and a stray line break inside it survives
+        // `trim` when it is not at either end: the header would then be dropped and
+        // the Hub would answer 404, which reads as a wrong URL.
+        reject_control_chars(&format!("servers.gate_file ({})", path.display()), text)?;
+        Ok(Some(text.to_string()))
+    }
+}
+
+/// Refuses a header value that cannot be sent.
+///
+/// The gate key travels in a request header; a control character makes the value
+/// invalid, and an invalid value is silently dropped by the client — leaving a
+/// request that looks exactly like one that never had a key.
+fn reject_control_chars(field: &str, value: &str) -> Result<(), ConfigError> {
+    if value.chars().any(char::is_control) {
+        return Err(ConfigError::InvalidValue {
+            field: field.to_string(),
+            message: "the gate key contains a control character and cannot be sent in a header; \
+                      remove the line break"
+                .to_string(),
+        });
+    }
+    Ok(())
 }
 
 /// One `[[services]]` entry: a local target published to authorised callers.
@@ -1551,10 +2225,16 @@ pub struct TransportSection {
     /// Carrier profiles this deployment serves. Each enabled profile needs a
     /// matching front-end location (DESIGN.md section 6.4).
     ///
+    /// Defaults to the four HTTP-shaped profiles — `json`, `html`, `js`, `css` —
+    /// so persona simulation is on unless a deployment turns it off. Naming
+    /// `binary` explicitly is how a deployment keeps the bare POST carrier.
+    ///
     /// R15 makes these live configuration on the node side: the node selects
     /// exactly ONE of them per session and keeps that choice for the session's
     /// whole lifetime, so the profile path and the body codec cannot drift apart
-    /// per request.
+    /// per request. With several entries the choice is a deterministic function
+    /// of the Hub endpoint, so a reconnect cannot silently move a session onto
+    /// another profile.
     #[serde(default = "default_profiles")]
     pub profiles: Vec<String>,
     /// Additional PEM CA roots trusted by **both** the HTTPS and the WSS carrier,
@@ -1577,12 +2257,56 @@ pub struct TransportSection {
     /// Upper bound of the per-record padding sample, in bytes; `0` disables
     /// padding (R15, DESIGN.md section 6.8).
     ///
-    /// The sample is drawn from `0..=padding_max_bytes` by the session's seal
-    /// path only, is bounded by [`MAX_PADDING`], and is charged against the
-    /// shared extra-byte budget of section 6.8 rather than against the recovery
-    /// or credit budgets.
+    /// The sample is drawn by the session's seal path only, is bounded by
+    /// [`MAX_PADDING`], and is charged against the shared extra-byte budget of
+    /// section 6.8 rather than against the recovery or credit budgets.
     #[serde(default)]
     pub padding_max_bytes: u64,
+    /// How the padding producer chooses a length (R15, DESIGN.md section 6.8).
+    ///
+    /// `"uniform"` samples `0..=padding_max_bytes` without looking at the record;
+    /// `"web"` aims at the two peaks of real web traffic — about one MSS and one
+    /// full TLS record — and leaves the sparse middle alone. `padding_max_bytes`
+    /// bounds both, and `0` still disables padding entirely.
+    #[serde(default)]
+    pub padding_shape: PaddingShapeName,
+    /// Fetch the decoy site's shell before the session's first carrier request
+    /// (TRAFFIC.md section 5, second layer).
+    ///
+    /// A browser that opens a site fetches the document, its stylesheet, its
+    /// script and the icon, in that order, and only then does the page start
+    /// talking to an API. Without this prefix the very first thing a capture
+    /// shows is an authenticated write — a client that materialised out of
+    /// nowhere already knowing the endpoint.
+    ///
+    /// The four paths are the ones every shipped site template serves, they are
+    /// requested **without** credentials (they are the public face of the site,
+    /// see DESIGN.md section 9.3), and a template that lacks one answers `404` —
+    /// which is what a browser sees on a site with a broken link, not a
+    /// fingerprint.
+    ///
+    /// Off by default, like the other second-layer item: it is four extra
+    /// requests of pure overhead on a link that may be metered, and it only
+    /// matters where TLS is terminated upstream.
+    #[serde(default)]
+    pub page_load_prefix: bool,
+}
+
+/// The wire-visible choice of padding shape, as a configuration value.
+///
+/// Deliberately a separate type from `wsnet_session::PaddingShape`: this one is a
+/// schema detail (it must deserialize, and its spelling is part of the
+/// configuration file's contract), while that one is a decision the session crate
+/// owns. Mapping between them lives in the node, which is the only place that sees
+/// both.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PaddingShapeName {
+    /// A flat sample over `0..=padding_max_bytes`.
+    #[default]
+    Uniform,
+    /// Aim at one MSS for small records and a full record for large ones.
+    Web,
 }
 
 impl Default for TransportSection {
@@ -1598,6 +2322,8 @@ impl Default for TransportSection {
             extra_ca_files: Vec::new(),
             user_agent: None,
             padding_max_bytes: 0,
+            padding_shape: PaddingShapeName::Uniform,
+            page_load_prefix: false,
         }
     }
 }
@@ -1883,7 +2609,162 @@ allowed_origins = ["https://a.example.com", "https://b.example.com"]
         ClientConfig::from_toml(text).expect_err("document should be rejected")
     }
 
+    // ------------------------------------------------------------ the site
+
+    /// `server.decoy_site` selects the deployment's face, and a name this build
+    /// does not carry is refused instead of falling back to `builtin`.
+    #[test]
+    fn the_decoy_site_must_be_a_personality_this_build_carries() {
+        let doc = "[server]\nhub_id = \"hub-a\"\ndecoy_site = \"forum\"\n";
+        assert_eq!(
+            ServerConfig::from_toml(doc).unwrap().server.decoy_site,
+            "forum"
+        );
+
+        // The default is the built-in page, and it is in the list.
+        let bare = "[server]\nhub_id = \"hub-a\"\n";
+        assert_eq!(
+            ServerConfig::from_toml(bare).unwrap().server.decoy_site,
+            "builtin"
+        );
+        assert!(SITE_TEMPLATES.contains(&"builtin"));
+
+        // A name nobody embedded fails with the list of names that would work.
+        let bad = "[server]\nhub_id = \"hub-a\"\ndecoy_site = \"forum2\"\n";
+        match server_err(bad) {
+            ConfigError::UnknownSite {
+                field,
+                value,
+                known,
+            } => {
+                assert_eq!(field, "server.decoy_site");
+                assert_eq!(value, "forum2");
+                assert!(known.contains("forum"), "{known}");
+            }
+            other => panic!("expected UnknownSite, got {other:?}"),
+        }
+    }
+
+    /// Every personality in the list is a name a deployment can actually select,
+    /// which means the list is not a wish: it is the same set the Hub embeds.
+    #[test]
+    fn every_listed_personality_is_selectable() {
+        for name in SITE_TEMPLATES {
+            let doc = format!("[server]\nhub_id = \"hub-a\"\ndecoy_site = \"{name}\"\n");
+            assert_eq!(
+                ServerConfig::from_toml(&doc).unwrap().server.decoy_site,
+                name
+            );
+        }
+    }
+
+    /// The failure appearance is not a configuration knob.
+    ///
+    /// §9.1 permits a JSON refusal and `wsnet_site::FailureAppearance` can express
+    /// one, but `{"error":"not_found"}` is a far stronger fingerprint than a
+    /// generic HTML 404: every web server in the world returns some "not found"
+    /// document, while a fixed-shape JSON refusal narrows the deployment to the
+    /// handful of APIs that spell it that way. The schema therefore refuses the
+    /// field outright, rather than documenting a preference nobody enforces.
+    #[test]
+    fn the_failure_appearance_is_not_configurable() {
+        for document in [
+            "[server]\nhub_id = \"hub-a\"\nfailure_appearance = \"json\"\n",
+            "[server]\nhub_id = \"hub-a\"\n[server.site]\nfailure_appearance = \"json\"\n",
+        ] {
+            assert!(
+                ServerConfig::from_toml(document).is_err(),
+                "a failure appearance must not be selectable: {document}"
+            );
+        }
+    }
+
     // ------------------------------------------------------------ samples
+
+    /// `server.portal = false` is the documented opt-out: it turns the Hub back
+    /// into a plain decoy site with no `/portal/` and no `/download/`.
+    #[test]
+    fn the_portal_can_be_turned_off() {
+        let config =
+            ServerConfig::from_toml("[server]\nportal = false\n").expect("the opt-out must parse");
+        assert!(!config.server.portal);
+        // The default is the opposite, so this is a real switch and not a field
+        // that happens to be false everywhere.
+        assert!(ServerSection::default().portal);
+    }
+
+    /// `server.downloads` publishes a build for another platform, by name.
+    ///
+    /// The name is the whole boundary: it is both the URL segment and the saved
+    /// filename, so everything that is not one plain filename must be refused at
+    /// load time rather than become a 404 somebody has to guess about.
+    #[test]
+    fn published_downloads_must_be_plain_unique_names() {
+        let good = r#"
+[server]
+
+[[server.downloads]]
+name = "wsnet-x86_64-pc-windows-gnu.exe"
+path = "/opt/wsnet/downloads/wsnet.exe"
+summary = "Windows 10/11 (x86_64)"
+"#;
+        let config = ServerConfig::from_toml(good).expect("a plain name must parse");
+        assert_eq!(config.server.downloads.len(), 1);
+        assert_eq!(
+            config.server.downloads[0].name,
+            "wsnet-x86_64-pc-windows-gnu.exe"
+        );
+        // The default is "publish nothing extra": a document that never heard of
+        // this key must keep behaving exactly as before.
+        assert!(ServerSection::default().downloads.is_empty());
+
+        for (name, why) in [
+            ("../wsnet.exe", "traversal"),
+            ("sub/wsnet.exe", "a path separator"),
+            ("C:wsnet.exe", "a drive-relative name"),
+            ("wsnet", "the Hub's own image"),
+            ("extension.zip", "the extension archive"),
+            ("", "empty"),
+            ("with space.exe", "whitespace"),
+        ] {
+            let document = format!(
+                "[server]\n\n[[server.downloads]]\nname = \"{name}\"\npath = \"/opt/wsnet/w\"\n"
+            );
+            match server_err(&document) {
+                ConfigError::InvalidDownloadName { field, .. } => {
+                    assert_eq!(field, "server.downloads[0].name", "{why}");
+                }
+                other => panic!("{name} ({why}) was accepted as {other:?}"),
+            }
+        }
+
+        let duplicate = r#"
+[server]
+
+[[server.downloads]]
+name = "wsnet-a"
+path = "/opt/wsnet/a"
+
+[[server.downloads]]
+name = "wsnet-a"
+path = "/opt/wsnet/b"
+"#;
+        assert_eq!(
+            server_err(duplicate),
+            ConfigError::Duplicate {
+                field: "server.downloads[1].name".into(),
+                value: "wsnet-a".into(),
+            }
+        );
+
+        let no_path = "[server]\n\n[[server.downloads]]\nname = \"wsnet-a\"\n";
+        assert_eq!(
+            server_err(no_path),
+            ConfigError::EmptySecretFile {
+                field: "server.downloads[0].path".into(),
+            }
+        );
+    }
 
     #[test]
     fn design_server_sample_parses() {
@@ -1898,6 +2779,10 @@ allowed_origins = ["https://a.example.com", "https://b.example.com"]
             Some(Path::new("state/auth-nonces.sqlite"))
         );
         assert_eq!(config.server.decoy_site, "builtin");
+        // The Hub serves its own browser client and downloads unless the document
+        // says otherwise: an unchanged `server.toml` is a self-contained
+        // deployment, and `portal = false` is the opt-out back to a pure decoy.
+        assert!(config.server.portal);
         assert_eq!(config.nodes.len(), 1);
         assert_eq!(config.nodes[0].id, "client-a");
         assert_eq!(config.nodes[0].key_id, "a-1");
@@ -2055,6 +2940,7 @@ allow = true
         assert_eq!(server.server.hub_id, "hub");
         assert_eq!(server.server.listen, "127.0.0.1:8443");
         assert_eq!(server.server.auth_window_secs, AUTH_WINDOW_DEFAULT_SECS);
+        assert!(server.server.portal);
         assert_eq!(
             server.server.auth_nonce_max_per_node,
             AUTH_NONCE_PER_NODE_MAX
@@ -2072,7 +2958,7 @@ allow = true
         assert!(!client.client.udp_enabled);
         assert_eq!(client.client.udp_max_payload_bytes, UDP_MAX_PAYLOAD_DEFAULT);
         assert_eq!(client.client.udp_queue_ttl_ms, UDP_QUEUE_TTL_DEFAULT_MS);
-        assert_eq!(client.transport.profiles, ["binary"]);
+        assert_eq!(client.transport.profiles, ["json", "html", "js", "css"]);
         assert_eq!(client.transport.max_candidates, MAX_AUTH_CANDIDATES);
         assert_eq!(client.transport.flow_window_bytes, FLOW_WINDOW_BYTES);
         assert_eq!(client.transport.session_window_bytes, SESSION_WINDOW_BYTES);
@@ -2098,7 +2984,7 @@ allow = true
     }
 
     /// DESIGN.md section 6.1: the carrier family is a deployment choice, and
-    /// omitting it must keep the shipped `POST /m` plus `GET /e` pair.
+    /// omitting it must keep the shipped `POST /m` plus `GET /api/stream` pair.
     #[test]
     fn the_client_carrier_defaults_to_auto_and_parses_ws() {
         let default = ClientConfig::from_toml("").expect("an empty document must parse");
@@ -3008,6 +3894,26 @@ listen = "127.0.0.1:18080"
         );
     }
 
+    /// The shipped default is the four HTTP-shaped carriers, and `binary` stays
+    /// one explicit `profiles = ["binary"]` away.
+    ///
+    /// Persona simulation is the default (DESIGN.md section 6.4), so a document
+    /// that says nothing must not land on the bare POST carrier; a deployment
+    /// that wants the old shape must still be able to name it.
+    #[test]
+    fn the_default_profiles_are_the_four_http_shaped_carriers() {
+        let client = ClientConfig::from_toml("").expect("an empty document must parse");
+        assert_eq!(
+            client.transport.profiles,
+            ["json", "html", "js", "css"],
+            "an omitted `profiles` key must default to the four HTTP-shaped profiles"
+        );
+
+        let binary = "[client]\nnode_id = \"client-a\"\n\n[transport]\nprofiles = [\"binary\"]\n";
+        let client = ClientConfig::from_toml(binary).expect("an explicit binary profile parses");
+        assert_eq!(client.transport.profiles, ["binary"]);
+    }
+
     /// §5.1 has exactly one authority per `hub_id`, and all three spellings of it are
     /// alternatives.
     ///
@@ -3284,5 +4190,125 @@ allow = true
         let minimal = ClientConfig::from_toml("").unwrap();
         let text = toml::to_string(&minimal).unwrap();
         assert_eq!(ClientConfig::from_toml(&text).unwrap(), minimal);
+    }
+
+    // ----------------------------------------------------------- gate / admin
+
+    /// The whole point of the gate is that a deployment which never asked for one
+    /// behaves exactly as it did before, so an empty document must be ungated.
+    #[test]
+    fn an_empty_server_document_has_no_gate() {
+        let config = ServerConfig::from_toml("[server]\nhub_id = \"hub-a\"\n").unwrap();
+        assert!(!config.server.gate.is_enabled());
+        assert!(config.server.gate.protect_portal);
+        assert!(config.server.gate.enter);
+        assert!(!config.server.enroll.enabled);
+        assert!(!config.server.admin.is_enabled());
+        assert_eq!(config.server.admin.bind_address(), "127.0.0.1:18444");
+    }
+
+    #[test]
+    fn the_gate_takes_one_key_source() {
+        let both = "[server]\nhub_id = \"hub-a\"\n\n[server.gate]\nkey = \"0123456789abcdef\"\nkey_file = \"g.key\"\n";
+        assert!(matches!(
+            ServerConfig::from_toml(both),
+            Err(ConfigError::InvalidValue { .. })
+        ));
+
+        let short = "[server]\nhub_id = \"hub-a\"\n\n[server.gate]\nkey = \"short\"\n";
+        match ServerConfig::from_toml(short) {
+            Err(ConfigError::InvalidValue { field, .. }) => assert_eq!(field, "server.gate.key"),
+            other => panic!("a 5-character gate key must be refused, got {other:?}"),
+        }
+
+        let fine = "[server]\nhub_id = \"hub-a\"\n\n[server.gate]\nkey = \"0123456789abcdef\"\n";
+        let config = ServerConfig::from_toml(fine).unwrap();
+        assert!(config.server.gate.is_enabled());
+        assert_eq!(
+            config.server.gate.resolve_key().unwrap().as_deref(),
+            Some("0123456789abcdef")
+        );
+    }
+
+    /// The old `carrier_token_ttl_secs` knob is gone with the token itself. A
+    /// deployment that still has it configured must not silently keep a setting
+    /// that no longer does anything: the schema rejects the unknown field, which
+    /// is how the operator learns the behaviour changed.
+    #[test]
+    fn the_retired_carrier_token_knob_is_refused_loudly() {
+        let stale = "[server]\nhub_id = \"hub-a\"\n\n[server.gate]\nkey = \"0123456789abcdef\"\ncarrier_token_ttl_secs = 60\n";
+        assert!(
+            ServerConfig::from_toml(stale).is_err(),
+            "a retired knob must not be ignored"
+        );
+        let current = "[server]\nhub_id = \"hub-a\"\n\n[server.gate]\nkey = \"0123456789abcdef\"\n";
+        let config = ServerConfig::from_toml(current).unwrap();
+        assert!(config.server.gate.is_enabled());
+        assert!(config.server.gate.protect_portal);
+        assert!(config.server.gate.enter);
+    }
+    /// Enrollment is an approval queue. Without the gate it is a queue of
+    /// strangers, so the schema refuses to build one.
+    #[test]
+    fn enrollment_requires_the_gate() {
+        let ungated = "[server]\nhub_id = \"hub-a\"\n\n[server.enroll]\nenabled = true\n";
+        match ServerConfig::from_toml(ungated) {
+            Err(ConfigError::InvalidValue { field, .. }) => assert_eq!(field, "server.enroll"),
+            other => panic!("enrollment without a gate must be refused, got {other:?}"),
+        }
+
+        let gated = "[server]\nhub_id = \"hub-a\"\n\n[server.gate]\nkey = \"0123456789abcdef\"\n\n[server.enroll]\nstate_file = \"enroll.json\"\n";
+        let config = ServerConfig::from_toml(gated).unwrap();
+        // Present section means on: the operator wrote it down.
+        assert!(config.server.enroll.enabled);
+        assert_eq!(
+            config.server.enroll.state_file.as_deref(),
+            Some(Path::new("enroll.json"))
+        );
+    }
+
+    /// The page that mints PSKs must not be reachable by default, and must not be
+    /// started without a credential even by accident.
+    #[test]
+    fn the_admin_listener_needs_a_key_and_an_allowlist() {
+        let no_key = "[server]\nhub_id = \"hub-a\"\n\n[server.admin]\nlisten = \"0.0.0.0:18444\"\n";
+        match ServerConfig::from_toml(no_key) {
+            Err(ConfigError::InvalidValue { field, .. }) => assert_eq!(field, "server.admin"),
+            other => panic!("an admin listener with no key must be refused, got {other:?}"),
+        }
+
+        let exposed = "[server]\nhub_id = \"hub-a\"\n\n[server.admin]\nlisten = \"0.0.0.0:18444\"\nkey = \"0123456789abcdef\"\n";
+        assert!(
+            ServerConfig::from_toml(exposed).is_err(),
+            "a non-loopback admin listener must name its allowlist"
+        );
+
+        let ok = "[server]\nhub_id = \"hub-a\"\n\n[server.admin]\nlisten = \"0.0.0.0:18444\"\nkey = \"0123456789abcdef\"\nallow_from = [\"10.0.0.0/8\"]\n";
+        let config = ServerConfig::from_toml(ok).unwrap();
+        assert!(config.server.admin.is_enabled());
+        assert_eq!(config.server.admin.bind_address(), "0.0.0.0:18444");
+    }
+
+    /// The gate key rides in a header, so the client carries it per Hub and may
+    /// read it from a file that can be rotated without touching the document.
+    #[test]
+    fn a_client_entry_carries_its_hubs_gate_key() {
+        let text = "[client]\nnode_id = \"client-a\"\n\n[[servers]]\nhub_id = \"hub-a\"\nurl = \"https://a.example.com\"\nkey_id = \"a-1\"\nsecret_file = \"a.key\"\ngate = \" 0123456789abcdef \"\n";
+        let config = ClientConfig::from_toml(text).unwrap();
+        assert_eq!(
+            config.servers[0].resolve_gate().unwrap().as_deref(),
+            Some("0123456789abcdef"),
+            "a pasted key keeps its surrounding whitespace out of the comparison"
+        );
+
+        let both = "[client]\n\n[[servers]]\nhub_id = \"hub-a\"\nurl = \"https://a.example.com\"\nkey_id = \"a-1\"\nsecret_file = \"a.key\"\ngate = \"x\"\ngate_file = \"g\"\n";
+        assert!(matches!(
+            ClientConfig::from_toml(both),
+            Err(ConfigError::ConflictingFields { .. })
+        ));
+
+        let ungated = "[client]\n\n[[servers]]\nhub_id = \"hub-a\"\nurl = \"https://a.example.com\"\nkey_id = \"a-1\"\nsecret_file = \"a.key\"\n";
+        let config = ClientConfig::from_toml(ungated).unwrap();
+        assert_eq!(config.servers[0].resolve_gate().unwrap(), None);
     }
 }

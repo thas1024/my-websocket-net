@@ -155,6 +155,11 @@ priority = 1
 
 [router]
 final = "server"
+
+# The automatic fallback this test observes on the wire is the `/m` POST pair,
+# so the carrier is pinned rather than inherited from the shipped default.
+[transport]
+profiles = ["binary"]
 "#)).expect("parse Node config");
         let node = Node::build(client_config, NodeOptions::default()
             .with_transport(Arc::new(WsTransportFactory::new()))).unwrap();

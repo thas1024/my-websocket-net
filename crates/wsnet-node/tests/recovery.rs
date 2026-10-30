@@ -821,6 +821,106 @@ fn zero_credit_pattern_byte(offset: usize) -> u8 {
     (offset.wrapping_mul(31).wrapping_add(offset >> 3) ^ 0x5a) as u8
 }
 
+type ZeroCreditSample = (wsnet_session::StreamNumbers, wsnet_session::StreamNumbers);
+
+/// Pair two read-only endpoint snapshots only after the observed tail arrived.
+/// This does not read the application, mutate protocol state, or extend a peer deadline.
+async fn settled_zero_credit_sample(
+    mut read_sender: impl FnMut() -> Option<wsnet_session::StreamNumbers>,
+    mut read_receiver: impl FnMut() -> Option<wsnet_session::StreamNumbers>,
+    limit: Duration,
+) -> Result<ZeroCreditSample, String> {
+    let started = tokio::time::Instant::now();
+    let deadline = started + limit;
+    let mut waited = false;
+    loop {
+        let before = read_sender().ok_or("Hub sender disappeared during zero-credit sampling")?;
+        let receiver =
+            read_receiver().ok_or("Node receiver disappeared during zero-credit sampling")?;
+        let sender = read_sender().ok_or("Hub sender disappeared after receiver sampling")?;
+        if before.send_offset == sender.send_offset
+            && before.send_limit == sender.send_limit
+            && sender.send_offset == sender.send_limit
+            && sender.send_offset == receiver.received_offset
+            && receiver.reorder_bytes == 0
+            && receiver.received_offset > receiver.consumed_offset
+        {
+            if waited {
+                eprintln!(
+                    "R06_HOLD_SAMPLE_SETTLED waited_ms={} sent={} received={} consumed={} limit={}",
+                    started.elapsed().as_millis(),
+                    sender.send_offset,
+                    receiver.received_offset,
+                    receiver.consumed_offset,
+                    sender.send_limit
+                );
+            }
+            return Ok((sender, receiver));
+        }
+        if !waited {
+            eprintln!("R06_HOLD_SAMPLE_IN_FLIGHT before={before:?} after={sender:?} receiver={receiver:?}");
+        }
+        waited = true;
+        if tokio::time::Instant::now() >= deadline {
+            return Err(format!("zero-credit snapshot did not converge: before={before:?} after={sender:?} receiver={receiver:?}"));
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
+
+#[tokio::test]
+async fn zero_credit_sampler_waits_for_the_in_flight_tail_and_rejects_a_persistent_gap() {
+    use wsnet_session::StreamNumbers;
+    let sender = StreamNumbers {
+        stream_id: 1,
+        send_offset: 466_944,
+        send_limit: 466_944,
+        peer_received: 425_984,
+        retransmit_bytes: 40_960,
+        ..StreamNumbers::default()
+    };
+    let pending = StreamNumbers {
+        stream_id: 1,
+        received_offset: 425_984,
+        consumed_offset: 204_800,
+        limit_offset: 466_944,
+        ..StreamNumbers::default()
+    };
+    let arrived = StreamNumbers {
+        received_offset: 466_944,
+        ..pending
+    };
+    let mut reads = 0;
+    let sample = settled_zero_credit_sample(
+        || Some(sender),
+        || {
+            reads += 1;
+            Some(if reads == 1 { pending } else { arrived })
+        },
+        Duration::from_secs(1),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        sample,
+        (sender, arrived),
+        "a legitimate in-flight snapshot is not a data-loss verdict"
+    );
+    assert_eq!(reads, 2, "the observer actually waits for convergence");
+    assert!(
+        settled_zero_credit_sample(|| Some(sender), || Some(pending), Duration::ZERO)
+            .await
+            .is_err(),
+        "a persistent gap cannot be waved through or waited on indefinitely"
+    );
+    assert!(
+        settled_zero_credit_sample(|| None, || Some(arrived), Duration::from_secs(1))
+            .await
+            .is_err(),
+        "losing the original stream is an immediate failure, not a new session"
+    );
+}
+
 /// R06: real H2N protocol-credit backpressure with no network loss.
 ///
 /// The SOCKS application deliberately does not read until the Hub sender's real
@@ -1081,15 +1181,16 @@ async fn zero_credit_backpressure_is_not_missing_data() {
         let mut last_complete_at = hold_started;
         while hold_started.elapsed() < Duration::from_secs(13) {
             tokio::time::sleep(Duration::from_secs(1)).await;
-            let sender = rig
-                .rig()
-                .hub
-                .hub
-                .stream_numbers("client-a", stream_id)
-                .expect("Hub sender remains live through the proof hold");
-            let receiver = session
-                .stream_numbers(stream_id)
-                .expect("Node receiver remains live through the proof hold");
+            // Zero credit is a protocol state, not a cross-endpoint atomic
+            // snapshot. The local TCP kernel may accept a little more data while
+            // the app stays paused, returning credit that the sender immediately
+            // spends. Wait for that *real in-flight tail* to arrive before making
+            // the original no-gap assertions; a persistent gap still fails here.
+            let (sender, receiver) = settled_zero_credit_sample(
+                || rig.rig().hub.hub.stream_numbers("client-a", stream_id),
+                || session.stream_numbers(stream_id),
+                Duration::from_secs(3),
+            ).await.expect("the real zero-credit endpoints must converge without reading the app");
             let counters = session.liability_counters();
             let node_lifecycle = session.stream_lifecycle_counts();
             let hub_lifecycle = rig

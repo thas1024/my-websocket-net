@@ -34,14 +34,19 @@ use crate::node::NodeError;
 
 /// The `binary` carrier's path: the section 4.4 bootstrap and data POST.
 pub const BINARY_PATH: &str = "/m";
-/// The JSON API profile path (DESIGN.md section 6.4).
-pub const JSON_PATH: &str = "/transport/api";
-/// The HTML profile path (DESIGN.md section 6.4).
-pub const PAGE_PATH: &str = "/transport/page";
-/// The JavaScript profile path (DESIGN.md section 6.4).
-pub const SCRIPT_PATH: &str = "/transport/script";
-/// The CSS profile path (DESIGN.md section 6.4).
-pub const STYLE_PATH: &str = "/transport/style";
+/// The JSON API profile path (DESIGN.md section 6.4, TRAFFIC.md section 2).
+///
+/// The four profile paths are named after the resources a real site serves, not
+/// after this transport: a captured request line is one of the few things a
+/// reverse proxy's access log records, and `/transport/page` is a sentence about
+/// the deployment. `/static/…` and `/api/events` are sentences about a website.
+pub const JSON_PATH: &str = "/api/events";
+/// The HTML profile path (DESIGN.md section 6.4, TRAFFIC.md section 2).
+pub const PAGE_PATH: &str = "/static/app.html";
+/// The JavaScript profile path (DESIGN.md section 6.4, TRAFFIC.md section 2).
+pub const SCRIPT_PATH: &str = "/static/app.js";
+/// The CSS profile path (DESIGN.md section 6.4, TRAFFIC.md section 2).
+pub const STYLE_PATH: &str = "/static/app.css";
 
 /// This build's stable application identifier.
 pub const DEFAULT_USER_AGENT: &str = concat!("wsnet/", env!("CARGO_PKG_VERSION"));
@@ -70,6 +75,31 @@ pub fn path_for_carrier(carrier: Carrier) -> Option<&'static str> {
         Carrier::CssProfile => Some(STYLE_PATH),
         Carrier::Ws | Carrier::Sse => None,
     }
+}
+
+/// The carrier a session uses for its **uplink** (client → Hub).
+///
+/// TRAFFIC.md section 6 item 7. A real page's `/static/*` requests are reads, and
+/// its writes all land on one API endpoint — so a captured session that `POST`s
+/// to `/static/app.css` is a sentence no website says. The three template
+/// profiles therefore describe the **downlink** only; everything the client
+/// writes goes to the JSON API path.
+///
+/// `binary` and `json` are already API-shaped and keep their own path, and the
+/// non-POST carriers (`ws`/`sse`) never reach the HTTP transport at all.
+pub fn uplink_carrier(carrier: Carrier) -> Carrier {
+    match carrier {
+        Carrier::HtmlProfile | Carrier::JsProfile | Carrier::CssProfile => Carrier::JsonProfile,
+        other => other,
+    }
+}
+
+/// The path a session's uplink lands on.
+///
+/// Only meaningful for the POST-shaped carriers; `ws`/`sse` have no HTTP uplink,
+/// and `BINARY_PATH` is the fallback they would get if a caller ever asked.
+pub fn uplink_path(carrier: Carrier) -> &'static str {
+    path_for_carrier(uplink_carrier(carrier)).unwrap_or(BINARY_PATH)
 }
 
 /// The configured profile list, as carriers.
@@ -228,6 +258,76 @@ mod tests {
             path_for_carrier(plan.select("h", "https://x")),
             Some(BINARY_PATH)
         );
+    }
+
+    /// The configuration default is the four HTTP-shaped carriers, end to end.
+    ///
+    /// `default_profiles()` lives in the config crate and `carrier_for_profile`
+    /// lives here; this pins the two together so a change on either side cannot
+    /// silently put the shipped default back on the bare POST carrier.
+    #[test]
+    fn the_configuration_default_selects_an_http_shaped_carrier() {
+        let names = wsnet_config::TransportSection::default().profiles;
+        assert_eq!(names, ["json", "html", "js", "css"]);
+        let plan = ProfilePlan::from_names(&names).expect("the default set is valid");
+        assert_eq!(
+            plan.carriers(),
+            [
+                Carrier::JsonProfile,
+                Carrier::HtmlProfile,
+                Carrier::JsProfile,
+                Carrier::CssProfile,
+            ]
+        );
+        for (hub, url) in [
+            ("hub-a", "https://hub-a.test"),
+            ("hub-b", "https://hub-b.test"),
+            ("", ""),
+        ] {
+            let carrier = plan.select(hub, url);
+            assert_ne!(
+                carrier,
+                Carrier::Post,
+                "the shipped default must not select the binary carrier"
+            );
+            let path = path_for_carrier(carrier).expect("a POST-shaped profile");
+            assert_ne!(path, BINARY_PATH);
+        }
+    }
+
+    /// TRAFFIC.md section 6 item 7: the template profiles are downlink-only.
+    ///
+    /// A website reads `/static/*` and writes to one API endpoint. If the client
+    /// POSTs to `/static/app.css`, the capture says something no site says — so
+    /// the uplink of every template profile is the JSON API carrier, and only
+    /// the two API-shaped carriers keep their own path.
+    #[test]
+    fn the_template_profiles_write_to_the_api_path_and_keep_their_own_for_reads() {
+        for carrier in [
+            Carrier::HtmlProfile,
+            Carrier::JsProfile,
+            Carrier::CssProfile,
+        ] {
+            assert_eq!(uplink_carrier(carrier), Carrier::JsonProfile);
+            assert_eq!(uplink_path(carrier), JSON_PATH);
+            // The downlink path is untouched: the profile still *serves* its own
+            // resource on reads, which is what makes the pair plausible.
+            assert_ne!(path_for_carrier(carrier), Some(JSON_PATH));
+        }
+        // The API-shaped carriers are already right and must not move.
+        assert_eq!(uplink_carrier(Carrier::JsonProfile), Carrier::JsonProfile);
+        assert_eq!(uplink_path(Carrier::JsonProfile), JSON_PATH);
+        assert_eq!(uplink_carrier(Carrier::Post), Carrier::Post);
+        assert_eq!(uplink_path(Carrier::Post), BINARY_PATH);
+        // No configured profile may ever send a write to a `/static/` path.
+        for name in ["binary", "json", "html", "js", "css"] {
+            let carrier = carrier_for_profile(name).expect("a supported profile");
+            assert!(
+                !uplink_path(carrier).starts_with("/static/"),
+                "{name} would write to {}",
+                uplink_path(carrier)
+            );
+        }
     }
 
     #[test]
