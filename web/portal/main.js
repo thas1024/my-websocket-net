@@ -707,7 +707,13 @@ async function viaExitNode() {
     stream = link.openService(node, service);
     await stream.opened;
   } catch (e) {
-    out.textContent = '打开被拒绝：' + e.message;
+    // `session-link` already prefixes a refusal from the Hub, so adding the
+    // prefix unconditionally produced "打开被拒绝：打开被拒绝：no acl rule
+    // permits this access" — the one sentence an operator reads when a rule is
+    // missing, saying everything twice.
+    out.textContent = e.message.startsWith('打开被拒绝')
+      ? e.message
+      : '打开被拒绝：' + e.message;
     return;
   }
   const head =
@@ -747,7 +753,13 @@ async function openWsThroughExit(node, service, url) {
     });
     await stream.opened;
   } catch (e) {
-    out.textContent = '打开被拒绝：' + e.message;
+    // `session-link` already prefixes a refusal from the Hub, so adding the
+    // prefix unconditionally produced "打开被拒绝：打开被拒绝：no acl rule
+    // permits this access" — the one sentence an operator reads when a rule is
+    // missing, saying everything twice.
+    out.textContent = e.message.startsWith('打开被拒绝')
+      ? e.message
+      : '打开被拒绝：' + e.message;
     return;
   }
   wsStream = stream;
