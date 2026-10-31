@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "wsnet 出口扩展臂",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "wsnet 浏览器客户端的特权出口载体。代表门户向任意目标执行免跨域请求，并且能在标签页关闭后把会话托管到后台（docs/RESEARCH-BROWSER-CLIENT.md §10）。",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "offscreen"],
