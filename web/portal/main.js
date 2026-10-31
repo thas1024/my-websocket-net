@@ -382,6 +382,11 @@ function listenArm() {
       if (d.payload.why !== 'origin-not-trusted' && $('pair-ui').hidden) showPairing();
     } else if (d.payload.op === 'ARM_DISCONNECTED') {
       armPaired = false;
+      // Allow the next `ARM_PRESENT` to auto-pair again: a re-announce (e.g.
+      // after the page returns from the back/forward cache, or after the
+      // worker was recycled) comes with a brand-new Port that is not paired,
+      // so the once-per-page guard must not suppress the fresh handshake.
+      armAutoPair = false;
       setState('arm-state', '扩展已断开', 'disconnected');
       // A background session cannot outlive the extension, so stop pretending
       // it might: the next status poll would only time out.

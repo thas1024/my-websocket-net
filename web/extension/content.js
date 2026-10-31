@@ -32,6 +32,10 @@
       window.postMessage({ source: PORT_TOKEN, payload: msg }, window.location.origin);
     });
     port.onDisconnect.addListener(() => {
+      // Mandatory read: a disconnect the page did not cause (worker killed,
+      // extension reload) carries a `lastError`, and leaving it unread logs
+      // "Unchecked runtime.lastError" in the page's console.
+      void chrome.runtime.lastError;
       port = null;
       window.postMessage(
         { source: PORT_TOKEN, payload: { op: 'ARM_DISCONNECTED' } },
@@ -40,6 +44,40 @@
     });
     return port;
   }
+
+  /// Close the channel ourselves before the browser tears it down for us.
+  /// When this page is navigated away it goes into the back/forward cache, and
+  /// Chrome closes any extension port it holds *with an error* — the source of
+  /// "Unchecked runtime.lastError: The page keeping the extension port is moved
+  /// into back/forward cache…". Disconnecting on `pagehide` is correct in every
+  /// case (the document is leaving either way), and it makes the close an
+  /// ordinary one instead of a bfcache eviction. Telling the page here (rather
+  /// than relying on `onDisconnect`, which does not fire for the side that
+  /// initiated it) lets the driver reset its pairing state immediately.
+  function dropPort() {
+    if (!port) return;
+    try {
+      port.disconnect();
+    } catch {
+      /* already gone */
+    }
+    port = null;
+    window.postMessage(
+      { source: PORT_TOKEN, payload: { op: 'ARM_DISCONNECTED' } },
+      window.location.origin,
+    );
+  }
+
+  window.addEventListener('pagehide', dropPort);
+
+  // Restored from the back/forward cache: the same script instance resumes,
+  // but its port (dropped above) and trust answer are history. Re-probe and
+  // re-announce so the driver re-pairs without a reload.
+  window.addEventListener('pageshow', (ev) => {
+    if (!ev.persisted) return;
+    trusted = null;
+    refreshTrust();
+  });
 
   function announce() {
     // `version` is how the page knows which control calls exist. An older

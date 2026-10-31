@@ -472,19 +472,37 @@ chrome.runtime.onConnect.addListener((port) => {
     return;
   }
   armFor(port);
-  port.onDisconnect.addListener(() => arms.delete(port));
+  port.onDisconnect.addListener(() => {
+    // Mandatory read: when the page holding its end of the port is navigated
+    // into the back/forward cache (or closed), Chrome disconnects with an
+    // error — leaving it unread logs "Unchecked runtime.lastError: The page
+    // keeping the extension port is moved into back/forward cache…" here.
+    void chrome.runtime.lastError;
+    arms.delete(port);
+    // Every stream dialled through this port is now undeliverable. Abort the
+    // live fetch/socket and drop the bookkeeping, or the response pumps keep
+    // writing into a dead channel until the target closes on its own.
+    for (const [stream_id, s] of streams) {
+      if (s.port !== port) continue;
+      streams.delete(stream_id);
+      try {
+        s.controller?.abort();
+        s.ws?.close();
+      } catch {}
+    }
+  });
   port.onMessage.addListener(async (msg) => {
     // Control calls come back on the same Port as the frames, so a page needs
     // one channel and one trust decision for both. `handleCtl` does the gate.
     if (msg?.op === 'CTL') {
       const reply = await handleCtl(origin, msg.payload);
-      port.postMessage({ op: 'CTL_REPLY', req_id: msg.req_id, ...reply });
+      post(port, { op: 'CTL_REPLY', req_id: msg.req_id, ...reply });
       return;
     }
     if (msg?.op === 'PAIR') {
       if (!(await isTrusted(origin))) {
         await notePending(origin);
-        port.postMessage({ op: 'PAIR_FAILED', why: 'origin-not-trusted', origin });
+        post(port, { op: 'PAIR_FAILED', why: 'origin-not-trusted', origin });
         return;
       }
       // The portal's pairing code is a UI affordance, not a credential: the
@@ -492,11 +510,11 @@ chrome.runtime.onConnect.addListener((port) => {
       // there is nothing to persist here — but the fact that *this tab's* arm
       // went live is worth remembering, because the popup reports it.
       armFor(port).paired = true;
-      port.postMessage({ op: 'PAIRED', origin });
+      post(port, { op: 'PAIRED', origin });
       return;
     }
     if (!(await isTrusted(origin))) {
-      port.postMessage({ op: 'UNAUTHORIZED', origin });
+      post(port, { op: 'UNAUTHORIZED', origin });
       return;
     }
     routeFrame(port, msg);
@@ -504,6 +522,17 @@ chrome.runtime.onConnect.addListener((port) => {
 });
 
 // ---- frame routing ---------------------------------------------------------
+
+/// Deliver one message over an arm Port. The page's end can die at any moment
+/// between our frames (navigation, back/forward cache, tab close) — posting to
+/// such a port throws, and every late pump below this point (response body
+/// chunks, WebSocket relays, control replies) would surface as unhandled
+/// errors. A dead port has no one left to tell; swallow and move on.
+function post(port, msg) {
+  try {
+    port.postMessage(msg);
+  } catch {}
+}
 
 async function routeFrame(port, frame) {
   const { stream_id, op } = frame;
@@ -529,10 +558,10 @@ async function routeFrame(port, frame) {
         await reset(stream_id);
         break;
       default:
-        port.postMessage({ stream_id, seq: frame.seq, op: 'RESET', why: 'unknown-op' });
+        post(port, { stream_id, seq: frame.seq, op: 'RESET', why: 'unknown-op' });
     }
   } catch (err) {
-    port.postMessage({ stream_id, seq: frame.seq, op: 'RESET', why: String(err) });
+    post(port, { stream_id, seq: frame.seq, op: 'RESET', why: String(err) });
   }
 }
 
@@ -573,7 +602,7 @@ async function dial(port, stream_id, frame) {
 async function sendMeta(port, stream_id, res) {
   const headers = [];
   res.headers.forEach((v, k) => headers.push([k, v]));
-  port.postMessage({ stream_id, op: 'META', status: res.status, headers });
+  post(port, { stream_id, op: 'META', status: res.status, headers });
 }
 
 async function pumpResponse(port, stream_id, res) {
@@ -582,9 +611,9 @@ async function pumpResponse(port, stream_id, res) {
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    port.postMessage({ stream_id, op: 'DATA', data: b64(value) });
+    post(port, { stream_id, op: 'DATA', data: b64(value) });
   }
-  port.postMessage({ stream_id, op: 'EOF' });
+  post(port, { stream_id, op: 'EOF' });
 }
 
 async function onData(stream_id, frame) {
@@ -655,7 +684,7 @@ function dialWs(port, stream_id, addr) {
   const state = { ws, port, queue: [] };
   streams.set(stream_id, state);
   ws.onopen = () => {
-    port.postMessage({ stream_id, op: 'META', status: 101, headers: [] });
+    post(port, { stream_id, op: 'META', status: 101, headers: [] });
     for (const bytes of state.queue.splice(0)) {
       try {
         ws.send(bytes);
@@ -669,11 +698,11 @@ function dialWs(port, stream_id, addr) {
     // answers in text would otherwise be forwarded as zero bytes.
     const bytes =
       typeof ev.data === 'string' ? new TextEncoder().encode(ev.data) : new Uint8Array(ev.data);
-    port.postMessage({ stream_id, op: 'DATA', data: b64(bytes) });
+    post(port, { stream_id, op: 'DATA', data: b64(bytes) });
   };
-  ws.onerror = () => port.postMessage({ stream_id, op: 'RESET', why: 'ws-error' });
+  ws.onerror = () => post(port, { stream_id, op: 'RESET', why: 'ws-error' });
   ws.onclose = () => {
-    port.postMessage({ stream_id, op: 'EOF' });
+    post(port, { stream_id, op: 'EOF' });
     streams.delete(stream_id);
   };
 }

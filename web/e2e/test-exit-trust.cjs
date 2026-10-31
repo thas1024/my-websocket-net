@@ -250,9 +250,16 @@ function check(label, ok, detail) {
   // Two probes are expected to miss: the browser's automatic `/favicon.ico`
   // (the portal carries an inline icon) and `/bootstrap.json` (only `wsnet
   // portal` serves it; a Hub-served portal is supposed to get a 404 there).
-  // Anything else means a real asset is absent.
+  // `/api/peers` and `/api/carrier-token` are registered by the Hub only when
+  // the gate (and, for peers, `expose_peers`) is on — a plain page probe
+  // against a non-Hub server 404s *by design* and the portal renders its own
+  // copy for it. Anything else means a real asset is absent.
   const realMisses = misses.filter(
-    (rel) => rel !== '/favicon.ico' && rel !== '/bootstrap.json',
+    (rel) =>
+      rel !== '/favicon.ico' &&
+      rel !== '/bootstrap.json' &&
+      rel !== '/api/peers' &&
+      rel !== '/api/carrier-token',
   );
   check('every asset the portal asks for exists', realMisses.length === 0, realMisses.join(', '));
   await ctx.close();

@@ -24,6 +24,9 @@
       window.postMessage({ source: TOKEN, payload: msg }, window.location.origin);
     });
     port.onDisconnect.addListener(() => {
+      // Mandatory read: an unclean disconnect (worker killed) carries a
+      // `lastError`, and leaving it unread logs "Unchecked runtime.lastError".
+      void chrome.runtime.lastError;
       port = null;
       // Tell whoever is driving the arm that it went away, so a pending call
       // fails instead of waiting for a reply that cannot arrive.
