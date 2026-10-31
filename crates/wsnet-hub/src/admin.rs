@@ -322,10 +322,22 @@ struct IndexBody {
 
 /// Everything the page shows, in one call.
 ///
-/// One document rather than three endpoints because the page renders the three
-/// tables together: three requests would let an approval land between two of them
-/// and leave the page showing a request that no longer exists.
+/// One document rather than several endpoints because the page renders the tables
+/// together: three requests would let an approval land between two of them and
+/// leave the page showing a request that no longer exists. The live directory is
+/// here for the same reason — a rule is written against node and service names,
+/// and an operator who has to type them from memory gets them wrong.
+///
+/// The directory is *not* gated by `server.gate.expose_peers`. That switch exists
+/// because the gate key is shared by every client, so an unfiltered node list on
+/// the client port would let any of them enumerate the rest. This port has its own
+/// credential and only the operator holds it, which is exactly the audience the
+/// list is for.
 async fn api_state(axum::extract::State(hub): axum::extract::State<Arc<Hub>>) -> Response {
+    // Unfiltered on purpose: the page must be able to name a node that publishes
+    // nothing (it is still a valid ACL `caller`), and a service the operator may
+    // not reach (they are about to write the rule that lets them).
+    let online = hub.peer_directory();
     let Some(enrollment) = hub.enrollment() else {
         return json(
             StatusCode::OK,
@@ -334,6 +346,7 @@ async fn api_state(axum::extract::State(hub): axum::extract::State<Arc<Hub>>) ->
                 "nodes": [],
                 "acl": [],
                 "enrollment": false,
+                "online": online,
             }),
         );
     };
@@ -344,6 +357,7 @@ async fn api_state(axum::extract::State(hub): axum::extract::State<Arc<Hub>>) ->
             "requests": redacted(&enrollment.list(hub.wall_secs())),
             "nodes": redacted(&enrollment.nodes()),
             "acl": enrollment.acl_rules(),
+            "online": online,
         }),
     )
 }

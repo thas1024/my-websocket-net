@@ -1,6 +1,6 @@
 // The management page's driver.
 //
-// Three rules shape it:
+// Four rules shape it:
 //
 //   * one call loads everything (`GET /api/state`), and every mutation re-reads
 //     it, so the tables never disagree with the Hub;
@@ -8,9 +8,17 @@
 //     can be triggered by a link somebody sent them;
 //   * no inline HTML is ever built from Hub-supplied strings — cells are filled
 //     with `textContent`, so a node id like `<img onerror=…>` is displayed rather
-//     than executed.
+//     than executed;
+//   * the rule form shows only the fields the chosen action reads. A rule matches
+//     on *every* field it states, so an extra field is not harmless: it makes the
+//     rule silently never match. Which is why the form hides what it does not use
+//     and the submit handler never sends it.
 
 const status = document.getElementById('status');
+
+/// The last `/api/state` document. Kept so the service suggestions can follow the
+/// node the operator is typing without another round trip.
+let latest = { requests: [], nodes: [], acl: [], online: [] };
 
 /// Writes the one status line: the Chinese text a person reads, plus a stable
 /// token on `data-state` (the e2e suite matches the token, never the prose).
@@ -150,13 +158,59 @@ function renderNodes(nodes) {
   }
 }
 
+/// The live directory: one row per published service, so a node that publishes
+/// three of them is three rows and the names are easy to copy into a rule.
+///
+/// A node with no services still gets a row. It is the case an operator is most
+/// likely to be confused by — "the node is connected, why is nothing listed?" —
+/// and an absent row would read as "not connected" instead of "connected, but
+/// publishing nothing".
+function renderOnline(online) {
+  const body = document.getElementById('online');
+  body.replaceChildren();
+  let rows = 0;
+  for (const node of online) {
+    const services = node.services || [];
+    if (!services.length) {
+      const row = document.createElement('tr');
+      cell(row, node.node_id);
+      cell(row, '（在线，未发布服务）', 'muted');
+      cell(row, '—');
+      cell(row, '—');
+      body.appendChild(row);
+      rows += 1;
+      continue;
+    }
+    for (const service of services) {
+      const row = document.createElement('tr');
+      cell(row, node.node_id);
+      cell(row, service.service_name);
+      cell(row, service.proto || '—');
+      cell(row, service.revision ?? '—');
+      body.appendChild(row);
+      rows += 1;
+    }
+  }
+  document.getElementById('online-empty').hidden = rows > 0;
+}
+
 function describe(rule) {
   const parts = [];
-  if (rule.node) parts.push(`节点 ${rule.node}`);
-  if (rule.service) parts.push(`服务 ${rule.service}`);
-  if (rule.host_cidr) parts.push(rule.host_cidr);
-  if (rule.ports && rule.ports.length) parts.push(`端口 ${rule.ports.join(',')}`);
-  if (rule.proto) parts.push(rule.proto);
+  if (rule.action === 'connect_service') {
+    if (rule.node) parts.push(rule.node);
+    if (rule.service) parts.push(rule.service);
+  } else if (rule.action === 'connect_node_address') {
+    if (rule.node) parts.push(`${rule.node} 的内网`);
+    if (rule.host_cidr) parts.push(rule.host_cidr);
+    if (rule.ports && rule.ports.length) parts.push(`端口 ${rule.ports.join(',')}`);
+    if (rule.proto) parts.push(rule.proto);
+  } else if (rule.action === 'connect_address') {
+    if (rule.host_cidr) parts.push(rule.host_cidr);
+    if (rule.ports && rule.ports.length) parts.push(`端口 ${rule.ports.join(',')}`);
+    if (rule.proto) parts.push(rule.proto);
+  } else if (rule.action === 'relay') {
+    parts.push('仅中转能力');
+  }
   return parts.length ? parts.join(' · ') : '—';
 }
 
@@ -183,41 +237,178 @@ function renderAcl(rules) {
   });
 }
 
-async function refresh() {
-  const state = await api('/api/state');
-  renderRequests(state.requests || []);
-  renderNodes(state.nodes || []);
-  renderAcl(state.acl || []);
+// ---------------------------------------------------------------------------
+// The rule form
+// ---------------------------------------------------------------------------
+
+const actionSelect = document.getElementById('acl-action');
+const hint = document.getElementById('acl-hint');
+
+/// What each action actually authorises, in the words an operator needs before
+/// they pick it. The names in the `<select>` are translated for the same reason:
+/// `connect_node_address` says nothing to someone who has not read DESIGN.md.
+const HINTS = {
+  connect_service:
+    '让「调用方」能打开「目标节点」发布的那个服务。真实地址由发布方决定，调用方只能点名——这就是浏览器出口（web-exit）用的规则。',
+  connect_node_address:
+    '让「调用方」能访问「目标节点」视角里的原始地址。比命名服务危险：目标节点会替调用方拨它的内网，所以节点和网段都必须写。',
+  connect_address:
+    '让「调用方」经 Hub 或出口节点访问这些地址。SOCKS5 和 router 出口用的是这条；端口留空表示不限端口。',
+  relay:
+    '允许「调用方」当中间跳，替别人转发流量。这不授权任何目标——链上的每一跳和终点还要各自的规则。',
+};
+
+/// Shows only the fields the chosen action reads.
+function syncAction() {
+  const action = actionSelect.value;
+  for (const group of document.querySelectorAll('.fields')) {
+    group.hidden = group.dataset.for !== action;
+  }
+  hint.textContent = HINTS[action] || '';
 }
+
+/// Fills a `<datalist>` from a set of strings, sorted.
+function fillList(id, values) {
+  const list = document.getElementById(id);
+  list.replaceChildren();
+  for (const value of [...values].sort()) {
+    const option = document.createElement('option');
+    option.value = value;
+    list.appendChild(option);
+  }
+}
+
+/// Node suggestions: everyone currently connected plus everyone already admitted.
+///
+/// Both, because the two answer different questions. `online` is who can be a
+/// target right now; `nodes` includes a node that is approved but temporarily
+/// disconnected — and writing a rule for it ahead of time is normal.
+function fillNodeOptions(state) {
+  const ids = new Set();
+  for (const node of state.online || []) ids.add(node.node_id);
+  for (const node of state.nodes || []) ids.add(node.node_id);
+  fillList('node-options', ids);
+}
+
+/// Service suggestions follow the target node being typed, because a service name
+/// only means something together with its publisher. With no node typed, every
+/// service name in the deployment is offered — enough to jog a memory, and the
+/// operator still has to name the node.
+function fillServiceOptions(state) {
+  const node = document.getElementById('acl-node').value.trim();
+  const names = new Set();
+  for (const entry of state.online || []) {
+    if (node && entry.node_id !== node) continue;
+    for (const service of entry.services || []) names.add(service.service_name);
+  }
+  fillList('service-options', names);
+}
+
+/// Parses `22,443` into `[22, 443]`, or `null` when the field is empty.
+///
+/// Empty means "no port constraint", which is a real choice for
+/// `connect_address` and a dangerous one for `connect_node_address` — so the
+/// caller decides whether to allow it, not this function.
+function portsOf(id) {
+  const parts = document
+    .getElementById(id)
+    .value.split(',')
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+  if (!parts.length) return null;
+  const ports = parts.map(Number);
+  for (const port of ports) {
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new Error('端口必须是 1–65535 之间的整数，多个用逗号分隔');
+    }
+  }
+  return ports;
+}
+
+/// Builds the rule from the fields the chosen action reads — and only those.
+///
+/// Throws with an explanation rather than sending something the Hub would either
+/// reject or, worse, accept as a much broader rule than intended.
+function readRule() {
+  const action = actionSelect.value;
+  const caller = document.getElementById('acl-caller').value.trim();
+  if (!caller) throw new Error('先填调用方：这条规则是给谁用的');
+
+  const rule = {
+    caller,
+    action,
+    allow: document.getElementById('acl-allow').value === 'true',
+  };
+
+  if (action === 'connect_service') {
+    const node = document.getElementById('acl-node').value.trim();
+    const service = document.getElementById('acl-service').value.trim();
+    if (!node || !service) {
+      throw new Error('目标节点和服务名都要写：只写调用方会放通它可用的所有服务');
+    }
+    rule.node = node;
+    rule.service = service;
+  } else if (action === 'connect_node_address') {
+    const node = document.getElementById('acl-node-addr').value.trim();
+    const cidr = document.getElementById('acl-cidr-addr').value.trim();
+    if (!node || !cidr) {
+      throw new Error('目标节点和网段都要写：只写节点等于放通它的全部内网');
+    }
+    rule.node = node;
+    rule.host_cidr = cidr;
+    rule.ports = portsOf('acl-ports-addr');
+    rule.proto = document.getElementById('acl-proto-addr').value || null;
+  } else if (action === 'connect_address') {
+    const cidr = document.getElementById('acl-cidr').value.trim();
+    if (!cidr) throw new Error('目标网段要写，例如 0.0.0.0/0 或 10.0.0.0/8');
+    rule.host_cidr = cidr;
+    rule.ports = portsOf('acl-ports');
+    rule.proto = document.getElementById('acl-proto').value || null;
+  }
+
+  return rule;
+}
+
+// ---------------------------------------------------------------------------
+// Wiring
+// ---------------------------------------------------------------------------
+
+async function refresh() {
+  latest = await api('/api/state');
+  renderRequests(latest.requests || []);
+  renderNodes(latest.nodes || []);
+  renderOnline(latest.online || []);
+  renderAcl(latest.acl || []);
+  fillNodeOptions(latest);
+  fillServiceOptions(latest);
+}
+
+actionSelect.addEventListener('change', syncAction);
+document
+  .getElementById('acl-node')
+  .addEventListener('input', () => fillServiceOptions(latest));
 
 document.getElementById('acl-form').addEventListener('submit', async (event) => {
   event.preventDefault();
-  const ports = document
-    .getElementById('acl-ports')
-    .value.split(',')
-    .map((part) => part.trim())
-    .filter((part) => part.length > 0)
-    .map((part) => Number(part));
-  const rule = {
-    caller: document.getElementById('acl-caller').value.trim(),
-    action: document.getElementById('acl-action').value,
-    allow: true,
-    node: document.getElementById('acl-node').value.trim() || null,
-    service: document.getElementById('acl-service').value.trim() || null,
-    host_cidr: document.getElementById('acl-cidr').value.trim() || null,
-    ports: ports.length ? ports : null,
-    proto: document.getElementById('acl-proto').value || null,
-  };
+  let rule;
+  try {
+    rule = readRule();
+  } catch (error) {
+    say(String(error.message || error), 'bad');
+    return;
+  }
   try {
     await api('/api/acl/add', { rule });
-    say('规则已添加', 'ok');
+    say('规则已添加，对下一次连接生效', 'ok');
     event.target.reset();
+    syncAction();
     await refresh();
   } catch (error) {
     say(String(error.message || error), 'bad');
   }
 });
 
+syncAction();
 refresh().then(
   () => say('已加载', 'ok'),
   (error) => say(String(error.message || error), 'bad'),

@@ -63,6 +63,27 @@
       </section>
 
       <section>
+        <h2>在线节点与服务</h2>
+        <p class="muted">
+          当前连着这个 Hub 的节点，以及它们发布的服务。这里列的是<em>实时</em>目录：
+          节点断线就消失，所以它回答的是"现在谁能被写到规则里"，而不是"配置里有什么"。
+          静态节点（<code>server.toml</code> 的 <code>[[nodes]]</code>）只要在线就会出现在这里。
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>节点 ID</th>
+              <th>服务</th>
+              <th>协议</th>
+              <th>修订</th>
+            </tr>
+          </thead>
+          <tbody id="online"></tbody>
+        </table>
+        <p id="online-empty" class="muted" hidden>当前没有节点在线。</p>
+      </section>
+
+      <section>
         <h2>访问控制</h2>
         <p class="muted">
           这里的规则叠加在 <code>server.toml</code> 的 <code>[[acl]]</code> 之上，后者仍然是运维方的静态基线。
@@ -75,36 +96,81 @@
               <th>调用方</th>
               <th>动作</th>
               <th>目标</th>
-              <th>放行</th>
+              <th>结果</th>
               <th></th>
             </tr>
           </thead>
           <tbody id="acl"></tbody>
         </table>
+
         <form id="acl-form">
-          <label>调用方 <input id="acl-caller" placeholder="node-abc" required /></label>
-          <label>
-            动作
+          <label>调用方
+            <input id="acl-caller" list="node-options" placeholder="选择或输入节点 ID" required />
+          </label>
+          <label>动作
             <select id="acl-action">
-              <option value="connect_service">connect_service</option>
-              <option value="connect_node_address">connect_node_address</option>
-              <option value="publish_service">publish_service</option>
-              <option value="relay">relay</option>
+              <option value="connect_service">使用别人发布的服务</option>
+              <option value="connect_node_address">访问节点内网的地址</option>
+              <option value="connect_address">经 Hub 或出口节点访问地址</option>
+              <option value="relay">允许中转别人的流量</option>
             </select>
           </label>
-          <label>节点 <input id="acl-node" placeholder="node-xyz" /></label>
-          <label>服务 <input id="acl-service" placeholder="web" /></label>
-          <label>host_cidr <input id="acl-cidr" placeholder="10.0.0.0/8" /></label>
-          <label>端口 <input id="acl-ports" placeholder="22,443" /></label>
-          <label>协议
-            <select id="acl-proto">
-              <option value="">不限</option>
-              <option value="tcp">tcp</option>
-              <option value="udp">udp</option>
+          <label>结果
+            <select id="acl-allow">
+              <option value="true">放行</option>
+              <option value="false">拒绝</option>
             </select>
           </label>
+
+          <div class="fields" data-for="connect_service">
+            <label>目标节点
+              <input id="acl-node" list="node-options" placeholder="发布服务的节点" />
+            </label>
+            <label>服务名
+              <input id="acl-service" list="service-options" placeholder="web-exit" />
+            </label>
+          </div>
+
+          <div class="fields" data-for="connect_node_address">
+            <label>目标节点
+              <input id="acl-node-addr" list="node-options" placeholder="要访问谁的内网" />
+            </label>
+            <label>目标网段
+              <input id="acl-cidr-addr" placeholder="10.0.0.0/8" />
+            </label>
+            <label>端口
+              <input id="acl-ports-addr" placeholder="22,443（留空=不限）" />
+            </label>
+            <label>协议
+              <select id="acl-proto-addr">
+                <option value="">不限</option>
+                <option value="tcp">tcp</option>
+                <option value="udp">udp</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="fields" data-for="connect_address">
+            <label>目标网段
+              <input id="acl-cidr" placeholder="0.0.0.0/0" />
+            </label>
+            <label>端口
+              <input id="acl-ports" placeholder="80,443（留空=不限）" />
+            </label>
+            <label>协议
+              <select id="acl-proto">
+                <option value="">不限</option>
+                <option value="tcp">tcp</option>
+                <option value="udp">udp</option>
+              </select>
+            </label>
+          </div>
+
           <button type="submit">添加规则</button>
         </form>
+        <p id="acl-hint" class="muted"></p>
+        <datalist id="node-options"></datalist>
+        <datalist id="service-options"></datalist>
       </section>
 
       <p id="status" class="state" data-state="loading">正在加载…</p>

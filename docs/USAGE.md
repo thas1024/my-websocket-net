@@ -389,11 +389,19 @@ curl -H "X-Wsnet-Gate: $(cat gate.key)" https://hub.example.com:8443/enroll/<req
 
 #### 3.4.3 管理页
 
-浏览器打开 `[server.admin] listen` 的地址，用管理员密钥登录（Basic，任意一半字段）。页面做三件事：
+浏览器打开 `[server.admin] listen` 的地址，用管理员密钥登录（Basic，任意一半字段）。页面做四件事：
 
 - **待审请求**：显示节点 ID、平台、备注与提交时间，可以批准或拒绝；
 - **已批准节点**：显示节点 ID 与 key id，可以撤销；
+- **在线节点与服务**：实时目录，列出当前连着这个 Hub 的节点和它们发布的服务（名字、协议、修订）。
+  节点在线但没发布服务也会占一行，因为"在线但没东西"和"不在线"是两种状态，页面上不该看起来一样。
+  这份列表**不受** `server.gate.expose_peers` 控制：那个开关是给客户端端口的（闸门密钥人人有），
+  而管理端口只有运维能进，正是这份名单该给的人；
 - **访问控制**：在 `server.toml` 的 `[[acl]]` 之上追加/删除规则，提交前就在页面里校验 CIDR。
+  表单按动作类型只显示该动作读取的字段——`connect_service` 要节点 + 服务名，`connect_node_address`
+  要节点 + 网段，`connect_address` 只要网段，`relay` 什么都不用填。这不是简化界面：一条规则对它写下的
+  **每个**字段都要求匹配，多带一个无关字段会让它永远匹配不上，所以提交时也只发送该动作相关的字段。
+  节点 ID 和服务名都可以从上面那张目录表里直接选（输入框带候选），也可以手填离线节点。
 
 语义边界，值得先知道：
 
@@ -847,3 +855,40 @@ cargo test --offline -p wsnet-hub --test r16_vertical -- --nocapture r16_g5_diag
 - **G5 不使用假证据**：只观测测试自己持有的 loopback target 的 accept 计数与生产 `Hub::auth_open_counts()`；不假 mock 计数器、不绕验证、不改 registry、不注入 callback/ticket。
 - **失败样本**：先存原始 input byte（`.raw`）+ `.hex` + `.json`（SHA256、seed、caseIndex、入口、参数、期望谓词、层、观测），再在 ≤60 秒内 minimize 与复放，minimize 写独立 `-minimized` stem；unique 红样本不覆盖、不删除。
 - **不是**覆盖率证据：max_input 是喂入上界，不是有界内存证明；`target/r16-core-*` 之外不产生仪器化覆盖率数据。
+
+## 16. 可选 HTTP/HTTPS 入口代理（D 批次）
+
+`[http_inbound]` 让客户端多开一类**透明**入口：监听标准 80/443（或任意端口），从进来的请求里读出目标域名并按 `[router]` 的同一条规则链代理——SOCKS5 用什么路由，这里就用什么路由。**默认关闭**：不写这个段，或不给任何 `listen`，就不会绑定任何端口。
+
+```toml
+[http_inbound]
+listen = "0.0.0.0:80"          # 明文 HTTP 入口（省略 = 不开）
+listen_tls = "0.0.0.0:443"     # TLS(MITM) 入口（省略 = 不开）
+allow_from = []                # 非 loopback 监听必须显式写（同 §12）
+ca_cert = "http-inbound-ca.pem"     # 首启自动生成
+ca_key  = "http-inbound-ca-key.pem" # 首启自动生成
+dns_servers = ["223.5.5.5", "119.29.29.29"]  # 直连回退专用，支持 ip:port
+# upstream_extra_ca_files = [] # 上游 TLS 额外信任的根（默认只用公共根）
+http_upstream_port = 80        # 明文入口的上游端口
+https_upstream_port = 443      # TLS 入口的上游端口
+```
+
+### 16.1 行为与边界
+
+- **明文入口**：解析请求行 + `Host` 头（HTTP/1.0 无 `Host` 直接 400；absolute-form 与 `CONNECT host:port` 也认）。拿到目标后按 `[router]` 决策：规则命中走 Hub/via，`final = direct` 走本地直连。字节原样 splice，不重写任何头（WebSocket 升级、流式响应照常）。
+- **TLS 入口（MITM）**：按 SNI 用本地 CA **现场签发**叶子证书并终止 TLS，之后的明文请求走与明文入口相同的路径。**上行协议保真**：进来的 HTTPS 出去仍是对目标 443 的 TLS（代理作为 TLS 客户端，带 SNI、验证证书），不会降级为明文 80。无 SNI 的握手直接拒绝；客户端必须信任 `ca_cert` 才能无告警使用。
+- **每连接一个目标**：目标由该连接的第一个请求决定，后续 keep-alive 请求若换 Host 仍走原目标（透明入口的固有限制）。
+- **第一版只做 HTTP/1.1**：入口 ALPN 只提供 `http/1.1`，不支持 HTTP/2/QUIC。
+
+### 16.2 防回环（结构性规则，不可配置关闭）
+
+1. **直连回退不读 hosts 文件**：域名一律用 `dns_servers` 做纯 DNS 查询（UDP，超长回退 TCP），绝不经过系统解析器。请求端 hosts 写了 `github.com <代理地址>` 不会把代理变成自己的目标。
+2. **自环拒绝**：直连目标若命中本代理自己的监听地址（含通配绑定同端口），直接 502，宁可拒绝也不成环。
+3. 经 Hub 代理的流量由远端解析域名，不受本机 hosts 影响。
+
+### 16.3 证书的签发、信任与分发
+
+- 首次启动自动生成 CA：`ca_key` 是权威（PKCS#8 PEM），`ca_cert` 是它的自签渲染，每次启动按固定参数重建并在字节不一致时刷新——信任锚的效力来自公钥，客户端装过哪一版都继续有效。删掉 `ca_key` 等于换 CA，所有客户端要重新信任。
+- **本机安装**：`wsnet install-ca <ca_cert 路径>`，Windows 写入**当前用户**信任库（`certutil -user -addstore Root`，免管理员），并打印卸载命令。
+- **局域网其他机器**：直接分发 `ca_cert` 文件，按各平台方式导入信任库。
+- `ca_key` 与 PSK 同级敏感，注意文件权限与备份。

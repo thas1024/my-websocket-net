@@ -139,6 +139,22 @@ form label {
   color: var(--muted);
 }
 
+/* One group of inputs per ACL action. `display: contents` lets the group's
+   children take part in the form's flex flow instead of being boxed into one
+   column; the `[hidden]` rule below has to win over it, which it does on
+   specificity rather than on source order. */
+.fields {
+  display: contents;
+}
+
+.fields[hidden] {
+  display: none;
+}
+
+#acl-hint {
+  margin-top: 0.75rem;
+}
+
 input,
 select {
   font: inherit;
