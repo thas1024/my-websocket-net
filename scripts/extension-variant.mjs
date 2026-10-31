@@ -428,8 +428,28 @@ async function main() {
   }
 
   const files = [];
-  walk(out, (rel) => files.push(rel));
+  // `.d.ts` is a TypeScript declaration: no browser reads it, and the one next
+  // to the wasm glue still carries the product name in its doc comments. The
+  // embedded build's own `build.rs` drops these too, so excluding them here keeps
+  // the two archives the same shape.
+  walk(out, (rel) => {
+    if (!rel.endsWith('.d.ts')) files.push(rel);
+  });
   const total = files.reduce((n, rel) => n + fs.statSync(path.join(out, rel)).size, 0);
+
+  // How the operator publishes this build. A wsnet deployment hands out extra
+  // files through `[[server.downloads]]` — a path on the host read at request
+  // time — so the variant is *not* compiled into the Hub. Printing the stanza
+  // instead of a sidecar keeps that route the only one: a build artifact is not
+  // a reason to recompile the binary that would serve it.
+  const name = variant.download ?? `${args.variant}.zip`;
+  const summary = variant.summary ?? '浏览器扩展';
+  const stanza = [
+    '[[server.downloads]]',
+    `name = "${name}"`,
+    `path = "/opt/wsnet/downloads/${name}"`,
+    `summary = "${summary}"`,
+  ].join('\n');
 
   console.log(`variant   : ${args.variant} (${manifest.name})`);
   console.log(`output    : ${path.relative(ROOT, out)}`);
@@ -445,6 +465,17 @@ async function main() {
     writeZip(out, files, target);
     console.log(`archive   : ${path.relative(ROOT, target)} (${fs.statSync(target).size} bytes)`);
   }
+
+  console.log('\n发布（不需要重新编译 Hub）：');
+  console.log(`  1. 把 archive 传到 /opt/wsnet/downloads/${name}`);
+  console.log('  2. 把下面这段加进 server.toml 的 [server] 之后：\n');
+  console.log(
+    stanza
+      .split('\n')
+      .map((line) => `     ${line}`)
+      .join('\n'),
+  );
+  console.log('\n  3. systemctl restart wsnet，然后打开 /download/ 就能看到它');
 }
 
 try {

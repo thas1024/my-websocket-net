@@ -484,7 +484,7 @@ wsnet pair wsnet://pair?…                      # 换回 PSK，写配置
 `scripts/extension-variant.mjs` 从同一份源码生成第二个构建，每次发布随 `release.sh` 一起产出：
 
 ```
-release/extension-disguise.zip      # 伪装版（不在 Hub 的 /download/ 里，单独分发）
+release/extension-disguise.zip      # 伪装版（单独分发，见下方"怎么发布"）
 ```
 
 生成命令（`release.sh` 已自动调用，也可单独跑）：
@@ -503,6 +503,21 @@ node scripts/extension-variant.mjs --variant disguise --zip release/extension-di
 5. **字符串加密**：AST 引导，把字符串字面量换成运行时解码（对象键、指令、import 说明符保持字面量）。
 
 品牌词表在 `scripts/extension-variants.json`，改名字/描述只改那一个文件。
+
+**怎么发布**：伪装版**不编进 Hub 二进制**。`[[server.downloads]]` 就是为"同一个部署还要额外发出的文件"准备的，它指向主机上的一个路径，每次请求时从磁盘读（`download_published`），所以**换文件即生效，不必重编二进制**；只有新增/删除条目才要重启。
+
+脚本跑完会直接打印可以粘贴的片段，例如：
+
+```toml
+[[server.downloads]]
+name = "tab-helper.zip"
+path = "/opt/wsnet/downloads/tab-helper.zip"
+summary = "浏览器扩展（解压后以开发者模式加载）"
+```
+
+三步：把 zip 传到 `path` 指向的位置 → 把片段加进 `server.toml` → `systemctl restart wsnet`（`hub check` 会把它列在 `download :` 行里）。之后 `/download/` 列表末尾就会出现它。
+
+为什么选配置而不是内嵌：内嵌的包永远与 Hub 同版本，但每换一次扩展都要重编、且每个部署都被动多带约 650 KB；配置的包由运维显式决定发不发、发哪个，代价是它可能与 Hub 内嵌的原版扩展版本不一致——而伪装版本来就是独立发布件，这个代价是零。
 
 **验证方式**（伪装版必须和原版跑同一套门）：
 

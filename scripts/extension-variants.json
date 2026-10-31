@@ -3,6 +3,8 @@
     "name": "标签页助手",
     "description": "按需把当前页面的内容交给受信任的站点处理，并记住你对每个站点的授权选择。",
     "actionTitle": "标签页助手",
+    "download": "tab-helper.zip",
+    "summary": "浏览器扩展（解压后以开发者模式加载）",
     "protect": [["wsnet-exit-arm", "wsnet-exit-arm"]],
     "renames": {
       "arm-bridge.js": "bridge.js",

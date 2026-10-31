@@ -1639,10 +1639,20 @@ async fn download_index(State(hub): State<Arc<Hub>>, method: Method) -> Response
             )
         })
         .collect();
+    // `/portal/` is not a public address on a deployment with a gate key: it is
+    // a 404 until the browser has been through the front door. So the link has to
+    // be the front door itself when one is armed, and only falls back to the
+    // mount when there is no gate to pass — otherwise this page would hand out a
+    // link that 404s on every real deployment.
+    let portal_link = if hub.gate().enter_active() {
+        ENTER_PATH
+    } else {
+        assets::PORTAL_MOUNT
+    };
     let page = format!(
         "<!doctype html>\n<html lang=\"zh-CN\">\n<head><meta charset=\"utf-8\">\
          <title>下载</title></head>\n<body>\n<h1>下载</h1>\n<ul>{rows}</ul>\n\
-         <p><a href=\"/portal/\">打开浏览器客户端</a></p>\n</body>\n</html>\n"
+         <p><a href=\"{portal_link}\">打开浏览器客户端</a></p>\n</body>\n</html>\n"
     );
     // A generated page is owned bytes, so it is charged against the ordinary
     // site budget — the same budget, and the same 64 KiB ceiling, as any other
