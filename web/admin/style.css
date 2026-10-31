@@ -151,12 +151,14 @@ form label {
   display: none;
 }
 
-/* The submit button starts its own row. Without this it follows the last field
-   of whichever group is visible, so the button moves around as the action
-   changes — and on `connect_address` it ends up beside a wrapped "协议". */
-#acl-form button[type='submit'] {
-  flex-basis: 100%;
-  max-width: fit-content;
+/* The submit button lives outside the form and is attached with `form="acl-form"`.
+   Inside it would be a flex item like any field, so it followed whichever group
+   was visible and, on `connect_address`, sat beside a wrapped "协议". Outside, it
+   is an ordinary block and starts its own line no matter which fields are shown.
+   `flex-basis: 100%` does not work here: flex items shrink by default, so the
+   button is squeezed back onto the previous row. */
+#acl-form + button {
+  margin-top: 0.9rem;
 }
 
 #acl-hint {
