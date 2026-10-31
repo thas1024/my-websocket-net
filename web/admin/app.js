@@ -251,7 +251,7 @@ const HINTS = {
   connect_service:
     '让「调用方」能打开「目标节点」发布的那个服务。真实地址由发布方决定，调用方只能点名——这就是浏览器出口（web-exit）用的规则。',
   connect_node_address:
-    '让「调用方」能访问「目标节点」视角里的原始地址。比命名服务危险：目标节点会替调用方拨它的内网，所以节点和网段都必须写。',
+    '让「调用方」能访问「目标节点」视角里的原始地址。比命名服务危险：目标节点会替调用方拨它的内网，所以节点、网段、端口都要写。',
   connect_address:
     '让「调用方」经 Hub 或出口节点访问这些地址。SOCKS5 和 router 出口用的是这条；端口留空表示不限端口。',
   relay:
@@ -357,6 +357,9 @@ function readRule() {
     rule.node = node;
     rule.host_cidr = cidr;
     rule.ports = portsOf('acl-ports-addr');
+    if (!rule.ports) {
+      throw new Error('端口要写：只写网段等于放通这个网段的全部端口');
+    }
     rule.proto = document.getElementById('acl-proto-addr').value || null;
   } else if (action === 'connect_address') {
     const cidr = document.getElementById('acl-cidr').value.trim();

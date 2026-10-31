@@ -151,6 +151,14 @@ form label {
   display: none;
 }
 
+/* The submit button starts its own row. Without this it follows the last field
+   of whichever group is visible, so the button moves around as the action
+   changes — and on `connect_address` it ends up beside a wrapped "协议". */
+#acl-form button[type='submit'] {
+  flex-basis: 100%;
+  max-width: fit-content;
+}
+
 #acl-hint {
   margin-top: 0.75rem;
 }
