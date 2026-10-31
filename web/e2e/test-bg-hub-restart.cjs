@@ -11,7 +11,9 @@ const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 
 const ROOT = path.resolve(__dirname, '../..');
-const EXT = path.join(ROOT, 'web/extension');
+const EXT = process.env.EXT_DIR
+  ? path.resolve(process.env.EXT_DIR)
+  : path.join(ROOT, 'web/extension');
 const PORTAL = path.join(ROOT, 'web/portal');
 const HUB_EXE = path.resolve(process.env.HUB_EXE ?? path.join(ROOT, 'target/debug/wsnet.exe'));
 function playwright() {

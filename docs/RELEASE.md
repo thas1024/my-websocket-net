@@ -477,3 +477,45 @@ wsnet pair wsnet://pair?…                      # 换回 PSK，写配置
       在更老的 Chrome 上会退化，需要实测确认只是退化、不是报错）
 - [ ] **升级时有在线客户端**的演练：本次换 Hub 时没有客户端在线，所以"旧客户端停在
       `Ready` 之前而不是半通"这条只验证了协议层（能力协商），没验证真实进程
+
+## 4. 伪装版扩展（disguised variant）
+
+对外分发时，扩展的**名称、描述和界面文案本身就是暴露点**（"wsnet 出口扩展臂"直接说明了它是什么）。
+`scripts/extension-variant.mjs` 从同一份源码生成第二个构建，每次发布随 `release.sh` 一起产出：
+
+```
+release/extension-disguise.zip      # 伪装版（不在 Hub 的 /download/ 里，单独分发）
+```
+
+生成命令（`release.sh` 已自动调用，也可单独跑）：
+
+```bash
+node scripts/extension-variant.mjs --variant disguise --zip release/extension-disguise.zip
+```
+
+它做五件事：
+
+1. **manifest 身份中性化**：`name`/`description`/`action.default_title` 换成中性品牌，`short_name` 删除；
+2. **界面文案中性化**：`出口臂`→`连接`、`门户`→`站点`、`免跨域`→`跨站点` 等（词表在配置里）；
+3. **文件改名**：`arm-bridge.js`→`bridge.js`、`shared/exit-service.js`→`shared/service.js`、
+   `pkg/wsnet_web.js`→`pkg/engine.js`、`wsnet_web_bg.wasm`→`engine.wasm`，并修补所有引用；
+4. **压缩与改名**：terser 压缩 + 标识符混淆（注释全部丢弃——本仓库的注释是最大的泄漏面）；
+5. **字符串加密**：AST 引导，把字符串字面量换成运行时解码（对象键、指令、import 说明符保持字面量）。
+
+品牌词表在 `scripts/extension-variants.json`，改名字/描述只改那一个文件。
+
+**验证方式**（伪装版必须和原版跑同一套门）：
+
+```bash
+EXT_DIR=build/extension-disguise node web/e2e/test-arm-protocol.cjs
+EXT_DIR=build/extension-disguise node web/e2e/test-exit-trust.cjs
+EXT_DIR=build/extension-disguise node web/e2e/test-bfcache-port.cjs
+EXT_DIR=build/extension-disguise node web/e2e/test-bg-hub-restart.cjs   # offscreen + wasm + 后台会话
+```
+
+**已知残余（做不到干净的部分，如实列出）**：
+
+- `wsnet-exit-arm`：`window.postMessage` 令牌是与门户页共享的**线上常量**，改了就无法与标准 Hub 的门户配对；
+- wasm 二进制内部的 crate 名/panic 文案（需要以中性 crate 名重编 wasm 才能去掉，属后续工作）；
+- `pkg/engine.js` 里 `./wsnet_web_bg.js` 这个**模块名必须与 wasm 导入段逐字一致**，不能改名（改了就 `Import #0 ... is not an object or function`）；
+- 版本号与原版一致（0.3.1），因为它来自同一份 manifest。

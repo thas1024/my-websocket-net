@@ -60,3 +60,16 @@ echo
 echo "artifact: $OUT"
 ls -lh "$OUT" | awk '{print "  size  : " $5}'
 echo "  serves: /portal/  /download/wsnet  /download/extension.zip"
+
+# A second, disguised build of the extension: neutral name/description, neutral
+# UI copy, minified + string-encrypted code. Same source, generated on demand —
+# see scripts/extension-variants.json for the branding. It is NOT embedded in
+# the Hub (the Hub keeps serving the normal archive); hand it out separately.
+echo
+echo "=== disguised extension variant ==="
+NODE_BIN="${NODE_BIN:-node}"
+if command -v "$NODE_BIN" >/dev/null 2>&1; then
+  "$NODE_BIN" scripts/extension-variant.mjs --variant disguise --zip "release/extension-disguise.zip"
+else
+  echo "  skipped: no node on PATH (set NODE_BIN to build the disguised variant)" >&2
+fi

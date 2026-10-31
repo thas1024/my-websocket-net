@@ -16,7 +16,9 @@ const path = require('node:path');
 const { chromium } = require('playwright-core');
 const { startTarget } = require('./lib/exit-target.cjs');
 
-const EXT = path.resolve(__dirname, '../extension');
+const EXT = process.env.EXT_DIR
+  ? path.resolve(process.env.EXT_DIR)
+  : path.resolve(__dirname, '../extension');
 const PORT = Number(process.env.PORT ?? 8099);
 const BASE = `http://127.0.0.1:${PORT}`;
 

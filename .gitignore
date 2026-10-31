@@ -18,3 +18,6 @@
 /tmp/
 /.workbuddy-ai/
 /.playwright-cli/
+
+# 变体构建输出（scripts/extension-variant.mjs 生成的伪装版扩展）
+/build/
