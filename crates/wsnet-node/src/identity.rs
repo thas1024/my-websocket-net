@@ -155,7 +155,11 @@ impl Identity {
                 })?;
             }
         }
-        let text = format!("node_id={}\nsource={}\n", self.node_id, self.source.as_str());
+        let text = format!(
+            "node_id={}\nsource={}\n",
+            self.node_id,
+            self.source.as_str()
+        );
         std::fs::write(path, text.as_bytes()).map_err(|error| IdentityError::Io {
             path: path.display().to_string(),
             message: error.to_string(),
@@ -168,7 +172,9 @@ impl Identity {
 /// Deliberately the same rule the Hub's enrollment applies (`wsnet_routing::is_slug`),
 /// so a persisted id can never be one the Hub will refuse.
 pub fn is_node_id(value: &str) -> bool {
-    wsnet_routing::is_slug(value) && value.starts_with("node-") && value.len() == "node-".len() + ID_HEX_CHARS
+    wsnet_routing::is_slug(value)
+        && value.starts_with("node-")
+        && value.len() == "node-".len() + ID_HEX_CHARS
 }
 
 /// `node-<16-byte sha256 prefix in hex>`, keyed by the source name as well as the
@@ -349,9 +355,16 @@ mod tests {
         std::fs::create_dir_all(&directory).unwrap();
         let path = directory.join("identity.txt");
         // A truncated write, and an id that is not a slug.
-        for bad in ["node_id=node-zz\nsource=hardware\n", "node_id=\nsource=hardware\n"] {
+        for bad in [
+            "node_id=node-zz\nsource=hardware\n",
+            "node_id=\nsource=hardware\n",
+        ] {
             std::fs::write(&path, bad).unwrap();
-            assert_eq!(Identity::load(&path).unwrap(), None, "`{bad}` must be ignored");
+            assert_eq!(
+                Identity::load(&path).unwrap(),
+                None,
+                "`{bad}` must be ignored"
+            );
             let created = Identity::load_or_create(&path).expect("an identity");
             assert!(is_node_id(&created.node_id));
         }

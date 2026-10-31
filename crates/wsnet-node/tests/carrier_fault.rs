@@ -20,12 +20,12 @@
 //! exposes more helpers than this one fixture uses.
 #![allow(dead_code)]
 
+#[path = "support/a2_classifier.rs"]
+mod a2_classifier;
 #[path = "support/budget_probe.rs"]
 mod budget_probe;
 #[path = "support/carrier_fault_proxy.rs"]
 mod fault_proxy;
-#[path = "support/a2_classifier.rs"]
-mod a2_classifier;
 
 use std::collections::BTreeSet;
 use std::net::SocketAddr;
@@ -1032,8 +1032,11 @@ final = "server"
             baseline_gap_reset, None,
             "baseline already contains a receive-gap reset"
         );
-        assert_eq!(requests.classifier_errors.load(Ordering::SeqCst), 0,
-            "fixture must authenticate every classified H2N envelope");
+        assert_eq!(
+            requests.classifier_errors.load(Ordering::SeqCst),
+            0,
+            "fixture must authenticate every classified H2N envelope"
+        );
         let (gap_reset_stream, gap_reset_at) = actual_gap_reset.expect(
             "Node did not record the production receive-gap reset that should close this stream",
         );

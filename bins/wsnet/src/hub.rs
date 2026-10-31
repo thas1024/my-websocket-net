@@ -216,7 +216,10 @@ fn node_add(options: NodeAdd) -> anyhow::Result<()> {
         }
         println!("restart the Hub to apply: wsnet hub serve --config <file>");
     } else {
-        println!("\nAdd these blocks to {}:\n{blocks}", options.config.display());
+        println!(
+            "\nAdd these blocks to {}:\n{blocks}",
+            options.config.display()
+        );
         println!("(or re-run with --write to append them automatically)");
     }
 
@@ -334,7 +337,9 @@ fn check(path: &Path) -> anyhow::Result<()> {
         }
     );
     match hub.admin_bind_address() {
-        Some(address) => println!("  management    : http://{address}/ (separate port, separate key)"),
+        Some(address) => {
+            println!("  management    : http://{address}/ (separate port, separate key)")
+        }
         None => println!("  management    : off ([server.admin] has no key)"),
     }
     // Published builds live outside the binary, so they are the one part of the

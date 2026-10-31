@@ -1629,6 +1629,12 @@ pub struct ClientConfig {
     /// `[socks_service_namespace]`: the optional virtual domain layer.
     #[serde(default)]
     pub socks_service_namespace: SocksNamespace,
+    /// `[http_inbound]`: the optional transparent HTTP/HTTPS entry proxy.
+    #[serde(default)]
+    pub http_inbound: HttpInboundSection,
+    /// `[browser_exit]`: the optional browser-exit route for HTTP/WS traffic.
+    #[serde(default)]
+    pub browser_exit: BrowserExitSection,
     /// `[transport]`: carrier selection and flow budgets.
     #[serde(default)]
     pub transport: TransportSection,
@@ -1690,6 +1696,19 @@ impl ClientConfig {
                     source,
                 }
             })?;
+            // A rule that names a browser exit has a second destination the
+            // chain can reach: the exit service itself. Checking against it is
+            // what rejects `via` that names the exit's own publisher, which
+            // §7.6 makes the final leg rather than an intermediate hop.
+            if let Some(exit) = &rule.exit {
+                let service = Destination::service(exit.node(), exit.service());
+                validate_chain(&self.client.node_id, &rule.via, &service).map_err(|source| {
+                    ConfigError::Chain {
+                        name: format!("router.rules[{index}].via"),
+                        source,
+                    }
+                })?;
+            }
         }
 
         let mut service_names: Vec<&str> = Vec::with_capacity(self.services.len());
@@ -1742,6 +1761,8 @@ impl ClientConfig {
 
         check_acl(&self.acl)?;
         self.socks_service_namespace.validate()?;
+        self.http_inbound.validate()?;
+        self.browser_exit.validate()?;
         self.transport.validate()?;
         self.decoy.validate()
     }
@@ -2195,6 +2216,225 @@ impl SocksNamespace {
                 field: "socks_service_namespace.suffix".to_string(),
                 value: self.suffix.clone(),
             });
+        }
+        Ok(())
+    }
+}
+
+/// The optional `[http_inbound]` table: a transparent HTTP/HTTPS entry proxy.
+///
+/// Off by default — the section is absent or every listener is absent, and then
+/// this feature binds nothing. When configured, the node serves plain HTTP and
+/// TLS (MITM) entry points that read the request's target domain (the `Host`
+/// header, or the TLS SNI) and route the flow through the same `[router]`
+/// rules the SOCKS5 listener uses.
+///
+/// Two rules are structural rather than tunable:
+///
+/// * a non-loopback listener requires `allow_from` (the same USAGE.md §12 rule
+///   the SOCKS listener has), and
+/// * the direct-fallback path never reads the operating system's hosts file: it
+///   resolves through `dns_servers` with plain DNS queries and refuses to dial
+///   this node's own listeners, so a caller whose hosts file points a domain at
+///   this proxy cannot turn the proxy into a loop.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HttpInboundSection {
+    /// Plain HTTP listener (`host:port`, an IP literal); `None` disables it.
+    ///
+    /// The standard deployment is port 80, but any port is accepted so tests
+    /// and unprivileged deployments can bind something else; the *upstream*
+    /// port stays governed by `http_upstream_port`.
+    #[serde(default)]
+    pub listen: Option<String>,
+    /// TLS (MITM) listener; `None` disables it. Same shape as `listen`.
+    #[serde(default)]
+    pub listen_tls: Option<String>,
+    /// Source CIDRs permitted to use either listener.
+    ///
+    /// Required whenever either listener is not loopback, exactly like
+    /// `[client] allow_from` for the SOCKS listener.
+    #[serde(default)]
+    pub allow_from: Vec<String>,
+    /// Where the local CA certificate lives (PEM). Created on first start.
+    #[serde(default = "default_http_ca_cert")]
+    pub ca_cert: String,
+    /// Where the local CA private key lives (PKCS#8 PEM). Created on first start.
+    #[serde(default = "default_http_ca_key")]
+    pub ca_key: String,
+    /// DNS servers the direct-fallback path queries, as `ip` (port 53) or
+    /// `ip:port` literals.
+    ///
+    /// These are queried directly — never through the system resolver — so the
+    /// hosts file cannot redirect a proxied domain back to this proxy.
+    #[serde(default = "default_http_dns_servers")]
+    pub dns_servers: Vec<String>,
+    /// Extra PEM CA roots the upstream TLS client trusts on top of the public
+    /// roots. Empty by default; a deployment that MITMs only real sites never
+    /// needs it.
+    #[serde(default)]
+    pub upstream_extra_ca_files: Vec<String>,
+    /// The port the plain-HTTP path dials upstream (the standard is 80).
+    #[serde(default = "default_http_upstream_port")]
+    pub http_upstream_port: u16,
+    /// The port the TLS path dials upstream (the standard is 443).
+    #[serde(default = "default_https_upstream_port")]
+    pub https_upstream_port: u16,
+}
+
+fn default_http_ca_cert() -> String {
+    "http-inbound-ca.pem".to_string()
+}
+
+fn default_http_ca_key() -> String {
+    "http-inbound-ca-key.pem".to_string()
+}
+
+fn default_http_dns_servers() -> Vec<String> {
+    // Public resolvers as safe defaults: the point is "not the system
+    // resolver", and an operator with an intranet resolver lists it here.
+    vec!["223.5.5.5".to_string(), "119.29.29.29".to_string()]
+}
+
+fn default_http_upstream_port() -> u16 {
+    80
+}
+
+fn default_https_upstream_port() -> u16 {
+    443
+}
+
+impl Default for HttpInboundSection {
+    fn default() -> Self {
+        HttpInboundSection {
+            listen: None,
+            listen_tls: None,
+            allow_from: Vec::new(),
+            ca_cert: default_http_ca_cert(),
+            ca_key: default_http_ca_key(),
+            dns_servers: default_http_dns_servers(),
+            upstream_extra_ca_files: Vec::new(),
+            http_upstream_port: default_http_upstream_port(),
+            https_upstream_port: default_https_upstream_port(),
+        }
+    }
+}
+
+impl HttpInboundSection {
+    /// Whether at least one listener is configured.
+    pub fn enabled(&self) -> bool {
+        self.listen.is_some() || self.listen_tls.is_some()
+    }
+
+    /// Validates the listeners, the DNS list, and the upstream ports.
+    pub fn validate(&self) -> Result<(), ConfigError> {
+        if !self.enabled() {
+            // Nothing will bind, so nothing else can be wrong in a way that
+            // matters at load time.
+            return Ok(());
+        }
+        if let Some(listen) = &self.listen {
+            check_listener("http_inbound.listen", listen, &self.allow_from, false)?;
+        }
+        if let Some(listen) = &self.listen_tls {
+            check_listener("http_inbound.listen_tls", listen, &self.allow_from, false)?;
+        }
+        for (index, server) in self.dns_servers.iter().enumerate() {
+            // `ip` (DNS port 53) or `ip:port`.
+            let usable = server.parse::<std::net::SocketAddr>().is_ok()
+                || server.parse::<std::net::IpAddr>().is_ok();
+            if !usable {
+                return Err(ConfigError::InvalidListen {
+                    field: format!("http_inbound.dns_servers[{index}]"),
+                    value: server.clone(),
+                });
+            }
+        }
+        for (field, port) in [
+            ("http_inbound.http_upstream_port", self.http_upstream_port),
+            ("http_inbound.https_upstream_port", self.https_upstream_port),
+        ] {
+            if port == 0 {
+                return Err(ConfigError::ZeroPort {
+                    field: field.to_string(),
+                    value: port.to_string(),
+                });
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The `[browser_exit]` table (E batch, reshaped by the F batch): tuning for
+/// browser exits, *not* the choice of one.
+///
+/// A browser exit is a portal tab that publishes a service and serves it with
+/// CORS-exempt fetches. It cannot carry raw TCP, so only traffic that can be
+/// expressed as one HTTP request (or one WebSocket) may be handed to it.
+///
+/// **Which** traffic and **which** exit is a `[[router.rules]]` question —
+/// `exit = "<node>/<service>"` on the rule that matches. This section only
+/// holds the limits that apply to every exit: which ports can be HTTP at all,
+/// how large a buffered body may be, and whether WebSocket upgrades are
+/// carried. That split is deliberate: one precedence order (`match`, first
+/// wins) decides both the ordinary route and the exit, so two exits serving
+/// two domain sets need no second list of patterns to keep in sync.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BrowserExitSection {
+    /// Ports the SOCKS5 entry treats as HTTP(S)/WS candidates.
+    #[serde(default = "default_browser_http_ports")]
+    pub http_ports: Vec<u16>,
+    /// Largest request body buffered before the exit call, in bytes.
+    #[serde(default = "default_browser_max_body")]
+    pub max_body_bytes: usize,
+    /// Whether WebSocket upgrades are carried through the exit.
+    #[serde(default = "default_true")]
+    pub ws: bool,
+}
+
+fn default_browser_http_ports() -> Vec<u16> {
+    vec![80, 443, 8080, 8443]
+}
+
+fn default_browser_max_body() -> usize {
+    8 * 1024 * 1024
+}
+
+/// The absent section and the section-with-defaults must agree, or a config
+/// without `[browser_exit]` would silently carry an empty port list and a
+/// zero-byte body budget. Deriving `Default` would do exactly that, so it is
+/// written out by hand.
+impl Default for BrowserExitSection {
+    fn default() -> Self {
+        Self {
+            http_ports: default_browser_http_ports(),
+            max_body_bytes: default_browser_max_body(),
+            ws: true,
+        }
+    }
+}
+
+impl BrowserExitSection {
+    /// Validates the limits.
+    ///
+    /// The limits are checked whether or not any rule names an exit today: a
+    /// zero port is a mistake either way, and the section is inert tuning when
+    /// no rule refers to it.
+    pub fn validate(&self) -> Result<(), ConfigError> {
+        if self.max_body_bytes == 0 {
+            return Err(ConfigError::InvalidValue {
+                field: "browser_exit.max_body_bytes".to_string(),
+                message: "must be greater than zero".to_string(),
+            });
+        }
+        for (index, port) in self.http_ports.iter().enumerate() {
+            if *port == 0 {
+                return Err(ConfigError::ZeroPort {
+                    field: format!("browser_exit.http_ports[{index}]"),
+                    value: port.to_string(),
+                });
+            }
         }
         Ok(())
     }
@@ -4310,5 +4550,177 @@ allow = true
         let ungated = "[client]\n\n[[servers]]\nhub_id = \"hub-a\"\nurl = \"https://a.example.com\"\nkey_id = \"a-1\"\nsecret_file = \"a.key\"\n";
         let config = ClientConfig::from_toml(ungated).unwrap();
         assert_eq!(config.servers[0].resolve_gate().unwrap(), None);
+    }
+
+    /// D batch: the `[http_inbound]` section is off unless a listener is named,
+    /// and its load-time refusals are the §12 listener rule, the DNS list
+    /// format, and the upstream ports.
+    #[test]
+    fn http_inbound_is_off_by_default_and_rejects_bad_shapes() {
+        // Absent and empty: nothing binds, everything else may be broken
+        // without this section's validation caring.
+        let absent = "[client]\nnode_id = \"client-a\"\n";
+        let config = ClientConfig::from_toml(absent).unwrap();
+        assert!(!config.http_inbound.enabled());
+        let empty = "[client]\nnode_id = \"client-a\"\n\n[http_inbound]\n";
+        let config = ClientConfig::from_toml(empty).unwrap();
+        assert!(!config.http_inbound.enabled());
+
+        // A loopback listener alone is fine.
+        let plain = "[http_inbound]\nlisten = \"127.0.0.1:80\"\n";
+        let config =
+            ClientConfig::from_toml(&format!("[client]\nnode_id = \"c\"\n\n{plain}")).unwrap();
+        assert!(config.http_inbound.enabled());
+
+        // A non-loopback listener without allow_from is the §12 refusal.
+        let wide = "[http_inbound]\nlisten = \"0.0.0.0:80\"\n";
+        assert!(matches!(
+            ClientConfig::from_toml(&format!("[client]\nnode_id = \"c\"\n\n{wide}")),
+            Err(ConfigError::NonLoopbackWithoutAllowlist { .. })
+        ));
+        // And the same rule guards the TLS listener.
+        let wide_tls = "[http_inbound]\nlisten_tls = \"0.0.0.0:443\"\n";
+        assert!(matches!(
+            ClientConfig::from_toml(&format!("[client]\nnode_id = \"c\"\n\n{wide_tls}")),
+            Err(ConfigError::NonLoopbackWithoutAllowlist { .. })
+        ));
+        let wide_ok =
+            "[http_inbound]\nlisten = \"0.0.0.0:80\"\nallow_from = [\"192.168.1.0/24\"]\n";
+        ClientConfig::from_toml(&format!("[client]\nnode_id = \"c\"\n\n{wide_ok}"))
+            .expect("an allowlisted non-loopback listener is accepted");
+
+        // Port 0 is not a usable listener choice here.
+        let zero = "[http_inbound]\nlisten = \"127.0.0.1:0\"\n";
+        assert!(matches!(
+            ClientConfig::from_toml(&format!("[client]\nnode_id = \"c\"\n\n{zero}")),
+            Err(ConfigError::ZeroPort { .. })
+        ));
+
+        // dns_servers entries are `ip` or `ip:port` literals, nothing else.
+        let bad_dns =
+            "[http_inbound]\nlisten = \"127.0.0.1:80\"\ndns_servers = [\"dns.example.com\"]\n";
+        assert!(matches!(
+            ClientConfig::from_toml(&format!("[client]\nnode_id = \"c\"\n\n{bad_dns}")),
+            Err(ConfigError::InvalidListen { .. })
+        ));
+        let ok_dns = "[http_inbound]\nlisten = \"127.0.0.1:80\"\ndns_servers = [\"223.5.5.5\", \"[2001:db8::1]:5353\"]\n";
+        ClientConfig::from_toml(&format!("[client]\nnode_id = \"c\"\n\n{ok_dns}"))
+            .expect("ip and ip:port entries are accepted");
+
+        // An upstream port of 0 has no meaning.
+        let zero_upstream = "[http_inbound]\nlisten = \"127.0.0.1:80\"\nhttp_upstream_port = 0\n";
+        assert!(matches!(
+            ClientConfig::from_toml(&format!("[client]\nnode_id = \"c\"\n\n{zero_upstream}")),
+            Err(ConfigError::ZeroPort { .. })
+        ));
+
+        // Unknown keys are refused, as everywhere else in this schema.
+        let unknown = "[http_inbound]\nlisten = \"127.0.0.1:80\"\nmagic = true\n";
+        assert!(
+            ClientConfig::from_toml(&format!("[client]\nnode_id = \"c\"\n\n{unknown}")).is_err()
+        );
+    }
+}
+
+#[cfg(test)]
+mod browser_exit_tests {
+    use super::*;
+
+    /// Off unless a rule says otherwise: `[browser_exit]` is tuning, and with no
+    /// rule naming an exit the whole feature stays out of the way.
+    #[test]
+    fn browser_exit_is_tuning_only_by_default() {
+        let config = ClientConfig::from_toml("[client]\nnode_id = \"c\"\n").unwrap();
+        assert!(!config.router.uses_browser_exit());
+        assert_eq!(config.browser_exit.http_ports, vec![80, 443, 8080, 8443]);
+        assert_eq!(config.browser_exit.max_body_bytes, 8 * 1024 * 1024);
+        assert!(config.browser_exit.ws);
+        assert_eq!(config.browser_exit, BrowserExitSection::default());
+    }
+
+    /// The exit is chosen by the same rule that chooses the route, so two exits
+    /// are two rules — no second pattern list to keep in sync.
+    #[test]
+    fn a_router_rule_can_name_a_browser_exit() {
+        let config = ClientConfig::from_toml(
+            "[client]\nnode_id = \"c\"\n\n[router]\nfinal = \"server\"\n\n\
+             [[router.rules]]\nmatch = [\"domain:*.example.com\"]\n\
+             exit = \"netease-mac/service-netease-mac\"\n\n\
+             [[router.rules]]\nmatch = [\"*\"]\nexit = \"other-mac/service-other-mac\"\n",
+        )
+        .unwrap();
+        assert!(config.router.uses_browser_exit());
+        let first = config.router.rules[0].exit.as_ref().unwrap();
+        assert_eq!(first.node(), "netease-mac");
+        assert_eq!(first.service(), "service-netease-mac");
+        // `via` stays empty unless written; the exit is the only difference.
+        assert!(config.router.rules[0].via.is_empty());
+    }
+
+    /// A reference is `node/service`. Half of one is a typo that would fail at
+    /// the first request instead of at load, so it fails at load.
+    #[test]
+    fn a_browser_exit_reference_needs_both_halves() {
+        for exit in ["netease-mac", "netease-mac/", "netease-mac/Not A Slug"] {
+            let text = format!(
+                "[client]\nnode_id = \"c\"\n\n[router]\nfinal = \"server\"\n\n\
+                 [[router.rules]]\nmatch = [\"*\"]\nexit = \"{exit}\"\n"
+            );
+            assert!(
+                ClientConfig::from_toml(&text).is_err(),
+                "`{exit}` should have been rejected"
+            );
+        }
+    }
+
+    /// The old E-batch shape is gone on purpose: a config that still writes
+    /// `node`/`service` under `[browser_exit]` must fail loudly rather than
+    /// silently route nothing.
+    #[test]
+    fn the_old_section_shape_is_refused() {
+        let old = "[client]\nnode_id = \"c\"\n\n[browser_exit]\nnode = \"a\"\nservice = \"s\"\n";
+        assert!(ClientConfig::from_toml(old).is_err());
+        let old_match = "[client]\nnode_id = \"c\"\n\n[browser_exit]\nmatch = [\"*\"]\n";
+        assert!(ClientConfig::from_toml(old_match).is_err());
+    }
+
+    #[test]
+    fn browser_exit_rejects_a_zero_port() {
+        let bad = "[client]\nnode_id = \"c\"\n\n[browser_exit]\nhttp_ports = [0]\n";
+        assert!(ClientConfig::from_toml(bad).is_err());
+    }
+
+    /// The limits are checked even while no rule uses an exit: a typo today
+    /// becomes an outage the day someone adds the rule.
+    #[test]
+    fn browser_exit_checks_limits_even_when_off() {
+        let zero_port = "[client]\nnode_id = \"c\"\n\n[browser_exit]\nhttp_ports = [80, 0]\n";
+        assert!(matches!(
+            ClientConfig::from_toml(zero_port),
+            Err(ConfigError::ZeroPort { .. })
+        ));
+        let zero_body = "[client]\nnode_id = \"c\"\n\n[browser_exit]\nmax_body_bytes = 0\n";
+        assert!(matches!(
+            ClientConfig::from_toml(zero_body),
+            Err(ConfigError::InvalidValue { .. })
+        ));
+    }
+
+    /// The chain reaches the exit service too, so naming the publisher in `via`
+    /// is the same misconfiguration §7.6 rejects for a service destination.
+    #[test]
+    fn a_chain_may_not_name_the_exit_publisher() {
+        let self_hop = "[client]\nnode_id = \"c\"\n\n[router]\nfinal = \"server\"\n\n\
+                        [[router.rules]]\nmatch = [\"*\"]\n\
+                        via = [\"mac\"]\nexit = \"mac/exit\"\n";
+        assert!(matches!(
+            ClientConfig::from_toml(self_hop),
+            Err(ConfigError::Chain { .. })
+        ));
+        // A hop that is not the publisher is fine: it reaches the exit node.
+        let hop = "[client]\nnode_id = \"c\"\n\n[router]\nfinal = \"server\"\n\n\
+                   [[router.rules]]\nmatch = [\"*\"]\n\
+                   via = [\"hop1\"]\nexit = \"mac/exit\"\n";
+        assert!(ClientConfig::from_toml(hop).is_ok());
     }
 }

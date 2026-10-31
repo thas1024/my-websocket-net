@@ -95,9 +95,7 @@ pub async fn run(options: &Options) -> anyhow::Result<()> {
     if options.wait == 0 {
         println!();
         println!("not waiting (--wait 0). Collect it later with:");
-        println!(
-            "  curl -H 'x-wsnet-gate: …' {hub}/enroll/{request_id}"
-        );
+        println!("  curl -H 'x-wsnet-gate: …' {hub}/enroll/{request_id}");
         return Ok(());
     }
 
@@ -120,9 +118,9 @@ pub async fn run(options: &Options) -> anyhow::Result<()> {
                 }
             }
             Reply::Denied => bail!("the operator denied this request"),
-            Reply::Expired => bail!(
-                "the request expired before an operator answered it; run this command again"
-            ),
+            Reply::Expired => {
+                bail!("the request expired before an operator answered it; run this command again")
+            }
             Reply::Approved { key_id, psk } => {
                 return finish(options, &hub, &gate, &identity.node_id, &key_id, &psk);
             }
@@ -182,7 +180,10 @@ fn finish(
             // safe on disk either way; say exactly what to paste.
             println!();
             println!("could not write client.toml automatically: {error}");
-            println!("update the `[[servers]]` entry for `{}` to:", options.hub_id);
+            println!(
+                "update the `[[servers]]` entry for `{}` to:",
+                options.hub_id
+            );
             println!("  key_id = \"{key_id}\"");
             println!(
                 "  secret_file = \"{}\"",
@@ -349,7 +350,10 @@ mod tests {
             "0123456789abcdef",
             "a trailing newline from the file must not become part of the key"
         );
-        assert_eq!(resolve_gate(" 0123456789abcdef ").unwrap(), "0123456789abcdef");
+        assert_eq!(
+            resolve_gate(" 0123456789abcdef ").unwrap(),
+            "0123456789abcdef"
+        );
         assert!(resolve_gate("").is_err());
         assert!(resolve_gate("has\nnewline").is_err());
         let _ = std::fs::remove_dir_all(&directory);

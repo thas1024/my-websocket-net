@@ -21,3 +21,8 @@
 
 # 变体构建输出（scripts/extension-variant.mjs 生成的伪装版扩展）
 /build/
+
+# 本地 CA 私钥与证书（E/D 批次生成，绝不入库）
+/runtime-ca/
+# 测试证据目录（保留在盘上，不入库）
+/_net/

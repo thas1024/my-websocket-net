@@ -160,12 +160,20 @@ async fn handle(
             return Ok(());
         }
         filled += read;
-        if buffer[..filled].windows(4).any(|window| window == b"\r\n\r\n") {
+        if buffer[..filled]
+            .windows(4)
+            .any(|window| window == b"\r\n\r\n")
+        {
             break;
         }
         if filled == buffer.len() {
-            return respond(&mut stream, 431, "text/plain; charset=utf-8", b"header too large")
-                .await;
+            return respond(
+                &mut stream,
+                431,
+                "text/plain; charset=utf-8",
+                b"header too large",
+            )
+            .await;
         }
     }
 
@@ -189,8 +197,13 @@ async fn handle(
     // it: it carries the PSK.
     if path == "/bootstrap.json" {
         let Some(prefill) = prefill else {
-            return respond(&mut stream, 404, "text/plain; charset=utf-8", b"no bootstrap")
-                .await;
+            return respond(
+                &mut stream,
+                404,
+                "text/plain; charset=utf-8",
+                b"no bootstrap",
+            )
+            .await;
         };
         if !peer.ip().is_loopback() {
             return respond(
@@ -260,8 +273,14 @@ async fn handle(
             let index = dir.join("index.html");
             match (file.extension().is_none(), tokio::fs::read(&index).await) {
                 (true, Ok(body)) => {
-                    respond_bytes(&mut stream, 200, "text/html; charset=utf-8", &body, head_only)
-                        .await
+                    respond_bytes(
+                        &mut stream,
+                        200,
+                        "text/html; charset=utf-8",
+                        &body,
+                        head_only,
+                    )
+                    .await
                 }
                 _ => {
                     respond(

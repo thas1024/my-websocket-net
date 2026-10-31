@@ -136,8 +136,8 @@ fn resolve_key(options: &Options) -> anyhow::Result<String> {
         return validate_key(hex.trim()).map(|_| hex.trim().to_ascii_lowercase());
     }
     if let Some(path) = options.secret.as_deref() {
-        let text = std::fs::read_to_string(path)
-            .with_context(|| format!("reading {}", path.display()))?;
+        let text =
+            std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
         return validate_key(text.trim()).map(|_| text.trim().to_ascii_lowercase());
     }
     let psk = wsnet_crypto::Psk::generate();

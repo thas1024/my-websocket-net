@@ -5,7 +5,9 @@
 //! 节点，不代表访问一定被允许" — so a [`RouteDecision`] is an intent, never a
 //! permission.
 
+use std::fmt;
 use std::net::IpAddr;
+use std::str::FromStr;
 
 use ipnet::IpNet;
 use serde::{Deserialize, Serialize};
@@ -23,6 +25,77 @@ pub enum FinalRoute {
     Server,
 }
 
+/// The browser exit a rule hands HTTP/WS traffic to.
+///
+/// A browser exit is a service published by a browser tab: it can carry HTTP
+/// and WebSocket only, because the tab has `fetch` and `WebSocket` and nothing
+/// else. Naming one here rather than in a section of its own is what keeps a
+/// single `match` list authoritative — the rule says "these destinations, and
+/// *this* is where their HTTP goes", so two exits can serve two domain sets
+/// without a second precedence order to reason about.
+///
+/// Spelled `"<node>/<service>"` in `client.toml`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExitRef {
+    node: String,
+    service: String,
+}
+
+impl ExitRef {
+    /// Validates both halves, so a constructed reference is always usable.
+    pub fn new(node: impl Into<String>, service: impl Into<String>) -> Result<Self, RouteError> {
+        let node = node.into();
+        let service = service.into();
+        if !is_slug(&node) {
+            return Err(RouteError::NotASlug(node));
+        }
+        if !is_slug(&service) {
+            return Err(RouteError::NotASlug(service));
+        }
+        Ok(ExitRef { node, service })
+    }
+
+    /// The node publishing the exit service.
+    pub fn node(&self) -> &str {
+        &self.node
+    }
+
+    /// The published service name.
+    pub fn service(&self) -> &str {
+        &self.service
+    }
+}
+
+impl FromStr for ExitRef {
+    type Err = RouteError;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let (node, service) = text
+            .split_once('/')
+            .ok_or_else(|| RouteError::NotAnExitRef(text.to_string()))?;
+        ExitRef::new(node, service)
+    }
+}
+
+impl fmt::Display for ExitRef {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}/{}", self.node, self.service)
+    }
+}
+
+impl Serialize for ExitRef {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.to_string())
+    }
+}
+
+impl<'de> Deserialize<'de> for ExitRef {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        text.parse().map_err(serde::de::Error::custom)
+    }
+}
+
 /// One ordered routing rule.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RouteRule {
@@ -32,6 +105,14 @@ pub struct RouteRule {
     /// Intermediate nodes for the selected route.
     #[serde(default)]
     pub via: Vec<String>,
+    /// Browser exit for this rule's HTTP/WS traffic.
+    ///
+    /// Absent means the rule never hands anything to a browser exit. Present
+    /// means: the destination matched, and if the bytes turn out to be HTTP or
+    /// WebSocket, they go to this exit instead of `via`. Everything else on the
+    /// same rule keeps the ordinary route, byte for byte.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exit: Option<ExitRef>,
 }
 
 /// The router configuration section.
@@ -51,6 +132,16 @@ impl Default for Router {
             final_route: FinalRoute::Server,
             rules: Vec::new(),
         }
+    }
+}
+
+impl Router {
+    /// Whether any rule names a browser exit.
+    ///
+    /// The exit machinery is built only when this is true: a `[browser_exit]`
+    /// section that no rule refers to is inert tuning, not a feature switch.
+    pub fn uses_browser_exit(&self) -> bool {
+        self.rules.iter().any(|rule| rule.exit.is_some())
     }
 }
 
@@ -80,6 +171,9 @@ pub enum RouteError {
     /// A hop id was not a normalised slug.
     #[error("`{0}` is not a normalised ASCII slug")]
     NotASlug(String),
+    /// A browser exit reference was not spelled `node/service`.
+    #[error("`{0}` is not a `node/service` browser exit")]
+    NotAnExitRef(String),
 }
 
 /// A parsed match pattern.
@@ -176,6 +270,10 @@ pub struct RouteDecision {
     pub via: Vec<String>,
     /// Where the flow exits when the chain is empty.
     pub exit: FinalRoute,
+    /// Browser exit for this destination's HTTP/WS traffic, if the matched rule
+    /// named one. The transport still has to confirm the flow *is* HTTP/WS
+    /// before it may be used — this is a permission to consider, not a verdict.
+    pub browser_exit: Option<ExitRef>,
 }
 
 /// A compiled router.
@@ -207,6 +305,11 @@ impl RouterTable {
         self.final_route
     }
 
+    /// Whether any rule names a browser exit.
+    pub fn carries_browser_exit(&self) -> bool {
+        self.rules.iter().any(|(_, rule)| rule.exit.is_some())
+    }
+
     /// Picks a route for `destination`, first match wins.
     ///
     /// §9.3 fixes the two cases exactly: "规则按顺序首匹配，**未匹配**用 final". A
@@ -214,18 +317,25 @@ impl RouterTable {
     /// fallback, not an override — which is also the only reading under which
     /// `final = "direct"` plus a rule for `domain:*.internal.example` means
     /// anything: the listed domain is handled, everything else is dialled.
+    ///
+    /// A matched rule also carries its browser exit, if it named one. Two exits
+    /// in one configuration are separated by these rules alone, so the order
+    /// here is the whole precedence story: the first rule that matches decides
+    /// both the ordinary route and which exit its HTTP goes to.
     pub fn decide(&self, destination: &Destination) -> RouteDecision {
         for (patterns, rule) in &self.rules {
             if patterns.iter().any(|pattern| pattern.matches(destination)) {
                 return RouteDecision {
                     via: rule.via.clone(),
                     exit: FinalRoute::Server,
+                    browser_exit: rule.exit.clone(),
                 };
             }
         }
         RouteDecision {
             via: Vec::new(),
             exit: self.final_route,
+            browser_exit: None,
         }
     }
 }
@@ -288,7 +398,99 @@ mod tests {
         RouteRule {
             matchers: matchers.iter().map(|s| s.to_string()).collect(),
             via: via.iter().map(|s| s.to_string()).collect(),
+            exit: None,
         }
+    }
+
+    fn exit_rule(matchers: &[&str], via: &[&str], exit: &str) -> RouteRule {
+        RouteRule {
+            matchers: matchers.iter().map(|s| s.to_string()).collect(),
+            via: via.iter().map(|s| s.to_string()).collect(),
+            exit: Some(exit.parse().expect("a valid exit reference")),
+        }
+    }
+
+    #[test]
+    fn a_rule_carries_its_browser_exit_into_the_decision() {
+        let table = router_with(vec![
+            exit_rule(&["domain:*.example.com"], &[], "mac/exit"),
+            rule(&["*"], &["client-b"]),
+        ]);
+        let matched = table.decide(&Destination::address("a.example.com", 443));
+        assert_eq!(
+            matched.browser_exit.as_ref().map(ToString::to_string),
+            Some("mac/exit".into())
+        );
+        assert!(matched.via.is_empty());
+
+        let plain = table.decide(&Destination::address("other.example.net", 443));
+        assert!(plain.browser_exit.is_none());
+        assert_eq!(plain.via, vec!["client-b"]);
+    }
+
+    #[test]
+    fn the_first_matching_rule_chooses_the_exit() {
+        let table = router_with(vec![
+            exit_rule(&["domain:*.corp.example"], &[], "office/exit"),
+            exit_rule(&["*"], &[], "home/exit"),
+        ]);
+        let corp = table.decide(&Destination::address("wiki.corp.example", 80));
+        assert_eq!(
+            corp.browser_exit
+                .as_ref()
+                .map(|exit| exit.node().to_string()),
+            Some("office".into())
+        );
+        let rest = table.decide(&Destination::address("example.org", 80));
+        assert_eq!(
+            rest.browser_exit
+                .as_ref()
+                .map(|exit| exit.node().to_string()),
+            Some("home".into())
+        );
+    }
+
+    #[test]
+    fn the_final_fallback_never_carries_an_exit() {
+        let table = router_with(vec![exit_rule(&["domain:*.example.com"], &[], "mac/exit")]);
+        let unmatched = table.decide(&Destination::address("example.org", 443));
+        assert!(unmatched.browser_exit.is_none());
+    }
+
+    #[test]
+    fn a_browser_exit_reference_must_name_a_node_and_a_service() {
+        assert!("mac/exit".parse::<ExitRef>().is_ok());
+        // No separator at all, an empty half, and a non-slug half are all
+        // rejected at load time rather than becoming an unusable rule.
+        assert_eq!(
+            "mac".parse::<ExitRef>(),
+            Err(RouteError::NotAnExitRef("mac".into()))
+        );
+        assert_eq!(
+            "mac/".parse::<ExitRef>(),
+            Err(RouteError::NotASlug(String::new()))
+        );
+        assert_eq!(
+            "mac/Not A Slug".parse::<ExitRef>(),
+            Err(RouteError::NotASlug("Not A Slug".into()))
+        );
+        let rendered = "mac/exit".parse::<ExitRef>().unwrap().to_string();
+        assert_eq!(rendered, "mac/exit");
+    }
+
+    #[test]
+    fn a_router_knows_whether_any_rule_uses_an_exit() {
+        assert!(!Router::default().uses_browser_exit());
+        assert!(!Router {
+            final_route: FinalRoute::Server,
+            rules: vec![rule(&["*"], &[])],
+        }
+        .uses_browser_exit());
+        assert!(Router {
+            final_route: FinalRoute::Server,
+            rules: vec![exit_rule(&["*"], &[], "mac/exit")],
+        }
+        .uses_browser_exit());
     }
 
     #[test]

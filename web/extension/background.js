@@ -587,14 +587,25 @@ async function dial(port, stream_id, frame) {
   // credentials to a request made on a portal's behalf. The exit fetches with
   // exactly the headers the DIAL frame carried and nothing else — there is no
   // ambient credential to add, and nothing here should invent one.
-  const res = await fetch(addr, {
-    method: frame.method || 'GET',
-    redirect: 'manual',
-    credentials: 'omit',
-    signal: controller.signal,
-    headers: frame.headers || {},
-    body,
-  });
+  let res;
+  try {
+    res = await fetch(addr, {
+      method: frame.method || 'GET',
+      redirect: 'manual',
+      credentials: 'omit',
+      signal: controller.signal,
+      headers: frame.headers || {},
+      body,
+    });
+  } catch (err) {
+    // A DIAL that never produces a response has to release its slot: `streams`
+    // holds the whole buffered request body, so a refused / blocked / aborted
+    // fetch would otherwise leave one entry behind per attempt for as long as
+    // the exit tab lives. `pumpResponse`'s `finally` cannot cover this — it
+    // only runs once there is a response to pump.
+    streams.delete(stream_id);
+    throw err;
+  }
   sendMeta(port, stream_id, res);
   pumpResponse(port, stream_id, res);
 }
@@ -607,13 +618,34 @@ async function sendMeta(port, stream_id, res) {
 
 async function pumpResponse(port, stream_id, res) {
   const reader = res.body?.getReader();
-  if (!reader) return;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    post(port, { stream_id, op: 'DATA', data: b64(value) });
+  if (!reader) {
+    // A response can legitimately have no body: `HEAD`, 204/205/304, and the
+    // opaque redirect a `redirect: 'manual'` fetch produces. The stream still
+    // has to *end* — the caller resolves on EOF, and without this it waits for
+    // a body that will never arrive while the peer on the other side of the
+    // exit waits for a reply that never comes.
+    post(port, { stream_id, op: 'EOF' });
+    streams.delete(stream_id);
+    return;
   }
-  post(port, { stream_id, op: 'EOF' });
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      post(port, { stream_id, op: 'DATA', data: b64(value) });
+    }
+    post(port, { stream_id, op: 'EOF' });
+  } catch (err) {
+    // A body that breaks mid-stream has to end the stream too, or the caller
+    // sits on the reply timeout instead of learning that the fetch failed.
+    post(port, { stream_id, op: 'RESET', why: String(err) });
+  } finally {
+    // Both directions are finished: the request body was complete before the
+    // response began, so nothing else will arrive for this id. Keeping the
+    // entry (and the buffered request body inside it) until the tab goes away
+    // meant one leaked entry per request on a long-lived exit tab.
+    streams.delete(stream_id);
+  }
 }
 
 async function onData(stream_id, frame) {
@@ -670,6 +702,10 @@ async function reset(stream_id) {
     s.controller?.abort();
     s.ws?.close();
   } catch {}
+  // Wake a DIAL still parked on a request body that will now never arrive. With
+  // the controller already aborted its `fetch` rejects at once, which is what
+  // frees the slot; without this the promise simply hung for the tab's lifetime.
+  s.start?.();
   streams.delete(stream_id);
 }
 
@@ -700,7 +736,13 @@ function dialWs(port, stream_id, addr) {
       typeof ev.data === 'string' ? new TextEncoder().encode(ev.data) : new Uint8Array(ev.data);
     post(port, { stream_id, op: 'DATA', data: b64(bytes) });
   };
-  ws.onerror = () => post(port, { stream_id, op: 'RESET', why: 'ws-error' });
+  // A failed handshake fires `error` and then `close`; dropping the entry here
+  // as well keeps the WS arm on the same discipline as the HTTP one, so a
+  // browser that only ever reports the error cannot leave the slot behind.
+  ws.onerror = () => {
+    post(port, { stream_id, op: 'RESET', why: 'ws-error' });
+    streams.delete(stream_id);
+  };
   ws.onclose = () => {
     post(port, { stream_id, op: 'EOF' });
     streams.delete(stream_id);

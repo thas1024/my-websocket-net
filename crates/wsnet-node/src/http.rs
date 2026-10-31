@@ -545,7 +545,8 @@ pub(crate) async fn page_load_prefix(
     user_agent: &HeaderValue,
     budget: Duration,
 ) {
-    let deadline = Instant::now() + budget;    let referer = format!("{base}/");
+    let deadline = Instant::now() + budget;
+    let referer = format!("{base}/");
     for request in SHELL_REQUESTS {
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() {
@@ -598,15 +599,14 @@ impl HubTransport for HttpTransport {
         // TRAFFIC.md §5: a page load comes first, once per session, and the
         // session's first authenticated write follows it. `swap` rather than a
         // load/store pair so a retried `Auth` cannot start a second burst.
-        let prefix = (self.page_load_prefix
-            && !self.page_load_done.swap(true, Ordering::SeqCst))
-        .then(|| {
-            (
-                self.site_client.clone(),
-                self.base.clone(),
-                user_agent.clone(),
-            )
-        });
+        let prefix = (self.page_load_prefix && !self.page_load_done.swap(true, Ordering::SeqCst))
+            .then(|| {
+                (
+                    self.site_client.clone(),
+                    self.base.clone(),
+                    user_agent.clone(),
+                )
+            });
         Box::pin(async move {
             if let Some((Some(site), base, agent)) = prefix {
                 page_load_prefix(&site, &base, &agent, PREFIX_BUDGET).await;
@@ -1728,102 +1728,103 @@ async fn run_post_lane(lane: PostLane) {
             LaneBatch::Idle => {}
         }
 
-        let batch = match retained_post_batch(&mut pending, &mut uplink, batch_budget(uplink_carrier)) {
-            // A retained record is the oldest work: send it now rather than
-            // waiting for an uplink item that may never arrive.
-            Some(Ok(batch)) => batch,
-            Some(Err(envelope)) => {
-                warn!(
-                    bytes = envelope.as_ref().len(),
-                    "a single envelope exceeds the POST batch cap"
-                );
-                feed.note(PostLaneEvent::FatalStop);
-                return;
-            }
-            None => {
-                let first = match &mut polls {
-                    PostPoll::UplinkDriven => {
-                        if !feed.is_waiting() {
-                            match uplink.recv().await {
-                                Some(envelope) => Some(envelope),
-                                None => {
-                                    feed.note(PostLaneEvent::FatalStop);
-                                    return;
-                                }
-                            }
-                        } else {
-                            // Business backpressure stalls the *downlink poll*; it
-                            // is never allowed to stall this lane's own outbound
-                            // work, so the select still takes uplink records
-                            // (including control) and still drains the residue the
-                            // moment a charge comes back.
-                            tokio::select! {
-                                biased;
-                                item = uplink.recv() => match item {
+        let batch =
+            match retained_post_batch(&mut pending, &mut uplink, batch_budget(uplink_carrier)) {
+                // A retained record is the oldest work: send it now rather than
+                // waiting for an uplink item that may never arrive.
+                Some(Ok(batch)) => batch,
+                Some(Err(envelope)) => {
+                    warn!(
+                        bytes = envelope.as_ref().len(),
+                        "a single envelope exceeds the POST batch cap"
+                    );
+                    feed.note(PostLaneEvent::FatalStop);
+                    return;
+                }
+                None => {
+                    let first = match &mut polls {
+                        PostPoll::UplinkDriven => {
+                            if !feed.is_waiting() {
+                                match uplink.recv().await {
                                     Some(envelope) => Some(envelope),
                                     None => {
                                         feed.note(PostLaneEvent::FatalStop);
                                         return;
                                     }
-                                },
-                                () = feed.capacity_returned() => continue,
-                                () = feed.closed() => {
-                                    feed.note(PostLaneEvent::FatalStop);
-                                    return;
+                                }
+                            } else {
+                                // Business backpressure stalls the *downlink poll*; it
+                                // is never allowed to stall this lane's own outbound
+                                // work, so the select still takes uplink records
+                                // (including control) and still drains the residue the
+                                // moment a charge comes back.
+                                tokio::select! {
+                                    biased;
+                                    item = uplink.recv() => match item {
+                                        Some(envelope) => Some(envelope),
+                                        None => {
+                                            feed.note(PostLaneEvent::FatalStop);
+                                            return;
+                                        }
+                                    },
+                                    () = feed.capacity_returned() => continue,
+                                    () = feed.closed() => {
+                                        feed.note(PostLaneEvent::FatalStop);
+                                        return;
+                                    }
                                 }
                             }
                         }
-                    }
-                    PostPoll::Bounded(polls, sse_active) => tokio::select! {
-                        biased;
-                        item = uplink.recv() => match item {
-                            Some(envelope) => Some(envelope),
-                            None => {
+                        PostPoll::Bounded(polls, sse_active) => tokio::select! {
+                            biased;
+                            item = uplink.recv() => match item {
+                                Some(envelope) => Some(envelope),
+                                None => {
+                                    feed.note(PostLaneEvent::FatalStop);
+                                    return;
+                                }
+                            },
+                            _ = polls.tick(),
+                                if !sse_active.load(Ordering::Acquire)
+                                    && !feed.is_waiting() => None,
+                            () = feed.capacity_returned(),
+                                if feed.is_waiting() => continue,
+                            () = feed.closed() => {
                                 feed.note(PostLaneEvent::FatalStop);
                                 return;
                             }
                         },
-                        _ = polls.tick(),
-                            if !sse_active.load(Ordering::Acquire)
-                                && !feed.is_waiting() => None,
-                        () = feed.capacity_returned(),
-                            if feed.is_waiting() => continue,
-                        () = feed.closed() => {
+                    };
+                    let mut batch = Vec::new();
+                    let mut wire_bytes = 0usize;
+                    // `None` is the bounded empty poll of the response-only
+                    // fallback: a request with no records, which still carries
+                    // downlink back.
+                    if let Some(first) = first {
+                        if let Err(envelope) = append_post_envelope(
+                            &mut batch,
+                            &mut wire_bytes,
+                            first,
+                            batch_budget(uplink_carrier),
+                        ) {
+                            warn!(
+                                bytes = envelope.as_ref().len(),
+                                "a single envelope exceeds the POST batch cap"
+                            );
                             feed.note(PostLaneEvent::FatalStop);
                             return;
                         }
-                    },
-                };
-                let mut batch = Vec::new();
-                let mut wire_bytes = 0usize;
-                // `None` is the bounded empty poll of the response-only
-                // fallback: a request with no records, which still carries
-                // downlink back.
-                if let Some(first) = first {
-                    if let Err(envelope) = append_post_envelope(
-                        &mut batch,
-                        &mut wire_bytes,
-                        first,
-                        batch_budget(uplink_carrier),
-                    ) {
-                        warn!(
-                            bytes = envelope.as_ref().len(),
-                            "a single envelope exceeds the POST batch cap"
+                        fill_post_batch(
+                            &mut batch,
+                            &mut wire_bytes,
+                            &mut pending,
+                            &mut uplink,
+                            batch_budget(uplink_carrier),
                         );
-                        feed.note(PostLaneEvent::FatalStop);
-                        return;
                     }
-                    fill_post_batch(
-                        &mut batch,
-                        &mut wire_bytes,
-                        &mut pending,
-                        &mut uplink,
-                        batch_budget(uplink_carrier),
-                    );
+                    batch
                 }
-                batch
-            }
-        };
+            };
 
         if !send_batch(ctx, &mut feed, batch, &mut park, &mut retry_delay).await {
             feed.note(PostLaneEvent::FatalStop);
@@ -4450,9 +4451,7 @@ mod tests {
     fn header_of<'a>(head: &'a str, name: &str) -> Option<&'a str> {
         head.lines().skip(1).find_map(|line| {
             let (key, value) = line.split_once(':')?;
-            key.trim()
-                .eq_ignore_ascii_case(name)
-                .then(|| value.trim())
+            key.trim().eq_ignore_ascii_case(name).then(|| value.trim())
         })
     }
 
@@ -4546,7 +4545,10 @@ mod tests {
             heads.len(),
             1,
             "no page load was requested: {:?}",
-            heads.iter().map(|head| request_line(head)).collect::<Vec<_>>()
+            heads
+                .iter()
+                .map(|head| request_line(head))
+                .collect::<Vec<_>>()
         );
         assert_eq!(request_line(&heads[0]), "POST /m HTTP/1.1");
     }

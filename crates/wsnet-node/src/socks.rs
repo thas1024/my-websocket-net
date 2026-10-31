@@ -123,6 +123,9 @@ pub struct SocksBridge {
     /// Shared with the node handle so the numbers stay readable after the server
     /// task has taken the bridge.
     udp_route_stats: Arc<UdpRouteStats>,
+    /// The optional browser-exit route (E batch); `None` keeps every CONNECT on
+    /// the tunnel.
+    browser_exit: Option<Arc<crate::browser_exit::BrowserExit>>,
 }
 
 impl SocksBridge {
@@ -137,7 +140,21 @@ impl SocksBridge {
             namespace: None,
             udp_idle_timeout: Duration::from_secs(wsnet_limits::UDP_ASSOCIATION_IDLE_SECS),
             udp_route_stats: Arc::new(UdpRouteStats::new()),
+            browser_exit: None,
         }
+    }
+
+    /// Applies the optional browser-exit route (E batch).
+    ///
+    /// The exit claims a CONNECT only when its `match` and `http_ports` say so
+    /// *and* the bytes turn out to be HTTP or TLS; everything else keeps the
+    /// route this bridge computed before the feature existed.
+    pub(crate) fn with_browser_exit(
+        mut self,
+        browser_exit: Option<Arc<crate::browser_exit::BrowserExit>>,
+    ) -> Self {
+        self.browser_exit = browser_exit;
+        self
     }
 
     /// Shares an existing UDP route counter set with this bridge.
@@ -226,9 +243,20 @@ impl SocksHandler for SocksBridge {
             .as_ref()
             .ok()
             .map(|destination| self.route_for(destination));
+        // The browser exit is only asked about a destination its own gate
+        // accepts; when it cannot re-express the flow as HTTP it opens the very
+        // route computed above, so the fallback stays byte-identical.
+        let browser = self.browser_exit.as_ref().and_then(|browser| {
+            let destination = resolved.as_ref().ok()?;
+            let route = browser.claim(destination)?;
+            Some((Arc::clone(browser), route))
+        });
         Box::pin(async move {
             let destination = resolved?;
             let route = route.expect("a resolved destination has a route");
+            if let Some((browser, exit_route)) = browser {
+                return browser.connect(exit_route).await;
+            }
             if route.direct {
                 return dial_direct(&destination).await;
             }
@@ -286,7 +314,7 @@ impl SocksHandler for SocksBridge {
 /// wanted resolved remotely is resolved here — which is exactly what the rule
 /// asked for, and why `direct` is opt-in per destination rather than a fallback
 /// for failures.
-async fn dial_direct(destination: &Destination) -> Result<BoxDuplex, SocksError> {
+pub(crate) async fn dial_direct(destination: &Destination) -> Result<BoxDuplex, SocksError> {
     let (host, port) = destination.host_port().ok_or_else(|| {
         SocksError::Handler("the router selected direct for a non-address target".into())
     })?;
@@ -302,7 +330,7 @@ async fn dial_direct(destination: &Destination) -> Result<BoxDuplex, SocksError>
 }
 
 /// The client-facing reply code for a failed flow.
-fn reply_for(error: &NodeError) -> SocksError {
+pub(crate) fn reply_for(error: &NodeError) -> SocksError {
     match error {
         NodeError::Offline(_) | NodeError::NoHub | NodeError::UnknownHub { .. } => {
             SocksError::ConnectRefused
@@ -528,6 +556,7 @@ mod tests {
             vec![wsnet_routing::RouteRule {
                 matchers: vec!["domain:*.internal.example".to_string()],
                 via: vec!["client-b".to_string()],
+                exit: None,
             }],
         ));
         let route = bridge.route_for(&Destination::address("db.internal.example", 5432));

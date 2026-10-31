@@ -3521,7 +3521,9 @@ impl Hub {
                 RouteError::DuplicateHop(_) => DETAIL_CHAIN_DUPLICATE,
                 RouteError::SelfLoop(_) => DETAIL_CHAIN_LOOP,
                 RouteError::DestinationInPath(_) => DETAIL_CHAIN_PUBLISHER,
-                RouteError::NotASlug(_) | RouteError::InvalidPattern(_) => DETAIL_CHAIN_INVALID,
+                RouteError::NotASlug(_)
+                | RouteError::InvalidPattern(_)
+                | RouteError::NotAnExitRef(_) => DETAIL_CHAIN_INVALID,
             }));
         }
 

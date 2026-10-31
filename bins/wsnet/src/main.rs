@@ -123,6 +123,18 @@ enum Command {
         #[arg(long, value_name = "NODE")]
         node: String,
     },
+    /// Install the HTTP-inbound CA into this machine's trust store.
+    ///
+    /// The TLS entry point (`[http_inbound].listen_tls`) intercepts HTTPS with
+    /// certificates this CA signs; clients only accept them once the CA is
+    /// trusted. Windows installs it into the *current user's* root store (no
+    /// administrator rights); other platforms print the file to import by hand.
+    /// The same file is what other machines on the LAN import.
+    InstallCa {
+        /// Path to the CA certificate PEM (`http_inbound.ca_cert`).
+        #[arg(value_name = "FILE")]
+        ca: PathBuf,
+    },
     /// Write a `client.toml` and its key file, then print the next step.
     ///
     /// The configuration is validated by the same parser the daemon uses before
@@ -319,6 +331,7 @@ async fn main() -> anyhow::Result<()> {
 
     match Cli::parse().command {
         Command::Check { config } => check(&config),
+        Command::InstallCa { ca } => install_ca(&ca),
         Command::Enroll {
             hub,
             gate,
@@ -508,6 +521,53 @@ fn prefill_from(path: &Path, exit_service: String) -> anyhow::Result<Option<port
         psk,
         exit_service,
     }))
+}
+
+/// Installs the HTTP-inbound CA so clients trust the certificates the TLS
+/// entry point issues.
+///
+/// Windows: the *current user's* root store via `certutil -user`, which needs
+/// no administrator rights and does not touch machine-wide trust. Other
+/// platforms: the file is printed for manual import, because trust stores and
+/// their trust decisions differ too much to automate blind.
+fn install_ca(path: &Path) -> anyhow::Result<()> {
+    let pem =
+        std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+    let certs = wsnet_node::certificates_from_pem(pem.as_bytes())
+        .map_err(|detail| anyhow::anyhow!("{} is unusable: {detail}", path.display()))?;
+    if certs.is_empty() {
+        anyhow::bail!("{} holds no certificate", path.display());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        let temp = std::env::temp_dir().join(format!("wsnet-ca-{}.cer", std::process::id()));
+        std::fs::write(&temp, &pem).with_context(|| format!("writing {}", temp.display()))?;
+        let outcome = std::process::Command::new("certutil")
+            .args(["-user", "-addstore", "Root"])
+            .arg(&temp)
+            .status();
+        let _ = std::fs::remove_file(&temp);
+        let status = outcome.with_context(|| "running certutil")?;
+        if !status.success() {
+            anyhow::bail!("certutil exited with {status}");
+        }
+        println!("CA installed into the current user's trusted root store.");
+        println!("Uninstall with: certutil -user -delstore Root \"wsnet HTTP inbound CA\"");
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        println!("Import this certificate manually, then trust it as a root CA:");
+        println!("  {}", path.display());
+        println!("  macOS: sudo security add-trusted-cert -d -r trustRoot -k \\\n    /Library/Keychains/System.keychain {}", path.display());
+        println!("  Linux: sudo cp {} /usr/local/share/ca-certificates/wsnet-ca.crt && \\\n    sudo update-ca-certificates", path.display());
+    }
+
+    println!();
+    println!("For other machines (browser or OS trust store), distribute this same file:");
+    println!("  {}", path.display());
+    Ok(())
 }
 
 fn check(path: &Path) -> anyhow::Result<()> {

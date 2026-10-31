@@ -32,12 +32,14 @@ use std::future::Future;
 use std::pin::Pin;
 
 pub mod background;
+pub(crate) mod browser_exit;
 pub mod carrier;
 pub mod endpoint;
 pub mod forward;
 pub mod gate;
 pub mod health;
 pub mod http;
+pub mod http_inbound;
 pub mod hub;
 pub mod identity;
 pub mod inbound;
@@ -65,8 +67,9 @@ pub use http::{
     HttpTransport, HttpTransportFactory, MAX_PARKED_POST_BATCHES, MAX_PARKED_PROBE_BATCHES,
     MAX_RESPONSE_BODY_BYTES, MAX_RETAINED_POST_RECORDS,
 };
+pub use http_inbound::LocalCa;
 pub use hub::{HubSession, SessionBudgets, SessionParams};
-pub use identity::{Identity, IdentityError, IdSource};
+pub use identity::{IdSource, Identity, IdentityError};
 pub use inbound::{
     plan_inbound, resolve_inbound, ChainLeg, InboundPlan, InboundPolicy, InboundRefusal,
     ResolvedTarget,

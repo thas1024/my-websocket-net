@@ -892,3 +892,82 @@ https_upstream_port = 443      # TLS 入口的上游端口
 - **本机安装**：`wsnet install-ca <ca_cert 路径>`，Windows 写入**当前用户**信任库（`certutil -user -addstore Root`，免管理员），并打印卸载命令。
 - **局域网其他机器**：直接分发 `ca_cert` 文件，按各平台方式导入信任库。
 - `ca_key` 与 PSK 同级敏感，注意文件权限与备份。
+
+## 17. 可选浏览器出口（E 批次，F 批次并入路由）
+
+「浏览器出口」是一类特殊的出口：出口端不是一台能开 socket 的机器，而是一个**浏览器标签页**（门户里发布的服务），它只能用 `fetch` 发请求、用 `WebSocket` 保持连接。所以它**只能承载 HTTP 与 WS，不能承载任意 TCP/UDP**——这是它全部限制的来源，也是它存在的理由。
+
+**用不用、用哪个出口，由 `[[router.rules]]` 决定**（F 批次把 E 批次的独立 `match` 并了进来）：规则多写一个 `exit = "<node>/<service>"`，就表示「这条规则命中的目的地，如果字节确实是 HTTP/WS，就交给这个出口」；不是 HTTP/WS 的流量照走这条规则的普通路由。因此**多个出口就是多条规则**，优先级只有一套——`match` 首个命中，胜者同时决定普通路由和出口，没有第二份模式表需要同步。`[browser_exit]` 段退化为全局参数（可选）：
+
+```toml
+[router]
+final = "server"
+
+[[router.rules]]
+match = ["domain:*.google.com", "domain:*.youtube.com"]
+exit = "netease-mac/service-netease-mac"   # 这些域名的 HTTP/WS 走 Mac 门户
+
+[[router.rules]]
+match = ["*"]
+exit = "office-pc/service-office-exit"     # 其余 HTTP/WS 走另一台；非 HTTP 照常走 Hub
+
+[browser_exit]                     # 可选：所有出口共用的限制
+http_ports = [80, 443, 8080, 8443] # 只有这些端口才可能是 HTTP(S)/WS
+max_body_bytes = 8388608           # 请求体上限，超过直接 413
+ws = true                          # 是否承载 WebSocket 升级
+```
+
+`exit` 必须是 `节点/服务名`，两半都要是合法 slug；写错在加载时报错。没有任何规则带 `exit` 时，`[browser_exit]` 段是死配置，什么也不做。
+
+### 17.1 三段门：谁被接管，谁不被接管
+
+一个流要被浏览器出口接管，必须同时满足三条，缺一条就**回落该规则自己的普通路由**（字节完全一致，不重写、不缓存）：
+
+1. **规则的 `match` 命中**：与普通路由同一套判定。两个入口交上来的目标永远是「主机 + 端口」，所以能命中的模式是 `*`、`domain:`、`domain:*.`、`cidr:`；`node:` 与 `service:node/name` 匹配的是「目的地种类」，出口路径不会产生这种目的地，写在带 `exit` 的规则里等于不接管。
+2. **端口在 `http_ports` 里**：`match = ["*"]` 也不会去接管 5432 上的数据库连接——只有可能是 HTTP(S) 的端口才是候选。
+3. **字节确实是 HTTP 或 TLS**：SOCKS 入口窥探首字节（`0x16` = TLS ClientHello，其余按 HTTP 请求行解析），`http_inbound` 入口直接用已读到的请求头。不像 HTTP 的字节原样交回普通路由。
+
+### 17.2 各入口的行为
+
+- **SOCKS5**：CONNECT 后先窥探。TLS（443/8443 常见）用本地 CA **MITM 终止**，取出明文请求；明文直接解析请求行。命中则按出口协议取回结果，未命中则把已读字节原样喂给普通路由（对应用完全透明）。
+- **`[http_inbound]` 明文入口**：沿用已解析的请求头，命中即接管；`CONNECT` 先回 `200 Connection established`，再在隧道内按上面同样的方式窥探（隧道内不是 TLS 就自己回落，不会把客户端晾在那里）。
+- **`[http_inbound]` TLS(MITM) 入口**：TLS 已由入口终止，命中后按 `https://` 出口。
+- **WS**：客户端握手由本机回应 `101`，帧被终结成字节流；出口侧每个回来的 chunk 作为一条 **binary** 帧发回客户端。
+- **`via` 对两条腿都生效**：带 `exit` 的规则如果写了 `via`，非 HTTP 流量沿这条链走，出口那条腿（去够出口节点的服务）也沿这条链走。`via` 里不许出现出口服务的发布节点（§7.6，加载即拒绝）。
+
+### 17.3 已知取舍（浏览器出口的固有限制，不是 bug）
+
+| 项目 | 行为 | 原因 |
+|---|---|---|
+| 连接复用 | **一次连接一个请求**，响应以 `Connection: close` 关闭定界 | 出口协议是一次 `fetch` 一次应答，没有流水线语义 |
+| 响应长度 | 丢弃 `content-encoding` 与 `content-length`，body 读到 EOF | 浏览器 `fetch` 已经解压，原头描述的是不存在的字节 |
+| 请求体 | 必须有 `Content-Length`；`Transfer-Encoding: chunked` **回落隧道** | 一个 `fetch` 只能发一段已知长度的 body |
+| 请求头 | 不下发 `Host`/`Content-Length`/`Accept-Encoding` 与全部逐跳头 | 这些由浏览器自己决定；`Accept-Encoding` 若不是浏览器自己的，回来的 body 就不是它解出来的 |
+| 重定向 | **不跟随**：出口臂用 `redirect: "manual"`，浏览器给回的是 *opaque redirect*（状态 0、无头、无 body），本机无从重建，一律按 **502** 报告 | 要跟随重定向需要出口臂改成 `follow`，属出口侧策略 |
+| HTTP 版本 | 对目标可能是 h2/h3，但回到客户端的一律是 HTTP/1.1 语义 | 出口给的是 fetch 的结果 |
+| WS 消息边界 | **不保留**：客户端多帧会被拼成字节流，`text` 帧到达对端时是 `binary` | 出口侧按「一次写入 = 一条消息」转发，没有帧类型信息 |
+| 100-continue / trailer | 不支持 | 同上 |
+| 并发 | 受出口标签页本身限制（一个标签页一条 `fetch` 队列） | 出口是浏览器，不是服务器 |
+| 已 MITM 的流 | SOCKS 443 与 `CONNECT` 隧道内的 TLS 一旦终止就**无法再回落隧道**：无法接管时直接回 **502**，而不是静默断开 | TLS 已在本机终结，原始字节已经不存在 |
+| 环回目标 | 回落走 Hub 隧道时，目标若是环回/私网地址会被 §9.3 出口守卫拒绝，除非 ACL 用 `host_cidr` 显式写下该网段 | 出口守卫的环回防护优先于一切路由 |
+
+### 17.4 CA 与信任
+
+MITM 需要的信任锚**与 `[http_inbound]` 共用**（`ca_cert`/`ca_key`，默认 `http-inbound-ca.pem`）：一个节点只有一个 CA，客户端只需信任一次。加载条件是「`[http_inbound] listen_tls` 打开 **或** 任一规则带 `exit`」，因此只配置浏览器出口（不配 `listen_tls`）也会生成/读取该 CA，文件落在 `[http_inbound] ca_cert`/`ca_key` 指向的位置。证书安装与分发见 §16.3。
+
+没有可用的信任锚时（例如两段都没给 CA 路径且生成失败），SOCKS 443 与 `CONNECT` 隧道内的 TLS **不会被静默丢弃**：它们按 §17.1 第 3 条回落到普通路由。
+
+### 17.5 ACL 与可见性
+
+浏览器出口服务是一个**普通服务**，所以放通方式和访问别人的服务完全一样：
+
+```toml
+[[acl]]
+caller = "local-1"
+action = "connect_service"
+node = "netease-mac"
+service = "service-netease-mac"
+allow = true
+```
+
+不需要 `relay_allow`，也不需要出口节点的 `relay_forward`——这条路径不开中继，只是「打开一个服务」。反过来说，**出口节点上的浏览器必须把服务发布出来并保持标签页在线**；标签页关了，`Open` 会失败，客户端看到的是 502，Hub 侧仍按 §9.1 只回 `refused (denied)` 级别的笼统原因。

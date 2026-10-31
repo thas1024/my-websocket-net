@@ -58,10 +58,10 @@ use wsnet_session::{
 };
 
 use crate::carrier::{CarrierIo, CarrierKind, IngressSender, IngressTryError, StagedRecord};
-use crate::gate::{gate_header, GateKeys, GATE_HEADER};
 use crate::endpoint::{
     BoundSession, CarrierAccounting, HubEndpoint, HubTransport, TransportFactory,
 };
+use crate::gate::{gate_header, GateKeys, GATE_HEADER};
 use crate::http::HttpTransportFactory;
 use crate::node::NodeError;
 use crate::{lock, BoxFuture};
@@ -438,8 +438,9 @@ impl HubTransport for WsTransport {
             // string, which is the one thing no JSON socket ever sends. The record
             // itself stays unsealed: no session key exists yet, which is what makes
             // this the bootstrap.
-            let auth_frame = wsnet_transport::ws::encode_text(wsnet_transport::ws::TEXT_KIND_AUTH, &auth)
-                .map_err(|error| NodeError::Transport(error.to_string()))?;
+            let auth_frame =
+                wsnet_transport::ws::encode_text(wsnet_transport::ws::TEXT_KIND_AUTH, &auth)
+                    .map_err(|error| NodeError::Transport(error.to_string()))?;
             socket
                 .send(Message::Text(auth_frame))
                 .await
@@ -1511,13 +1512,19 @@ mod tests {
         };
         let bootstrap = gated.bootstrap_request().expect("a bootstrap request");
         assert_eq!(
-            bootstrap.headers().get(GATE_HEADER).and_then(|v| v.to_str().ok()),
+            bootstrap
+                .headers()
+                .get(GATE_HEADER)
+                .and_then(|v| v.to_str().ok()),
             Some(key),
             "the bootstrap must carry the gate key"
         );
         let bound = gated.bound_request(&session()).expect("a bound request");
         assert_eq!(
-            bound.headers().get(GATE_HEADER).and_then(|v| v.to_str().ok()),
+            bound
+                .headers()
+                .get(GATE_HEADER)
+                .and_then(|v| v.to_str().ok()),
             Some(key),
             "a bound upgrade must carry the gate key too"
         );

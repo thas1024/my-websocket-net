@@ -1096,6 +1096,8 @@ pub struct Node {
     /// the `Arc`. They are pure numbers, with no queue, permit, or callback
     /// exposed.
     udp_route_stats: Arc<UdpRouteStats>,
+    /// The addresses the optional `[http_inbound]` entry proxy bound, once started.
+    http_inbound_addrs: Mutex<Vec<SocketAddr>>,
 }
 
 impl Node {
@@ -1261,6 +1263,7 @@ impl Node {
             socks_listen,
             socks_config,
             udp_route_stats: Arc::new(UdpRouteStats::new()),
+            http_inbound_addrs: Mutex::new(Vec::new()),
         }))
     }
 
@@ -1302,8 +1305,17 @@ impl Node {
         if connected == 0 {
             return Err(first_error.unwrap_or(NodeError::NoHub));
         }
-        self.start_socks().await?;
+        // The MITM anchor is loaded once and shared: `[http_inbound]`'s TLS
+        // listener and the browser exit's SOCKS/`CONNECT` interception must
+        // present the same CA, or the operator would have to import two.
+        let mitm = crate::http_inbound::build_mitm(
+            &self.config.http_inbound,
+            self.config.router.uses_browser_exit(),
+        )?;
+        let browser = self.start_browser_exit(mitm.clone()).await?;
+        self.start_socks(browser.clone()).await?;
         self.start_forwards()?;
+        self.start_http_inbound(browser, mitm).await?;
         Ok(())
     }
 
@@ -1383,7 +1395,10 @@ impl Node {
     }
 
     /// Binds and serves the inbound SOCKS5 listener.
-    async fn start_socks(self: &Arc<Self>) -> Result<(), NodeError> {
+    async fn start_socks(
+        self: &Arc<Self>,
+        browser_exit: Option<Arc<crate::browser_exit::BrowserExit>>,
+    ) -> Result<(), NodeError> {
         let listener = TcpListener::bind(self.socks_listen).await?;
         let opener: Arc<dyn FlowOpener> = self.runtime.clone();
         // Section 9.3's rules are compiled once here rather than per connection,
@@ -1394,7 +1409,8 @@ impl Node {
             SocksBridge::new(opener)
                 .with_router(router)
                 .with_service_namespace(&self.config.socks_service_namespace)
-                .with_udp_route_stats(Arc::clone(&self.udp_route_stats)),
+                .with_udp_route_stats(Arc::clone(&self.udp_route_stats))
+                .with_browser_exit(browser_exit),
             self.socks_config.clone(),
         )?;
         let local = server.local_addr()?;
@@ -1456,6 +1472,71 @@ impl Node {
         *lock(&self.runtime.forwards) = Some(Arc::clone(&manager));
         tokio::spawn(manager.run(self.runtime.subscribe()));
         Ok(())
+    }
+
+    /// Builds the optional browser-exit route (E batch).
+    ///
+    /// Nothing is built when the section is off, and an off section changes no
+    /// existing behaviour: the SOCKS and HTTP entry points then keep the plain
+    /// tunnel they had before this feature existed.
+    async fn start_browser_exit(
+        self: &Arc<Self>,
+        mitm: Option<Arc<crate::http_inbound::Mitm>>,
+    ) -> Result<Option<Arc<crate::browser_exit::BrowserExit>>, NodeError> {
+        let section = &self.config.browser_exit;
+        let opener: Arc<dyn FlowOpener> = self.runtime.clone();
+        let router = Arc::new(self.config.router_table().map_err(ConfigError::Router)?);
+        let exit = crate::browser_exit::BrowserExit::new(section, opener, router, mitm)?;
+        if let Some(exit) = &exit {
+            // Which nodes and services actually carry traffic is a per-rule
+            // question now; this line only says the machinery is live.
+            info!(
+                mitm = exit.has_mitm(),
+                "browser exit route enabled (per [[router.rules]] exit)"
+            );
+        }
+        Ok(exit)
+    }
+
+    /// Binds and serves the optional `[http_inbound]` entry proxy.
+    ///
+    /// Nothing is bound when the section is disabled, which is the default: this
+    /// feature is opt-in by configuration, never by absence of alternatives.
+    async fn start_http_inbound(
+        self: &Arc<Self>,
+        browser_exit: Option<Arc<crate::browser_exit::BrowserExit>>,
+        mitm: Option<Arc<crate::http_inbound::Mitm>>,
+    ) -> Result<(), NodeError> {
+        let section = &self.config.http_inbound;
+        if !section.enabled() {
+            return Ok(());
+        }
+        // The same compiled router the SOCKS listener uses: one `[router]`
+        // section governs every entry point (D batch contract).
+        let router = Arc::new(self.config.router_table().map_err(ConfigError::Router)?);
+        let opener: Arc<dyn FlowOpener> = self.runtime.clone();
+        let inbound = Arc::new(
+            crate::http_inbound::HttpInbound::build(section, opener, router, mitm)?
+                .with_browser_exit(browser_exit),
+        );
+        let listen = match &section.listen {
+            Some(text) => Some(parse_listen(text)?),
+            None => None,
+        };
+        let listen_tls = match &section.listen_tls {
+            Some(text) => Some(parse_listen(text)?),
+            None => None,
+        };
+        let bound = inbound
+            .serve(listen, listen_tls, self.runtime.subscribe())
+            .await?;
+        *lock(&self.http_inbound_addrs) = bound;
+        Ok(())
+    }
+
+    /// The addresses the optional HTTP/HTTPS entry proxy bound, once started.
+    pub fn http_inbound_addrs(&self) -> Vec<SocketAddr> {
+        lock(&self.http_inbound_addrs).clone()
     }
 
     /// Stops every background task this node started.

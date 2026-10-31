@@ -2601,11 +2601,8 @@ allow = true
         session_a.seal_record(&data_record(stream_a, expected_a.len() as u64, ws_payload));
     websocket
         .send(WsMessage::Text(
-            wsnet_transport::ws::encode_text(
-                wsnet_transport::ws::TEXT_KIND_MESSAGE,
-                &ws_envelope,
-            )
-            .expect("a legal carrier record"),
+            wsnet_transport::ws::encode_text(wsnet_transport::ws::TEXT_KIND_MESSAGE, &ws_envelope)
+                .expect("a legal carrier record"),
         ))
         .await
         .expect("send sealed carrier envelope as a real WebSocket text frame");
