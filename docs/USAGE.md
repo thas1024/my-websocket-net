@@ -199,6 +199,20 @@ key_file = "/etc/wsnet/admin.key"
 allow_from = []                    # listen 不是 loopback 时必填，例如 ["192.168.100.0/24"]
 ```
 
+客户端侧对应的管理页（`client.toml`），结构与 `[server.admin]` 同构——独立端口、独立凭据：
+
+```toml
+[client_admin]
+listen = "127.0.0.1:18445"
+key_file = "/etc/wsnet/client-admin.key"   # 或者 key = "…"
+allow_from = []                            # 同样是"写了就穷尽适用"
+cookie_ttl_secs = 3600
+```
+
+`is_enabled()` 要求 `listen` 与密钥两者齐备：只写 `listen` 不会开端口，只写密钥不会开端口。不配置这一段，
+客户端就不提供管理页——不是"有页面但拒绝"，而是根本没有那个监听器。页面本体与 Hub 管理页是同一份资源
+（`wsnet_hub::assets::find_admin`），所以两边的界面永远一致。
+
 `[server.admin] allow_from` 是**真的在检查**的，不只是 schema 校验：监听器带连接来源信息，
 来自列表外地址的请求在凭据校验之前就被 `403` 拒掉（不是 `401`——否则操作员会看到一个永远不接受
 正确密码的凭据框）。列表为空时不做来源过滤，此时绑定地址就是全部边界；写了列表就穷尽适用，
@@ -412,6 +426,48 @@ curl -H "X-Wsnet-Gate: $(cat gate.key)" https://hub.example.com:8443/enroll/<req
 - 管理端口对所有路径回 `401`（不是 404）：浏览器只为 401 弹凭据框。这与客户端端口的 404 伪装是两套语义，
   因为它们防的不是同一种人。
 - 管理端口的 cookie 用独立 MAC domain，与客户端闸门密钥不通用，所以一个不能当另一个用；闸门密钥也**不能**管理任何东西。
+
+#### 3.4.4 配置管理：overlay 与 bootstrap
+
+管理页的第五件事是改配置。它**不写 TOML**，而是写一个同目录的 JSON 覆盖文件：
+
+| 角色 | bootstrap（只读） | overlay（页面写） |
+| --- | --- | --- |
+| Hub | `server.toml` | `server.overlay.json` |
+| 客户端 | `client.toml` | `client.overlay.json` |
+
+运行时生效的配置 = bootstrap 逐字段合并 overlay。分开写不是为了好看，是三条具体的理由：TOML 里有注释和
+字段顺序，任何"读进来再写回去"的实现都会把它们抹掉；运维可能同时在编辑那份 TOML，两份写者共用一个文件
+就会互相覆盖；而 overlay 文件可以整体替换，TOML 不能。所以页面只碰自己那份文件，TOML 一个字节都不动。
+
+页面把每个字段标成三种之一：
+
+- **`TOML 固定`**：只能改 TOML。`hub_id`、`listen`、`auth_nonce_*`、`admin.listen`、`admin.key`（Hub 侧）与
+  `node_id`、`client_admin.*`（客户端侧）都在这一类——它们是启动时的身份和监听边界，运行期改它们只会让
+  进程和页面各说一套；
+- **`TOML`**：当前值来自 TOML，但可以用输入框覆盖；
+- **`overlay`**：已被覆盖，旁边有「还原」删除该项。
+
+可覆盖的字段就是 `HubOverlay` / `ClientOverlay` 的字段集，两边不同：Hub 覆盖 `relay_allow`、`decoy_site`、
+`portal`、`flow_window_bytes`、`session_window_bytes`、`gate.*`、`enroll.*`、`admin.allow_from`、
+`admin.cookie_ttl_secs`、`downloads`；客户端覆盖 `socks_listen`、`allow_from`、`udp_*`、`carrier`、
+`servers`、`services`、`forwards`、`acl`、`router`、`http_inbound.*`、`browser_exit.*`、`transport.*`、`decoy`。
+**Hub 的 ACL 不在 overlay 里**：它走上面那张 ACL 表单，即时生效，不需要重启。
+
+几条必须知道的行为：
+
+- **保存后要重启才生效。** 页面写的是文件，不是运行中的 Hub。写成功时页面会说"重启守护进程后生效"，
+  这句话是真的：`relay`、闸门、注册表、管理凭据都在构造时冻结，热替换它们等于在运行中换掉正在服务的东西。
+- **保存前会校验。** API 把 overlay 应用到 bootstrap 的副本上跑一遍 `validate()`，失败就 `400` 并且**不落盘**。
+  例如在没有 `[server.gate]` 的情况下打开 `enroll.enabled` 会被拒——注册需要闸门密钥作为"被告知过这个 Hub"
+  的证明。
+- **未知字段是错误，不是注释。** 两个 overlay 结构都开了 `deny_unknown_fields`。一份来自旧页面的、
+  带着本版本没有的键的文档会被拒绝，而不是被 serde 静默丢掉——否则操作员看到"已保存"，实际什么都没改。
+- **`wsnet check` 报的是合并后的配置。** 客户端与 Hub 都会加载 overlay 并在输出里标明
+  `overlay : <路径> (applied on top of the TOML above)`，所以"校验通过"与"守护进程实际会跑的"是同一份文档。
+- **客户端管理页在节点起不来时仍然服务。** 页面存在的意义就是修配置，而最需要修的那种故障——Hub 地址错了、
+  密钥对不上——恰好会让节点启动失败。所以管理监听器在 `node.start()` 之前绑定；节点启动失败时进程留在
+  "只服务管理页"的状态并在日志里说明，而不是带着页面一起退出。没配 `[client_admin]` 时仍是原来的快速失败。
 
 ## 4. 为什么反向服务不用自定义 SOCKS5 字段
 

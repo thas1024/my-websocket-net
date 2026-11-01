@@ -189,3 +189,250 @@ select {
 .state.bad {
   color: var(--danger);
 }
+
+/* Configuration management */
+
+#config-tabs {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0.8rem 0 1rem;
+}
+
+.tab {
+  font: inherit;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.tab.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.config-group {
+  margin: 1rem 0;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.config-group h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.config-subgroup {
+  margin: 0.5rem 0 0.5rem 1rem;
+  padding-left: 0.8rem;
+  border-left: 2px solid var(--line);
+}
+
+.config-subgroup h4 {
+  margin: 0 0 0.3rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.config-field {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.config-field:last-child {
+  border-bottom: none;
+}
+
+.config-label {
+  flex: 0 0 14rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.config-value {
+  flex: 1;
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.config-tag {
+  flex: 0 0 auto;
+  min-width: 3.5rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+}
+
+.tag-bootstrap {
+  background: var(--line);
+  color: var(--muted);
+}
+
+.tag-overlay {
+  background: rgba(47, 111, 235, 0.15);
+  color: var(--accent);
+}
+
+.config-field.overlaid .config-value {
+  font-weight: 600;
+}
+
+/* Editing the overlay */
+
+.config-field-wide {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.config-input {
+  flex: 1;
+  min-width: 8rem;
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.2rem 0.4rem;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.config-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.config-input.invalid {
+  border-color: var(--danger);
+}
+
+.config-check {
+  flex: 0 0 auto;
+  min-width: 0;
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--accent);
+}
+
+.config-number {
+  flex: 0 0 10rem;
+}
+
+.config-textarea,
+.config-json {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.config-json-view {
+  flex: 1;
+  max-height: 12rem;
+  margin: 0;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  background: transparent;
+  border: 1px dashed var(--line);
+  border-radius: 4px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.config-undo {
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: 0.72rem;
+  padding: 0.1rem 0.45rem;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.config-undo:hover {
+  color: var(--fg);
+  border-color: var(--muted);
+}
+
+#config-save-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1rem;
+  padding: 0.6rem 0.8rem;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.config-dirty {
+  flex: 1;
+  font-size: 0.82rem;
+}
+
+.config-dirty.pending {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+#config-save-bar button {
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.25rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+
+#config-save-bar button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+#config-save-bar button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.config-status {
+  min-height: 1.2rem;
+  font-size: 0.82rem;
+}
+
+.config-status.ok {
+  color: var(--ok);
+}
+
+.config-status.bad {
+  color: var(--danger);
+}
+
+.config-status.muted {
+  color: var(--muted);
+}

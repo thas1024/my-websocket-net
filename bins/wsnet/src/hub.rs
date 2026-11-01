@@ -288,6 +288,15 @@ fn restrict(_path: &Path) -> anyhow::Result<()> {
 fn check(path: &Path) -> anyhow::Result<()> {
     let config = ServerConfig::load_from_path(path)
         .with_context(|| format!("loading {}", path.display()))?;
+    // Apply the overlay the same way `serve` does, so `check` validates the
+    // effective configuration rather than only the TOML file.
+    let overlay_path = path.with_extension("overlay.json");
+    let overlay = wsnet_config::HubOverlay::load_from_path(&overlay_path)
+        .with_context(|| format!("loading overlay {}", overlay_path.display()))?;
+    let mut effective = config.clone();
+    overlay.apply(&mut effective);
+    let config = effective;
+
     // Resolving the secrets here means a missing or malformed key file is
     // reported by `check` rather than only at the first authentication.
     let secrets = NodeSecrets::from_server_config(&config).context("loading node secrets")?;
@@ -363,8 +372,21 @@ fn check(path: &Path) -> anyhow::Result<()> {
 async fn serve(path: &Path) -> anyhow::Result<()> {
     let config = ServerConfig::load_from_path(path)
         .with_context(|| format!("loading {}", path.display()))?;
-    let secrets = NodeSecrets::from_server_config(&config).context("loading node secrets")?;
-    let hub = Arc::new(Hub::new(config, secrets).context("the Hub refused to start")?);
+
+    // The admin overlay sits beside the TOML file: `<config>.overlay.json`.
+    // It is loaded here, before the Hub is built, so the effective
+    // configuration — bootstrap plus overlay — is what the Hub starts with.
+    let overlay_path = path.with_extension("overlay.json");
+    let overlay = wsnet_config::HubOverlay::load_from_path(&overlay_path)
+        .with_context(|| format!("loading overlay {}", overlay_path.display()))?;
+    let mut effective = config.clone();
+    overlay.apply(&mut effective);
+
+    let secrets = NodeSecrets::from_server_config(&effective)
+        .context("loading node secrets")?;
+    let mut hub = Hub::new(effective, secrets).context("the Hub refused to start")?;
+    hub.set_overlay_path(overlay_path);
+    let hub = Arc::new(hub);
 
     let listen = hub.listen();
     let listener = TcpListener::bind(listen)

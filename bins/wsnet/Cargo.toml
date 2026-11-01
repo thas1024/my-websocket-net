@@ -37,7 +37,22 @@ tracing-subscriber.workspace = true
 # configuration to load, so it carries its own client. Already in the lock through
 # `wsnet-node`, and `serde_json` through `wsnet-session`.
 reqwest.workspace = true
+serde.workspace = true
 serde_json.workspace = true
+# The client admin page (`[client_admin]`) is a small axum router served on a
+# separate port, mirroring the Hub's management listener. Already in the lock
+# through `wsnet-hub`, so this adds an edge, not a package.
+axum.workspace = true
+# The client admin listener needs `ConnectInfo` for the source-address check,
+# same as the Hub's.
+tower-service.workspace = true
+bytes.workspace = true
+ipnet.workspace = true
+# The client admin cookie signer uses HMAC-SHA256 and base64, same crates the
+# Hub already depends on. hex is already in the lock through wsnet-crypto.
+sha2.workspace = true
+hex.workspace = true
+base64.workspace = true
 
 [dev-dependencies]
 # The CLI-versus-`[[forwards]]` equivalence test (T21) drives both translations and

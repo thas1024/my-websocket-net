@@ -47,6 +47,7 @@ use wsnet_forward::ForwardError;
 use wsnet_node::{Node, NodeOptions};
 use wsnet_routing::Proto;
 
+mod client_admin;
 mod enroll;
 mod hub;
 mod init;
@@ -606,18 +607,36 @@ fn install_ca(path: &Path) -> anyhow::Result<()> {
 fn check(path: &Path) -> anyhow::Result<()> {
     let config = ClientConfig::load_from_path(path)
         .with_context(|| format!("loading {}", path.display()))?;
+
+    // The management page writes overrides to a sibling JSON file, and the
+    // daemon runs bootstrap-plus-overlay. `check` has to answer for the same
+    // document the daemon would, or an operator validates one configuration and
+    // starts another.
+    let overlay_path = client_admin::overlay_path_for(path);
+    let overlay = wsnet_config::ClientOverlay::load_from_path(&overlay_path)
+        .with_context(|| format!("loading overlay {}", overlay_path.display()))?;
+    let overridden = overlay != wsnet_config::ClientOverlay::default();
+    let mut effective = config.clone();
+    overlay.apply(&mut effective);
+
     println!("configuration is valid");
-    println!("  node id   : {}", config.client.node_id);
-    println!("  socks     : {}", config.client.socks_listen);
-    println!("  hubs      : {}", config.servers.len());
-    println!("  services  : {}", config.services.len());
-    println!("  forwards  : {}", config.forwards.len());
+    println!("  node id   : {}", effective.client.node_id);
+    println!("  socks     : {}", effective.client.socks_listen);
+    println!("  hubs      : {}", effective.servers.len());
+    println!("  services  : {}", effective.services.len());
+    println!("  forwards  : {}", effective.forwards.len());
+    if overridden {
+        println!(
+            "  overlay   : {} (applied on top of the TOML above)",
+            overlay_path.display()
+        );
+    }
 
     // The gate key is resolved here as well as at start-up: `Node::build` reads it,
     // so a `gate_file` that has been moved or emptied should fail in `check` too,
     // rather than only when the daemon comes up. The key itself is never printed.
     let mut gated = Vec::new();
-    for server in &config.servers {
+    for server in &effective.servers {
         if server
             .resolve_gate()
             .with_context(|| format!("resolving the gate key for `{}`", server.hub_id))?
@@ -641,17 +660,26 @@ async fn run(path: &Path, endpoint_override: Option<&str>) -> anyhow::Result<()>
     let config = ClientConfig::load_from_path(path)
         .with_context(|| format!("loading {}", path.display()))?;
 
+    // The admin overlay sits beside the TOML file: `<config>.overlay.json`.
+    // It is loaded here, before the node is built, so the effective
+    // configuration — bootstrap plus overlay — is what the node starts with.
+    let overlay_path = client_admin::overlay_path_for(path);
+    let overlay = wsnet_config::ClientOverlay::load_from_path(&overlay_path)
+        .with_context(|| format!("loading overlay {}", overlay_path.display()))?;
+    let mut effective = config.clone();
+    overlay.apply(&mut effective);
+
     // The control handler needs the configured forward and service lists, so
     // keep a copy before the node takes ownership of the configuration.
-    let forwards = config.forwards.clone();
-    let services = config.services.clone();
-    let node_id = config.client.node_id.clone();
+    let forwards = effective.forwards.clone();
+    let services = effective.services.clone();
+    let node_id = effective.client.node_id.clone();
 
     // DESIGN.md section 6.1 leaves the carrier family to the deployment, so the
     // configured choice picks the transport before the node takes the document.
-    let carrier = config.client.carrier;
+    let carrier = effective.client.carrier;
     let options = NodeOptions::default().with_carrier(carrier);
-    let node = Node::build(config, options).context("building the node")?;
+    let node = Node::build(effective, options).context("building the node")?;
 
     let endpoint = match endpoint_override {
         Some(value) => Endpoint::new(value)?,
@@ -661,7 +689,46 @@ async fn run(path: &Path, endpoint_override: Option<&str>) -> anyhow::Result<()>
         .await
         .with_context(|| format!("binding the control endpoint {}", endpoint.as_str()))?;
 
-    node.start().await.context("starting the node")?;
+    // The client admin management listener, on its own port with its own
+    // credential. Bound *before* the node starts: the page exists to repair a
+    // configuration, and the failure that most needs repairing — a Hub that
+    // will not accept this node, or a URL that no longer resolves — is exactly
+    // the one that would otherwise take the page down with it.
+    let admin = match client_admin::resolve(&config)? {
+        Some((cred, listen_addr)) => {
+            let addr: SocketAddr = listen_addr
+                .parse()
+                .with_context(|| format!("parsing client_admin listen {listen_addr}"))?;
+            let bound = tokio::net::TcpListener::bind(addr)
+                .await
+                .with_context(|| format!("binding the client admin listener {addr}"))?;
+            tracing::info!(%addr, "client admin management page listening");
+            Some(client_admin::serve(config.clone(), overlay_path, cred, bound))
+        }
+        None => None,
+    };
+
+    if let Err(error) = node.start().await {
+        // No page was configured, so there is nowhere for the operator to go:
+        // this is the fail-fast path the daemon has always had.
+        let Some(page) = admin else {
+            return Err(error).context("starting the node");
+        };
+        tracing::error!(
+            %error,
+            "the node did not start; serving the management page only so the configuration can be repaired"
+        );
+        tokio::select! {
+            result = page => {
+                if let Err(error) = result {
+                    tracing::error!(%error, "the client admin listener stopped");
+                }
+            }
+            _ = tokio::signal::ctrl_c() => tracing::info!("interrupted; stopping"),
+        }
+        node.shutdown();
+        return Ok(());
+    }
     if let Some(addr) = node.socks_addr() {
         tracing::info!(%addr, "SOCKS5 listening");
     }
@@ -681,6 +748,16 @@ async fn run(path: &Path, endpoint_override: Option<&str>) -> anyhow::Result<()>
     tracing::info!(endpoint = endpoint.as_str(), "control endpoint ready");
     tokio::select! {
         result = server.serve(handler) => result.context("the control server stopped")?,
+        result = async {
+            match admin {
+                Some(future) => future.await,
+                None => std::future::pending::<std::io::Result<()>>().await,
+            }
+        } => {
+            if let Some(result) = result.as_ref().err() {
+                tracing::error!(%result, "the client admin listener stopped");
+            }
+        }
         _ = tokio::signal::ctrl_c() => tracing::info!("interrupted; stopping"),
     }
     node.shutdown();

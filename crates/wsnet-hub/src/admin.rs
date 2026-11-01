@@ -38,7 +38,7 @@ use axum::Router;
 use ipnet::IpNet;
 use serde::Deserialize;
 
-use wsnet_config::AdminSection;
+use wsnet_config::{AdminSection, HubOverlay};
 use wsnet_routing::AclRule;
 
 use crate::assets;
@@ -175,6 +175,8 @@ fn router(hub: Arc<Hub>) -> Router {
         .route("/app.js", get(app_js))
         .route("/style.css", get(style_css))
         .route("/api/state", get(api_state))
+        .route("/api/config", get(api_config))
+        .route("/api/config/update", post(api_config_update))
         .route("/api/approve", post(api_approve))
         .route("/api/deny", post(api_deny))
         .route("/api/revoke", post(api_revoke))
@@ -299,6 +301,122 @@ async fn not_found() -> Response {
 // ---------------------------------------------------------------------------
 // The API
 // ---------------------------------------------------------------------------
+
+/// The response of `GET /api/config`: the effective configuration and the
+/// bootstrap (TOML) configuration side by side, plus the overlay itself, so the
+/// page can mark which fields came from the file and which were overridden.
+///
+/// The effective config is `bootstrap` with the overlay applied. Sensitive
+/// fields (admin keys, PSKs) are redacted — the page shows the *shape* of the
+/// configuration, not the secrets in it.
+async fn api_config(axum::extract::State(hub): axum::extract::State<Arc<Hub>>) -> Response {
+    let bootstrap = hub.bootstrap_config();
+    let overlay = match hub.overlay_path() {
+        Some(path) => match HubOverlay::load_from_path(path) {
+            Ok(overlay) => overlay,
+            Err(error) => {
+                return json_refusal(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    &format!("loading overlay: {error}"),
+                )
+            }
+        },
+        None => HubOverlay::default(),
+    };
+
+    // The effective config is what the Hub is running now. We build it from
+    // the bootstrap clone and apply the overlay so the page sees the merged
+    // result without touching the Hub's frozen `config`.
+    let mut effective = bootstrap.clone();
+    overlay.apply(&mut effective);
+
+    // Redact sensitive fields before serialising. The admin key and gate key
+    // are never shown on screen — the page indicates their *presence*, not
+    // their value.
+    let mut effective_json = serde_json::to_value(&effective).unwrap_or(serde_json::Value::Null);
+    let mut bootstrap_json =
+        serde_json::to_value(bootstrap).unwrap_or(serde_json::Value::Null);
+    for doc in [&mut effective_json, &mut bootstrap_json] {
+        if let Some(obj) = doc.as_object_mut() {
+            if let Some(server) = obj.get_mut("server").and_then(|v| v.as_object_mut()) {
+                if let Some(admin) = server.get_mut("admin").and_then(|v| v.as_object_mut()) {
+                    admin.remove("key");
+                    if admin.get("key_file").is_some() {
+                        admin.insert("has_key".to_string(), serde_json::Value::Bool(true));
+                    }
+                }
+                if let Some(gate) = server.get_mut("gate").and_then(|v| v.as_object_mut()) {
+                    gate.remove("key");
+                    if gate.get("key_file").is_some() {
+                        gate.insert("has_key".to_string(), serde_json::Value::Bool(true));
+                    }
+                }
+            }
+        }
+    }
+
+    json(
+        StatusCode::OK,
+        &serde_json::json!({
+            "bootstrap": bootstrap_json,
+            "effective": effective_json,
+            "overlay": overlay,
+            "overlay_path": hub.overlay_path().map(|p| p.display().to_string()),
+        }),
+    )
+}
+
+/// Updates the overlay. The body is a `HubOverlay` JSON document — partial is
+/// fine, `null` on a field means "clear the override and use the bootstrap
+/// value again".
+///
+/// The overlay is written to disk before it takes effect: a crash between
+/// "write" and "apply" is safe because the next start loads the file and
+/// applies it again. The Hub's in-memory config is not mutated here — the
+/// fields the overlay controls (gate, enroll, admin) are read live from their
+/// own structures, and the fields that would need a restart (like
+/// `decoy_site`) are marked as such in the response.
+#[derive(Deserialize)]
+struct ConfigUpdateBody {
+    overlay: HubOverlay,
+}
+
+async fn api_config_update(
+    axum::extract::State(hub): axum::extract::State<Arc<Hub>>,
+    body: Bytes,
+) -> Response {
+    let Some(body) = parse::<ConfigUpdateBody>(&body) else {
+        return json_refusal(StatusCode::BAD_REQUEST, "expected { overlay }");
+    };
+    let Some(path) = hub.overlay_path() else {
+        return json_refusal(
+            StatusCode::NOT_FOUND,
+            "no overlay path is configured; the admin page cannot write overrides",
+        );
+    };
+    // Validate the overlay by applying it to a clone of the bootstrap and
+    // running the config validation. A bad overlay (e.g. an unparseable CIDR
+    // in `admin_allow_from`) is refused here rather than saved for the next
+    // restart to discover.
+    let mut test = hub.bootstrap_config().clone();
+    body.overlay.apply(&mut test);
+    if let Err(error) = test.validate() {
+        return json_refusal(StatusCode::BAD_REQUEST, &error.to_string());
+    }
+    if let Err(error) = body.overlay.save_to_path(path) {
+        return json_refusal(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            &format!("saving overlay: {error}"),
+        );
+    }
+    json(
+        StatusCode::OK,
+        &serde_json::json!({
+            "saved": true,
+            "note": "some fields require a restart to take effect; the overlay will be applied on next start"
+        }),
+    )
+}
 
 #[derive(Deserialize)]
 struct RequestIdBody {

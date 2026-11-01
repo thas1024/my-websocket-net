@@ -2500,10 +2500,18 @@ name = "wsnet"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "axum",
+ "base64",
+ "bytes",
  "clap",
+ "hex",
+ "ipnet",
  "reqwest",
+ "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tokio",
+ "tower-service",
  "tracing",
  "tracing-subscriber",
  "wsnet-config",
@@ -2535,6 +2543,7 @@ version = "0.1.0"
 dependencies = [
  "ipnet",
  "serde",
+ "serde_json",
  "thiserror 1.0.69",
  "toml",
  "wsnet-limits",

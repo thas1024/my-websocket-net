@@ -174,6 +174,28 @@
       </section>
 
       <p id="status" class="state" data-state="loading">正在加载…</p>
+
+      <section id="config-section" hidden>
+        <h2>配置管理 <small id="config-kind" class="muted"></small></h2>
+        <p class="muted">
+          这里管理的是<strong>运行时覆盖</strong>，与 TOML 启动配置分开存放：覆盖写入
+          <code id="overlay-path-display"></code>，<em>下次重启时生效</em>，不会改动 TOML 一个字节。
+          标记为「TOML 固定」的字段只能通过编辑 TOML 修改——它们不是运行期可变的，给一个
+          不会生效的输入框比直接说明更糟。标记为「TOML」的字段可以用输入框覆盖，一旦覆盖，
+          标签变成「overlay」，旁边的「还原」按钮删除该项覆盖。
+        </p>
+        <div id="config-tabs">
+          <button type="button" class="tab active" data-tab="effective">生效配置</button>
+          <button type="button" class="tab" data-tab="bootstrap">TOML Bootstrap</button>
+        </div>
+        <div id="config-body"></div>
+        <div id="config-save-bar">
+          <span id="config-dirty" class="config-dirty muted"></span>
+          <button type="button" id="config-reset" disabled>放弃修改</button>
+          <button type="button" id="config-save" class="primary" disabled>保存</button>
+        </div>
+        <p id="config-save-status" class="config-status muted"></p>
+      </section>
     </main>
     <script type="module" src="./app.js"></script>
   </body>

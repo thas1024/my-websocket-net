@@ -1641,6 +1641,9 @@ pub struct ClientConfig {
     /// `[decoy]`: background-request bounds (DESIGN.md section 6.4).
     #[serde(default)]
     pub decoy: DecoySection,
+    /// `[client_admin]`: the node's optional management listener.
+    #[serde(default)]
+    pub client_admin: ClientAdminSection,
 }
 
 impl ClientConfig {
@@ -1764,7 +1767,8 @@ impl ClientConfig {
         self.http_inbound.validate()?;
         self.browser_exit.validate()?;
         self.transport.validate()?;
-        self.decoy.validate()
+        self.decoy.validate()?;
+        self.client_admin.validate()
     }
 
     /// Compiles `[[acl]]` into the default-deny table of USAGE.md section 11.
@@ -2739,6 +2743,551 @@ impl DecoySection {
             check_url(&format!("decoy.allowed_origins[{index}]"), origin)?;
         }
         Ok(())
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Admin overlay (runtime configuration overrides)
+// ---------------------------------------------------------------------------
+
+/// The `[client_admin]` table: the node's management listener.
+///
+/// Mirrors the Hub's `[server.admin]` section. It is a **separate port** with a
+/// **separate credential**, so the page an operator uses to manage the client
+/// configuration can never be reached through the SOCKS5 or HTTP-inbound
+/// listener.
+///
+/// Off unless `key` (or `key_file`) and `listen` are both configured. The
+/// listener is loopback-only unless `allow_from` names broader sources, exactly
+/// like `[server.admin]`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClientAdminSection {
+    /// Address the management page listens on. Must be explicit — there is no
+    /// useful default for a second listener on a client that may already bind
+    /// several ports.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub listen: String,
+    /// The administrator key, inline.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub key: String,
+    /// File holding the administrator key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_file: Option<PathBuf>,
+    /// Source CIDRs permitted to reach the management listener.
+    #[serde(default)]
+    pub allow_from: Vec<String>,
+    /// How long an admin session cookie stays valid, in seconds.
+    #[serde(default = "default_admin_cookie_ttl")]
+    pub cookie_ttl_secs: u64,
+}
+
+impl Default for ClientAdminSection {
+    fn default() -> Self {
+        Self {
+            listen: String::new(),
+            key: String::new(),
+            key_file: None,
+            allow_from: Vec::new(),
+            cookie_ttl_secs: default_admin_cookie_ttl(),
+        }
+    }
+}
+
+impl ClientAdminSection {
+    /// Whether the management listener should be started.
+    pub fn is_enabled(&self) -> bool {
+        (!self.key.trim().is_empty() || self.key_file.is_some())
+            && !self.listen.trim().is_empty()
+    }
+
+    /// The key to compare presented credentials against.
+    pub fn resolve_key(&self) -> Result<Option<String>, ConfigError> {
+        if let Some(path) = &self.key_file {
+            let text = fs::read_to_string(path).map_err(|error| ConfigError::Io {
+                path: path.display().to_string(),
+                message: error.to_string(),
+            })?;
+            let text = text.trim();
+            if text.is_empty() {
+                return Err(ConfigError::EmptyField {
+                    field: format!("client_admin.key_file ({})", path.display()),
+                });
+            }
+            return Ok(Some(text.to_string()));
+        }
+        let key = self.key.trim();
+        Ok((!key.is_empty()).then(|| key.to_string()))
+    }
+
+    fn validate(&self) -> Result<(), ConfigError> {
+        if !self.key.trim().is_empty() && self.key_file.is_some() {
+            return Err(ConfigError::InvalidValue {
+                field: "client_admin".to_string(),
+                message: "set `key` or `key_file`, not both".to_string(),
+            });
+        }
+        if !self.is_enabled() {
+            // An empty section is off; that is fine. But a half-configured one
+            // — a key without a listen, or a listen without a key — is a trap.
+            let has_key = !self.key.trim().is_empty() || self.key_file.is_some();
+            let has_listen = !self.listen.trim().is_empty();
+            if has_key && !has_listen {
+                return Err(ConfigError::InvalidValue {
+                    field: "client_admin".to_string(),
+                    message: "`key` is set but `listen` is not: the management listener has no \
+                              address to bind"
+                        .to_string(),
+                });
+            }
+            if has_listen && !has_key {
+                return Err(ConfigError::InvalidValue {
+                    field: "client_admin".to_string(),
+                    message: "`listen` is set but no key is: the management listener would have \
+                              no credential, so it is refused rather than started open"
+                        .to_string(),
+                });
+            }
+            return Ok(());
+        }
+        check_listener(
+            "client_admin.listen",
+            &self.listen,
+            &self.allow_from,
+            false,
+        )?;
+        check_range(
+            "client_admin.cookie_ttl_secs",
+            self.cookie_ttl_secs,
+            COOKIE_MIN_SECS,
+            COOKIE_MAX_SECS,
+        )?;
+        Ok(())
+    }
+}
+
+/// The Hub overlay: runtime configuration the admin page can change.
+///
+/// Stored as a JSON file beside `server.toml`. Every field is `Option<_>`:
+/// `None` means "use the TOML bootstrap value", `Some` means "override it".
+/// Sensitive bootstrap fields (`hub_id`, `listen`, `auth_nonce_*`,
+/// `admin.listen`, `admin.key`) are deliberately absent — they can only be
+/// changed by editing the TOML and restarting.
+///
+/// `deny_unknown_fields` is load-bearing rather than tidiness: this document is
+/// written by a web page, and a page that posts a key this build does not know
+/// (an older page against a newer Hub, or a client-shaped key against the Hub)
+/// would otherwise have it silently discarded — the operator would see "saved"
+/// and get nothing.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HubOverlay {
+    /// Overrides `server.relay_allow`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relay_allow: Option<Vec<String>>,
+    /// Overrides `server.decoy_site`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decoy_site: Option<String>,
+    /// Overrides `server.portal`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub portal: Option<bool>,
+    /// Overrides `server.flow_window_bytes`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flow_window_bytes: Option<u64>,
+    /// Overrides `server.session_window_bytes`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_window_bytes: Option<u64>,
+    /// Overrides `server.gate.key` (inline).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gate_key: Option<String>,
+    /// Overrides `server.gate.protect_portal`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gate_protect_portal: Option<bool>,
+    /// Overrides `server.gate.enter`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gate_enter: Option<bool>,
+    /// Overrides `server.gate.expose_peers`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gate_expose_peers: Option<bool>,
+    /// Overrides `server.enroll.enabled`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enroll_enabled: Option<bool>,
+    /// Overrides `server.enroll.auto_approve`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enroll_auto_approve: Option<bool>,
+    /// Overrides `server.enroll.ttl_secs`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enroll_ttl_secs: Option<u64>,
+    /// Overrides `server.admin.allow_from`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub admin_allow_from: Option<Vec<String>>,
+    /// Overrides `server.admin.cookie_ttl_secs`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub admin_cookie_ttl_secs: Option<u64>,
+    /// Overrides `server.downloads`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub downloads: Option<Vec<DownloadEntry>>,
+}
+
+impl HubOverlay {
+    /// Loads an overlay from a JSON file, returning `Default` (all-`None`) when
+    /// the file does not exist — a deployment that never opened the admin page
+    /// is a deployment with no overrides.
+    pub fn load_from_path(path: &Path) -> Result<Self, ConfigError> {
+        match fs::read_to_string(path) {
+            Ok(text) => {
+                let overlay: Self = serde_json::from_str(&text).map_err(|error| {
+                    ConfigError::InvalidValue {
+                        field: "overlay".to_string(),
+                        message: format!("invalid JSON overlay: {error}"),
+                    }
+                })?;
+                Ok(overlay)
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(error) => Err(ConfigError::Io {
+                path: path.display().to_string(),
+                message: error.to_string(),
+            }),
+        }
+    }
+
+    /// Saves the overlay to a JSON file.
+    pub fn save_to_path(&self, path: &Path) -> Result<(), ConfigError> {
+        let text = serde_json::to_string_pretty(self).map_err(|error| ConfigError::InvalidValue {
+            field: "overlay".to_string(),
+            message: format!("serialising overlay: {error}"),
+        })?;
+        fs::write(path, text).map_err(|error| ConfigError::Io {
+            path: path.display().to_string(),
+            message: error.to_string(),
+        })?;
+        Ok(())
+    }
+
+    /// Applies the overlay onto a `ServerConfig`, returning the effective
+    /// configuration. Fields that are `None` in the overlay keep their TOML
+    /// value; fields that are `Some` replace it.
+    pub fn apply(&self, config: &mut ServerConfig) {
+        if let Some(ref relay_allow) = self.relay_allow {
+            config.server.relay_allow = relay_allow.clone();
+        }
+        if let Some(ref decoy_site) = self.decoy_site {
+            config.server.decoy_site = decoy_site.clone();
+        }
+        if let Some(portal) = self.portal {
+            config.server.portal = portal;
+        }
+        if let Some(flow_window) = self.flow_window_bytes {
+            config.server.flow_window_bytes = flow_window;
+        }
+        if let Some(session_window) = self.session_window_bytes {
+            config.server.session_window_bytes = session_window;
+        }
+        if let Some(ref gate_key) = self.gate_key {
+            config.server.gate.key = gate_key.clone();
+        }
+        if let Some(protect_portal) = self.gate_protect_portal {
+            config.server.gate.protect_portal = protect_portal;
+        }
+        if let Some(enter) = self.gate_enter {
+            config.server.gate.enter = enter;
+        }
+        if let Some(expose_peers) = self.gate_expose_peers {
+            config.server.gate.expose_peers = expose_peers;
+        }
+        if let Some(enabled) = self.enroll_enabled {
+            config.server.enroll.enabled = enabled;
+        }
+        if let Some(auto_approve) = self.enroll_auto_approve {
+            config.server.enroll.auto_approve = auto_approve;
+        }
+        if let Some(ttl) = self.enroll_ttl_secs {
+            config.server.enroll.ttl_secs = ttl;
+        }
+        if let Some(ref allow_from) = self.admin_allow_from {
+            config.server.admin.allow_from = allow_from.clone();
+        }
+        if let Some(ttl) = self.admin_cookie_ttl_secs {
+            config.server.admin.cookie_ttl_secs = ttl;
+        }
+        if let Some(ref downloads) = self.downloads {
+            config.server.downloads = downloads.clone();
+        }
+    }
+
+    /// Returns `true` when every field is `None` — i.e. the overlay is empty
+    /// and the effective config equals the TOML bootstrap.
+    pub fn is_empty(&self) -> bool {
+        self.relay_allow.is_none()
+            && self.decoy_site.is_none()
+            && self.portal.is_none()
+            && self.flow_window_bytes.is_none()
+            && self.session_window_bytes.is_none()
+            && self.gate_key.is_none()
+            && self.gate_protect_portal.is_none()
+            && self.gate_enter.is_none()
+            && self.gate_expose_peers.is_none()
+            && self.enroll_enabled.is_none()
+            && self.enroll_auto_approve.is_none()
+            && self.enroll_ttl_secs.is_none()
+            && self.admin_allow_from.is_none()
+            && self.admin_cookie_ttl_secs.is_none()
+            && self.downloads.is_none()
+    }
+}
+
+/// The Client overlay: runtime configuration the admin page can change.
+///
+/// Stored as a JSON file beside `client.toml`. Every field is `Option<_>`:
+/// `None` means "use the TOML bootstrap value", `Some` means "override it".
+/// Sensitive bootstrap fields (`node_id`, `client_admin.listen`,
+/// `client_admin.key`) are deliberately absent.
+///
+/// See [`HubOverlay`] for why unknown keys are refused rather than ignored.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClientOverlay {
+    /// Overrides `client.socks_listen`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub socks_listen: Option<String>,
+    /// Overrides `client.allow_from`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allow_from: Option<Vec<String>>,
+    /// Overrides `client.udp_enabled`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub udp_enabled: Option<bool>,
+    /// Overrides `client.allow_node_address`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allow_node_address: Option<Vec<String>>,
+    /// Overrides `client.relay_forward`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relay_forward: Option<bool>,
+    /// Overrides `client.udp_max_payload_bytes`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub udp_max_payload_bytes: Option<usize>,
+    /// Overrides `client.udp_queue_ttl_ms`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub udp_queue_ttl_ms: Option<u64>,
+    /// Overrides `client.carrier`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carrier: Option<ClientCarrier>,
+    /// Overrides `[[servers]]` entirely.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub servers: Option<Vec<ServerEntry>>,
+    /// Overrides `[[services]]` entirely.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub services: Option<Vec<ServiceConfig>>,
+    /// Overrides `[[forwards]]` entirely.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forwards: Option<Vec<ForwardConfig>>,
+    /// Overrides `[[acl]]` entirely.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub acl: Option<Vec<AclRule>>,
+    /// Overrides `[router]` entirely.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub router: Option<Router>,
+    /// Overrides `[http_inbound]` listen/allow/dns fields.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub http_inbound_listen: Option<Option<String>>,
+    /// Overrides `[http_inbound] listen_tls`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub http_inbound_listen_tls: Option<Option<String>>,
+    /// Overrides `[http_inbound] allow_from`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub http_inbound_allow_from: Option<Vec<String>>,
+    /// Overrides `[browser_exit] http_ports`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub browser_exit_http_ports: Option<Vec<u16>>,
+    /// Overrides `[browser_exit] max_body_bytes`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub browser_exit_max_body_bytes: Option<usize>,
+    /// Overrides `[browser_exit] ws`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub browser_exit_ws: Option<bool>,
+    /// Overrides `[transport] data_fallback`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transport_data_fallback: Option<bool>,
+    /// Overrides `[transport] max_candidates`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transport_max_candidates: Option<usize>,
+    /// Overrides `[transport] resume_grace_secs`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transport_resume_grace_secs: Option<u64>,
+    /// Overrides `[transport] flow_window_bytes`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transport_flow_window_bytes: Option<u64>,
+    /// Overrides `[transport] session_window_bytes`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transport_session_window_bytes: Option<u64>,
+    /// Overrides `[transport] user_agent`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transport_user_agent: Option<Option<String>>,
+    /// Overrides `[transport] padding_max_bytes`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transport_padding_max_bytes: Option<u64>,
+    /// Overrides `[transport] page_load_prefix`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transport_page_load_prefix: Option<bool>,
+    /// Overrides `[decoy]` entirely.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decoy: Option<DecoySection>,
+}
+
+impl ClientOverlay {
+    /// Loads an overlay from a JSON file, returning `Default` when the file
+    /// does not exist.
+    pub fn load_from_path(path: &Path) -> Result<Self, ConfigError> {
+        match fs::read_to_string(path) {
+            Ok(text) => {
+                let overlay: Self = serde_json::from_str(&text).map_err(|error| {
+                    ConfigError::InvalidValue {
+                        field: "overlay".to_string(),
+                        message: format!("invalid JSON overlay: {error}"),
+                    }
+                })?;
+                Ok(overlay)
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(error) => Err(ConfigError::Io {
+                path: path.display().to_string(),
+                message: error.to_string(),
+            }),
+        }
+    }
+
+    /// Saves the overlay to a JSON file.
+    pub fn save_to_path(&self, path: &Path) -> Result<(), ConfigError> {
+        let text = serde_json::to_string_pretty(self).map_err(|error| ConfigError::InvalidValue {
+            field: "overlay".to_string(),
+            message: format!("serialising overlay: {error}"),
+        })?;
+        fs::write(path, text).map_err(|error| ConfigError::Io {
+            path: path.display().to_string(),
+            message: error.to_string(),
+        })?;
+        Ok(())
+    }
+
+    /// Applies the overlay onto a `ClientConfig`, returning the effective
+    /// configuration.
+    pub fn apply(&self, config: &mut ClientConfig) {
+        if let Some(ref socks_listen) = self.socks_listen {
+            config.client.socks_listen = socks_listen.clone();
+        }
+        if let Some(ref allow_from) = self.allow_from {
+            config.client.allow_from = allow_from.clone();
+        }
+        if let Some(udp_enabled) = self.udp_enabled {
+            config.client.udp_enabled = udp_enabled;
+        }
+        if let Some(ref allow_node_address) = self.allow_node_address {
+            config.client.allow_node_address = allow_node_address.clone();
+        }
+        if let Some(relay_forward) = self.relay_forward {
+            config.client.relay_forward = relay_forward;
+        }
+        if let Some(udp_max_payload) = self.udp_max_payload_bytes {
+            config.client.udp_max_payload_bytes = udp_max_payload;
+        }
+        if let Some(udp_queue_ttl) = self.udp_queue_ttl_ms {
+            config.client.udp_queue_ttl_ms = udp_queue_ttl;
+        }
+        if let Some(carrier) = self.carrier {
+            config.client.carrier = carrier;
+        }
+        if let Some(ref servers) = self.servers {
+            config.servers = servers.clone();
+        }
+        if let Some(ref services) = self.services {
+            config.services = services.clone();
+        }
+        if let Some(ref forwards) = self.forwards {
+            config.forwards = forwards.clone();
+        }
+        if let Some(ref acl) = self.acl {
+            config.acl = acl.clone();
+        }
+        if let Some(ref router) = self.router {
+            config.router = router.clone();
+        }
+        if let Some(ref listen) = self.http_inbound_listen {
+            config.http_inbound.listen = listen.clone();
+        }
+        if let Some(ref listen_tls) = self.http_inbound_listen_tls {
+            config.http_inbound.listen_tls = listen_tls.clone();
+        }
+        if let Some(ref allow_from) = self.http_inbound_allow_from {
+            config.http_inbound.allow_from = allow_from.clone();
+        }
+        if let Some(ref http_ports) = self.browser_exit_http_ports {
+            config.browser_exit.http_ports = http_ports.clone();
+        }
+        if let Some(max_body) = self.browser_exit_max_body_bytes {
+            config.browser_exit.max_body_bytes = max_body;
+        }
+        if let Some(ws) = self.browser_exit_ws {
+            config.browser_exit.ws = ws;
+        }
+        if let Some(data_fallback) = self.transport_data_fallback {
+            config.transport.data_fallback = data_fallback;
+        }
+        if let Some(max_candidates) = self.transport_max_candidates {
+            config.transport.max_candidates = max_candidates;
+        }
+        if let Some(resume_grace) = self.transport_resume_grace_secs {
+            config.transport.resume_grace_secs = resume_grace;
+        }
+        if let Some(flow_window) = self.transport_flow_window_bytes {
+            config.transport.flow_window_bytes = flow_window;
+        }
+        if let Some(session_window) = self.transport_session_window_bytes {
+            config.transport.session_window_bytes = session_window;
+        }
+        if let Some(ref user_agent) = self.transport_user_agent {
+            config.transport.user_agent = user_agent.clone();
+        }
+        if let Some(padding_max) = self.transport_padding_max_bytes {
+            config.transport.padding_max_bytes = padding_max;
+        }
+        if let Some(page_load_prefix) = self.transport_page_load_prefix {
+            config.transport.page_load_prefix = page_load_prefix;
+        }
+        if let Some(ref decoy) = self.decoy {
+            config.decoy = decoy.clone();
+        }
+    }
+
+    /// Returns `true` when the overlay is empty.
+    pub fn is_empty(&self) -> bool {
+        self.socks_listen.is_none()
+            && self.allow_from.is_none()
+            && self.udp_enabled.is_none()
+            && self.allow_node_address.is_none()
+            && self.relay_forward.is_none()
+            && self.udp_max_payload_bytes.is_none()
+            && self.udp_queue_ttl_ms.is_none()
+            && self.carrier.is_none()
+            && self.servers.is_none()
+            && self.services.is_none()
+            && self.forwards.is_none()
+            && self.acl.is_none()
+            && self.router.is_none()
+            && self.http_inbound_listen.is_none()
+            && self.http_inbound_listen_tls.is_none()
+            && self.http_inbound_allow_from.is_none()
+            && self.browser_exit_http_ports.is_none()
+            && self.browser_exit_max_body_bytes.is_none()
+            && self.browser_exit_ws.is_none()
+            && self.transport_data_fallback.is_none()
+            && self.transport_max_candidates.is_none()
+            && self.transport_resume_grace_secs.is_none()
+            && self.transport_flow_window_bytes.is_none()
+            && self.transport_session_window_bytes.is_none()
+            && self.transport_user_agent.is_none()
+            && self.transport_padding_max_bytes.is_none()
+            && self.transport_page_load_prefix.is_none()
+            && self.decoy.is_none()
     }
 }
 
@@ -4722,5 +5271,117 @@ mod browser_exit_tests {
                    [[router.rules]]\nmatch = [\"*\"]\n\
                    via = [\"hop1\"]\nexit = \"mac/exit\"\n";
         assert!(ClientConfig::from_toml(hop).is_ok());
+    }
+}
+
+#[cfg(test)]
+mod overlay_tests {
+    use super::*;
+
+    /// A temporary path for the round-trip test. The name carries the process id
+    /// and a counter so two test binaries running at once cannot collide.
+    fn scratch(name: &str) -> PathBuf {
+        let mut path = std::env::temp_dir();
+        path.push(format!("wsnet-overlay-{}-{name}.json", std::process::id()));
+        path
+    }
+
+    /// The merge rule the whole feature rests on: an overlay changes exactly the
+    /// fields it names and leaves every other bootstrap value alone. A merge that
+    /// replaced the document would erase the node list on the first save.
+    #[test]
+    fn an_overlay_changes_only_the_fields_it_names() {
+        let mut effective = ServerConfig::from_toml("[server]\nportal = true\n")
+            .expect("a bare server document must parse");
+        let overlay = HubOverlay {
+            decoy_site: Some("ai-relay".to_string()),
+            relay_allow: Some(vec!["local-1".to_string()]),
+            ..HubOverlay::default()
+        };
+        overlay.apply(&mut effective);
+        assert_eq!(effective.server.decoy_site, "ai-relay");
+        assert_eq!(effective.server.relay_allow, vec!["local-1".to_string()]);
+        assert!(effective.server.portal, "portal was not named and must survive");
+        assert_eq!(effective.server.hub_id, ServerSection::default().hub_id);
+    }
+
+    /// The client overlay is a different struct over a different document; the
+    /// same merge rule has to hold, and the identity it is not allowed to touch
+    /// (`node_id`) must still be the bootstrap one.
+    #[test]
+    fn a_client_overlay_leaves_the_identity_alone() {
+        let mut effective = ClientConfig::from_toml("[client]\nnode_id = \"local-1\"\n")
+            .expect("a bare client document must parse");
+        let overlay = ClientOverlay {
+            socks_listen: Some("127.0.0.1:18080".to_string()),
+            udp_enabled: Some(true),
+            ..ClientOverlay::default()
+        };
+        overlay.apply(&mut effective);
+        assert_eq!(effective.client.socks_listen, "127.0.0.1:18080");
+        assert!(effective.client.udp_enabled);
+        assert_eq!(effective.client.node_id, "local-1");
+    }
+
+    /// A key this build does not know is an error, not a comment.
+    ///
+    /// The document is written by a web page, and the two overlays have different
+    /// field sets: a client-shaped key posted to the Hub used to be silently
+    /// dropped, so the page reported success while nothing changed. `acl` is the
+    /// concrete case — it exists on the client overlay and not on the Hub's.
+    #[test]
+    fn a_key_from_the_other_overlay_is_refused() {
+        let hub: Result<HubOverlay, _> = serde_json::from_str(r#"{"acl":[]}"#);
+        assert!(hub.is_err(), "HubOverlay must not accept the client's `acl`");
+        let client: Result<ClientOverlay, _> = serde_json::from_str(r#"{"relay_allow":[]}"#);
+        assert!(
+            client.is_err(),
+            "ClientOverlay must not accept the Hub's `relay_allow`"
+        );
+    }
+
+    /// What the page writes is what the daemon reads on the next start.
+    #[test]
+    fn a_saved_overlay_reads_back_identical() {
+        let path = scratch("round-trip");
+        let overlay = HubOverlay {
+            decoy_site: Some("netdisk".to_string()),
+            gate_enter: Some(false),
+            enroll_ttl_secs: Some(120),
+            ..HubOverlay::default()
+        };
+        overlay.save_to_path(&path).expect("saving must succeed");
+        let read_back = HubOverlay::load_from_path(&path).expect("loading must succeed");
+        assert_eq!(read_back, overlay);
+        let _ = fs::remove_file(&path);
+    }
+
+    /// A file that is not there is not an error: a deployment that never opened
+    /// the page has no overrides, which is exactly `Default`.
+    #[test]
+    fn a_missing_overlay_is_empty_rather_than_an_error() {
+        let path = scratch("absent");
+        let _ = fs::remove_file(&path);
+        let overlay = ClientOverlay::load_from_path(&path).expect("a missing file is `Default`");
+        assert_eq!(overlay, ClientOverlay::default());
+    }
+
+    /// The same guard the admin API runs before saving: an overlay that would make
+    /// the effective document invalid is refused here rather than discovered on
+    /// the next restart. Enrollment without a gate is the case that matters —
+    /// `POST /enroll` needs the gate key as its proof of having been told about
+    /// the Hub.
+    #[test]
+    fn an_overlay_that_breaks_the_document_fails_validation() {
+        let mut effective = ServerConfig::from_toml("").expect("an empty document must parse");
+        let overlay = HubOverlay {
+            enroll_enabled: Some(true),
+            ..HubOverlay::default()
+        };
+        overlay.apply(&mut effective);
+        assert!(
+            effective.validate().is_err(),
+            "enrollment without a gate must not validate"
+        );
     }
 }

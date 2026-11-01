@@ -849,6 +849,13 @@ pub struct Hub {
     /// into `secrets` at construction, so an enrolled node authenticates exactly
     /// like one the operator added by hand — there is no second code path.
     enrollment: Option<Enrollment>,
+    /// The path to the admin overlay JSON file. `None` when the admin page is
+    /// not enabled, or when the Hub was built without an overlay path (tests).
+    overlay_path: Option<std::path::PathBuf>,
+    /// The TOML bootstrap configuration, preserved as the admin page needs to
+    /// show which fields came from `server.toml` and cannot be changed at
+    /// runtime.
+    bootstrap: ServerConfig,
     clock: Clock,
     session_ttl_secs: i64,
     /// R11 E2: the private per-Hub hold for one real teardown (test builds only).
@@ -1144,6 +1151,8 @@ impl Hub {
             front_door,
             admin,
             enrollment,
+            overlay_path: None,
+            bootstrap: config.clone(),
             clock,
             session_ttl_secs: DEFAULT_SESSION_TTL_SECS,
             config,
@@ -1160,6 +1169,26 @@ impl Hub {
     /// The configuration this Hub was built from.
     pub fn config(&self) -> &ServerConfig {
         &self.config
+    }
+
+    /// The TOML bootstrap configuration — the config before any admin overlay
+    /// was applied. The admin page shows this alongside the effective config so
+    /// an operator can tell which fields came from the file and which from the
+    /// page.
+    pub fn bootstrap_config(&self) -> &ServerConfig {
+        &self.bootstrap
+    }
+
+    /// The path to the admin overlay JSON file, when the admin page is enabled
+    /// and a path was supplied to [`Hub::set_overlay_path`].
+    pub fn overlay_path(&self) -> Option<&std::path::Path> {
+        self.overlay_path.as_deref()
+    }
+
+    /// Sets the path the admin page reads and writes overlay overrides to.
+    /// Called by the binary after construction, before serving.
+    pub fn set_overlay_path(&mut self, path: std::path::PathBuf) {
+        self.overlay_path = Some(path);
     }
 
     /// The `[server]` section.
