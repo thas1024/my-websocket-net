@@ -174,12 +174,15 @@ jobs:
       matrix:
         include:
           - os: ubuntu-22.04
-            test_args: >-
-              -- --skip multi_carrier_shared_inbound_bytes_stay_bounded_and_lose_nothing
+            test_args: ""
+            node_test_args: >-
+              --test-threads=1
+              --skip multi_carrier_shared_inbound_bytes_stay_bounded_and_lose_nothing
               --skip r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline
               --skip r08_real_ws_carrier_exit_installs_a_new_generation_on_the_same_session
           - os: windows-2022
             test_args: ""
+            node_test_args: --test-threads=1
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -207,7 +210,18 @@ jobs:
 
       - name: Integration and e2e gates
         shell: bash
-        run: cargo test --workspace --tests --no-fail-fast ${{ matrix.test_args }}
+        run: cargo test --workspace --tests --no-fail-fast --exclude wsnet-node ${{ matrix.test_args }}
+
+      # The node's gates are the only ones that spawn a Hub, a node and real
+      # targets, and four of them time a control round trip against the §7.5
+      # 100 ms deadline. Left on the default thread pool they run four at a time
+      # on a 4-vCPU runner and take each other's CPU: the very same assertion
+      # that measures 4 ms warm measured 199 ms in a run where its neighbours
+      # were saturating the machine. Running them one at a time removes the
+      # contention; the deadline and every assertion stay exactly as they are.
+      - name: Node e2e gates, one at a time
+        shell: bash
+        run: cargo test -p wsnet-node --tests --no-fail-fast -- ${{ matrix.node_test_args }}
 
   lint:
     runs-on: ubuntu-latest
