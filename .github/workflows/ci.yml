@@ -1,0 +1,107 @@
+# Continuous integration: compile-check + test on push/PR.
+#
+# This is NOT the release pipeline — it catches breakage early on the
+# default branch and in pull requests. The release workflow lives in
+# release.yml and runs on tags.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  # ---- wasm core must build before the binary --------------------------
+  # Hub's build.rs embeds web/portal/pkg-web/ — if the wasm is stale or
+  # missing the Hub still compiles but serves a 404 portal, which is a
+  # silent regression.
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: wasm
+
+      - name: Install wasm-bindgen-cli
+        run: cargo install wasm-bindgen-cli --locked
+
+      - name: Build wasm core and bindings
+        run: bash scripts/build-wasm.sh
+
+      - name: Upload wasm bindings
+        uses: actions/upload-artifact@v4
+        with:
+          name: wasm-bindings-ci
+          path: |
+            web/portal/pkg-web/
+            web/portal/pkg/
+            web/extension/pkg/
+            web/extension/shared/
+          retention-days: 1
+
+  # ---- compile + test on the three native host triples -----------------
+  native:
+    needs: wasm
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+          - os: macos-14
+            target: aarch64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - name: Download wasm bindings
+        uses: actions/download-artifact@v4
+        with:
+          name: wasm-bindings-ci
+
+      - name: Build (release)
+        run: cargo build --release -p wsnet
+
+      - name: Test
+        run: cargo test --workspace --no-fail-fast
+
+  # ---- fmt + clippy -----------------------------------------------------
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: lint
+
+      - name: rustfmt check
+        run: cargo fmt --all -- --check
+
+      - name: clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+        continue-on-error: true

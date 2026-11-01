@@ -1,0 +1,249 @@
+# Cross-platform release build for wsnet.
+#
+# Triggered by:
+#   - pushing a tag matching v*  → full release with GitHub Release upload
+#   - manual dispatch            → same, for ad-hoc builds
+#
+# Produces one binary per target platform. The binary is both the Hub
+# (`wsnet hub serve`) and the client (`wsnet run`), and the Hub embeds
+# the browser portal, the extension, and the admin page at compile time,
+# so each platform's artifact is fully self-contained.
+#
+# Build pipeline (mirrors scripts/build-wasm.sh → scripts/release.sh):
+#   1. Install Rust toolchain (stable, MSRV 1.88+)
+#   2. Add wasm32-unknown-unknown target
+#   3. Install wasm-bindgen-cli
+#   4. Build wsnet-web → wasm-bindgen → web/portal/pkg-web/
+#   5. cargo build --release -p wsnet (Hub build.rs embeds pkg-web/)
+#   6. Rename to wsnet-<version>-<target>[.exe]
+#   7. Upload artifacts / publish GitHub Release
+#
+# rusqlite uses the "bundled" feature, so no system SQLite is needed on
+# any platform — the C compiler that the build runner already has is enough.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Tag name for the release (e.g. v0.1.0)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  # ---- shared wasm prep -------------------------------------------------
+  # The portal wasm core is platform-independent, but build.rs needs it
+  # in web/portal/pkg-web/ before the native binary compiles. We build it
+  # once and share it across all native targets via the cache.
+  prepare-wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install wasm-bindgen-cli
+        run: cargo install wasm-bindgen-cli --locked
+
+      - name: Build wasm core and bindings
+        run: bash scripts/build-wasm.sh
+        env:
+          CARGO_HOME: ${{ github.workspace }}/.cargo-home
+
+      - name: Upload wasm artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: wasm-bindings
+          path: |
+            web/portal/pkg-web/
+            web/portal/pkg/
+            web/extension/pkg/
+            web/extension/shared/
+          retention-days: 1
+
+  # ---- native builds ----------------------------------------------------
+  build-native:
+    needs: prepare-wasm
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-22.04
+            archive: tar.gz
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-22.04
+            archive: tar.gz
+            cross: true
+          - target: x86_64-pc-windows-msvc
+            os: windows-2022
+            archive: zip
+          - target: aarch64-pc-windows-msvc
+            os: windows-2022
+            archive: zip
+          - target: x86_64-apple-darwin
+            os: macos-13
+            archive: tar.gz
+          - target: aarch64-apple-darwin
+            os: macos-14
+            archive: tar.gz
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - name: Download wasm bindings
+        uses: actions/download-artifact@v4
+        with:
+          name: wasm-bindings
+
+      # --- cross-compilation toolchain for Linux aarch64 ---
+      - name: Install aarch64 cross toolchain
+        if: matrix.cross
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu
+          echo 'CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc' >> $GITHUB_ENV
+          echo 'CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc' >> $GITHUB_ENV
+          echo 'CXX_aarch64_unknown_linux_gnu=aarch64-linux-gnu-g++' >> $GITHUB_ENV
+
+      - name: Build release binary
+        run: cargo build --release --target ${{ matrix.target }} -p wsnet
+        env:
+          CARGO_HOME: ${{ github.workspace }}/.cargo-home
+
+      - name: Determine version
+        id: version
+        shell: bash
+        run: |
+          VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          [ -n "$VERSION" ] || VERSION=0.0.0
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Package artifact (tar.gz)
+        if: matrix.archive == 'tar.gz'
+        shell: bash
+        run: |
+          BIN="target/${{ matrix.target }}/release/wsnet"
+          [ -f "$BIN" ] || BIN="target/${{ matrix.target }}/release/wsnet.exe"
+          OUTDIR="wsnet-${{ steps.version.outputs.version }}-${{ matrix.target }}"
+          mkdir -p "$OUTDIR"
+          cp "$BIN" "$OUTDIR/wsnet"
+          tar czf "$OUTDIR.tar.gz" "$OUTDIR"
+          echo "artifact=$OUTDIR.tar.gz" >> $GITHUB_ENV
+
+      - name: Package artifact (zip)
+        if: matrix.archive == 'zip'
+        shell: bash
+        run: |
+          BIN="target/${{ matrix.target }}/release/wsnet.exe"
+          [ -f "$BIN" ] || BIN="target/${{ matrix.target }}/release/wsnet"
+          OUTDIR="wsnet-${{ steps.version.outputs.version }}-${{ matrix.target }}"
+          mkdir -p "$OUTDIR"
+          cp "$BIN" "$OUTDIR/"
+          if [ "${{ matrix.target }}" = "x86_64-pc-windows-msvc" ] || [ "${{ matrix.target }}" = "aarch64-pc-windows-msvc" ]; then
+            7z a "$OUTDIR.zip" "$OUTDIR"
+          else
+            zip -r "$OUTDIR.zip" "$OUTDIR"
+          fi
+          echo "artifact=$OUTDIR.zip" >> $GITHUB_ENV
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wsnet-${{ matrix.target }}
+          path: wsnet-*.${{ matrix.archive }}
+          retention-days: 30
+
+  # ---- disguised extension variant --------------------------------------
+  build-extension-disguise:
+    needs: prepare-wasm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Download wasm bindings
+        uses: actions/download-artifact@v4
+        with:
+          name: wasm-bindings
+
+      - name: Install terser and acorn
+        run: |
+          npm init -y
+          npm install terser acorn
+
+      - name: Build disguised extension
+        run: node scripts/extension-variant.mjs --variant disguise --zip release/extension-disguise.zip
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: extension-disguise
+          path: release/extension-disguise.zip
+          retention-days: 30
+
+  # ---- GitHub Release ---------------------------------------------------
+  release:
+    needs: [build-native, build-extension-disguise]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Determine tag name
+        id: tag
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ github.event.inputs.tag_name }}" ]; then
+            echo "name=${{ github.event.inputs.tag_name }}" >> $GITHUB_OUTPUT
+          elif [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "name=${{ github.ref_name }}" >> $GITHUB_OUTPUT
+          else
+            echo "name=v-dev-$(date +%Y%m%d%H%M%S)" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: List artifacts
+        shell: bash
+        run: find artifacts -type f | sort
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.name }}
+          name: wsnet ${{ steps.tag.outputs.name }}
+          generate_release_notes: true
+          files: |
+            artifacts/wsnet-*/*
+            artifacts/extension-disguise/*

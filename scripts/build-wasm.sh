@@ -18,8 +18,13 @@ BUILD_TMP="${WSNET_BUILD_TMP:-$PWD/target/tmp}"
 mkdir -p "$BUILD_TMP"
 export TMP="$BUILD_TMP" TEMP="$BUILD_TMP" TMPDIR="$BUILD_TMP"
 
+CARGO_FLAGS=()
+if [ "${WSNET_OFFLINE:-1}" = "1" ]; then
+  CARGO_FLAGS+=(--offline)
+fi
+
 echo "=== wasm core (wasm32-unknown-unknown) ==="
-cargo build -p wsnet-web --target wasm32-unknown-unknown --release --offline
+cargo build -p wsnet-web --target wasm32-unknown-unknown --release "${CARGO_FLAGS[@]}"
 WASM=target/wasm32-unknown-unknown/release/wsnet_web.wasm
 
 WASM_BINDGEN="${WASM_BINDGEN:-$(command -v wasm-bindgen || echo "$CARGO_HOME/bin/wasm-bindgen.exe")}"
