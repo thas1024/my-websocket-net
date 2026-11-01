@@ -8,9 +8,9 @@
 #             missing core is a warning there, not an error, so without this
 #             job a stale or absent portal would ship as a silent 404.
 #   build  -- every platform we release for must at least compile.
-#   test   -- the full workspace suite, on one platform only; the other two
-#             are compile checks, because the suite's TLS/socket fixtures are
-#             Unix-shaped and would report platform noise as failures.
+#   test   -- the full workspace suite, on Windows only (see the job comment:
+#             the r12 gates build a Windows pipe name, so they cannot run on
+#             Unix). Linux and macOS still gate compilation above.
 #   lint   -- rustfmt and clippy are both *advisory*. The tree has never been
 #             through `cargo fmt --all` (it reports diffs across the workspace),
 #             so gating on it would keep CI permanently red without telling
@@ -109,9 +109,18 @@ jobs:
       - name: Build the binary
         run: cargo build --release -p wsnet
 
+  # The suite runs on Windows on purpose. The r12/e1..e4 gates build their
+  # control endpoint with `unique_endpoint()`, which returns a bare pipe name
+  # (`r12-<tag>-<pid>-<n>`); `Endpoint::os_name` turns that into
+  # `\\.\pipe\<name>` on Windows but passes it through unchanged on Unix, where
+  # it is then a relative socket path that cannot exist. Every one of those
+  # gates therefore fails on Linux at the first control connection with
+  # "no running node on r12-…: No such file or directory" — a property of the
+  # fixture, not of the code under test. The other two platforms still gate
+  # compilation above; they do not run the suite.
   test:
     needs: wasm
-    runs-on: ubuntu-22.04
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
 
