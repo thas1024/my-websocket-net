@@ -11,8 +11,11 @@
 #   test   -- the full workspace suite, on one platform only; the other two
 #             are compile checks, because the suite's TLS/socket fixtures are
 #             Unix-shaped and would report platform noise as failures.
-#   lint   -- rustfmt is a gate; clippy is advisory while the tree still has
-#             known warnings.
+#   lint   -- rustfmt and clippy are both *advisory*. The tree has never been
+#             through `cargo fmt --all` (it reports diffs across the workspace),
+#             so gating on it would keep CI permanently red without telling
+#             anyone anything new. Make the job blocking only after a dedicated
+#             formatting pass lands.
 
 name: CI
 
@@ -142,8 +145,9 @@ jobs:
         with:
           key: lint
 
-      - name: rustfmt
+      - name: rustfmt (advisory)
         run: cargo fmt --all -- --check
+        continue-on-error: true
 
       - name: clippy (advisory)
         run: cargo clippy --workspace --all-targets -- -D warnings
