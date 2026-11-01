@@ -376,9 +376,12 @@ async fn serve(path: &Path) -> anyhow::Result<()> {
     // The admin overlay sits beside the TOML file: `<config>.overlay.json`.
     // It is loaded here, before the Hub is built, so the effective
     // configuration — bootstrap plus overlay — is what the Hub starts with.
+    //
+    // A corrupt overlay is moved aside rather than fatal (see
+    // `load_overlay_or_quarantine`); `hub check` still reports it, so an
+    // operator who asks first gets the honest answer.
     let overlay_path = path.with_extension("overlay.json");
-    let overlay = wsnet_config::HubOverlay::load_from_path(&overlay_path)
-        .with_context(|| crate::overlay_context(&overlay_path))?;
+    let overlay = crate::load_overlay_or_quarantine(&overlay_path, wsnet_config::HubOverlay::load_from_path)?;
     let mut effective = config.clone();
     overlay.apply(&mut effective);
 

@@ -69,6 +69,57 @@ fn overlay_context(path: &Path) -> String {
     )
 }
 
+/// Moves a corrupt overlay aside so the daemon can start on the TOML values.
+///
+/// The file is kept rather than deleted: it is the only record of what was last
+/// saved, and a document that will not parse today may still say what someone
+/// meant.
+fn quarantine_overlay(path: &Path) -> std::io::Result<PathBuf> {
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs())
+        .unwrap_or_default();
+    let name = match path.file_name().and_then(|name| name.to_str()) {
+        Some(name) => format!("{name}.broken-{stamp}"),
+        None => format!("overlay.broken-{stamp}"),
+    };
+    let aside = match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent.join(name),
+        _ => PathBuf::from(name),
+    };
+    std::fs::rename(path, &aside)?;
+    Ok(aside)
+}
+
+/// Loads an overlay, moving a corrupt one aside instead of refusing to start.
+///
+/// The management page is the only in-band way to repair this file, and it
+/// cannot come up without a configuration — so failing here takes the repair
+/// path down with the fault it exists to fix. A document that will not parse is
+/// moved to `<path>.broken-<unix>`, logged at `ERROR`, and the daemon starts on
+/// the TOML values. A failure to *read* the file is still fatal: that is an
+/// environment problem, and quarantining would only hide it.
+fn load_overlay_or_quarantine<T: Default>(
+    path: &Path,
+    load: fn(&Path) -> Result<T, wsnet_config::ConfigError>,
+) -> anyhow::Result<T> {
+    match load(path) {
+        Ok(overlay) => Ok(overlay),
+        Err(wsnet_config::ConfigError::OverlayJson(message)) => {
+            let aside = quarantine_overlay(path)
+                .with_context(|| format!("moving the corrupt overlay {}", path.display()))?;
+            tracing::error!(
+                overlay = %path.display(),
+                moved_to = %aside.display(),
+                %message,
+                "the overlay would not parse; it was moved aside and the daemon starts from the TOML values"
+            );
+            Ok(T::default())
+        }
+        Err(error) => Err(error).with_context(|| overlay_context(path)),
+    }
+}
+
 #[derive(Debug, Parser)]
 #[command(
     name = "wsnet",
@@ -679,9 +730,12 @@ async fn run(path: &Path, endpoint_override: Option<&str>) -> anyhow::Result<()>
     // The admin overlay sits beside the TOML file: `<config>.overlay.json`.
     // It is loaded here, before the node is built, so the effective
     // configuration — bootstrap plus overlay — is what the node starts with.
+    //
+    // A corrupt overlay is moved aside rather than fatal (see
+    // `load_overlay_or_quarantine`); `check` above still reports it, so an
+    // operator who asks first gets the honest answer.
     let overlay_path = client_admin::overlay_path_for(path);
-    let overlay = wsnet_config::ClientOverlay::load_from_path(&overlay_path)
-        .with_context(|| overlay_context(&overlay_path))?;
+    let overlay = load_overlay_or_quarantine(&overlay_path, wsnet_config::ClientOverlay::load_from_path)?;
     let mut effective = config.clone();
     overlay.apply(&mut effective);
 
@@ -1455,5 +1509,94 @@ fn map_session_state(state: wsnet_session::SessionState) -> ControlSessionState 
         wsnet_session::SessionState::Ready => ControlSessionState::Ready,
         wsnet_session::SessionState::Degraded => ControlSessionState::Degraded,
         wsnet_session::SessionState::Closed => ControlSessionState::Closed,
+    }
+}
+
+#[cfg(test)]
+mod overlay_quarantine_tests {
+    use super::*;
+    use std::fs;
+
+    /// A path under the platform temp directory, named for this process so two
+    /// test binaries running at once cannot collide.
+    fn scratch(name: &str) -> PathBuf {
+        let mut path = std::env::temp_dir();
+        path.push(format!("wsnet-quarantine-{}-{name}.json", std::process::id()));
+        path
+    }
+
+    /// The whole point of the quarantine: a document that will not parse must
+    /// not stop the daemon, because the page that would repair it cannot come
+    /// up without one. The original bytes are kept, not deleted.
+    #[test]
+    fn a_corrupt_overlay_is_moved_aside_and_the_default_is_used() {
+        let path = scratch("corrupt");
+        let broken = br#"{ "socks_listen": "#;
+        fs::write(&path, broken).expect("the corrupt overlay must be writable");
+        let overlay = load_overlay_or_quarantine(&path, wsnet_config::ClientOverlay::load_from_path)
+            .expect("a corrupt overlay must not be fatal");
+        assert_eq!(overlay, wsnet_config::ClientOverlay::default());
+        assert!(!path.exists(), "the corrupt file must not stay in place");
+        let aside = fs::read_dir(path.parent().expect("the temp dir has a parent"))
+            .expect("the temp dir must be readable")
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .find(|candidate| {
+                candidate
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .map(|name| name.starts_with(&format!(
+                        "{}.broken-",
+                        path.file_name().and_then(|n| n.to_str()).unwrap_or_default()
+                    )))
+                    .unwrap_or(false)
+            })
+            .expect("the corrupt overlay must have been moved aside");
+        assert_eq!(
+            fs::read(&aside).expect("the moved file must be readable"),
+            broken,
+            "the quarantine must preserve the original bytes"
+        );
+        let _ = fs::remove_file(&aside);
+    }
+
+    /// A file that parses is used as-is, and nothing is moved.
+    #[test]
+    fn a_readable_overlay_is_loaded_without_a_quarantine() {
+        let path = scratch("readable");
+        fs::write(&path, br#"{ "socks_listen": "127.0.0.1:19090" }"#)
+            .expect("the overlay must be writable");
+        let overlay = load_overlay_or_quarantine(&path, wsnet_config::ClientOverlay::load_from_path)
+            .expect("a readable overlay must load");
+        assert_eq!(
+            overlay.socks_listen.as_deref(),
+            Some("127.0.0.1:19090")
+        );
+        assert!(path.exists(), "a readable overlay must stay in place");
+        let _ = fs::remove_file(&path);
+    }
+
+    /// No file is the ordinary case — a deployment that never opened the page.
+    /// It must not be treated as a fault, and it must not create anything.
+    #[test]
+    fn a_missing_overlay_is_the_default_and_leaves_nothing_behind() {
+        let path = scratch("absent");
+        let _ = fs::remove_file(&path);
+        let overlay = load_overlay_or_quarantine(&path, wsnet_config::ClientOverlay::load_from_path)
+            .expect("a missing overlay must not be fatal");
+        assert_eq!(overlay, wsnet_config::ClientOverlay::default());
+        assert!(!path.exists(), "loading must not create the file");
+    }
+
+    /// The Hub overlay is a different document over the same rule.
+    #[test]
+    fn the_hub_overlay_is_quarantined_the_same_way() {
+        let path = scratch("hub-corrupt");
+        fs::write(&path, b"not json at all").expect("the corrupt overlay must be writable");
+        let overlay = load_overlay_or_quarantine(&path, wsnet_config::HubOverlay::load_from_path)
+            .expect("a corrupt Hub overlay must not be fatal");
+        assert_eq!(overlay, wsnet_config::HubOverlay::default());
+        assert!(!path.exists(), "the corrupt file must not stay in place");
+        let _ = fs::remove_file(&path);
     }
 }

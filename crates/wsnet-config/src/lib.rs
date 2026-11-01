@@ -83,6 +83,14 @@ pub enum ConfigError {
         /// Operating-system message.
         message: String,
     },
+    /// An overlay file on disk is not valid JSON, or not shaped like an overlay.
+    ///
+    /// Separate from [`ConfigError::InvalidValue`] because this is the one
+    /// failure a caller may recover from: the file is written by the management
+    /// page, so a document that will not parse carries no usable information
+    /// and can be moved aside instead of taking the daemon down with it.
+    #[error("invalid JSON overlay: {0}")]
+    OverlayJson(String),
     /// `auth_window_secs` is outside the window DESIGN.md section 5.1 allows.
     #[error("server.auth_window_secs {value} is outside {min}..={max}")]
     AuthWindowOutOfRange {
@@ -2998,12 +3006,8 @@ impl HubOverlay {
     pub fn load_from_path(path: &Path) -> Result<Self, ConfigError> {
         match fs::read_to_string(path) {
             Ok(text) => {
-                let overlay: Self = serde_json::from_str(&text).map_err(|error| {
-                    ConfigError::InvalidValue {
-                        field: "overlay".to_string(),
-                        message: format!("invalid JSON overlay: {error}"),
-                    }
-                })?;
+                let overlay: Self = serde_json::from_str(&text)
+                    .map_err(|error| ConfigError::OverlayJson(error.to_string()))?;
                 Ok(overlay)
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
@@ -3203,12 +3207,8 @@ impl ClientOverlay {
     pub fn load_from_path(path: &Path) -> Result<Self, ConfigError> {
         match fs::read_to_string(path) {
             Ok(text) => {
-                let overlay: Self = serde_json::from_str(&text).map_err(|error| {
-                    ConfigError::InvalidValue {
-                        field: "overlay".to_string(),
-                        message: format!("invalid JSON overlay: {error}"),
-                    }
-                })?;
+                let overlay: Self = serde_json::from_str(&text)
+                    .map_err(|error| ConfigError::OverlayJson(error.to_string()))?;
                 Ok(overlay)
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
