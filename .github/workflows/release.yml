@@ -86,12 +86,23 @@ jobs:
       # A tarball rather than the directories themselves: upload-artifact
       # re-roots multiple paths at their least common ancestor, so the
       # `web/` prefix would silently disappear on download.
+      #
+      # No `tar tzf … | head -5` here: GitHub runs bash with `-eo pipefail`,
+      # so `head` closing the pipe early turns tar's SIGPIPE into a step
+      # failure (exit 141) even though the archive is fine.
       - name: Bundle the generated bindings
         shell: bash
         run: |
+          set -euo pipefail
+          for dir in web/portal/pkg-web web/portal/pkg web/extension/pkg web/extension/shared; do
+            if [ ! -d "$dir" ]; then
+              echo "missing build output: $dir" >&2
+              exit 1
+            fi
+          done
           tar czf wasm-bindings.tar.gz \
             web/portal/pkg-web web/portal/pkg web/extension/pkg web/extension/shared
-          tar tzf wasm-bindings.tar.gz | head -5
+          ls -lh wasm-bindings.tar.gz
 
       - uses: actions/upload-artifact@v4
         with:

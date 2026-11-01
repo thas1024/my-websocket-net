@@ -129,6 +129,14 @@ jobs:
         shell: bash
         run: tar xzf wasm-bindings.tar.gz
 
+      # The r12/e1..e4 gates spawn the *release* binary
+      # (`target/release/wsnet`) and fail closed with "release binary … is
+      # missing" when it is absent. `cargo test` only builds test profiles, so
+      # without this step nine end-to-end gates fail for a reason that has
+      # nothing to do with the code under test.
+      - name: Build the release binaries the e2e gates spawn
+        run: cargo build --release --bins
+
       - name: Test the workspace
         run: cargo test --workspace --no-fail-fast
 
