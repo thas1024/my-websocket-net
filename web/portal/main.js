@@ -151,7 +151,7 @@ async function loadCore() {
     // independent of the PSK: `/enter` hands over the key on its own, and
     // requiring a complete node config here is what made a reload forget it.
     if (cfg.gateKey) rememberConfig(cfg);
-    if (cfg.hubUrl || cfg.psk) {
+    if (cfg.hubUrl || cfg.psk || cfg.gateKey) {
       cfg.source =
         cfg.source || (hash ? '引导链接' : served ? 'wsnet portal' : '本页面');
       fillForm(cfg);
@@ -977,7 +977,12 @@ $('join-generate').addEventListener('click', () => {
   $('join-state').textContent = '已生成——可以改，然后提交申请';
 });
 $('join-btn').addEventListener('click', askToJoin);
-refreshPeers();
+// A page that already has a key stored is about to be handed it by `loadCore()`,
+// which asks again the moment the field is filled. Asking now, with the field
+// still empty, prints the "no key" 404 for a page that does have one — the exact
+// message that reads as "the reload did not take". Ungated Hubs store no key, so
+// they still get an immediate answer here.
+if (!rememberedConfig()?.gateKey) refreshPeers();
 setInterval(refreshPeers, PEERS_INTERVAL_MS);
 $('pair-btn').addEventListener('click', pairArm);
 $('fetch-btn').addEventListener('click', viaExitNode);
