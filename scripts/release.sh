@@ -27,7 +27,11 @@ for argument in "$@"; do
 done
 
 # The sandboxed toolchain needs the GNU linker env; a normal machine ignores it.
-export CARGO_HOME="${CARGO_HOME:-$PWD/../.tools/cargo}"
+# Only adopt the sandbox `CARGO_HOME` when it is really there, so a CI runner
+# (where it is not) keeps cargo's own `~/.cargo` and its cache.
+if [ -z "${CARGO_HOME:-}" ] && [ -d "$PWD/../.tools/cargo" ]; then
+  export CARGO_HOME="$PWD/../.tools/cargo"
+fi
 export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER="${CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER:-x86_64-w64-mingw32-gcc}"
 # Force the compiler's temp dir into the workspace. An inherited TMP that the
 # build cannot write to fails deep inside the linker ("Cannot create temporary
@@ -35,6 +39,12 @@ export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER="${CARGO_TARGET_X86_64_PC_WINDO
 BUILD_TMP="${WSNET_BUILD_TMP:-$PWD/target/tmp}"
 mkdir -p "$BUILD_TMP"
 export TMP="$BUILD_TMP" TEMP="$BUILD_TMP" TMPDIR="$BUILD_TMP"
+
+# Offline by default (the sandbox has no network); CI sets WSNET_OFFLINE=0.
+CARGO_FLAGS=()
+if [ "${WSNET_OFFLINE:-1}" = "1" ]; then
+  CARGO_FLAGS+=(--offline)
+fi
 
 VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 [ -n "$VERSION" ] || VERSION=0.0.0
@@ -47,7 +57,7 @@ echo "=== wasm core + bindings ==="
 bash scripts/build-wasm.sh
 
 echo "=== the binary ($PROFILE) ==="
-cargo build --profile "$PROFILE" -p wsnet --offline
+cargo build --profile "$PROFILE" -p wsnet "${CARGO_FLAGS[@]}"
 
 mkdir -p release
 BIN="target/$PROFILE/wsnet.exe"

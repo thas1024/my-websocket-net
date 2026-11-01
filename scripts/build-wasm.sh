@@ -13,7 +13,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-export CARGO_HOME="${CARGO_HOME:-$PWD/../.tools/cargo}"
+# The sandboxed toolchain lives next to the workspace rather than in the user's
+# home. Use it only when it is actually there: on a CI runner `CARGO_HOME` must
+# stay unset so cargo falls back to `~/.cargo`, which is what the cache and
+# `cargo install` populate. Hard-coding the fallback there would make every
+# build re-download the registry into an uncached directory.
+if [ -z "${CARGO_HOME:-}" ] && [ -d "$PWD/../.tools/cargo" ]; then
+  export CARGO_HOME="$PWD/../.tools/cargo"
+fi
 BUILD_TMP="${WSNET_BUILD_TMP:-$PWD/target/tmp}"
 mkdir -p "$BUILD_TMP"
 export TMP="$BUILD_TMP" TEMP="$BUILD_TMP" TMPDIR="$BUILD_TMP"
@@ -27,7 +34,7 @@ echo "=== wasm core (wasm32-unknown-unknown) ==="
 cargo build -p wsnet-web --target wasm32-unknown-unknown --release "${CARGO_FLAGS[@]}"
 WASM=target/wasm32-unknown-unknown/release/wsnet_web.wasm
 
-WASM_BINDGEN="${WASM_BINDGEN:-$(command -v wasm-bindgen || echo "$CARGO_HOME/bin/wasm-bindgen.exe")}"
+WASM_BINDGEN="${WASM_BINDGEN:-$(command -v wasm-bindgen || echo "${CARGO_HOME:-$HOME/.cargo}/bin/wasm-bindgen.exe")}"
 if [ ! -x "$WASM_BINDGEN" ] && [ ! -f "$WASM_BINDGEN" ]; then
   echo "wasm-bindgen not found; set WASM_BINDGEN=<path>" >&2
   exit 1

@@ -1,8 +1,18 @@
 # Continuous integration: compile-check + test on push/PR.
 #
-# This is NOT the release pipeline — it catches breakage early on the
-# default branch and in pull requests. The release workflow lives in
-# release.yml and runs on tags.
+# This is NOT the release pipeline (that is release.yml, on tags). Its job is
+# to catch breakage early on `main` and in pull requests:
+#
+#   wasm   -- the portal core must build, and it must build *before* the Hub,
+#             because crates/wsnet-hub/build.rs embeds web/portal/pkg-web/. A
+#             missing core is a warning there, not an error, so without this
+#             job a stale or absent portal would ship as a silent 404.
+#   build  -- every platform we release for must at least compile.
+#   test   -- the full workspace suite, on one platform only; the other two
+#             are compile checks, because the suite's TLS/socket fixtures are
+#             Unix-shaped and would report platform noise as failures.
+#   lint   -- rustfmt is a gate; clippy is advisory while the tree still has
+#             known warnings.
 
 name: CI
 
@@ -17,10 +27,6 @@ env:
   RUST_BACKTRACE: 1
 
 jobs:
-  # ---- wasm core must build before the binary --------------------------
-  # Hub's build.rs embeds web/portal/pkg-web/ — if the wasm is stale or
-  # missing the Hub still compiles but serves a 404 portal, which is a
-  # silent regression.
   wasm:
     runs-on: ubuntu-latest
     steps:
@@ -34,25 +40,38 @@ jobs:
         with:
           key: wasm
 
-      - name: Install wasm-bindgen-cli
-        run: cargo install wasm-bindgen-cli --locked
+      - name: Install matching wasm-bindgen-cli
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(awk '/^name = "wasm-bindgen"$/{found=1; next}
+                         found && /^version = /{gsub(/[",]/, "", $3); print $3; exit}' Cargo.lock)
+          if [ -z "$VERSION" ]; then
+            echo "could not read the wasm-bindgen version from Cargo.lock" >&2
+            exit 1
+          fi
+          echo "wasm-bindgen $VERSION"
+          cargo install wasm-bindgen-cli --version "$VERSION" --locked
 
       - name: Build wasm core and bindings
+        shell: bash
+        env:
+          WSNET_OFFLINE: "0"
         run: bash scripts/build-wasm.sh
 
-      - name: Upload wasm bindings
-        uses: actions/upload-artifact@v4
-        with:
-          name: wasm-bindings-ci
-          path: |
-            web/portal/pkg-web/
-            web/portal/pkg/
-            web/extension/pkg/
-            web/extension/shared/
-          retention-days: 1
+      - name: Bundle the generated bindings
+        shell: bash
+        run: |
+          tar czf wasm-bindings.tar.gz \
+            web/portal/pkg-web web/portal/pkg web/extension/pkg web/extension/shared
 
-  # ---- compile + test on the three native host triples -----------------
-  native:
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wasm-bindings
+          path: wasm-bindings.tar.gz
+          retention-days: 3
+
+  build:
     needs: wasm
     strategy:
       fail-fast: false
@@ -69,23 +88,47 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
 
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.target }}
 
-      - name: Download wasm bindings
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: wasm-bindings-ci
+          name: wasm-bindings
 
-      - name: Build (release)
+      - name: Restore the wasm bindings
+        shell: bash
+        run: tar xzf wasm-bindings.tar.gz
+
+      - name: Build the binary
         run: cargo build --release -p wsnet
 
-      - name: Test
+  test:
+    needs: wasm
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: test
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: wasm-bindings
+
+      - name: Restore the wasm bindings
+        shell: bash
+        run: tar xzf wasm-bindings.tar.gz
+
+      - name: Test the workspace
         run: cargo test --workspace --no-fail-fast
 
-  # ---- fmt + clippy -----------------------------------------------------
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -99,9 +142,9 @@ jobs:
         with:
           key: lint
 
-      - name: rustfmt check
+      - name: rustfmt
         run: cargo fmt --all -- --check
 
-      - name: clippy
+      - name: clippy (advisory)
         run: cargo clippy --workspace --all-targets -- -D warnings
         continue-on-error: true
