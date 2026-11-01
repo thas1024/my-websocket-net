@@ -81,21 +81,28 @@ function applyBootstrap() {
 /// `localStorage` is already scoped to the origin, so this is "the last
 /// connection to *this* Hub" — which is the only thing that may be reused
 /// without asking.
-function rememberConfig(cfg) {
-  if (!cfg.hubUrl && !cfg.gateKey) return;
+///
+/// A patch, not a replacement. Callers learn one field at a time — the gate key
+/// when `/enter` hands it over, the rest when a connection succeeds — and a
+/// whole-record write blanks everything the caller did not mention. That is
+/// exactly how the gate key used to disappear: the successful connect wrote the
+/// record from the form fields, which do not include it.
+function rememberConfig(patch) {
+  const next = { ...(rememberedConfig() || {}), ...patch };
+  if (!next.hubUrl && !next.gateKey) return;
   localStorage.setItem(
     CONN_KEY,
     JSON.stringify({
-      hubUrl: cfg.hubUrl || '',
-      keyId: cfg.keyId || '',
-      nodeId: cfg.nodeId || '',
-      psk: cfg.psk || '',
-      exitService: cfg.exitService || '',
+      hubUrl: next.hubUrl || '',
+      keyId: next.keyId || '',
+      nodeId: next.nodeId || '',
+      psk: next.psk || '',
+      exitService: next.exitService || '',
       // The deployment key, on purpose. It is the same storage the PSK has always
       // used, with the same exposure, and the alternative is retyping a shared
       // secret on every visit. What is *not* stored is anything the Hub minted:
       // carrier tokens live a minute and are re-minted per connection.
-      gateKey: cfg.gateKey || '',
+      gateKey: next.gateKey || '',
     }),
   );
 }
@@ -139,10 +146,20 @@ async function loadCore() {
     const served = await servedBootstrap();
     const here = sameOriginConfig();
     const cfg = { ...(here || {}), ...(served || {}), ...(hash || {}) };
+    // The fragment was the only copy of the gate key and it has just been
+    // cleared, so write it down before anything else can happen. Deliberately
+    // independent of the PSK: `/enter` hands over the key on its own, and
+    // requiring a complete node config here is what made a reload forget it.
+    if (cfg.gateKey) rememberConfig(cfg);
     if (cfg.hubUrl || cfg.psk) {
       cfg.source =
         cfg.source || (hash ? '引导链接' : served ? 'wsnet portal' : '本页面');
       fillForm(cfg);
+      // The first `refreshPeers()` runs at module load, before this function has
+      // filled the key in, so it reports the "no key" 404. Ask again now that the
+      // page actually holds one — otherwise a reload looks like the key did not
+      // take effect for five seconds.
+      if (cfg.gateKey) refreshPeers();
       if (cfg.hubUrl && cfg.psk) {
         rememberConfig(cfg);
         // Ask the extension before connecting: if it already holds a session for
@@ -285,16 +302,17 @@ async function connectHub() {
   });
   try {
     await link.connect(); // Auth -> AuthOk -> Hello -> HelloOk (Ready)
-    localStorage.setItem(
-      CONN_KEY,
-      JSON.stringify({
-        hubUrl: link.hubUrl,
-        keyId: link.keyId,
-        nodeId: link.nodeId,
-        psk: $('psk').value.trim(),
-        exitService,
-      }),
-    );
+    // The key that just worked is the one worth keeping, and it has to be part
+    // of the record: writing it out by hand here is what used to drop `gateKey`
+    // and leave the next reload with an empty field.
+    rememberConfig({
+      hubUrl: link.hubUrl,
+      keyId: link.keyId,
+      nodeId: link.nodeId,
+      psk: $('psk').value.trim(),
+      exitService,
+      gateKey: gateKey(),
+    });
     setState(
       'exit-state',
       exitService ? `正在以“${exitService}”作为本浏览器的出口提供服务` : '不是出口节点',
@@ -951,7 +969,7 @@ $('connect-btn').addEventListener('click', connectHub);
 // between the panels above and a 404 — so save it and re-ask immediately rather
 // than waiting for the next poll tick.
 $('gate-key').addEventListener('change', () => {
-  rememberConfig({ ...rememberedConfig(), gateKey: gateKey() });
+  rememberConfig({ gateKey: gateKey() });
   refreshPeers();
 });
 $('join-generate').addEventListener('click', () => {
