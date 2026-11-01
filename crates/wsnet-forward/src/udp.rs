@@ -1173,6 +1173,18 @@ mod tests {
     /// Reading into an exactly-sized buffer cannot tell "too large" from "this
     /// short", so the oversized bytes would be delivered as a valid smaller
     /// datagram. The bound is one byte below the read buffer for that reason.
+    ///
+    /// The two tests below are the only ones that have to put a datagram near the
+    /// payload bound on the wire, and that is where macOS differs: `lo0` carries a
+    /// 16384-byte MTU and refuses anything larger with `EMSGSIZE`, so a 61440-byte
+    /// send never leaves the process. There is no smaller size that still reaches
+    /// the socket-level branch — the bound is a constant, not a limit the fixture
+    /// can lower — so on macOS the branch is unobservable rather than failing. The
+    /// table-level refusal (`oversized_datagrams_are_dropped`) covers §7.4 there.
+    #[cfg_attr(
+        target_os = "macos",
+        ignore = "macOS lo0 has a 16384-byte MTU and answers a larger send with EMSGSIZE"
+    )]
     #[tokio::test]
     async fn an_oversized_datagram_is_dropped_rather_than_truncated() {
         let opener = CountingOpener::new();
@@ -1207,6 +1219,13 @@ mod tests {
 
     /// The largest legal datagram is still forwarded, so the extra byte in the read
     /// buffer refuses only what §7.4 says to refuse.
+    ///
+    /// Skipped on macOS for the same loopback MTU reason as
+    /// `an_oversized_datagram_is_dropped_rather_than_truncated`.
+    #[cfg_attr(
+        target_os = "macos",
+        ignore = "macOS lo0 has a 16384-byte MTU and answers a larger send with EMSGSIZE"
+    )]
     #[tokio::test]
     async fn a_datagram_at_the_bound_is_still_forwarded() {
         let opener = CountingOpener::new();
