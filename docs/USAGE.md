@@ -971,3 +971,96 @@ allow = true
 ```
 
 不需要 `relay_allow`，也不需要出口节点的 `relay_forward`——这条路径不开中继，只是「打开一个服务」。反过来说，**出口节点上的浏览器必须把服务发布出来并保持标签页在线**；标签页关了，`Open` 会失败，客户端看到的是 502，Hub 侧仍按 §9.1 只回 `refused (denied)` 级别的笼统原因。
+
+## 18. 浏览器映射服务（把本机 HTTP/WS 暴露出去）
+
+§17 的出口是「对端说去哪儿，本浏览器就代它去」；映射是「发布者固定目标，对端只发普通请求」。
+两者跑在同一个浏览器会话、同一个扩展臂上，一次连接可以同时发布多个，互不影响。
+
+### 18.1 发布
+
+门户「连接 Hub」面板里的**发布的服务**表格就是全部配置：每行一个服务，勾选即发布。
+
+| 列 | 含义 |
+|---|---|
+| 名称 | Hub 上的服务名，必须是 slug（字母或数字开头，只含字母、数字、`.` `_` `-`，≤64 字符） |
+| 类型 | `出口`（§17）或 `映射` |
+| 目标 | 仅映射：本机服务的完整 URL，如 `http://127.0.0.1:8080`；路径会拼在它后面 |
+
+同一个会话里发布的所有服务在一次 `Hello` 里注册（`session_hello_services`）。Hub 侧看到的
+`target` 是占位标签（`browser-map:1`），**本机目标不会出现在 Hub 的注册表或服务目录里**——
+浏览器本来也拨不了它，注册表没有理由知道你的本机地址。
+
+引导链接可以带整份目录，`svc` 可重复，旧的单值 `exit` 仍然有效：
+
+```text
+https://hub.example/portal/#node=browser-1&key=b-1&psk=<hex>&svc=exit:web-exit&svc=map:local-web:http://127.0.0.1:8080
+```
+
+`svc` 的第二段是名称，第三段起是目标（URL 里的冒号因此不会被当成分隔符）。
+
+### 18.2 调用方怎么用
+
+映射服务就是一个普通服务：转发、SOCKS 虚拟域名、HTTP 入口都能用，调用方不需要知道对面是浏览器。
+
+```toml
+[[forwards]]
+listen = "127.0.0.1:9000"
+destination = { type = "service", node = "browser-map", name = "local-web" }
+```
+
+```bash
+curl http://127.0.0.1:9000/api/status
+```
+
+ACL 与 §17.5 完全一致（`connect_service`），不需要 `relay_allow`，也不需要 `relay_forward`：
+
+```toml
+[[acl]]
+caller = "caller-1"
+action = "connect_service"
+node = "browser-map"
+service = "local-web"
+allow = true
+```
+
+浏览器标签页（或后台会话）关掉，`Open` 失败，调用方看到 502——和出口服务同一个生命周期。
+
+### 18.3 浏览器侧做什么
+
+调用方发来的是**原始 HTTP 字节**，不是 §17 那条 JSON 行，所以这一层由浏览器自己终结：
+
+1. 读请求行与头（只认 `CRLF`，头总长上限 32 KiB），按 `Content-Length` 收完请求体（上限 8 MiB）。
+2. 拼 `目标 + 路径`（目标是 `http://127.0.0.1:8080/app` 就得到 `…/app/<路径>`），经扩展臂做免跨域 `fetch`。
+3. 把结果还原成完整的 HTTP/1.1 响应：`Connection: close`、重算 `content-length`、丢弃
+   `content-encoding`（body 已被浏览器解压）。`HEAD` 保留目标自己的 `content-length`。
+
+`Upgrade: websocket` 则走另一条路：浏览器自己算 `Sec-WebSocket-Accept` 并回 `101`，然后把
+客户端帧解开、把目标的消息封成帧——扩展里那个真正的 `WebSocket` 只负责搬运。
+
+### 18.4 已知取舍（映射的固有限制，不是 bug）
+
+| 项目 | 行为 | 原因 |
+|---|---|---|
+| 协议 | **只有 HTTP/1.1 与 WebSocket**，没有 TCP/UDP | 浏览器没有原始套接字；映射不是隧道 |
+| 连接复用 | 一次连接一个请求，响应以 `Connection: close` 关闭定界 | 与 §17.3 同一条 `fetch` 语义 |
+| 请求体 | 必须有 `Content-Length`；`Transfer-Encoding: chunked` 直接 **501** | 一个 `fetch` 只能发一段已知长度的 body |
+| 请求体上限 | 8 MiB，超出 **413**；头超 32 KiB 回 **431** | 浏览器侧要缓冲整个请求才能发一次 `fetch` |
+| 重定向 | **不跟随、也不透传**：`fetch` 的 `redirect: "manual"` 给回 opaque redirect（状态 0、无头），一律按 **502** 报告 | 浏览器不把 3xx 的 `Location` 交给页面，本机无从重建 |
+| 请求头 | `host`、`content-length`、`accept-encoding` 与全部逐跳头不下发；`cookie` 等浏览器禁止脚本设置的头同样不生效 | 这些由浏览器自己决定，硬塞只会被忽略 |
+| 响应头 | 丢弃 `content-encoding`/`content-length`/逐跳头，按实际字节重算 | 与 §17.3 相同 |
+| WS 消息类型 | 不保留：客户端 `text` 帧到目标、目标 `text` 帧回客户端，一律是 **binary** | 扩展的 `WebSocket` 只有「一条消息」，没有帧类型 |
+| WS 子协议 | 不协商（101 不带 `Sec-WebSocket-Protocol`） | 扩展臂建连时不带子协议；要求子协议的目标会拒绝握手 |
+| WS 分片 | 客户端分片帧在这里重组后整条发给目标 | 一次 `send` 就是一条消息，不能把一条消息拆成多条 |
+| 目标可达性 | 目标在扩展的 `host_permissions`（`<all_urls>`）内即可；环回地址不需要额外放通 | 与出口同一条臂 |
+| 臂 | 必须有已配对的扩展臂；没有臂时回 **502** 并说明原因 | 页面自己 `fetch` 受跨域限制 |
+
+### 18.5 出口与映射的区别
+
+| | 出口（§17） | 映射（本节） |
+|---|---|---|
+| 谁决定目标 | 调用方（请求里的 URL） | 发布者（表格里的目标） |
+| 调用方发什么 | `{"method":…,"url":…}` JSON 行 | 普通 HTTP 请求字节 |
+| 谁能当调用方 | 浏览器客户端（`openService`）或经浏览器出口的节点 | 任意节点：转发、SOCKS、HTTP 入口都行 |
+| Hub 侧 | 普通服务 + `connect_service` | 同左 |
+| 承载协议 | HTTP/WS | HTTP/WS |

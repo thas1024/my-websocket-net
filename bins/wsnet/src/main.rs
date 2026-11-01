@@ -230,6 +230,15 @@ enum Command {
         /// Publish this service name from the page (browser as an exit node).
         #[arg(long, value_name = "NAME")]
         exit_service: Option<String>,
+        /// Publish a mapped local service: `NAME=URL` (repeatable).
+        ///
+        /// The page answers ordinary HTTP requests by fetching `URL + path`
+        /// through the extension arm, so a peer reaches this machine's own
+        /// `http://127.0.0.1:8080` as a normal wsnet service. HTTP and WebSocket
+        /// only: a browser has no raw sockets, so `tcp`/`udp` are not
+        /// expressible here.
+        #[arg(long, value_name = "NAME=URL")]
+        map: Vec<String>,
         /// Do not open a browser window.
         #[arg(long)]
         no_open: bool,
@@ -436,8 +445,9 @@ async fn main() -> anyhow::Result<()> {
             listen,
             config,
             exit_service,
+            map,
             no_open,
-        } => portal_command(dir, &listen, config.as_deref(), exit_service, no_open).await,
+        } => portal_command(dir, &listen, config.as_deref(), exit_service, map, no_open).await,
         Command::Hub { command } => hub::run(command).await,
     }
 }
@@ -478,11 +488,12 @@ async fn portal_command(
     listen: &str,
     config: Option<&Path>,
     exit_service: Option<String>,
+    map: Vec<String>,
     no_open: bool,
 ) -> anyhow::Result<()> {
     let listen = portal::parse_listen(listen)?;
     let prefill = match config {
-        Some(path) => match prefill_from(path, exit_service.unwrap_or_default()) {
+        Some(path) => match prefill_from(path, exit_service.unwrap_or_default(), &map) {
             Ok(prefill) => prefill,
             Err(error) => {
                 eprintln!("warning: not prefilling the page: {error}");
@@ -501,7 +512,11 @@ async fn portal_command(
 }
 
 /// Reads the first `[[servers]]` entry and its key into the page's bootstrap.
-fn prefill_from(path: &Path, exit_service: String) -> anyhow::Result<Option<portal::Prefill>> {
+fn prefill_from(
+    path: &Path,
+    exit_service: String,
+    map: &[String],
+) -> anyhow::Result<Option<portal::Prefill>> {
     let config = ClientConfig::load_from_path(path)
         .with_context(|| format!("loading {}", path.display()))?;
     let Some(server) = config.servers.first() else {
@@ -514,12 +529,30 @@ fn prefill_from(path: &Path, exit_service: String) -> anyhow::Result<Option<port
     if psk.is_empty() {
         anyhow::bail!("{} is empty", server.secret_file.display());
     }
+    // `kind:name[:target]` — the same compact form the page's `#svc=` fragment
+    // parses, so a CLI-started portal and a hand-written link describe a
+    // catalogue the same way.
+    let mut services = Vec::new();
+    if !exit_service.trim().is_empty() {
+        services.push(format!("exit:{}", exit_service.trim()));
+    }
+    for spec in map {
+        let (name, url) = spec
+            .split_once('=')
+            .with_context(|| format!("--map expects NAME=URL, got {spec:?}"))?;
+        let (name, url) = (name.trim(), url.trim());
+        if name.is_empty() || url.is_empty() {
+            anyhow::bail!("--map expects NAME=URL, got {spec:?}");
+        }
+        services.push(format!("map:{name}:{url}"));
+    }
     Ok(Some(portal::Prefill {
         hub: server.url.clone(),
         key_id: server.key_id.clone(),
         node_id: config.client.node_id.clone(),
         psk,
         exit_service,
+        services,
     }))
 }
 

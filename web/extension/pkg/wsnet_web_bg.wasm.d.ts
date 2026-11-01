@@ -14,6 +14,7 @@ export const browserclient_session_feed: (a: number, b: number, c: number) => [n
 export const browserclient_session_fin: (a: number, b: bigint) => [number, number];
 export const browserclient_session_hello: (a: number) => [number, number];
 export const browserclient_session_hello_exit: (a: number, b: number, c: number) => [number, number];
+export const browserclient_session_hello_services: (a: number, b: number, c: number) => [number, number];
 export const browserclient_session_id_hex: (a: number) => [number, number];
 export const browserclient_session_is_ready: (a: number) => number;
 export const browserclient_session_open_address: (a: number, b: number, c: number, d: number, e: number, f: number) => [bigint, number, number];
@@ -23,11 +24,11 @@ export const browserclient_session_reject: (a: number, b: bigint, c: number, d: 
 export const browserclient_session_send_data: (a: number, b: bigint, c: number, d: number) => [number, number, number];
 export const browserclient_session_start: (a: number) => [number, number];
 export const browserclient_session_tick: (a: number, b: number) => void;
+export const __wbindgen_malloc: (a: number, b: number) => number;
+export const __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
 export const __wbindgen_exn_store: (a: number) => void;
 export const __externref_table_alloc: () => number;
 export const __wbindgen_externrefs: WebAssembly.Table;
 export const __externref_table_dealloc: (a: number) => void;
 export const __wbindgen_free: (a: number, b: number, c: number) => void;
-export const __wbindgen_malloc: (a: number, b: number) => number;
-export const __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
 export const __wbindgen_start: () => void;

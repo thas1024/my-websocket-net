@@ -36,11 +36,21 @@
         <label>
           闸门密钥 <input id="gate-key" type="password" placeholder="部署级密钥——由 /enter 自动填入" />
         </label>
-        <label>
-          <input id="exit-mode" type="checkbox" style="display: inline; width: auto" />
-          作为出口节点运行——发布服务
-          <input id="exit-service" value="web-exit" style="display: inline-block; width: 10em" />
-        </label>
+        <div id="publish">
+          <p class="muted">
+            发布的服务——一次连接可以同时发布多个。<strong>出口</strong>由对端指定 URL，本浏览器代它请求；
+            <strong>映射</strong>由这里固定目标，对端只发普通 HTTP/WS 请求，本浏览器把它转发到目标。
+            两者都只能承载 HTTP 与 WebSocket（浏览器没有原始 TCP/UDP），并且都需要出口扩展臂。
+          </p>
+          <table id="svc-table">
+            <thead>
+              <tr><th>启用</th><th>名称</th><th>类型</th><th>目标（仅映射）</th><th></th></tr>
+            </thead>
+            <tbody id="svc-body"></tbody>
+          </table>
+          <button id="svc-add-exit" type="button">+ 出口</button>
+          <button id="svc-add-map" type="button">+ 映射</button>
+        </div>
         <button id="connect-btn">连接</button>
         <span id="conn-state" class="state" data-state="idle">空闲</span>
       </section>
@@ -71,11 +81,12 @@
       </section>
 
       <section id="as-exit">
-        <h2>把本浏览器当作出口</h2>
-        <p id="exit-state" class="state" data-state="idle">不是出口节点</p>
+        <h2>本浏览器发布的服务</h2>
+        <p id="exit-state" class="state" data-state="idle">未发布任何服务</p>
         <p class="muted">
-          勾选“作为出口节点运行”后，对端通过 Hub（<code>Open(Service)</code>）访问到本浏览器，
-          每个请求都由扩展在这里实际执行——浏览器是真正的出口，Hub 只转发密封帧。
+          对端通过 Hub（<code>Open(Service)</code>）访问到本浏览器，每个请求都由扩展在这里实际执行——
+          浏览器是真正的终点，Hub 只转发密封帧。出口服务由对端决定目标 URL；映射服务的调用方发的是
+          普通 HTTP 请求，路径会拼在你配置的目标后面。
         </p>
       </section>
 

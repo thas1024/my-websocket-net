@@ -1,0 +1,36 @@
+# Hub fixture for the mapped-service e2e (web/e2e/test-map-service.mjs).
+#
+# Two nodes on purpose: `browser-map` publishes a *mapped* service (its own
+# `http://127.0.0.1:<target>` behind a browser), and `caller-1` reaches it with
+# plain HTTP bytes. The ACL is the same `connect_service` grant any other
+# published service uses — a mapped service opens no relay, so neither
+# `relay_allow` nor `relay_forward` appears here.
+[server]
+hub_id = "hub-a"
+listen = "127.0.0.1:18702"
+
+[[nodes]]
+id = "browser-map"
+key_id = "m-1"
+secret_file = "web/e2e/map-1.key"
+
+[[nodes]]
+id = "caller-1"
+key_id = "c-1"
+secret_file = "web/e2e/caller-1.key"
+
+[[acl]]
+caller = "caller-1"
+action = "connect_service"
+node = "browser-map"
+service = "local-web"
+allow = true
+
+# The second mapped service: its target refuses every connection, so the e2e can
+# assert that one broken entry does not stop the working one.
+[[acl]]
+caller = "caller-1"
+action = "connect_service"
+node = "browser-map"
+service = "dead-web"
+allow = true

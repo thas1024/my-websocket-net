@@ -42,6 +42,10 @@ export class SessionLink {
     keyId,
     nodeId,
     exitService = '', // publish this service name: the browser becomes an exit node
+    /// The browser's whole published catalogue: `[{name, kind: 'exit'|'map',
+    /// target}]`. Takes precedence over `exitService`, which stays as the
+    /// one-service shorthand older callers (and `probe-liability.mjs`) use.
+    services = [],
     /// The deployment's gate key, for a Hub whose front door is closed.
     ///
     /// It goes straight into the upgrade URL: `WebSocket` cannot set a header, so
@@ -62,6 +66,7 @@ export class SessionLink {
     this.keyId = keyId;
     this.nodeId = nodeId;
     this.exitService = exitService;
+    this.services = normaliseServices(services, exitService);
     this.gateKey = gateKey;
     this.onLog = onLog;
     this.onState = onState;
@@ -320,9 +325,13 @@ export class SessionLink {
       const info = JSON.parse(this.client.finalize_authok(bytesToHex(frame.bytes)));
       this.onLog(`AuthOk 校验通过——会话 ${info.session_id}`);
       this.client.session_start();
-      if (this.exitService) {
-        this.client.session_hello_exit(this.exitService);
-        this.onLog(`Hello 已入队——发布出口服务“${this.exitService}”`);
+      const specs = this.services.map((service) => `${service.kind}\t${service.name}`);
+      if (specs.length) {
+        this.client.session_hello_services(specs);
+        this.onLog(
+          `Hello 已入队——发布 ${specs.length} 个服务：` +
+            this.services.map((s) => `${s.name}（${s.kind === 'map' ? '映射' : '出口'}）`).join('、'),
+        );
       } else {
         this.client.session_hello();
         this.onLog('Hello 已入队（能力：' + CAPABILITIES + '）');
@@ -388,10 +397,17 @@ export class SessionLink {
               this.inbound.delete(streamId);
               this.onLog(`入站流 ${streamId} 被拒绝（${status}）`);
             },
+            /// Returns the accepted count, and callers must use it: a short
+            /// count is backpressure, not loss (engine `send_data` stops at the
+            /// peer's unacknowledged retention floor). Dropping the value made
+            /// every response look like a stall, because `undefined > 0` is
+            /// false — the exit path never noticed only because it writes once
+            /// and ignores the remainder.
             write: (bytes) => {
               if (this.closed || !this.client) return 0;
-              this.client.session_send_data(toBigInt(streamId), bytes);
+              const accepted = this.client.session_send_data(toBigInt(streamId), bytes);
               this.pump();
+              return accepted;
             },
             fin: () => {
               if (this.closed || !this.client) return;
@@ -484,6 +500,25 @@ export class SessionLink {
 }
 
 // ---- byte helpers -------------------------------------------------------------
+
+/// The catalogue actually registered, from either input shape.
+///
+/// `services` wins when it has anything usable; `exitService` is the older
+/// one-service shorthand and is folded in only when the list is empty, so a
+/// caller that passes both never publishes the same exit twice. Unknown kinds
+/// are treated as `exit`: a typo must not silently publish a map that serves
+/// nothing.
+function normaliseServices(services, exitService) {
+  const list = (Array.isArray(services) ? services : [])
+    .filter((service) => service && typeof service.name === 'string' && service.name.trim())
+    .map((service) => ({
+      name: service.name.trim(),
+      kind: service.kind === 'map' ? 'map' : 'exit',
+      target: typeof service.target === 'string' ? service.target.trim() : '',
+    }));
+  if (list.length) return list;
+  return exitService ? [{ name: exitService, kind: 'exit', target: '' }] : [];
+}
 
 /// The upgrade URL, with the gate key in the query string when there is one.
 ///

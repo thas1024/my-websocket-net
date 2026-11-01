@@ -9,15 +9,19 @@ and a Node-based end-to-end test against a real Hub. Design rationale:
 web/
 ├── portal/     index.html + main.js + style.css — the web app that IS the client
 │   ├── session-link.js  WebSocket↔engine pump, shared with the e2e (see below)
+│   ├── services.js      the published catalogue: dispatch exit vs map by name
+│   ├── exit-service.js  the exit role (peer picks the URL)
+│   ├── map-service.js   the map role (publisher picks the target)
 │   ├── pkg/        wasm-bindgen glue, --target nodejs (used by web/e2e)
 │   └── pkg-web/    wasm-bindgen glue, --target web (loaded by the portal page)
 ├── admin/      index.html + app.js + style.css — the Hub's management page
 │               (served by the separate admin listener, DESIGN §9.4)
 ├── extension/  manifest.json + background.js + content.js — the exit arm (§10.2)
 │               + popup.html/popup.js — the per-origin trust grant (§10.7)
-└── e2e/        hub.toml + test-hub-handshake.mjs + test-proxy-flow.mjs
+└── e2e/        hub.toml + hub-map.toml + test-hub-handshake.mjs + test-proxy-flow.mjs
                 + test-exit-node.cjs + test-exit-trust.cjs + probe-liability.mjs + run.sh
-                + test-arm-protocol.cjs + test-exit-service.cjs + lib/exit-target.cjs
+                + test-arm-protocol.cjs + test-exit-service.cjs + test-map-service.mjs
+                + lib/exit-target.cjs
 crates/wsnet-web/  the Rust protocol core compiled to wasm
 ```
 
@@ -80,7 +84,16 @@ crates/wsnet-web/  the Rust protocol core compiled to wasm
    reply bytes). Output ends with `E2E OK: arm protocol` / `E2E OK: service
    stream`.
 
-10. **The session outlives the tab (§10.8).** `web/e2e/test-exit-background.cjs`
+10. **A mapped service (USAGE §18).** `web/e2e/test-map-service.mjs` publishes
+    **two** services in one `Hello` — a live map and one whose target refuses
+    every connection — and reaches the live one with plain HTTP bytes through a
+    real Hub: `GET`, a `POST` with headers and a body, a 256-byte binary body
+    byte-for-byte, a target 404 passed through, a 200 KiB body (which exercises
+    the short-write retry), a `101` whose accept key the page computed itself,
+    an echoed WebSocket message, and a `502` from the dead entry. Output ends
+    with `E2E OK: mapped service served HTTP and WebSocket through a real Hub`.
+
+11. **The session outlives the tab (§10.8).** `web/e2e/test-exit-background.cjs`
     hands a running session from the portal tab to the extension's **offscreen
     document**, then *closes the tab* and keeps going: a peer still POSTs a body
     through the (now headless) exit node and gets a byte-identical echo, the
@@ -165,6 +178,8 @@ As an exit node, `onInboundOpen(info)` receives each peer stream with
 | `portal/session-link.js` | WebSocket ⇄ wasm engine pump |
 | `portal/arm.js` | the arm transport (`DIAL/DATA/EOF/RESET` frames + `CTL` calls) |
 | `portal/exit-service.js` | the exit role: serves an inbound `Open(Service)` |
+| `portal/map-service.js` | the map role: terminates HTTP/1.1 + WebSocket against a publisher-chosen target |
+| `portal/services.js` | the catalogue: one inbound handler, dispatched on `destination.name` |
 | `portal/bytes.js` | base64 + concat, shared by all three hosts |
 | `extension/offscreen.js` | the background host (same modules, no UI) |
 | `extension/arm-bridge.js` | `window.postMessage` ⇄ Port relay inside the extension |
@@ -185,7 +200,12 @@ node --experimental-vm-modules web/e2e/check-modules.cjs   # every web/**/*.js
 ```bash
 wsnet portal --config ./wsnet-client/client.toml            # plain client
 wsnet portal --config ./wsnet-client/client.toml --exit-service web-exit
+wsnet portal --config ./wsnet-client/client.toml --map local-web=http://127.0.0.1:8080
 ```
+
+`--map` is repeatable and pre-fills the page's service table with a **mapped**
+service: peers reach `http://127.0.0.1:8080` on this machine as the wsnet
+service `local-web`, over HTTP/WS (USAGE §18).
 
 `wsnet portal` (`bins/wsnet/src/portal.rs`) serves this directory itself, refuses
 to bind anything but loopback, and — with `--config` — answers

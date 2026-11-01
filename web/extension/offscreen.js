@@ -15,7 +15,7 @@
 
 import { SessionLink } from './shared/session-link.js';
 import { installArmRouter } from './shared/arm.js';
-import { createExitService } from './shared/exit-service.js';
+import { createBrowserServices } from './shared/services.js';
 
 const MAX_LOG = 200;
 
@@ -150,21 +150,36 @@ function log(line) {
 
 function refreshExitState() {
   exitState = serviceName
-    ? `serving "${serviceName}"` + (activity ? ` · ${activity}` : '')
-    : activity || 'not an exit node';
+    ? `serving ${serviceName}` + (activity ? ` · ${activity}` : '')
+    : activity || 'no published services';
 }
 
-const exit = createExitService({
-  log,
-  setState: (text) => {
-    activity = text;
-    refreshExitState();
-  },
-  // There is no page origin to grant here: the offscreen document *is* the
-  // extension, and the session only starts because a trusted portal asked for
-  // it. The arm's own origin gate still applies to real pages.
-  isPaired: () => true,
-});
+/// The catalogue this session publishes, and the handler that serves it.
+///
+/// Built per connection rather than once: the list arrives with the
+/// configuration, and the Hub was told exactly these names — a handler built
+/// from an older list would accept a service nobody registered.
+function buildServices(cfg) {
+  const services =
+    Array.isArray(cfg.services) && cfg.services.length
+      ? cfg.services
+      : cfg.exitService
+        ? [{ name: cfg.exitService, kind: 'exit', target: '' }]
+        : [];
+  const handler = createBrowserServices({
+    services,
+    log,
+    setState: (text) => {
+      activity = text;
+      refreshExitState();
+    },
+    // There is no page origin to grant here: the offscreen document *is* the
+    // extension, and the session only starts because a trusted portal asked for
+    // it. The arm's own origin gate still applies to real pages.
+    isPaired: () => true,
+  });
+  return { services, handler };
+}
 
 async function loadCore() {
   if (!coreLoad) coreLoad = import('./pkg/wsnet_web.js').then(async (mod) => {
@@ -211,7 +226,10 @@ async function connectLink(cfg, generation = lifecycleGeneration) {
   if (!core) core = await loadCore();
   if (generation !== lifecycleGeneration || !liveCfg) throw new Error('connection superseded');
   state = 'connecting…';
-  serviceName = cfg.exitService || '';
+  const { services, handler } = buildServices(cfg);
+  serviceName = services
+    .map((service) => `${service.name}（${service.kind === 'map' ? '映射' : '出口'}）`)
+    .join('、');
   activity = '';
   refreshExitState();
   const attempt = new SessionLink({
@@ -221,7 +239,7 @@ async function connectLink(cfg, generation = lifecycleGeneration) {
     hubId: cfg.hubId || 'hub-a',
     keyId: cfg.keyId,
     nodeId: cfg.nodeId,
-    exitService: cfg.exitService || '',
+    services,
     // This document is `chrome-extension://…`, so it has no cookie for the Hub's
     // origin and `WebSocket` cannot set a header — the gate key, which the portal
     // handed over and this document keeps, goes in the upgrade URL instead.
@@ -232,7 +250,7 @@ async function connectLink(cfg, generation = lifecycleGeneration) {
       state = s;
       if ((kind === 'closed' || kind === 'carrier-error') && shouldReconnect) scheduleReconnect();
     },
-    onInboundOpen: exit.handleInboundOpen,
+    onInboundOpen: handler.handleInboundOpen,
   });
   link = attempt;
   try {

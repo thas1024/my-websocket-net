@@ -21,3 +21,8 @@ node web/e2e/test-hub-handshake.mjs
 
 echo "=== running the wasm proxy-flow e2e (real TCP echo through the Hub) ==="
 node web/e2e/test-proxy-flow.mjs
+
+# Starts its own Hub (web/e2e/hub-map.toml on :18702): the mapped-service path
+# needs a second node to be the caller, and the fixture above is single-node.
+echo "=== running the mapped-service e2e (HTTP + WS through a real Hub) ==="
+node web/e2e/test-map-service.mjs

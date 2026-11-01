@@ -55,6 +55,7 @@ rm -rf web/extension/pkg web/extension/shared
 mkdir -p web/extension/pkg web/extension/shared
 cp web/portal/pkg-web/* web/extension/pkg/
 cp web/portal/session-link.js web/portal/arm.js web/portal/bytes.js \
-   web/portal/exit-service.js web/extension/shared/
+   web/portal/exit-service.js web/portal/map-service.js web/portal/services.js \
+   web/extension/shared/
 
 ls -l web/portal/pkg-web/wsnet_web_bg.wasm

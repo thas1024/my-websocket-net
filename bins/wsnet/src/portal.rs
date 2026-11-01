@@ -39,6 +39,11 @@ pub struct Prefill {
     pub psk: String,
     /// Optional service this browser publishes as an exit node.
     pub exit_service: String,
+    /// Services the page should publish, one `kind:name[:target]` each.
+    ///
+    /// Same compact form the page's `#svc=` fragment uses, so the CLI and a
+    /// hand-written link cannot disagree about what a catalogue entry is.
+    pub services: Vec<String>,
 }
 
 /// Everything `wsnet portal` needs to run.
@@ -214,13 +219,15 @@ async fn handle(
             )
             .await;
         }
+        let services: Vec<String> = prefill.services.iter().map(|spec| json(spec)).collect();
         let body = format!(
-            r#"{{"hub":{},"key_id":{},"node_id":{},"psk":{},"exit_service":{}}}"#,
+            r#"{{"hub":{},"key_id":{},"node_id":{},"psk":{},"exit_service":{},"services":[{}]}}"#,
             json(&prefill.hub),
             json(&prefill.key_id),
             json(&prefill.node_id),
             json(&prefill.psk),
-            json(&prefill.exit_service)
+            json(&prefill.exit_service),
+            services.join(",")
         );
         return respond(
             &mut stream,

@@ -229,22 +229,50 @@ export class BrowserClient {
     }
     /**
      * Queues `Hello` **publishing one exit service** (browser as an exit node,
-     * §10.2). Peers then reach this browser with
+     * §10.2). Kept for drivers that only publish that one role; it is exactly
+     * `session_hello_services(["exit\t<name>"])`.
+     *
+     * Peers then reach this browser with
      * `Open(Service { node: <our node_id>, name: <service> })`; every inbound
      * `Open` surfaces as a `{"type":"open",...}` event from `session_feed`,
      * which the host answers with `session_accept` / `session_reject`.
-     *
-     * The registered `target` is a label only — the browser cannot dial TCP;
-     * it serves the stream through the exit arm (CORS-exempt fetch). It must
-     * still be a syntactically valid `host:port` for the Hub's registry
-     * (`wsnet_registry::parse_target` rejects port 0), so the label carries a
-     * non-zero placeholder port.
      * @param {string} service_name
      */
     session_hello_exit(service_name) {
         const ptr0 = passStringToWasm0(service_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.browserclient_session_hello_exit(this.__wbg_ptr, ptr0, len0);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
+     * Queues `Hello` publishing **a list of services** — the browser's whole
+     * catalogue in one registration.
+     *
+     * Each spec is `"<kind>\t<name>"`:
+     *
+     * * `kind = "exit"` — the browser replays a *caller-chosen* URL through the
+     *   exit arm (§10.2). The peer decides the target.
+     * * `kind = "map"`  — the browser terminates HTTP/WS itself and dials a
+     *   *publisher-chosen* target (the portal's own `http://127.0.0.1:8080`).
+     *   The peer only sends ordinary request bytes.
+     *
+     * Both are `proto = tcp` on the wire: that is the transport the Hub opens a
+     * stream over, not a promise that the browser can speak raw TCP. The
+     * registered `target` is a **label**, never the publisher's local URL — the
+     * browser cannot dial it, and a Hub-side registry entry must not leak where
+     * a publisher's own service lives. It still has to be a syntactically valid
+     * `host:port` for the Hub's registry (`wsnet_registry::parse_target`
+     * rejects port 0), hence the placeholder port.
+     *
+     * An empty list is the same as `session_hello` (publish nothing).
+     * @param {string[]} specs
+     */
+    session_hello_services(specs) {
+        const ptr0 = passArrayJsValueToWasm0(specs, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.browserclient_session_hello_services(this.__wbg_ptr, ptr0, len0);
         if (ret[1]) {
             throw takeFromExternrefTable0(ret[0]);
         }
@@ -409,6 +437,14 @@ function __wbg_get_imports() {
             const ret = arg0 === undefined;
             return ret;
         },
+        __wbg___wbindgen_string_get_92ab86bb19cbc12f: function(arg0, arg1) {
+            const obj = arg1;
+            const ret = typeof(obj) === 'string' ? obj : undefined;
+            var ptr1 = isLikeNone(ret) ? 0 : passStringToWasm0(ret, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            var len1 = WASM_VECTOR_LEN;
+            getDataViewMemory0().setInt32(arg0 + 4 * 1, len1, true);
+            getDataViewMemory0().setInt32(arg0 + 4 * 0, ptr1, true);
+        },
         __wbg___wbindgen_throw_5d9e815e6fdf150f: function(arg0, arg1) {
             throw new Error(getStringFromWasm0(arg0, arg1));
         },
@@ -522,6 +558,14 @@ function getArrayU8FromWasm0(ptr, len) {
     return getUint8ArrayMemory0().subarray(ptr / 1, ptr / 1 + len);
 }
 
+let cachedDataViewMemory0 = null;
+function getDataViewMemory0() {
+    if (cachedDataViewMemory0 === null || cachedDataViewMemory0.buffer.detached === true || (cachedDataViewMemory0.buffer.detached === undefined && cachedDataViewMemory0.buffer !== wasm.memory.buffer)) {
+        cachedDataViewMemory0 = new DataView(wasm.memory.buffer);
+    }
+    return cachedDataViewMemory0;
+}
+
 function getStringFromWasm0(ptr, len) {
     return decodeText(ptr >>> 0, len);
 }
@@ -551,6 +595,16 @@ function passArray8ToWasm0(arg, malloc) {
     const ptr = malloc(arg.length * 1, 1) >>> 0;
     getUint8ArrayMemory0().set(arg, ptr / 1);
     WASM_VECTOR_LEN = arg.length;
+    return ptr;
+}
+
+function passArrayJsValueToWasm0(array, malloc) {
+    const ptr = malloc(array.length * 4, 4) >>> 0;
+    for (let i = 0; i < array.length; i++) {
+        const add = addToExternrefTable0(array[i]);
+        getDataViewMemory0().setUint32(ptr + 4 * i, add, true);
+    }
+    WASM_VECTOR_LEN = array.length;
     return ptr;
 }
 
@@ -631,6 +685,7 @@ function __wbg_finalize_init(instance, module) {
     wasmInstance = instance;
     wasm = instance.exports;
     wasmModule = module;
+    cachedDataViewMemory0 = null;
     cachedUint8ArrayMemory0 = null;
     wasm.__wbindgen_start();
     return wasm;

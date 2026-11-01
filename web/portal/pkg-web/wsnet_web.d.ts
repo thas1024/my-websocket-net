@@ -73,18 +73,38 @@ export class BrowserClient {
     session_hello(): void;
     /**
      * Queues `Hello` **publishing one exit service** (browser as an exit node,
-     * §10.2). Peers then reach this browser with
+     * §10.2). Kept for drivers that only publish that one role; it is exactly
+     * `session_hello_services(["exit\t<name>"])`.
+     *
+     * Peers then reach this browser with
      * `Open(Service { node: <our node_id>, name: <service> })`; every inbound
      * `Open` surfaces as a `{"type":"open",...}` event from `session_feed`,
      * which the host answers with `session_accept` / `session_reject`.
-     *
-     * The registered `target` is a label only — the browser cannot dial TCP;
-     * it serves the stream through the exit arm (CORS-exempt fetch). It must
-     * still be a syntactically valid `host:port` for the Hub's registry
-     * (`wsnet_registry::parse_target` rejects port 0), so the label carries a
-     * non-zero placeholder port.
      */
     session_hello_exit(service_name: string): void;
+    /**
+     * Queues `Hello` publishing **a list of services** — the browser's whole
+     * catalogue in one registration.
+     *
+     * Each spec is `"<kind>\t<name>"`:
+     *
+     * * `kind = "exit"` — the browser replays a *caller-chosen* URL through the
+     *   exit arm (§10.2). The peer decides the target.
+     * * `kind = "map"`  — the browser terminates HTTP/WS itself and dials a
+     *   *publisher-chosen* target (the portal's own `http://127.0.0.1:8080`).
+     *   The peer only sends ordinary request bytes.
+     *
+     * Both are `proto = tcp` on the wire: that is the transport the Hub opens a
+     * stream over, not a promise that the browser can speak raw TCP. The
+     * registered `target` is a **label**, never the publisher's local URL — the
+     * browser cannot dial it, and a Hub-side registry entry must not leak where
+     * a publisher's own service lives. It still has to be a syntactically valid
+     * `host:port` for the Hub's registry (`wsnet_registry::parse_target`
+     * rejects port 0), hence the placeholder port.
+     *
+     * An empty list is the same as `session_hello` (publish nothing).
+     */
+    session_hello_services(specs: string[]): void;
     /**
      * The session id (hex) — a routing label, never a bearer credential (§4.4).
      */
@@ -153,6 +173,7 @@ export interface InitOutput {
     readonly browserclient_session_fin: (a: number, b: bigint) => [number, number];
     readonly browserclient_session_hello: (a: number) => [number, number];
     readonly browserclient_session_hello_exit: (a: number, b: number, c: number) => [number, number];
+    readonly browserclient_session_hello_services: (a: number, b: number, c: number) => [number, number];
     readonly browserclient_session_id_hex: (a: number) => [number, number];
     readonly browserclient_session_is_ready: (a: number) => number;
     readonly browserclient_session_open_address: (a: number, b: number, c: number, d: number, e: number, f: number) => [bigint, number, number];
@@ -162,13 +183,13 @@ export interface InitOutput {
     readonly browserclient_session_send_data: (a: number, b: bigint, c: number, d: number) => [number, number, number];
     readonly browserclient_session_start: (a: number) => [number, number];
     readonly browserclient_session_tick: (a: number, b: number) => void;
+    readonly __wbindgen_malloc: (a: number, b: number) => number;
+    readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_exn_store: (a: number) => void;
     readonly __externref_table_alloc: () => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __externref_table_dealloc: (a: number) => void;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
-    readonly __wbindgen_malloc: (a: number, b: number) => number;
-    readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_start: () => void;
 }
 

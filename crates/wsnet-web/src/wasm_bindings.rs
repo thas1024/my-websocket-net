@@ -229,23 +229,64 @@ impl BrowserClient {
     }
 
     /// Queues `Hello` **publishing one exit service** (browser as an exit node,
-    /// §10.2). Peers then reach this browser with
+    /// §10.2). Kept for drivers that only publish that one role; it is exactly
+    /// `session_hello_services(["exit\t<name>"])`.
+    ///
+    /// Peers then reach this browser with
     /// `Open(Service { node: <our node_id>, name: <service> })`; every inbound
     /// `Open` surfaces as a `{"type":"open",...}` event from `session_feed`,
     /// which the host answers with `session_accept` / `session_reject`.
-    ///
-    /// The registered `target` is a label only — the browser cannot dial TCP;
-    /// it serves the stream through the exit arm (CORS-exempt fetch). It must
-    /// still be a syntactically valid `host:port` for the Hub's registry
-    /// (`wsnet_registry::parse_target` rejects port 0), so the label carries a
-    /// non-zero placeholder port.
     pub fn session_hello_exit(&mut self, service_name: &str) -> Result<(), JsValue> {
+        self.session_hello_services(vec![format!("exit\t{service_name}")])
+    }
+
+    /// Queues `Hello` publishing **a list of services** — the browser's whole
+    /// catalogue in one registration.
+    ///
+    /// Each spec is `"<kind>\t<name>"`:
+    ///
+    /// * `kind = "exit"` — the browser replays a *caller-chosen* URL through the
+    ///   exit arm (§10.2). The peer decides the target.
+    /// * `kind = "map"`  — the browser terminates HTTP/WS itself and dials a
+    ///   *publisher-chosen* target (the portal's own `http://127.0.0.1:8080`).
+    ///   The peer only sends ordinary request bytes.
+    ///
+    /// Both are `proto = tcp` on the wire: that is the transport the Hub opens a
+    /// stream over, not a promise that the browser can speak raw TCP. The
+    /// registered `target` is a **label**, never the publisher's local URL — the
+    /// browser cannot dial it, and a Hub-side registry entry must not leak where
+    /// a publisher's own service lives. It still has to be a syntactically valid
+    /// `host:port` for the Hub's registry (`wsnet_registry::parse_target`
+    /// rejects port 0), hence the placeholder port.
+    ///
+    /// An empty list is the same as `session_hello` (publish nothing).
+    pub fn session_hello_services(&mut self, specs: Vec<String>) -> Result<(), JsValue> {
+        let mut services = Vec::with_capacity(specs.len());
+        for spec in specs {
+            let mut parts = spec.splitn(2, '\t');
+            let kind = parts.next().unwrap_or("").trim();
+            let name = parts.next().unwrap_or("").trim();
+            if name.is_empty() {
+                return Err(JsValue::from_str(&format!(
+                    "service spec {spec:?} has no name (want \"<kind>\\t<name>\")"
+                )));
+            }
+            let target = match kind {
+                "exit" => "browser-exit:1",
+                "map" => "browser-map:1",
+                other => {
+                    return Err(JsValue::from_str(&format!(
+                        "service spec {spec:?} has unknown kind {other:?} (want exit or map)"
+                    )))
+                }
+            };
+            services.push(ServiceRegistration {
+                name: name.to_string(),
+                proto: Proto::Tcp,
+                target: target.to_string(),
+            });
+        }
         let capabilities = self.capabilities.clone();
-        let services = vec![ServiceRegistration {
-            name: service_name.to_string(),
-            proto: Proto::Tcp,
-            target: "browser-exit:1".to_string(),
-        }];
         self.driver_mut()?
             .send_hello(services, capabilities)
             .map_err(err)

@@ -17,7 +17,7 @@
 
 import { SessionLink } from './session-link.js';
 import { ARM, installArmRouter, setArmControlHandler, armCtl } from './arm.js';
-import { createExitService } from './exit-service.js';
+import { createBrowserServices } from './services.js';
 import { concat } from './bytes.js';
 
 const $ = (id) => document.getElementById(id);
@@ -42,13 +42,17 @@ function setState(id, text, token) {
 
 const CONN_KEY = 'wsnet-conn'; // localStorage slot: last successful connection
 
-/// Reads a bootstrap link: `#hub=…&node=…&key=…&psk=…&exit=…`.
+/// Reads a bootstrap link: `#hub=…&node=…&key=…&psk=…&exit=…&svc=…`.
 ///
 /// Every field is optional, and only the ones actually present come back. That
 /// matters for the Hub's own links: the Hub cannot know its public URL, so
 /// `wsnet hub node add` prints a link without `hub` and the page fills it in from
 /// its own origin. A missing field must therefore *not* erase what another source
 /// supplied.
+///
+/// `svc` is repeatable and carries the published catalogue in one string each:
+/// `svc=exit:web-exit` or `svc=map:local-web:http://127.0.0.1:8080`. It is
+/// additive with the older single `exit=`, which still works.
 ///
 /// The fragment is cleared immediately after reading. It never reaches a server
 /// (browsers do not send it), and clearing it keeps the key out of screenshots,
@@ -72,8 +76,25 @@ function applyBootstrap() {
     const value = p.get(param);
     if (value) cfg[field] = value;
   }
+  const services = p
+    .getAll('svc')
+    .map(parseServiceSpec)
+    .filter(Boolean);
+  if (services.length) cfg.services = services;
   history.replaceState(null, '', location.pathname + location.search);
   return Object.keys(cfg).length ? cfg : null;
+}
+
+/// `kind:name` or `kind:name:target` → `{name, kind, target}`. The target is
+/// everything after the second colon, because a URL contains colons of its own.
+function parseServiceSpec(spec) {
+  const [kind, name, ...rest] = String(spec).split(':');
+  if (!name) return null;
+  return {
+    name: name.trim(),
+    kind: kind === 'map' ? 'map' : 'exit',
+    target: rest.join(':').trim(),
+  };
 }
 
 /// Remembers a working configuration for this origin.
@@ -98,6 +119,10 @@ function rememberConfig(patch) {
       nodeId: next.nodeId || '',
       psk: next.psk || '',
       exitService: next.exitService || '',
+      // The whole catalogue, not a patch: it is a snapshot of the table the
+      // person is looking at, and merging two catalogues would publish services
+      // nobody asked for.
+      services: Array.isArray(next.services) ? next.services : [],
       // The deployment key, on purpose. It is the same storage the PSK has always
       // used, with the same exposure, and the alternative is retyping a shared
       // secret on every visit. What is *not* stored is anything the Hub minted:
@@ -113,13 +138,15 @@ function fillForm(cfg) {
   if (cfg.nodeId) $('node-id').value = cfg.nodeId;
   if (cfg.psk) $('psk').value = cfg.psk;
   if (cfg.gateKey) $('gate-key').value = cfg.gateKey;
-  if (cfg.exitService) {
-    $('exit-mode').checked = true;
-    $('exit-service').value = cfg.exitService;
-    // Programmatic `.checked` fires no `change` event, so the panel toggle has
-    // to be re-run by hand (bootstrap runs before the listener exists anyway).
-    if (typeof syncArmPanel === 'function') syncArmPanel();
+  if (Array.isArray(cfg.services) && cfg.services.length) {
+    renderServices(cfg.services);
+  } else if (cfg.exitService) {
+    // Older records (and `#exit=`) only know the one-service shape.
+    renderServices([{ name: cfg.exitService, kind: 'exit', target: '' }]);
   }
+  // Programmatic `.checked` fires no `change` event, so the panel toggle has
+  // to be re-run by hand (bootstrap runs before the listener exists anyway).
+  if (typeof syncArmPanel === 'function') syncArmPanel();
 }
 
 function rememberedConfig() {
@@ -128,6 +155,91 @@ function rememberedConfig() {
   } catch {
     return null;
   }
+}
+
+// ---- published services ----------------------------------------------------
+
+/// The Hub's own rule (`wsnet_routing::dest::is_slug`). Checking it here means
+/// a typo is a sentence in the status line instead of a `Hello` the Hub refuses
+/// without saying which name was wrong.
+function isSlug(value) {
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(value);
+}
+
+/// One table row. Built in JS because the catalogue is a list the user grows at
+/// runtime; the static markup above carries no user input, and every value is
+/// written through `.value`/`.textContent`, never into `innerHTML`.
+function serviceRow(spec = {}) {
+  const row = document.createElement('tr');
+  row.innerHTML =
+    '<td><input type="checkbox" class="svc-on" checked /></td>' +
+    '<td><input class="svc-name" placeholder="web-exit" /></td>' +
+    '<td><select class="svc-kind">' +
+    '<option value="exit">出口</option><option value="map">映射</option></select></td>' +
+    '<td><input class="svc-target" placeholder="http://127.0.0.1:8080" /></td>' +
+    '<td><button type="button" class="svc-del">删除</button></td>';
+  row.querySelector('.svc-on').checked = spec.enabled !== false;
+  row.querySelector('.svc-name').value = spec.name || '';
+  row.querySelector('.svc-kind').value = spec.kind === 'map' ? 'map' : 'exit';
+  row.querySelector('.svc-target').value = spec.target || '';
+  // Every control that changes *whether* a row counts has to re-run the panel
+  // toggle: unticking the last service means nothing is published, and the arm
+  // section exists only for a browser that publishes something.
+  row.querySelector('.svc-on').addEventListener('change', syncArmPanel);
+  row.querySelector('.svc-kind').addEventListener('change', syncArmPanel);
+  row.querySelector('.svc-del').addEventListener('click', () => {
+    row.remove();
+    syncArmPanel();
+  });
+  return row;
+}
+
+function renderServices(list) {
+  $('svc-body').replaceChildren(...list.map(serviceRow));
+  syncArmPanel();
+}
+
+/// The catalogue the form currently describes.
+///
+/// A row with no name is not a service, and a duplicate name is dropped: the Hub
+/// keys services by name, so the second registration of one name would either be
+/// refused or shadow the first, and the person would never learn which won.
+function readServices() {
+  const seen = new Set();
+  const out = [];
+  for (const row of $('svc-body').querySelectorAll('tr')) {
+    if (!row.querySelector('.svc-on').checked) continue;
+    const name = row.querySelector('.svc-name').value.trim();
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    const kind = row.querySelector('.svc-kind').value === 'map' ? 'map' : 'exit';
+    out.push({
+      name,
+      kind,
+      target: kind === 'map' ? row.querySelector('.svc-target').value.trim() : '',
+    });
+  }
+  return out;
+}
+
+/// Why this catalogue cannot be published, or `null` when it can.
+function serviceProblem(list) {
+  for (const service of list) {
+    if (!isSlug(service.name)) {
+      return `服务名“${service.name}”不是合法 slug（字母或数字开头，只含字母、数字、. _ -）`;
+    }
+    if (service.kind !== 'map') continue;
+    let url;
+    try {
+      url = new URL(service.target);
+    } catch {
+      return `映射服务“${service.name}”的目标“${service.target}”不是完整 URL（例：http://127.0.0.1:8080）`;
+    }
+    if (!/^https?:$/.test(url.protocol)) {
+      return `映射服务“${service.name}”的目标必须是 http:// 或 https://`;
+    }
+  }
+  return null;
 }
 
 let core = null; // the wasm module namespace
@@ -208,6 +320,10 @@ async function servedBootstrap() {
       nodeId: body.node_id || '',
       psk: body.psk,
       exitService: body.exit_service || '',
+      // `wsnet portal --map` fills this in, one `kind:name[:target]` per entry.
+      services: Array.isArray(body.services)
+        ? body.services.map(parseServiceSpec).filter(Boolean)
+        : [],
       source: 'wsnet 门户',
     };
   } catch {
@@ -265,22 +381,47 @@ let link = null;
 /// whatever replaced it would be overwritten by the corpse.
 let linkEpoch = 0;
 
-/// The exit role's request handler. Shared with the offscreen host, which runs
-/// the same code when the session lives in the background (offscreen.js).
-const exit = createExitService({
-  log,
-  setState: (text) => {
-    $('exit-state').textContent = text;
-  },
-  isPaired: () => armPaired,
-});
+/// The inbound handler for the session this tab runs, built from the form.
+///
+/// Per connection rather than module-level: the catalogue is what the table
+/// says at the moment Connect is pressed, and a handler holding a stale list
+/// would accept a name the Hub was never told about.
+function buildServices() {
+  const services = readServices();
+  const handler = createBrowserServices({
+    services,
+    log,
+    setState: (text) => {
+      $('exit-state').textContent = text;
+    },
+    isPaired: () => armPaired,
+  });
+  return { services, handler };
+}
+
+/// What the status line says once the session is Ready.
+function describeServices(served, specs) {
+  if (!served.length) return '未发布任何服务';
+  const maps = specs.filter((s) => s.kind === 'map' && served.includes(s.name)).length;
+  const exits = served.length - maps;
+  const kinds = [];
+  if (maps) kinds.push(`${maps} 个映射`);
+  if (exits) kinds.push(`${exits} 个出口`);
+  return `正在发布 ${served.join('、')}（${kinds.join(' + ')}）`;
+}
 
 async function connectHub() {
   if (!core) {
     if (!(await loadCore())) return;
   }
   if (link) link.close();
-  const exitService = $('exit-mode').checked ? $('exit-service').value.trim() : '';
+  const { services, handler } = buildServices();
+  const problem = serviceProblem(services);
+  if (problem) {
+    log(problem);
+    setState('conn-state', problem, 'error');
+    return;
+  }
   // A `WebSocket` cannot carry a header, so the gate key goes in the upgrade URL —
   // the same key this page already holds, with nothing to mint and nothing to
   // expire. An ungated Hub ignores it, so both cases use one code path.
@@ -293,12 +434,12 @@ async function connectHub() {
     hubId: 'hub-a', // TODO: hub selection UI once multi-hub portals matter
     keyId: $('key-id').value.trim() || 'browser-client-1',
     nodeId: $('node-id').value.trim() || 'browser-portal',
-    exitService,
+    services,
     onLog: log,
     onState: (s, token) => {
       if (epoch === linkEpoch) setState('conn-state', s, token);
     },
-    onInboundOpen: exit.handleInboundOpen,
+    onInboundOpen: handler.handleInboundOpen,
   });
   try {
     await link.connect(); // Auth -> AuthOk -> Hello -> HelloOk (Ready)
@@ -310,13 +451,14 @@ async function connectHub() {
       keyId: link.keyId,
       nodeId: link.nodeId,
       psk: $('psk').value.trim(),
-      exitService,
+      services,
+      exitService: services.find((s) => s.kind === 'exit')?.name || '',
       gateKey: gateKey(),
     });
     setState(
       'exit-state',
-      exitService ? `正在以“${exitService}”作为本浏览器的出口提供服务` : '不是出口节点',
-      exitService ? 'serving' : 'idle',
+      describeServices(handler.names, services),
+      handler.names.length ? 'serving' : 'idle',
     );
   } catch (e) {
     log('连接失败：' + e.message);
@@ -506,7 +648,7 @@ function bgConfig() {
     keyId: $('key-id').value.trim() || 'browser-client-1',
     nodeId: $('node-id').value.trim() || 'browser-portal',
     psk: $('psk').value.trim(),
-    exitService: $('exit-mode').checked ? $('exit-service').value.trim() : '',
+    services: readServices(),
   };
 }
 
@@ -630,6 +772,11 @@ async function startBackground() {
     setState('bg-state', '请先填好 Hub 地址和密钥', 'error');
     return;
   }
+  const problem = serviceProblem(cfg.services);
+  if (problem) {
+    setState('bg-state', problem, 'error');
+    return;
+  }
   // Give up the tab's own session *before* starting the other one. Two sessions
   // behind one node id would leave the Hub choosing between them, and it would
   // be choosing at random.
@@ -662,7 +809,7 @@ async function stopBackground() {
   }
   renderBackground(null);
   setState('conn-state', '空闲', 'idle');
-  setState('exit-state', '不是出口节点', 'idle');
+  setState('exit-state', '未发布任何服务', 'idle');
 }
 
 async function takeOverInTab() {
@@ -957,13 +1104,23 @@ async function pollJoin(requestId) {
 // ---- bootstrap -------------------------------------------------------------
 
 listenArm();
-// Only an exit node needs the arm; a plain client would just be told "extension
+// Only a publishing browser needs the arm: every published service — exit or
+// map — is served by it, and a plain client would just be told "extension
 // present" and offered a pairing code it has no use for.
 function syncArmPanel() {
-  $('arm').hidden = !$('exit-mode').checked;
+  $('arm').hidden = readServices().length === 0;
 }
-syncArmPanel();
-$('exit-mode').addEventListener('change', syncArmPanel);
+// Start with the shape the page had before the catalogue existed, so a first
+// visit still shows one exit service instead of an empty table.
+renderServices([{ name: 'web-exit', kind: 'exit', target: '' }]);
+$('svc-add-exit').addEventListener('click', () => {
+  $('svc-body').append(serviceRow({ name: '', kind: 'exit' }));
+  syncArmPanel();
+});
+$('svc-add-map').addEventListener('click', () => {
+  $('svc-body').append(serviceRow({ name: '', kind: 'map', target: 'http://127.0.0.1:8080' }));
+  syncArmPanel();
+});
 $('connect-btn').addEventListener('click', connectHub);
 // A pasted key has to survive a reload, and it is also the only thing standing
 // between the panels above and a 404 — so save it and re-ask immediately rather

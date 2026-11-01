@@ -488,3 +488,71 @@ POST 的方法/头/体原样到达、256 字节二进制逐字节一致、WS 开
 所以它一直是绿的。现在加了 `window.__armWsEager`——`DIAL` 之后**不等任何事件**直接发帧，
 `test-arm-protocol.cjs` 断言它回显 `first-frame`。凡是"时序错开才暴露"的丢数据，
 靠重跑测试治不好，只能把那个时序做成用例。
+
+### 10.10 映射服务：把本机 HTTP/WS 发布出去（2026-11-01，第八增量）
+
+§10.2 的出口解决的是「对端说去哪儿，本浏览器就代它去」。它有个用不上的地方：**本机自己的服务**
+也得由对端报出完整 URL，而且每次请求的目标可以不同——一个想长期暴露 `127.0.0.1:8080` 的人，
+只能希望调用方写对地址。这一增量补上另一半：**映射**（USAGE §18）。
+
+**语义差别一句话**：出口的目标由调用方给，映射的目标由发布者固定；调用方发的不再是
+`{"method":…,"url":…}` 那条 JSON 行，而是普通 HTTP 请求字节。
+
+#### 为什么不在调用方侧复用 `browser_exit.rs`
+
+第一反应是让 `crates/wsnet-node/src/browser_exit.rs` 继续解析 HTTP（它已经会），把 URL 换成
+服务 target 就行。否决它的理由有三条，任一条都足够：
+
+1. **target 必须留在发布者本地。** 注册表里的 `target` 是 Hub 侧的数据；把
+   `127.0.0.1:8080` 写进去等于让 Hub 和所有被授权方知道发布者的内网布局。现有的
+   `browser-map:1` 占位标签避免了这件事，而"让调用方读 target"会把它加回来。
+2. **`exit` 路径不产生 service 目的地。** §17.1 的三段门是「规则的 `match` 命中 + 端口白名单 +
+   首字节是 HTTP/TLS」，而调用方访问映射服务时交上来的是 `Open(Service{node,name})`。
+   要让 node 把服务目的地转成出口 fetch，就得改路由与 ACL 语义，而不是加一个模块。
+3. **调用方可能也是浏览器。** 把逻辑放在调用方，等于规定"只有 wsnet node 能用映射服务"。
+   放在发布者侧，任何能 `Open` 的客户端都能用，而发布者本来就只能承载 HTTP/WS。
+
+所以映射的实现完全在浏览器里：`web/portal/map-service.js`。
+
+#### 浏览器必须自己做的事
+
+`exit-service.js` 之所以短，是因为 `browser_exit.rs` 已经把原始 HTTP 拆成了 JSON 行。
+映射没有这个上游，于是这些必须在 JS 里做：
+
+* **请求解析**：请求行 + 头（只认 CRLF），`Content-Length` 定 body。`Transfer-Encoding: chunked`
+  直接 501——一次 `fetch` 只能发一段已知长度的 body，这是 API 的性质，不是偷懒。
+* **URL 拼装**：`target` 去尾斜杠 + 路径；absolute-form 的请求目标原样使用（映射不是代理，
+  不该替调用方改写成别的站点）。
+* **响应构造**：状态行 + 头 + body，`Connection: close` 定界，`content-length` 按实际字节重算，
+  丢弃 `content-encoding`（body 已被浏览器解压）。`HEAD` 保留目标的 `content-length`，否则
+  那一个头就失去意义。
+* **WS 握手**：`Sec-WebSocket-Accept` 用 WebCrypto 的 SHA-1 自己算——扩展臂里那个真
+  `WebSocket` 不接受自定义握手，只能由我们回 101 再搬运。
+* **WS 帧编解码**：客户端帧带掩码，要解；服务端帧不带，要封。分片在重组后才交给目标
+  （一次 `send` 就是一条消息，拆开会让目标看到客户端没写过的边界）。
+
+#### 注册接口：一次发布一份目录
+
+`session_hello_exit(name)` 只能发一个服务，而"一个出口 + 三个映射"是正常用法，所以新增
+`session_hello_services(specs)`，每项 `"<kind>\t<name>"`（`kind` 是 `exit` 或 `map`）。
+用 tab 分隔而不是 JSON：wasm 侧没有 `serde_json`，为两段字符串引入一个解析器不值得。
+旧方法保留为它的一元特例，`probe-liability.mjs` 之类的调用方不用改。
+
+Hub 侧没有新概念：映射服务就是一个 `proto = tcp`、`target = "browser-map:1"` 的普通服务，
+ACL 仍是 `connect_service`。**不是** relay，所以既不需要 `relay_allow` 也不需要 `relay_forward`。
+
+#### 顺带修掉的一个真 bug：`info.write` 吞掉了已接受字节数
+
+写 `map-service` 的背压重试时发现：`session-link.js` 的入站 `info.write` 调用
+`session_send_data` 后**丢弃返回值**。引擎的返回值是"已排队字节数"，短写是流控背压而不是丢失。
+丢弃它意味着任何调用方都只能认为"全写进去了"——出口路径因为一次写完、从不检查而侥幸没暴露，
+但它同样会在大响应上静默截断。
+
+修法是 `return` 那个计数，并在 `map-service` 里循环重试（yield 之后流控会随下一帧回来）。
+`test-map-service.mjs` 用 200 KiB 的 POST 把这条路径变成断言。
+
+#### 边界（不打算修的）
+
+只有 HTTP/1.1 与 WebSocket；一次连接一个请求；3xx 在 `redirect: "manual"` 下是 opaque redirect
+（状态 0、无头），只能报 502 而不是透传 `Location`；WS 消息类型统一成 binary；子协议不协商。
+逐条原因见 USAGE §18.4——它们是浏览器 API 的形状，不是实现缺陷。
