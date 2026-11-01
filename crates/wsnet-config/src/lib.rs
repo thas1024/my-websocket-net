@@ -30,6 +30,7 @@
 use std::fs;
 use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use ipnet::IpNet;
 use serde::{Deserialize, Serialize};
@@ -64,6 +65,19 @@ pub enum ConfigError {
     /// The document could not be read from disk.
     #[error("cannot read `{path}`: {message}")]
     Io {
+        /// Path that failed.
+        path: String,
+        /// Operating-system message.
+        message: String,
+    },
+    /// The document could not be written to disk.
+    ///
+    /// Deliberately separate from [`ConfigError::Io`]. The two shared one
+    /// variant at first, whose message always said "cannot read", so a failed
+    /// overlay save was reported as a read failure — and whoever read the log
+    /// went looking at read permissions on the wrong side of the operation.
+    #[error("cannot write `{path}`: {message}")]
+    IoWrite {
         /// Path that failed.
         path: String,
         /// Operating-system message.
@@ -346,6 +360,54 @@ pub enum ConfigError {
         #[source]
         source: DestinationError,
     },
+}
+
+// ---------------------------------------------------------------------------
+// Atomic overlay writes
+// ---------------------------------------------------------------------------
+
+/// Writes `text` to `path` through a sibling temporary file, so a save that
+/// fails part-way leaves whatever was already on disk untouched.
+///
+/// The temporary file has to sit in the same directory as `path` for the
+/// rename that publishes it to be atomic: across volumes a rename degrades to
+/// a copy, and a copy can be interrupted half-written.
+fn write_atomically(path: &Path, text: &str) -> Result<(), ConfigError> {
+    let scratch = scratch_sibling(path);
+    if let Err(error) = fs::write(&scratch, text) {
+        let _ = fs::remove_file(&scratch);
+        return Err(ConfigError::IoWrite {
+            path: path.display().to_string(),
+            message: error.to_string(),
+        });
+    }
+    if let Err(error) = fs::rename(&scratch, path) {
+        let _ = fs::remove_file(&scratch);
+        return Err(ConfigError::IoWrite {
+            path: path.display().to_string(),
+            message: error.to_string(),
+        });
+    }
+    Ok(())
+}
+
+/// A scratch name next to `path`.
+///
+/// The process id and a counter keep two saves that overlap from writing the
+/// same scratch file, and the leading dot keeps it out of the way in a
+/// listing. It is only ever visible if the process dies between the write and
+/// the rename.
+fn scratch_sibling(path: &Path) -> PathBuf {
+    static SERIAL: AtomicU64 = AtomicU64::new(0);
+    let serial = SERIAL.fetch_add(1, Ordering::Relaxed);
+    let name = match path.file_name().and_then(|name| name.to_str()) {
+        Some(name) => format!(".{name}.{}.{serial}.tmp", std::process::id()),
+        None => format!(".overlay.{}.{serial}.tmp", std::process::id()),
+    };
+    match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent.join(name),
+        _ => PathBuf::from(name),
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -2953,16 +3015,17 @@ impl HubOverlay {
     }
 
     /// Saves the overlay to a JSON file.
+    ///
+    /// The write is atomic: the new document goes to a sibling temporary file
+    /// that is then renamed over `path`. A save that fails part-way therefore
+    /// leaves the previous overlay intact, instead of a truncated document the
+    /// next start would refuse to parse and strand the operator with.
     pub fn save_to_path(&self, path: &Path) -> Result<(), ConfigError> {
         let text = serde_json::to_string_pretty(self).map_err(|error| ConfigError::InvalidValue {
             field: "overlay".to_string(),
             message: format!("serialising overlay: {error}"),
         })?;
-        fs::write(path, text).map_err(|error| ConfigError::Io {
-            path: path.display().to_string(),
-            message: error.to_string(),
-        })?;
-        Ok(())
+        write_atomically(path, &text)
     }
 
     /// Applies the overlay onto a `ServerConfig`, returning the effective
@@ -3157,16 +3220,17 @@ impl ClientOverlay {
     }
 
     /// Saves the overlay to a JSON file.
+    ///
+    /// The write is atomic: the new document goes to a sibling temporary file
+    /// that is then renamed over `path`. A save that fails part-way therefore
+    /// leaves the previous overlay intact, instead of a truncated document the
+    /// next start would refuse to parse and strand the operator with.
     pub fn save_to_path(&self, path: &Path) -> Result<(), ConfigError> {
         let text = serde_json::to_string_pretty(self).map_err(|error| ConfigError::InvalidValue {
             field: "overlay".to_string(),
             message: format!("serialising overlay: {error}"),
         })?;
-        fs::write(path, text).map_err(|error| ConfigError::Io {
-            path: path.display().to_string(),
-            message: error.to_string(),
-        })?;
-        Ok(())
+        write_atomically(path, &text)
     }
 
     /// Applies the overlay onto a `ClientConfig`, returning the effective
@@ -5383,5 +5447,93 @@ mod overlay_tests {
             effective.validate().is_err(),
             "enrollment without a gate must not validate"
         );
+    }
+
+    /// A save that cannot complete must say so on the write side.
+    ///
+    /// This is the message the admin page hands back when the overlay cannot be
+    /// persisted. It used to come out of the shared `Io` variant as "cannot
+    /// read", which sent whoever read the log looking at read permissions on a
+    /// path the daemon was trying to *write*.
+    #[test]
+    fn a_failed_save_is_reported_as_a_write_error() {
+        // The parent is a regular file, so nothing can be created beneath it.
+        let blocker = scratch("blocker");
+        fs::write(&blocker, b"not a directory").expect("the blocker must be writable");
+        let path = blocker.join("overlay.json");
+        let error = HubOverlay::default()
+            .save_to_path(&path)
+            .expect_err("saving under a regular file must fail");
+        assert!(
+            matches!(error, ConfigError::IoWrite { .. }),
+            "a failed save must be `IoWrite`, got {error:?}"
+        );
+        let message = error.to_string();
+        assert!(message.starts_with("cannot write"), "{message}");
+        assert!(
+            !message.contains("cannot read"),
+            "a write failure must not be reported as a read failure: {message}"
+        );
+        let _ = fs::remove_file(&blocker);
+    }
+
+    /// The save publishes through a scratch file, so it must not leave that
+    /// scratch file behind when it succeeds.
+    #[test]
+    fn a_successful_save_leaves_no_scratch_behind() {
+        let path = scratch("no-scratch");
+        let _ = fs::remove_file(&path);
+        ClientOverlay {
+            socks_listen: Some("127.0.0.1:19080".to_string()),
+            ..ClientOverlay::default()
+        }
+        .save_to_path(&path)
+        .expect("saving must succeed");
+        let target = path
+            .file_name()
+            .expect("the scratch path names a file")
+            .to_string_lossy()
+            .into_owned();
+        let prefix = format!(".{target}.");
+        let leftovers: Vec<String> =
+            fs::read_dir(path.parent().expect("the temp dir has a parent"))
+                .expect("the temp dir must be readable")
+                .filter_map(Result::ok)
+                .map(|entry| entry.file_name().to_string_lossy().into_owned())
+                .filter(|name| name.starts_with(&prefix))
+                .collect();
+        assert!(
+            leftovers.is_empty(),
+            "the save left scratch files behind: {leftovers:?}"
+        );
+        let _ = fs::remove_file(&path);
+    }
+
+    /// Saving twice replaces the document instead of merging with what is on
+    /// disk: the page posts the whole overlay on every save, so a key it no
+    /// longer carries has to disappear rather than linger.
+    #[test]
+    fn a_second_save_replaces_the_first_document() {
+        let path = scratch("replace");
+        let _ = fs::remove_file(&path);
+        HubOverlay {
+            decoy_site: Some("forum".to_string()),
+            ..HubOverlay::default()
+        }
+        .save_to_path(&path)
+        .expect("the first save must succeed");
+        HubOverlay {
+            gate_enter: Some(false),
+            ..HubOverlay::default()
+        }
+        .save_to_path(&path)
+        .expect("the second save must succeed");
+        let read_back = HubOverlay::load_from_path(&path).expect("loading must succeed");
+        assert_eq!(
+            read_back.decoy_site, None,
+            "the first document's key must be gone, not merged forward"
+        );
+        assert_eq!(read_back.gate_enter, Some(false));
+        let _ = fs::remove_file(&path);
     }
 }

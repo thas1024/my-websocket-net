@@ -53,6 +53,22 @@ mod hub;
 mod init;
 mod portal;
 
+/// The context attached when the overlay beside a configuration cannot be loaded.
+///
+/// The file is written by the management page, so whoever meets this message
+/// usually did not type it. Naming the two ways out — delete it, or repair the
+/// JSON — is the difference between a five-second fix and a hunt through the
+/// source for what `<config>.overlay.json` even is. Both roles start from this
+/// file and neither can serve its management page without a configuration, so
+/// the message has to carry the instruction itself.
+fn overlay_context(path: &Path) -> String {
+    format!(
+        "loading overlay {} — the management page writes this file; delete it to fall back \
+         to the TOML values, or repair the JSON",
+        path.display()
+    )
+}
+
 #[derive(Debug, Parser)]
 #[command(
     name = "wsnet",
@@ -614,7 +630,7 @@ fn check(path: &Path) -> anyhow::Result<()> {
     // starts another.
     let overlay_path = client_admin::overlay_path_for(path);
     let overlay = wsnet_config::ClientOverlay::load_from_path(&overlay_path)
-        .with_context(|| format!("loading overlay {}", overlay_path.display()))?;
+        .with_context(|| overlay_context(&overlay_path))?;
     let overridden = overlay != wsnet_config::ClientOverlay::default();
     let mut effective = config.clone();
     overlay.apply(&mut effective);
@@ -665,7 +681,7 @@ async fn run(path: &Path, endpoint_override: Option<&str>) -> anyhow::Result<()>
     // configuration — bootstrap plus overlay — is what the node starts with.
     let overlay_path = client_admin::overlay_path_for(path);
     let overlay = wsnet_config::ClientOverlay::load_from_path(&overlay_path)
-        .with_context(|| format!("loading overlay {}", overlay_path.display()))?;
+        .with_context(|| overlay_context(&overlay_path))?;
     let mut effective = config.clone();
     overlay.apply(&mut effective);
 

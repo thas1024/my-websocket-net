@@ -292,7 +292,7 @@ fn check(path: &Path) -> anyhow::Result<()> {
     // effective configuration rather than only the TOML file.
     let overlay_path = path.with_extension("overlay.json");
     let overlay = wsnet_config::HubOverlay::load_from_path(&overlay_path)
-        .with_context(|| format!("loading overlay {}", overlay_path.display()))?;
+        .with_context(|| crate::overlay_context(&overlay_path))?;
     let mut effective = config.clone();
     overlay.apply(&mut effective);
     let config = effective;
@@ -378,7 +378,7 @@ async fn serve(path: &Path) -> anyhow::Result<()> {
     // configuration — bootstrap plus overlay — is what the Hub starts with.
     let overlay_path = path.with_extension("overlay.json");
     let overlay = wsnet_config::HubOverlay::load_from_path(&overlay_path)
-        .with_context(|| format!("loading overlay {}", overlay_path.display()))?;
+        .with_context(|| crate::overlay_context(&overlay_path))?;
     let mut effective = config.clone();
     overlay.apply(&mut effective);
 
