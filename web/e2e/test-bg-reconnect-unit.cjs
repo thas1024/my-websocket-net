@@ -116,10 +116,21 @@ function loadHost(script, initializeCore = async () => {}) {
     (s) => Buffer.from(s, 'base64').toString('binary'),
   ];
 
+  // The offscreen document builds its inbound handler through the catalogue
+  // factory, not a bare exit service: one handler serves every published name.
+  // If the import is renamed again this assertion fails before the binding does,
+  // which is how the previous drift (`createExitService` → `createBrowserServices`)
+  // surfaced as seven confusing assertion failures instead of one clear one.
+  assert.match(
+    source,
+    /import\s*\{\s*createBrowserServices\s*\}\s*from\s*'\.\/shared\/services\.js'/,
+    'offscreen.js imports createBrowserServices; rebind the factory below',
+  );
+
   const factory = new Function(
     'SessionLink',
     'installArmRouter',
-    'createExitService',
+    'createBrowserServices',
     '__pkg',
     ...globals,
     body,
