@@ -196,10 +196,32 @@ pub fn toml_path(path: &Path) -> String {
 }
 
 /// A control-endpoint pipe name unique to this test process.
+/// A control endpoint unique to this test process.
+///
+/// Windows addresses a named pipe, so a bare name *is* the endpoint. Unix
+/// addresses a socket **path**: `Endpoint::os_name` hands the value straight to
+/// `UnixStream::connect`, so a bare name would be resolved against the test
+/// binary's working directory and could never exist — which is why every gate
+/// built on this helper used to be Windows-only.
 pub fn unique_endpoint(tag: &str) -> String {
     static COUNTER: AtomicUsize = AtomicUsize::new(0);
     let unique = COUNTER.fetch_add(1, Ordering::SeqCst);
-    format!("r12-{tag}-{}-{unique}", std::process::id())
+    endpoint_for(&format!("r12-{tag}-{}-{unique}", std::process::id()))
+}
+
+#[cfg(windows)]
+fn endpoint_for(name: &str) -> String {
+    name.to_string()
+}
+
+#[cfg(unix)]
+fn endpoint_for(name: &str) -> String {
+    // Kept short on purpose: a unix socket path is limited to about 108 bytes,
+    // and the fixture temp directory name is already long.
+    std::env::temp_dir()
+        .join(format!("{name}.sock"))
+        .display()
+        .to_string()
 }
 
 /// A loopback port nothing is listening on.
