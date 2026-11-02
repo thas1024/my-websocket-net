@@ -2497,7 +2497,7 @@ checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
 
 [[package]]
 name = "wsnet"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -2526,7 +2526,7 @@ dependencies = [
 
 [[package]]
 name = "wsnet-auth-store"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hex",
  "libc",
@@ -2539,7 +2539,7 @@ dependencies = [
 
 [[package]]
 name = "wsnet-config"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ipnet",
  "serde",
@@ -2552,7 +2552,7 @@ dependencies = [
 
 [[package]]
 name = "wsnet-control"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2566,7 +2566,7 @@ dependencies = [
 
 [[package]]
 name = "wsnet-crypto"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chacha20poly1305",
  "hkdf",
@@ -2581,7 +2581,7 @@ dependencies = [
 
 [[package]]
 name = "wsnet-forward"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ipnet",
  "thiserror 1.0.69",
@@ -2593,7 +2593,7 @@ dependencies = [
 
 [[package]]
 name = "wsnet-hub"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "axum",
  "base64",
@@ -2631,7 +2631,7 @@ dependencies = [
 
 [[package]]
 name = "wsnet-limits"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "thiserror 1.0.69",
  "wsnet-auth-store",
@@ -2642,7 +2642,7 @@ dependencies = [
 
 [[package]]
 name = "wsnet-node"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64",
  "bytes",
@@ -2679,7 +2679,7 @@ dependencies = [
 
 [[package]]
 name = "wsnet-operation"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "sha2 0.10.9",
  "thiserror 1.0.69",
@@ -2688,7 +2688,7 @@ dependencies = [
 
 [[package]]
 name = "wsnet-protocol"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "thiserror 1.0.69",
  "wsnet-limits",
@@ -2696,7 +2696,7 @@ dependencies = [
 
 [[package]]
 name = "wsnet-registry"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2707,7 +2707,7 @@ dependencies = [
 
 [[package]]
 name = "wsnet-routing"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ipnet",
  "serde",
@@ -2719,7 +2719,7 @@ dependencies = [
 
 [[package]]
 name = "wsnet-session"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64",
  "bytes",
@@ -2750,7 +2750,7 @@ dependencies = [
 
 [[package]]
 name = "wsnet-site"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "thiserror 1.0.69",
  "wsnet-limits",
@@ -2758,7 +2758,7 @@ dependencies = [
 
 [[package]]
 name = "wsnet-socks"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "thiserror 1.0.69",
  "tokio",
@@ -2769,7 +2769,7 @@ dependencies = [
 
 [[package]]
 name = "wsnet-stream"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "thiserror 1.0.69",
  "wsnet-limits",
@@ -2777,7 +2777,7 @@ dependencies = [
 
 [[package]]
 name = "wsnet-transport"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64",
  "thiserror 1.0.69",
@@ -2791,7 +2791,7 @@ dependencies = [
 
 [[package]]
 name = "wsnet-web"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "futures-util",
  "getrandom 0.2.17",
