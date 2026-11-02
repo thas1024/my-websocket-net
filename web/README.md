@@ -21,7 +21,8 @@ web/
 └── e2e/        hub.toml + hub-map.toml + test-hub-handshake.mjs + test-proxy-flow.mjs
                 + test-exit-node.cjs + test-exit-trust.cjs + probe-liability.mjs + run.sh
                 + test-arm-protocol.cjs + test-exit-service.cjs + test-map-service.mjs
-                + lib/exit-target.cjs
+                + test-map-background.mjs (real extension, offscreen document)
+                + lib/exit-target.cjs + lib/map-wire.mjs (the bytes both map tests speak)
 crates/wsnet-web/  the Rust protocol core compiled to wasm
 ```
 
@@ -103,20 +104,42 @@ crates/wsnet-web/  the Rust protocol core compiled to wasm
     `E2E OK: background session`. Screenshots: `portal/exit-background.png`,
     `portal/exit-background-popup.png`.
 
+12. **A mapped service in the background session.** `web/e2e/test-map-background.mjs`
+    is the one test where nothing is faked: a real Edge with the real extension
+    publishes `map:local-web` + `map:dead-web` from the fragment, hands the
+    catalogue to the offscreen document, and the tab is **closed**. A Node peer
+    then reaches `local-web` through the Hub with plain HTTP — GET, POST with a
+    header and a body, a 256-byte binary body, a target 404 — and upgrades to
+    WebSocket, getting a `101` whose accept key the offscreen document computed
+    and an echoed message back over the worker's socket. The dead entry is still
+    a 502, the popup reports `serving local-web（映射）`, and stopping the session
+    makes the peer's next `Open` be refused rather than hang. Output ends with
+    `E2E OK: mapped service served from the background session after the tab
+    closed`. Needs a browser, so it is not part of `run.sh`:
+    `NODE_PATH=$PWD/tmp/pw/node_modules node web/e2e/test-map-background.mjs`
+    (headless by default; `HEADFUL=1` shows the window).
+
 ## Two roles, one page
 
-The portal is both ends of §10:
+The portal publishes a **catalogue** — one row per service, any mix of the two
+roles — in a single `Hello`:
 
-* **A — this browser is the exit.** Tick "act as an exit node" and name the
-  service. `Hello` publishes it; every inbound `Open(Service)` is accepted and
-  served by the exit arm, so the *browser* is the egress and the Hub only relays
-  sealed frames. The Hub never dials the target on this path.
-* **B — reach a target through another browser.** Leave the box unticked, give
-  the peer's `node_id` + service name + URL; the page opens a service stream and
-  sends one JSON line (`{"method":…,"url":…,"body_len":…}`) plus the body. A
-  `ws(s)://` URL instead relays a live socket both ways.
+* **exit** — the peer names the URL. Every inbound `Open(Service)` is accepted
+  and served by the exit arm, so the *browser* is the egress and the Hub only
+  relays sealed frames. The Hub never dials the target on this path.
+* **map** — the publisher names the target, once. The peer sends ordinary HTTP
+  bytes and the page terminates them (USAGE §18). No JSON line, no caller-side
+  knowledge of where the service actually lives.
 
-The wire protocol between the two browsers is deliberately tiny:
+Reaching a target through someone else's browser is the third thing the page
+does, and it is not a publication at all: give the peer's `node_id` + service
+name + URL, and the page opens a service stream. For an *exit* service it sends
+one JSON line (`{"method":…,"url":…,"body_len":…}`) plus the body; a `ws(s)://`
+URL instead relays a live socket both ways. For a *map* service the same stream
+carries plain HTTP instead — the caller cannot tell the two apart at the Open,
+only at the first byte.
+
+The wire protocol for the exit role is deliberately tiny:
 
 ```
 B -> A   {"method":…,"url":…,"headers":…,"body_len":N}\n   then exactly N bytes
@@ -159,9 +182,12 @@ browser's exact logic is what the e2e proves. The host injects the wasm module
 sync import in Node; Node 22 ships a native WebSocket with the same browser
 shape).
 
-`scripts/build-wasm.sh` copies it (plus `arm.js`, `bytes.js`, `exit-service.js`)
-into `web/extension/shared/` so the background host runs the same code rather
-than a second implementation.
+`scripts/build-wasm.sh` copies it (plus `arm.js`, `bytes.js`, `services.js`,
+`exit-service.js`, `map-service.js`) into `web/extension/shared/` so the
+background host runs the same code rather than a second implementation. Adding a
+module to the portal without adding it to that copy list is how the offscreen
+host ends up with an import it cannot resolve — and it only shows up at handover
+time, not at page load.
 
 API: `connect()` (resolves when `HelloOk` lifts the Ready barrier),
 `open(host, port)` / `openService(node, name)` → `{ id, opened, done, send, fin }`

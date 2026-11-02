@@ -16,21 +16,26 @@
 //   node web/e2e/test-map-service.mjs                 # starts its own Hub
 //   HUB_URL=ws://127.0.0.1:18702/ws node web/e2e/test-map-service.mjs
 
-import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
-import net from 'node:net';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import * as core from '../portal/pkg/wsnet_web.js';
 import { SessionLink } from '../portal/session-link.js';
 import { createBrowserServices } from '../portal/services.js';
 import { startTarget, BLOB } from './lib/exit-target.cjs';
+import {
+  clientFrame,
+  exchange,
+  parseResponse,
+  requestWriter,
+  startHub,
+  takeFrame,
+  waitFor,
+} from './lib/map-wire.mjs';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(HERE, '../..');
 const HUB_PORT = Number(process.env.HUB_PORT ?? 18702);
 const TARGET_PORT = Number(process.env.MAP_TARGET_PORT ?? 18799);
+// Every request carries the authority the target actually listens on.
+const request = requestWriter(`127.0.0.1:${TARGET_PORT}`);
 const HUB = process.env.HUB_URL ?? `ws://127.0.0.1:${HUB_PORT}/ws`;
 const PUBLISHER_PSK = '6d'.repeat(32); // web/e2e/map-1.key
 const CALLER_PSK = '7e'.repeat(32); // web/e2e/caller-1.key
@@ -41,53 +46,6 @@ let failures = 0;
 function check(label, ok, detail) {
   console.log(`${ok ? '  ok  ' : ' FAIL '} ${label}${detail ? ` — ${detail}` : ''}`);
   if (!ok) failures += 1;
-}
-
-// ---- Hub -------------------------------------------------------------------
-
-function portOpen(port, host = '127.0.0.1') {
-  return new Promise((resolve) => {
-    const socket = net.connect({ port, host });
-    socket.setTimeout(400);
-    socket.once('connect', () => {
-      socket.destroy();
-      resolve(true);
-    });
-    socket.once('error', () => resolve(false));
-    socket.once('timeout', () => {
-      socket.destroy();
-      resolve(false);
-    });
-  });
-}
-
-async function waitForPort(port, label, ms = 15000) {
-  const deadline = Date.now() + ms;
-  while (Date.now() < deadline) {
-    if (await portOpen(port)) return;
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  throw new Error(`timed out waiting for ${label} on :${port}`);
-}
-
-/// Starts the fixture Hub unless the caller supplied one. Its config is
-/// `web/e2e/hub-map.toml`: two nodes and one `connect_service` grant, which is
-/// the whole authorisation a mapped service needs.
-async function startHub() {
-  if (process.env.HUB_URL) return null;
-  const exe = path.resolve(process.env.HUB_EXE ?? path.join(ROOT, 'target/debug/wsnet.exe'));
-  const child = spawn(exe, ['hub', 'serve', '--config', 'web/e2e/hub-map.toml'], {
-    cwd: ROOT,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  child.stdout.on('data', () => {});
-  child.stderr.on('data', (data) => process.stderr.write(`[hub] ${data}`));
-  child.on('error', (error) => {
-    console.error('Hub spawn:', error.message);
-    process.exit(2);
-  });
-  await waitForPort(HUB_PORT, 'hub');
-  return child;
 }
 
 // ---- the arm, in Node ------------------------------------------------------
@@ -144,111 +102,9 @@ const nodeArm = {
   },
 };
 
-// ---- HTTP request/response over a service stream ---------------------------
-
-function httpRequest(method, requestPath, { headers = {}, body = '' } = {}) {
-  const lines = [`${method} ${requestPath} HTTP/1.1`, `Host: 127.0.0.1:${TARGET_PORT}`];
-  for (const [name, value] of Object.entries(headers)) lines.push(`${name}: ${value}`);
-  const payload = Buffer.from(body);
-  if (payload.length) lines.push(`Content-Length: ${payload.length}`);
-  lines.push('Connection: close', '', '');
-  return Buffer.concat([Buffer.from(lines.join('\r\n'), 'latin1'), payload]);
-}
-
-function parseResponse(bytes) {
-  const buffer = Buffer.from(bytes);
-  const text = buffer.toString('latin1');
-  const end = text.indexOf('\r\n\r\n');
-  if (end < 0) throw new Error('response has no head terminator');
-  const lines = text.slice(0, end).split('\r\n');
-  const status = Number(lines[0].split(' ')[1]);
-  const headers = {};
-  for (const line of lines.slice(1)) {
-    const at = line.indexOf(':');
-    if (at > 0) headers[line.slice(0, at).toLowerCase()] = line.slice(at + 1).trim();
-  }
-  return { status, headers, body: buffer.subarray(end + 4) };
-}
-
-/// Writes every byte (a short `send` is backpressure) and reads to EOF.
-async function exchange(link, raw, onData) {
-  const stream = link.openService(NODE, SERVICE, onData);
-  const done = stream.done.then(
-    (bytes) => bytes,
-    (error) => {
-      throw error;
-    },
-  );
-  await stream.opened;
-  let offset = 0;
-  while (offset < raw.length) {
-    const accepted = stream.send(raw.subarray(offset));
-    if (accepted > 0) {
-      offset += accepted;
-      continue;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  stream.fin();
-  return done;
-}
-
-// ---- WebSocket framing (client side) ---------------------------------------
-
-function clientFrame(opcode, payload) {
-  const body = Buffer.from(payload);
-  const mask = crypto.randomBytes(4);
-  const masked = Buffer.from(body);
-  for (let i = 0; i < masked.length; i++) masked[i] ^= mask[i % 4];
-  let head;
-  if (masked.length < 126) {
-    head = Buffer.from([0x80 | opcode, 0x80 | masked.length]);
-  } else {
-    head = Buffer.alloc(4);
-    head[0] = 0x80 | opcode;
-    head[1] = 0x80 | 126;
-    head.writeUInt16BE(masked.length, 2);
-  }
-  return Buffer.concat([head, mask, masked]);
-}
-
-/// Pulls server-to-client frames out of a growing buffer. Returns `null` until a
-/// whole frame is present.
-function takeFrame(buffer) {
-  if (buffer.length < 2) return null;
-  const opcode = buffer[0] & 0x0f;
-  let length = buffer[1] & 0x7f;
-  let offset = 2;
-  if (length === 126) {
-    if (buffer.length < 4) return null;
-    length = buffer.readUInt16BE(2);
-    offset = 4;
-  } else if (length === 127) {
-    if (buffer.length < 10) return null;
-    length = Number(buffer.readBigUInt64BE(2));
-    offset = 10;
-  }
-  if (buffer.length < offset + length) return null;
-  return {
-    opcode,
-    payload: buffer.subarray(offset, offset + length),
-    rest: buffer.subarray(offset + length),
-  };
-}
-
-async function waitFor(predicate, label, ms = 8000) {
-  const deadline = Date.now() + ms;
-  while (Date.now() < deadline) {
-    const value = predicate();
-    if (value) return value;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-  throw new Error(`timed out waiting for ${label}`);
-}
-
 // ---- the run ---------------------------------------------------------------
 
-const hub = await startHub();
+const hub = await startHub(HUB_PORT);
 const target = await startTarget(TARGET_PORT);
 console.log(`hub ${HUB} · target 127.0.0.1:${TARGET_PORT}`);
 
@@ -294,7 +150,7 @@ await caller.connect();
 
 // 1. plain GET
 {
-  const response = parseResponse(await exchange(caller, httpRequest('GET', '/')));
+  const response = parseResponse(await exchange(caller, NODE, SERVICE, request('GET', '/')));
   check('GET / -> 200', response.status === 200, `status ${response.status}`);
   check(
     'GET / body came from the mapped target',
@@ -319,7 +175,9 @@ await caller.connect();
   const response = parseResponse(
     await exchange(
       caller,
-      httpRequest('POST', '/echo', {
+      NODE,
+      SERVICE,
+      request('POST', '/echo', {
         headers: { 'Content-Type': 'application/json', 'X-Arm-Test': 'map-1' },
         body,
       }),
@@ -339,7 +197,9 @@ await caller.connect();
 
 // 3. binary response, byte for byte
 {
-  const response = parseResponse(await exchange(caller, httpRequest('GET', '/blob')));
+  const response = parseResponse(
+    await exchange(caller, NODE, SERVICE, request('GET', '/blob')),
+  );
   check('GET /blob -> 200', response.status === 200, `status ${response.status}`);
   check(
     'binary body is intact',
@@ -350,7 +210,9 @@ await caller.connect();
 
 // 4. target 404 is passed through, not invented
 {
-  const response = parseResponse(await exchange(caller, httpRequest('GET', '/missing')));
+  const response = parseResponse(
+    await exchange(caller, NODE, SERVICE, request('GET', '/missing')),
+  );
   check('GET /missing -> 404 from the target', response.status === 404, `status ${response.status}`);
 }
 
@@ -360,7 +222,9 @@ await caller.connect();
   const response = parseResponse(
     await exchange(
       caller,
-      httpRequest('POST', '/echo', {
+      NODE,
+      SERVICE,
+      request('POST', '/echo', {
         headers: { 'Content-Type': 'text/plain' },
         body,
       }),
@@ -448,7 +312,7 @@ await caller.connect();
     const stream = caller.openService(NODE, 'dead-web');
     const done = stream.done;
     await stream.opened;
-    stream.send(httpRequest('GET', '/'));
+    stream.send(request('GET', '/'));
     stream.fin();
     status = parseResponse(await done).status;
   } catch (error) {
