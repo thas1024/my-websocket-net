@@ -42,11 +42,43 @@
 
 | ID | 事项 | 为什么必须先做 | 完成判据 |
 |---|---|---|---|
-| P0-1 | 把所有节点（含出口 `netease-mac`）升级到 `97bddb1` | 旧客户端仍发 `x-wsnet-gate`，被新 Hub 同形 404 拒绝；实测 **5/5 条** SOCKS 出口页面取回/下载/上传返回 502。节点不全，站点可用流量偏少，C3 的「大流量段」根本抓不到 | 出口页面请求 0 个 502；`/api/state` 节点数恢复；生产与本机 `status --json` 均 `ready` |
+| P0-1 | 让所有节点（含出口 `netease-mac`）以 `97bddb1` **在线** | **见 §3.1 勘误**：5/5 条 SOCKS 出口 502 的直接原因是**出口节点离线**（`online: []`）；旧客户端被新 Hub 同形 404 拒，是节点上线后必然踩到的**第二个阻塞**（已实测）。节点不在线，站点可用流量偏少，C3 的「大流量段」根本抓不到 | 出口页面请求 0 个 502；`/api/state` 的 `online` 含 `netease-mac`；生产与本机 `status --json` 均 `ready` |
 | P0-2 | 补一份**真实浏览器基线** + 一次 **100 KiB 下载**场景抓包 | E17/E18：目前「浏览器会怎样」全靠先验，且最大 `body_end` 仅 4790 B、0 个 >8000 B 记录，C3.3 的下行塑形无法验收 | 同网络、同站点、记录 Chrome 版本的对照 pcap + 解密日志；含 ≥100 KiB 响应的样本 |
-| P0-3 | 回归门抓包窗口 `CAMO_SECS` 调到 **≥ 90 s** | 门 4/5 现在默认 25 s，短窗口算不出 `max_idle ≥ 10 s` 的稳定分布 | `web/e2e/test-camo-regression.cjs` 在 ≥90 s 窗口下 0 样本守卫仍不误报 |
+| P0-3 | 回归门抓包窗口 `CAMO_SECS` 调到 **≥ 90 s** | 门 4/5 原默认 25 s，短窗口算不出 `max_idle ≥ 10 s` 的稳定分布 | `web/e2e/test-camo-regression.cjs` 在 ≥90 s 窗口下 0 样本守卫仍不误报（**已落地并实测，见 §3.1**） |
 
 > P0-1 是**部署动作**，不是伪装回归；失败时不要回退 C1/C2 代码。
+
+### 3.1 P0-1 复核勘误与进展（2026-11-04 晚，实测）
+
+**原归因不完整，须更正**：11/04 抓包报告把 5/5 条 SOCKS 出口 502 归为「其他节点仍是旧客户端」，复核后不成立。
+
+生产 Hub `/api/state`（Basic admin，`curl --interface 192.168.100.71`）实测：
+
+- `online: []`；注册节点为 `netease-mac`（`platform: MacIntel`）与 `node-ctyun`（`Win32`），二者都经 enroll 动态注册，不在 `server.toml` 的静态 `[[nodes]]` 里。
+- `netease-mac` 最后一次认证成功 **11/01 18:55**，`node-ctyun` 最后一次 **10/31 15:14**；11/04 全天 `Auth candidate won` 只有 `local-1` 共 9 次；近 24 h **无任何** gate / enroll / denied 日志。即旧客户端**根本没发起过连接**。
+- 502 的直接原因是**出口节点不在线**：本机 `client.toml` 的 `[[router.rules]] match = ["*"] exit = "netease-mac/service-netease-mac"` 把全部 HTTP/WS 导向这个没发布的服务；一旦 TLS 已被 MITM 终止，USAGE §17.3 规定无法回落隧道，只能回 502。
+- 但版本阻塞是真实的：实测 `x-wsnet-gate: <gate.key>` 打 `/portal/` → **404**，`Basic` 打 `/enter` → **303**。节点一旦用旧件上线，必被同形 404 拒。故 P0-1 拆成「发布件版本一致」与「节点实际在线」两半，缺一不可。
+
+**已落地（可自动完成的部分，无需重启 Hub）**：
+
+| 项 | 证据 |
+|---|---|
+| Hub `/usr/local/bin/wsnet` = `97bddb1` | md5 `2f016ceb2e7ec2c250c4c4ca7bb4d9b3`，`wsnet.service` active since 20:25 |
+| `/download/wsnet`、`/download/extension.zip` | 21,275,616 B 与 Hub 同源；内嵌扩展 `wsnet_web_bg.wasm` md5 `78f497a8…` |
+| **伪装版扩展热替换** | `/opt/wsnet/downloads/tab-helper.zip`：761,645 → **761,995 B**，md5 `9cc721ba…` → `d425f6e4…`；`pkg/engine.wasm` 601,660 → **602,010 B**（md5 `5f38bc2b…` → `78f497a8…`）。备份 `tab-helper.zip.bak-20261104`。`/download/tab-helper.zip` 实测 200 / 新 md5，**未重启即生效** |
+| 替换方式的安全性 | 只换 `pkg/engine.wasm`，其余 15 个成员**逐字节不变**（`tmp/p0-1/repack.py`）；C1/C2 在扩展侧只有 wasm 变了（glue `wsnet_web.js` 未改、JS 仅注释）；新旧 wasm 的 import 模块名集合与 34 项 export 表**逐项一致**，不会触发 `Import #0 ... is not an object or function` |
+| 本机客户端 | `C:/Users/Administrator/wsnet/wsnet.exe` = `97bddb1`（md5 `34171643…`） |
+| **P0-3** | `web/e2e/test-camo-regression.cjs` 默认窗口 25 → **90 s**；实跑 191 条解密请求、10 项启用断言全绿、0 样本守卫不误报、4/5/6 仍 skip |
+
+**待人工（本机/生产主机均无法触达，且无 macOS 构建链）**：
+
+1. 在 Mac 上重新下载 `/download/tab-helper.zip` → 解压并以开发者模式重新加载 → 打开门户，发布 `service-netease-mac`，保持标签页在线。门户页本身由 Hub 提供，已是新版 wasm。
+2. `node-ctyun` 如需启用，从 `/download/wsnet` 重新取 Windows 新件。
+3. 验收：`/api/state` 的 `online` 出现 `netease-mac`，再复测页面取回 / 下载 / 上传的 502 计数归零。
+
+**待决策**：P0-2 的抓包基线是否要在 Mac 上线前先做。本机 router 目前把 `*` 全量导向离线出口，可在 `client.toml` 里临时注释掉该 `[[router.rules]]` 使流量走 Hub 普通路由（`final = "server"`），即可绕开 Mac 抓大流量样本；但这是运行配置的语义变更，需明确授权后再改，改完要复原。
+
+**P0-1 的完成判据不变，且在 Mac 上线前不可判定**；本文仍不产出关闭结论。
 
 ---
 
@@ -95,6 +127,8 @@
 
 已启用的 1/2/3/7/8/9/10 **保持启用且不放宽**。任何线格式改动必须继续由真实二进制 + TLS MITM 门守护——C2.1 的 `Bearer` scheme 接线 bug 就是单测全绿、只有端到端门抓到的。
 
+P0-3 已落地：默认窗口 25 → **90 s**，实跑 191 条解密请求、全部启用断言通过、0 样本守卫不误报；门 4/5/6 仍保持 skip，等 R2/R3/R4-a 各自交付后再打开。
+
 ---
 
 ## 7. 度量与证据要求
@@ -103,7 +137,7 @@
 - **0 样本守卫**：任何「0 命中 / 全部合规」必须附样本数 N > 0；N=0 判「不可判定」。
 - **台架可信**：正确 Host/SNI（`--resolve`）、解密确实生效、清掉六个 `*_proxy` 变量、确认抓的是客户端→中间盒这一段；临时 hosts / CA 信任 / 监听端口在收尾复原并写进报告。
 - **独立复核**：每批次可调用已注册的专家团 **`traffic-verdict`（流量常态鉴定团）** 走 W1 全量鉴定 / W3 前后对照，由三视角成员分别出结论、基线裁定官定锤，避免实现者自评。
-- **证据路径**：`tmp/mitm/` 下按批次建独立输出目录，保留原始日志、分析脚本版本与复核结论。
+- **证据路径**：`tmp/mitm/` 下按批次建独立输出目录，保留原始日志、分析脚本版本与复核结论；P0 阶段的发布件重打包脚本与逐字节核对留 `tmp/p0-1/`。
 
 ---
 
