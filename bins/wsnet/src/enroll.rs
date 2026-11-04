@@ -95,7 +95,7 @@ pub async fn run(options: &Options) -> anyhow::Result<()> {
     if options.wait == 0 {
         println!();
         println!("not waiting (--wait 0). Collect it later with:");
-        println!("  curl -H 'x-wsnet-gate: …' {hub}/enroll/{request_id}");
+        println!("  curl -u ':{gate}' {hub}/enroll/{request_id}");
         return Ok(());
     }
 
@@ -212,7 +212,9 @@ async fn submit(
     // built with the same `CONTENT_TYPE` the Hub parses.
     let response = client
         .post(format!("{hub}/enroll"))
-        .header(wsnet_node::GATE_HEADER, gate)
+        // The gate also accepts the raw key as `Authorization: Basic` (either
+        // half) — the operator path, same as a browser's credential dialog.
+        .basic_auth("", Some(gate))
         .header(reqwest::header::CONTENT_TYPE, "application/json")
         .body(body.to_string())
         .send()
@@ -258,7 +260,7 @@ async fn poll(
 ) -> anyhow::Result<Reply> {
     let response = client
         .get(format!("{hub}/enroll/{request_id}"))
-        .header(wsnet_node::GATE_HEADER, gate)
+        .basic_auth("", Some(gate))
         .send()
         .await
         .context("asking the Hub for the answer")?;

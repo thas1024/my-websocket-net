@@ -16,18 +16,25 @@
 //! transport. That limitation is deliberate and is reported rather than papered
 //! over by silently downgrading to a direct connection.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bytes::Bytes;
 use futures_util::StreamExt;
-use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, CONTENT_TYPE, USER_AGENT};
+use reqwest::header::{
+    HeaderMap, HeaderValue, ACCEPT, CONTENT_TYPE, COOKIE, SET_COOKIE, USER_AGENT,
+};
 use reqwest::Client;
 use tokio::sync::mpsc;
 use tokio::time::{interval_at, Instant, MissedTickBehavior};
 use tracing::{debug, warn};
+
+/// The site cookies this deployment's "browser" has been given, per Hub base
+/// URL (C2.3: a site sets a first-visit cookie; a client that never keeps one
+/// is one more "not a website" signal). Values authorize nothing.
+pub(crate) type CookieJar = Arc<Mutex<HashMap<String, String>>>;
 
 use wsnet_limits::{
     BIND_PROOF_TTL_SECS, HANDSHAKE_TIMEOUT_MS, MAX_HTTP_BODY, MAX_POST_BATCH_BYTES,
@@ -35,7 +42,7 @@ use wsnet_limits::{
 };
 use wsnet_session::{
     binding_mac, body_hash, AccountedPostBody, BindProof, BindTarget, BusinessRecord, Outbound,
-    OutboundPayload, SubmissionError, BIND_PROOF_HEADER,
+    OutboundPayload, SubmissionError,
 };
 use wsnet_transport::{post, Carrier, SseDecoder};
 
@@ -47,7 +54,7 @@ use crate::carrier::{
 use crate::endpoint::{
     BoundSession, CarrierAccounting, HubEndpoint, HubTransport, TransportFactory,
 };
-use crate::gate::{gate_header, GateKeys, GATE_HEADER};
+use crate::gate::{gate_bearer, GateKeys};
 use crate::node::NodeError;
 use crate::transport_policy::{path_for_carrier, uplink_carrier, uplink_path, ProfilePlan};
 use crate::ws::wait_budget_deadline;
@@ -156,6 +163,10 @@ pub struct HttpTransportFactory {
     /// Fetch the decoy site's shell before the first carrier request
     /// (TRAFFIC.md §5, second layer; `transport.page_load_prefix`).
     page_load_prefix: bool,
+    /// The first-visit cookies the Hubs have set, keyed by base URL. One jar per
+    /// factory: every transport it opens shares the browser's cookie state, the
+    /// way one browser profile would.
+    cookies: CookieJar,
 }
 
 impl Default for HttpTransportFactory {
@@ -167,6 +178,7 @@ impl Default for HttpTransportFactory {
             user_agent: None,
             gates: GateKeys::new(),
             page_load_prefix: false,
+            cookies: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 }
@@ -247,12 +259,13 @@ impl HttpTransportFactory {
         self.client_with_gate(None)
     }
 
-    /// The same client, carrying the gate key on **every** request it sends.
+    /// The same client, carrying the gate's `Bearer` token on **every** request
+    /// it sends.
     ///
     /// A default header rather than a per-request one because this carrier has four
     /// request shapes — the `Auth` bootstrap, the health probe, the session's POST
     /// batch, and the `GET /api/stream` downlink — and the Hub refuses all four before it
-    /// reads a byte. Threading the key through four call sites would make "the
+    /// reads a byte. Threading the token through four call sites would make "the
     /// gate works except on the one path nobody remembered" a permanent possibility;
     /// the client cannot forget it.
     fn client_with_gate(&self, gate: Option<HeaderValue>) -> Result<Client, NodeError> {
@@ -262,7 +275,7 @@ impl HttpTransportFactory {
         }
         if let Some(gate) = gate {
             let mut headers = HeaderMap::new();
-            headers.insert(GATE_HEADER, gate);
+            headers.insert(reqwest::header::AUTHORIZATION, gate);
             builder = builder.default_headers(headers);
         }
         builder
@@ -277,14 +290,13 @@ impl TransportFactory for HttpTransportFactory {
         &self,
         endpoint: &HubEndpoint,
     ) -> BoxFuture<'static, Result<Arc<dyn HubTransport>, NodeError>> {
-        // §9.3: this Hub's key, or nothing when this Hub is ungated. Resolved here
-        // because `open` is the one place that knows *which* Hub this transport will
-        // talk to; a factory-wide key would send hub-a's secret to hub-b.
-        let client = self.client_with_gate(gate_header(self.gates.for_hub(&endpoint.hub_id)));
-        // A second client with no default gate header, for the page-load prefix
-        // alone: the site is public, and a page load that presents the gate key
-        // on every subresource is a shape no browser produces.
-        let site_client = self.page_load_prefix.then(|| self.client_with_gate(None));
+        // §9.3: this Hub's derived gate token, or nothing when this Hub is ungated.
+        // Resolved here because `open` is the one place that knows *which* Hub this
+        // transport will talk to; a factory-wide key would send hub-a's secret to
+        // hub-b. One token per transport — and a transport is one session
+        // establishment — so every session presents its own value.
+        let client = self
+            .client_with_gate(self.gates.for_hub(&endpoint.hub_id).and_then(gate_bearer));
         let base = endpoint.url.trim_end_matches('/').to_string();
         let request_timeout = self.request_timeout;
         // R15: one profile per transport instance. A transport instance belongs to
@@ -293,7 +305,7 @@ impl TransportFactory for HttpTransportFactory {
         let carrier = self.profiles.select(&endpoint.hub_id, &endpoint.url);
         let path = path_for_carrier(carrier).unwrap_or(crate::transport_policy::BINARY_PATH);
         let user_agent = self.user_agent.clone();
-        let page_load_prefix = self.page_load_prefix;
+        let cookies = Arc::clone(&self.cookies);
         Box::pin(async move {
             let transport = HttpTransport {
                 client: client?,
@@ -302,11 +314,37 @@ impl TransportFactory for HttpTransportFactory {
                 carrier,
                 path,
                 user_agent,
-                page_load_prefix,
-                site_client: site_client.transpose()?,
-                page_load_done: Arc::new(AtomicBool::new(false)),
+                cookies,
             };
             Ok(Arc::new(transport) as Arc<dyn HubTransport>)
+        })
+    }
+
+    /// The decoy site's shell, once per session establishment.
+    ///
+    /// Best-effort and unauthenticated (the site is the deployment's public
+    /// face, §9.3): a dedicated client **without** the gate default header, so
+    /// the four shell requests look exactly like a browser's. Running here —
+    /// before any candidate opens a transport — is what keeps a hedged `Auth`
+    /// from producing two parallel page loads, the shape the 2026-11-03
+    /// capture flagged (F4).
+    fn prime_session(&self, endpoint: &HubEndpoint) -> BoxFuture<'static, ()> {
+        if !self.page_load_prefix {
+            return Box::pin(async {});
+        }
+        let site_client = self.client_with_gate(None);
+        let base = endpoint.url.trim_end_matches('/').to_string();
+        let user_agent = self
+            .user_agent
+            .clone()
+            .unwrap_or_else(|| {
+                crate::transport_policy::user_agent_value(None).expect("a static value")
+            });
+        let jar = Arc::clone(&self.cookies);
+        Box::pin(async move {
+            if let Ok(site_client) = site_client {
+                page_load_prefix(&site_client, &base, &user_agent, PREFIX_BUDGET, &jar).await;
+            }
         })
     }
 }
@@ -328,26 +366,9 @@ pub struct HttpTransport {
     path: &'static str,
     /// The stable application identifier, when one was configured.
     user_agent: Option<HeaderValue>,
-    /// Whether the session opens with the decoy site's shell
-    /// (TRAFFIC.md §5, second layer).
-    page_load_prefix: bool,
-    /// The client the shell fetch uses: the same one, minus the gate key.
-    ///
-    /// The site is the public face of the deployment (DESIGN.md §9.3), so a
-    /// browser asking for `/style.css` carries no gate credential — and the
-    /// session's own client carries the key as a **default header**, which means
-    /// every request it makes has it. Reusing that client for the prefix would
-    /// put `x-wsnet-gate` on four requests that do not need it, which is both a
-    /// worse shape than the one this prefix imitates and four more places the
-    /// key appears. `None` when the prefix is off.
-    site_client: Option<Client>,
-    /// Fires the shell fetch at most once per transport instance.
-    ///
-    /// A transport instance is one Hub session, so this is "once per session"
-    /// for the happy path; the flag exists for the other one — a failed `Auth`
-    /// is retried on the same transport, and refetching the page before every
-    /// retry would be a burst no browser produces.
-    page_load_done: Arc<AtomicBool>,
+    /// The shared first-visit cookie jar (C2.3): the shell's `Set-Cookie` is
+    /// echoed on every later request to this Hub, the way one browser would.
+    cookies: CookieJar,
 }
 
 impl HttpTransport {
@@ -393,6 +414,11 @@ impl HttpTransport {
         })
     }
 
+    /// The site's first-visit cookie for this Hub, when the shell was given one.
+    fn site_cookie(&self) -> Option<String> {
+        jar_value(&self.cookies, &self.base)
+    }
+
     /// The body of an *empty* carrier request on `carrier` (R15).
     ///
     /// `Carrier::Post` keeps the shipped zero-length body verbatim. A profile
@@ -415,7 +441,7 @@ impl HttpTransport {
         }
     }
 
-    /// Builds the `BindProof` header for one request.
+    /// Builds the `BindProof` cookie for one request.
     ///
     /// Section 4.4 makes the proof cover the method, the canonical path, the
     /// session identity, the channel, the *body hash*, and an expiry, and makes
@@ -423,7 +449,13 @@ impl HttpTransport {
     /// than once per session, which is why this cannot be a cached header map:
     /// a proof for an empty-body `GET /api/stream` must not be replayable onto a `POST /m`
     /// carrying a batch.
-    fn bind_headers(session: &BoundSession, method: &str, path: &str, body: &[u8]) -> HeaderMap {
+    fn bind_headers(
+        session: &BoundSession,
+        method: &str,
+        path: &str,
+        body: &[u8],
+        site_cookie: Option<&str>,
+    ) -> HeaderMap {
         let mut headers = HeaderMap::new();
         let now = unix_seconds();
         let proof = BindProof {
@@ -448,8 +480,18 @@ impl HttpTransport {
         };
         let mac = binding_mac(&session.bind_key, &target);
         let proof = BindProof { mac, ..proof };
-        if let Ok(value) = HeaderValue::from_str(&proof.encode()) {
-            headers.insert(BIND_PROOF_HEADER, value);
+        // The proof travels as the `Cookie: session=...` pair, not as a custom
+        // header: see `wsnet_session::bind` for why. The site's first-visit
+        // cookie, when the browser jar holds one, rides the same header — two
+        // pairs in one `Cookie` line is the shape every web app's fetch has.
+        let mut cookie = String::new();
+        if let Some(site) = site_cookie {
+            cookie.push_str(site);
+            cookie.push_str("; ");
+        }
+        cookie.push_str(&proof.encode());
+        if let Ok(value) = HeaderValue::from_str(&cookie) {
+            headers.insert(COOKIE, value);
         }
         headers
     }
@@ -489,7 +531,23 @@ struct ShellRequest {
     accept: &'static str,
     /// `Sec-Fetch-Dest`, the one header that says *why* the request was made.
     dest: &'static str,
+    /// `Sec-Fetch-Mode`. The document is a **navigation** — the only fetch kind
+    /// that ever says `navigate`; the 2026-11-03 capture shipped `no-cors` on
+    /// `dest=document`, a combination no browser produces and the single rule
+    /// `dest==document && mode!=navigate` was enough to flag the client.
+    mode: &'static str,
+    /// `Sec-Fetch-Site`. A typed/visited URL has no initiator site (`none`);
+    /// subresources discovered in the page are `same-origin`.
+    site: &'static str,
 }
+
+/// `Accept-Language` the shell requests carry.
+///
+/// A real browser sends it on every request, first or last of the content
+/// negotiation pair; its total absence was one of the F4 findings. Pinned to the
+/// same English locale a pinned-Chrome UA implies — a deployment that wants a
+/// different persona changes both together.
+const SHELL_ACCEPT_LANGUAGE: &str = "en-US,en;q=0.9";
 
 /// The four requests of a page load, in the order a browser makes them.
 /// This is the whole of TRAFFIC.md section 5's "页面加载前缀": the document,
@@ -501,21 +559,29 @@ const SHELL_REQUESTS: [ShellRequest; 4] = [
         path: "/",
         accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         dest: "document",
+        mode: "navigate",
+        site: "none",
     },
     ShellRequest {
         path: "/style.css",
         accept: "text/css,*/*;q=0.1",
         dest: "style",
+        mode: "no-cors",
+        site: "same-origin",
     },
     ShellRequest {
         path: "/app.js",
         accept: "*/*",
         dest: "script",
+        mode: "no-cors",
+        site: "same-origin",
     },
     ShellRequest {
         path: "/favicon.ico",
         accept: "image/avif,image/webp,image/apng,*/*;q=0.8",
         dest: "image",
+        mode: "no-cors",
+        site: "same-origin",
     },
 ];
 
@@ -544,6 +610,7 @@ pub(crate) async fn page_load_prefix(
     base: &str,
     user_agent: &HeaderValue,
     budget: Duration,
+    jar: &CookieJar,
 ) {
     let deadline = Instant::now() + budget;
     let referer = format!("{base}/");
@@ -558,13 +625,30 @@ pub(crate) async fn page_load_prefix(
             .get(url)
             .header(USER_AGENT, user_agent.clone())
             .header(ACCEPT, request.accept)
+            .header("accept-language", SHELL_ACCEPT_LANGUAGE)
             .header("sec-fetch-dest", request.dest)
-            .header("sec-fetch-mode", "no-cors")
-            .header("sec-fetch-site", "same-origin")
+            .header("sec-fetch-mode", request.mode)
+            .header("sec-fetch-site", request.site)
             .timeout(remaining);
-        // The document is the referrer; it does not refer to itself.
-        if request.path != "/" {
+        if request.path == "/" {
+            // A top-level navigation is the one fetch that carries these two:
+            // the user-initiator hint, and the "upgrade http→https" marker a
+            // real browser puts on every document load. `sec-fetch-*` metadata
+            // that contradicts `dest=document` was how the 2026-11-03 capture
+            // failed F4; the document is also the referrer and does not refer
+            // to itself.
+            builder = builder
+                .header("sec-fetch-user", "?1")
+                .header("upgrade-insecure-requests", "1");
+        } else {
+            // Subresources were discovered in the document, so they refer to it.
             builder = builder.header("referer", referer.clone());
+        }
+        // A browser that was handed a cookie on the first response carries it on
+        // every later request to the same origin — including the rest of this
+        // page load.
+        if let Some(cookie) = jar_value(jar, base) {
+            builder = builder.header(COOKIE, cookie);
         }
         match builder.send().await {
             // The body is read so the exchange completes the way a browser's
@@ -572,6 +656,10 @@ pub(crate) async fn page_load_prefix(
             // no page load has.
             Ok(response) => {
                 let status = response.status();
+                // A first-visit cookie is stored before the body is consumed:
+                // the next shell request — and every carrier request — echoes
+                // it, exactly as the browser's jar would.
+                store_set_cookies(jar, base, response.headers());
                 if let Err(error) = read_bounded_response(response, MAX_RESPONSE_BODY_BYTES).await {
                     debug!("page-load prefix: {} body unread: {error}", request.path);
                 } else {
@@ -585,6 +673,29 @@ pub(crate) async fn page_load_prefix(
     }
 }
 
+/// The cookie pair this origin has been given, if any.
+fn jar_value(jar: &CookieJar, base: &str) -> Option<String> {
+    jar.lock().expect("cookie jar").get(base).cloned()
+}
+
+/// Keeps the first cookie a response hands over. First-wins, like a browser's
+/// jar for a `Set-Cookie` the site never changes; a Hub only sets the pair when
+/// the request did not present one, so the first value is the sticky one.
+fn store_set_cookies(jar: &CookieJar, base: &str, headers: &HeaderMap) {
+    let Some(set_cookie) = headers.get(SET_COOKIE).and_then(|value| value.to_str().ok()) else {
+        return;
+    };
+    let Some(pair) = set_cookie.split(';').next() else {
+        return;
+    };
+    let pair = pair.trim();
+    if pair.is_empty() || !pair.contains('=') {
+        return;
+    }
+    let mut jar = jar.lock().expect("cookie jar");
+    jar.entry(base.to_string()).or_insert_with(|| pair.to_string());
+}
+
 impl HubTransport for HttpTransport {
     fn authenticate(&self, auth: Vec<u8>) -> BoxFuture<'static, Result<Vec<u8>, NodeError>> {
         let client = self.client.clone();
@@ -596,21 +707,15 @@ impl HubTransport for HttpTransport {
         // for the `binary` profile that is the shipped POST framing.
         let carrier = self.uplink_carrier();
         let user_agent = self.user_agent();
-        // TRAFFIC.md §5: a page load comes first, once per session, and the
-        // session's first authenticated write follows it. `swap` rather than a
-        // load/store pair so a retried `Auth` cannot start a second burst.
-        let prefix = (self.page_load_prefix && !self.page_load_done.swap(true, Ordering::SeqCst))
-            .then(|| {
-                (
-                    self.site_client.clone(),
-                    self.base.clone(),
-                    user_agent.clone(),
-                )
-            });
+        // The site's first-visit cookie, captured before the 'static future.
+        let site_cookie = self.site_cookie();
+        // The page load is NOT here. TRAFFIC.md §5 wants it once per session,
+        // but the Auth hedge runs two candidates in parallel and each used to
+        // own its own transport — so a hedged session opened **two** shells
+        // 237 ms apart (the 2026-11-03 capture, F4). The shell is now part of
+        // session establishment (`TransportFactory::prime_session`, node.rs),
+        // which runs once before any candidate exists.
         Box::pin(async move {
-            if let Some((Some(site), base, agent)) = prefix {
-                page_load_prefix(&site, &base, &agent, PREFIX_BUDGET).await;
-            }
             // Section 4.3 fixes the POST body as a carrier batch, so the `Auth`
             // record is length-prefixed rather than sent bare, and the reply is
             // read back through the same framing. The record itself stays
@@ -619,8 +724,14 @@ impl HubTransport for HttpTransport {
             let body = carrier
                 .encode(std::slice::from_ref(&auth))
                 .map_err(|error| NodeError::Transport(error.to_string()))?;
-            let response = client
-                .post(url)
+            // The bootstrap predates any session, but the browser jar does not:
+            // a cookie the page load was handed rides this request too.
+            let request = client.post(url);
+            let request = match site_cookie {
+                Some(cookie) => request.header(COOKIE, cookie),
+                None => request,
+            };
+            let response = request
                 .header(CONTENT_TYPE, carrier.content_type())
                 .header(USER_AGENT, user_agent)
                 .timeout(timeout)
@@ -667,6 +778,7 @@ impl HubTransport for HttpTransport {
         let downlink_carrier = self.carrier;
         let uplink_carrier = self.uplink_carrier();
         let user_agent = self.user_agent();
+        let site_cookie = self.site_cookie();
         Box::pin(async move {
             // One authenticated empty POST per bind attempt establishes actual
             // HTTP acceptance before any carrier is reported as attached.
@@ -706,6 +818,7 @@ impl HubTransport for HttpTransport {
                 uplink_carrier,
                 downlink_carrier,
                 user_agent: user_agent.clone(),
+                site_cookie: site_cookie.clone(),
             });
             spawn_sse_carrier(
                 client,
@@ -714,6 +827,7 @@ impl HubTransport for HttpTransport {
                 sse_ingress,
                 sse_active,
                 user_agent,
+                site_cookie,
             );
 
             Ok(vec![
@@ -751,7 +865,13 @@ impl HubTransport for HttpTransport {
         // signature covered `&[]` while the body was an empty document would be a
         // body-hash mismatch and would come back as the ordinary failure
         // appearance, exactly like a forged request.
-        let headers = Self::bind_headers(&session, "POST", path, &probe_body);
+        let headers = Self::bind_headers(
+            &session,
+            "POST",
+            path,
+            &probe_body,
+            self.site_cookie().as_deref(),
+        );
         Box::pin(async move {
             // Section 5.5 forbids treating a static page as proof of a working
             // proxy, so the check is an authenticated POST into the session
@@ -1028,6 +1148,7 @@ fn spawn_post_carrier(carrier_config: PostCarrierConfig) {
         uplink_carrier,
         downlink_carrier,
         user_agent,
+        site_cookie,
     } = carrier_config;
     let (control, data) = uplink.split();
     let control_inbound = inbound.clone();
@@ -1050,6 +1171,7 @@ fn spawn_post_carrier(carrier_config: PostCarrierConfig) {
         uplink_carrier,
         downlink_carrier,
         user_agent: user_agent.clone(),
+        site_cookie: site_cookie.clone(),
     }));
     tokio::spawn(run_post_lane(PostLane {
         client,
@@ -1064,6 +1186,7 @@ fn spawn_post_carrier(carrier_config: PostCarrierConfig) {
         uplink_carrier,
         downlink_carrier,
         user_agent,
+        site_cookie,
     }));
 }
 
@@ -1088,6 +1211,8 @@ struct PostCarrierConfig {
     downlink_carrier: Carrier,
     /// The stable application identifier (R15).
     user_agent: HeaderValue,
+    /// The site's first-visit cookie, when the shell was handed one (C2.3).
+    site_cookie: Option<String>,
 }
 
 /// Everything one POST lane loop is built from.
@@ -1109,6 +1234,8 @@ struct PostLane {
     downlink_carrier: Carrier,
     /// The stable application identifier (R15).
     user_agent: HeaderValue,
+    /// The site's first-visit cookie, when the shell was handed one (C2.3).
+    site_cookie: Option<String>,
 }
 
 /// How a POST lane decides to send an empty request when it has no uplink work.
@@ -1402,6 +1529,8 @@ struct PostAttemptContext<'a> {
     downlink_carrier: Carrier,
     /// The stable application identifier sent on every attempt.
     user_agent: &'a HeaderValue,
+    /// The site's first-visit cookie, when the shell was handed one (C2.3).
+    site_cookie: Option<&'a str>,
 }
 
 /// Sends one built batch and applies the attempt's outcome (R08 F1).
@@ -1507,6 +1636,7 @@ async fn run_post_lane(lane: PostLane) {
         uplink_carrier,
         downlink_carrier,
         user_agent,
+        site_cookie,
     } = lane;
     // The oldest not-yet-batched record, then the newer ones behind it (R08 F1).
     let mut pending: Option<LaneRecord> = None;
@@ -1544,6 +1674,7 @@ async fn run_post_lane(lane: PostLane) {
         uplink_carrier,
         downlink_carrier,
         user_agent: &user_agent,
+        site_cookie: site_cookie.as_deref(),
     };
     // R18O repair: the engine's own release edge, subscribed once before the loop. A
     // refused body can be released when the *peer-visible* terminal of every stream it
@@ -2235,7 +2366,8 @@ async fn post_attempt(
         // authentication strength.
         let method = if poll { "GET" } else { "POST" };
         let signed_bytes: &[u8] = if poll { b"" } else { body.bytes() };
-        let headers = HttpTransport::bind_headers(ctx.session, method, proof_path, signed_bytes);
+        let headers =
+            HttpTransport::bind_headers(ctx.session, method, proof_path, signed_bytes, ctx.site_cookie);
         // The owned body for THIS attempt: an accounted batch is frozen here, so
         // the charge happens at the first DATA handoff and an attempt whose body
         // is never polled (connection refused, cancelled, stale, closed gate)
@@ -2441,11 +2573,13 @@ fn spawn_sse_carrier(
     inbound: IngressSender,
     sse_active: Arc<AtomicBool>,
     user_agent: HeaderValue,
+    site_cookie: Option<String>,
 ) {
     tokio::spawn(async move {
         // A `GET` carries no body, so the proof commits to the hash of an empty
         // body and to the `/api/stream` path, which is what stops it being reused on `/m`.
-        let headers = HttpTransport::bind_headers(&session, "GET", "/api/stream", &[]);
+        let headers =
+            HttpTransport::bind_headers(&session, "GET", "/api/stream", &[], site_cookie.as_deref());
         let request = client
             .get(&url)
             .headers(headers)
@@ -2540,9 +2674,7 @@ mod tests {
             carrier,
             path: path_for_carrier(carrier).expect("a POST-shaped carrier"),
             user_agent: None,
-            page_load_prefix: false,
-            site_client: None,
-            page_load_done: Arc::new(AtomicBool::new(false)),
+            cookies: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
@@ -2603,13 +2735,15 @@ mod tests {
                 head.starts_with("POST /m HTTP/1.1\r\n"),
                 "the accepted POST must precede creation of the SSE carrier"
             );
-            let encoded = head
+            let cookie = head
                 .lines()
                 .filter_map(|line| line.split_once(':'))
-                .find(|(name, _)| name.eq_ignore_ascii_case(BIND_PROOF_HEADER))
-                .expect("the bind acceptance request must carry a proof")
+                .find(|(name, _)| name.trim().eq_ignore_ascii_case("cookie"))
+                .expect("the bind acceptance request must carry a cookie")
                 .1
                 .trim();
+            let encoded = wsnet_session::proof_from_cookie(cookie)
+                .expect("the cookie must carry the proof");
             let proof = BindProof::parse(encoded).unwrap();
             let session = bind_session();
             let target = BindTarget {
@@ -2640,9 +2774,7 @@ mod tests {
                 carrier: Carrier::Post,
                 path: crate::transport_policy::BINARY_PATH,
                 user_agent: None,
-                page_load_prefix: false,
-                site_client: None,
-                page_load_done: Arc::new(AtomicBool::new(false)),
+                cookies: Arc::new(Mutex::new(HashMap::new())),
             },
             server,
         )
@@ -3415,6 +3547,7 @@ mod tests {
             downlink_carrier: Carrier::Post,
             user_agent: &crate::transport_policy::user_agent_value(None)
                 .expect("the build's own identifier is a legal header value"),
+            site_cookie: None,
         };
         let outcome = tokio::time::timeout(
             Duration::from_millis(300),
@@ -4026,9 +4159,7 @@ mod tests {
             carrier: Carrier::Post,
             path: crate::transport_policy::BINARY_PATH,
             user_agent: None,
-            page_load_prefix: false,
-            site_client: None,
-            page_load_done: Arc::new(AtomicBool::new(false)),
+            cookies: Arc::new(Mutex::new(HashMap::new())),
         };
         let records = transport
             .health(session())
@@ -4083,9 +4214,7 @@ mod tests {
             carrier: Carrier::Post,
             path: crate::transport_policy::BINARY_PATH,
             user_agent: None,
-            page_load_prefix: false,
-            site_client: None,
-            page_load_done: Arc::new(AtomicBool::new(false)),
+            cookies: Arc::new(Mutex::new(HashMap::new())),
         };
         let error = transport
             .health(session())
@@ -4120,9 +4249,7 @@ mod tests {
             carrier: Carrier::Post,
             path: crate::transport_policy::BINARY_PATH,
             user_agent: None,
-            page_load_prefix: false,
-            site_client: None,
-            page_load_done: Arc::new(AtomicBool::new(false)),
+            cookies: Arc::new(Mutex::new(HashMap::new())),
         };
         assert!(transport.health(session()).await.unwrap().is_empty());
         serving.await.expect("the test server finished");
@@ -4162,9 +4289,7 @@ mod tests {
             carrier: Carrier::Post,
             path: crate::transport_policy::BINARY_PATH,
             user_agent: None,
-            page_load_prefix: false,
-            site_client: None,
-            page_load_done: Arc::new(AtomicBool::new(false)),
+            cookies: Arc::new(Mutex::new(HashMap::new())),
         };
         let decoded = transport
             .health(session())
@@ -4217,9 +4342,7 @@ mod tests {
             carrier: Carrier::Post,
             path: crate::transport_policy::BINARY_PATH,
             user_agent: None,
-            page_load_prefix: false,
-            site_client: None,
-            page_load_done: Arc::new(AtomicBool::new(false)),
+            cookies: Arc::new(Mutex::new(HashMap::new())),
         };
         let error = transport
             .health(session())
@@ -4285,9 +4408,7 @@ mod tests {
             carrier: Carrier::Post,
             path: crate::transport_policy::BINARY_PATH,
             user_agent: None,
-            page_load_prefix: false,
-            site_client: None,
-            page_load_done: Arc::new(AtomicBool::new(false)),
+            cookies: Arc::new(Mutex::new(HashMap::new())),
         };
         let error = transport
             .health(session())
@@ -4401,9 +4522,13 @@ mod tests {
         true
     }
 
-    /// A transport whose first four requests are the shell and whose fifth is the
-    /// `Auth` bootstrap, plus the heads the fake Hub recorded.
-    async fn prefix_rig(enabled: bool) -> (HttpTransport, Seen, Vec<u8>) {
+    /// A factory wired against the fake Hub — gate key included, exactly as the
+    /// node builds it — plus the heads the fake Hub recorded. The shell, when
+    /// enabled, is driven through `prime_session`, the path session
+    /// establishment actually takes.
+    async fn prefix_rig(
+        enabled: bool,
+    ) -> (HttpTransportFactory, HubEndpoint, Seen, Vec<u8>) {
         let auth_reply = post::encode(std::slice::from_ref(&vec![0x7a_u8; 16]))
             .expect("a carrier batch carrying one record");
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
@@ -4421,27 +4546,16 @@ mod tests {
             }
         });
 
-        // A gated client for the carrier, and — when the prefix is on — a plain
-        // one for the site, exactly as `open` builds them.
-        let mut gate = HeaderMap::new();
-        gate.insert(GATE_HEADER, HeaderValue::from_static("test-gate-key"));
-        let gated = Client::builder()
-            .default_headers(gate)
-            .build()
-            .expect("a gated client");
-        let plain = Client::new();
-        let transport = HttpTransport {
-            client: gated,
-            base: format!("http://{addr}"),
-            request_timeout: Duration::from_secs(5),
-            carrier: Carrier::Post,
-            path: crate::transport_policy::BINARY_PATH,
-            user_agent: None,
-            page_load_prefix: enabled,
-            site_client: enabled.then_some(plain),
-            page_load_done: Arc::new(AtomicBool::new(false)),
+        let factory = HttpTransportFactory::default()
+            .with_page_load_prefix(enabled)
+            .with_gates(GateKeys::new().with("hub-a", "test-gate-key"));
+        let endpoint = HubEndpoint {
+            hub_id: "hub-a".to_string(),
+            url: format!("http://{addr}"),
+            key_id: "k-1".to_string(),
+            priority: 1,
         };
-        (transport, seen, auth_reply)
+        (factory, endpoint, seen, auth_reply)
     }
 
     fn request_line(head: &str) -> &str {
@@ -4460,7 +4574,9 @@ mod tests {
     /// first authenticated write comes *after* it.
     #[tokio::test]
     async fn the_page_load_prefix_runs_before_the_first_carrier_request() {
-        let (transport, seen, reply) = prefix_rig(true).await;
+        let (factory, endpoint, seen, reply) = prefix_rig(true).await;
+        factory.prime_session(&endpoint).await;
+        let transport = factory.open(&endpoint).await.expect("a transport");
         let got = transport
             .authenticate(vec![0x11_u8; 8])
             .await
@@ -4492,7 +4608,7 @@ mod tests {
             header_of(&heads[0], "referer").is_none(),
             "the document does not refer to itself"
         );
-        let base = transport.base.clone();
+        let base = endpoint.url.clone();
         for head in &heads[1..4] {
             assert_eq!(
                 header_of(head, "referer"),
@@ -4505,24 +4621,53 @@ mod tests {
         assert_eq!(header_of(&heads[3], "sec-fetch-dest"), Some("image"));
         assert_eq!(header_of(&heads[0], "sec-fetch-dest"), Some("document"));
 
+        // The fetch semantics are the browser's own, not a made-up blend. A
+        // top-level navigation is the *only* fetch that says `navigate` — the
+        // 2026-11-03 capture shipped `document + no-cors + same-origin`, a
+        // combination no browser produces (F4) — and it is the only fetch that
+        // carries the user hint and the https-upgrade marker.
+        assert_eq!(header_of(&heads[0], "sec-fetch-mode"), Some("navigate"));
+        assert_eq!(header_of(&heads[0], "sec-fetch-site"), Some("none"));
+        assert_eq!(header_of(&heads[0], "sec-fetch-user"), Some("?1"));
+        assert_eq!(
+            header_of(&heads[0], "upgrade-insecure-requests"),
+            Some("1")
+        );
+        for head in &heads[1..4] {
+            assert_eq!(header_of(head, "sec-fetch-mode"), Some("no-cors"));
+            assert_eq!(header_of(head, "sec-fetch-site"), Some("same-origin"));
+            assert!(
+                header_of(head, "sec-fetch-user").is_none(),
+                "subresources are not user-initiated navigations: {head}"
+            );
+            assert!(header_of(head, "upgrade-insecure-requests").is_none());
+        }
+        // A real browser content-negotiates language on every request; a client
+        // that never does is one more rule keyed on a missing header.
+        for head in &heads[..4] {
+            assert!(
+                header_of(head, "accept-language").is_some(),
+                "a browser sends Accept-Language on every request: {head}"
+            );
+        }
+
         // The site is the public face of the deployment (DESIGN.md §9.3): the
         // prefix carries no session credential and no gate key, or it would be
         // four authenticated reads of a public page. The carrier request *does*
         // carry the gate key, so this assertion is not vacuous.
         for head in &heads[..4] {
             assert!(
-                header_of(head, "bindproof").is_none(),
+                header_of(head, "cookie").is_none(),
                 "the prefix is not a bound carrier request: {head}"
             );
             assert!(
-                header_of(head, GATE_HEADER).is_none(),
-                "the prefix carries no gate key: {head}"
+                header_of(head, "authorization").is_none(),
+                "the prefix carries no gate token: {head}"
             );
         }
-        assert_eq!(
-            header_of(&heads[4], GATE_HEADER),
-            Some("test-gate-key"),
-            "the carrier request itself still presents the gate key"
+        assert!(
+            header_of(&heads[4], "authorization").is_some(),
+            "the carrier request itself still presents the gate token"
         );
         // The one stable application identifier is used everywhere, including
         // the prefix: a page load under a different agent than the session's API
@@ -4535,7 +4680,9 @@ mod tests {
     /// before the prefix existed: the bootstrap is the first request.
     #[tokio::test]
     async fn without_the_prefix_the_bootstrap_is_the_first_request() {
-        let (transport, seen, _reply) = prefix_rig(false).await;
+        let (factory, endpoint, seen, _reply) = prefix_rig(false).await;
+        factory.prime_session(&endpoint).await;
+        let transport = factory.open(&endpoint).await.expect("a transport");
         transport
             .authenticate(vec![0x11_u8; 8])
             .await
@@ -4553,18 +4700,25 @@ mod tests {
         assert_eq!(request_line(&heads[0]), "POST /m HTTP/1.1");
     }
 
-    /// A retried `Auth` does not refetch the page: one session opens one page.
+    /// The shell belongs to the session, not to a candidate: one establishment
+    /// primes once, and both hedged `Auth` candidates follow the same page
+    /// load. The 2026-11-03 capture caught the old shape — a shell per
+    /// candidate, two parallel page loads 237 ms apart (F4).
     #[tokio::test]
-    async fn a_retried_bootstrap_does_not_refetch_the_page() {
-        let (transport, seen, _reply) = prefix_rig(true).await;
-        transport
+    async fn a_hedged_session_loads_the_shell_once() {
+        let (factory, endpoint, seen, _reply) = prefix_rig(true).await;
+        // One establishment: the preamble runs once, then both candidates open.
+        factory.prime_session(&endpoint).await;
+        let first = factory.open(&endpoint).await.expect("candidate one");
+        let second = factory.open(&endpoint).await.expect("candidate two");
+        first
             .authenticate(vec![0x11_u8; 8])
             .await
-            .expect("the first bootstrap");
-        transport
-            .authenticate(vec![0x11_u8; 8])
+            .expect("the winner's bootstrap");
+        second
+            .authenticate(vec![0x22_u8; 8])
             .await
-            .expect("the retried bootstrap");
+            .expect("the loser's bootstrap");
         let heads = seen.lock().expect("the recorder").clone();
         let lines: Vec<&str> = heads.iter().map(|head| request_line(head)).collect();
         assert_eq!(
@@ -4577,7 +4731,7 @@ mod tests {
                 "POST /m HTTP/1.1",
                 "POST /m HTTP/1.1",
             ],
-            "the retry adds a write, not a second page load: {lines:?}"
+            "one page load shared by two candidates: {lines:?}"
         );
     }
 }

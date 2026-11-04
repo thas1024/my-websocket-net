@@ -17,9 +17,9 @@
 //!
 //! Section 6.6 requires that any profile assessment keep the TLS extensions, ALPN,
 //! HTTP version and User-Agent consistent, and forbids per-request browser-header
-//! churn. The User-Agent here is one stable application identifier per process —
-//! never a rotating browser string — and nothing in this module fabricates a
-//! browser fingerprint.
+//! churn. The User-Agent here is one stable value per process — the pinned Chrome
+//! default or the deployment's `[transport] user_agent`, never something this
+//! module rotates or derives per request.
 //!
 //! The paths are the canonical ones of DESIGN.md section 6.4 and of the Hub's own
 //! `ProfilePaths::default()`; `tests/r15_front.rs` asserts the two agree, so the
@@ -48,8 +48,21 @@ pub const SCRIPT_PATH: &str = "/static/app.js";
 /// The CSS profile path (DESIGN.md section 6.4, TRAFFIC.md section 2).
 pub const STYLE_PATH: &str = "/static/app.css";
 
-/// This build's stable application identifier.
-pub const DEFAULT_USER_AGENT: &str = concat!("wsnet/", env!("CARGO_PKG_VERSION"));
+/// The `User-Agent` every carrier request carries when the deployment does not
+/// configure one (`[transport] user_agent` overrides it).
+///
+/// The shipped default is a **pinned desktop-Chrome string**, updated by hand
+/// when Chrome moves on — never derived from this workspace's version, and never
+/// rotated per request or per session. Section 6.6 still requires one stable
+/// value for the session's whole lifetime; what changed is *which* stable value
+/// the build ships: a product-named `wsnet/<version>` named the tool on the wire
+/// (the 2026-11-03 MITM capture saw it on every one of 187 requests), so the
+/// default now reads like the browser the surrounding traffic is shaped to
+/// resemble. The pinned string must stay within the configuration layer's own
+/// `user_agent` limit (128 bytes) so an unset key and a configured key can never
+/// disagree about admissibility.
+pub const DEFAULT_USER_AGENT: &str =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36";
 
 /// The carrier family one configured profile name means.
 pub fn carrier_for_profile(name: &str) -> Option<Carrier> {
@@ -330,10 +343,23 @@ mod tests {
         }
     }
 
+    /// The default is the pinned Chrome string, not a product-named identifier:
+    /// a product UA named this tool on the wire (the 2026-11-03 capture saw
+    /// `wsnet/<version>` on every request), so the default must never drift back
+    /// to one. It must also fit the configuration layer's own `user_agent` limit
+    /// (128 bytes), so an unset key and a configured key agree on admissibility.
     #[test]
-    fn the_user_agent_is_one_stable_value_and_control_characters_are_refused() {
+    fn the_default_user_agent_is_the_pinned_chrome_string() {
         let default = user_agent_value(None).unwrap();
-        assert!(default.to_str().unwrap().starts_with("wsnet/"));
+        let text = default.to_str().unwrap();
+        assert!(text.starts_with("Mozilla/5.0 "), "{text}");
+        assert!(text.contains("Chrome/"), "{text}");
+        assert!(!text.contains("wsnet"), "{text}");
+        assert!(
+            text.len() <= 128,
+            "the pinned default must fit the config limit, got {} bytes",
+            text.len()
+        );
         assert_eq!(
             user_agent_value(Some("wsnet-test/1"))
                 .unwrap()

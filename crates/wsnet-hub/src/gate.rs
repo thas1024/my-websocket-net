@@ -24,10 +24,14 @@
 //!   field of a credential dialog is a mistake, not an attack. It is also what the
 //!   portal page sends on its own `fetch` calls, once [`ENTER_PATH`] has handed it
 //!   the key.
-//! * `X-Wsnet-Gate: <key>` — for the native client, which sets its own headers and
-//!   would rather not base64 a secret into a log.
-//! * `?gate=<key>` on the WebSocket upgrade — the same deployment key, in the one
-//!   place a browser *can* put a credential on a handshake. See below.
+//! * `Authorization: Bearer <expiry>.<sid>.<tag>` — the native client. The token
+//!   is derived per session from the deployment key ([`wsnet_crypto::gate_token`]);
+//!   the key itself never appears in a header. The 2026-11-03 capture is why: the
+//!   old `X-Wsnet-Gate` header put the raw deployment key on every request as one
+//!   constant 64-hex value that survived Hub restarts — a deployment-wide
+//!   correlation tag, collectible by any observer forever.
+//! * `?gate=<key>` on the WebSocket upgrade — the browser page's presentation, in
+//!   the one place a browser *can* put a credential on a handshake. See below.
 //!
 //! There is deliberately no cookie. An earlier revision issued one from
 //! [`ENTER_PATH`], on the grounds that a cookie is the only credential a browser
@@ -61,7 +65,8 @@
 //! * log a format that omits the query string, or
 //! * put the gate key in the *fragment* when it is only ever read by the page, and
 //!   let the page lift it into the first upgrade's query string, or
-//! * keep using `X-Wsnet-Gate` for the native client, which needs no URL at all.
+//! * the native client presents `Authorization: Bearer <derived token>`, which
+//!   needs no URL at all (`wsnet_crypto::gate_token`).
 //!
 //! An earlier revision minted a 60-second single-use **carrier token** at
 //! `/api/carrier-token` and carried it in `Sec-WebSocket-Protocol`. It is gone:
@@ -79,9 +84,12 @@ use base64::Engine as _;
 use wsnet_config::{ConfigError, GateSection};
 use wsnet_crypto::mac;
 
-/// Header a non-browser client may use instead of `Authorization`.
-pub const GATE_HEADER: &str = "x-wsnet-gate";
-/// Query parameter a browser puts the same key in on a WebSocket upgrade.
+/// Query parameter a browser puts the gate key in on a WebSocket upgrade.
+///
+/// The old `X-Wsnet-Gate` header is gone (2026-11-03 hardening): a product-named
+/// header carrying the raw deployment key named the tool on the wire and never
+/// rotated. The native client now presents a per-session derived token as
+/// `Authorization: Bearer …` — see [`wsnet_crypto::gate_token`].
 pub const GATE_QUERY: &str = "gate";
 /// Realm shown in the browser's credential prompt. Deliberately not the `hub_id`:
 /// a prompt is shown before anyone has proven they may see this deployment.
@@ -232,23 +240,20 @@ impl Gate {
         }
     }
 
-    /// Whether this request carries the key in either of its two header
+    /// Whether this request carries the key in one of its three header
     /// presentations.
     ///
     /// A wrong key and no key are the same answer at the call site — the caller
     /// cannot tell them apart because it only ever sees `false` — which is what
-    /// keeps the deployment uninteresting to a scanner. There is no clock here
-    /// any more: the cookie that needed one is gone, and a header either holds the
-    /// key or it does not.
-    pub(crate) fn admits(&self, headers: &HeaderMap) -> bool {
+    /// keeps the deployment uninteresting to a scanner.
+    ///
+    /// `now_secs` expires the native client's derived token (the browser paths —
+    /// `Basic` and the upgrade query string — present the raw key, which has no
+    /// lifetime to check).
+    pub(crate) fn admits(&self, headers: &HeaderMap, now_secs: i64) -> bool {
         let Some(key) = self.key.as_deref() else {
             return true;
         };
-        if let Some(presented) = header_key(headers) {
-            if ct_eq(key.as_bytes(), presented.as_bytes()) {
-                return true;
-            }
-        }
         if let Some((user, password)) = basic_credentials(headers) {
             // Either half, so that a key typed into the wrong field of a browser's
             // credential dialog still works. Both halves are compared so the
@@ -256,6 +261,11 @@ impl Gate {
             let password_hit = ct_eq(key.as_bytes(), password.as_bytes());
             let user_hit = ct_eq(key.as_bytes(), user.as_bytes());
             if password_hit | user_hit {
+                return true;
+            }
+        }
+        if let Some(token) = bearer_token(headers) {
+            if wsnet_crypto::gate_token_verify(key, &token, now_secs) {
                 return true;
             }
         }
@@ -280,8 +290,10 @@ impl Gate {
 ///
 /// This is the presentation a browser uses: `WebSocket` can put nothing in a
 /// header, so `wss://hub.example.com/ws?gate=<key>` is how it carries the same
-/// credential the native client puts in `X-Wsnet-Gate`. Only the WebSocket carrier
-/// reads it, and only the gate middleware asks — the key is never echoed back.
+/// credential the native client carries as `Authorization: Bearer <derived token>`
+/// (the query parameter is the one presentation a `WebSocket` handshake can use).
+/// Only the WebSocket carrier reads it, and only the gate middleware asks — the
+/// key is never echoed back.
 pub(crate) fn query_key(query: Option<&str>) -> Option<String> {
     let query = query?;
     for pair in query.split('&') {
@@ -363,10 +375,16 @@ pub(crate) const CARRIER_PROTOCOL: &str = wsnet_transport::ws::CARRIER_SUBPROTOC
 /// the key move into the URL (`?gate=<key>`).
 pub(crate) const CARRIER_WS_PATH: &str = "/ws";
 
-/// The `X-Wsnet-Gate` presentation, if present and non-empty.
-fn header_key(headers: &HeaderMap) -> Option<String> {
-    let value = headers.get(GATE_HEADER)?.to_str().ok()?.trim();
-    (!value.is_empty()).then(|| value.to_string())
+/// The `Authorization: Bearer` presentation — the native client's derived
+/// gate token, if present and non-empty.
+fn bearer_token(headers: &HeaderMap) -> Option<String> {
+    let value = headers.get(AUTHORIZATION)?.to_str().ok()?.trim();
+    let (scheme, token) = value.split_once(' ')?;
+    if !scheme.eq_ignore_ascii_case("bearer") {
+        return None;
+    }
+    let token = token.trim();
+    (!token.is_empty()).then(|| token.to_string())
 }
 
 /// The `Authorization: Basic` presentation, decoded into its two halves.
@@ -440,6 +458,8 @@ mod tests {
     use axum::http::header::HeaderValue;
 
     const KEY: &str = "0123456789abcdef";
+    /// The wall clock the token-expiry checks run against.
+    const NOW: i64 = 1_000;
 
     fn gated() -> Gate {
         Gate {
@@ -474,7 +494,7 @@ mod tests {
         assert!(!gate.covers("/ws"));
         assert!(!gate.enter_active());
         assert!(!gate.peers_active());
-        assert!(gate.admits(&HeaderMap::new()));
+        assert!(gate.admits(&HeaderMap::new(), NOW));
     }
 
     #[test]
@@ -496,32 +516,65 @@ mod tests {
     #[test]
     fn a_keyless_request_is_refused() {
         let gate = gated();
-        assert!(!gate.admits(&HeaderMap::new()));
-        assert!(!gate.admits(&headers(&[(GATE_HEADER, "wrong")])));
-        assert!(!gate.admits(&headers(&[(AUTHORIZATION.as_str(), "Basic !!!")])));
+        assert!(!gate.admits(&HeaderMap::new(), NOW));
+        assert!(
+            !gate.admits(&headers(&[(AUTHORIZATION.as_str(), "Bearer 1234.aa.bb")]), NOW),
+            "a forged token shape is refused"
+        );
+        assert!(!gate.admits(&headers(&[(AUTHORIZATION.as_str(), "Basic !!!")]), NOW));
         // A cookie is not a presentation any more. It used to be, and the browser
         // remembers one for a year unless it is told otherwise, so this line is a
         // regression guard rather than a test of a live feature.
-        assert!(!gate.admits(&headers(&[("cookie", "wsnet_gate=1.00")])));
+        assert!(!gate.admits(&headers(&[("cookie", "wsnet_gate=1.00")]), NOW));
     }
 
     #[test]
     fn either_half_of_a_basic_pair_may_hold_the_key() {
         let gate = gated();
-        assert!(gate.admits(&headers(&[(AUTHORIZATION.as_str(), &basic("", KEY))])));
-        assert!(gate.admits(&headers(&[(AUTHORIZATION.as_str(), &basic(KEY, ""))])));
-        assert!(gate.admits(&headers(&[(AUTHORIZATION.as_str(), &basic("wsnet", KEY))])));
-        assert!(!gate.admits(&headers(&[(
-            AUTHORIZATION.as_str(),
-            &basic("wsnet", "nope")
-        )])));
+        assert!(gate.admits(&headers(&[(AUTHORIZATION.as_str(), &basic("", KEY))]), NOW));
+        assert!(gate.admits(&headers(&[(AUTHORIZATION.as_str(), &basic(KEY, ""))]), NOW));
+        assert!(gate.admits(
+            &headers(&[(AUTHORIZATION.as_str(), &basic("wsnet", KEY))]),
+            NOW
+        ));
+        assert!(!gate.admits(
+            &headers(&[(AUTHORIZATION.as_str(), &basic("wsnet", "nope"))]),
+            NOW
+        ));
     }
 
+    /// The native client's presentation is a *derived* token, not the key: the
+    /// deployment key itself never rides a header again (the 2026-11-03 capture
+    /// collected it as one constant value across Hub restarts).
     #[test]
-    fn the_header_presentation_works_without_base64() {
+    fn the_bearer_presentation_is_a_per_session_derived_token() {
         let gate = gated();
-        assert!(gate.admits(&headers(&[(GATE_HEADER, KEY)])));
-        assert!(gate.admits(&headers(&[(GATE_HEADER, &format!("  {KEY}  "))])));
+        let sid = wsnet_crypto::gate_token::fresh_sid();
+        let token = wsnet_crypto::gate_token::mint(KEY, NOW, 3_600, sid);
+        assert!(
+            gate.admits(&headers(&[(AUTHORIZATION.as_str(), &format!("Bearer {token}"))]), NOW),
+            "a freshly minted token is admitted"
+        );
+        // Still valid inside the window, refused one second past it.
+        assert!(gate.admits(
+            &headers(&[(AUTHORIZATION.as_str(), &format!("Bearer {token}"))]),
+            NOW + 3_600
+        ));
+        assert!(!gate.admits(
+            &headers(&[(AUTHORIZATION.as_str(), &format!("Bearer {token}"))]),
+            NOW + 3_601
+        ));
+        // A token minted by another deployment's key is not ours.
+        let foreign = wsnet_crypto::gate_token::mint("other-key", NOW, 3_600, sid);
+        assert!(!gate.admits(
+            &headers(&[(AUTHORIZATION.as_str(), &format!("Bearer {foreign}"))]),
+            NOW
+        ));
+        // The raw key is not a token.
+        assert!(
+            !gate.admits(&headers(&[(AUTHORIZATION.as_str(), &format!("Bearer {KEY}"))]), NOW),
+            "presenting the key as a bearer token is not a presentation"
+        );
     }
 
     #[test]
@@ -647,9 +700,13 @@ mod tests {
         // so the page's `WebSocket` could carry something — and it is gone: the
         // page keeps the key and presents it in the upgrade URL.
         let basic = headers(&[(AUTHORIZATION.as_str(), &basic("", KEY))]);
-        assert!(gate.admits(&basic));
-        assert!(gate.admits(&headers(&[(GATE_HEADER, KEY)])));
-        assert!(!gate.admits(&HeaderMap::new()));
+        assert!(gate.admits(&basic, NOW));
+        let token = wsnet_crypto::gate_token::mint(KEY, NOW, 60, [2u8; 16]);
+        assert!(gate.admits(
+            &headers(&[(AUTHORIZATION.as_str(), &format!("Bearer {token}"))]),
+            NOW
+        ));
+        assert!(!gate.admits(&HeaderMap::new(), NOW));
     }
 
     #[test]

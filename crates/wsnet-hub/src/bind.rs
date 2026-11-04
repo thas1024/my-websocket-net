@@ -13,30 +13,41 @@
 //! request from being replayed onto another; the canonical path is signed for the
 //! same reason, which is what makes a proof for `/m` unusable on `/static/app.html`.
 //!
-//! The header is a semicolon-separated `key=value` list so that the proof carries
-//! its own session id:
+//! The proof travels as one opaque `Cookie` pair:
 //!
 //! ```text
-//! BindProof: v=v1;sid=<32 hex>;channel=<32 hex>;nonce=<32 hex>;expires=<unix>;mac=<64 hex>
+//! Cookie: session=<base64(v1 || sid || channel || nonce || expires || mac)>
 //! ```
 //!
 //! Section 4.4 does not fix the header's syntax, only its fields and its MAC
-//! input. Carrying `sid` *inside* the proof (rather than in a second header) keeps
-//! the credential in one place and makes "the proof names the session it was made
-//! for" a property of the signed bytes.
+//! input. Carrying `sid` *inside* the proof keeps the credential in one place and
+//! makes "the proof names the session it was made for" a property of the signed
+//! bytes. The encoding is deliberately **opaque**: the 2026-11-03 capture showed
+//! the old `k=v;k=v` spelling as the request's *first* header, its field names
+//! (`sid/channel/nonce/mac`) advertising the protocol's anti-replay structure to
+//! anyone who could read headers. A named cookie with a base64 value is the one
+//! credential-shaped header a browser sends without being remarkable, and the
+//! name says nothing about what is inside.
 
 use std::collections::HashMap;
 
+use base64::Engine as _;
 use sha2::{Digest, Sha256};
 use wsnet_auth_store::Now;
 use wsnet_crypto::{bind_mac, verify_bind_mac, SignedFields};
 use wsnet_limits::BIND_PROOF_TTL_SECS;
 
-/// The request header carrying a [`BindProof`].
-pub const BIND_PROOF_HEADER: &str = "bindproof";
+/// The cookie the proof rides in (`Cookie: <name>=<base64 proof>`).
+///
+/// A cookie, not a custom header: a product-named header is a sentence about the
+/// client, a session cookie is a sentence about every web app ever written.
+pub const BIND_PROOF_COOKIE: &str = "session";
 
-/// The only accepted proof version.
-pub const BIND_PROOF_VERSION: &str = "v1";
+/// The wire-format version byte packed as the first byte of the cookie value.
+const WIRE_VERSION: u8 = 1;
+
+/// Packed wire size: version + three 16-byte ids + 8-byte expiry + 32-byte MAC.
+const WIRE_LEN: usize = 1 + 16 + 16 + 16 + 8 + 32;
 
 /// Bounded number of retained `bind_nonce` records.
 ///
@@ -49,9 +60,6 @@ pub const BIND_NONCE_MAX: usize = 65_536;
 /// Errors while reading a proof header.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum BindProofError {
-    /// A required field was absent.
-    #[error("bind proof is missing the `{0}` field")]
-    MissingField(&'static str),
     /// A field was present but not the expected value.
     #[error("bind proof field `{field}` is not {expected}")]
     BadField {
@@ -63,9 +71,6 @@ pub enum BindProofError {
     /// The header carried a version this build does not speak.
     #[error("bind proof version `{0}` is not supported")]
     UnsupportedVersion(String),
-    /// The same key appeared twice, which makes the encoding ambiguous.
-    #[error("bind proof repeats the `{0}` field")]
-    DuplicateField(&'static str),
 }
 
 /// Everything a `BindProof` MAC commits to (section 4.4).
@@ -150,102 +155,75 @@ pub struct BindProof {
 }
 
 impl BindProof {
-    /// Renders the header value.
+    /// Renders the `Cookie` pair this proof travels in.
     pub fn encode(&self) -> String {
+        let mut bytes = Vec::with_capacity(WIRE_LEN);
+        bytes.push(WIRE_VERSION);
+        bytes.extend_from_slice(&self.session_id);
+        bytes.extend_from_slice(&self.channel_id);
+        bytes.extend_from_slice(&self.bind_nonce);
+        bytes.extend_from_slice(&self.expires_at.to_be_bytes());
+        bytes.extend_from_slice(&self.mac);
         format!(
-            "v={BIND_PROOF_VERSION};sid={};channel={};nonce={};expires={};mac={}",
-            hex::encode(self.session_id),
-            hex::encode(self.channel_id),
-            hex::encode(self.bind_nonce),
-            self.expires_at,
-            hex::encode(self.mac),
+            "{BIND_PROOF_COOKIE}={}",
+            base64::engine::general_purpose::STANDARD.encode(bytes)
         )
     }
 
-    /// Parses a header value.
+    /// Parses the `Cookie` pair produced by [`Self::encode`].
     ///
-    /// Unknown keys are rejected rather than ignored: a proof that carries a field
-    /// this build does not sign is a proof from a different protocol version, and
-    /// accepting it would mean accepting bytes nobody authenticated.
+    /// Every malformed shape is a refusal, never a best-effort repair: a proof
+    /// that decodes differently than it was signed is bytes nobody authenticated.
     pub fn parse(value: &str) -> Result<BindProof, BindProofError> {
-        let mut version: Option<&str> = None;
-        let mut sid: Option<[u8; 16]> = None;
-        let mut channel: Option<[u8; 16]> = None;
-        let mut nonce: Option<[u8; 16]> = None;
-        let mut expires: Option<i64> = None;
-        let mut mac: Option<[u8; 32]> = None;
-
-        for part in value.split(';') {
-            let (key, raw) = part.split_once('=').ok_or(BindProofError::BadField {
+        let encoded = value.trim();
+        let prefix = format!("{BIND_PROOF_COOKIE}=");
+        let encoded = encoded
+            .strip_prefix(&prefix)
+            .ok_or(BindProofError::BadField {
                 field: "field",
-                expected: "a `key=value` pair",
+                expected: "the `session=<base64>` pair",
             })?;
-            match key.trim() {
-                // The version is checked as soon as it is seen: a header from a
-                // different version may encode every other field differently, so
-                // parsing it first would be reading a shape nobody agreed on.
-                "v" | "version" => {
-                    let value = raw.trim();
-                    if value != BIND_PROOF_VERSION {
-                        return Err(BindProofError::UnsupportedVersion(value.to_string()));
-                    }
-                    version = Some(value);
-                }
-                "sid" => set_once(&mut sid, "sid", parse_hex::<16>("sid", raw)?)?,
-                "channel" => set_once(&mut channel, "channel", parse_hex::<16>("channel", raw)?)?,
-                "nonce" => set_once(&mut nonce, "nonce", parse_hex::<16>("nonce", raw)?)?,
-                "expires" => {
-                    let value =
-                        raw.trim()
-                            .parse::<i64>()
-                            .map_err(|_| BindProofError::BadField {
-                                field: "expires",
-                                expected: "a decimal Unix timestamp",
-                            })?;
-                    set_once(&mut expires, "expires", value)?;
-                }
-                "mac" => set_once(&mut mac, "mac", parse_hex::<32>("mac", raw)?)?,
-                _ => {
-                    return Err(BindProofError::BadField {
-                        field: "field",
-                        expected: "one of v, sid, channel, nonce, expires, mac",
-                    })
-                }
-            }
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(encoded)
+            .map_err(|_| BindProofError::BadField {
+                field: "field",
+                expected: "standard base64",
+            })?;
+        if bytes.len() != WIRE_LEN {
+            return Err(BindProofError::BadField {
+                field: "field",
+                expected: "the fixed width this version defines",
+            });
         }
-
-        match version.ok_or(BindProofError::MissingField("v"))? {
-            BIND_PROOF_VERSION => {}
-            other => return Err(BindProofError::UnsupportedVersion(other.to_string())),
+        if bytes[0] != WIRE_VERSION {
+            return Err(BindProofError::UnsupportedVersion(bytes[0].to_string()));
         }
-
+        let take = |at: usize| -> [u8; 16] { bytes[at..at + 16].try_into().expect("a 16-byte slice") };
         Ok(BindProof {
-            session_id: sid.ok_or(BindProofError::MissingField("sid"))?,
-            channel_id: channel.ok_or(BindProofError::MissingField("channel"))?,
-            bind_nonce: nonce.ok_or(BindProofError::MissingField("nonce"))?,
-            expires_at: expires.ok_or(BindProofError::MissingField("expires"))?,
-            mac: mac.ok_or(BindProofError::MissingField("mac"))?,
+            session_id: take(1),
+            channel_id: take(17),
+            bind_nonce: take(33),
+            expires_at: i64::from_be_bytes(bytes[49..57].try_into().expect("an 8-byte slice")),
+            mac: bytes[57..89].try_into().expect("a 32-byte slice"),
         })
     }
 }
 
-fn set_once<T>(slot: &mut Option<T>, field: &'static str, value: T) -> Result<(), BindProofError> {
-    if slot.is_some() {
-        return Err(BindProofError::DuplicateField(field));
+/// Extracts the presented proof from a `Cookie` header's value.
+///
+/// The proof may share the header with other cookies, exactly as a browser's
+/// would; only this deployment's pair is read, and it is returned whole —
+/// exactly the shape [`BindProof::parse`] consumes.
+pub fn proof_from_cookie(header_value: &str) -> Option<&str> {
+    for pair in header_value.split(';') {
+        let pair = pair.trim();
+        if let Some((name, _)) = pair.split_once('=') {
+            if name.trim() == BIND_PROOF_COOKIE {
+                return Some(pair);
+            }
+        }
     }
-    *slot = Some(value);
-    Ok(())
-}
-
-fn parse_hex<const N: usize>(field: &'static str, raw: &str) -> Result<[u8; N], BindProofError> {
-    let bytes = hex::decode(raw.trim()).map_err(|_| BindProofError::BadField {
-        field,
-        expected: "lowercase hex",
-    })?;
-    bytes.try_into().map_err(|_| BindProofError::BadField {
-        field,
-        expected: "the fixed width this version defines",
-    })
+    None
 }
 
 /// How many claims may pass between two pruning passes.
@@ -360,55 +338,64 @@ mod tests {
         assert_eq!(BindProof::parse(&text).unwrap(), proof);
     }
 
+    /// The opaque encoding carries no field names: what an observer sees is a
+    /// base64 blob in a session cookie, nothing that spells out the protocol.
     #[test]
-    fn a_missing_or_unknown_field_is_refused() {
-        let hex16 = "00".repeat(16);
-        let hex32 = "00".repeat(32);
+    fn the_wire_value_spells_out_nothing() {
+        let text = proof(1_700_000_030).encode();
+        assert!(text.starts_with("session="), "{text}");
+        let value = text.trim_start_matches("session=");
+        for word in ["v=v1", "sid=", "channel=", "nonce=", "expires=", "mac="] {
+            assert!(!value.contains(word), "{word} must not leak: {text}");
+        }
+    }
 
-        // A well-formed header missing its MAC.
-        assert!(matches!(
-            BindProof::parse(&format!(
-                "v=v1;sid={hex16};channel={hex16};nonce={hex16};expires=1"
-            )),
-            Err(BindProofError::MissingField("mac"))
-        ));
-        // An unknown field, which a different version might have signed.
-        assert!(matches!(
-            BindProof::parse(&format!(
-                "v=v1;sid={hex16};channel={hex16};nonce={hex16};expires=1;mac={hex32};extra=1"
-            )),
-            Err(BindProofError::BadField { .. })
-        ));
-        // Repeated fields are ambiguous rather than last-wins.
-        assert!(matches!(
-            BindProof::parse(&format!(
-                "v=v1;sid={hex16};sid={hex16};channel={hex16};nonce={hex16};expires=1;mac={hex32}"
-            )),
-            Err(BindProofError::DuplicateField("sid"))
-        ));
-        assert!(matches!(
-            BindProof::parse("v=v2;sid=00;channel=00;nonce=00;expires=1;mac=00"),
-            Err(BindProofError::UnsupportedVersion(_))
-        ));
+    #[test]
+    fn every_malformed_shape_is_refused() {
+        let proof = proof(1_700_000_030);
+        let text = proof.encode();
+        let bare = text.trim_start_matches("session=");
+
+        // Not the expected cookie pair at all.
         assert!(matches!(
             BindProof::parse("nonsense"),
             Err(BindProofError::BadField { .. })
         ));
+        // Not base64.
+        assert!(matches!(
+            BindProof::parse("session=!!!not-base64!!!"),
+            Err(BindProofError::BadField { .. })
+        ));
+        // Base64 but the wrong width.
+        let short = base64::engine::general_purpose::STANDARD.encode([0u8; 40]);
+        assert!(matches!(
+            BindProof::parse(&format!("session={short}")),
+            Err(BindProofError::BadField { .. })
+        ));
+        // The right width but a version nobody agreed on.
+        let mut wrong = base64::engine::general_purpose::STANDARD
+            .decode(bare)
+            .unwrap();
+        wrong[0] = 99;
+        let wrong = base64::engine::general_purpose::STANDARD.encode(wrong);
+        assert!(matches!(
+            BindProof::parse(&format!("session={wrong}")),
+            Err(BindProofError::UnsupportedVersion(_))
+        ));
+        // The real one round-trips.
+        assert_eq!(BindProof::parse(&text).unwrap(), proof);
     }
 
+    /// The proof may share its `Cookie` header with other cookies, exactly as a
+    /// browser's would.
     #[test]
-    fn a_wrong_width_field_is_refused() {
-        let text = format!(
-            "v=v1;sid={};channel=00;nonce=00;expires=1;mac=00",
-            "aa".repeat(16)
-        );
-        assert!(matches!(
-            BindProof::parse(&text),
-            Err(BindProofError::BadField {
-                field: "channel",
-                ..
-            })
-        ));
+    fn the_proof_is_found_among_other_cookies() {
+        let text = proof(1_700_000_030).encode();
+        let header = format!("theme=dark; {text}; _ga=GA1.2.1");
+        assert_eq!(proof_from_cookie(&header), Some(text.as_str()));
+        assert_eq!(proof_from_cookie("theme=dark"), None);
+        // What comes out is exactly what `parse` consumes.
+        assert!(BindProof::parse(proof_from_cookie(&header).unwrap()).is_ok());
     }
 
     /// Section 4.4: the MAC covers the method, the path, and the body hash, so a

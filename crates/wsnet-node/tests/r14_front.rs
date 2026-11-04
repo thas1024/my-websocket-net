@@ -22,7 +22,6 @@ use wsnet_config::{ClientConfig, ServerConfig};
 use wsnet_crypto::{open, seal, Direction, EnvelopeContext, PacketNoAllocator, Psk, SessionKeys};
 use wsnet_hub::{
     binding_mac, body_hash, BindProof, BindTarget, Hub, NodeSecrets, ProfilePaths,
-    BIND_PROOF_HEADER,
 };
 use wsnet_limits::BIND_PROOF_TTL_SECS;
 use wsnet_node::{HttpTransportFactory, Node, NodeOptions};
@@ -516,7 +515,7 @@ async fn post_bound(
 ) -> Result<(u16, Vec<u8>), String> {
     let response = client
         .post(format!("{front_url}{request_path}"))
-        .header(BIND_PROOF_HEADER, proof)
+        .header("Cookie", proof)
         .body(body)
         .send()
         .await
@@ -1208,7 +1207,7 @@ async fn run_curl_batch(
             .arg("--header")
             .arg(format!("X-R14-Tag: {}", spec.tag))
             .arg("--header")
-            .arg(format!("{BIND_PROOF_HEADER}: {}", spec.proof))
+            .arg(format!("Cookie: {}", spec.proof))
             .arg("--header")
             .arg("Content-Type: application/octet-stream")
             .arg("--data-binary")
@@ -2153,7 +2152,7 @@ allow = true
     let sse_response = client
         .get(format!("{}/api/stream", env.front_url))
         .header("X-R14-Tag", &sse_tag)
-        .header(BIND_PROOF_HEADER, sse_proof)
+        .header("Cookie", sse_proof)
         .send()
         .await
         .expect("open authenticated SSE through the real TLS frontend");
@@ -2224,7 +2223,7 @@ allow = true
     let sse_post_response = client
         .post(format!("{}/m", env.front_url))
         .header("X-R14-Tag", &sse_post_tag)
-        .header(BIND_PROOF_HEADER, sse_post_proof)
+        .header("Cookie", sse_post_proof)
         .header(CONTENT_TYPE, "application/octet-stream")
         .body(sse_body)
         .send()
@@ -2357,7 +2356,7 @@ allow = true
         let response = client
             .post(format!("{}{path}", env.front_url))
             .header("X-R14-Tag", &tag)
-            .header(BIND_PROOF_HEADER, proof)
+            .header("Cookie", proof)
             .header(CONTENT_TYPE, *content_type)
             .body(body)
             .send()
@@ -2565,7 +2564,7 @@ allow = true
         ws_tag.parse().expect("valid safe metadata tag"),
     );
     ws_request.headers_mut().insert(
-        BIND_PROOF_HEADER,
+        "cookie",
         ws_proof
             .parse()
             .expect("valid encoded BindProof header value"),

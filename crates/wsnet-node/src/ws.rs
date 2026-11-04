@@ -54,14 +54,14 @@ use wsnet_limits::{
 };
 use wsnet_session::{
     binding_mac, body_hash, AuditedSink, BindProof, BindTarget, Outbound, OutboundPayload,
-    PreparedInstance, RawStart, StartOutcome, SubmissionError, BIND_PROOF_HEADER,
+    PreparedInstance, RawStart, StartOutcome, SubmissionError,
 };
 
 use crate::carrier::{CarrierIo, CarrierKind, IngressSender, IngressTryError, StagedRecord};
 use crate::endpoint::{
     BoundSession, CarrierAccounting, HubEndpoint, HubTransport, TransportFactory,
 };
-use crate::gate::{gate_header, GateKeys, GATE_HEADER};
+use crate::gate::{gate_bearer, GateKeys};
 use crate::http::HttpTransportFactory;
 use crate::node::NodeError;
 use crate::{lock, BoxFuture};
@@ -193,10 +193,14 @@ impl TransportFactory for WsTransportFactory {
         let request_timeout = self.request_timeout;
         let user_agent = self.user_agent.clone();
         let roots = self.roots.clone();
-        // §9.3: this Hub's key, or nothing when this Hub is ungated. Resolved here
-        // because `open` is the one place that knows *which* Hub the transport will
-        // talk to; a factory-wide key would send hub-a's secret to hub-b.
-        let gate = gate_header(self.gates.for_hub(&endpoint.hub_id));
+        // §9.3: this Hub's derived gate token, or nothing when this Hub is ungated.
+        // Resolved here because `open` is the one place that knows *which* Hub the
+        // transport will talk to; a factory-wide key would send hub-a's secret to
+        // hub-b. One token per transport — one session establishment.
+        let gate = self
+            .gates
+            .for_hub(&endpoint.hub_id)
+            .and_then(gate_bearer);
         Box::pin(async move {
             let connector = connector_from_roots(&roots)?;
             let transport = WsTransport {
@@ -335,7 +339,7 @@ impl WsTransport {
             HeaderValue::from_static(wsnet_transport::ws::CARRIER_SUBPROTOCOL),
         );
         if let Some(gate) = &self.gate {
-            headers.insert(GATE_HEADER, gate.clone());
+            headers.insert(reqwest::header::AUTHORIZATION, gate.clone());
         }
     }
 
@@ -372,8 +376,10 @@ impl WsTransport {
         };
         let mac = binding_mac(&session.bind_key, &target);
         let proof = BindProof { mac, ..proof };
+        // The proof travels as the `Cookie: session=...` pair, not as a custom
+        // header: see `wsnet_session::bind` for why.
         if let Ok(value) = HeaderValue::from_str(&proof.encode()) {
-            headers.insert(BIND_PROOF_HEADER, value);
+            headers.insert(reqwest::header::COOKIE, value);
         }
         headers
     }
@@ -1449,11 +1455,11 @@ mod tests {
         let session = session();
         let headers = WsTransport::bind_headers(&session, "GET", "/ws", &[]);
         let value = headers
-            .get(BIND_PROOF_HEADER)
-            .expect("the proof header must be present")
+            .get(reqwest::header::COOKIE)
+            .expect("the proof cookie must be present")
             .to_str()
             .expect("a header value is ASCII");
-        let proof = BindProof::parse(value).expect("the header must be a v1 proof");
+        let proof = BindProof::parse(value).expect("the cookie must be a v1 proof");
         assert_eq!(proof.session_id, session.session_id);
 
         let target = BindTarget {
@@ -1485,8 +1491,8 @@ mod tests {
         let read = |headers: &HeaderMap| {
             BindProof::parse(
                 headers
-                    .get(BIND_PROOF_HEADER)
-                    .expect("proof")
+                    .get(reqwest::header::COOKIE)
+                    .expect("proof cookie")
                     .to_str()
                     .expect("ascii"),
             )
@@ -1504,29 +1510,37 @@ mod tests {
     /// only one of the two would leave the other answered as a path that does not
     /// exist, which is a connection that fails halfway through its own handshake.
     #[test]
-    fn the_gate_key_rides_on_every_upgrade() {
-        let key = "0123456789abcdef";
+    fn the_gate_token_rides_on_every_upgrade() {
+        // The deployment key never rides the wire; what a transport carries is
+        // the per-session derived token (`wsnet_crypto::gate_token`) that the
+        // factory minted for this Hub.
+        let token = wsnet_crypto::gate_token_mint(
+            "0123456789abcdef",
+            1_000,
+            3_600,
+            [9u8; 16],
+        );
         let gated = WsTransport {
-            gate: Some(HeaderValue::from_str(key).expect("a legal header value")),
+            gate: Some(HeaderValue::from_str(&token).expect("a legal header value")),
             ..transport()
         };
         let bootstrap = gated.bootstrap_request().expect("a bootstrap request");
         assert_eq!(
             bootstrap
                 .headers()
-                .get(GATE_HEADER)
+                .get(reqwest::header::AUTHORIZATION)
                 .and_then(|v| v.to_str().ok()),
-            Some(key),
-            "the bootstrap must carry the gate key"
+            Some(token.as_str()),
+            "the bootstrap must carry the gate token"
         );
         let bound = gated.bound_request(&session()).expect("a bound request");
         assert_eq!(
             bound
                 .headers()
-                .get(GATE_HEADER)
+                .get(reqwest::header::AUTHORIZATION)
                 .and_then(|v| v.to_str().ok()),
-            Some(key),
-            "a bound upgrade must carry the gate key too"
+            Some(token.as_str()),
+            "a bound upgrade must carry the gate token too"
         );
 
         // An ungated deployment sends no such header at all: the request must stay
@@ -1536,13 +1550,13 @@ mod tests {
             .bootstrap_request()
             .expect("a bootstrap request")
             .headers()
-            .get(GATE_HEADER)
+            .get(reqwest::header::AUTHORIZATION)
             .is_none());
         assert!(open
             .bound_request(&session())
             .expect("a bound request")
             .headers()
-            .get(GATE_HEADER)
+            .get(reqwest::header::AUTHORIZATION)
             .is_none());
     }
 

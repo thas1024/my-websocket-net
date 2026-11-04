@@ -361,4 +361,18 @@ pub trait TransportFactory: Send + Sync + 'static {
         &self,
         endpoint: &HubEndpoint,
     ) -> BoxFuture<'static, Result<Arc<dyn HubTransport>, NodeError>>;
+
+    /// The session's preamble, run **once per establishment**, before any
+    /// candidate opens a transport.
+    ///
+    /// This is where the decoy site's page-load prefix lives (TRAFFIC.md §5).
+    /// It must not run inside an `Auth` candidate: the hedge starts a second
+    /// candidate after 250 ms, so a preamble owned by a candidate is a preamble
+    /// a hedged session performs twice — two parallel page loads 237 ms apart
+    /// in the 2026-11-03 capture, a shape no browser produces. Best-effort by
+    /// contract: failures are swallowed and never delay authentication beyond
+    /// the preamble's own budget.
+    fn prime_session(&self, _endpoint: &HubEndpoint) -> BoxFuture<'static, ()> {
+        Box::pin(async {})
+    }
 }

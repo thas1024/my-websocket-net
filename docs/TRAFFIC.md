@@ -133,7 +133,9 @@ WebSocket 是聊天站点的标配，路径与子协议都不再点名任何东�
 （`/static/app.js` 等），`POST` 一律落在 `/api/events`。所以一次抓包看到的是
 "读一个静态资源 + 往一个 API 端点写"，而不是"往样式表里写"。两条请求各自的
 `BindProof` 覆盖自己的方法与路径，互不可重放（§4.4 的 MAC 含 method 与 path），
-换路径不损失任何认证强度。
+换路径不损失任何认证强度。证明本身是单个不透明的 `Cookie: session=<base64>` 对，
+不是自定义头——字段名不上线，观察者看到的是"一个带会话 Cookie 的请求"，而不是
+一份自报家门的反重放结构。
 
 响应也各按自己的路径编码：Hub 的 `serve_downlink` 用 `carrier_for_path(请求路径)`
 框响应，所以 `GET /static/app.css` 回一份 CSS 文档、`POST /api/events` 回一份 JSON

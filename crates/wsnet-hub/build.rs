@@ -56,6 +56,16 @@ fn main() {
     let target = std::env::var("TARGET").unwrap_or_else(|_| "unknown".to_string());
     println!("cargo:rustc-env=WSNET_BUILD_TARGET={target}");
 
+    // One build timestamp, rendered as the `Last-Modified` a static response
+    // carries. It is stable for the life of the binary — a restart does not
+    // change it, which is exactly what a real file server's `Last-Modified`
+    // looks like — and fresh per release build.
+    let build_epoch = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|since| since.as_secs())
+        .unwrap_or(0);
+    println!("cargo:rustc-env=WSNET_BUILD_HTTP_DATE={}", http_date(build_epoch));
+
     let mut assets = Vec::new();
     collect(&portal, "portal", &mut assets);
     collect(&extension, "extension", &mut assets);
@@ -238,6 +248,41 @@ fn content_type(path: &str) -> &'static str {
         "json" => "application/json",
         _ => "application/octet-stream",
     }
+}
+
+/// Renders an epoch as an RFC 7231 `IMF-fixdate` (`Wed, 04 Nov 2026 04:00:00 GMT`).
+///
+/// Hand-written because the build script has no date library, and the format is
+/// fixed: the weekday cycles from Thursday at the epoch, and the civil date is
+/// Howard Hinnant's `civil_from_days`, which is exact across the whole range a
+/// build timestamp can occupy.
+fn http_date(epoch: u64) -> String {
+    const WEEKDAYS: [&str; 7] = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"];
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    let days = epoch / 86_400;
+    let secs_of_day = epoch % 86_400;
+    // Days since 1970-03-01 shifted so the leap-day rule sits at the era boundary.
+    let z = days as i64 + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097); // [0, 146_096]
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365; // [0, 399]
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100); // [0, 365]
+    let mp = (5 * doy + 2) / 153; // [0, 11]
+    let day = (doy - (153 * mp + 2) / 5 + 1) as u32; // [1, 31]
+    let month = if mp < 10 { mp + 3 } else { mp - 9 } as usize; // [1, 12] -> index
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!(
+        "{}, {:02} {} {:04} {:02}:{:02}:{:02} GMT",
+        WEEKDAYS[(days % 7) as usize],
+        day,
+        MONTHS[month - 1],
+        year,
+        secs_of_day / 3600,
+        (secs_of_day % 3600) / 60,
+        secs_of_day % 60,
+    )
 }
 
 /// Rust accepts forward slashes on every platform; backslashes would need

@@ -16,4 +16,5 @@ hmac.workspace = true
 subtle.workspace = true
 zeroize.workspace = true
 rand.workspace = true
+hex.workspace = true
 thiserror.workspace = true

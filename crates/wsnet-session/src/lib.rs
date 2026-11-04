@@ -64,8 +64,8 @@ pub use recovery_budget::{
 
 #[cfg(feature = "registry")]
 pub use bind::{
-    binding_fields, binding_mac, body_hash, verify_binding_mac, BindProof, BindProofError,
-    BindProofRegistry, BindTarget, BIND_NONCE_MAX, BIND_PROOF_HEADER, BIND_PROOF_VERSION,
+    binding_fields, binding_mac, body_hash, proof_from_cookie, verify_binding_mac, BindProof,
+    BindProofError, BindProofRegistry, BindTarget, BIND_NONCE_MAX, BIND_PROOF_COOKIE,
     MAX_PROOF_LIFETIME_SECS,
 };
 pub use datagram::DatagramWindow;

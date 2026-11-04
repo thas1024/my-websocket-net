@@ -27,7 +27,7 @@ use wsnet_config::{ServerConfig, ServerSection};
 use wsnet_crypto::{open, seal, Direction, EnvelopeContext, PacketNoAllocator, Psk, SessionKeys};
 use wsnet_hub::{
     binding_mac, body_hash, BindProof, BindTarget, EntryLimits, Hub, HubTaskCounts, NodeSecrets,
-    ProfilePaths, BIND_PROOF_HEADER, CONTROL_SUBSCRIBER_SLOTS, DATA_POST_SUBSCRIBER_SLOTS,
+    ProfilePaths, CONTROL_SUBSCRIBER_SLOTS, DATA_POST_SUBSCRIBER_SLOTS,
     DOWNLINK_SUBSCRIBER_CAPACITY,
 };
 use wsnet_limits::{
@@ -800,7 +800,7 @@ impl NodeSession {
             server.addr,
             "POST",
             path,
-            &[(BIND_PROOF_HEADER, proof.as_str())],
+            &[("Cookie", proof.as_str())],
             &body,
         )
         .await
@@ -2008,7 +2008,7 @@ async fn bind_proofs_cannot_be_replayed_expired_or_moved_between_paths() {
             server.addr,
             "POST",
             "/m",
-            &[(BIND_PROOF_HEADER, proof.as_str())],
+            &[("Cookie", proof.as_str())],
             &empty,
         )
         .await;
@@ -2018,7 +2018,7 @@ async fn bind_proofs_cannot_be_replayed_expired_or_moved_between_paths() {
             server.addr,
             "POST",
             "/m",
-            &[(BIND_PROOF_HEADER, proof.as_str())],
+            &[("Cookie", proof.as_str())],
             &empty,
         )
         .await;
@@ -2029,7 +2029,7 @@ async fn bind_proofs_cannot_be_replayed_expired_or_moved_between_paths() {
             server.addr,
             "POST",
             "/m",
-            &[(BIND_PROOF_HEADER, expired.as_str())],
+            &[("Cookie", expired.as_str())],
             &empty,
         )
         .await;
@@ -2040,7 +2040,7 @@ async fn bind_proofs_cannot_be_replayed_expired_or_moved_between_paths() {
             server.addr,
             "POST",
             "/m",
-            &[(BIND_PROOF_HEADER, too_long.as_str())],
+            &[("Cookie", too_long.as_str())],
             &empty,
         )
         .await;
@@ -2053,7 +2053,7 @@ async fn bind_proofs_cannot_be_replayed_expired_or_moved_between_paths() {
             server.addr,
             "POST",
             "/m",
-            &[(BIND_PROOF_HEADER, page_proof.as_str())],
+            &[("Cookie", page_proof.as_str())],
             &page_body,
         )
         .await;
@@ -2065,7 +2065,7 @@ async fn bind_proofs_cannot_be_replayed_expired_or_moved_between_paths() {
             server.addr,
             "POST",
             PAGE_PATH,
-            &[(BIND_PROOF_HEADER, page_proof.as_str())],
+            &[("Cookie", page_proof.as_str())],
             &page_body,
         )
         .await;
@@ -2443,7 +2443,7 @@ async fn profile_paths_accept_their_own_encoding() {
                 server.addr,
                 "POST",
                 path,
-                &[(BIND_PROOF_HEADER, proof.as_str())],
+                &[("Cookie", proof.as_str())],
                 &body,
             )
             .await;
@@ -2495,7 +2495,7 @@ async fn profile_paths_answer_a_get_with_their_own_encoding() {
                 server.addr,
                 "GET",
                 path,
-                &[(BIND_PROOF_HEADER, proof.as_str())],
+                &[("Cookie", proof.as_str())],
                 b"",
             )
             .await;
@@ -2534,7 +2534,7 @@ async fn a_get_proof_is_not_an_uplink_proof() {
             server.addr,
             "POST",
             PAGE_PATH,
-            &[(BIND_PROOF_HEADER, get_proof.as_str())],
+            &[("Cookie", get_proof.as_str())],
             b"",
         )
         .await;
@@ -2549,7 +2549,7 @@ async fn a_get_proof_is_not_an_uplink_proof() {
             server.addr,
             "GET",
             PAGE_PATH,
-            &[(BIND_PROOF_HEADER, post_proof.as_str())],
+            &[("Cookie", post_proof.as_str())],
             b"",
         )
         .await;
@@ -2599,7 +2599,7 @@ async fn assert_idle_carrier_ends_on_supersession(websocket: bool) {
         let proof = old.proof("GET", "/api/stream", b"", 0x52);
         let mut conn = RawConn::connect(server.addr).await;
         conn.write(
-            format!("GET /api/stream HTTP/1.1\r\nHost: 127.0.0.1\r\n{BIND_PROOF_HEADER}: {proof}\r\n\r\n")
+            format!("GET /api/stream HTTP/1.1\r\nHost: 127.0.0.1\r\nCookie: {proof}\r\n\r\n")
                 .as_bytes(),
         )
         .await;
@@ -2924,7 +2924,7 @@ async fn sse_emits_a_well_formed_event_for_a_downlink_record() {
         let proof = node.proof("GET", "/api/stream", b"", 0x05);
         let mut conn = RawConn::connect(server.addr).await;
         conn.write(
-            format!("GET /api/stream HTTP/1.1\r\nHost: 127.0.0.1\r\n{BIND_PROOF_HEADER}: {proof}\r\n\r\n")
+            format!("GET /api/stream HTTP/1.1\r\nHost: 127.0.0.1\r\nCookie: {proof}\r\n\r\n")
                 .as_bytes(),
         )
         .await;
@@ -3061,7 +3061,7 @@ async fn a_resume_makes_the_hub_resend_the_missing_block_as_a_new_record() {
         let proof = node.proof("GET", "/api/stream", b"", 0x21);
         let mut conn = RawConn::connect(server.addr).await;
         conn.write(
-            format!("GET /api/stream HTTP/1.1\r\nHost: 127.0.0.1\r\n{BIND_PROOF_HEADER}: {proof}\r\n\r\n")
+            format!("GET /api/stream HTTP/1.1\r\nHost: 127.0.0.1\r\nCookie: {proof}\r\n\r\n")
                 .as_bytes(),
         )
         .await;
@@ -3436,7 +3436,7 @@ impl WebSocketClient {
         // The RFC 6455 example nonce decodes to exactly 16 bytes.
         let key = "dGhlIHNhbXBsZSBub25jZQ==";
         let proof = match proof {
-            Some(proof) => format!("{BIND_PROOF_HEADER}: {proof}\r\n"),
+            Some(proof) => format!("Cookie: {proof}\r\n"),
             None => String::new(),
         };
         conn.write(
@@ -3674,7 +3674,7 @@ async fn open_address_through_hub(
     let proof = node.proof("GET", "/api/stream", b"", tag.wrapping_add(0x40));
     let mut conn = RawConn::connect(server.addr).await;
     conn.write(
-        format!("GET /api/stream HTTP/1.1\r\nHost: 127.0.0.1\r\n{BIND_PROOF_HEADER}: {proof}\r\n\r\n")
+        format!("GET /api/stream HTTP/1.1\r\nHost: 127.0.0.1\r\nCookie: {proof}\r\n\r\n")
             .as_bytes(),
     )
     .await;
@@ -6891,7 +6891,7 @@ async fn r13_pre_auth_body_admission_precedes_the_body_read() {
             server.addr,
             "POST",
             "/m",
-            &[(BIND_PROOF_HEADER, "00000000")],
+            &[("Cookie", "00000000")],
             b"forged proof",
         )
         .await;

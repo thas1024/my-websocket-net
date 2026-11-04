@@ -21,12 +21,16 @@
 #![forbid(unsafe_code)]
 
 pub mod envelope;
+pub mod gate_token;
 pub mod keys;
 pub mod mac;
 pub mod packet_no;
 
 pub use envelope::{
     build_aad, build_nonce, open, seal, EnvelopeContext, EnvelopeError, OpenedEnvelope, AAD_DOMAIN,
+};
+pub use gate_token::{
+    fresh_sid, mint as gate_token_mint, verify as gate_token_verify, GATE_TOKEN_DOMAIN,
 };
 pub use keys::{Direction, KeyError, Psk, SessionKeys};
 pub use mac::{bind_mac, psk_mac, verify_bind_mac, verify_psk_mac, SignedFields, MAC_LEN};

@@ -150,12 +150,12 @@ K_bind = HKDF-Expand(PRK, "wsnet/v1/bind" || transcript, 32)
 
 sid 仅路由标识，不是 bearer 授权。Rust 客户端可自定义请求头，不受浏览器 EventSource 头部限制。
 
-- `/m` 未认证模式仅接受 Auth 引导；认证后每个 POST 带 sid 与 `BindProof` 请求头：`channel_id, bind_nonce, expires_at, mac`，MAC 使用 K_bind，绑定 method、规范化 path、hub/session/epoch、channel_id、body hash 与到期时间。有效期默认 30 秒且不超过会话到期；服务端验证并原子登记 bind_nonce，一次性使用；鉴权完成前不取出 sid 队列。
-- `/api/stream` GET 与已有会话 `/ws` upgrade 使用同一 BindProof（空 body hash）；每次重连用新 bind_nonce/channel_id。同会话 SSE 只允许一个活动订阅，替换先原子切 owner，再关闭旧订阅，不能让旧回调清除新 owner。
+- `/m` 未认证模式仅接受 Auth 引导；认证后每个 POST 带 sid 与 `BindProof`。证明以单个不透明 Cookie 对传输：`Cookie: session=<base64(v1 ‖ sid ‖ channel ‖ nonce ‖ expires ‖ mac)>`，共 89 字节，字段名不上线（2026-11-03 抓包确认旧 `k=v;k=v` 形式作为请求首行头暴露协议结构，已废弃）。MAC 使用 K_bind，绑定 method、规范化 path、hub/session/epoch、channel_id、body hash 与到期时间（sid 在被签名字节内，凭证自证所属会话）。有效期默认 30 秒且不超过会话到期；服务端验证并原子登记 bind_nonce，一次性使用；鉴权完成前不取出 sid 队列。
+- `/api/stream` GET 与已有会话 `/ws` upgrade 使用同一 BindProof（空 body hash，同一 Cookie 对）；每次重连用新 bind_nonce/channel_id。同会话 SSE 只允许一个活动订阅，替换先原子切 owner，再关闭旧订阅，不能让旧回调清除新 owner。
 - 新 `/ws` 可先完成合法标准升级，再在 5 秒内收一次 Auth Text（`{"t":"auth","d":"<base64>"}`）；此时没有业务权限。认证成功后才切业务记录帧（`{"t":"msg","d":"<base64>"}`）。SSE 不能用来上送 Auth。
 - `/m` 响应严格属于已认证 `(hub_id, session_id, epoch)` 队列，与 IP、HTTP/2 stream ID 无关；SSE `Last-Event-ID` 不作为凭据或隐式恢复授权。交付不等于确认，需按 §7.3 保留可恢复记录。
 - 认证/绑定失败统一进入 §9.1 的对应协议阶段，不能某处返回 AuthErr、某处返回站点页。WS 已升级后只能 WS 帧/Close，不得再写 HTTP HTML；SSE 头已发送后只能 SSE 编码/结束。
-- 会话材料放 header/body，不放 URL；nginx 与应用禁止日志记录 Authorization/BindProof/PSK/完整消息。头部凭据也需要脱敏，不能因不在 URL 就认为安全。
+- 会话材料放 header/body，不放 URL；nginx 与应用禁止日志记录 Authorization/Cookie/PSK/完整消息。头部凭据也需要脱敏，不能因不在 URL 就认为安全。
 
 ## 5. 认证与会话
 
@@ -431,7 +431,7 @@ SOCKS5 默认 loopback。监听非 loopback 必須 username/password 加来源 a
 | 节点 PSK（`[[nodes]]` / 注册表） | 每节点一把 | `Auth` 记录内的 MAC | 该节点身份被冒充 |
 | 管理员密钥（`[server.admin]`） | 管理监听器，一个 | 该端口的 Basic / cookie | 可以批准、撤销节点与改 ACL |
 
-闸门密钥有三种呈递方式，决定逻辑只有一个：`Authorization: Basic`（浏览器凭据框、`curl -u`，以及门户页自己的 `fetch`；任一半都算）、`X-Wsnet-Gate`（原生客户端，自带头）、`?gate=<key>`（浏览器在 `WebSocket` 握手时放进 URL，见下）。**没有 cookie，也不是三层凭据**——三种都是同一把闸门密钥的不同装束，任何一种泄露的后果与第一行相同。
+闸门密钥有三种呈递方式，决定逻辑只有一个：`Authorization: Basic`（浏览器凭据框、`curl -u`，以及门户页自己的 `fetch`；任一半都算）、`Authorization: Bearer <派生令牌>`（原生客户端；`<派生令牌> = <expiry>.<sid>.<tag>`，`tag = HMAC-SHA256(密钥, "wsnet-gate-v1|<expiry>|<sid>")`，sid 每会话 16 字节 fresh，密钥本身从不上头，见 `wsnet-crypto::gate_token`）、`?gate=<key>`（浏览器在 `WebSocket` 握手时放进 URL，见下）。**没有 cookie，也不是三层凭据**——三种都是同一把闸门密钥的不同装束，任何一种泄露的后果与第一行相同（Bearer 的泄露半径小一档：令牌带时效、不含密钥）。
 
 **为什么不用 cookie。** 早先的版本让 `/enter` 下发一个 12 小时的无状态 cookie，理由是"浏览器只能靠 cookie 在 `WebSocket` 握手上带凭据"。这句话本身没错，取舍错了：为了**一次握手**的方便，往浏览器的 cookie 罐里放一个长命凭据；而对**后台会话**一点用都没有——那个会话住在扩展的 offscreen 文档里，源是 `chrome-extension://<id>/`，跟 Hub 不同源，永远拿不到这个 cookie。现在页面自己持有密钥：`/enter` 把它放进重定向的 fragment（fragment 永不发往服务器），页面存进 `localStorage`（和它一直存着的节点 PSK 同一处、同样暴露），`fetch` 时放进 `Authorization`，握手时放进 URL 的 query。
 
@@ -443,7 +443,7 @@ SOCKS5 默认 loopback。监听非 loopback 必須 username/password 加来源 a
 
 **第三种呈递：握手上的 query 参数。** 浏览器无法给 `WebSocket` 设置任何头，**任何上下文都不能**；它也不能在握手时附加 cookie 之外的东西。若因此把 `/ws` 从闸门里豁免，就等于放弃"无凭据请求与不存在路径不可区分"这条性质——那是闸门存在的全部理由。所以凭据本身换个位置呈现：`wss://host/ws?gate=<key>`。这与普通 HTTP 把密钥放头里是同一件事，只是浏览器唯一允许页面在握手上影响的东西是 URL。它只被 `/ws` 接受，其他路径仍然只认头——在 `/portal/` 上收下 URL 里的密钥，等于把握手凭据提拔成站点凭据。
 
-代价说清楚，不遮掩：openresty 默认 `log_format main` 记录 `$request`，含 query string，所以 URL 里的闸门密钥会**明文进入访问日志**。缓解是部署决定，不是协议决定：日志格式去掉 query 后再记；或者只让页面从 fragment 读取密钥、由页面拼进第一次握手的 query；或者原生客户端继续用 `X-Wsnet-Gate`（它根本不用 URL）。
+代价说清楚，不遮掩：openresty 默认 `log_format main` 记录 `$request`，含 query string，所以 URL 里的闸门密钥会**明文进入访问日志**。缓解是部署决定，不是协议决定：日志格式去掉 query 后再记；或者只让页面从 fragment 读取密钥、由页面拼进第一次握手的 query；或者原生客户端继续走 `Authorization: Bearer`（每会话派生令牌，不用 URL）。
 
 **为什么不铸令牌。** 早先的版本在 `POST /api/carrier-token` 上铸一个 60 秒、单次使用的令牌，走 `Sec-WebSocket-Protocol`。它确实把密钥挡在了 URL 日志之外，代价却是每次连接多一个往返、每次重连重新铸一次，而**后台会话根本铸不了**——于是 Hub 重启对开了闸门的部署就是永久中断，直到有人重新打开门户。一把长期凭据、直接呈现，是更小的设计。
 
@@ -597,7 +597,7 @@ session_window_bytes = 8388608
 control_reserve_bytes = 65536
 profiles = ["binary", "json", "html", "js", "css"]  # 缺省即后四个人格；显式 "binary" 才用裸 POST 载体
 extra_ca_files = []               # extra roots for HTTPS and WSS alike
-# user_agent = "…"                # one value for the session's whole lifetime
+# user_agent = "…"                # one value for the session's whole lifetime; unset ships a pinned Chrome UA
 padding_max_bytes = 0             # 0 disables the per-record padding sample
 page_load_prefix = false          # fetch the site's shell before the first carrier write
 

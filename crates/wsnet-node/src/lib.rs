@@ -61,7 +61,7 @@ pub use carrier::{
 };
 pub use endpoint::{BoundSession, CarrierAccounting, HubEndpoint, HubTransport, TransportFactory};
 pub use forward::ForwardBridge;
-pub use gate::{GateKeys, GATE_HEADER};
+pub use gate::GateKeys;
 pub use health::HealthTracker;
 pub use http::{
     HttpTransport, HttpTransportFactory, MAX_PARKED_POST_BATCHES, MAX_PARKED_PROBE_BATCHES,

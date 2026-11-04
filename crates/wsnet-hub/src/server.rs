@@ -35,7 +35,7 @@ use axum::body::{Body, Bytes};
 use axum::extract::ws::rejection::WebSocketUpgradeRejection;
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{ConnectInfo, Path as AxumPath, Request, State};
-use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE};
+use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, ETAG, IF_NONE_MATCH, LAST_MODIFIED, SET_COOKIE};
 use axum::http::{HeaderMap, Method, Response as HttpResponse, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get, post};
@@ -59,7 +59,7 @@ use wsnet_site::Response as SiteResponse;
 use wsnet_transport::{ws as ws_carrier, Carrier};
 
 use crate::assets;
-use crate::bind::{body_hash, BIND_PROOF_HEADER};
+use crate::bind::{body_hash, proof_from_cookie};
 use crate::business::{
     drain_accounted_sse, drain_accounted_ws, prepare_accounted_post, LeasedPostBody, RouteKind,
     RouteNomination, WsDrainReport, MAX_ACCOUNTED_BATCH_BYTES, MAX_ACCOUNTED_BATCH_RECORDS,
@@ -185,7 +185,7 @@ async fn front_door(
     if site_is_public(&hub, request.method(), &path) {
         return next.run(request).await;
     }
-    if gate.admits(request.headers()) {
+    if gate.admits(request.headers(), hub.wall_secs()) {
         return next.run(request).await;
     }
     // The browser presentation: the same gate key in the upgrade's query string.
@@ -236,7 +236,7 @@ fn site_is_public(hub: &Hub, method: &Method, path: &str) -> bool {
 async fn gate_enter(State(hub): State<Arc<Hub>>, request: Request) -> Response {
     let gate = hub.gate();
     let headers = request.headers();
-    if !gate.admits(headers) {
+    if !gate.admits(headers, hub.wall_secs()) {
         // No `no-store` on the challenge would let a browser cache the 401 and
         // never prompt again; the realm is a constant, not the `hub_id`, because a
         // prompt is shown before anyone has proven they may see this deployment.
@@ -412,8 +412,9 @@ async fn get_carrier(hub: Arc<Hub>, peer: SocketAddr, request: Request) -> Respo
     hub.reap_expired_sessions();
 
     let Some(proof) = headers
-        .get(BIND_PROOF_HEADER)
+        .get(axum::http::header::COOKIE)
         .and_then(|value| value.to_str().ok())
+        .and_then(proof_from_cookie)
     else {
         // A `GET` without a proof is a stranger asking for a stylesheet. The
         // deployment's answer to strangers is the ordinary failure appearance.
@@ -489,8 +490,9 @@ async fn post_carrier(hub: Arc<Hub>, peer: SocketAddr, request: Request) -> Resp
     hub.reap_expired_sessions();
 
     match headers
-        .get(BIND_PROOF_HEADER)
+        .get(axum::http::header::COOKIE)
         .and_then(|value| value.to_str().ok())
+        .and_then(proof_from_cookie)
     {
         Some(proof) => {
             let entry = match hub.verify_binding("POST", &path, proof, body_hash(&body)) {
@@ -775,8 +777,9 @@ async fn sse_carrier(State(hub): State<Arc<Hub>>, method: Method, headers: Heade
         return http_failure(&hub, method.as_str());
     }
     let Some(proof) = headers
-        .get(BIND_PROOF_HEADER)
+        .get(axum::http::header::COOKIE)
         .and_then(|value| value.to_str().ok())
+        .and_then(proof_from_cookie)
     else {
         return http_failure(&hub, "GET");
     };
@@ -1042,8 +1045,9 @@ async fn websocket_carrier(
     };
 
     let bound = match headers
-        .get(BIND_PROOF_HEADER)
+        .get(axum::http::header::COOKIE)
         .and_then(|value| value.to_str().ok())
+        .and_then(proof_from_cookie)
     {
         Some(proof) => match hub.verify_binding("GET", "/ws", proof, body_hash(b"")) {
             Ok(entry) => Some(entry),
@@ -1588,8 +1592,8 @@ async fn close_with_site(hub: &Hub, socket: &mut WebSocket) {
 //   download flood from pinning every accepted connection.
 
 /// `GET /portal/` — the browser client itself.
-async fn portal_index(State(hub): State<Arc<Hub>>, method: Method) -> Response {
-    serve_asset(&hub, assets::find(""), method.as_str())
+async fn portal_index(State(hub): State<Arc<Hub>>, method: Method, headers: HeaderMap) -> Response {
+    serve_asset(&hub, &headers, assets::find(""), method.as_str())
 }
 
 /// `GET /portal` — the same page, but at a path relative URLs cannot resolve in.
@@ -1601,18 +1605,19 @@ async fn portal_redirect() -> Response {
 async fn portal_file(
     State(hub): State<Arc<Hub>>,
     method: Method,
+    headers: HeaderMap,
     AxumPath(path): AxumPath<String>,
 ) -> Response {
     match assets::find(&path) {
-        Some(asset) => serve_asset(&hub, Some(asset), method.as_str()),
+        Some(asset) => serve_asset(&hub, &headers, Some(asset), method.as_str()),
         // A miss inside the mount is a 404 page, not the failure appearance:
         // the browser asked for a file, and a file is what it does not get.
-        None => site_response(&hub, &hub.site().not_found_page(), method.as_str()),
+        None => site_response(&hub, &headers, &hub.site().not_found_page(), method.as_str()),
     }
 }
 
 /// `GET /download/` — what this Hub hands out.
-async fn download_index(State(hub): State<Arc<Hub>>, method: Method) -> Response {
+async fn download_index(State(hub): State<Arc<Hub>>, method: Method, headers: HeaderMap) -> Response {
     let mut items = assets::downloads();
     // Builds for other platforms last: they are the same program, and a person
     // reading the page should meet the one that matches the Hub they reached
@@ -1657,7 +1662,7 @@ async fn download_index(State(hub): State<Arc<Hub>>, method: Method) -> Response
     // A generated page is owned bytes, so it is charged against the ordinary
     // site budget — the same budget, and the same 64 KiB ceiling, as any other
     // page this deployment serves.
-    site_response(&hub, &SiteResponse::html(200, page), method.as_str())
+    site_response(&hub, &headers, &SiteResponse::html(200, page), method.as_str())
 }
 
 /// `GET /download/wsnet` — the client binary, which is this binary.
@@ -1704,6 +1709,7 @@ async fn download_extension(State(hub): State<Arc<Hub>>, method: Method) -> Resp
 async fn download_published(
     State(hub): State<Arc<Hub>>,
     method: Method,
+    headers: HeaderMap,
     AxumPath(name): AxumPath<String>,
 ) -> Response {
     let Some(entry) = hub
@@ -1713,7 +1719,7 @@ async fn download_published(
         .iter()
         .find(|entry| entry.name == name)
     else {
-        return site_response(&hub, &hub.site().not_found_page(), method.as_str());
+        return site_response(&hub, &headers, &hub.site().not_found_page(), method.as_str());
     };
 
     let permit = match hub.begin_asset_response() {
@@ -1783,12 +1789,71 @@ async fn download_published(
 }
 
 /// Writes one embedded asset under the asset budget.
-fn serve_asset(hub: &Hub, asset: Option<&'static assets::Asset>, method: &str) -> Response {
+/// The build's `Last-Modified`, baked in by the build script: stable for the
+/// life of the binary, fresh per release — exactly what a real file server's
+/// static content looks like across restarts.
+const BUILD_LAST_MODIFIED: &str = env!("WSNET_BUILD_HTTP_DATE");
+
+/// The site's first-visit cookie. A deployment whose every response is
+/// cookieless is one more "not a website" signal (the 2026-11-03 capture showed
+/// zero `Set-Cookie`/`Cookie` pairs), so a plain GET of the site or the portal
+/// hands the browser one ordinary state token. The name is generic on purpose,
+/// and the value is a fresh random string that authorizes nothing.
+const SITE_COOKIE_NAME: &str = "sid";
+
+/// A strong validator for a static body: the SHA-256 of the bytes, quoted.
+///
+/// Computed per response rather than cached: the bodies are a few KiB and the
+/// hash is what makes a browser's revalidation a 304 instead of a second full
+/// download (the 2026-11-03 capture showed `no-cache` assets re-fetching whole
+/// on every page load because there was nothing to revalidate against).
+fn static_etag(body: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    format!("\"{}\"", hex::encode(Sha256::digest(body)))
+}
+
+/// Whether the request's `If-None-Match` presents this validator.
+fn if_none_match_hits(headers: &HeaderMap, etag: &str) -> bool {
+    let Some(list) = headers.get(IF_NONE_MATCH).and_then(|value| value.to_str().ok()) else {
+        return false;
+    };
+    list.split(',')
+        .any(|candidate| candidate.trim() == etag || candidate.trim() == "*")
+}
+
+/// Whether the request already carries the site's first-visit cookie.
+fn site_cookie_present(headers: &HeaderMap) -> bool {
+    headers
+        .get(axum::http::header::COOKIE)
+        .and_then(|value| value.to_str().ok())
+        .map(|header| {
+            header.split(';').any(|pair| {
+                pair.trim()
+                    .split_once('=')
+                    .is_some_and(|(name, _)| name.trim() == SITE_COOKIE_NAME)
+            })
+        })
+        .unwrap_or(false)
+}
+
+/// Mints one first-visit cookie: a generic name, a fresh random value, and the
+/// attributes an ordinary site uses. The value authorizes nothing — every real
+/// gate stays exactly where it was.
+fn mint_site_cookie() -> String {
+    let mut bytes = [0u8; 16];
+    rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut bytes);
+    format!(
+        "{SITE_COOKIE_NAME}={}; Path=/; Max-Age=86400; SameSite=Lax",
+        hex::encode(bytes)
+    )
+}
+
+fn serve_asset(hub: &Hub, headers: &HeaderMap, asset: Option<&'static assets::Asset>, method: &str) -> Response {
     let Some(asset) = asset else {
         // Nothing was bundled (a build without `web/portal`), or the path is not
         // in the table. Both are a 404 for the browser; the startup log already
         // said which.
-        return site_response(hub, &hub.site().not_found_page(), method);
+        return site_response(hub, headers, &hub.site().not_found_page(), method);
     };
     let permit = match hub.begin_asset_response() {
         Ok(permit) => permit,
@@ -1800,15 +1865,87 @@ fn serve_asset(hub: &Hub, asset: Option<&'static assets::Asset>, method: &str) -
             return http_failure(hub, method);
         }
     };
+    // `no-cache`, never a max-age: the portal's wasm core must match the Hub
+    // that served it, and a cached copy from the previous release would speak the
+    // previous protocol. `no-cache` means the browser revalidates every time —
+    // which only stays cheap because the response carries a validator.
+    let etag = static_etag(asset.bytes);
+    let reads = method.eq_ignore_ascii_case("GET") || method.eq_ignore_ascii_case("HEAD");
+    if reads && if_none_match_hits(headers, &etag) {
+        return build_not_modified(&etag, "no-cache", permit);
+    }
     let body = if method.eq_ignore_ascii_case("HEAD") {
         Bytes::new()
     } else {
         Bytes::from_static(asset.bytes)
     };
-    // `no-cache`, never a max-age: the portal's wasm core must match the Hub
-    // that served it, and a cached copy from the previous release would speak the
-    // previous protocol.
-    build_permitted(StatusCode::OK, asset.content_type, "no-cache", body, permit)
+    build_asset_response(
+        headers,
+        StatusCode::OK,
+        asset.content_type,
+        "no-cache",
+        body,
+        &etag,
+        permit,
+    )
+}
+
+/// A `304` with the validators a browser needs to keep trusting its cache.
+///
+/// The entry-budget charge rides the (empty) body exactly as a full response's
+/// does, so a revalidation costs a slot for no longer than the head takes to
+/// write — and a `304` never carries a body or a `Content-Type`, which is part
+/// of looking like every other web server.
+fn build_not_modified(etag: &str, cache_control: &str, permit: ResponsePermit) -> Response {
+    match HttpResponse::builder()
+        .status(StatusCode::NOT_MODIFIED)
+        .header(ETAG, etag)
+        .header(CACHE_CONTROL, cache_control)
+        .body(Body::new(PermittedBytesBody {
+            bytes: Some(Bytes::from_owner(ChargedBodyBytes {
+                bytes: Bytes::new(),
+                _permit: permit,
+            })),
+        })) {
+        Ok(response) => response,
+        Err(_) => plain(StatusCode::INTERNAL_SERVER_ERROR),
+    }
+}
+
+/// A `200` static response with the validators and the first-visit cookie a real
+/// site carries: `ETag` from the content, `Last-Modified` from the build, and a
+/// `Set-Cookie` only when the browser has not shown one yet.
+fn build_asset_response(
+    headers: &HeaderMap,
+    status: StatusCode,
+    content_type: &str,
+    cache_control: &str,
+    body: Bytes,
+    etag: &str,
+    permit: ResponsePermit,
+) -> Response {
+    let mut builder = HttpResponse::builder()
+        .status(status)
+        .header(CONTENT_TYPE, content_type)
+        .header(CACHE_CONTROL, cache_control)
+        .header(ETAG, etag)
+        .header(LAST_MODIFIED, BUILD_LAST_MODIFIED);
+    // A site sets its cookie once per browser, not once per request: the echo on
+    // every later request is what keeps this from being a per-response tell.
+    if !site_cookie_present(headers) {
+        builder = builder.header(SET_COOKIE, mint_site_cookie());
+    }
+    match builder.body(Body::new(PermittedBytesBody {
+        bytes: Some(Bytes::from_owner(ChargedBodyBytes {
+            bytes: body,
+            _permit: permit,
+        })),
+    })) {
+        Ok(response) => response,
+        // The response could not be built, so nothing is sent; the dropped body
+        // releases the charge.
+        Err(_) => plain(StatusCode::INTERNAL_SERVER_ERROR),
+    }
 }
 
 /// Writes one download with a filename the browser will keep.
@@ -2007,9 +2144,14 @@ fn json_refusal(status: StatusCode, message: &str) -> Response {
 }
 
 /// Serves everything the carriers do not own, including a real 404 (section 6.5).
-async fn site_fallback(State(hub): State<Arc<Hub>>, method: Method, uri: Uri) -> Response {
+async fn site_fallback(
+    State(hub): State<Arc<Hub>>,
+    method: Method,
+    headers: HeaderMap,
+    uri: Uri,
+) -> Response {
     match hub.site().route(uri.path()) {
-        Some(response) => site_response(&hub, &response, method.as_str()),
+        Some(response) => site_response(&hub, &headers, &response, method.as_str()),
         // A reserved path with no handler must still not be answered by the site,
         // so the deployment's failure appearance is used rather than a page.
         None => http_failure(&hub, method.as_str()),
@@ -2052,7 +2194,12 @@ fn http_failure(hub: &Hub, method: &str) -> Response {
 /// taken *before* that copy is made. A refusal is answered with the deployment's
 /// ordinary failure appearance — the stage-correct pre-auth answer — never with a
 /// distinct overload signal and never with an unaccounted extra site body.
-fn site_response(hub: &Hub, response: &SiteResponse, method: &str) -> Response {
+fn site_response(
+    hub: &Hub,
+    headers: &HeaderMap,
+    response: &SiteResponse,
+    method: &str,
+) -> Response {
     let permit = match hub.begin_site_response() {
         Ok(permit) => permit,
         Err(refusal) => {
@@ -2063,13 +2210,28 @@ fn site_response(hub: &Hub, response: &SiteResponse, method: &str) -> Response {
             return http_failure(hub, method);
         }
     };
-    build_permitted(
-        StatusCode::from_u16(response.status).unwrap_or(StatusCode::NOT_FOUND),
-        response.content_type,
-        response.cache_control,
-        Bytes::from(response.body_for_method(method).to_vec()),
-        permit,
-    )
+    let body = Bytes::from(response.body_for_method(method).to_vec());
+    let status = StatusCode::from_u16(response.status).unwrap_or(StatusCode::NOT_FOUND);
+    // Validators and the first-visit cookie belong to real pages only (200): a
+    // 404 keeps the exact shape the gate's promises are written against, and a
+    // refusal is never answered with a revalidation.
+    if status == StatusCode::OK {
+        let etag = static_etag(&body);
+        let reads = method.eq_ignore_ascii_case("GET") || method.eq_ignore_ascii_case("HEAD");
+        if reads && if_none_match_hits(headers, &etag) {
+            return build_not_modified(&etag, response.cache_control, permit);
+        }
+        return build_asset_response(
+            headers,
+            status,
+            response.content_type,
+            response.cache_control,
+            body,
+            &etag,
+            permit,
+        );
+    }
+    build_permitted(status, response.content_type, response.cache_control, body, permit)
 }
 
 /// A bounded response body that keeps an entry-budget charge alive for exactly as

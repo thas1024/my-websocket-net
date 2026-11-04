@@ -67,7 +67,7 @@ use r16_harness::{
 use wsnet_config::{ServerConfig, ServerSection};
 use wsnet_crypto::{open, seal, Direction, EnvelopeContext, PacketNoAllocator, Psk, SessionKeys};
 use wsnet_hub::{
-    binding_mac, body_hash, BindProof, BindTarget, Hub, NodeSecrets, BIND_PROOF_HEADER,
+    binding_mac, body_hash, BindProof, BindTarget, Hub, NodeSecrets,
 };
 use wsnet_protocol::{MessageKind, Record};
 use wsnet_routing::{AclAction, AclRule, Destination, Proto};
@@ -262,7 +262,7 @@ async fn http_request(
         body.len()
     );
     if let Some(proof) = proof {
-        head.push_str(&format!("{BIND_PROOF_HEADER}: {proof}\r\n"));
+        head.push_str(&format!("Cookie: {proof}\r\n"));
     }
     head.push_str("\r\n");
     conn.write(head.as_bytes()).await;

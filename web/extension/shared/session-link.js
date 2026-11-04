@@ -49,8 +49,9 @@ export class SessionLink {
     /// The deployment's gate key, for a Hub whose front door is closed.
     ///
     /// It goes straight into the upgrade URL: `WebSocket` cannot set a header, so
-    /// the query string is where a browser puts the same credential the native
-    /// client puts in `X-Wsnet-Gate`. Nothing is minted and nothing expires, so a
+    /// the query string is where a browser presents the same deployment's gate
+    /// key the native client carries as an `Authorization: Bearer` token.
+    /// Nothing is minted and nothing expires, so a
     /// reconnect — including the extension's background session after a Hub
     /// restart — presents the same key again and works.
     gateKey = '',
@@ -116,7 +117,7 @@ export class SessionLink {
       try {
         authHex = client.begin_auth(BigInt(Math.floor(Date.now() / 1000)));
         // `WebSocket` cannot set a header, so the gate key rides in the URL. It is
-        // the same key the native client sends as `X-Wsnet-Gate`, and the Hub
+        // the same key the native client authenticates with (as a `Bearer` token), and the Hub
         // ignores it on an ungated deployment.
         ws = new WebSocket(gateUrl(this.hubUrl, this.gateKey), [PROTOCOL]);
       } catch (e) {

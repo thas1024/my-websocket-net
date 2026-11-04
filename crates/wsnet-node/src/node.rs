@@ -607,6 +607,11 @@ impl NodeRuntime {
             })?
             .clone();
         let psk = self.load_psk(&plan)?;
+        // TRAFFIC.md §5: the shell comes first, once per establishment, before
+        // any candidate exists — a preamble owned by a candidate would run twice
+        // under the Auth hedge (two parallel page loads, F4 in the 2026-11-03
+        // capture). Best-effort; failures never block authentication.
+        self.transport.prime_session(&plan.endpoint).await;
         let transport: Arc<dyn HubTransport> = self.transport.open(&plan.endpoint).await?;
         // §6.3: each candidate owns independent transports. The normal fallback
         // belongs only to candidate one; a hedge starts with a clean primary.

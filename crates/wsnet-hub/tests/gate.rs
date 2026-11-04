@@ -35,6 +35,18 @@ struct Server {
     _serve: tokio::task::JoinHandle<()>,
 }
 
+
+/// The native client's presentation: a per-session token derived from the key
+/// (`wsnet_crypto::gate_token`). The raw key itself never rides a header.
+fn bearer(key: &str) -> String {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("the clock is past the epoch")
+        .as_secs() as i64;
+    let token = wsnet_crypto::gate_token_mint(key, now, 3_600, [5u8; 16]);
+    format!("Authorization: Bearer {token}\r\n")
+}
+
 /// A Hub with the gate configured exactly as a real deployment would write it.
 async fn start_gated() -> Server {
     start(Some(GateSection {
@@ -225,7 +237,10 @@ async fn a_keyless_request_looks_like_a_missing_path() {
     let cases: Vec<(&str, String)> =
         vec![
         ("GET /ws with no key", plain_get("/ws")),
-        ("GET /ws with a wrong key", upgrade("/ws", &format!("X-Wsnet-Gate: {OTHER_KEY}\r\n"))),
+        (
+            "GET /ws with a token from the wrong deployment",
+            upgrade("/ws", &bearer(OTHER_KEY)),
+        ),
         ("GET /ws with a wrong password", upgrade("/ws", &basic(OTHER_KEY))),
         (
             "GET /ws with a cookie (not a presentation any more)",
@@ -324,7 +339,7 @@ async fn the_key_admits_the_carrier() {
 
     let by_header = send(
         server.addr,
-        &upgrade("/ws", &format!("X-Wsnet-Gate: {KEY}\r\n")),
+        &upgrade("/ws", &bearer(KEY)),
     )
     .await;
     assert_eq!(
@@ -632,29 +647,33 @@ fn percent_encode(value: &str) -> String {
     }
     out
 }
-/// A caller that authenticated with `Basic` is admitted, and handed nothing.
+/// A caller that authenticated with `Basic` gets a page, and only a site cookie.
 ///
 /// This is a regression guard, not a feature test: the front door used to mint a
-/// cookie on every admitted response that lacked one, which meant every *native*
-/// client — which sends `X-Wsnet-Gate` and never has a cookie — was answered with
-/// a `Set-Cookie` for a credential it had just declined to use.
+/// *credential* cookie on every admitted response that lacked one, which meant
+/// every *native* client — which presents a `Bearer` token — was answered with a
+/// `Set-Cookie` for a credential it had just declined to use. Credentials are
+/// still never handed back. The one cookie a page does set is the site's own
+/// `sid` session marker: the same anonymous, non-credential cookie a browser
+/// visit receives on gated and ungated pages alike (the C2.3 stateful-site work).
 #[tokio::test]
-async fn an_admitted_caller_is_handed_no_cookie() {
+async fn an_admitted_page_hands_only_a_site_cookie() {
     let server = start_gated().await;
 
     let granted = send(server.addr, &authed_get("/portal/", KEY)).await;
     assert_eq!(granted.status, 200);
-    assert_eq!(
-        granted.header("set-cookie"),
-        None,
-        "a page that presented the key needs nothing handed back"
+    let handed = granted.header("set-cookie");
+    assert!(
+        handed.is_some_and(|value| value.starts_with("sid=")),
+        "a page hands back only the site's own sid marker, never a credential: {handed:?}"
     );
 
-    // The same for the native client's presentation.
+    // The same for the native client's presentation: API paths set no cookie.
     let by_header = send(
         server.addr,
         &format!(
-            "GET /api/peers HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\nX-Wsnet-Gate: {KEY}\r\n\r\n"
+            "GET /api/peers HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n{}\r\n",
+            bearer(KEY)
         ),
     )
     .await;
@@ -717,7 +736,10 @@ async fn every_refusal_has_the_same_shape() {
         ),
         (
             "GET /ws with a wrong key",
-            format!("GET /ws HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\nX-Wsnet-Gate: {OTHER_KEY}\r\n\r\n"),
+            format!(
+                "GET /ws HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n{}\r\n",
+                bearer(OTHER_KEY)
+            ),
         ),
     ];
 

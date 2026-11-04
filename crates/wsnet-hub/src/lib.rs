@@ -65,11 +65,11 @@ mod zip;
 pub mod assets;
 
 pub use bind::{
-    binding_mac, body_hash, BindProof, BindProofError, BindProofRegistry, BindTarget,
-    BIND_PROOF_HEADER,
+    binding_mac, body_hash, proof_from_cookie, BindProof, BindProofError, BindProofRegistry,
+    BindTarget, BIND_PROOF_COOKIE,
 };
 pub use admin::{ADMIN_COOKIE, ADMIN_REALM};
-pub use gate::{ENTER_PATH, GATE_HEADER, GATE_REALM};
+pub use gate::{ENTER_PATH, GATE_REALM};
 pub use egress::{classify, AddressClass, EgressPolicy, EgressRefusal};
 pub use enroll::{EnrollError, EnrollRequest, EnrolledNode, Enrollment, PollReply, RequestStatus};
 pub use error::HubStartError;

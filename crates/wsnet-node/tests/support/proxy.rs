@@ -774,7 +774,7 @@ async fn websocket_fault_proxy(
                 let bound_websocket = websocket
                     && text.lines().skip(1).any(|line| {
                         line.split_once(':')
-                            .is_some_and(|(name, _)| name.trim().eq_ignore_ascii_case("bindproof"))
+                            .is_some_and(|(name, _)| name.trim().eq_ignore_ascii_case("cookie"))
                     });
                 match path {
                     "/ws" => {

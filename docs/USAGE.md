@@ -236,8 +236,8 @@ cookie_ttl_secs = 3600
 
 | 场景 | 头部 |
 | --- | --- |
-| 原生客户端（`wsnet run` / `wsnet enroll`） | `X-Wsnet-Gate: <key>`，写在 `[[servers]] gate` 或 `gate_file` |
-| curl / 脚本 | `-H "X-Wsnet-Gate: $(cat gate.key)"` |
+| 原生客户端（`wsnet run` / `wsnet enroll`） | `Authorization: Bearer <派生令牌>`——客户端从 `[[servers]] gate` 或 `gate_file` 的密钥**自动铸造**，密钥本身从不上头 |
+| curl / 脚本 | `-u ":$(cat gate.key)"`（Basic，密码字段放密钥） |
 | 浏览器 | `Authorization: Basic`，任意一半字段填密钥即可 |
 | 浏览器 WebSocket（门户） | `?gate=<key>` 放在升级 URL 上，见下 |
 
@@ -281,7 +281,7 @@ key_file = "/etc/wsnet/gate.key"
 
 - 访问日志格式去掉 query（`$uri` 代替 `$request`）；
 - 页面只从 `/enter` 的 fragment 取密钥，握手时由页面拼进去，日志侧同样要脱敏；
-- 原生客户端继续用 `X-Wsnet-Gate` 头，它根本不用 URL。
+- 原生客户端走 `Authorization: Bearer`（每会话从密钥派生的令牌，带时效），它根本不用 URL。
 
 早先的版本铸 60 秒单次令牌（`POST /api/carrier-token` + `Sec-WebSocket-Protocol`）来避免上面这条，
 但它让每次重连都要重新铸，而**后台会话根本铸不了**——Hub 重启就变成永久中断。那个开关
@@ -377,7 +377,7 @@ wsnet enroll --hub https://hub.example.com:8443 \
 `--wait 0` 只提交不等待，之后可以手工取：
 
 ```bash
-curl -H "X-Wsnet-Gate: $(cat gate.key)" https://hub.example.com:8443/enroll/<request_id>
+curl -u ":$(cat gate.key)" https://hub.example.com:8443/enroll/<request_id>
 ```
 
 几个边界：
@@ -817,7 +817,7 @@ cleanup 只对 marker 匹配、可证实属于该 prefix 的 nginx master 发 gr
 | 键 | 类型 | 默认 | 语义与边界 |
 | --- | --- | --- | --- |
 | `extra_ca_files` | 字符串数组（≤8） | `[]` | 每个元素是一个 PEM 文件绝对路径（≤4096 字节），**追加**到两载体共同的编译期公共信任根之上，绝不是替换。HTTP 侧是 `reqwest` 的 `rustls-tls-webpki-roots` 编译根集；WSS 侧由 `crates/wsnet-node/src/tls.rs` 以同一个 `webpki-roots` 快照（`=1.0.9`，`Cargo.lock` 中已存在的版本）为底，再逐条 `add` 配置的额外 CA（`Connector::Rustls`）。因此 `extra_ca_files = []` 与非空两种情况，`carrier = "post"` 与 `carrier = "ws"` 看到的锚集合完全一致；不再读取任何平台 bundle（`/etc/ssl/...`），也没有「读不到 bundle 就降级/仅告警」的分支。配置的 CA 文件读不到、不是 PEM、或解码不出证书，都是**构造期配置错误**（节点启动失败），绝不静默丢弃该锚。hostname、有效期与链校验始终开启，全 API 无「关闭校验」入口。 |
-| `user_agent` | 字符串（≤128 字节，可打印 ASCII，无控制字符/前后空白） | 未设置 | 唯一稳定的应用标识；未设置时取本构建自身的 `wsnet/<version>`。它**不是**每请求轮换的浏览器头，也不由对端提供。所有载体（POST/profile/SSE/WS 握手与升级探测）发送同一个值。 |
+| `user_agent` | 字符串（≤128 字节，可打印 ASCII，无控制字符/前后空白） | 钉死的 Chrome 桌面 UA（见下） | 唯一稳定的标识值；未设置时取编译进二进制的钉死 Chrome 串（`Mozilla/5.0 … Chrome/156.0.0.0 Safari/537.36`，手工随 Chrome 大版本更新，**绝不**由本项目版本号派生）。它**不是**每请求轮换的浏览器头，也不由对端提供：整个进程、所有载体（POST/profile/SSE/WS 握手与升级探测）发送同一个值。钉默认值的原因：产品名 UA 会在明文可见的 HTTP 头里直接点名本工具（2026-11-03 劫持抓包中 187/187 条请求都带 `wsnet/<version>`）。 |
 | `padding_max_bytes` | 整数 0..=16384 | `0` | 默认关闭的填充上界。`0` 表示不产生填充；非 0 时每条**新封装**的明文记录按 `padding_shape` 取样，样本不超过 `min(上界, 记录明文余量)`（离散、上限有界），复用既有线协议的 `padding_len` 字段，不改封包格式、不改 nonce。填充与后台请求共用同一个额外预算，预算不足时填充为 0 并照常发送业务，不影响 credit、FIFO 或产品 TTL 期限。上界从 1 KiB 放宽到 16 KiB 是**线协议兼容性变更**：老客户端会拒绝超限记录，所以两端必须同版本。 |
 | `padding_shape` | `"uniform"` / `"web"` | `"uniform"` | 取样方式。`uniform` 在 `0..=padding_max_bytes` 上均匀取值，不看记录本身；`web` 对准真实 Web 流量的两个峰（约一个 MSS ≈ 1400 B，和一个满 TLS 记录 ≈ 16 KiB），中间稀疏区不付钱，够不到峰值时也不付部分钱。`padding_max_bytes` 对两者都是上界，`0` 仍然完全关闭填充。 |
 | `profiles` | 字符串数组 | `["json", "html", "js", "css"]` | 既有的 profile 列表，R15 起真正被消费：**默认即四个人格 profile**（不写这个键也一样生效），想要裸 POST 载体才显式写 `["binary"]`。节点按 Hub 端点做一次确定性选择（单元素列表直接取该元素），该选择在会话生命周期内固定，并同时决定请求路径与 body 编码，两者不会逐请求漂移。路径取 DESIGN §6.4 与 Hub `ProfilePaths::default()` 的规范值（`binary`=`/m`、`json`=`/api/events`、`html`=`/static/app.html`、`js`=`/static/app.js`、`css`=`/static/app.css`）。 |

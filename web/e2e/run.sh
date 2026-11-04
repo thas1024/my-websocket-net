@@ -26,3 +26,9 @@ node web/e2e/test-proxy-flow.mjs
 # needs a second node to be the caller, and the fixture above is single-node.
 echo "=== running the mapped-service e2e (HTTP + WS through a real Hub) ==="
 node web/e2e/test-map-service.mjs
+
+# Self-contained (its own Hub + TLS mitm, see the file header): the camouflage
+# regression gate from CAMO-HARDENING-PLAN.md §6. C3/C4 assertions are skips
+# until their batches land.
+echo "=== running the camo regression gate (headers through a TLS mitm) ==="
+node web/e2e/test-camo-regression.cjs

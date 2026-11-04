@@ -34,6 +34,20 @@ use wsnet_config::{AdminSection, EnrollSection, GateSection, ServerConfig, Serve
 use wsnet_hub::{Hub, NodeSecrets};
 
 const GATE: &str = "enrollment-gate-key-0123456789";
+
+/// The native client's presentation: a per-session token derived from the gate
+/// key (the raw key itself never rides a header — `wsnet_crypto::gate_token`).
+///
+/// The Hub verifies the token against its wall clock, so the mint must use the
+/// real current time; a fixed past timestamp would be an expired token.
+fn gate_bearer_header() -> String {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("the wall clock is after the epoch")
+        .as_secs() as i64;
+    let token = wsnet_crypto::gate_token_mint(GATE, now, 3_600, [3u8; 16]);
+    format!("authorization: Bearer {token}")
+}
 const ADMIN: &str = "management-key-0123456789ab";
 const HUB_ID: &str = "hub-a";
 /// The configured listener addresses. The tests bind their own ephemeral ports and
@@ -205,8 +219,9 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 fn post_with_gate(path: &str, body: &str) -> String {
     format!(
         "POST {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\
-         x-wsnet-gate: {GATE}\r\ncontent-type: application/json\r\n\
+         {}\r\ncontent-type: application/json\r\n\
          content-length: {}\r\n\r\n{body}",
+        gate_bearer_header(),
         body.len()
     )
 }
@@ -215,7 +230,8 @@ fn post_with_gate(path: &str, body: &str) -> String {
 fn get_with_gate(path: &str) -> String {
     format!(
         "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\
-         x-wsnet-gate: {GATE}\r\n\r\n"
+         {}\r\n\r\n",
+        gate_bearer_header()
     )
 }
 
@@ -434,7 +450,8 @@ async fn the_management_port_is_not_the_gate() {
         fixture.admin_addr,
         &format!(
             "GET /api/state HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\
-             x-wsnet-gate: {GATE}\r\n\r\n"
+             {}\r\n\r\n",
+            gate_bearer_header()
         ),
     )
     .await;

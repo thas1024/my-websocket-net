@@ -23,12 +23,8 @@ use std::collections::BTreeMap;
 use reqwest::header::HeaderValue;
 use wsnet_config::{ConfigError, ServerEntry};
 
-/// The header the Hub reads the key from.
-///
-/// A wire contract shared with the Hub, spelled here rather than imported so that
-/// the client crate does not depend on the server crate. It must stay equal to
-/// `wsnet_hub::GATE_HEADER`; `BIND_PROOF_HEADER` is duplicated the same way.
-pub const GATE_HEADER: &str = "x-wsnet-gate";
+/// The presented credential's shape lives in `wsnet_crypto::gate_token`, shared
+/// with the Hub — one home for the format, so the two ends cannot drift apart.
 
 /// The gate key of every Hub this node may talk to.
 ///
@@ -82,20 +78,57 @@ impl GateKeys {
     }
 }
 
-/// The header value to send for one Hub's key, or `None` when that Hub is ungated.
+/// The presented credential for one Hub's gate: a `Bearer` token derived from
+/// that Hub's deployment key (see [`wsnet_crypto::gate_token`]).
 ///
-/// A key that is not a legal header value is dropped rather than sent mangled: the
-/// Hub would answer such a request exactly as it answers an unknown path, so there
-/// is nothing to gain from trying, and `wsnet hub check` is where the operator
-/// finds out the key has a newline in it.
-pub(crate) fn gate_header(key: Option<&str>) -> Option<HeaderValue> {
-    HeaderValue::from_str(key?).ok()
+/// The key itself never rides a header. The old `x-wsnet-gate` header put the raw
+/// deployment key on every request as one constant 64-hex value that survived Hub
+/// restarts — a deployment-wide correlation tag any observer could collect
+/// forever (the 2026-11-03 capture). A fresh `sid` per transport — and a
+/// transport is one session establishment — means every session presents a
+/// different value, and a captured token dies with its expiry instead of living
+/// as long as the deployment.
+///
+/// `None` when that Hub is ungated.
+pub(crate) fn gate_bearer(key: &str) -> Option<HeaderValue> {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_secs() as i64;
+    let token = wsnet_crypto::gate_token_mint(
+        key,
+        now,
+        wsnet_crypto::gate_token::GATE_TOKEN_TTL_SECS,
+        wsnet_crypto::fresh_sid(),
+    );
+    // The `Bearer` scheme is the client's half of the presentation: the Hub's
+    // `bearer_token` refuses an `Authorization` value that does not name its
+    // scheme, so the raw `expiry.sid.tag` alone would read as no credential.
+    HeaderValue::from_str(&format!("Bearer {token}")).ok()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::path::PathBuf;
+
+    #[test]
+    fn the_presented_header_names_the_bearer_scheme() {
+        const KEY: &str = "0123456789abcdef";
+        let value = gate_bearer(KEY).expect("a minted header");
+        let presented = value.to_str().expect("an ASCII header value");
+        let token = presented
+            .strip_prefix("Bearer ")
+            .expect("the scheme must be named, the Hub refuses a bare token");
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs() as i64;
+        assert!(
+            wsnet_crypto::gate_token_verify(KEY, token, now),
+            "what follows the scheme must verify as this key's token"
+        );
+    }
 
     fn entry(hub_id: &str, gate: Option<&str>) -> ServerEntry {
         ServerEntry {
