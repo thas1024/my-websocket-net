@@ -29,6 +29,7 @@ node web/e2e/test-map-service.mjs
 
 # Self-contained (its own Hub + TLS mitm, see the file header): the camouflage
 # regression gate from CAMO-HARDENING-PLAN.md §6. C3/C4 assertions are skips
-# until their batches land.
+# until their batches land. The default 90 s capture window (P0-3) is long
+# enough for the idle/entropy gates to be opened without re-tuning.
 echo "=== running the camo regression gate (headers through a TLS mitm) ==="
 node web/e2e/test-camo-regression.cjs

@@ -23,7 +23,9 @@
 //
 // Run (repo root):  node web/e2e/test-camo-regression.cjs
 // Prereq: cargo build -p wsnet --offline
-// Optional: CAMO_SECS (capture window, default 25; C3 assertions will need ≥ 90).
+// Optional: CAMO_SECS (capture window, default 90). The C3 idle/entropy gates
+// cannot produce a stable distribution from a 25 s sample, so the default is
+// already long enough for assertions 4/5 to be opened without re-tuning.
 
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -35,7 +37,7 @@ const { randomUUID } = require('node:crypto');
 
 const ROOT = path.resolve(__dirname, '../..');
 const EXE = path.resolve(process.env.HUB_EXE ?? path.join(ROOT, 'target/debug/wsnet.exe'));
-const CAMO_SECS = Number(process.env.CAMO_SECS ?? 25);
+const CAMO_SECS = Number(process.env.CAMO_SECS ?? 90);
 const GATE = 'gate-' + randomUUID();
 const PSK = '5a'.repeat(32);
 
