@@ -19,7 +19,10 @@
 // Skipped with TODOs until their batch lands (do NOT weaken, tighten only):
 //   4. idle-window max_idle ≥ 10 s            (C3.1)
 //   5. uplink record-size entropy ≥ 4 bit     (C3.2)
-//   6. JA3 unique value count == 1            (C4)
+//   6. ClientHello matches the Chrome profile (GREASE + PQ + 18-19 ext) (C4)
+//      NB: real Chromium 156 yields 3/3 distinct JA3s in one process, so a
+//      "JA3 unique count == 1" gate is NOT a goal. See §3.2 of the plan:
+//      docs/CAMO-REMEDIATION-PLAN.md.
 //
 // Run (repo root):  node web/e2e/test-camo-regression.cjs
 // Prereq: cargo build -p wsnet --offline
@@ -347,7 +350,8 @@ function start_mitm(hubPort) {
 
     skip('4. idle-window max_idle ≥ 10 s', 'enable with C3.1, capture ≥ 90 s');
     skip('5. uplink record-size entropy ≥ 4 bit', 'enable with C3.2');
-    skip('6. JA3 unique value count == 1', 'enable with C4');
+    skip('6. ClientHello Chrome profile (GREASE/PQ/size/extension shape)',
+      'enable with R4; rewrite the assertion, do not just change a threshold');
   } finally {
     client?.kill();
     hub?.kill();
