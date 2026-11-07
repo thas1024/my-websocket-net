@@ -16,13 +16,33 @@
 //   8. Cookie replays both the site sid and the opaque proof     (C2.3)
 //   9. shell answers carry Set-Cookie, ETag and Last-Modified    (C2.3)
 //  10. a matching If-None-Match returns a bodiless 304           (C2.3)
+//  11. `Host` is the first header on >=95% of requests            (R1-a)
+//  12. UA-CH trio present, version matches the UA                 (R1-b)
+//  12c. no connection-specific headers on any request              (h2)
+//  14. the 401 challenge names no product                         (R1-c)
+//  15. the /enter 303 fragment is a short-lived ticket, not the raw
+//      deployment gate key                                       (R1-d)
+//   4. idle-window max_idle ≥ 10 s                              (C3.1 / R2)
+//      Enabled with R2's dual clocks. Enforced on real request timestamps with
+//      the pre-existing sample guards; never by lowering the 10 s line.
+//  4b. no fixed 20 s metronome (20 s gap clustering + max_idle ≥ 30 s)  (R2)
+//      Companion guard that ADDS discriminating power to 4 without loosening
+//      it: the pre-fix 20 s metronome (max_gap 20.007 s) already cleared 4's
+//      10 s line, so 4 alone cannot tell it from R2's 45–75 s jitter (54.052 s).
+//      The 30 s line is a NEW tightening guard from that before/after baseline,
+//      NOT a change to 4's 10 s acceptance. 4/4b guard HTTP request timestamps
+//      only and are NOT sufficient evidence for R2 acceptance.
+// DEFERRED (evidence physically impossible in a 90–120 s idle window):
+//  13. reconnect spacing has no stable period (needs >=5 real reconnects in a
+//      >=250 s window; no disconnect may be manufactured to collect them).
 // Skipped with TODOs until their batch lands (do NOT weaken, tighten only):
-//   4. idle-window max_idle ≥ 10 s            (C3.1)
 //   5. uplink record-size entropy ≥ 4 bit     (C3.2)
 //   6. ClientHello matches the Chrome profile (GREASE + PQ + 18-19 ext) (C4)
 //      NB: real Chromium 156 yields 3/3 distinct JA3s in one process, so a
 //      "JA3 unique count == 1" gate is NOT a goal. See §3.2 of the plan:
 //      docs/CAMO-REMEDIATION-PLAN.md.
+//  12c is ENABLED above (h2 follow-up), not deferred into this list.
+//  4b is ENABLED above (R2 companion to 4), not deferred into this list.
 //
 // Run (repo root):  node web/e2e/test-camo-regression.cjs
 // Prereq: cargo build -p wsnet --offline
@@ -43,6 +63,11 @@ const EXE = path.resolve(process.env.HUB_EXE ?? path.join(ROOT, 'target/debug/ws
 const CAMO_SECS = Number(process.env.CAMO_SECS ?? 90);
 const GATE = 'gate-' + randomUUID();
 const PSK = '5a'.repeat(32);
+// Optional evidence export for the three-view verdict loop. Default OFF so the
+// gate keeps producing zero files in the regular e2e batch.
+const EXPORTER = process.env.CAMO_EXPORT_DIR
+  ? require('./lib/camo-export.cjs')(process.env.CAMO_EXPORT_DIR)
+  : null;
 
 let failures = 0;
 function check(label, ok, detail = '') {
@@ -51,6 +76,11 @@ function check(label, ok, detail = '') {
 }
 function skip(label, todo) {
   console.log(`  skip  ${label} — TODO: ${todo}`);
+}
+// Evidence is physically unavailable in this window. Explicitly NOT a pass:
+// the verdict records DEFERRED and refuses to call a view closed.
+function defer(label, why) {
+  console.log(`  DEFER ${label} — ${why}`);
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -64,6 +94,7 @@ function start_mitm(hubPort) {
     },
     (clientSocket) => {
       const upstream = net.connect(hubPort, '127.0.0.1');
+      const conn = EXPORTER ? EXPORTER.bindHttp(upstream) : null;
       let plain = Buffer.alloc(0);
       clientSocket.on('data', (chunk) => {
         plain = Buffer.concat([plain, chunk]);
@@ -98,7 +129,9 @@ function start_mitm(hubPort) {
             consumed = headWithCrlf + bodyLength;
           }
           const [method, target] = requestLine.split(' ');
-          requests.push({ t: Date.now(), method, target, headers });
+          const record = { t: Date.now(), method, target, headers };
+          requests.push(record);
+          if (EXPORTER) EXPORTER.request(conn, record);
           upstream.write(plain.slice(0, consumed));
           plain = plain.slice(consumed);
         }
@@ -118,8 +151,48 @@ function start_mitm(hubPort) {
     },
   );
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => {
-    const shutdown = () => server.close();
-    resolve({ port: server.address().port, requests, shutdown });
+    if (!EXPORTER) {
+      const shutdown = () => server.close();
+      resolve({ port: server.address().port, requests, shutdown });
+      return;
+    }
+    // Evidence mode adds a plain TCP tee in front of the TLS server. The tee is
+    // the only place that can see the raw TLS records (Node's TLS server takes
+    // over the underlying socket's data events), and it mirrors the production
+    // proxy.mjs rig: client --TLS--> tee --TCP--> TLS terminator --HTTP--> Hub.
+    const live = new Set();
+    const tee = net.createServer((clientRaw) => {
+      const conn = EXPORTER.newConnection();
+      const tlsSock = net.connect(server.address().port, '127.0.0.1');
+      live.add(clientRaw);
+      live.add(tlsSock);
+      clientRaw.on('data', (chunk) => {
+        EXPORTER.wire(conn, 'C>S', chunk);
+        tlsSock.write(chunk);
+      });
+      tlsSock.on('data', (chunk) => {
+        EXPORTER.wire(conn, 'S>C', chunk);
+        clientRaw.write(chunk);
+      });
+      const closeBoth = () => {
+        clientRaw.destroy();
+        tlsSock.destroy();
+        live.delete(clientRaw);
+        live.delete(tlsSock);
+      };
+      clientRaw.on('error', closeBoth);
+      tlsSock.on('error', closeBoth);
+      clientRaw.on('close', closeBoth);
+      tlsSock.on('close', closeBoth);
+    });
+    tee.listen(0, '127.0.0.1', () => {
+      const shutdown = () => {
+        for (const socket of live) socket.destroy();
+        tee.close();
+        server.close();
+      };
+      resolve({ port: tee.address().port, requests, shutdown });
+    });
   }));
 }
 
@@ -175,6 +248,56 @@ function start_mitm(hubPort) {
       );
       req.on('error', reject);
       req.setTimeout(5_000, () => req.destroy(new Error('site-state probe timed out')));
+      req.end();
+    });
+
+  // A probe with caller-supplied headers (no gate credential), for the
+  // unauthenticated 401 challenge. Like `probe`, it bypasses the mitm so it
+  // never enters the decrypted client-traffic sample.
+  const rawProbe = (requestPath, headers = {}) =>
+    new Promise((resolve, reject) => {
+      const req = http.request(
+        { host: '127.0.0.1', port: hubPort, path: requestPath, method: 'GET', headers },
+        (res) => {
+          let body = '';
+          res.on('data', (chunk) => (body += chunk));
+          res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
+        },
+      );
+      req.on('error', reject);
+      req.setTimeout(5_000, () => req.destroy(new Error('challenge probe timed out')));
+      req.end();
+    });
+
+  // A real WebSocket upgrade probe. This is how the carrier's query credential
+  // has to be tested: a plain `GET /ws` is answered with the failure appearance
+  // by the handler itself (a non-upgrade request is not a carrier), so a status
+  // code alone cannot distinguish "gate refused" from "handler refused". Only a
+  // `101` proves the middleware let it through.
+  const upgradeProbe = (requestPath, headers = {}) =>
+    new Promise((resolve, reject) => {
+      const req = http.request(
+        {
+          host: '127.0.0.1', port: hubPort, path: requestPath, method: 'GET',
+          headers: {
+            upgrade: 'websocket',
+            connection: 'Upgrade',
+            'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==',
+            'sec-websocket-version': '13',
+            ...headers,
+          },
+        },
+        (res) => {
+          res.resume();
+          resolve({ status: res.statusCode, headers: res.headers });
+        },
+      );
+      req.on('upgrade', (res, socket) => {
+        socket.destroy();
+        resolve({ status: res.statusCode, headers: res.headers });
+      });
+      req.on('error', reject);
+      req.setTimeout(5_000, () => req.destroy(new Error('upgrade probe timed out')));
       req.end();
     });
 
@@ -348,7 +471,180 @@ function start_mitm(hubPort) {
       `status=${second?.status ?? 'no probe'} body=${second?.body.length ?? '-'}B`,
     );
 
-    skip('4. idle-window max_idle ≥ 10 s', 'enable with C3.1, capture ≥ 90 s');
+    // Assertion 11 (R1-a): the 2026-11-04 capture had `cookie` first on
+    // 671/675 requests; real Chromium put `host` first on 7/7 (plan §3.2).
+    const firstNames = requests.map((r) => r.headers[0]?.[0] ?? '<none>');
+    const hostFirst = firstNames.filter((name) => name === 'host').length;
+    const firstCounts = firstNames.reduce((acc, name) => {
+      acc[name] = (acc[name] ?? 0) + 1;
+      return acc;
+    }, {});
+    check(
+      '11. Host is the first header on >=95% of requests',
+      hostFirst / requests.length >= 0.95,
+      `${hostFirst}/${requests.length} host-first; first=${JSON.stringify(firstCounts)}`,
+    );
+
+    // Assertion 12 (R1-b): client hints must be present AND must not declare a
+    // version different from the pinned UA — a "false declaration" is explicitly
+    // forbidden by plan §4 R1-b. `accept-encoding` is deliberately NOT required:
+    // the client has no decompression feature, so claiming it would break the
+    // carrier decode (plan §9). `connection` is deliberately NOT required: the
+    // production front end negotiates h2, where it is forbidden; 12c forbids it.
+    const hintNames = ['sec-ch-ua', 'sec-ch-ua-mobile', 'sec-ch-ua-platform'];
+    const hintCounts = hintNames.map((name) => [
+      name,
+      requests.filter((r) => r.headers.some(([n]) => n === name)).length,
+    ]);
+    check(
+      '12. UA-CH trio is present on >=95% of requests',
+      hintCounts.every(([, count]) => count / requests.length >= 0.95),
+      hintCounts.map(([name, count]) => `${name}=${count}/${requests.length}`).join(' '),
+    );
+    const uaValue = requests.flatMap((r) =>
+      r.headers.filter(([n]) => n === 'user-agent').map(([, v]) => v))[0] ?? '';
+    const uaMajor = /Chrome\/(\d+)/.exec(uaValue)?.[1];
+    const hintValues = requests.flatMap((r) =>
+      r.headers.filter(([n]) => n === 'sec-ch-ua').map(([, v]) => v));
+    check(
+      '12b. sec-ch-ua major version matches the pinned User-Agent',
+      Boolean(uaMajor) && hintValues.length > 0 &&
+        hintValues.every((v) => v.includes(`v="${uaMajor}"`)),
+      `UA major=${uaMajor ?? 'none'}; ${hintValues.length} sec-ch-ua value(s)` +
+        (hintValues[0] ? `; first=${hintValues[0]}` : ''),
+    );
+
+    // Assertion 12c (R1 follow-up): production nginx negotiates h2, where
+    // `Connection` is forbidden (RFC 9113 §8.2.2) and hyper strips it with a
+    // warn per request. This gate is HTTP/1.1, so passing it proves the header
+    // is gone at the source, not merely stripped later. `transfer-encoding`,
+    // `upgrade` and `te` are excluded: chunked uplink frames may legitimately
+    // use them on HTTP/1.1.
+    const FORBIDDEN_CONN_HEADERS = new Set([
+      'connection', 'keep-alive', 'proxy-connection',
+    ]);
+    const connHeaders = requests.filter((r) =>
+      r.headers.some(([n]) => FORBIDDEN_CONN_HEADERS.has(n)));
+    check(
+      '12c. no connection-specific headers on any request (h2-safe)',
+      connHeaders.length === 0,
+      connHeaders.length > 0
+        ? `${connHeaders.length} request(s) still carry ${[...FORBIDDEN_CONN_HEADERS].join('/')}`
+        : `${requests.length} request(s) checked`,
+    );
+
+    // Assertion 14 (R1-c): an unauthenticated probe must not learn the product
+    // name from the Basic challenge.
+    let challenge;
+    try {
+      challenge = await rawProbe('/enter');
+    } catch (error) {
+      challenge = { status: 0, headers: {}, error: String(error) };
+    }
+    const wwwAuth = challenge.headers['www-authenticate'] ?? '';
+    check(
+      '14. the unauthenticated 401 names a neutral realm',
+      challenge.status === 401 && /^Basic realm="[^"]+"/.test(wwwAuth) &&
+        !/wsnet/i.test(wwwAuth),
+      `status=${challenge.status} www-authenticate=${wwwAuth || 'none'}` +
+        (challenge.error ? ` ${challenge.error}` : ''),
+    );
+
+    // Assertion 15 (R1-d): /enter mints a short-lived ticket, not the raw key.
+    // Two entries must differ (fresh sid), neither fragment may contain the
+    // deployment key, and the ticket must be accepted on both browser
+    // presentations — `Basic` on an ordinary request and `?gate=` on the carrier
+    // upgrade path — while a tampered tag gets the failure appearance. Expiry
+    // itself is pinned by the Hub and crypto unit tests on a real numeric clock;
+    // this pins what the wire actually shows.
+    try {
+      const basic = 'Basic ' + Buffer.from(':' + GATE).toString('base64');
+      const first = await rawProbe('/enter', { authorization: basic });
+      const second = await rawProbe('/enter', { authorization: basic });
+      const frag = (loc) => {
+        const index = loc.indexOf('#gate=');
+        return index === -1 ? null : loc.slice(index + '#gate='.length);
+      };
+      const t1 = frag(first.headers.location ?? '');
+      const t2 = frag(second.headers.location ?? '');
+      const short = (s) => require('node:crypto').createHash('sha256').update(s).digest('hex').slice(0, 12);
+      let detail = `status=${first.status}/${second.status}`;
+      let ok15 =
+        first.status === 303 && second.status === 303 && t1 !== null && t2 !== null &&
+        t1 !== t2 && !first.headers.location.includes(GATE) &&
+        !second.headers.location.includes(GATE);
+      if (ok15) {
+        detail += ` frag1=${short(t1)}(${t1.length}B) frag2=${short(t2)}(${t2.length}B)`;
+        // The ticket is accepted as `Basic` on an ordinary request, and as the
+        // upgrade query credential — a real `101`, since a plain `GET /ws` is
+        // answered with the failure appearance even for a valid credential.
+        const asBasic = await rawProbe('/portal/', {
+          authorization: 'Basic ' + Buffer.from(':' + t1).toString('base64'),
+        });
+        const asQuery = await upgradeProbe('/ws?gate=' + encodeURIComponent(t1));
+        const forgedTag = t1.slice(0, -1) + (t1.endsWith('0') ? '1' : '0');
+        const rejected = await rawProbe('/portal/', {
+          authorization: 'Basic ' + Buffer.from(':' + forgedTag).toString('base64'),
+        });
+        ok15 = asBasic.status === 200 && asQuery.status === 101 && rejected.status === 404;
+        detail += ` basic=${asBasic.status} query=${asQuery.status} forged=${rejected.status}`;
+      }
+      check('15. /enter 303 fragment is a short-lived ticket, not the raw gate key', ok15, detail);
+    } catch (error) {
+      check('15. /enter 303 fragment is a short-lived ticket, not the raw gate key', false, String(error));
+    }
+    // Assertion 4 (C3.1 / R2): the quiet window must contain a real silence,
+    // not the old 1 Hz metronome or any shorter fixed period. The sample guards
+    // above (`requests.length > 0` and `>= 5`) stay in force; a window with no
+    // gaps at all fails here instead of vacuously passing.
+    const gaps = requests.slice(1).map((r, i) => r.t - requests[i].t);
+    const maxIdleMs = gaps.length > 0 ? Math.max(...gaps) : 0;
+    check(
+      '4. idle-window max_idle ≥ 10 s',
+      gaps.length > 0 && maxIdleMs >= 10_000,
+      `max_gap=${(maxIdleMs / 1000).toFixed(2)}s over ${requests.length} requests / ${CAMO_SECS}s` +
+        (gaps.length === 0 ? ' (no gap samples: sample guard fired)' : ''),
+    );
+
+    // Assertion 4b (R2 companion): assertion 4 alone accepts the pre-fix
+    // fixed-20 s metronome (max_gap 20.007 s already clears the 10 s line).
+    // 4b only ADDS discriminating power, never loosens 4. It reuses the same
+    // `gaps` array (no re-reading of requests) and adds three tightening
+    // conditions: a real >=3-gap sample (0-sample guard: no evidence never
+    // passes), 20 s gap clustering below half, and max_idle >= 30 s. NOTE:
+    // 30 s is a NEW tightening guard derived from the observed before/after
+    // baseline (pre 20.007 s, post 54.052 s) — it is the explicit "the 20 s
+    // metronome is gone" guard and is NOT a change to assertion 4's 10 s
+    // acceptance line.
+    const clusterCount = gaps.filter((g) => g >= 18_000 && g <= 22_000).length;
+    const clusterFraction = gaps.length > 0 ? clusterCount / gaps.length : 0;
+    check(
+      '4b. no fixed 20 s metronome (gap clustering + max_idle ≥ 30 s)',
+      gaps.length >= 3 && clusterFraction < 0.5 && maxIdleMs >= 30_000,
+      `gaps=${gaps.length} clustered@20s±10%=${clusterCount} ` +
+        `cluster_frac=${clusterFraction.toFixed(3)} ` +
+        `max_gap=${(maxIdleMs / 1000).toFixed(2)}s window=${CAMO_SECS}s` +
+        ' [30 s guard: pre 20.007 s / post 54.052 s; NEW tightening, NOT 4\'s 10 s line]' +
+        (gaps.length < 3 ? ' (no real gap sample: 0-sample guard fired)' : ''),
+    );
+
+    // 4 and 4b are regression guards on HTTP request timestamps only. They are
+    // NOT sufficient evidence for R2 acceptance: V1-5 / V1-5b must come from
+    // verdict.py on the SAME capture profile (per-connection TLS silence
+    // median), which is a different metric. This gate does NOT replace the
+    // verdict; a green 4/4b never closes a view on its own.
+    //
+    // Assertion 13 (R2 / C3.1): reconnect spacing must not be a stable period.
+    // The plan demands >= 5 REAL reconnect samples from a >= 250 s window and
+    // forbids manufacturing disconnects to collect them. This gate's 90–120 s
+    // idle window physically cannot supply that, so it is DEFERRED (not passed)
+    // here; the reconnect profile is captured separately with --capture-profile
+    // reconnect. The verdict keeps V3-6 DEFERRED until that evidence exists.
+    defer(
+      '13. reconnect spacing has no stable period',
+      `needs >=5 real reconnect samples in a >=250 s window; this idle window is ${CAMO_SECS}s` +
+        ' and no disconnect was manufactured (plan §4 R2 A5)',
+    );
     skip('5. uplink record-size entropy ≥ 4 bit', 'enable with C3.2');
     skip('6. ClientHello Chrome profile (GREASE/PQ/size/extension shape)',
       'enable with R4; rewrite the assertion, do not just change a threshold');
@@ -357,6 +653,10 @@ function start_mitm(hubPort) {
     hub?.kill();
     mitm?.shutdown();
     await sleep(200);
+    if (EXPORTER) {
+      EXPORTER.finish();
+      console.log(`\n=== exported capture evidence: ${EXPORTER.dir} ===`);
+    }
   }
 
   process.exit(failures > 0 ? 1 : 0);

@@ -150,10 +150,11 @@ pub(crate) fn router(hub: &Arc<Hub>) -> Router {
 /// even a guess is not an oracle.
 ///
 /// An admitted request is answered as it stands. There is nothing to hand back:
-/// the caller presented the key itself, so it already has everything the next
-/// request will need. An earlier revision minted a cookie here, which meant every
-/// native client's response carried a `Set-Cookie` for a credential it had just
-/// declined to use.
+/// the caller already holds whatever the next request will need, whether that is
+/// the raw key, a native Bearer token, or an `/enter` ticket. An earlier revision
+/// minted a cookie here, which meant every native client's response carried a
+/// `Set-Cookie` for a credential it had just declined to use. The one place a
+/// credential *is* minted is [`gate_enter`], on an explicit page load.
 async fn front_door(
     State(hub): State<Arc<Hub>>,
     request: Request,
@@ -188,14 +189,16 @@ async fn front_door(
     if gate.admits(request.headers(), hub.wall_secs()) {
         return next.run(request).await;
     }
-    // The browser presentation: the same gate key in the upgrade's query string.
-    // `WebSocket` cannot set a header, so `wss://…/ws?gate=<key>` is the only way a
-    // page — or the extension's offscreen document — can present the credential at
-    // all. Only the WebSocket carrier reads it: on any other path a query string is
-    // not a credential, and treating it as one would widen what the gate protects.
+    // The browser presentation: its credential in the upgrade's query string.
+    // `WebSocket` cannot set a header, so `wss://…/ws?gate=<value>` is the only
+    // way a page — or the extension's offscreen document — can present one at
+    // all. R1-d made that value an `/enter` ticket for the portal; the raw
+    // deployment key is still valid here for `curl`/admin-style callers. Only the
+    // WebSocket carrier reads it: on any other path a query string is not a
+    // credential, and treating it as one would widen what the gate protects.
     if path == CARRIER_WS_PATH {
         if let Some(presented) = query_key(request.uri().query()) {
-            if gate.key_matches(&presented) {
+            if gate.key_matches(&presented) || gate.ticket_matches(&presented, hub.wall_secs()) {
                 return next.run(request).await;
             }
         }
@@ -221,13 +224,22 @@ fn site_is_public(hub: &Hub, method: &Method, path: &str) -> bool {
 /// A browser cannot put a credential on a `WebSocket` handshake, and the portal
 /// needs one before it may even load. So the portal's entry point is a normal page
 /// load: the browser shows its dialog on `401`, resends with `Authorization`, and
-/// this handler answers with a redirect that carries the key in the **fragment**.
+/// this handler answers with a redirect that carries a **minted ticket** in the
+/// **fragment**.
 ///
 /// The fragment is the whole trick. Browsers never send it to a server, so unlike a
 /// query parameter it cannot end up in a proxy's access log; the page reads it,
-/// keeps the key in memory and `localStorage`, and scrubs it from the address bar
-/// with `replaceState`. From there the page sends the key itself — `Authorization`
-/// on its `fetch` calls, a minted carrier token on its `WebSocket`.
+/// keeps the value in `localStorage`, and scrubs it from the address bar with
+/// `replaceState`. From there the page presents that value — `Authorization` on its
+/// `fetch` calls, `?gate=` on its `WebSocket`.
+///
+/// R1-d: the value is no longer the deployment key. Handing that key to every
+/// visitor put one permanent, deployment-wide correlation tag into browser
+/// history, screenshots and copied links. The ticket is HMAC-derived with a fresh
+/// sid per entry and a hard expiry, on a separate domain from the native Bearer
+/// token. The portal's `gateKey` field, storage and scrubbing are unchanged —
+/// only the value changed, because the fragment is a one-shot copy and any
+/// restructuring of when it is persisted is how a reload loses the credential.
 ///
 /// There is no cookie, and that is deliberate: a cookie would be a twelve-hour
 /// credential parked in the browser's jar for the convenience of one handshake,
@@ -255,9 +267,12 @@ async fn gate_enter(State(hub): State<Arc<Hub>>, request: Request) -> Response {
     // an authentication endpoint is how a credential prompt gets pointed at
     // somebody else's host.
     let mut target = enter_target(request.uri().query(), hub.portal_enabled());
-    if let Some(key) = gate.key() {
+    // Mint, never echo. `gate.key()` must not appear in any response constructor:
+    // the caller has already proven it holds the key, and what the page needs is
+    // a bounded credential of its own, not a copy of the deployment secret.
+    if let Some(ticket) = gate.mint_enter_ticket(hub.wall_secs()) {
         target.push_str("#gate=");
-        target.push_str(&percent_encode(key));
+        target.push_str(&percent_encode(&ticket));
     }
     match HttpResponse::builder()
         .status(StatusCode::SEE_OTHER)

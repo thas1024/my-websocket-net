@@ -229,7 +229,7 @@ WebSocket 是聊天站点的标配，路径与子协议都不再点名任何东�
 
 所以本文件把"突发节律""双峰 padding""页面加载前缀"降级为第二阶段。
 
-源码提供这两项可选机制，且都**默认关闭**（包括 `padding_max_bytes = 0`）；启用会增加请求/流量开销。其对具体观察者的收益未经本文件中的配置或测试证明，不应称为有效规避；这里仅说明设计目标和行为。
+源码提供这两项机制：记录填充现在**默认开启**且有界（`padding_max_bytes = 512`，`0` 可关闭），`page_load_prefix` 仍**默认关闭**。填充会给每条新封装的记录增加上行字节，页面加载前缀会增加四次纯开销请求。2026-11-05 的真实二进制抓包为上行的固定尺寸现象提供了实测证据（182 条 POST 仅 9 种 body 大小），但本文件中的配置或测试并未证明其能规避任何具体观察者，不应称为有效规避；这里仅说明设计目标和行为。
 
 - **双峰 padding**：`transport.padding_shape = "web"` + `padding_max_bytes`。
 - **页面加载前缀**：`transport.page_load_prefix = true`。会话建立时先取一遍站点
@@ -259,7 +259,7 @@ WebSocket 是聊天站点的标配，路径与子协议都不再点名任何东�
 | 5 | SSE 路径改到站点命名空间 + 保持 SSE 文本 | **完成** | `/e` → `/api/stream`；`Content-Type`、`x-accel-buffering: no`、`Cache-Control: no-store` 原样 |
 | 6 | `/ws` 文本帧 + 子协议名改成通用词 | **完成** | 帧是 `{"t":"msg","d":"<base64>"}`；子协议 `chat`；`PROTOCOL_VERSION` 2 |
 | 7 | 上行路径与下行路径分离 | **完成** | 模板 profile 只做下行：`GET` 读自己的资源，`POST` 固定 `/api/events`；`Accept` 与路径成套 |
-| 8 | 双峰 padding（第二层） | **完成，默认关闭** | `transport.padding_shape = "web"` 打开 |
+| 8 | 双峰 padding（第二层） | **完成，默认 Uniform 0–512 B；web 形状可选** | `transport.padding_shape = "web"` 切换双峰形状；`padding_max_bytes = 0` 才关闭 |
 | 9 | 页面加载前缀（第二层） | **完成，默认关闭** | `transport.page_load_prefix = true`：会话建立前 `GET /` → `/style.css` → `/app.js` → `/favicon.ico` |
 | — | 下行 URL 带内容哈希 + `immutable` | **不做** | 见 §3.1 第 3 条：body 每次都变，永久哈希是给缓存的假承诺 |
 
@@ -270,7 +270,7 @@ Hub 环回口抓包（`tcpdump -i lo "tcp port 18443"`），两条载体各一�
 **浏览器（`/portal/`，WS 载体）** —— 请求路径全集：
 `/portal/`、`/portal/{style.css,main.js,session-link.js,arm.js,exit-service.js,bytes.js}`、
 `/portal/pkg-web/{wsnet_web.js,wsnet_web_bg.wasm}`、`/api/peers`、`/ws`。
-握手 URL 带 `?gate=<部署闸门密钥>`（该部署开了闸门；未开闸门时不带参数，其余字节不变），
+握手 URL 带 `?gate=<闸门凭据>`（该部署开了闸门；未开闸门时不带参数，其余字节不变。R1-d 后门户呈递的是 `/enter` 铸的 HMAC 票据 `<expiry>.<sid>.<tag>`，24 小时有效、逐次进入 fresh；部署密钥本身只出现在运维侧 `curl -u` 与 `/enter` 挑战），
 协议头 `Sec-WebSocket-Protocol: chat`，101 回 `sec-websocket-protocol: chat`，
 `User-Agent` 是浏览器自己的。帧全是 JSON 文本帧：`{"t":"auth","d":"…"}` 一次，
 之后每秒一条 `{"t":"msg","d":"…"}`（责任证明轮次）。

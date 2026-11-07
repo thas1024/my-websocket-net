@@ -521,12 +521,13 @@ function normaliseServices(services, exitService) {
   return exitService ? [{ name: exitService, kind: 'exit', target: '' }] : [];
 }
 
-/// The upgrade URL, with the gate key in the query string when there is one.
+/// The upgrade URL, with the gate credential in the query string when there is one.
 ///
-/// A `wss://` URL's path is never sent to the page's own history, and the key is
-/// the deployment's own credential rather than a per-visit one, so there is no
-/// exchange to keep and nothing to expire. An existing query string is preserved;
-/// an ungated Hub gets the URL unchanged, byte for byte.
+/// `WebSocket` cannot set headers, so this is the one presentation a page can
+/// make. Since R1-d the value is the `/enter` ticket the Hub handed over, not
+/// the deployment key — a value with its own expiry, though still one a
+/// deployment that logs query strings will log. An existing query string is
+/// preserved; an ungated Hub gets the URL unchanged, byte for byte.
 export function gateUrl(hubUrl, gateKey) {
   if (!gateKey) return hubUrl;
   const separator = hubUrl.includes('?') ? '&' : '?';

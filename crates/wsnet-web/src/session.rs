@@ -23,6 +23,7 @@ use wsnet_session::engine::{
     SessionHandle, SessionState, OutboundQueue, Side,
 };
 use wsnet_session::handshake::fresh_session_id;
+use wsnet_session::LiabilityPhase;
 use wsnet_session::message::{HelloFields, OpenResultFields, OpenStatus, ServiceRegistration};
 use wsnet_transport::ws;
 
@@ -203,7 +204,14 @@ impl SessionDriver {
 
     /// Polls one engine event; `None` when the queue is empty.
     pub fn poll_event(&mut self) -> Option<SessionEvent> {
-        self.events.try_recv().ok()
+        let event = self.events.try_recv().ok()?;
+        // R2: inbound business edges reset this endpoint's idle window. The
+        // shared classifier excludes Ping/Pong/Progress/liability records, so
+        // a keepalive cannot re-arm the 1 Hz proof cadence.
+        if event.is_business_activity() {
+            self.handle.liability_note_business_activity();
+        }
+        Some(event)
     }
 
     // -- business ----------------------------------------------------------
@@ -220,6 +228,8 @@ impl SessionDriver {
         proto: Proto,
         request_id: [u8; 16],
     ) -> Result<u64, SessionError> {
+        // R2: a locally initiated Open is observable business activity.
+        self.handle.liability_note_business_activity();
         self.handle
             .open(Destination::address(host, port), Vec::new(), proto, request_id)
             .map(|(stream_id, _)| stream_id)
@@ -234,6 +244,8 @@ impl SessionDriver {
         request_id: [u8; 16],
     ) -> Result<u64, SessionError> {
         let destination = Destination::service(node, name);
+        // R2: a locally initiated Open is observable business activity.
+        self.handle.liability_note_business_activity();
         self.handle
             .open(destination, Vec::new(), proto, request_id)
             .map(|(stream_id, _)| stream_id)
@@ -242,11 +254,15 @@ impl SessionDriver {
     /// Sends ordered business bytes on a stream. Returns how much was queued;
     /// a short queue is backpressure, not loss (retry after a `Progress`).
     pub fn send_stream_data(&self, stream_id: u64, payload: &[u8]) -> Result<usize, SessionError> {
+        // R2: outbound business bytes are observable business activity.
+        self.handle.liability_note_business_activity();
         self.handle.send_data(stream_id, payload)
     }
 
     /// Half-closes the caller's side of a stream.
     pub fn close_stream(&self, stream_id: u64) -> Result<u64, SessionError> {
+        // R2: a stream edge is observable business activity.
+        self.handle.liability_note_business_activity();
         self.handle.send_fin(stream_id)
     }
 
@@ -267,7 +283,14 @@ impl SessionDriver {
     pub fn tick(&self, _now_ms: u64) {
         let now = self.handle.liability_now_ms();
         let tick = self.handle.liability_tick(now);
-        if !self.handle.liability_active() || tick.proof_expired {
+        // R2: the browser exit is a third challenger. It applies the same Idle
+        // gate as the native Node and the Hub in the same batch; a wasm build
+        // that kept issuing rounds would leave the 1 Hz cadence alive on the
+        // browser-exit leg even after the other two endpoints went quiet.
+        if !self.handle.liability_active()
+            || tick.proof_expired
+            || self.handle.liability_phase() != LiabilityPhase::Active
+        {
             return;
         }
         let sent = match tick.current_round {

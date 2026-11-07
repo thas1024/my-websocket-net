@@ -56,9 +56,9 @@ use crate::recovery_budget::{BudgetInitError, BusinessRecord};
 
 use crate::liability::{
     data_responsibility_met, try_retire_terminals, Challenge, CommitVerdict, ControlByteBudget,
-    DebtBook, IssueKind, LiabRow, LiabilityError, LiabilityGate, OpenErr, PeerAck, PingFields,
-    PongFields, ProofClock, ResponsibilityPool, RowKind, SnapshotReceiver, SnapshotSender,
-    SnapshotStaging, StagedLease,
+    DebtBook, IssueKind, LiabRow, LiabilityError, LiabilityGate, LiabilityPhase,
+    LiabilityPhaseTracker, OpenErr, PeerAck, PingFields, PongFields, ProofClock,
+    ResponsibilityPool, RowKind, SnapshotReceiver, SnapshotSender, SnapshotStaging, StagedLease,
 };
 use crate::message::{
     ByeFields, CancelCandidateFields, DataFields, FinFields, HelloFields, HelloOkFields,
@@ -532,6 +532,35 @@ pub enum SessionEvent {
     },
     /// The session state changed.
     StateChanged(SessionState),
+}
+
+impl SessionEvent {
+    /// Whether this event is *observable business activity* for the R2
+    /// [`LiabilityPhaseTracker`].
+    ///
+    /// This is the one shared classifier both endpoint drivers call, so the two
+    /// sides cannot drift. It deliberately excludes every control record —
+    /// `Ping`/`Pong`, `Progress`, the liability challenge/rounds and snapshots,
+    /// `StateChanged`, `Dropped`, `PeerList` and `Bye`. Counting those would let
+    /// a peer's keepalive or its own proof traffic continually reset the other
+    /// endpoint's idle window and re-arm the 1 Hz cadence R2 removes.
+    pub fn is_business_activity(&self) -> bool {
+        matches!(
+            self,
+            SessionEvent::Open(_)
+                | SessionEvent::OpenResult(_)
+                | SessionEvent::QueryResult(_)
+                | SessionEvent::Hello(_)
+                | SessionEvent::HelloOk(_)
+                | SessionEvent::Ready(_)
+                | SessionEvent::Data { .. }
+                | SessionEvent::Datagram { .. }
+                | SessionEvent::Fin(_)
+                | SessionEvent::Reset(_)
+                | SessionEvent::Resume(_)
+                | SessionEvent::CancelCandidate(_)
+        )
+    }
 }
 
 /// Reserved slots for lifecycle notifications, local resets and drop notices.
@@ -2863,6 +2892,10 @@ struct LiabilityRuntime {
     malformed_total: u64,
     /// Monotone millisecond base for the liability clocks.
     started: Instant,
+    /// R2: the shared Active/Idle phase criterion for this endpoint. Both ends
+    /// hold their own tracker and use the same `SessionEvent` classifier; no
+    /// phase is ever sent on the wire.
+    phase: LiabilityPhaseTracker,
 }
 
 /// One physical staged-control resource domain shared by snapshot and ordinary
@@ -2895,11 +2928,27 @@ impl LiabilityRuntime {
             last_retry_at: None,
             malformed_total: 0,
             started: Instant::now(),
+            phase: LiabilityPhaseTracker::new(),
         }
     }
 
     fn now_ms(&self) -> u64 {
         self.started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64
+    }
+
+    /// R2 fix (R06): typed business STATE that must pin the liability clock to
+    /// Active even when no business *event* has been observed. The responsibility
+    /// pool holds live/closing/terminal obligations at the engine's real stream
+    /// edges, and `active_ids()` holds only live delivery debts (retained history
+    /// is deliberately excluded so a settled session can still go Idle).
+    ///
+    /// Zero-credit backpressure is the motivating case: a live stream with
+    /// `credit = 0`, received-but-unconsumed bytes and a frozen `consumed_offset`
+    /// emits no `SessionEvent` at all, but the peer still owes delivery and the
+    /// application is still waiting. Classifying that as Idle would stop the
+    /// PAGECOMMIT proof rounds the test asserts must keep progressing.
+    fn business_state_active(&self) -> bool {
+        !self.pool.is_empty() || !self.debt.active_ids().is_empty()
     }
 }
 
@@ -5263,6 +5312,64 @@ impl SessionHandle {
             .liability_active()
     }
 
+    /// R2: records one observable business event on this endpoint.
+    ///
+    /// Both endpoint drivers call this from their single event-dispatch entry
+    /// after classifying with [`SessionEvent::is_business_activity`]. Control
+    /// traffic is intentionally not passed here.
+    pub fn liability_note_business_activity(&self) {
+        let mut rt = self.inner.liability.lock().expect("liability mutex");
+        let now = rt.now_ms();
+        rt.phase.note_business(now);
+    }
+
+    /// R2: the phase this endpoint's liability clock is currently in.
+    ///
+    /// `Active` keeps the original 2 s / 12 s proof deadlines. `Idle` is only
+    /// reached after a full `IDLE_ENTER_MS` of no business activity with no
+    /// outstanding round, no pending control message **and no live typed
+    /// business state** (responsibility pool / active delivery debt). The state
+    /// predicate is refreshed here rather than only on the tick so every phase
+    /// reader — Node driver, Hub supervisor and the wasm browser exit — sees the
+    /// same answer even if it does not call `liability_tick()` first.
+    pub fn liability_phase(&self) -> LiabilityPhase {
+        let mut rt = self.inner.liability.lock().expect("liability mutex");
+        let now = rt.now_ms();
+        let state_active = rt.business_state_active();
+        rt.phase.set_business_state_active(state_active);
+        rt.phase.phase_at(now)
+    }
+
+    /// R2: read-only diagnostic for the typed business-state predicate that
+    /// pins the liability clock to `Active`.
+    pub fn liability_business_state_active(&self) -> bool {
+        self.inner
+            .liability
+            .lock()
+            .expect("liability mutex")
+            .business_state_active()
+    }
+
+    /// R2 C0 counterexample only: pin one endpoint to a fixed phase so a test
+    /// can build the *broken* deployment where the two ends disagree. Production
+    /// code must never call this — see `LiabilityPhaseTracker::force`.
+    #[doc(hidden)]
+    pub fn liability_force_phase(&self, phase: Option<LiabilityPhase>) {
+        let mut rt = self.inner.liability.lock().expect("liability mutex");
+        rt.phase.force(phase);
+    }
+
+    /// Read-only view of the C0 override, for diagnostics.
+    #[doc(hidden)]
+    pub fn liability_forced_phase(&self) -> Option<LiabilityPhase> {
+        self.inner
+            .liability
+            .lock()
+            .expect("liability mutex")
+            .phase
+            .forced()
+    }
+
     /// Whether business `Ready` may proceed under the strict liability gate.
     pub fn liability_ready_allowed(&self) -> bool {
         self.inner
@@ -5512,6 +5619,14 @@ impl SessionHandle {
         let _ = rt.receiver.advance(now_ms);
         let expired_debts = rt.debt.tick(now_ms);
         let current_round = rt.proof.current_round();
+        // R2: the phase criterion is refreshed from the same typed facts the
+        // clock just advanced, so a round in flight or an unstaged frozen cut
+        // keeps the endpoint Active until the proof really settles.
+        let pending_control = rt.attest_restart;
+        let state_active = rt.business_state_active();
+        rt.phase.set_outstanding_round(current_round.is_some());
+        rt.phase.set_pending_control(pending_control);
+        rt.phase.set_business_state_active(state_active);
         LiabilityTick {
             proof_expired,
             degraded,

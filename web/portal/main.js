@@ -67,9 +67,9 @@ function applyBootstrap() {
     ['node', 'nodeId'],
     ['psk', 'psk'],
     ['exit', 'exitService'],
-    // `/enter` answers with this: it proved the caller holds the deployment key,
-    // and hands it over in the fragment rather than in a cookie. A fragment is
-    // never sent to a server, so unlike a query parameter it cannot reach a proxy
+    // `/enter` answers with this: a ticket it minted for this visit (R1-d),
+    // handed over in the fragment rather than in a cookie. A fragment is never
+    // sent to a server, so unlike a query parameter it cannot reach a proxy
     // log — which is the whole reason it is the fragment and not `?gate=`.
     ['gate', 'gateKey'],
   ]) {
@@ -123,10 +123,12 @@ function rememberConfig(patch) {
       // person is looking at, and merging two catalogues would publish services
       // nobody asked for.
       services: Array.isArray(next.services) ? next.services : [],
-      // The deployment key, on purpose. It is the same storage the PSK has always
-      // used, with the same exposure, and the alternative is retyping a shared
-      // secret on every visit. What is *not* stored is anything the Hub minted:
-      // carrier tokens live a minute and are re-minted per connection.
+      // The gate credential, on purpose. Since R1-d that is an `/enter` ticket
+      // the Hub minted for this browser — not the deployment key, which never
+      // reaches the page at all. It is the same storage the PSK has always
+      // used, with the same exposure, and the alternative is sending the
+      // operator back through `/enter` on every reload. The ticket expires on
+      // its own (24 h) and is refreshed by re-entering `/enter`.
       gateKey: next.gateKey || '',
     }),
   );
@@ -260,9 +262,25 @@ async function loadCore() {
     const cfg = { ...(here || {}), ...(served || {}), ...(hash || {}) };
     // The fragment was the only copy of the gate key and it has just been
     // cleared, so write it down before anything else can happen. Deliberately
-    // independent of the PSK: `/enter` hands over the key on its own, and
-    // requiring a complete node config here is what made a reload forget it.
+    // independent of the PSK: `/enter` hands over its credential on its own,
+    // and requiring a complete node config here is what made a reload forget it.
     if (cfg.gateKey) rememberConfig(cfg);
+    // R1-d: the credential is now a 24-hour ticket. Say so once, in hours, so
+    // an operator is not surprised by a refusal tomorrow — and so "why did it
+    // stop working" has an answer in the log before it is asked.
+    if (cfg.gateKey) {
+      const expiry = gateTicketExpiry();
+      if (expiry !== null) {
+        const hoursLeft = Math.round((expiry * 1000 - Date.now()) / 3_600_000);
+        if (hoursLeft <= 0) {
+          log('闸门凭据（/enter 票据）已过期：连接会被拒，请打开 /enter 重新进入');
+        } else if (hoursLeft <= 1) {
+          log('闸门凭据（/enter 票据）将在一小时内过期，建议尽快打开 /enter 重新进入');
+        } else {
+          log(`闸门凭据为 /enter 票据，约 ${hoursLeft} 小时后过期`);
+        }
+      }
+    }
     if (cfg.hubUrl || cfg.psk || cfg.gateKey) {
       cfg.source =
         cfg.source || (hash ? '引导链接' : served ? 'wsnet portal' : '本页面');
@@ -739,23 +757,47 @@ function startBgPoll() {
   }, 2000);
 }
 
-/// The deployment key this page holds, or '' if it has none.
+/// The gate credential this page holds, or '' if it has none.
 ///
-/// It arrives one of two ways: `/enter` puts it in the redirect's fragment, or an
-/// operator pastes it into the field. Either way it is kept in `localStorage` next
-/// to the PSK — the same storage, the same exposure, and the alternative is
-/// retyping a shared secret on every visit.
+/// Since R1-d this is normally an `/enter` ticket: the Hub minted it in the
+/// redirect's fragment, with a fresh sid per entry and a 24-hour expiry. An
+/// operator may also paste the raw key here (older flows, direct admin use).
+/// Either way it is kept in `localStorage` next to the PSK. Tickets expire —
+/// see `gateTicketExpiry()` and the `/enter` re-entry link in the peers panel.
 function gateKey() {
   return $('gate-key').value.trim();
 }
 
+/// When the stored credential stops working, if it is an `/enter` ticket.
+///
+/// The ticket's first dot-separated field is its expiry in unix seconds — the
+/// Hub minted it that way and until now the page had no use for the field. A
+/// raw key never matches the shape, which is the exact discrimination needed:
+/// only a ticket can expire, so only a ticket gets an expiry hint and a
+/// re-entry link. Returns `null` for anything that is not a ticket.
+function gateTicketExpiry() {
+  const match = /^(\d+)\.[0-9a-f]{32}\.[0-9a-f]{64}$/.exec(gateKey());
+  return match ? Number(match[1]) : null;
+}
+
+/// Whether the stored ticket is expired or will be within the hour.
+///
+/// Used to add one honest sentence to the peers/join panels when a 404 arrives:
+/// the gate answers a stale ticket with the same 404 as an unpublished list or
+/// a missing path, and that is by design — so the page cannot *detect* the
+/// expiry, but it can see the possibility and say so.
+function gateTicketStale() {
+  const expiry = gateTicketExpiry();
+  return expiry !== null && expiry * 1000 < Date.now() + 3_600_000;
+}
+
 /// `Authorization` for a request the Hub's gate will see.
 ///
-/// A page *can* set headers, so unlike a `WebSocket` handshake there is nothing to
-/// work around: the key travels as itself, in the standard place. `Basic` with an
-/// empty username is what `curl -u :key` sends, and the Hub accepts either half of
-/// the pair — so a key typed into the username field of the browser's dialog works
-/// too.
+/// The value is the `/enter` ticket (or a pasted raw key) sent as `Basic` with
+/// an empty username — the same shape `curl -u :key` sends, and the Hub accepts
+/// either half of the pair. Unlike a `WebSocket` handshake a page can set
+/// headers, so there is nothing to work around; the value is bounded in time
+/// rather than being the deployment secret.
 function gateHeaders() {
   const key = gateKey();
   if (!key) return {};
@@ -967,10 +1009,20 @@ async function refreshPeers() {
       // Two different reasons produce the same 404 here, and guessing wrong sends
       // people to the wrong fix: a gated Hub answers 404 to a caller without the
       // key, and any Hub that has not been asked to publish answers 404 too.
-      state.textContent = gateKey()
-        ? '这个 Hub 不公开节点列表（server.gate.expose_peers 未开启）'
-        : '没有列表：要么这个 Hub 需要闸门密钥（打开 /enter，或在上面粘贴），' +
-          '要么它根本不公开（server.gate.expose_peers 未开启）';
+      // R1-d adds a third possibility the page cannot distinguish — an expired
+      // `/enter` ticket — so when the stored value is a ticket at or near its
+      // expiry, say so instead of blaming the deployment's settings.
+      if (gateKey() && gateTicketStale()) {
+        state.innerHTML =
+          '这个 Hub 不公开节点列表——不过该凭据是 /enter 票据，可能已经过期' +
+          '（票据 24 小时有效）。<a href="/enter?next=%2Fportal%2F">重新进入 /enter</a>' +
+          '换一张；若提示仍在，则是 server.gate.expose_peers 未开启。';
+      } else {
+        state.textContent = gateKey()
+          ? '这个 Hub 不公开节点列表（server.gate.expose_peers 未开启）'
+          : '没有列表：要么这个 Hub 需要闸门密钥（打开 /enter，或在上面粘贴），' +
+            '要么它根本不公开（server.gate.expose_peers 未开启）';
+      }
       table.hidden = true;
       return;
     }
@@ -1043,7 +1095,9 @@ async function askToJoin() {
     });
     if (response.status === 404) {
       state.textContent = gateKey()
-        ? '这个 Hub 不接受入网申请'
+        ? (gateTicketStale()
+            ? '这个 Hub 不接受入网申请——或该 /enter 票据已过期（打开 /enter 重新进入）'
+            : '这个 Hub 不接受入网申请')
         : '这个 Hub 不接受入网申请，或者它先要闸门密钥（打开 /enter，或在上面粘贴）';
       return;
     }

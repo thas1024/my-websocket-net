@@ -35,9 +35,9 @@ use wsnet_routing::{Destination, Proto};
 use wsnet_session::engine::FeedOutcome;
 use wsnet_session::{
     auth_mac, fresh_attempt_id, fresh_nonce, fresh_session_id, session_keys, verify_authok,
-    AuthFields, HelloFields, IssueKind, OpenFields, OpenResultFields, OpenStatus, Outbound,
-    ResetReason, ServiceRegistration, Session, SessionConfig, SessionEvent, SessionHandle,
-    SessionState, Side,
+    AuthFields, HelloFields, IDLE_PING_MAX_SECS, IDLE_PING_MIN_SECS, IssueKind, LiabilityPhase,
+    OpenFields, OpenResultFields, OpenStatus, Outbound, ResetReason, ServiceRegistration, Session,
+    SessionConfig, SessionEvent, SessionHandle, SessionState, Side,
 };
 
 use crate::carrier::{
@@ -97,6 +97,19 @@ const BLACK_HOLE_AFTER: Duration = Duration::from_millis(NO_CONTROL_PROGRESS_DEG
 /// looks. It issues at most one round per [`wsnet_session::liability::PROMPT_MIN_MS`]
 /// because that gate is in the engine, not here.
 pub const LIABILITY_TICK_INTERVAL: Duration = Duration::from_millis(250);
+
+/// R2: one independent 45–75 s keepalive sample for the Idle phase.
+///
+/// The bounds come from the real Chromium baseline (`max_idle 59–60 s`), **not**
+/// from a verdict threshold. Each Ping takes its own sample, and the reconnect
+/// backoff samples separately so the two sequences cannot share a phase.
+/// This is a *legacy* Ping (`send_ping()`), never a liability challenge: a
+/// liability Ping would pull the peer's attestor back into a 1 Hz answer loop.
+fn jittered_idle_ping() -> Duration {
+    use rand::Rng as _;
+    let secs = rand::thread_rng().gen_range(IDLE_PING_MIN_SECS..=IDLE_PING_MAX_SECS);
+    Duration::from_secs(secs)
+}
 
 /// How long an `Open` may stay unanswered before the client asks about it.
 ///
@@ -872,6 +885,15 @@ impl HubSession {
     /// The current section 5.5 health verdict for this Hub.
     pub fn health(&self) -> HealthTracker {
         lock(&self.health).clone()
+    }
+
+    /// R2: the liability phase the supervisor's Idle probe decision is based on.
+    ///
+    /// Kept as a narrow read-only forwarder so `node.rs` does not need to reach
+    /// into the driver's state. Both ends compute the phase from their own
+    /// observable business activity; control traffic never counts.
+    pub fn liability_phase(&self) -> LiabilityPhase {
+        self.handle.liability_phase()
     }
 
     /// Records one health outcome, as the node's health loop does.
@@ -1688,6 +1710,10 @@ impl Driver {
         // session would open with a Ping before `Hello` had even been answered.
         keepalive.tick().await;
         liability.tick().await;
+        // R2: in Idle the fixed 20 s keepalive is replaced by a jittered 45–75 s
+        // lightweight Ping. It is driven off the existing 500 ms stall tick so
+        // no new timer, protocol message or record kind is introduced.
+        let mut idle_ping_at: Option<Instant> = None;
         loop {
             let wake = tokio::select! {
                 command = self.commands.recv() => Wake::Command(command),
@@ -1750,7 +1776,13 @@ impl Driver {
                     // §7.5's keepalive, and the RTT probe the recovery timeout is
                     // derived from. It is control traffic, so a saturated data lane
                     // cannot delay it and the measurement stays meaningful.
-                    self.send_keepalive();
+                    //
+                    // R2: the fixed 20 s interval belongs to the Active phase only.
+                    // In Idle it would slice a 45–75 s silence into 20 s pieces;
+                    // the jittered scheduler on StallCheck owns the Idle keepalive.
+                    if self.handle.liability_phase() == LiabilityPhase::Active {
+                        self.send_keepalive();
+                    }
                 }
                 Wake::Liability => {
                     if self.liability_tick() {
@@ -1767,6 +1799,29 @@ impl Driver {
                     // events at all: a session with no carrier left receives nothing,
                     // so nothing would ever wake this loop to notice.
                     let now = Instant::now();
+                    // R2 Idle keepalive: one independent 45–75 s jitter sample per
+                    // Ping, armed on entry to Idle so an Active→Idle transition
+                    // never inherits a stale deadline. Both the value and the
+                    // `send_ping()` path are the lightweight legacy ones.
+                    let idle = self.handle.liability_phase() == LiabilityPhase::Idle;
+                    if !idle {
+                        if idle_ping_at.take().is_some() {
+                            // Leaving Idle: do not let an Idle Ping's marker arm
+                            // the Active black-hole clock retroactively.
+                            self.ping_since = None;
+                        }
+                    } else {
+                        match idle_ping_at {
+                            None => idle_ping_at = Some(now + jittered_idle_ping()),
+                            Some(at) if now >= at => {
+                                self.send_keepalive();
+                                // An Idle Ping is not a control-progress probe.
+                                self.ping_since = None;
+                                idle_ping_at = Some(now + jittered_idle_ping());
+                            }
+                            Some(_) => {}
+                        }
+                    }
                     if self.health.grace_expired(now) {
                         self.give_up_degraded();
                         break;
@@ -1781,9 +1836,16 @@ impl Driver {
                     // what makes the detection late by up to one interval — stated
                     // rather than hidden, because a shorter clock would mean keepalive
                     // traffic proportional to how quickly an operator wants to notice.
-                    if self
-                        .ping_since
-                        .is_some_and(|sent| sent.elapsed() >= BLACK_HOLE_AFTER)
+                    //
+                    // R2: this window measures the **Active** keepalive RTT only.
+                    // An Idle Ping is deliberately not such a probe: 45–75 s of
+                    // silence is the expected state, so arming `BLACK_HOLE_AFTER`
+                    // on it would declare a healthy idle carrier dead. `ping_since`
+                    // is cleared at each Idle Ping and on every Idle→Active change.
+                    if !idle
+                        && self
+                            .ping_since
+                            .is_some_and(|sent| sent.elapsed() >= BLACK_HOLE_AFTER)
                     {
                         // Declared once per occurrence: the clock is re-armed only by
                         // real progress, so leaving it set would start a fresh recovery
@@ -2339,7 +2401,15 @@ impl Driver {
         // shared staged-instance cap needs several attestor pumps, and the peer's
         // challenge is the only pump, so a silent round would otherwise wait out
         // the 2 s/12 s expiry instead of completing.
-        if self.handle.liability_active() && !tick.proof_expired {
+        // R2: an Idle session issues no proof round at all. `ProofClock::advance`
+        // is already a no-op while `current == None`, so no 2 s / 12 s boundary
+        // is armed. The Hub applies the same gate on its own supervisor timer:
+        // both ends must stop together, or the still-Active end keeps issuing
+        // challenges that make this end's attestor answer at 1 Hz.
+        if self.handle.liability_active()
+            && !tick.proof_expired
+            && self.handle.liability_phase() == LiabilityPhase::Active
+        {
             let sent = match tick.current_round {
                 None => self
                     .handle
@@ -2712,6 +2782,13 @@ impl Driver {
     /// ledger covers the payload until the stream consumer has absorbed it; an
     /// event that carries no payload drops it here, which is the release.
     fn on_event(&mut self, event: SessionEvent, charge: Option<InboundCharge>) {
+        // R2: this is the single inbound dispatch entry, so every business edge
+        // (Open/Data/Fin/Reset/...) is observable here. The shared classifier
+        // excludes control records — a peer's keepalive or proof traffic must
+        // not reset the idle window and re-arm the 1 Hz cadence.
+        if event.is_business_activity() {
+            self.handle.liability_note_business_activity();
+        }
         let mut charge = charge;
         match event {
             SessionEvent::Open(fields) => self.on_inbound_open(fields),

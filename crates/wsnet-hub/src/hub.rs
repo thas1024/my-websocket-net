@@ -55,9 +55,9 @@ use wsnet_routing::{validate_chain, AclQuery, AclTable, Destination, RelayAllow,
 use wsnet_session::{
     authok_mac, fresh_epoch, fresh_nonce, fresh_session_id, negotiate_capabilities,
     open_operation_bytes, session_keys, verify_auth, AuthFields, AuthOkFields, DatagramFields,
-    HelloFields, HelloOkFields, IssueKind, OpenFields, OpenResultFields, OpenStatus, ResetReason,
-    ResumeFields, Session, SessionConfig, SessionError, SessionState, Side,
-    CAPABILITY_DATAGRAM_ROUTE,
+    HelloFields, HelloOkFields, IssueKind, LiabilityPhase, OpenFields, OpenResultFields,
+    OpenStatus, ResetReason, ResumeFields, Session, SessionConfig, SessionError, SessionState,
+    Side, CAPABILITY_DATAGRAM_ROUTE,
 };
 use wsnet_site::{FailureStage, Response as SiteResponse, Site, StageResponse};
 use wsnet_transport::Carrier;
@@ -2840,6 +2840,13 @@ impl Hub {
     }
 
     fn on_session_event(&self, entry: &SharedSession, event: wsnet_session::SessionEvent) {
+        // R2: the Hub's single inbound dispatch entry. Both endpoints use the
+        // same `SessionEvent::is_business_activity` classifier, so their idle
+        // windows are computed from identical facts. Control records are
+        // excluded — a node keepalive must not re-arm the proof cadence here.
+        if event.is_business_activity() {
+            entry.handle.liability_note_business_activity();
+        }
         use wsnet_session::SessionEvent as Event;
         match event {
             Event::Hello(fields) => self.on_hello(entry, fields),
@@ -2990,7 +2997,15 @@ impl Hub {
         // While a round is outstanding its same challenge is re-sent on the bounded
         // retry spacing, because the attestor emits a frozen cut through the shared
         // staged-instance cap a few records at a time and needs one pump per record.
-        if entry.handle.liability_active() && !tick.proof_expired {
+        // R2: the Hub is a challenger on its own 250 ms supervisor, so it must
+        // apply the *same* Idle gate as the Node in the same batch. If only the
+        // Node stops issuing, the Hub keeps sending challenges and the Node's
+        // attestor keeps answering — the 1 Hz upstream cadence survives. This
+        // gate is the real reason R2 requires a same-batch upgrade.
+        if entry.handle.liability_active()
+            && !tick.proof_expired
+            && entry.handle.liability_phase() == LiabilityPhase::Active
+        {
             let sent = if entry.handle.liability_current_round().is_none() {
                 entry
                     .handle

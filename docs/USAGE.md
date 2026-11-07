@@ -238,17 +238,24 @@ cookie_ttl_secs = 3600
 | --- | --- |
 | 原生客户端（`wsnet run` / `wsnet enroll`） | `Authorization: Bearer <派生令牌>`——客户端从 `[[servers]] gate` 或 `gate_file` 的密钥**自动铸造**，密钥本身从不上头 |
 | curl / 脚本 | `-u ":$(cat gate.key)"`（Basic，密码字段放密钥） |
-| 浏览器 | `Authorization: Basic`，任意一半字段填密钥即可 |
-| 浏览器 WebSocket（门户） | `?gate=<key>` 放在升级 URL 上，见下 |
+| 浏览器 | `Authorization: Basic`，值是 `/enter` 发的**票据**（见下）；在输入框里直接粘贴部署密钥同样可用 |
+| 浏览器 WebSocket（门户） | `?gate=<票据或密钥>` 放在升级 URL 上，见下 |
 
-**没有 cookie。** 门户需要的密钥由 `/enter` 交给页面，页面自己保存、自己出示：
+**没有 cookie。** 门户需要的凭据由 `/enter` 交给页面，页面自己保存、自己出示。R1-d 起 `/enter`
+交出的不再是部署密钥本身，而是一张**票据**：HMAC 派生值 `<expiry>.<sid>.<tag>`，sid 每次进入都是
+新的、24 小时后过期——部署密钥是一条永久关联标签，任何拿到过重定向 URL 的东西（浏览器历史、截图、
+复制的链接）都能把它收集走，且永不改变。
 
 1. 打开 `https://<hub>/enter`，浏览器弹出凭据框——**用户名或密码任一**填闸门密钥即可；
-2. 校验通过后 Hub 返回 303，`Location` 是 `/portal/#gate=<key>`。密钥放在 **fragment** 里，因为 fragment
+2. 校验通过后 Hub 返回 303，`Location` 是 `/portal/#gate=<票据>`。票据放在 **fragment** 里，因为 fragment
    永不被浏览器发往服务器；换成 `?gate=` 就会明文落进 nginx 的 `$request` 日志；
-3. 页面读到之后立刻 `replaceState` 把地址栏里的 fragment 擦掉，把密钥存进 `localStorage`（和它一直存着的
-   节点 PSK 同一处），此后每个 `fetch` 都带 `Authorization: Basic`；
-4. 需要开 `WebSocket` 时，页面把**同一把密钥**拼进升级 URL（`?gate=<key>`，下一节），因为浏览器**任何上下文都不能**给握手设头。
+3. 页面读到之后立刻 `replaceState` 把地址栏里的 fragment 擦掉，把票据存进 `localStorage`（和它一直存着的
+   节点 PSK 同一处），此后每个 `fetch` 都带 `Authorization: Basic <票据>`；
+4. 需要开 `WebSocket` 时，页面把**同一份凭据**拼进升级 URL（`?gate=<票据>`，下一节），因为浏览器**任何上下文都不能**给握手设头。
+
+票据**不是一次性的**：24 小时内它是一个可重放的常量值，换来的是不再是部署恒定密钥、且有了过期上界。
+票据过期后连接会被同形 404 拒绝，门户会在列表/入网面板提示并给出「重新进入 /enter」的链接——重新走一遍
+第 1 步即可，浏览器通常还记着凭据框的答案，这一次是无感的。
 
 不想走 `/enter` 也可以：直接把密钥粘进门户的 **gate key** 输入框，它同样会被记住。轮换闸门密钥后，
 两边都要重新给一次。
@@ -261,15 +268,15 @@ cookie_ttl_secs = 3600
 浏览器**任何上下文**都不能给 `WebSocket` 握手设头：页面不行，扩展的 offscreen 文档也不行。而后者还是
 `chrome-extension://…`，跟 Hub 不同源，连 cookie 这条路都没有（何况闸门已经不发 cookie 了）。
 
-做法就是普通 HTTP 的走法换个位置：**把同一把闸门密钥放进升级 URL 的 query**。
+做法就是普通 HTTP 的走法换个位置：**把同一份闸门凭据放进升级 URL 的 query**。
 
 ```text
-wss://your-hub.example/ws?gate=<gate key>
+wss://your-hub.example/ws?gate=<票据或部署密钥>
 ```
 
-它只被 `/ws` 接受，且只认这一把部署密钥——不铸令牌、不过期、不需要再换一次，所以 Hub 重启后扩展用记下来的
-同一把密钥就能重连。其他路径仍然只认请求头：在 `/portal/` 上收下 URL 里的密钥等于把握手凭据提拔成站点凭据，
-所以不这么做。
+它只被 `/ws` 接受，认两样东西：`/enter` 发的**票据**（门户的正常路径，24 小时有效），或部署密钥本身
+（`curl`/运维侧的呈递）。原生客户端的 `Bearer` 令牌有独立 domain，不能当票据用，反之亦然。其他路径
+仍然只认请求头：在 `/portal/` 上收下 URL 里的凭据等于把握手凭据提拔成站点凭据，所以不这么做。
 
 ```toml
 [server.gate]
@@ -280,7 +287,7 @@ key_file = "/etc/wsnet/gate.key"
 **明文进入访问日志**。缓解办法三选一，都是部署侧的事：
 
 - 访问日志格式去掉 query（`$uri` 代替 `$request`）；
-- 页面只从 `/enter` 的 fragment 取密钥，握手时由页面拼进去，日志侧同样要脱敏；
+- 页面只从 `/enter` 的 fragment 取票据（R1-d 后这是门户的默认形态，日志里落的是有时效的票据而非部署密钥）；
 - 原生客户端走 `Authorization: Bearer`（每会话从密钥派生的令牌，带时效），它根本不用 URL。
 
 早先的版本铸 60 秒单次令牌（`POST /api/carrier-token` + `Sec-WebSocket-Protocol`）来避免上面这条，
@@ -818,7 +825,7 @@ cleanup 只对 marker 匹配、可证实属于该 prefix 的 nginx master 发 gr
 | --- | --- | --- | --- |
 | `extra_ca_files` | 字符串数组（≤8） | `[]` | 每个元素是一个 PEM 文件绝对路径（≤4096 字节），**追加**到两载体共同的编译期公共信任根之上，绝不是替换。HTTP 侧是 `reqwest` 的 `rustls-tls-webpki-roots` 编译根集；WSS 侧由 `crates/wsnet-node/src/tls.rs` 以同一个 `webpki-roots` 快照（`=1.0.9`，`Cargo.lock` 中已存在的版本）为底，再逐条 `add` 配置的额外 CA（`Connector::Rustls`）。因此 `extra_ca_files = []` 与非空两种情况，`carrier = "post"` 与 `carrier = "ws"` 看到的锚集合完全一致；不再读取任何平台 bundle（`/etc/ssl/...`），也没有「读不到 bundle 就降级/仅告警」的分支。配置的 CA 文件读不到、不是 PEM、或解码不出证书，都是**构造期配置错误**（节点启动失败），绝不静默丢弃该锚。hostname、有效期与链校验始终开启，全 API 无「关闭校验」入口。 |
 | `user_agent` | 字符串（≤128 字节，可打印 ASCII，无控制字符/前后空白） | 钉死的 Chrome 桌面 UA（见下） | 唯一稳定的标识值；未设置时取编译进二进制的钉死 Chrome 串（`Mozilla/5.0 … Chrome/156.0.0.0 Safari/537.36`，手工随 Chrome 大版本更新，**绝不**由本项目版本号派生）。它**不是**每请求轮换的浏览器头，也不由对端提供：整个进程、所有载体（POST/profile/SSE/WS 握手与升级探测）发送同一个值。钉默认值的原因：产品名 UA 会在明文可见的 HTTP 头里直接点名本工具（2026-11-03 劫持抓包中 187/187 条请求都带 `wsnet/<version>`）。 |
-| `padding_max_bytes` | 整数 0..=16384 | `0` | 默认关闭的填充上界。`0` 表示不产生填充；非 0 时每条**新封装**的明文记录按 `padding_shape` 取样，样本不超过 `min(上界, 记录明文余量)`（离散、上限有界），复用既有线协议的 `padding_len` 字段，不改封包格式、不改 nonce。填充与后台请求共用同一个额外预算，预算不足时填充为 0 并照常发送业务，不影响 credit、FIFO 或产品 TTL 期限。上界从 1 KiB 放宽到 16 KiB 是**线协议兼容性变更**：老客户端会拒绝超限记录，所以两端必须同版本。 |
+| `padding_max_bytes` | 整数 0..=16384 | `512` | 默认开启、上限有界的填充上界（默认 `512`）。`0` 表示不产生填充（关闭）；非 0 时每条**新封装**的明文记录按 `padding_shape` 取样，样本不超过 `min(上界, 记录明文余量)`（离散、上限有界），复用既有线协议的 `padding_len` 字段，不改封包格式、不改 nonce。填充与后台请求共用同一个额外预算，预算不足时填充为 0 并照常发送业务，不影响 credit、FIFO 或产品 TTL 期限。默认值 512 B 低于历史的 1 KiB 兼容线，不改变线协议兼容性；上界从 1 KiB 放宽到 16 KiB 是**线协议兼容性变更**：老客户端会拒绝超限记录，所以两端必须同版本。 |
 | `padding_shape` | `"uniform"` / `"web"` | `"uniform"` | 取样方式。`uniform` 在 `0..=padding_max_bytes` 上均匀取值，不看记录本身；`web` 对准真实 Web 流量的两个峰（约一个 MSS ≈ 1400 B，和一个满 TLS 记录 ≈ 16 KiB），中间稀疏区不付钱，够不到峰值时也不付部分钱。`padding_max_bytes` 对两者都是上界，`0` 仍然完全关闭填充。 |
 | `profiles` | 字符串数组 | `["json", "html", "js", "css"]` | 既有的 profile 列表，R15 起真正被消费：**默认即四个人格 profile**（不写这个键也一样生效），想要裸 POST 载体才显式写 `["binary"]`。节点按 Hub 端点做一次确定性选择（单元素列表直接取该元素），该选择在会话生命周期内固定，并同时决定请求路径与 body 编码，两者不会逐请求漂移。路径取 DESIGN §6.4 与 Hub `ProfilePaths::default()` 的规范值（`binary`=`/m`、`json`=`/api/events`、`html`=`/static/app.html`、`js`=`/static/app.js`、`css`=`/static/app.css`）。 |
 | `page_load_prefix` | 布尔 | `false` | 会话建立时先按浏览器的样子把站点外壳取一遍：`GET /` → `GET /style.css` → `GET /app.js` → `GET /favicon.ico`，然后才发第一笔带凭据的载体请求。四条请求都**不带**闸门密钥与 `BindProof`（站点本来就是闸门外的公共面），带 `Referer`、`Sec-Fetch-Dest/Mode/Site` 与 `Accept`，用与全会话相同的 `user-agent`；整组共享 3 秒预算，超时或失败都只是放弃，不影响会话。同一 transport 实例只发一次（`Auth` 重试不会重取页面）。模板缺某个文件时那条回 `404`——浏览器在坏链站点上看到的也是 404。默认关闭：它只在 TLS 被上游终结的地方有价值，且是四次纯开销请求。 |

@@ -594,7 +594,7 @@ extra_ca_files = ["C:/wsnet/my-ca.pem"]
 
 ```toml
 [transport]
-padding_max_bytes = 256      # 给每条记录随机加点填充，默认 0（关闭）
+padding_max_bytes = 256      # 给每条记录随机加点填充，默认 512（上限有界）；0 关闭
 user_agent = "Mozilla/5.0 ..."  # 统一的 User-Agent，不设置则用内置的钉死 Chrome UA
 
 [decoy]

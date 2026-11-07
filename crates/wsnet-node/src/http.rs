@@ -24,7 +24,7 @@ use std::time::Duration;
 use bytes::Bytes;
 use futures_util::StreamExt;
 use reqwest::header::{
-    HeaderMap, HeaderValue, ACCEPT, CONTENT_TYPE, COOKIE, SET_COOKIE, USER_AGENT,
+    HeaderMap, HeaderValue, ACCEPT, CONTENT_TYPE, COOKIE, HOST, SET_COOKIE, USER_AGENT,
 };
 use reqwest::Client;
 use tokio::sync::mpsc;
@@ -518,6 +518,81 @@ fn unix_seconds() -> i64 {
 }
 
 // ---------------------------------------------------------------------------
+// The browser's leading headers (R1-a / R1-b)
+// ---------------------------------------------------------------------------
+
+/// The authority component of a Hub URL — exactly the `Host` value a browser
+/// derives from the URL it navigated to, including a non-default port.
+fn url_authority(url: &str) -> Option<&str> {
+    let rest = url.split_once("://").map_or(url, |(_, after)| after);
+    let authority = rest.split(['/', '?', '#']).next()?;
+    let authority = authority
+        .rsplit_once('@')
+        .map_or(authority, |(_, host)| host);
+    (!authority.is_empty()).then_some(authority)
+}
+
+/// The headers a Chromium request puts **first**, on every request shape.
+///
+/// Two findings from the 2026-11-04/05 captures are fixed here:
+///
+/// * hyper appends `Host` at the *end* of the header block when a request does
+///   not carry one, so `cookie` was the first header on 671/675 carrier
+///   requests while real Chromium put `host` first on 7/7 (plan §3.2). Supplying
+///   it ourselves fixes the order; the value is byte-identical to what hyper
+///   would have derived, so no virtual-host or TLS-SNI mismatch is introduced.
+/// * the `sec-ch-ua*` trio was absent on 0/675 requests.
+///
+/// This must be the **first** `.headers()` on the builder: `Client`'s default
+/// headers are appended after the explicit ones, and putting these there would
+/// leave `Host` last again. One helper for all five request shapes is also what
+/// stops "the gate works except on the one path nobody remembered" from
+/// recurring with the leading headers.
+///
+/// `user_agent` is the session's stable value. Client hints derive their major
+/// version from it rather than from a hard-coded 156, so a deployment that
+/// overrides `[transport] user_agent` never ships a contradictory persona
+/// (R1-b: no false declaration). A non-Chromium UA gets no hints at all.
+fn browser_lead(url: &str, user_agent: &HeaderValue) -> HeaderMap {
+    let mut headers = HeaderMap::new();
+    if let Some(authority) = url_authority(url) {
+        if let Ok(value) = HeaderValue::from_str(authority) {
+            headers.insert(HOST, value);
+        }
+    }
+    let ua = user_agent.to_str().unwrap_or_default();
+    let major = ua
+        .split_once("Chrome/")
+        .map(|(_, rest)| rest.chars().take_while(|c| c.is_ascii_digit()).collect::<String>())
+        .filter(|digits| !digits.is_empty());
+    if let Some(major) = major {
+        let brand = if ua.contains("Edg/") {
+            "Microsoft Edge"
+        } else {
+            "Google Chrome"
+        };
+        let hints = [
+            (
+                "sec-ch-ua",
+                format!(
+                    "\"Not:A-Brand\";v=\"8\", \"Chromium\";v=\"{major}\", \"{brand}\";v=\"{major}\""
+                ),
+            ),
+            ("sec-ch-ua-mobile", "?0".to_string()),
+            ("sec-ch-ua-platform", "\"Windows\"".to_string()),
+        ];
+        for (name, value) in hints {
+            if let Ok(value) = HeaderValue::from_str(&value) {
+                headers.insert(name, value);
+            }
+        }
+    }
+    // No `Connection`: production nginx negotiates h2, where it is forbidden
+    // (RFC 9113 §8.2.2); these headers are fixed before ALPN is even known.
+    headers
+}
+
+// ---------------------------------------------------------------------------
 // The page-load prefix (TRAFFIC.md section 5, second layer)
 // ---------------------------------------------------------------------------
 
@@ -622,7 +697,8 @@ pub(crate) async fn page_load_prefix(
         }
         let url = format!("{base}{}", request.path);
         let mut builder = client
-            .get(url)
+            .get(url.as_str())
+            .headers(browser_lead(&url, user_agent))
             .header(USER_AGENT, user_agent.clone())
             .header(ACCEPT, request.accept)
             .header("accept-language", SHELL_ACCEPT_LANGUAGE)
@@ -726,7 +802,8 @@ impl HubTransport for HttpTransport {
                 .map_err(|error| NodeError::Transport(error.to_string()))?;
             // The bootstrap predates any session, but the browser jar does not:
             // a cookie the page load was handed rides this request too.
-            let request = client.post(url);
+            let lead = browser_lead(&url, &user_agent);
+            let request = client.post(url).headers(lead);
             let request = match site_cookie {
                 Some(cookie) => request.header(COOKIE, cookie),
                 None => request,
@@ -876,8 +953,10 @@ impl HubTransport for HttpTransport {
             // Section 5.5 forbids treating a static page as proof of a working
             // proxy, so the check is an authenticated POST into the session
             // queue: only a Hub with a live session answers it successfully.
+            let lead = browser_lead(&url, &user_agent);
             let response = client
                 .post(url)
+                .headers(lead)
                 .headers(headers)
                 .header(USER_AGENT, user_agent)
                 .header(CONTENT_TYPE, carrier.content_type())
@@ -2397,6 +2476,7 @@ async fn post_attempt(
             ctx.client.post(url)
         };
         let request = builder
+            .headers(browser_lead(url, ctx.user_agent))
             .headers(headers)
             .header(USER_AGENT, ctx.user_agent.clone())
             .timeout(ctx.timeout);
@@ -2582,6 +2662,7 @@ fn spawn_sse_carrier(
             HttpTransport::bind_headers(&session, "GET", "/api/stream", &[], site_cookie.as_deref());
         let request = client
             .get(&url)
+            .headers(browser_lead(&url, &user_agent))
             .headers(headers)
             .header(ACCEPT, "text/event-stream")
             .header(USER_AGENT, user_agent)

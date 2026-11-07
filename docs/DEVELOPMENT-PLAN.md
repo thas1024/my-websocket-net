@@ -49,7 +49,7 @@
 | 门户/WASM/下载 | [内嵌资产](<../crates/wsnet-hub/src/assets.rs>)、[WASM 构建](<../scripts/build-wasm.sh>)、[发布脚本](<../scripts/release.sh>) | 构建期资产及宿主平台发布链存在，额外平台下载按配置磁盘文件提供 | 未核生成物新鲜度、ZIP/产物身份；脚本不是跨平台自动构建矩阵；静态资产不等于全网络栈零拷贝 |
 | 扩展授权与 offscreen 后台 | [扩展后台](<../web/extension/background.js>)、[offscreen](<../web/extension/offscreen.js>)、[门户](<../web/portal/main.js>) | 授权、状态与后台会话源码及 E2E 定义存在 | 关标签存活、浏览器启动 autostart、Hub 断线重连不同；Chrome 当前未实测；PSK 会在客户端持久化 |
 | enroll/gate/admin | [注册状态机](<../crates/wsnet-hub/src/enroll.rs>)、[闸门](<../crates/wsnet-hub/src/gate.rs>)、[管理 API](<../crates/wsnet-hub/src/admin.rs>) | 注册/一次领取、独立管理入口及批准/撤销生产代码和测试定义存在 | 本轮未执行完整对话及各平台权限验证；HTTP 特定失败响应等价不是不可识别证明 |
-| profile/padding | [profile 编解码](<../crates/wsnet-transport/src/profile.rs>)、[配置](<../crates/wsnet-config/src/lib.rs>) | 默认 profile 集为 JSON/HTML/JS/CSS；binary 显式选用；padding 默认关闭 | 应用层包装不是浏览器行为模拟，当前没有新的时序/指纹/抗识别测量结论 |
+| profile/padding | [profile 编解码](<../crates/wsnet-transport/src/profile.rs>)、[配置](<../crates/wsnet-config/src/lib.rs>) | 默认 profile 集为 JSON/HTML/JS/CSS；binary 显式选用；padding 默认关闭（2026-10-26 快照；2026-11-06 起默认 512 B，见 DESIGN §6.8） | 应用层包装不是浏览器行为模拟，当前没有新的时序/指纹/抗识别测量结论 |
 
 本次只读核对报告与源码 SHA/字节数：[核心报告](<../../_net/wsnet-status-core-20261026.md>)、[生产路径补核](<../../_net/wsnet-status-core-followup-20261026.md>)、[扩展报告](<../../_net/wsnet-status-extension-20261026.md>)。这些报告固定审计时读取的文件身份，不是构建成功证据。报告中管理文档的旧行号/旧哈希仅对应编辑前或读取时点，不作为编辑后版本身份。
 

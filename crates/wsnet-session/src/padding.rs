@@ -1,10 +1,17 @@
-//! R15: the bounded, default-off padding producer (DESIGN.md section 6.8).
+//! R15: the bounded, default-on padding producer (DESIGN.md section 6.8).
 //!
 //! Section 6.8 makes padding an *option with a producer*, not a wire field nobody
-//! fills: "padding 默认关闭，可在有界字节区间采样". The wire format already
-//! carries [`wsnet_protocol::Record::padding_len`], so nothing here changes the
-//! protocol, the AEAD, the nonce, the replay window, or any budget: this module
-//! only decides **how many** padding bytes a newly sealed record gets.
+//! fills: padding ships on by default (`transport.padding_max_bytes = 512`, an
+//! explicit `0` disables it) and samples in a bounded 0..=512 byte range. The wire
+//! format already carries [`wsnet_protocol::Record::padding_len`], so nothing here
+//! changes the protocol, the AEAD, the nonce, the replay window, or any budget:
+//! this module only decides **how many** padding bytes a newly sealed record gets.
+//!
+//! The padding bytes are part of `Record::encode()`'s plaintext, and that whole
+//! plaintext (including `payload_len` / `padding_len` / the zero bytes) is then
+//! sealed by `seal_legacy()` into the ChaCha20-Poly1305 envelope. An observer that
+//! only terminates TLS sees the envelope length (`HEADER + plaintext_len + TAG`),
+//! never these fields, and cannot strip the padding back off.
 //!
 //! Two shapes, because "how much" and "toward what" are different questions:
 //!

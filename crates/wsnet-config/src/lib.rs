@@ -535,6 +535,21 @@ fn default_decoy_budget() -> u64 {
     BACKGROUND_BUDGET_BYTES_PER_SEC as u64
 }
 
+/// Upper bound of the per-record padding sample (R15, DESIGN.md section 6.8).
+///
+/// A `uniform` sample over `0..=512` has a mean of about 256 B per newly sealed
+/// record; at the ~2 carrier records/s seen in the 2026-11-05 real-binary
+/// capture that is roughly +0.5 KiB/s of uplink. That stays well inside the
+/// 4096 B/s shared extra-byte budget (`BACKGROUND_BUDGET_BYTES_PER_SEC`) and
+/// below the historical 1 KiB padding ceiling older peers accept, so the
+/// default is wire-compatible. The capture showed a fixed-size uplink (only 9
+/// distinct POST body sizes across 182 requests); that observation motivates
+/// shipping a bounded producer on by default. Setting the key to `0` still
+/// disables padding.
+fn default_padding_max_bytes() -> u64 {
+    512
+}
+
 /// Default virtual-service suffix (USAGE.md section 10).
 fn default_namespace_suffix() -> String {
     "wsnet.invalid".to_string()
@@ -2568,13 +2583,16 @@ pub struct TransportSection {
     /// browser fingerprint.
     #[serde(default)]
     pub user_agent: Option<String>,
-    /// Upper bound of the per-record padding sample, in bytes; `0` disables
-    /// padding (R15, DESIGN.md section 6.8).
+    /// Upper bound of the per-record padding sample, in bytes (R15, DESIGN.md
+    /// section 6.8). Defaults to 512; `0` disables padding.
     ///
-    /// The sample is drawn by the session's seal path only, is bounded by
-    /// [`MAX_PADDING`], and is charged against the shared extra-byte budget of
-    /// section 6.8 rather than against the recovery or credit budgets.
-    #[serde(default)]
+    /// A length is drawn for each newly sealed record (the seal path only), is
+    /// bounded by [`MAX_PADDING`] and by the record's plaintext headroom, and is
+    /// charged against the shared extra-byte budget of section 6.8 rather than
+    /// against the recovery or credit budgets. Enabling padding adds real uplink
+    /// bytes (about 0.5 KiB/s at the observed ~2 carrier records/s), a
+    /// product-visible bandwidth cost on metered links.
+    #[serde(default = "default_padding_max_bytes")]
     pub padding_max_bytes: u64,
     /// How the padding producer chooses a length (R15, DESIGN.md section 6.8).
     ///
@@ -2635,7 +2653,7 @@ impl Default for TransportSection {
             profiles: default_profiles(),
             extra_ca_files: Vec::new(),
             user_agent: None,
-            padding_max_bytes: 0,
+            padding_max_bytes: default_padding_max_bytes(),
             padding_shape: PaddingShapeName::Uniform,
             page_load_prefix: false,
         }
@@ -4765,6 +4783,26 @@ listen = "127.0.0.1:18080"
         let binary = "[client]\nnode_id = \"client-a\"\n\n[transport]\nprofiles = [\"binary\"]\n";
         let client = ClientConfig::from_toml(binary).expect("an explicit binary profile parses");
         assert_eq!(client.transport.profiles, ["binary"]);
+    }
+
+    /// The 2026-11-05 real-binary capture showed a fixed-size uplink, so a
+    /// bounded padding producer ships on by default. A `[transport]` table that
+    /// omits the key must parse to 512, while an explicit `0` stays the off
+    /// switch. This also pins the field's serde default and the manual `Default`
+    /// impl to the same helper so an omitted table and an omitted field agree.
+    #[test]
+    fn padding_max_bytes_defaults_to_bounded_and_zero_disables() {
+        let omitted = "[client]\nnode_id = \"client-a\"\n\n[transport]\n";
+        let client = ClientConfig::from_toml(omitted).expect("an omitted padding key must parse");
+        assert_eq!(client.transport.padding_max_bytes, 512);
+
+        assert_eq!(default_padding_max_bytes(), 512);
+        assert_eq!(TransportSection::default().padding_max_bytes, 512);
+
+        let disabled =
+            "[client]\nnode_id = \"client-a\"\n\n[transport]\npadding_max_bytes = 0\n";
+        let client = ClientConfig::from_toml(disabled).expect("an explicit zero must parse");
+        assert_eq!(client.transport.padding_max_bytes, 0);
     }
 
     /// §5.1 has exactly one authority per `hub_id`, and all three spellings of it are

@@ -32,8 +32,9 @@ use wsnet_operation::OperationError;
 use wsnet_protocol::CanonError;
 use wsnet_routing::{Destination, Proto};
 use wsnet_session::{
-    fresh_attempt_id, fresh_session_id, HandshakeError, MessageError, OpenStatus,
-    ServiceRegistration, SessionError, SessionState, SUPPORTED_CAPABILITIES,
+    fresh_attempt_id, fresh_session_id, HandshakeError, IDLE_PING_MAX_SECS, IDLE_PING_MIN_SECS,
+    LiabilityPhase, MessageError, OpenStatus, ServiceRegistration, SessionError, SessionState,
+    SUPPORTED_CAPABILITIES,
 };
 use wsnet_socks::{
     IpPrefix, Socks5Server, SocksConfig, SocksError, SocksStats, StatsHandle, UserPass,
@@ -47,6 +48,23 @@ use crate::socks::SocksBridge;
 use crate::stream::SessionStream;
 use crate::udp::{UdpRouteStats, UdpRouteStatsSnapshot};
 use crate::{lock, BoxFuture};
+
+/// R2: one independent 45–75 s supervisor wake-up sample for the Idle phase.
+///
+/// This is the **fourth** metronome the first R2 pass missed: the supervisor's
+/// `health_check()` at a fixed `KEEPALIVE_INTERVAL_SECS` produced an exact
+/// 20 s authenticated POST train through the entire quiet window, which the
+/// `r3` verdict sees as `med_idle = 20 s` (V1-5 PASS but V1-5b FAIL at 0.337×).
+/// The bounds are the real Chromium baseline (`max_idle 59–60 s`), **not** a
+/// verdict threshold. Samples are drawn independently of the driver's Idle
+/// Ping and of the reconnect backoff, so the three sequences cannot share a
+/// phase. In Idle the wake-up does not send a probe at all — the driver's
+/// jittered legacy Ping owns keepalive — so it cannot reintroduce a period.
+fn jittered_supervisor_probe() -> Duration {
+    use rand::Rng as _;
+    let secs = rand::thread_rng().gen_range(IDLE_PING_MIN_SECS..=IDLE_PING_MAX_SECS);
+    Duration::from_secs(secs)
+}
 
 /// Everything that can stop the node from running.
 #[derive(Debug, thiserror::Error)]
@@ -778,12 +796,27 @@ impl NodeRuntime {
                         // service reachable immediately, which is what USAGE.md
                         // §7's "服务重新注册后仅恢复新连接" is about.
                         runtime.reconcile_forwards(&hub_id);
+                        // R2: the fixed 20 s probe is an **Active-phase** clock.
+                        // Leaving it on during Idle sliced a 45–75 s silence into
+                        // exact 20 s POST pieces (first r3 idle capture: med_idle
+                        // 20.004 s → V1-5b FAIL at 0.337x). Idle wake-ups are
+                        // independently jittered and send no probe at all: the
+                        // driver's jittered legacy Ping owns Idle keepalive. The
+                        // price is written in DESIGN §5.3 — a dead carrier may
+                        // only be discovered when business activity returns the
+                        // session to Active; Active keeps its 2 s / 12 s bounds.
+                        let idle = session.liability_phase() == LiabilityPhase::Idle;
+                        let probe_wait = if idle {
+                            jittered_supervisor_probe()
+                        } else {
+                            Duration::from_secs(KEEPALIVE_INTERVAL_SECS)
+                        };
                         tokio::select! {
                             _ = directory_changed.notified() => {
                                 runtime.reconcile_forwards(&hub_id);
                                 continue;
                             }
-                            _ = tokio::time::sleep(Duration::from_secs(KEEPALIVE_INTERVAL_SECS)) => {}
+                            _ = tokio::time::sleep(probe_wait) => {}
                             changed = shutdown.changed() => {
                                 if changed.is_err() || *shutdown.borrow() {
                                     return;
@@ -793,6 +826,9 @@ impl NodeRuntime {
                         }
                         if session.state() == SessionState::Closed {
                             break;
+                        }
+                        if idle {
+                            continue;
                         }
                         if let Err(error) = session.health_check().await {
                             debug!(hub = %hub_id, %error, "hub health check failed");

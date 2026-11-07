@@ -39,12 +39,20 @@ struct Server {
 /// The native client's presentation: a per-session token derived from the key
 /// (`wsnet_crypto::gate_token`). The raw key itself never rides a header.
 fn bearer(key: &str) -> String {
-    let now = std::time::SystemTime::now()
+    format!("Authorization: Bearer {}\r\n", wsnet_crypto::gate_token_mint(
+        key,
+        now_secs(),
+        3_600,
+        [5u8; 16],
+    ))
+}
+
+/// The wall clock the expiry checks run against — real, never mocked.
+fn now_secs() -> i64 {
+    std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .expect("the clock is past the epoch")
-        .as_secs() as i64;
-    let token = wsnet_crypto::gate_token_mint(key, now, 3_600, [5u8; 16]);
-    format!("Authorization: Bearer {token}\r\n")
+        .as_secs() as i64
 }
 
 /// A Hub with the gate configured exactly as a real deployment would write it.
@@ -397,12 +405,36 @@ async fn enter_prompts_then_hands_the_key_over_in_the_fragment() {
     };
     let (path, fragment) = location.split_once('#').unwrap_or((location, ""));
     assert_eq!(path, home, "the door leads to whatever this build serves");
-    // The key is handed over in the fragment because a fragment is never sent to a
-    // server: a query parameter would land in nginx's `$request` log in cleartext.
-    assert_eq!(
-        fragment,
-        format!("gate={KEY}"),
-        "the key travels in the fragment"
+    // R1-d: the credential is handed over in the fragment because a fragment is
+    // never sent to a server — a query parameter would land in nginx's `$request`
+    // log in cleartext. But the value is now a freshly minted ticket, not the
+    // deployment key: one constant value across every visitor and every Hub
+    // restart was a deployment-wide correlation tag any redirect observer could
+    // keep forever.
+    let ticket = fragment
+        .strip_prefix("gate=")
+        .expect("the fragment carries the gate credential");
+    assert!(
+        !fragment.contains(KEY),
+        "the deployment key must not travel in the fragment"
+    );
+    assert!(
+        wsnet_crypto::enter_ticket::verify_ticket(KEY, ticket, now_secs()),
+        "the fragment value is a ticket this deployment just minted"
+    );
+
+    // Every entry mints a fresh sid, so two visitors (or two visits) never share
+    // a fragment value.
+    let second = send(server.addr, &upgrade("/enter", &basic(KEY))).await;
+    let second_fragment = second
+        .header("location")
+        .expect("a 303 must say where")
+        .split_once('#')
+        .map(|(_, fragment)| fragment)
+        .unwrap_or("");
+    assert_ne!(
+        fragment, second_fragment,
+        "two entries must not hand over the same credential"
     );
 
     // And no cookie. This is the whole point of the change: a cookie would be a
@@ -443,7 +475,7 @@ async fn enter_never_redirects_off_host() {
         assert_eq!(reply.status, 303);
         let location = reply.header("location").expect("a 303 must say where");
         // Everything before the fragment is the redirect target; the fragment is
-        // always the key, and is checked by the test above.
+        // always the freshly minted ticket, and is checked by the tests above.
         let path = location.split('#').next().unwrap_or(location);
         let expected = if next == "/ok%20path" {
             "/ok path"
@@ -452,6 +484,44 @@ async fn enter_never_redirects_off_host() {
         };
         assert_eq!(path, expected, "`{next}` must not be followed");
     }
+}
+
+/// The full handover, end to end: enter with the key, then present the minted
+/// ticket everywhere a browser does — `Basic` on an ordinary request and the
+/// upgrade query string — and watch an expired ticket get the failure appearance.
+#[tokio::test]
+async fn the_enter_ticket_is_accepted_and_expires() {
+    let server = start_gated().await;
+
+    let granted = send(server.addr, &upgrade("/enter", &basic(KEY))).await;
+    assert_eq!(granted.status, 303);
+    let location = granted.header("location").expect("a 303 must say where");
+    let ticket = location
+        .split_once("#gate=")
+        .map(|(_, value)| value)
+        .expect("the fragment carries the ticket");
+
+    let page = send(server.addr, &authed_get("/portal/", ticket)).await;
+    assert_eq!(page.status, 200, "the ticket is admitted as Basic");
+
+    let handshake = send(server.addr, &upgrade_with_query("/ws", ticket)).await;
+    assert_eq!(handshake.status, 101, "the ticket is admitted in the query");
+
+    // A ticket minted for a moment in the past gets the same bytes as nothing.
+    let expired = wsnet_crypto::enter_ticket::mint_with_ttl(KEY, now_secs() - 3_600, 60);
+    let missing = send(server.addr, &plain_get("/definitely-not-a-path")).await;
+    let stale = send(server.addr, &authed_get("/portal/", &expired)).await;
+    assert_eq!(stale.status, missing.status, "an expired ticket: status");
+    assert_eq!(
+        stale.body, missing.body,
+        "an expired ticket must look like a missing path"
+    );
+
+    // And the deployment key itself never appears in the redirect.
+    assert!(
+        !location.contains(KEY),
+        "the key must not leave the Hub through /enter"
+    );
 }
 
 // ---------------------------------------------------------------------------

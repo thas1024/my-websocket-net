@@ -1,19 +1,22 @@
-// The gate key must survive a reload, without going through `/enter` again.
+// The gate credential must survive a reload, without going through `/enter` again.
 //
-// `/enter` proves the caller holds the deployment key and hands it over in the
-// fragment (`/portal/#gate=…`). The page reads the fragment and clears it
-// immediately, so the fragment is a one-shot: unless the key is written to
-// `localStorage` at that moment, the next reload has nothing to fill in and the
-// operator is sent back to `/enter` for a key the browser already had.
+// `/enter` proves the caller holds the deployment key and hands over a **ticket**
+// it minted for the visit (R1-d) in the fragment (`/portal/#gate=<expiry>.<sid>.<tag>`).
+// The page reads the fragment and clears it immediately, so the fragment is a
+// one-shot: unless that value is written to `localStorage` at that moment, the
+// next reload has nothing to fill in and the operator is sent back to `/enter`.
 //
 // Two defects made that happen, and this test pins both:
-//   1. arriving with only a gate key (no PSK yet) never persisted it, because
-//      the save was guarded on a complete node configuration;
+//   1. arriving with only a gate credential (no PSK yet) never persisted it,
+//      because the save was guarded on a complete node configuration;
 //   2. a successful connect wrote the whole record from the form fields, which
 //      do not include the key — so the first successful connection erased the
 //      copy that did exist.
 //
-// The reload then has to do more than show the key: it has to use it. The page
+// R1-d adds a third thing to pin: the value in the fragment is a fresh ticket,
+// *not* the raw deployment key, and two entries never hand out the same one.
+//
+// The reload then has to do more than show the value: it has to use it. The page
 // reconnects from `localStorage` alone, so reaching Ready again is the proof.
 //
 // Run (repo root): node web/e2e/test-gate-key-persist.cjs
@@ -22,7 +25,7 @@ const http = require('node:http');
 const net = require('node:net');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { randomUUID } = require('node:crypto');
+const { createHmac, randomUUID } = require('node:crypto');
 
 const ROOT = path.resolve(__dirname, '../..');
 const PORTAL = path.join(ROOT, 'web/portal');
@@ -57,6 +60,50 @@ let failures = 0;
 function check(label, ok, detail = '') {
   console.log(`${ok ? '  ok  ' : ' FAIL '} ${label}${detail ? ` — ${detail}` : ''}`);
   if (!ok) failures += 1;
+}
+
+/// `GET /enter` with the deployment key as the Basic password, and what it
+/// handed over. This is the real hop the page used to be spared: the fragment
+/// this test feeds the portal comes from the Hub's own 303, not from the test.
+function enter(port, credential, requestPath = '/enter') {
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      {
+        host: '127.0.0.1', port, path: requestPath, method: 'GET',
+        headers: credential === undefined ? {} : {
+          authorization: 'Basic ' + Buffer.from(':' + credential).toString('base64'),
+        },
+      },
+      (res) => {
+        let body = '';
+        res.on('data', (chunk) => (body += chunk));
+        res.on('end', () => resolve({ status: res.statusCode, location: res.headers.location ?? '' }));
+      },
+    );
+    req.on('error', reject);
+    req.setTimeout(5000, () => req.destroy(new Error('/enter probe timed out')));
+    req.end();
+  });
+}
+
+/// The `gate=` value of a 303 Location, or null.
+function fragmentGate(location) {
+  const index = location.indexOf('#gate=');
+  return index === -1 ? null : decodeURIComponent(location.slice(index + '#gate='.length));
+}
+
+/// A deliberately expired ticket, for proving the Hub refuses it.
+///
+/// This re-implements the ticket's HMAC *in the test only* so it can mint a
+/// value the Hub could never have issued at a valid time. The production shape
+/// lives in exactly one place: `wsnet-crypto/src/gate_token.rs`.
+function expiredTicket(gateKey) {
+  const expiry = Math.floor(Date.now() / 1000) - 3600;
+  const sid = randomUUID().replaceAll('-', '');
+  const tag = createHmac('sha256', gateKey)
+    .update(`wsnet-enter-ticket-v1|${expiry}|${sid}`)
+    .digest('hex');
+  return `${expiry}.${sid}.${tag}`;
 }
 async function listen(server) {
   await new Promise((r, j) => {
@@ -167,8 +214,35 @@ const close = (server) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
 
-    // What `/enter` produces after its 303, minus the HTTP hop that proves the
-    // caller: the fragment is the whole handover.
+    // Two real `/enter` round trips: the Hub mints the credential the page will
+    // hold, fresh each time. The portal below opens with the second one —
+    // exactly what a 303 delivers, gate value included.
+    const entries = [];
+    for (let i = 0; i < 2; i += 1) {
+      const response = await enter(hubPort, GATE);
+      const gate = fragmentGate(response.location);
+      entries.push(gate);
+      check(
+        `entry ${i + 1} of /enter is a 303 with a ticket, not the raw key`,
+        response.status === 303 && gate !== null && gate !== GATE &&
+          !response.location.includes(GATE),
+        `status=${response.status} gate=${gate ? gate.slice(0, 12) + '…' : 'none'}`,
+      );
+    }
+    check(
+      'two entries never mint the same ticket',
+      entries[0] !== null && entries[0] !== entries[1],
+      entries.map((value) => (value ? value.slice(0, 12) + '…' : 'none')).join(' / '),
+    );
+    // An expired ticket must get the same failure appearance as nothing at all.
+    const stale = await enter(hubPort, expiredTicket(GATE), '/portal/');
+    check(
+      'an expired ticket gets the failure appearance',
+      stale.status === 404,
+      `status=${stale.status}`,
+    );
+
+    const GATE_CREDENTIAL = entries[1] ?? '';
     await page.goto(
       `http://127.0.0.1:${portalPort}/portal/#` +
         new URLSearchParams({
@@ -176,7 +250,7 @@ const close = (server) => {
           key: 'b-1',
           node: 'browser-1',
           psk: PSK,
-          gate: GATE,
+          gate: GATE_CREDENTIAL,
         }),
     );
     const firstReady = await page
@@ -195,12 +269,12 @@ const close = (server) => {
     );
 
     // Defect 2: the successful connect used to rewrite this record without the
-    // key, so the copy the fragment left behind was gone by the time anyone
-    // reloaded.
+    // credential, so the copy the fragment left behind was gone by the time
+    // anyone reloaded. R1-d: the stored value must be the ticket, never GATE.
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('wsnet-conn') || 'null'));
     check(
-      'a successful connect keeps the gate key in storage',
-      stored?.gateKey === GATE,
+      'a successful connect keeps the gate credential in storage',
+      stored?.gateKey === GATE_CREDENTIAL && GATE_CREDENTIAL !== GATE,
       JSON.stringify({ ...(stored || {}), psk: stored?.psk ? '<set>' : '<empty>' }),
     );
 
@@ -210,7 +284,7 @@ const close = (server) => {
     const refilled = await page
       .waitForFunction(
         (gate) => document.getElementById('gate-key')?.value === gate,
-        GATE,
+        GATE_CREDENTIAL,
         { timeout: 8000 },
       )
       .then(() => true)

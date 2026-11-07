@@ -17,21 +17,24 @@
 //! talk to this Hub" — the PSK still has to authenticate, and the gate grants no
 //! access to anything.
 //!
-//! # Three presentations, one decision
+//! # Four presentations, one decision
 //!
-//! * `Authorization: Basic …` — the browser prompt and `curl -u`. Either half of
-//!   the pair is accepted, because an operator typing the key into the username
-//!   field of a credential dialog is a mistake, not an attack. It is also what the
-//!   portal page sends on its own `fetch` calls, once [`ENTER_PATH`] has handed it
-//!   the key.
+//! * `Authorization: Basic …` with the **raw deployment key** — the browser
+//!   prompt, `curl -u`, and the admin listener. Either half of the pair is
+//!   accepted, because an operator typing the key into the username field of a
+//!   credential dialog is a mistake, not an attack. This is the only way to
+//!   reach [`ENTER_PATH`] in the first place.
+//! * `Authorization: Basic …` with an **`/enter` ticket** — what the portal page
+//!   sends on its own `fetch` calls. See below.
 //! * `Authorization: Bearer <expiry>.<sid>.<tag>` — the native client. The token
 //!   is derived per session from the deployment key ([`wsnet_crypto::gate_token`]);
 //!   the key itself never appears in a header. The 2026-11-03 capture is why: the
 //!   old `X-Wsnet-Gate` header put the raw deployment key on every request as one
 //!   constant 64-hex value that survived Hub restarts — a deployment-wide
 //!   correlation tag, collectible by any observer forever.
-//! * `?gate=<key>` on the WebSocket upgrade — the browser page's presentation, in
-//!   the one place a browser *can* put a credential on a handshake. See below.
+//! * `?gate=…` on the WebSocket upgrade — the browser page's presentation, in the
+//!   one place a browser *can* put a credential on a handshake. Accepts the raw
+//!   key or an `/enter` ticket. See below.
 //!
 //! There is deliberately no cookie. An earlier revision issued one from
 //! [`ENTER_PATH`], on the grounds that a cookie is the only credential a browser
@@ -41,32 +44,44 @@
 //! host is an offscreen document on `chrome-extension://<id>/` that has no cookie
 //! for this origin and never will.
 //!
-//! So the page holds the key itself. [`ENTER_PATH`] hands it over in the redirect's
-//! fragment — which a browser never sends to a server, unlike a query parameter —
-//! and the page keeps it in `localStorage` beside the node PSK that has lived there
-//! since the portal could remember a connection at all. Persisting it is a
-//! decision, not an oversight: it is the same storage with the same exposure as
-//! that PSK, and the alternative is making an operator retype it on every visit.
+//! # R1-d: `/enter` hands over a ticket, not the key
 //!
-//! # The WebSocket problem: put the gate key in the URL
+//! [`ENTER_PATH`] used to put the deployment key itself in the 303's fragment.
+//! The 2026-11-04 production capture (C13) showed why that is the same class of
+//! mistake as the old header: a single value, identical for every visitor and
+//! every Hub restart, that anything able to read a redirect URL can collect once
+//! and keep forever. The fragment keeps it out of server logs, but a fragment is
+//! still in browser history, screenshots and copied links.
 //!
-//! `WebSocket` cannot set headers, from any context. The obvious answer is the
-//! obvious one, and it is what this build does: **the gate key rides in the query
-//! string of the upgrade**, exactly as a normal HTTP client would put it in a
-//! header. Anything that already holds the key presents it directly, so there is no
-//! minting step, no token lifetime, and nothing to renew — a client that has to
-//! reconnect after a restart simply sends the same key again.
+//! So [`ENTER_PATH`] now mints an HMAC ticket
+//! ([`wsnet_crypto::enter_ticket`]) with a fresh sid on every successful entry and
+//! a hard expiry. It has its own domain, so it cannot be replayed as a native
+//! `Bearer` token or the other way round. The portal's field is still called
+//! `gateKey`, in the same `localStorage` record, scrubbed from the address bar by
+//! the same `replaceState` — **only the value changes**. That is deliberate: the
+//! fragment is a one-shot copy, and any restructuring of when it is persisted is
+//! how a reload loses the credential (the 2026-11-01 defect).
 //!
-//! The cost is real and is accepted rather than hidden: a query string is part of
-//! what `nginx`'s default `log_format` records (`$request`), so a deployment that
-//! keeps this in the URL writes its gate key into its access log. The mitigation is
-//! a deployment decision, not a protocol one:
+//! The TTL is 24 h, not minutes. The portal has no silent renewal channel —
+//! `/enter` is a 401 challenge — so a minute-scale ticket would break an idle tab
+//! on reload. "Short-lived" is relative to a *deployment* key that never changes.
 //!
-//! * log a format that omits the query string, or
-//! * put the gate key in the *fragment* when it is only ever read by the page, and
-//!   let the page lift it into the first upgrade's query string, or
-//! * the native client presents `Authorization: Bearer <derived token>`, which
-//!   needs no URL at all (`wsnet_crypto::gate_token`).
+//! **Adjudicated risk, recorded rather than hidden:** the ticket is not
+//! single-use. Within its TTL it is a constant, replayable value. Making it
+//! one-shot requires server-side nonce state, which conflicts with [`Gate`] being
+//! frozen at startup. What changed is that the label is no longer deployment-wide
+//! and now has an expiry ceiling. When it expires the portal re-enters via
+//! `/enter?next=…`, which already restricts the redirect to a local path.
+//!
+//! # The WebSocket problem: the credential is in the URL
+//!
+//! `WebSocket` cannot set headers, from any context, so the value the page holds
+//! rides in the upgrade's query string. A query string is part of what `nginx`'s
+//! default `log_format` records (`$request`). The ticket does not remove that
+//! exposure — a deployment that logs query strings still logs a credential — but
+//! the logged value is now bounded in time instead of being the deployment key.
+//! The mitigation remains a deployment decision: log a format that omits the
+//! query string, or use the native `Bearer` presentation, which needs no URL.
 //!
 //! An earlier revision minted a 60-second single-use **carrier token** at
 //! `/api/carrier-token` and carried it in `Sec-WebSocket-Protocol`. It is gone:
@@ -74,6 +89,15 @@
 //! and a re-mint on every reconnect, and a background session could not re-mint at
 //! all — so a Hub restart turned into a permanent outage until a human reopened the
 //! portal. One credential, presented directly, is the smaller design.
+//!
+//! # On accepting both the raw key and a ticket
+//!
+//! This is **not** a cross-version compatibility shim. The raw-key paths are the
+//! `/enter` challenge itself, `curl -u` and the admin listener; they are the way
+//! an operator proves possession in the first place. Both presentations belong
+//! to this one build. There is no config switch, no dual-read of two protocol
+//! versions and no fallback from one to the other — a request either presents a
+//! value that verifies or it gets the same failure appearance as a missing path.
 //!
 //! The gate key is still worth only "you may talk to this Hub": the PSK has to
 //! authenticate the session, and the gate grants no access to anything.
@@ -84,16 +108,22 @@ use base64::Engine as _;
 use wsnet_config::{ConfigError, GateSection};
 use wsnet_crypto::mac;
 
-/// Query parameter a browser puts the gate key in on a WebSocket upgrade.
+/// Query parameter a browser puts its credential in on a WebSocket upgrade.
 ///
 /// The old `X-Wsnet-Gate` header is gone (2026-11-03 hardening): a product-named
 /// header carrying the raw deployment key named the tool on the wire and never
 /// rotated. The native client now presents a per-session derived token as
-/// `Authorization: Bearer …` — see [`wsnet_crypto::gate_token`].
+/// `Authorization: Bearer …` — see [`wsnet_crypto::gate_token`]. Since R1-d the
+/// browser side presents an `/enter` ticket here rather than the deployment key;
+/// see [`wsnet_crypto::enter_ticket`]. The parameter name is unchanged so the
+/// portal's `gateKey` field and `gateUrl()` need no migration.
 pub const GATE_QUERY: &str = "gate";
-/// Realm shown in the browser's credential prompt. Deliberately not the `hub_id`:
-/// a prompt is shown before anyone has proven they may see this deployment.
-pub const GATE_REALM: &str = "wsnet";
+/// Realm shown in the browser's credential prompt. Deliberately neither the
+/// `hub_id` nor the product name: a prompt is shown before anyone has proven
+/// they may see this deployment, and `realm="wsnet"` put a deployment-wide
+/// product identifier in every unauthenticated 401 (2026-11-04 capture, C12).
+/// A generic word is what an ordinary protected site shows.
+pub const GATE_REALM: &str = "restricted";
 /// The one path that answers `401` instead of the failure appearance.
 pub const ENTER_PATH: &str = "/enter";
 
@@ -216,7 +246,7 @@ impl Gate {
     ///
     /// The carriers are covered like everything else. A browser page cannot put
     /// a credential in a header, so the *presentation* differs rather than the
-    /// decision: the upgrade carries the key in its query string.
+    /// decision: the upgrade carries the credential in its query string.
     pub(crate) fn covers(&self, path: &str) -> bool {
         if !self.is_enabled() {
             return false;
@@ -240,16 +270,16 @@ impl Gate {
         }
     }
 
-    /// Whether this request carries the key in one of its three header
+    /// Whether this request carries a valid credential in one of its header
     /// presentations.
     ///
     /// A wrong key and no key are the same answer at the call site — the caller
     /// cannot tell them apart because it only ever sees `false` — which is what
     /// keeps the deployment uninteresting to a scanner.
     ///
-    /// `now_secs` expires the native client's derived token (the browser paths —
-    /// `Basic` and the upgrade query string — present the raw key, which has no
-    /// lifetime to check).
+    /// `now_secs` expires both derived credentials: the native client's Bearer
+    /// token and the portal's `/enter` ticket. Only the raw deployment key has no
+    /// lifetime to check, and that is exactly the presentation `/enter` needs.
     pub(crate) fn admits(&self, headers: &HeaderMap, now_secs: i64) -> bool {
         let Some(key) = self.key.as_deref() else {
             return true;
@@ -263,6 +293,12 @@ impl Gate {
             if password_hit | user_hit {
                 return true;
             }
+            // R1-d: the portal's fetch calls present the ticket `/enter` put in
+            // the fragment, not the deployment key. Same `Basic` shape, so the
+            // page needed no structural change — only a different value.
+            if self.ticket_matches(&password, now_secs) || self.ticket_matches(&user, now_secs) {
+                return true;
+            }
         }
         if let Some(token) = bearer_token(headers) {
             if wsnet_crypto::gate_token_verify(key, &token, now_secs) {
@@ -272,12 +308,25 @@ impl Gate {
         false
     }
 
-    /// The key, for [`ENTER_PATH`] to hand to a caller that has just proven it
-    /// holds one.
+    /// Whether `presented` is an unexpired `/enter` ticket this deployment
+    /// minted. Used for the `Basic` and upgrade-query presentations; the raw
+    /// deployment key must be checked separately with [`Self::key_matches`].
+    pub(crate) fn ticket_matches(&self, presented: &str, now_secs: i64) -> bool {
+        match self.key.as_deref() {
+            Some(key) => wsnet_crypto::enter_ticket::verify_ticket(key, presented, now_secs),
+            None => false,
+        }
+    }
+
+    /// Mints the credential [`ENTER_PATH`] hands to a caller that has just proven
+    /// it holds the deployment key.
     ///
-    /// `None` only when the gate is off, and `/enter` does not exist then.
-    pub(crate) fn key(&self) -> Option<&str> {
-        self.key.as_deref()
+    /// `None` only when the gate is off, and `/enter` does not exist then. The
+    /// key itself is never returned to a response constructor again.
+    pub(crate) fn mint_enter_ticket(&self, now_secs: i64) -> Option<String> {
+        self.key
+            .as_deref()
+            .map(|key| wsnet_crypto::enter_ticket::mint_ticket(key, now_secs))
     }
 
     /// The `WWW-Authenticate` value that makes a browser ask for the key.
@@ -286,14 +335,15 @@ impl Gate {
     }
 }
 
-/// The gate key in the upgrade's query string, if present and non-empty.
+/// The credential in the upgrade's query string, if present and non-empty.
 ///
 /// This is the presentation a browser uses: `WebSocket` can put nothing in a
-/// header, so `wss://hub.example.com/ws?gate=<key>` is how it carries the same
-/// credential the native client carries as `Authorization: Bearer <derived token>`
-/// (the query parameter is the one presentation a `WebSocket` handshake can use).
-/// Only the WebSocket carrier reads it, and only the gate middleware asks — the
-/// key is never echoed back.
+/// header, so `wss://hub.example.com/ws?gate=<value>` is the one presentation a
+/// `WebSocket` handshake can make. R1-d made `<value>` an `/enter` ticket for
+/// the portal; the raw deployment key is still accepted because `curl`/admin
+/// callers and the `/enter` challenge itself present it. Only the WebSocket
+/// carrier reads it, and only the gate middleware asks — the value is never
+/// echoed back.
 pub(crate) fn query_key(query: Option<&str>) -> Option<String> {
     let query = query?;
     for pair in query.split('&') {
@@ -368,11 +418,11 @@ fn is_download_path(path: &str) -> bool {
 /// Hub and the node cannot disagree about it (TRAFFIC.md section 6 item 6).
 pub(crate) const CARRIER_PROTOCOL: &str = wsnet_transport::ws::CARRIER_SUBPROTOCOL;
 
-/// The carrier a browser presents the gate key on, in the query string.
+/// The carrier a browser presents its credential on, in the query string.
 ///
-/// `/m` and `/api/stream` are ordinary HTTP and carry the key in a header like
+/// `/m` and `/api/stream` are ordinary HTTP and carry it in a header like
 /// everything else; only a WebSocket upgrade cannot set one, so only there does
-/// the key move into the URL (`?gate=<key>`).
+/// the value move into the URL (`?gate=<value>`).
 pub(crate) const CARRIER_WS_PATH: &str = "/ws";
 
 /// The `Authorization: Bearer` presentation — the native client's derived
@@ -716,5 +766,88 @@ mod tests {
         assert!(!ct_eq(b"abc", b"abcd"));
         assert!(!ct_eq(b"", b"a"));
         assert!(ct_eq(b"", b""));
+    }
+
+    /// R1-d: `/enter` mints a value that is neither the deployment key nor a
+    /// reusable per-deployment label, and the two browser presentations accept
+    /// it with a real numeric clock.
+    #[test]
+    fn an_enter_ticket_is_admitted_on_both_browser_presentations() {
+        let gate = gated();
+        let first = gate.mint_enter_ticket(NOW).expect("a gated Hub mints tickets");
+        let second = gate.mint_enter_ticket(NOW).expect("a gated Hub mints tickets");
+        assert_ne!(first, second, "every /enter has a fresh sid");
+        assert!(!first.contains(KEY), "the deployment key never leaves the Hub");
+        assert!(!second.contains(KEY));
+        assert!(gate.ticket_matches(&first, NOW));
+        assert!(gate.ticket_matches(&second, NOW));
+        assert!(!gate.key_matches(&first), "a ticket is not the raw key");
+    }
+
+    #[test]
+    fn either_half_of_a_basic_pair_may_hold_the_ticket() {
+        let gate = gated();
+        let ticket = gate.mint_enter_ticket(NOW).unwrap();
+        assert!(gate.admits(&headers(&[(AUTHORIZATION.as_str(), &basic("", &ticket))]), NOW));
+        assert!(gate.admits(&headers(&[(AUTHORIZATION.as_str(), &basic(&ticket, ""))]), NOW));
+        assert!(gate.admits(
+            &headers(&[(AUTHORIZATION.as_str(), &basic("wsnet", &ticket))]),
+            NOW
+        ));
+        assert!(
+            !gate.admits(&headers(&[(AUTHORIZATION.as_str(), &basic("wsnet", "nope"))]), NOW),
+            "a wrong credential still gets the same refusal"
+        );
+    }
+
+    /// The raw key must keep working: it is how `/enter` is reached at all, and
+    /// how `curl -u` and the admin listener authenticate. This is a same-build
+    /// multi-presentation decision, not a cross-version fallback.
+    #[test]
+    fn the_raw_key_still_reaches_enter() {
+        let gate = gated();
+        assert!(gate.admits(&headers(&[(AUTHORIZATION.as_str(), &basic("", KEY))]), NOW));
+        assert!(gate.key_matches(KEY));
+        assert!(gate.admits(
+            &headers(&[(AUTHORIZATION.as_str(), &basic("", &gate.mint_enter_ticket(NOW).unwrap()))]),
+            NOW
+        ), "the ticket is an additional presentation, not a replacement");
+    }
+
+    #[test]
+    fn an_expired_or_forged_ticket_is_refused() {
+        let gate = gated();
+        let short = wsnet_crypto::enter_ticket::mint_with_ttl(KEY, NOW, 60);
+        assert!(gate.ticket_matches(&short, NOW + 60));
+        assert!(!gate.ticket_matches(&short, NOW + 61), "one second past expiry");
+        assert!(!gate.admits(
+            &headers(&[(AUTHORIZATION.as_str(), &basic("", &short))]),
+            NOW + 61
+        ));
+        // A native Bearer token has a different domain: it must not be usable
+        // as a ticket even though the wire shape is identical.
+        let token = wsnet_crypto::gate_token::mint(KEY, NOW, 3_600, [9u8; 16]);
+        assert!(!gate.ticket_matches(&token, NOW));
+        assert!(!gate.admits(
+            &headers(&[(AUTHORIZATION.as_str(), &basic("", &token))]),
+            NOW
+        ));
+        // Tampered tag, and a ticket minted by another deployment's key.
+        let (expiry, rest) = short.split_once('.').unwrap();
+        let (sid, _tag) = rest.split_once('.').unwrap();
+        let forged = format!("{expiry}.{sid}.{}", "0".repeat(64));
+        assert!(!gate.ticket_matches(&forged, NOW));
+        let foreign = wsnet_crypto::enter_ticket::mint_ticket("other-key", NOW);
+        assert!(!gate.ticket_matches(&foreign, NOW));
+        // An ungated Hub mints nothing and accepts no ticket.
+        assert!(Gate::open().mint_enter_ticket(NOW).is_none());
+        assert!(!Gate::open().ticket_matches(&short, NOW));
+    }
+
+    #[test]
+    fn a_keyless_request_is_still_refused_after_r1_d() {
+        let gate = gated();
+        assert!(!gate.admits(&HeaderMap::new(), NOW));
+        assert!(!gate.admits(&headers(&[("cookie", "wsnet_gate=1.00")]), NOW));
     }
 }

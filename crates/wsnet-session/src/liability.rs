@@ -71,6 +71,17 @@ pub const TRACKED_TERMINAL_CAP: usize = POOL_CAP;
 pub const PROMPT_MIN_MS: u64 = 1_000;
 /// Keepalive spacing (existing value; not changed by this contract).
 pub const KEEPALIVE_MS: u64 = KEEPALIVE_INTERVAL_SECS * 1_000;
+/// R2: how long a session must see no *business* activity before the liability
+/// clock enters the idle phase. Control records deliberately do not count —
+/// see [`LiabilityPhaseTracker`]. Counting a peer's keepalive would re-arm the
+/// 1 Hz proof cadence that the idle phase exists to remove.
+pub const IDLE_ENTER_MS: u64 = 5_000;
+/// R2 idle keepalive jitter bounds, in seconds (median 60 s). The 45–75 s
+/// range mirrors the real Chromium baseline `max_idle 59–60 s`; it is **not**
+/// derived from any verdict threshold (CAMO plan §4 R2, loop-round3 §3-B).
+pub const IDLE_PING_MIN_SECS: u64 = 45;
+/// Upper bound of the R2 idle keepalive jitter, in seconds.
+pub const IDLE_PING_MAX_SECS: u64 = 75;
 /// Bounded retention of applied (round, cut) proof receipts.
 pub const PROOF_CONSUMED_RETAIN: usize = 256;
 /// Bounded retention of debt-clock history (active debts are pool-bounded).
@@ -2861,6 +2872,253 @@ impl SnapshotReceiver {
             self.delivered_end.len(),
             self.rejects
         )
+    }
+}
+
+// ---------------------------------------------------------------------------
+// R2 dual clocks: liability phase
+// ---------------------------------------------------------------------------
+
+/// Which liability clock is running on one session.
+///
+/// `Active` keeps every existing constant and deadline (`PROOF_DUE_MS`,
+/// `PROOF_EXPIRY_MS`, `PROMPT_MIN_MS`, the 250 ms driver tick) unchanged.
+/// `Idle` issues no proof round at all: [`ProofClock::advance`] is already a
+/// no-op while `current == None`, so no 2 s / 12 s boundary is armed. Both
+/// endpoints must enter `Idle` together — a peer that still issues rounds would
+/// trigger this endpoint's *attestor* answers and keep the 1 Hz cadence alive.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LiabilityPhase {
+    /// Business is flowing; the original 2 s failure detection is worth its cost.
+    Active,
+    /// No observable business activity; keep the session with a jittered
+    /// lightweight Ping instead of periodic proof rounds.
+    Idle,
+}
+
+/// The shared activity criterion for [`LiabilityPhase`].
+///
+/// Both endpoints hold their own instance and call the same `phase_at`; there is
+/// no negotiation, no wire message and no protocol version bump. The criterion
+/// is deliberately **not** `liability_active()` (that is only the dual-capability
+/// gate) and deliberately excludes control records: `Ping`, `Pong`, `Progress`
+/// and the liability PAGE/COMMIT records are not business activity, or a peer's
+/// keepalive would continually reset the phase and re-open the issuance gate.
+///
+/// An event-only criterion is not sufficient, though: a session can be quiet for
+/// arbitrarily long while still owing real delivery. Zero-credit backpressure is
+/// the concrete shape — a live stream, `credit = 0`, received-but-unconsumed
+/// bytes queued, `consumed_offset` frozen, and *zero* new `SessionEvent`s. The
+/// peer still owes a typed responsibility, so the proof clock must stay Active.
+/// `business_state_active` carries that typed STATE (live responsibility pool /
+/// active delivery debt) alongside the event timestamps. See R06 regression in
+/// `crates/wsnet-node/tests/recovery.rs::zero_credit_backpressure_is_not_missing_data`.
+#[derive(Clone, Debug)]
+pub struct LiabilityPhaseTracker {
+    /// Last millisecond at which a business record / stream edge / delivery
+    /// debt change was observed. Monotone with the liability clock.
+    last_business_ms: u64,
+    /// A proof round is in flight; idle must wait until it completes.
+    outstanding_round: bool,
+    /// An undecided control message is pending; idle must wait until it clears.
+    pending_control: bool,
+    /// R2 fix (R06): typed business state that outlives any single event. A live
+    /// responsibility in the pool or an active delivery debt means the peer
+    /// still owes real delivery, so Idle is not admissible regardless of how
+    /// long the event stream has been quiet.
+    business_state_active: bool,
+    /// Test-only override used by the R2 C0 counterexample to build a session
+    /// whose two endpoints run *different* policies. `None` in production.
+    forced: Option<LiabilityPhase>,
+}
+
+impl Default for LiabilityPhaseTracker {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl LiabilityPhaseTracker {
+    /// A fresh tracker starts in `Active` with "business now", so a session
+    /// cannot begin life idle before its first real activity is observed.
+    pub fn new() -> Self {
+        LiabilityPhaseTracker {
+            last_business_ms: 0,
+            outstanding_round: false,
+            pending_control: false,
+            business_state_active: false,
+            forced: None,
+        }
+    }
+
+    /// Records one observable business event at `now_ms`.
+    pub fn note_business(&mut self, now_ms: u64) {
+        self.last_business_ms = self.last_business_ms.max(now_ms);
+    }
+
+    /// Whether a proof round is currently outstanding.
+    pub fn set_outstanding_round(&mut self, outstanding: bool) {
+        self.outstanding_round = outstanding;
+    }
+
+    /// Whether an undecided control message is pending.
+    pub fn set_pending_control(&mut self, pending: bool) {
+        self.pending_control = pending;
+    }
+
+    /// Refreshes the typed business-state predicate from the engine's real
+    /// responsibility pool / debt book. This is STATE, not an event: it stays
+    /// true for as long as the peer owes delivery and must not be reset by a
+    /// timer. Set on every liability tick and on every phase read.
+    pub fn set_business_state_active(&mut self, active: bool) {
+        self.business_state_active = active;
+    }
+
+    /// Read-only diagnostic for the typed business-state predicate.
+    pub fn business_state_active(&self) -> bool {
+        self.business_state_active
+    }
+
+    /// Installs (or clears) the C0 test override. Documented as hidden because
+    /// production code must never call it: a forced phase on one endpoint only
+    /// is precisely the broken deployment the counterexample preserves.
+    #[doc(hidden)]
+    pub fn force(&mut self, phase: Option<LiabilityPhase>) {
+        self.forced = phase;
+    }
+
+    /// The read-only override, for diagnostics.
+    #[doc(hidden)]
+    pub fn forced(&self) -> Option<LiabilityPhase> {
+        self.forced
+    }
+
+    /// Computes the phase at `now_ms`. Zero hysteresis: any business event
+    /// switches back to `Active` immediately; entering `Idle` requires
+    /// `IDLE_ENTER_MS` of quiet **and** no outstanding round / pending control
+    /// **and** no live typed business state (responsibility pool / active debt).
+    /// The state check comes first because a backpressured live stream emits no
+    /// events at all — an event-only criterion would silently stop the proof
+    /// rounds that the application is still waiting on (R06 regression).
+    pub fn phase_at(&self, now_ms: u64) -> LiabilityPhase {
+        if let Some(phase) = self.forced {
+            return phase;
+        }
+        if self.business_state_active {
+            return LiabilityPhase::Active;
+        }
+        let quiet = now_ms.saturating_sub(self.last_business_ms) >= IDLE_ENTER_MS;
+        if quiet && !self.outstanding_round && !self.pending_control {
+            LiabilityPhase::Idle
+        } else {
+            LiabilityPhase::Active
+        }
+    }
+
+    /// Last observed business millisecond (read-only diagnostic).
+    pub fn last_business_ms(&self) -> u64 {
+        self.last_business_ms
+    }
+}
+
+#[cfg(test)]
+mod phase_tests {
+    use super::*;
+
+    #[test]
+    fn starts_active_and_enters_idle_only_after_a_full_quiet_window() {
+        let t = LiabilityPhaseTracker::new();
+        assert_eq!(t.phase_at(0), LiabilityPhase::Active);
+        assert_eq!(t.phase_at(IDLE_ENTER_MS - 1), LiabilityPhase::Active);
+        assert_eq!(t.phase_at(IDLE_ENTER_MS), LiabilityPhase::Idle);
+    }
+
+    #[test]
+    fn any_business_event_returns_to_active_with_zero_hysteresis() {
+        let mut t = LiabilityPhaseTracker::new();
+        assert_eq!(t.phase_at(IDLE_ENTER_MS), LiabilityPhase::Idle);
+        t.note_business(IDLE_ENTER_MS + 1);
+        // Quiet is now 0 ms, so Active; on the very next millisecond of the
+        // quiet window it is still Active, and Idle only after a full window.
+        assert_eq!(t.phase_at(IDLE_ENTER_MS + 1), LiabilityPhase::Active);
+        assert_eq!(t.phase_at(2 * IDLE_ENTER_MS), LiabilityPhase::Active);
+        assert_eq!(t.phase_at(2 * IDLE_ENTER_MS + 1), LiabilityPhase::Idle);
+    }
+
+    #[test]
+    fn an_outstanding_round_or_pending_control_blocks_idle() {
+        let mut t = LiabilityPhaseTracker::new();
+        t.set_outstanding_round(true);
+        assert_eq!(t.phase_at(IDLE_ENTER_MS * 3), LiabilityPhase::Active);
+        t.set_outstanding_round(false);
+        t.set_pending_control(true);
+        assert_eq!(t.phase_at(IDLE_ENTER_MS * 3), LiabilityPhase::Active);
+        t.set_pending_control(false);
+        assert_eq!(t.phase_at(IDLE_ENTER_MS * 3), LiabilityPhase::Idle);
+    }
+
+    #[test]
+    fn the_forced_override_is_the_only_way_to_desynchronise_two_endpoints() {
+        let mut client = LiabilityPhaseTracker::new();
+        let hub = LiabilityPhaseTracker::new();
+        client.force(Some(LiabilityPhase::Idle));
+        assert_eq!(client.phase_at(0), LiabilityPhase::Idle);
+        assert_eq!(hub.phase_at(0), LiabilityPhase::Active);
+        client.force(None);
+        assert_eq!(client.phase_at(0), LiabilityPhase::Active);
+    }
+
+    #[test]
+    fn the_idle_ping_range_matches_the_chromium_baseline() {
+        assert_eq!(IDLE_PING_MIN_SECS, 45);
+        assert_eq!(IDLE_PING_MAX_SECS, 75);
+        assert_eq!((IDLE_PING_MIN_SECS + IDLE_PING_MAX_SECS) / 2, 60);
+    }
+
+    /// R06 regression: zero-credit backpressure is a live stream with queued
+    /// unconsumed bytes and NO business events for an arbitrarily long time.
+    /// An event-only tracker would enter Idle and stop the proof rounds that
+    /// the application is still waiting on.
+    #[test]
+    fn live_business_state_pins_active_through_an_arbitrarily_long_quiet_window() {
+        let mut t = LiabilityPhaseTracker::new();
+        // No events at all: with no live state, a long quiet window is Idle.
+        assert_eq!(t.phase_at(IDLE_ENTER_MS * 100), LiabilityPhase::Idle);
+        t.set_business_state_active(true);
+        assert!(t.business_state_active());
+        // ... but a live responsibility keeps the proof clock Active no matter
+        // how long the event stream has been silent.
+        assert_eq!(t.phase_at(IDLE_ENTER_MS * 100), LiabilityPhase::Active);
+        assert_eq!(t.phase_at(u64::MAX), LiabilityPhase::Active);
+        // Clearing the typed state (stream retired / debt settled) is what
+        // finally permits Idle; no synthetic "note_business" is needed.
+        t.set_business_state_active(false);
+        assert_eq!(t.phase_at(IDLE_ENTER_MS * 100), LiabilityPhase::Idle);
+    }
+
+    #[test]
+    fn business_state_does_not_weaken_the_existing_idle_blockers() {
+        let mut t = LiabilityPhaseTracker::new();
+        t.set_business_state_active(false);
+        t.set_outstanding_round(true);
+        assert_eq!(t.phase_at(IDLE_ENTER_MS * 3), LiabilityPhase::Active);
+        t.set_outstanding_round(false);
+        t.set_pending_control(true);
+        assert_eq!(t.phase_at(IDLE_ENTER_MS * 3), LiabilityPhase::Active);
+        t.set_pending_control(false);
+        assert_eq!(t.phase_at(IDLE_ENTER_MS * 3), LiabilityPhase::Idle);
+        // A business event still wins over a cleared state.
+        t.note_business(IDLE_ENTER_MS * 3);
+        assert_eq!(t.phase_at(IDLE_ENTER_MS * 3), LiabilityPhase::Active);
+    }
+
+    #[test]
+    fn the_c0_override_still_wins_over_live_business_state() {
+        let mut t = LiabilityPhaseTracker::new();
+        t.set_business_state_active(true);
+        assert_eq!(t.phase_at(u64::MAX), LiabilityPhase::Active);
+        t.force(Some(LiabilityPhase::Idle));
+        assert_eq!(t.phase_at(u64::MAX), LiabilityPhase::Idle);
     }
 }
 

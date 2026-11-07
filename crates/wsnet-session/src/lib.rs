@@ -42,11 +42,13 @@ pub mod recovery_budget;
 pub use liability::{
     has_liability_capabilities, pack_page_bounds, recv_obligation_satisfied, snapshot_wire_len,
     try_retire_terminals, Challenge, CommitFields, CommitVerdict, ControlByteBudget, DebtBook,
-    DebtClock, Init, IssueKind, LiabRow, LiabilityError, LiabilityGate, LiabilityRows, LiveRep,
+    DebtClock, Init, IssueKind, LiabRow, LiabilityError, LiabilityGate, LiabilityPhase,
+    LiabilityPhaseTracker, LiabilityRows, LiveRep,
     OpenErr, PageFields, PageVerdict, PeerAck, PingFields, PongFields, ProofClock,
     ReceiverTableSizes, RecvOb, ResEntry, ResState, ResponsibilityPool, RowKind, SenderProbe,
     SnapshotId, SnapshotReceiver, SnapshotSender, SnapshotStaging, StagedClass, StagedLease,
-    TermRep, UnavailableFields, UnavailableVerdict, LIABILITY_REQUIRED_CAPABILITIES,
+    TermRep, UnavailableFields, UnavailableVerdict, IDLE_ENTER_MS, IDLE_PING_MAX_SECS,
+    IDLE_PING_MIN_SECS, LIABILITY_REQUIRED_CAPABILITIES,
 };
 
 pub use recovery_budget::{

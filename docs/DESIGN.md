@@ -193,6 +193,15 @@ Open/Hello 使用 128-bit request_id。服务端原子登记 `request_id + opera
 - 服务注册随所属会话 lease 删除，重连需重发 Hello；旧流和旧 target socket 不随服务重注册复活。
 - 认证与重连退避 1–30 秒并带抖动；配置/凭据错误停止忙重试并提示本地诊断。节点 SOCKS5 listener 可持续监听，但不可在不可用时伪报成功。
 
+**责任证明的双时钟相位（R2 修订）。** 责任证明的绝对边界（`PROOF_DUE_MS=2s`、`PROOF_EXPIRY_MS=12s`）与 1 秒 Prompt 节拍在**活跃**会话上是对的：它让断线在两秒内被看见。但空闲会话不需要这个发现速度——1 Hz 的定时 POST 是三视角抓包里最刺眼的行为指纹（`V1-5`/`V1-5b` FAIL 的根因）。因此会话引入两个**相位**，由 `LiabilityPhase` 表达：
+
+- `Active`：以上任一常量、250 ms 驱动 tick、断线发现速度**一个都不动**。
+- `Idle`：连续 ≥ `IDLE_ENTER_MS` 无可观测业务活动（任一方向的业务 record、stream 开关、delivery debt 变化、未完成 proof round、未决 control 消息——**不是** `liability_active()`，那只是能力门），**且**责任池无活跃责任、无 active delivery debt 时进入；任一活动事件出现立刻切回，零迟滞。判据必须是「事件 + 类型化状态」两条腿，不能只看事件：零信用背压下的活跃流有 `credit=0`、已收未消费字节排队、`consumed_offset` 冻结、**一个业务事件都不发**，但对端仍欠真实交付、应用仍在等数据；只看事件会把这种会话判成 Idle 并停掉它仍在依赖的 proof round（R06 回归，`crates/wsnet-node/tests/recovery.rs::zero_credit_backpressure_is_not_missing_data`，2026-11-07 修复）。Idle 相位下**两端同时停发** proof round：`ProofClock::advance()` 在 `current=None` 时本就是 no-op，不起新 round 就没有任何绝对边界在跑。保活改用既有的轻量 Ping，间隔 45–75 秒抖动取样、两端独立——这个区间对齐的是真实浏览器基线的 `max_idle 59–60 s`，不是任何判定器阈值的反推。
+
+相位切换由两端的 driver 各自在既有 tick 里计算，不新增线格式消息、不需要协商。但**部署仍须同批升级**：两端都是 challenger，各自独立自推进 ProofClock 并按冻结的 2 s/12 s 边界裁决。只把一端的 issuance 拉长、另一端保持原策略，结果不是"静默变长"而是仍被对端的 challenge 拉回 1 Hz 应答节拍——这一点由反例测试（`r2_dual_clocks.rs` 的 C0）作为活证据长期钉死（**实施前勘误**：attestor 收到 `LiabilityPing` 是无条件应答的，所以单边改不会在 12 s 内断连，只会让伪装零改善，详见 `tmp/mitm/r2-spec-20261106.md §8`）。三个既有常量随之解耦：`KEEPALIVE_INTERVAL_SECS=20` 的固定保活只在 Active 相位跑；黑洞判定（`BLACK_HOLE_AFTER=2s`）不把 Idle 相位的抖动 Ping 计入等待；两个 250 ms 驱动周期保持不动（改它们会破坏 505 ms 跨端点容差）。Idle 相位的代价写在明处，且措辞必须精确到路径：**Idle 期主动探测式判死与全部绝对时间边界全部停摆**；对端**静默消失（无本地载体 EOF）**的发现延迟**无上界**。逐条列清楚，避免把它说成「慢一点」：Active 的 20 s 保活与 `BLACK_HOLE_AFTER=2s` 黑洞时钟被相位门关掉（`hub.rs` 的黑洞分支加了 `!idle`）；supervisor 在 Idle 跳过 `health_check()`；proof round 停发后 `proof_expired` 不再产生（靠 `ProofClock::advance()` 在 `current=None` 的 no-op 语义间接保证，**未显式加 `!idle` 门**，须记住这一点）；Idle 的 45–75 s legacy Ping 只保活、不探测，每次都清空 `ping_since`，因此不会把任何一次静默累积成黑洞。于是「对端静默消失」时本端要等**下一次业务活动**把相位切回 Active、重新起 2 s due / 12 s expiry 后才发现，这个等待没有上界。但**被动路径不受相位门影响、在 Idle 下仍运行**：`Wake::CarrierGone` → `health.carrier_gone()` / `Degraded` / `spawn_rebind()`；StallCheck 中无条件的 `health.grace_expired(now)` → `give_up_degraded()`（`grace=10 s` 是绝对 deadline，见本节前文）；以及 supervisor 在 `if idle { continue }` **之前**的 `session.state() == SessionState::Closed` 检查。因此当断线以**本地载体 EOF / WS close / 会话 Closed** 形式呈现时仍会被带界发现。「Idle 期本端没有任何判死路径」属**过度绝对**，2026-11-07 独立复核指出后已按上述改写；原稿「断线发现从约 2 秒退化到几十秒」则是**不实披露，已更正**。这是用无界的故障发现延迟换行为常态的明码交易：用户不在用时代理不会自己发现对端消失，下次发起请求时才暴露。属已知产品代价，部署收据必须逐字写明；是否给 Idle 单独挂一个宽松判死时钟留作 R2 后续裁决项，**本批次不改线格式、不新增定时器、不新增上行节拍**。取证口径按负载剖面分离：idle 剖面判静默类指标，active 剖面判长度/熵/并发类指标，各自记样本数 `N`，不同窗口的 PASS 不拼接。
+
+实现上共有**三个** challenger 必须在同一批次一起加相位门：原生 Node（`wsnet-node/src/hub.rs`）、Hub 自己的 supervisor（`wsnet-hub/src/hub.rs`）和浏览器出口的 wasm 引擎（`wsnet-web/src/session.rs::tick`）。三者共用 `SessionEvent::is_business_activity()` 这一个分类器，保证空闲窗口的判据不漂移；该分类器**显式排除** Ping/Pong/Progress、liability 的 challenge 与 PAGE/COMMIT 快照、StateChanged、Dropped、PeerList、Bye——把 control 记成业务活动会让对端保活不断把相位重置回 Active、重新打开 issuance gate，静默永远不达标。Idle 保活必须是 legacy `Ping`（空 metadata）而非 liability challenge：后者会触发对端 attestor 的 frozen-cut 应答，把本已静止的两端拉回 1 Hz。抖动调度挂在既有 500 ms stall tick 上，不新增定时器、消息或 record kind。
+
 ### 5.4 加密从简的正确理由
 
 外层 TLS 密文已经接近高熵；不能从“内部多加一次密”推导出外界能直接看见更高熵。减少内部层数的理由是 CPU、包长开销、实现审计与可信 Hub 边界。
@@ -284,7 +293,7 @@ Rust TLS 库默认行为不一定与浏览器相同；**uTLS 主要是 Go 生态
 
 ### 6.8 padding、时序和调度预算
 
-padding 默认关闭，可在 0–1 KiB 有界字节区间采样，真实 payload_len 在认证消息内。`next_power_of_two` 仍是离散量化，不叫连续分布；任何分布的抗分类收益需要测量。padding 加背景请求合计不得超过配置额外预算。
+padding 默认开启（`transport.padding_max_bytes = 512`），在 0–512 B 有界区间按 `uniform` 形状均匀取样，`transport.padding_max_bytes = 0` 可关闭，真实 payload_len 在认证消息内。取样计入 padding 与背景请求共享的额外字节预算，预算耗尽时该条记录静默取 0 填充、业务照常发送。`next_power_of_two` 仍是离散量化，不叫连续分布；任何分布的抗分类收益需要测量。padding 加背景请求合计不得超过配置额外预算。
 
 控制消息不添加任意长随机延迟；交互流优先、小包有限合批，大流按字节公平轮转。UDP 排队过期即丢弃、TCP 无 credit 暂停读取。无业务时不强制制造流量；随机策略不得压倒可靠性和资源限制。
 
@@ -431,19 +440,19 @@ SOCKS5 默认 loopback。监听非 loopback 必須 username/password 加来源 a
 | 节点 PSK（`[[nodes]]` / 注册表） | 每节点一把 | `Auth` 记录内的 MAC | 该节点身份被冒充 |
 | 管理员密钥（`[server.admin]`） | 管理监听器，一个 | 该端口的 Basic / cookie | 可以批准、撤销节点与改 ACL |
 
-闸门密钥有三种呈递方式，决定逻辑只有一个：`Authorization: Basic`（浏览器凭据框、`curl -u`，以及门户页自己的 `fetch`；任一半都算）、`Authorization: Bearer <派生令牌>`（原生客户端；`<派生令牌> = <expiry>.<sid>.<tag>`，`tag = HMAC-SHA256(密钥, "wsnet-gate-v1|<expiry>|<sid>")`，sid 每会话 16 字节 fresh，密钥本身从不上头，见 `wsnet-crypto::gate_token`）、`?gate=<key>`（浏览器在 `WebSocket` 握手时放进 URL，见下）。**没有 cookie，也不是三层凭据**——三种都是同一把闸门密钥的不同装束，任何一种泄露的后果与第一行相同（Bearer 的泄露半径小一档：令牌带时效、不含密钥）。
+闸门凭据有四种呈递方式，决定逻辑只有一个：`Authorization: Basic` 带**部署密钥**（浏览器凭据框、`curl -u`；任一半都算——这是到达 `/enter` 挑战本身的唯一方式）、`Authorization: Basic` 带**`/enter` 票据**（门户页自己的 `fetch`）、`Authorization: Bearer <派生令牌>`（原生客户端；`<派生令牌> = <expiry>.<sid>.<tag>`，`tag = HMAC-SHA256(密钥, "wsnet-gate-v1|<expiry>|<sid>")`，sid 每会话 16 字节 fresh，密钥本身从不上头，见 `wsnet-crypto::gate_token`）、`?gate=<票据或密钥>`（浏览器在 `WebSocket` 握手时放进 URL，见下）。票据与派生令牌同一份 HMAC 线格式、不同的 domain（`wsnet-enter-ticket-v1`），互相不能替代。**没有 cookie，也不是多层凭据**——四种都是同一把闸门密钥的不同装束或其限时派生，任何一种泄露的后果与部署密钥相同或更小（两个派生值带时效、不含密钥）。
 
-**为什么不用 cookie。** 早先的版本让 `/enter` 下发一个 12 小时的无状态 cookie，理由是"浏览器只能靠 cookie 在 `WebSocket` 握手上带凭据"。这句话本身没错，取舍错了：为了**一次握手**的方便，往浏览器的 cookie 罐里放一个长命凭据；而对**后台会话**一点用都没有——那个会话住在扩展的 offscreen 文档里，源是 `chrome-extension://<id>/`，跟 Hub 不同源，永远拿不到这个 cookie。现在页面自己持有密钥：`/enter` 把它放进重定向的 fragment（fragment 永不发往服务器），页面存进 `localStorage`（和它一直存着的节点 PSK 同一处、同样暴露），`fetch` 时放进 `Authorization`，握手时放进 URL 的 query。
+**为什么不用 cookie。** 早先的版本让 `/enter` 下发一个 12 小时的无状态 cookie，理由是"浏览器只能靠 cookie 在 `WebSocket` 握手上带凭据"。这句话本身没错，取舍错了：为了**一次握手**的方便，往浏览器的 cookie 罐里放一个长命凭据；而对**后台会话**一点用都没有——那个会话住在扩展的 offscreen 文档里，源是 `chrome-extension://<id>/`，跟 Hub 不同源，永远拿不到这个 cookie。现在页面持有的是 `/enter` 铸的**票据**（R1-d 起）：`/enter` 把它放进重定向的 fragment（fragment 永不发往服务器），页面存进 `localStorage`（和它一直存着的节点 PSK 同一处、同样暴露），`fetch` 时放进 `Authorization`，握手时放进 URL 的 query。部署密钥本身不再出现在任何响应构造里。
 
 **闸门为什么在头上而不是在协议里。** 要求是"没带闸门密钥的请求直接 404"，也就是扫描者无法把 wsnet 和普通站点区分开。这个判断必须发生在解析任何协议字节之前——一旦读了信封，Hub 已经承认自己懂 wsnet。因此闸门是 HTTP 中间件，套在所有路由与 fallback 之外，`/ws`、`/m`、`/api/stream`、`/portal/`、`/download/` 无一例外。
 
 **站点是闸门外面的那块公共面。** §6.5 要的是"像一个正常站点"，而一个连 `GET /` 都回 404 的部署没有任何可验证的说法。所以闸门的边界是**除站点以外的一切**：`GET`/`HEAD` 打在站点确实拥有的资源上（`/`、模板的 `style.css`/`app.js`、`robots.txt`、`sitemap.xml`、`favicon.ico`）不带密钥也是 `200`；载体、门户、下载、`/api/*`、以及**未知路径**照旧 404。两条限制是有意的：只有读方法（`POST /` 不带密钥仍是 404——假站点不该接受写入），只有站点真有的路径（未知路径走失败外观而不是站点的 404 页，因为前者 `no-store`、后者是可缓存文档）。
 
-**404 必须逐字节相同。** 无密钥、错密钥、不存在的路径三者响应体完全一致（含 `Content-Length`、`Content-Type`、`Cache-Control`），只比较状态码不够。唯一例外是 `GET /enter`：浏览器只为 `401` 弹凭据框，所以 `/enter` 是部署里唯一会回 `401 + WWW-Authenticate` 的路径，校验通过后 303 到 `/portal/#gate=<key>`——**密钥走 fragment 而不是 query**，因为 fragment 永不被浏览器发往服务器，而 query 会进 `$request` 日志。
+**404 必须逐字节相同。** 无密钥、错密钥、不存在的路径三者响应体完全一致（含 `Content-Length`、`Content-Type`、`Cache-Control`），只比较状态码不够。唯一例外是 `GET /enter`：浏览器只为 `401` 弹凭据框，所以 `/enter` 是部署里唯一会回 `401 + WWW-Authenticate` 的路径，校验通过后 303 到 `/portal/#gate=<票据>`——**凭据走 fragment 而不是 query**，因为 fragment 永不被浏览器发往服务器，而 query 会进 `$request` 日志。R1-d 后 fragment 里是每次进入新铸的 HMAC 票据（`wsnet-enter-ticket-v1` domain，24 小时硬过期，sid 逐次 fresh），不再是可以被收集为永久关联标签的部署密钥。
 
-**第三种呈递：握手上的 query 参数。** 浏览器无法给 `WebSocket` 设置任何头，**任何上下文都不能**；它也不能在握手时附加 cookie 之外的东西。若因此把 `/ws` 从闸门里豁免，就等于放弃"无凭据请求与不存在路径不可区分"这条性质——那是闸门存在的全部理由。所以凭据本身换个位置呈现：`wss://host/ws?gate=<key>`。这与普通 HTTP 把密钥放头里是同一件事，只是浏览器唯一允许页面在握手上影响的东西是 URL。它只被 `/ws` 接受，其他路径仍然只认头——在 `/portal/` 上收下 URL 里的密钥，等于把握手凭据提拔成站点凭据。
+**第三种呈递：握手上的 query 参数。** 浏览器无法给 `WebSocket` 设置任何头，**任何上下文都不能**；它也不能在握手时附加 cookie 之外的东西。若因此把 `/ws` 从闸门里豁免，就等于放弃"无凭据请求与不存在路径不可区分"这条性质——那是闸门存在的全部理由。所以凭据本身换个位置呈现：`wss://host/ws?gate=<凭据>`，R1-d 后这里通常放的是 `/enter` 票据，部署密钥本身仍然可用（`curl`/运维侧呈递）。这与普通 HTTP 把凭据放头里是同一件事，只是浏览器唯一允许页面在握手上影响的东西是 URL。它只被 `/ws` 接受，其他路径仍然只认头——在 `/portal/` 上收下 URL 里的凭据，等于把握手凭据提拔成站点凭据。
 
-代价说清楚，不遮掩：openresty 默认 `log_format main` 记录 `$request`，含 query string，所以 URL 里的闸门密钥会**明文进入访问日志**。缓解是部署决定，不是协议决定：日志格式去掉 query 后再记；或者只让页面从 fragment 读取密钥、由页面拼进第一次握手的 query；或者原生客户端继续走 `Authorization: Bearer`（每会话派生令牌，不用 URL）。
+代价说清楚，不遮掩：openresty 默认 `log_format main` 记录 `$request`，含 query string，所以 URL 里的凭据会**明文进入访问日志**。R1-d 把日志里落的东西从部署密钥换成了有时效的票据，但暴露本身还在。缓解是部署决定，不是协议决定：日志格式去掉 query 后再记；或者只让页面从 fragment 读取票据、由页面拼进第一次握手的 query；或者原生客户端继续走 `Authorization: Bearer`（每会话派生令牌，不用 URL）。
 
 **为什么不铸令牌。** 早先的版本在 `POST /api/carrier-token` 上铸一个 60 秒、单次使用的令牌，走 `Sec-WebSocket-Protocol`。它确实把密钥挡在了 URL 日志之外，代价却是每次连接多一个往返、每次重连重新铸一次，而**后台会话根本铸不了**——于是 Hub 重启对开了闸门的部署就是永久中断，直到有人重新打开门户。一把长期凭据、直接呈现，是更小的设计。
 
@@ -488,8 +497,9 @@ session_window_bytes = 8388608
 [server.gate]
 key_file = "secrets/gate.key"     # or `key = "…"` inline; not both, ≥16 chars
 protect_portal = true             # /portal/ and /download/ sit behind it too
-enter = true                      # serve GET /enter, which hands the key over in the
-                                  # redirect fragment (#gate=…) — no cookie is issued
+enter = true                      # serve GET /enter, which mints a short-lived
+                                  # ticket into the redirect fragment (#gate=…)
+                                  # — no cookie is issued
 expose_peers = false               # serve GET /api/peers (the portal's node list)
 
 # §9.4: self-service enrollment. Requires the gate; absent = off.
@@ -598,7 +608,7 @@ control_reserve_bytes = 65536
 profiles = ["binary", "json", "html", "js", "css"]  # 缺省即后四个人格；显式 "binary" 才用裸 POST 载体
 extra_ca_files = []               # extra roots for HTTPS and WSS alike
 # user_agent = "…"                # one value for the session's whole lifetime; unset ships a pinned Chrome UA
-padding_max_bytes = 0             # 0 disables the per-record padding sample
+padding_max_bytes = 512           # default 512; 0 disables the per-record padding sample
 page_load_prefix = false          # fetch the site's shell before the first carrier write
 
 [decoy]
@@ -728,7 +738,7 @@ P1，已落设计 §6.5。部署可注入正常站点内容；固定资源 hash 
 
 #### 15.1.3 padding 离散分布暴露特征
 
-P1，已落设计 §6.8。`next_power_of_two` 仍产生离散档位，删除其“连续采样”建议；TLS分段与HTTP编码也会改变观察分布。默认关闭，可选有界字节区间采样，效果留 T19 对照测试。
+P1，已落设计 §6.8。`next_power_of_two` 仍产生离散档位，删除其“连续采样”建议；TLS分段与HTTP编码也会改变观察分布。默认开启（`transport.padding_max_bytes = 512`，在 0–512 B 有界区间按 `uniform` 取样，`0` 关闭）。2026-11-06 的真实二进制抓包给出长度维度的实测：POST `content-length` 去重尺寸 9→110、上行前 3 长度值占比 0.85→0.077、上行记录长度熵 2.161→6.7 bit。这些只证明**长度这一维被随机化**，未证明对任何具体观察者的规避效果，不应称为有效规避；时序、包计数、上下行比、锁步、重连等其它侧信道不在此项覆盖内。效果留 T19 对照测试。
 
 #### 15.1.4 数据固定走 WS 是真实脆弱点
 
