@@ -291,6 +291,27 @@ class BrowserClient {
         return v1;
     }
     /**
+     * A-5 / R2: whether this session's liability clock is in `Active`.
+     *
+     * The portal's periodic `GET /api/peers` is management-plane traffic that
+     * used to run completely outside the liability phase gate: a fixed 5 s
+     * `setInterval` kept producing a C>S request even while the browser leg had
+     * nothing to say. The portal now asks this getter before each poll tick and
+     * skips the tick while the clock is `Idle`. A bool keeps the JS side to one
+     * comparison — the enum has exactly two variants today.
+     *
+     * `true` is also the answer before `session_start` has built a driver.
+     * That is a fail-open default for a *live client* whose phase is not yet
+     * knowable; the portal separately decides what "no client at all" means,
+     * because a page with no session has no liability clock to consult and
+     * must not keep emitting periodic uplink either.
+     * @returns {boolean}
+     */
+    session_is_liability_active() {
+        const ret = wasm.browserclient_session_is_liability_active(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
      * Whether the `HelloOk` barrier has lifted.
      * @returns {boolean}
      */

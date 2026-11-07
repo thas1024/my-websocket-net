@@ -1194,7 +1194,44 @@ $('join-btn').addEventListener('click', askToJoin);
 // message that reads as "the reload did not take". Ungated Hubs store no key, so
 // they still get an immediate answer here.
 if (!rememberedConfig()?.gateKey) refreshPeers();
-setInterval(refreshPeers, PEERS_INTERVAL_MS);
+
+/// A-5 / R2: whether this poll tick may emit a C>S request.
+///
+/// `GET /api/peers` is management-plane traffic, and until now it was the one
+/// browser -> Hub request that ran entirely outside `LiabilityPhase`: a fixed
+/// 5 s timer that kept producing uplink even while the browser leg had nothing
+/// to say. An A-5 before capture with this page open showed 25 such requests
+/// in a 120 s Idle window (median gap 5000 ms).
+///
+/// The timer itself is deliberately kept. Only the request is gated, so the
+/// table starts refreshing again as soon as the phase returns to Active. The
+/// one-shot refreshes at module load, in `loadCore()` and on a pasted key are
+/// unchanged, so opening the page still shows the node list once.
+///
+/// Three cases:
+///   - no live session (`link` / `client` absent): nothing is flowing, so the
+///     periodic request stops. A page with no session has no liability clock
+///     to consult; treating that as "Active" would reproduce the pollution.
+///   - a live session: ask the wasm phase getter. `Idle` skips, `Active` polls.
+///   - a client with no phase getter (mismatched / older wasm): fail open and
+///     keep the old behaviour rather than silently losing the node list.
+///
+/// Availability cost: while no session is active the table no longer refreshes
+/// on its own; connecting, reconnecting or pasting a key refreshes it at once.
+function peersPollAllowed() {
+  const client = link && link.client;
+  if (!client) return false;
+  if (typeof client.session_is_liability_active !== 'function') return true;
+  try {
+    return client.session_is_liability_active() !== false;
+  } catch (e) {
+    return true;
+  }
+}
+
+setInterval(() => {
+  if (peersPollAllowed()) refreshPeers();
+}, PEERS_INTERVAL_MS);
 $('pair-btn').addEventListener('click', pairArm);
 $('fetch-btn').addEventListener('click', viaExitNode);
 $('bg-start').addEventListener('click', startBackground);

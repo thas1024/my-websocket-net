@@ -202,6 +202,8 @@ Open/Hello 使用 128-bit request_id。服务端原子登记 `request_id + opera
 
 实现上共有**三个** challenger 必须在同一批次一起加相位门：原生 Node（`wsnet-node/src/hub.rs`）、Hub 自己的 supervisor（`wsnet-hub/src/hub.rs`）和浏览器出口的 wasm 引擎（`wsnet-web/src/session.rs::tick`）。三者共用 `SessionEvent::is_business_activity()` 这一个分类器，保证空闲窗口的判据不漂移；该分类器**显式排除** Ping/Pong/Progress、liability 的 challenge 与 PAGE/COMMIT 快照、StateChanged、Dropped、PeerList、Bye——把 control 记成业务活动会让对端保活不断把相位重置回 Active、重新打开 issuance gate，静默永远不达标。Idle 保活必须是 legacy `Ping`（空 metadata）而非 liability challenge：后者会触发对端 attestor 的 frozen-cut 应答，把本已静止的两端拉回 1 Hz。抖动调度挂在既有 500 ms stall tick 上，不新增定时器、消息或 record kind。
 
+**门户管理面轮询的相位门（A-5）。** 上面三个 challenger 都在隧道会话内，但 `web/portal/main.js` 的 `GET /api/peers` 是第四条、也是唯一一条完全在会话之外的浏览器→Hub 定时上行：`setInterval(refreshPeers, PEERS_INTERVAL_MS)`（`PEERS_INTERVAL_MS=5000`）无条件每 5 秒发一次，而 `expose_peers=false` 只把响应改成 404、请求照发。真实浏览器打开 `/portal/` 且不连接会话时，120 s Idle 窗口实测 25 次、相邻 gap 中位数 5000 ms（`tmp/portal-idle-rig/out-1794051821606-364/`，仅观测、不参与判定）。因此门户按同一相位语义门控该请求：`BrowserClient.session_is_liability_active()` 把会话的 `LiabilityPhase` 暴露给 JS，`peersPollAllowed()` 在 Active 时放行、Idle 时跳过；**没有活动会话**（无 `link.client`）时也跳过——页面没有会话就没有责任时钟可查，把它当作 Active 会原样复现污染。定时器本身保留，只有请求被门控，相位回到 Active 立即恢复；模块加载、`loadCore()` 与粘贴密钥时的一次性刷新全部不动，所以打开页面仍会显示一次节点列表。wasm 未加载或绑定不含该 getter 时 fail-open 保持旧行为，避免版本错配下静默丢列表。代价写在明处：**无活动会话期间节点列表不再自动刷新**，需连接 / 重连 / 粘贴密钥或刷新页面；这是用管理面可用性换空闲窗口零上行的明码交易，与上述 Idle 判死延迟同属已知产品代价，不得写成「无代价」。Hub 内嵌门户资产、Windows 下载件与扩展包必须同批升级，否则门户侧与 wasm 绑定侧版本错配会退回旧行为。
+
 ### 5.4 加密从简的正确理由
 
 外层 TLS 密文已经接近高熵；不能从“内部多加一次密”推导出外界能直接看见更高熵。减少内部层数的理由是 CPU、包长开销、实现审计与可信 Hub 边界。

@@ -16,6 +16,7 @@ export const browserclient_session_hello: (a: number) => [number, number];
 export const browserclient_session_hello_exit: (a: number, b: number, c: number) => [number, number];
 export const browserclient_session_hello_services: (a: number, b: number, c: number) => [number, number];
 export const browserclient_session_id_hex: (a: number) => [number, number];
+export const browserclient_session_is_liability_active: (a: number) => number;
 export const browserclient_session_is_ready: (a: number) => number;
 export const browserclient_session_open_address: (a: number, b: number, c: number, d: number, e: number, f: number) => [bigint, number, number];
 export const browserclient_session_open_service: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [bigint, number, number];

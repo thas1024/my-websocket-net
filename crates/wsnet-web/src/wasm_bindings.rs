@@ -16,6 +16,7 @@ use wsnet_protocol::{MessageKind, Record};
 use wsnet_routing::{Destination, Proto};
 use wsnet_session::engine::SessionEvent;
 use wsnet_session::message::{OpenStatus, ServiceRegistration};
+use wsnet_session::LiabilityPhase;
 
 fn err<E: std::fmt::Display>(e: E) -> JsValue {
     JsValue::from_str(&e.to_string())
@@ -295,6 +296,27 @@ impl BrowserClient {
     /// Whether the `HelloOk` barrier has lifted.
     pub fn session_is_ready(&self) -> bool {
         self.driver.as_ref().map(|d| d.is_ready()).unwrap_or(false)
+    }
+
+    /// A-5 / R2: whether this session's liability clock is in `Active`.
+    ///
+    /// The portal's periodic `GET /api/peers` is management-plane traffic that
+    /// used to run completely outside the liability phase gate: a fixed 5 s
+    /// `setInterval` kept producing a C>S request even while the browser leg had
+    /// nothing to say. The portal now asks this getter before each poll tick and
+    /// skips the tick while the clock is `Idle`. A bool keeps the JS side to one
+    /// comparison — the enum has exactly two variants today.
+    ///
+    /// `true` is also the answer before `session_start` has built a driver.
+    /// That is a fail-open default for a *live client* whose phase is not yet
+    /// knowable; the portal separately decides what "no client at all" means,
+    /// because a page with no session has no liability clock to consult and
+    /// must not keep emitting periodic uplink either.
+    pub fn session_is_liability_active(&self) -> bool {
+        self.driver
+            .as_ref()
+            .map(|d| matches!(d.handle.liability_phase(), LiabilityPhase::Active))
+            .unwrap_or(true)
     }
 
     /// Feeds one inbound WebSocket **Binary** frame into the engine.
