@@ -49,6 +49,21 @@
 // Optional: CAMO_SECS (capture window, default 90). The C3 idle/entropy gates
 // cannot produce a stable distribution from a 25 s sample, so the default is
 // already long enough for assertions 4/5 to be opened without re-tuning.
+//
+// Capture profile (round4 review §2(c) / §5.2 N1 "fix the ruler first"):
+//   CAMO_PROFILE=idle|active|reconnect, or --capture-profile=<name>.
+//   Default is idle, so every existing invocation (run.sh, the four idle
+//   captures, the deployed-idle capture) keeps byte-identical behaviour.
+// Assertions 4 / 4b are IDLE-ONLY metronome guards. In a saturated active
+// window the maximum request gap is necessarily small, so enforcing them
+// there produces a systematic spurious FAIL (active-r4-gate.log:4777-4778,
+// ACTIVE_GATE_EXIT=1). On a non-idle profile they are reported as
+// PROFILE_N/A instead. Both the 10 s line (4) and the 30 s / cluster
+// tightening (4b) are UNCHANGED and still fully enforced on idle.
+// A profile-skipped assertion is NEVER counted as a pass: the measured
+// numbers are printed, and verdict.py records DEFERRED / PROFILE_N/A, which
+// hard-blocks the view from being called "正常". This is a ruler fix only —
+// NO assertion, threshold or timeout is relaxed.
 
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -61,6 +76,20 @@ const { randomUUID } = require('node:crypto');
 const ROOT = path.resolve(__dirname, '../..');
 const EXE = path.resolve(process.env.HUB_EXE ?? path.join(ROOT, 'target/debug/wsnet.exe'));
 const CAMO_SECS = Number(process.env.CAMO_SECS ?? 90);
+// Profile is a ruler annotation, not an assertion switch. Default idle keeps
+// every pre-existing invocation on exactly the same code path.
+const PROFILE_ARG = process.argv.slice(2).find(
+  (a) => a.startsWith('--capture-profile='));
+const CAMO_PROFILE = (PROFILE_ARG
+  ? PROFILE_ARG.slice('--capture-profile='.length)
+  : (process.env.CAMO_PROFILE ?? 'idle')).toLowerCase();
+const PROFILE_KNOWN = ['idle', 'active', 'reconnect'];
+if (!PROFILE_KNOWN.includes(CAMO_PROFILE)) {
+  console.error(`unknown capture profile: ${CAMO_PROFILE} ` +
+    `(expected ${PROFILE_KNOWN.join('|')})`);
+  process.exit(2);
+}
+const IS_IDLE_PROFILE = CAMO_PROFILE === 'idle';
 const GATE = 'gate-' + randomUUID();
 const PSK = '5a'.repeat(32);
 // Optional evidence export for the three-view verdict loop. Default OFF so the
@@ -81,6 +110,15 @@ function skip(label, todo) {
 // the verdict records DEFERRED and refuses to call a view closed.
 function defer(label, why) {
   console.log(`  DEFER ${label} — ${why}`);
+}
+// Profile-inapplicable: print the measured numbers, count NEITHER a pass NOR
+// a failure. The matching profile must still be captured separately; the
+// verdict keeps the item DEFERRED / PROFILE_N/A so no view can close on it.
+let profileSkips = 0;
+function profileSkip(label, detail) {
+  profileSkips += 1;
+  console.log(`  N/A  ${label} — [profile-inapplicable: ` +
+    `capture_profile=${CAMO_PROFILE}] ${detail}`);
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -599,12 +637,22 @@ function start_mitm(hubPort) {
     // gaps at all fails here instead of vacuously passing.
     const gaps = requests.slice(1).map((r, i) => r.t - requests[i].t);
     const maxIdleMs = gaps.length > 0 ? Math.max(...gaps) : 0;
-    check(
-      '4. idle-window max_idle ≥ 10 s',
-      gaps.length > 0 && maxIdleMs >= 10_000,
-      `max_gap=${(maxIdleMs / 1000).toFixed(2)}s over ${requests.length} requests / ${CAMO_SECS}s` +
-        (gaps.length === 0 ? ' (no gap samples: sample guard fired)' : ''),
-    );
+    if (IS_IDLE_PROFILE) {
+      check(
+        '4. idle-window max_idle ≥ 10 s',
+        gaps.length > 0 && maxIdleMs >= 10_000,
+        `max_gap=${(maxIdleMs / 1000).toFixed(2)}s over ${requests.length} requests / ${CAMO_SECS}s` +
+          (gaps.length === 0 ? ' (no gap samples: sample guard fired)' : ''),
+      );
+    } else {
+      // Ruler fix only: the 10 s line is untouched, merely inapplicable here.
+      profileSkip(
+        '4. idle-window max_idle ≥ 10 s',
+        `max_gap=${(maxIdleMs / 1000).toFixed(2)}s over ${requests.length} requests / ${CAMO_SECS}s;` +
+          ' idle-only guard still enforced verbatim on capture_profile=idle;' +
+          ' 10 s line UNCHANGED',
+      );
+    }
 
     // Assertion 4b (R2 companion): assertion 4 alone accepts the pre-fix
     // fixed-20 s metronome (max_gap 20.007 s already clears the 10 s line).
@@ -618,31 +666,44 @@ function start_mitm(hubPort) {
     // acceptance line.
     const clusterCount = gaps.filter((g) => g >= 18_000 && g <= 22_000).length;
     const clusterFraction = gaps.length > 0 ? clusterCount / gaps.length : 0;
-    check(
-      '4b. no fixed 20 s metronome (gap clustering + max_idle ≥ 30 s)',
-      gaps.length >= 3 && clusterFraction < 0.5 && maxIdleMs >= 30_000,
-      `gaps=${gaps.length} clustered@20s±10%=${clusterCount} ` +
-        `cluster_frac=${clusterFraction.toFixed(3)} ` +
-        `max_gap=${(maxIdleMs / 1000).toFixed(2)}s window=${CAMO_SECS}s` +
-        ' [30 s guard: pre 20.007 s / post 54.052 s; NEW tightening, NOT 4\'s 10 s line]' +
-        (gaps.length < 3 ? ' (no real gap sample: 0-sample guard fired)' : ''),
-    );
+    if (IS_IDLE_PROFILE) {
+      check(
+        '4b. no fixed 20 s metronome (gap clustering + max_idle ≥ 30 s)',
+        gaps.length >= 3 && clusterFraction < 0.5 && maxIdleMs >= 30_000,
+        `gaps=${gaps.length} clustered@20s±10%=${clusterCount} ` +
+          `cluster_frac=${clusterFraction.toFixed(3)} ` +
+          `max_gap=${(maxIdleMs / 1000).toFixed(2)}s window=${CAMO_SECS}s` +
+          ' [30 s guard: pre 20.007 s / post 54.052 s; NEW tightening, NOT 4\'s 10 s line]' +
+          (gaps.length < 3 ? ' (no real gap sample: 0-sample guard fired)' : ''),
+      );
+    } else {
+      profileSkip(
+        '4b. no fixed 20 s metronome (gap clustering + max_idle ≥ 30 s)',
+        `gaps=${gaps.length} clustered@20s±10%=${clusterCount} ` +
+          `cluster_frac=${clusterFraction.toFixed(3)} ` +
+          `max_gap=${(maxIdleMs / 1000).toFixed(2)}s window=${CAMO_SECS}s;` +
+          ' 30 s / cluster tightening UNCHANGED on capture_profile=idle',
+      );
+    }
 
     // 4 and 4b are regression guards on HTTP request timestamps only. They are
     // NOT sufficient evidence for R2 acceptance: V1-5 / V1-5b must come from
     // verdict.py on the SAME capture profile (per-connection TLS silence
     // median), which is a different metric. This gate does NOT replace the
-    // verdict; a green 4/4b never closes a view on its own.
+    // verdict; a green 4/4b never closes a view on its own. On a non-idle
+    // profile 4/4b are PROFILE_N/A (see profileSkip above), never passes.
     //
     // Assertion 13 (R2 / C3.1): reconnect spacing must not be a stable period.
     // The plan demands >= 5 REAL reconnect samples from a >= 250 s window and
-    // forbids manufacturing disconnects to collect them. This gate's 90–120 s
-    // idle window physically cannot supply that, so it is DEFERRED (not passed)
-    // here; the reconnect profile is captured separately with --capture-profile
-    // reconnect. The verdict keeps V3-6 DEFERRED until that evidence exists.
+    // forbids manufacturing disconnects to collect them. A 90–150 s capture
+    // window (any profile) physically cannot supply that, so it is DEFERRED
+    // (not passed) here; the reconnect profile is captured separately with
+    // --capture-profile reconnect and a >=250 s window. The verdict keeps
+    // V3-6 DEFERRED until that evidence exists.
     defer(
       '13. reconnect spacing has no stable period',
-      `needs >=5 real reconnect samples in a >=250 s window; this idle window is ${CAMO_SECS}s` +
+      `needs >=5 real reconnect samples in a >=250 s window; ` +
+        `this ${CAMO_PROFILE} window is ${CAMO_SECS}s` +
         ' and no disconnect was manufactured (plan §4 R2 A5)',
     );
     skip('5. uplink record-size entropy ≥ 4 bit', 'enable with C3.2');
@@ -659,5 +720,10 @@ function start_mitm(hubPort) {
     }
   }
 
+  // Explicit profile/provenance line for the evidence ledger. profile_skips
+  // are inapplicable assertions, NOT passes: they must never be reported as
+  // "gate all green" and the matching profile still has to be captured.
+  console.log(`\ncapture_profile=${CAMO_PROFILE} window=${CAMO_SECS}s ` +
+    `profile_skips=${profileSkips} failures=${failures}`);
   process.exit(failures > 0 ? 1 : 0);
 })();
