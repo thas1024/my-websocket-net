@@ -1,0 +1,4 @@
+{
+  "reason": "Verifier startup exceeded its 160s fixture margin guard. No business gate ran. Restarted the same bounded helper after verifier was ready; no product or assertion change.",
+  "kind": "preflight-failed-before-business"
+}

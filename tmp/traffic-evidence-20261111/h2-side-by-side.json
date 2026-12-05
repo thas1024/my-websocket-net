@@ -1,0 +1,185 @@
+{
+  "browser": "real Edge157 Chromium; headless",
+  "native": "Chrome156 claimed profile",
+  "comparison": [
+    {
+      "method": "GET",
+      "path": "/",
+      "native_N": 1,
+      "browser_N": 1,
+      "native_order": [
+        ":method",
+        ":scheme",
+        ":authority",
+        ":path",
+        "host",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform",
+        "user-agent",
+        "accept",
+        "accept-language",
+        "sec-fetch-dest",
+        "sec-fetch-mode",
+        "sec-fetch-site",
+        "sec-fetch-user",
+        "upgrade-insecure-requests"
+      ],
+      "browser_order": [
+        ":method",
+        ":authority",
+        ":scheme",
+        ":path",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform",
+        "upgrade-insecure-requests",
+        "user-agent",
+        "accept",
+        "sec-fetch-site",
+        "sec-fetch-mode",
+        "sec-fetch-user",
+        "sec-fetch-dest",
+        "accept-encoding",
+        "accept-language",
+        "priority"
+      ],
+      "native_pseudo_order": [
+        ":method",
+        ":scheme",
+        ":authority",
+        ":path"
+      ],
+      "browser_pseudo_order": [
+        ":method",
+        ":authority",
+        ":scheme",
+        ":path"
+      ],
+      "native_host": "wsnet.thas.cc:8443",
+      "browser_host": null,
+      "authority": "wsnet.thas.cc:8443"
+    },
+    {
+      "method": "GET",
+      "path": "/style.css",
+      "native_N": 1,
+      "browser_N": 1,
+      "native_order": [
+        ":method",
+        ":scheme",
+        ":authority",
+        ":path",
+        "host",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform",
+        "user-agent",
+        "accept",
+        "accept-language",
+        "sec-fetch-dest",
+        "sec-fetch-mode",
+        "sec-fetch-site",
+        "referer",
+        "cookie"
+      ],
+      "browser_order": [
+        ":method",
+        ":authority",
+        ":scheme",
+        ":path",
+        "sec-ch-ua-platform",
+        "user-agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "accept",
+        "sec-fetch-site",
+        "sec-fetch-mode",
+        "sec-fetch-dest",
+        "referer",
+        "accept-encoding",
+        "accept-language",
+        "cookie",
+        "priority"
+      ],
+      "native_pseudo_order": [
+        ":method",
+        ":scheme",
+        ":authority",
+        ":path"
+      ],
+      "browser_pseudo_order": [
+        ":method",
+        ":authority",
+        ":scheme",
+        ":path"
+      ],
+      "native_host": "wsnet.thas.cc:8443",
+      "browser_host": null,
+      "authority": "wsnet.thas.cc:8443"
+    },
+    {
+      "method": "POST",
+      "path": "/api/events",
+      "native_N": 758,
+      "browser_N": 20,
+      "native_order": [
+        ":method",
+        ":scheme",
+        ":authority",
+        ":path",
+        "host",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform",
+        "cookie",
+        "content-type",
+        "user-agent",
+        "accept",
+        "authorization",
+        "content-length"
+      ],
+      "browser_order": [
+        ":method",
+        ":authority",
+        ":scheme",
+        ":path",
+        "content-length",
+        "sec-ch-ua-platform",
+        "user-agent",
+        "sec-ch-ua",
+        "content-type",
+        "sec-ch-ua-mobile",
+        "accept",
+        "origin",
+        "sec-fetch-site",
+        "sec-fetch-mode",
+        "sec-fetch-dest",
+        "referer",
+        "accept-encoding",
+        "accept-language",
+        "cookie",
+        "priority"
+      ],
+      "native_pseudo_order": [
+        ":method",
+        ":scheme",
+        ":authority",
+        ":path"
+      ],
+      "browser_pseudo_order": [
+        ":method",
+        ":authority",
+        ":scheme",
+        ":path"
+      ],
+      "native_host": "wsnet.thas.cc:8443",
+      "browser_host": null,
+      "authority": "wsnet.thas.cc:8443"
+    }
+  ],
+  "limits": [
+    "POST reference is unauthenticated browser fetch, response404 expected; no session business success claim",
+    "observable header differences remain; not a full Chrome fingerprint PASS"
+  ]
+}

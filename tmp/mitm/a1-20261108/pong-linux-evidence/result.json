@@ -1,0 +1,353 @@
+{
+  "kind": "same-executor-linux-self-check-not-independent",
+  "archive_sha256": "22753759407e2516cfbd1f60b4e0db603e2c2e3bdfe32fbfddffae006578bef0",
+  "source_files": 380,
+  "source_mismatches_before": [],
+  "environment": {
+    "PATH": "/root/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin",
+    "CARGO_TARGET_DIR": "/root/wsnet-a1-selfcheck-20261108-XFEHo5/target",
+    "CARGO_INCREMENTAL": "0",
+    "TEMP": "/root/wsnet-a1-selfcheck-20261108-XFEHo5/source/tmp",
+    "TMP": "/root/wsnet-a1-selfcheck-20261108-XFEHo5/source/tmp",
+    "TMPDIR": "/root/wsnet-a1-selfcheck-20261108-XFEHo5/source/tmp"
+  },
+  "commands": [
+    {
+      "name": "r08-original-1",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "-j",
+        "2",
+        "-p",
+        "wsnet-node",
+        "--test",
+        "r08_residency_fairness",
+        "r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline",
+        "--",
+        "--exact",
+        "--nocapture",
+        "--test-threads=1"
+      ],
+      "native_exit": 0,
+      "elapsed_seconds": 42.22730898857117
+    },
+    {
+      "name": "r08-original-2",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "-j",
+        "2",
+        "-p",
+        "wsnet-node",
+        "--test",
+        "r08_residency_fairness",
+        "r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline",
+        "--",
+        "--exact",
+        "--nocapture",
+        "--test-threads=1"
+      ],
+      "native_exit": 0,
+      "elapsed_seconds": 2.599520206451416
+    },
+    {
+      "name": "r08-original-3",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "-j",
+        "2",
+        "-p",
+        "wsnet-node",
+        "--test",
+        "r08_residency_fairness",
+        "r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline",
+        "--",
+        "--exact",
+        "--nocapture",
+        "--test-threads=1"
+      ],
+      "native_exit": 0,
+      "elapsed_seconds": 2.5757319927215576
+    },
+    {
+      "name": "r08-original-4",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "-j",
+        "2",
+        "-p",
+        "wsnet-node",
+        "--test",
+        "r08_residency_fairness",
+        "r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline",
+        "--",
+        "--exact",
+        "--nocapture",
+        "--test-threads=1"
+      ],
+      "native_exit": 0,
+      "elapsed_seconds": 2.208167552947998
+    },
+    {
+      "name": "r08-original-5",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "-j",
+        "2",
+        "-p",
+        "wsnet-node",
+        "--test",
+        "r08_residency_fairness",
+        "r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline",
+        "--",
+        "--exact",
+        "--nocapture",
+        "--test-threads=1"
+      ],
+      "native_exit": 0,
+      "elapsed_seconds": 2.522512674331665
+    },
+    {
+      "name": "r08-original-6",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "-j",
+        "2",
+        "-p",
+        "wsnet-node",
+        "--test",
+        "r08_residency_fairness",
+        "r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline",
+        "--",
+        "--exact",
+        "--nocapture",
+        "--test-threads=1"
+      ],
+      "native_exit": 0,
+      "elapsed_seconds": 2.4306719303131104
+    },
+    {
+      "name": "r08-original-7",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "-j",
+        "2",
+        "-p",
+        "wsnet-node",
+        "--test",
+        "r08_residency_fairness",
+        "r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline",
+        "--",
+        "--exact",
+        "--nocapture",
+        "--test-threads=1"
+      ],
+      "native_exit": 0,
+      "elapsed_seconds": 2.1666159629821777
+    },
+    {
+      "name": "r08-original-8",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "-j",
+        "2",
+        "-p",
+        "wsnet-node",
+        "--test",
+        "r08_residency_fairness",
+        "r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline",
+        "--",
+        "--exact",
+        "--nocapture",
+        "--test-threads=1"
+      ],
+      "native_exit": 0,
+      "elapsed_seconds": 2.2109169960021973
+    },
+    {
+      "name": "r08-original-9",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "-j",
+        "2",
+        "-p",
+        "wsnet-node",
+        "--test",
+        "r08_residency_fairness",
+        "r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline",
+        "--",
+        "--exact",
+        "--nocapture",
+        "--test-threads=1"
+      ],
+      "native_exit": 0,
+      "elapsed_seconds": 2.1581594944000244
+    },
+    {
+      "name": "r08-original-10",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "-j",
+        "2",
+        "-p",
+        "wsnet-node",
+        "--test",
+        "r08_residency_fairness",
+        "r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline",
+        "--",
+        "--exact",
+        "--nocapture",
+        "--test-threads=1"
+      ],
+      "native_exit": 0,
+      "elapsed_seconds": 2.1099746227264404
+    },
+    {
+      "name": "r08-full",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "-j",
+        "2",
+        "-p",
+        "wsnet-node",
+        "--test",
+        "r08_residency_fairness",
+        "--",
+        "--nocapture",
+        "--test-threads=1"
+      ],
+      "native_exit": 0,
+      "elapsed_seconds": 24.050134420394897
+    },
+    {
+      "name": "hub-integration",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "-j",
+        "2",
+        "-p",
+        "wsnet-hub",
+        "--test",
+        "hub",
+        "--",
+        "--test-threads=1"
+      ],
+      "native_exit": 0,
+      "elapsed_seconds": 99.16892123222351
+    },
+    {
+      "name": "affected-libs",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "-j",
+        "2",
+        "-p",
+        "wsnet-session",
+        "-p",
+        "wsnet-hub",
+        "-p",
+        "wsnet-node",
+        "--lib",
+        "--",
+        "--test-threads=1"
+      ],
+      "native_exit": 0,
+      "elapsed_seconds": 91.6589252948761
+    },
+    {
+      "name": "clippy",
+      "command": [
+        "cargo",
+        "clippy",
+        "--locked",
+        "--offline",
+        "-j",
+        "2",
+        "-p",
+        "wsnet-session",
+        "-p",
+        "wsnet-hub",
+        "-p",
+        "wsnet-node",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "native_exit": 0,
+      "elapsed_seconds": 60.41346836090088
+    },
+    {
+      "name": "binary-build",
+      "command": [
+        "cargo",
+        "build",
+        "--locked",
+        "--offline",
+        "-j",
+        "2",
+        "-p",
+        "wsnet"
+      ],
+      "native_exit": 0,
+      "elapsed_seconds": 15.72369909286499
+    }
+  ],
+  "rustc": {
+    "exit": 0,
+    "stdout": "rustc 1.98.1 (48a229cea 2026-09-01)",
+    "stderr": ""
+  },
+  "cargo": {
+    "exit": 0,
+    "stdout": "cargo 1.98.1 (797e8a9bc 2026-08-05)",
+    "stderr": ""
+  },
+  "rustup": {
+    "exit": 0,
+    "stdout": "stable-x86_64-unknown-linux-gnu (active, default)",
+    "stderr": ""
+  },
+  "source_mismatches_after": [],
+  "passed": true,
+  "binary_sha256": "b962b098086f76dee4cfba70f276af1f81d979b125e39d2e087c0c2288b8c8c1"
+}

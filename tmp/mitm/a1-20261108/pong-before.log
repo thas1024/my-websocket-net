@@ -1,0 +1,20 @@
+   Compiling wsnet-session v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+   Compiling wsnet-hub v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 38.59s
+     Running unittests src\lib.rs (target\debug\deps\wsnet_hub-8f92ff89a3cc594f.exe)
+
+running 1 test
+
+thread 'hub::tests::refused_pong_survives_until_real_staging_owners_release' (7132) panicked at crates\wsnet-hub\src\hub.rs:4312:14:
+the original Ping must survive staging refusal without another request: Elapsed(())
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test hub::tests::refused_pong_survives_until_real_staging_owners_release ... FAILED
+
+failures:
+
+failures:
+    hub::tests::refused_pong_survives_until_real_staging_owners_release
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 173 filtered out; finished in 0.14s
+
+error: test failed, to rerun pass `-p wsnet-hub --lib`

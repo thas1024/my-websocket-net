@@ -1,0 +1,22 @@
+[
+  {
+    "name": "browser-baseline",
+    "start": 1794214027.579,
+    "end": 1794214074.826
+  },
+  {
+    "name": "client-startup",
+    "start": 1794214074.826,
+    "end": 1794214075.87
+  },
+  {
+    "name": "client-idle",
+    "start": 1794214075.87,
+    "end": 1794214196.631
+  },
+  {
+    "name": "client-active-success-v2",
+    "start": 1794214196.77661,
+    "end": 1794214317.0238473
+  }
+]

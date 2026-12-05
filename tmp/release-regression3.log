@@ -1,0 +1,10 @@
+=== carrier_fault (single rerun) ===
+test result: FAILED. 13 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.62s
+
+error: test failed, to rerun pass `-p wsnet-node --test carrier_fault`
+CARRIER_FAULT_EXIT=101
+=== r12_release_cli (fresh release binary) ===
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.14s
+
+R12_EXIT=0

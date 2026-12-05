@@ -1,0 +1,182 @@
+##########################################################################
+# 分析目录: out-v020
+##########################################################################
+
+[0] 规模 / 连接 / 时间
+ wire 行=1205  http 行=736  clienthello=7  tls=13
+ wire 连接: ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7']
+ t 范围 21973.0 .. 109177.0 ms  (87.2 s)
+
+[1] ClientHello / TLS 协商 (被动旁路可见)
+  c1  sni=wsnet.thas.cc    alpn=h2,http/1.1      ext数=11 ext顺序=[16, 11, 35, 0, 43, 13, 5, 51, 45, 10, 23]
+  c2  sni=wsnet.thas.cc    alpn=h2,http/1.1      ext数=11 ext顺序=[45, 11, 35, 5, 51, 0, 10, 43, 23, 13, 16]
+  c3  sni=wsnet.thas.cc    alpn=h2,http/1.1      ext数=11 ext顺序=[35, 13, 23, 43, 16, 51, 10, 45, 5, 0, 11]
+  c4  sni=wsnet.thas.cc    alpn=h2,http/1.1      ext数=11 ext顺序=[13, 51, 43, 11, 45, 16, 35, 5, 0, 23, 10]
+  c5  sni=wsnet.thas.cc    alpn=h2,http/1.1      ext数=11 ext顺序=[5, 45, 11, 23, 13, 51, 16, 43, 0, 10, 41]
+  c6  sni=wsnet.thas.cc    alpn=h2,http/1.1      ext数=11 ext顺序=[23, 5, 10, 43, 0, 13, 51, 16, 45, 11, 41]
+  c7  sni=wsnet.thas.cc    alpn=h2,http/1.1      ext数=11 ext顺序=[11, 35, 0, 13, 5, 16, 45, 10, 43, 23, 51]
+  唯一 JA3-md5 数: 7 / 7
+  扩展顺序种类: 7   扩展集合种类: 2   密码套件种类: 1
+  密码套件: ['0x1302', '0x1301', '0x1303', '0xc02c', '0xc02b', '0xcca9', '0xc030', '0xc02f', '0xcca8', '0x00ff']
+  supported_groups: ['0x001d', '0x0017', '0x0018']  sigalgs数=9  supported_versions=['0x0304', '0x0303']  key_share_groups=['0x001d']
+  含 GREASE(0x0a0a 类) 套件: False
+  含 PQ 组 (0x11ec X25519MLKEM768): False
+  hello-c1.bin  253 bytes
+  hello-c2.bin  253 bytes
+  hello-c3.bin  253 bytes
+  hello-c4.bin  253 bytes
+  hello-c5.bin  552 bytes
+  hello-c6.bin  552 bytes
+  hello-c7.bin  253 bytes
+  tls.jsonl 协商:
+    m1 TLSv1.3 TLS_AES_256_GCM_SHA384 alpn=http/1.1 client_cert=False
+    m1 upstream authorized=True ver=TLSv1.3 cipher=TLS_AES_256_GCM_SHA384 subject=*.thas.cc issuer=Let's Encrypt
+    m2 TLSv1.3 TLS_AES_256_GCM_SHA384 alpn=http/1.1 client_cert=False
+    m2 upstream authorized=True ver=TLSv1.3 cipher=TLS_AES_256_GCM_SHA384 subject=*.thas.cc issuer=Let's Encrypt
+    m3 TLSv1.3 TLS_AES_256_GCM_SHA384 alpn=http/1.1 client_cert=False
+    m3 upstream authorized=True ver=TLSv1.3 cipher=TLS_AES_256_GCM_SHA384 subject=*.thas.cc issuer=Let's Encrypt
+    m4 TLSv1.3 TLS_AES_256_GCM_SHA384 alpn=http/1.1 client_cert=False
+    m5 TLSv1.3 TLS_AES_256_GCM_SHA384 alpn=http/1.1 client_cert=False
+    m5 upstream authorized=True ver=TLSv1.3 cipher=TLS_AES_256_GCM_SHA384 subject=*.thas.cc issuer=Let's Encrypt
+    m6 TLSv1.3 TLS_AES_256_GCM_SHA384 alpn=http/1.1 client_cert=False
+    m6 upstream authorized=True ver=TLSv1.3 cipher=TLS_AES_256_GCM_SHA384 subject=*.thas.cc issuer=Let's Encrypt
+    m7 TLSv1.3 TLS_AES_256_GCM_SHA384 alpn=http/1.1 client_cert=False
+    m7 upstream authorized=True ver=TLSv1.3 cipher=TLS_AES_256_GCM_SHA384 subject=*.thas.cc issuer=Let's Encrypt
+
+[2] TLS 记录层 (被动旁路可见: 尺寸/方向/节奏)
+  记录类型计数: {('C>S', 'handshake'): 7, ('S>C', 'handshake'): 7, ('S>C', 'change_cipher_spec'): 7, ('S>C', 'application_data'): 393, ('C>S', 'change_cipher_spec'): 7, ('C>S', 'application_data'): 196}
+  c1  存活  60.3s 记录字节 up=    1285 dn=   15309 比=0.08 | app记录 up=   5 dn=  11
+  c2  存活   0.2s 记录字节 up=    1304 dn=   15290 比=0.09 | app记录 up=   6 dn=  10
+  c3  存活  86.9s 记录字节 up=    2199 dn=   44214 比=0.05 | app记录 up=   4 dn= 180
+  c4  存活   0.0s 记录字节 up=    1301 dn=    1986 比=0.66 | app记录 up=   3 dn=   6
+  c5  存活  49.6s 记录字节 up=   72760 dn=   34634 比=2.10 | app记录 up= 101 dn= 103
+  c6  存活  29.8s 记录字节 up=   44415 dn=   21238 比=2.09 | app记录 up=  62 dn=  63
+  c7  存活   6.5s 记录字节 up=   10237 dn=    6598 比=1.55 | app记录 up=  15 dn=  20
+  合计记录字节 up=133501 dn=139269 比=0.96
+  C>S app记录 n=196 min=19 max=1107 mean=669.0 median=686.0 熵=2.41 bit 唯一=16
+    top10: [(758, 78), (686, 69), (682, 10), (754, 9), (69, 7), (492, 5), (239, 2), (238, 2), (221, 2), (264, 2)]
+    前3值占比=80%  >8000B记录=0
+  S>C app记录 n=393 min=19 max=5027 mean=352.2 median=221.0 熵=3.20 bit 唯一=27
+    top10: [(221, 90), (203, 77), (474, 70), (275, 70), (282, 10), (199, 10), (470, 9), (271, 9), (60, 7), (69, 7)]
+    前3值占比=60%  >8000B记录=0
+  C>S 相邻间隔: min=0 max=1006 median=433  >2000ms个数=0
+  每秒 C>S app记录数(前89秒): [2, 20, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 4, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 1, 2, 2, 2, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 3, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 5, 2, 2, 2, 2, 2, 2, 1]
+  每连接最长静默(相邻记录间隔):
+    c1  max_idle=60002 ms  (>2000ms个数=1)
+    c2  max_idle=66 ms  (>2000ms个数=0)
+    c3  max_idle=1005 ms  (>2000ms个数=0)
+    c4  max_idle=36 ms  (>2000ms个数=0)
+    c5  max_idle=965 ms  (>2000ms个数=0)
+    c6  max_idle=976 ms  (>2000ms个数=0)
+    c7  max_idle=510 ms  (>2000ms个数=0)
+
+[3] HTTP 概览 (可解密中间盒可见)
+  请求=187 响应=186
+  method+path: [(('POST', '/api/events'), 178), (('GET', '/'), 2), (('GET', '/style.css'), 2), (('GET', '/app.js'), 2), (('GET', '/favicon.ico'), 2), (('GET', '/api/stream'), 1)]
+  状态码: [(200, 186)]
+  按连接请求数: [('m5', 100), ('m6', 61), ('m7', 14), ('m1', 4), ('m2', 4), ('m3', 3), ('m4', 1)]
+
+[4] 'wsnet' 字面量扫描 (头名/头值/请求行/响应行)
+  UA 含 wsnet: 187 条 [(1, 'wsnet/0.2.0'), (4, 'wsnet/0.2.0')]
+  头名含 wsnet: 179 条 [(17, 'x-wsnet-gate'), (27, 'x-wsnet-gate'), (31, 'x-wsnet-gate'), (35, 'x-wsnet-gate'), (36, 'x-wsnet-gate')]
+  请求/响应行含 wsnet: 0 条 []
+  头值含 wsnet 且非 Host/Referer/Origin/Location: 187 条 [(1, 'user-agent', 'wsnet/0.2.0'), (4, 'user-agent', 'wsnet/0.2.0'), (7, 'user-agent', 'wsnet/0.2.0'), (8, 'user-agent', 'wsnet/0.2.0'), (11, 'user-agent', 'wsnet/0.2.0')]
+  头值含 wsnet 且属 Host/Referer/Origin/Location(域名,属站名): 193 条, 样例=[(1, 'host', 'wsnet.thas.cc:8443')]
+  server 响应头值: [('openresty', 186)]
+  4xx/5xx 响应数=0 (响应体文本不被 proxy.mjs 记录, 故错误页 wsnet 字样无法从本日志判定)
+
+[5] 请求头名集合 / 顺序 / 浏览器标准头
+  全部请求头名(出现次数/请求数=187):
+    user-agent                   187/187
+    accept                       187/187
+    host                         187/187
+    x-wsnet-gate                 179/187
+    content-type                 178/187
+    content-length               178/187
+    bindproof                    177/187
+    sec-fetch-dest               8/187
+    sec-fetch-mode               8/187
+    sec-fetch-site               8/187
+    referer                      6/187
+  落在浏览器标准头集合之外的头名: ['bindproof', 'x-wsnet-gate']
+  首行头字段分布: [('bindproof', 177), ('user-agent', 8), ('content-type', 2)]
+  头顺序样本(每路径取第1条):
+    /                ['user-agent', 'accept', 'sec-fetch-dest', 'sec-fetch-mode', 'sec-fetch-site', 'host']
+    /style.css       ['user-agent', 'accept', 'sec-fetch-dest', 'sec-fetch-mode', 'sec-fetch-site', 'referer', 'host']
+    /app.js          ['user-agent', 'accept', 'sec-fetch-dest', 'sec-fetch-mode', 'sec-fetch-site', 'referer', 'host']
+    /favicon.ico     ['user-agent', 'accept', 'sec-fetch-dest', 'sec-fetch-mode', 'sec-fetch-site', 'referer', 'host']
+    /api/events      ['content-type', 'user-agent', 'accept', 'x-wsnet-gate', 'host', 'content-length']
+    /api/stream      ['bindproof', 'accept', 'user-agent', 'x-wsnet-gate', 'host']
+
+[6] UA 与 sec-fetch 组合
+  UA 值: [('wsnet/0.2.0', 187)]
+  host 值: [('wsnet.thas.cc:8443', 187)]
+  GET / 次数=2  时刻/连接=[(21990, 'm1'), (22227, 'm2')]
+    GET / t=21990 conn=m1 dest=document mode=no-cors site=same-origin user=None uir=None al=None ae=None sec-ch-ua=None cookie=False
+    GET / t=22227 conn=m2 dest=document mode=no-cors site=same-origin user=None uir=None al=None ae=None sec-ch-ua=None cookie=False
+  壳子资源请求(style/script/image) 的 sec-fetch 组合:
+    /style.css    dest=style   mode=no-cors site=same-origin
+    /app.js       dest=script  mode=no-cors site=same-origin
+    /favicon.ico  dest=image   mode=no-cors site=same-origin
+    /style.css    dest=style   mode=no-cors site=same-origin
+    /app.js       dest=script  mode=no-cors site=same-origin
+    /favicon.ico  dest=image   mode=no-cors site=same-origin
+
+[7] 闸门凭据 (C2.1)
+  名称含 'gate' 的请求头: {'x-wsnet-gate': 179}
+  头值中匹配 64-hex 的取值: [('x-wsnet-gate', '59b3bb0af98f0ed2...', 179), ('bindproof', 'd5fc42256994103c...', 1), ('bindproof', 'dc754ab6f2af0de7...', 1), ('bindproof', '4af479ba4ed2c3a3...', 1), ('bindproof', '1760a5aa5e168e3e...', 1), ('bindproof', 'a46f4fa98b4098a8...', 1), ('bindproof', '85a3c4656d2944bc...', 1), ('bindproof', '672f24fa537e28d9...', 1), ('bindproof', 'e2103b7e2e23163c...', 1), ('bindproof', '9875bbafd657e588...', 1), ('bindproof', '28e2eee0f4e5a836...', 1), ('bindproof', 'ae962ee40591f20f...', 1), ('bindproof', 'b640829bf2019008...', 1), ('bindproof', '46154105b7cbdce8...', 1), ('bindproof', '5abc2e9645c59f38...', 1), ('bindproof', '53170535cefa805a...', 1), ('bindproof', '7fea2fb8909d25b2...', 1), ('bindproof', 'e99033d578bba337...', 1), ('bindproof', '2596c5b2ae28bde5...', 1), ('bindproof', '3a69e5d170fe69a6...', 1), ('bindproof', '9be65f9fd4f59378...', 1), ('bindproof', 'fc6cf318732e22ec...', 1), ('bindproof', '0018340e21c98203...', 1), ('bindproof', '142ef245163b7c88...', 1), ('bindproof', 'ac602ce0ec7184a7...', 1), ('bindproof', 'caebb137149139cb...', 1), ('bindproof', 'ba1c511dcda98126...', 1), ('bindproof', 'a030363b15b03abe...', 1), ('bindproof', 'ded1da2d95f47db7...', 1), ('bindproof', 'e9131d0682002231...', 1), ('bindproof', 'c5ee226a7582df5b...', 1), ('bindproof', '112908b3f5e5dae7...', 1), ('bindproof', '9ce18f1dca27dec0...', 1), ('bindproof', '59a066cc203e7672...', 1), ('bindproof', '8b675f3ac4726b60...', 1), ('bindproof', '35a8d5ec367ca41d...', 1), ('bindproof', '54f92f1b8df1c5e9...', 1), ('bindproof', '325a851bd4650671...', 1), ('bindproof', 'b1170ff75ab8999d...', 1), ('bindproof', '3a042613eecf2f1e...', 1), ('bindproof', 'aab39266bdf96444...', 1), ('bindproof', '166a3176eb7373ac...', 1), ('bindproof', '8e0f08893f304a78...', 1), ('bindproof', 'b864586f897d1abe...', 1), ('bindproof', 'ef96a09fd092f895...', 1), ('bindproof', 'edd076ca35406499...', 1), ('bindproof', '45f52f8d5517b9be...', 1), ('bindproof', 'a8be697150357688...', 1), ('bindproof', 'a86f51517a24e2d8...', 1), ('bindproof', '4c01d72840d509ee...', 1), ('bindproof', 'c71e8c3dff955330...', 1), ('bindproof', 'ff33acc007295909...', 1), ('bindproof', 'd3b2c3cf65356ddd...', 1), ('bindproof', '636565248197a03e...', 1), ('bindproof', '73cf95ef729ba246...', 1), ('bindproof', '74754ce967987c77...', 1), ('bindproof', 'f4f2ec5bb2cb1eb0...', 1), ('bindproof', 'd66b026bb1ac84ef...', 1), ('bindproof', '304e9249b02e8c64...', 1), ('bindproof', '44f2419528f424c7...', 1), ('bindproof', '954039f1847112ac...', 1), ('bindproof', '636ab3360ab9ece3...', 1), ('bindproof', 'f91e23ff27ba3753...', 1), ('bindproof', 'bdedc2f65cc855bf...', 1), ('bindproof', '7d3424b325df26fd...', 1), ('bindproof', 'b10f83dbb2f17539...', 1), ('bindproof', '8a514527814097c0...', 1), ('bindproof', 'fb6fd4da36bd08a2...', 1), ('bindproof', '00ecdb99cd281cc1...', 1), ('bindproof', 'e4dcfc78ee61e89a...', 1), ('bindproof', 'c58ebc929a440c21...', 1), ('bindproof', 'eb3acc44d866c334...', 1), ('bindproof', '32763421e2afebf0...', 1), ('bindproof', '16eef0ca858f1b6d...', 1), ('bindproof', 'df4fb6d02ff473e1...', 1), ('bindproof', '9c0e4873302c7f42...', 1), ('bindproof', '9f227fe8185364e5...', 1), ('bindproof', 'dc769bd6d938c367...', 1), ('bindproof', 'd9088f288e10c65c...', 1), ('bindproof', '8187d94abe3e1643...', 1), ('bindproof', 'e4b65be1d2d0b008...', 1), ('bindproof', '038aaad6f2741e70...', 1), ('bindproof', '74d1711d5dc66070...', 1), ('bindproof', '74c57cecf40d14bd...', 1), ('bindproof', '96d10646f688a6a8...', 1), ('bindproof', '3c8b423873757dc5...', 1), ('bindproof', '9cdd1f6c28e131d4...', 1), ('bindproof', '689725e528d07dd0...', 1), ('bindproof', '9e6bc05c8d5f5cac...', 1), ('bindproof', '5d6731cb82f47cde...', 1), ('bindproof', '8ebf176231ff50db...', 1), ('bindproof', '1e9985782e988ef6...', 1), ('bindproof', '9ae1a6fcc4a17ebf...', 1), ('bindproof', '8759776c13526fa7...', 1), ('bindproof', '53864afd8402254b...', 1), ('bindproof', 'efa74f09f46870c0...', 1), ('bindproof', '8cc6380365751b73...', 1), ('bindproof', '6d3b60d422025131...', 1), ('bindproof', 'edc272a02c5d2650...', 1), ('bindproof', 'd149e993bf745c85...', 1), ('bindproof', 'deba7b5c1cc712af...', 1), ('bindproof', '5666e45dee680a04...', 1), ('bindproof', 'c58935cc015f6d9b...', 1), ('bindproof', '451848edb2c1d3dc...', 1), ('bindproof', '59ac64d7c8eccdb6...', 1), ('bindproof', 'c2cd672b71cc8a9e...', 1), ('bindproof', '663e8859574ace57...', 1), ('bindproof', '1e953426ab11aa3d...', 1), ('bindproof', 'b43eaa554c29a2ef...', 1), ('bindproof', '9dc57abb0b35ecf0...', 1), ('bindproof', 'eb7722d15efe04f4...', 1), ('bindproof', '7422b3e50978a231...', 1), ('bindproof', 'eb7f77ff029d24ef...', 1), ('bindproof', '04a05110a59c6086...', 1), ('bindproof', '8523c42891350514...', 1), ('bindproof', 'c6940edc0243077f...', 1), ('bindproof', '0a247cfbddb53b00...', 1), ('bindproof', '2dcb3372c19bec36...', 1), ('bindproof', '56cda1cd230aa79f...', 1), ('bindproof', 'd67371985c178f0c...', 1), ('bindproof', 'c3dca27138a143e1...', 1), ('bindproof', '891011bf10f50d88...', 1), ('bindproof', '80895e9a681fe562...', 1), ('bindproof', '4d671cec0305e8ad...', 1), ('bindproof', '26e8ba70cdfa0bab...', 1), ('bindproof', '17af19d988f270be...', 1), ('bindproof', '9fa201c6cecc73cb...', 1), ('bindproof', '02bbd148ff463e6a...', 1), ('bindproof', '604f250035aa0051...', 1), ('bindproof', 'ea72143990ef0f99...', 1), ('bindproof', '77ad0e42d268d0cb...', 1), ('bindproof', '931da5080d52eed6...', 1), ('bindproof', 'f9a02e2e262aa728...', 1), ('bindproof', '2cd0d3707553c1af...', 1), ('bindproof', 'b69896c328e8293b...', 1), ('bindproof', 'b266249eccd68d31...', 1), ('bindproof', '4c91768c01e5fb8e...', 1), ('bindproof', 'e715d0f8d28cd0c7...', 1), ('bindproof', '0d4939c41dfe0302...', 1), ('bindproof', 'dac20b411942d10d...', 1), ('bindproof', '68bc1c2210f6957d...', 1), ('bindproof', '8c8c8235de5a1302...', 1), ('bindproof', 'ce958887f807580a...', 1), ('bindproof', 'a9cdf3d85c3ebcad...', 1), ('bindproof', '10c6c3ec5b035dbe...', 1), ('bindproof', '36903c3095702722...', 1), ('bindproof', 'a2551da25f62f059...', 1), ('bindproof', 'a3af3a9a95163da5...', 1), ('bindproof', '424a735280585401...', 1), ('bindproof', '71b5f2e01f2cec1c...', 1), ('bindproof', '18701593baaa932b...', 1), ('bindproof', '288cf6f819adbc3f...', 1), ('bindproof', '7c92d8cdf74b7d00...', 1), ('bindproof', '40855fc85d1ea272...', 1), ('bindproof', 'c553425331a3af26...', 1), ('bindproof', 'be00d6fbafde699b...', 1), ('bindproof', 'bb4c2c3d6e3951d3...', 1), ('bindproof', '1205dbb9c1ef1387...', 1), ('bindproof', '6505ffdfbde0bdf8...', 1), ('bindproof', '1d23c53ce372753f...', 1), ('bindproof', 'c4dde82e710f4757...', 1), ('bindproof', '79831d146531e06e...', 1), ('bindproof', '79a600a8693c662a...', 1), ('bindproof', 'e3d01af83d78c97a...', 1), ('bindproof', '1a3e9f313110d9aa...', 1), ('bindproof', 'fafd3ed15b3dca0d...', 1), ('bindproof', '34ab1718636e8e7c...', 1), ('bindproof', '0f5ee5152286acd9...', 1), ('bindproof', '62c6d559c02bdf3c...', 1), ('bindproof', '771b13fe6f12d65c...', 1), ('bindproof', '243898eb2c96efc3...', 1), ('bindproof', '95fa8f2dd8c335fa...', 1), ('bindproof', '1a6c830e941a35d7...', 1), ('bindproof', 'f06c5a85b0db3132...', 1), ('bindproof', '2669580b856b7bf3...', 1), ('bindproof', '33f0212a8ce9a592...', 1), ('bindproof', 'afffa946d340e2de...', 1), ('bindproof', '96b9a283752f779c...', 1)]
+  Authorization 头: 出现=0 唯一值=0
+    scheme 前缀分布: []
+
+[8] BindProof / Cookie (C2.2/C2.3)
+  bindproof 具名头: 177 条
+  Cookie 头: 出现=0 唯一值=0
+  Cookie 样例(截断): []
+  Cookie 含 'sid=' 的: 0/0
+  Cookie 含 'session=' 的: 0/0
+  Cookie 值是否为 'k=v;k=v' 具名语法(分号>1且无session=): 0
+  session= 值: 出现=0 唯一=0 长度分布=[]
+    session 样例(截断): []
+  首行头是否全为 host: False
+
+[9] 站点状态 (C2.3): Set-Cookie / ETag / Last-Modified / 304 / If-None-Match
+  响应头 set-cookie             0/186
+  响应头 etag                   0/186
+  响应头 last-modified          0/186
+  响应头 cache-control          186/186
+  响应头 content-encoding       0/186
+  响应头 server                 186/186
+  响应头 date                   186/186
+  Set-Cookie 值样例: []
+  ETag 值样例: []
+  Last-Modified 值样例: []
+  304 响应数=0
+  带 If-None-Match 的请求数=0
+  If-None-Match 值样例: []
+  带 If-Modified-Since 的请求数=0
+  304 响应体大小: []
+  200 响应体大小分布(body_bytes): [(0, 186)]
+
+[10] 请求体 / 响应体 尺寸码本
+  POST content-length: n=178 唯一=9 分布=[(280, 78), (208, 69), (204, 10), (276, 9), (28, 5), (716, 2), (108, 2), (289, 2), (629, 1)]
+  body_end 记录数=363 大小分布=[(280, 148), (28, 96), (208, 69), (276, 18), (204, 10), (108, 4), (3909, 2), (4790, 2), (2544, 2), (1150, 2)]
+  最大 POST body=716 最大 body_end=4790
+
+[11] SSE / 流相关 (注释心跳在 proxy.mjs 中不被记录为文本)
+  path 含 stream/events 的请求数=179, path集合=[('/api/events', 178), ('/api/stream', 1)]
+  SSE 请求头样例: [['bindproof', 'accept', 'user-agent', 'x-wsnet-gate', 'host']]
+  SSE 所在连接(mitm侧): {'m3'}
+  注: proxy.mjs 对 chunked/stream 体只累计 body_bytes 不记录文本, 故 ': connected'/': keep-alive' 需另行直连探测或看小尺寸下行记录节奏
+
+[12] 请求-响应延迟 / 并发度
+  请求-响应延迟 n=186 min=21 max=167 median=40.0 mean=37.3 stdev=14.7
+  每连接最大在途请求:
+    m1 max_inflight=1
+    m2 max_inflight=1
+    m3 max_inflight=1
+    m4 max_inflight=1
+    m5 max_inflight=1
+    m6 max_inflight=1
+    m7 max_inflight=1
+
+[完成]

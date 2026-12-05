@@ -1,0 +1,12 @@
+{"upstream-loopback.exit": "0", "actual-front.exit": "0"}
+tcpdump: listening on eth0, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+9435 packets captured
+9435 packets received by filter
+0 packets dropped by kernel
+tcpdump: listening on lo, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+7003 packets captured
+14006 packets received by filter
+0 packets dropped by kernel
+{"at_utc": "2026-11-09T08:52:51.198861+00:00", "kind": "read-only-no-config-service-or-identity-change", "http_status": 200, "source_in_existing_admin_acl": true, "online_count": 1, "online_nodes": [{"node_id": "local-1"}], "binary_md5": "73131488e7c260c791acdbf76980eaae"}
+00931f843d4ffc13ec1c750850ef4f94d8b06f549a87c776bf5c7130fdae654d  /proc/953977/exe
+dc3e40bc4c5af924b83763978a23e970cee5e41d11fd19d2569f123f143558b3  /etc/wsnet/server.toml

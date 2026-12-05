@@ -1,0 +1,10 @@
+{
+  "portal_document_status": 200,
+  "main_js_200": true,
+  "api_peers_get_count": 1,
+  "api_peers_last_status": null,
+  "gate_key_field_set": false,
+  "gate_key_field_matches": false,
+  "credential_mode": "context-level Authorization (rig-side; product unchanged)",
+  "note": "portal_document_status===200 is an additional STRICTER gate added after the two failed before runs (same-shape 404 would make main.js /api/peers structurally absent)"
+}

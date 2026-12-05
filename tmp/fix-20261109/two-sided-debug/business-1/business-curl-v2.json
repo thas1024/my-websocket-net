@@ -1,0 +1,49 @@
+{
+  "started": 1794217923.4044185,
+  "driver": "curl SOCKS5 hostname, system TLS verification",
+  "events": [
+    {
+      "index": 0,
+      "kind": "download",
+      "start": 1794217923.4044185,
+      "end": 1794217924.1017454,
+      "http": 200,
+      "bytes": 262144,
+      "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+      "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+    },
+    {
+      "index": 0,
+      "kind": "upload-echo",
+      "start": 1794217924.1038067,
+      "end": 1794217924.7619445,
+      "http": 200,
+      "bytes": 65536,
+      "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+      "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+    },
+    {
+      "index": 1,
+      "kind": "download",
+      "start": 1794217929.4052255,
+      "end": 1794217930.1038964,
+      "http": 200,
+      "bytes": 262144,
+      "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+      "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+    },
+    {
+      "index": 1,
+      "kind": "upload-echo",
+      "start": 1794217930.1052217,
+      "end": 1794217930.8201303,
+      "http": 200,
+      "bytes": 65536,
+      "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+      "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+    }
+  ],
+  "passed": false,
+  "error": "AssertionError({'exit': 28, 'stderr': 'curl: (28) Operation timed out after 18000 milliseconds with 0 bytes received\\n'})",
+  "ended": 1794217953.419968
+}

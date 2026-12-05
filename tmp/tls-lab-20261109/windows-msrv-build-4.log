@@ -1,0 +1,510 @@
+   Compiling bindgen v0.72.1
+   Compiling boring-sys2 v4.15.15
+warning: boring-sys2@4.15.15: applying 44b3df6f03d85c901767250329c571db405122d5 patch to boringssl
+warning: boring-sys2@4.15.15: applying loongarch patch to boringssl
+error: failed to run custom build command for `boring-sys2 v4.15.15`
+
+Caused by:
+  process didn't exit successfully: `C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/tls-lab-20261109/target-windows-188\debug\build\boring-sys2-8ede936d50e834c0\build-script-main` (exit code: 101)
+  --- stdout
+  cargo:rerun-if-env-changed=BORING_BSSL_PATH_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=BORING_BSSL_PATH_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_BORING_BSSL_PATH
+  cargo:rerun-if-env-changed=BORING_BSSL_PATH
+  cargo:rerun-if-env-changed=BORING_BSSL_INCLUDE_PATH_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=BORING_BSSL_INCLUDE_PATH_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_BORING_BSSL_INCLUDE_PATH
+  cargo:rerun-if-env-changed=BORING_BSSL_INCLUDE_PATH
+  cargo:rerun-if-env-changed=BORING_BSSL_SOURCE_PATH_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=BORING_BSSL_SOURCE_PATH_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_BORING_BSSL_SOURCE_PATH
+  cargo:rerun-if-env-changed=BORING_BSSL_SOURCE_PATH
+  cargo:rerun-if-env-changed=BORING_BSSL_PRECOMPILED_BCM_O_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=BORING_BSSL_PRECOMPILED_BCM_O_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_BORING_BSSL_PRECOMPILED_BCM_O
+  cargo:rerun-if-env-changed=BORING_BSSL_PRECOMPILED_BCM_O
+  cargo:rerun-if-env-changed=BORING_BSSL_ASSUME_PATCHED_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=BORING_BSSL_ASSUME_PATCHED_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_BORING_BSSL_ASSUME_PATCHED
+  cargo:rerun-if-env-changed=BORING_BSSL_ASSUME_PATCHED
+  cargo:rerun-if-env-changed=BORING_BSSL_SYSROOT_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=BORING_BSSL_SYSROOT_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_BORING_BSSL_SYSROOT
+  cargo:rerun-if-env-changed=BORING_BSSL_SYSROOT
+  cargo:rerun-if-env-changed=BORING_BSSL_COMPILER_EXTERNAL_TOOLCHAIN_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=BORING_BSSL_COMPILER_EXTERNAL_TOOLCHAIN_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_BORING_BSSL_COMPILER_EXTERNAL_TOOLCHAIN
+  cargo:rerun-if-env-changed=BORING_BSSL_COMPILER_EXTERNAL_TOOLCHAIN
+  cargo:rerun-if-env-changed=DEBUG_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=DEBUG_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_DEBUG
+  cargo:rerun-if-env-changed=DEBUG
+  cargo:rerun-if-env-changed=OPT_LEVEL_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=OPT_LEVEL_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_OPT_LEVEL
+  cargo:rerun-if-env-changed=OPT_LEVEL
+  cargo:rerun-if-env-changed=ANDROID_NDK_HOME_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=ANDROID_NDK_HOME_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_ANDROID_NDK_HOME
+  cargo:rerun-if-env-changed=ANDROID_NDK_HOME
+  cargo:rerun-if-env-changed=CMAKE_TOOLCHAIN_FILE_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=CMAKE_TOOLCHAIN_FILE_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_CMAKE_TOOLCHAIN_FILE
+  cargo:rerun-if-env-changed=CMAKE_TOOLCHAIN_FILE
+  cargo:rerun-if-env-changed=BORING_BSSL_RUST_CPPLIB_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=BORING_BSSL_RUST_CPPLIB_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_BORING_BSSL_RUST_CPPLIB
+  cargo:rerun-if-env-changed=BORING_BSSL_RUST_CPPLIB
+  Initialized empty Git repository in C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/tls-lab-20261109/target-windows-188/debug/build/boring-sys2-79bad1bb5a8a2bba/out/boringssl/.git/
+
+  cargo:warning=applying 44b3df6f03d85c901767250329c571db405122d5 patch to boringssl
+
+  cargo:warning=applying loongarch patch to boringssl
+
+  CMAKE_TOOLCHAIN_FILE_x86_64-pc-windows-gnu = None
+  CMAKE_TOOLCHAIN_FILE_x86_64_pc_windows_gnu = None
+  HOST_CMAKE_TOOLCHAIN_FILE = None
+  CMAKE_TOOLCHAIN_FILE = None
+  CMAKE_GENERATOR_x86_64-pc-windows-gnu = None
+  CMAKE_GENERATOR_x86_64_pc_windows_gnu = None
+  HOST_CMAKE_GENERATOR = None
+  CMAKE_GENERATOR = Some("Ninja")
+  CMAKE_PREFIX_PATH_x86_64-pc-windows-gnu = None
+  CMAKE_PREFIX_PATH_x86_64_pc_windows_gnu = None
+  HOST_CMAKE_PREFIX_PATH = None
+  CMAKE_PREFIX_PATH = None
+  CMAKE_x86_64-pc-windows-gnu = None
+  CMAKE_x86_64_pc_windows_gnu = None
+  HOST_CMAKE = None
+  CMAKE = None
+  -- Configuring done (0.1s)
+  -- Generating done (0.2s)
+  -- Build files have been written to: C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/tls-lab-20261109/target-windows-188/debug/build/boring-sys2-79bad1bb5a8a2bba/out/build
+  [1/262] Building C object CMakeFiles/crypto.dir/err_data.c.obj
+  [2/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/a_bitstr.c.obj
+  [3/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/a_bool.c.obj
+  [4/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/a_d2i_fp.c.obj
+  [5/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/a_dup.c.obj
+  [6/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/a_gentm.c.obj
+  [7/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/a_i2d_fp.c.obj
+  [8/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/a_mbstr.c.obj
+  [9/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/a_int.c.obj
+  [10/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/a_octet.c.obj
+  [11/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/a_object.c.obj
+  [12/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/a_strnid.c.obj
+  [13/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/a_strex.c.obj
+  [14/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/a_time.c.obj
+  [15/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/a_type.c.obj
+  [16/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/a_utctm.c.obj
+  [17/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/asn1_lib.c.obj
+  [18/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/asn1_par.c.obj
+  [19/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/asn_pack.c.obj
+  [20/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/f_int.c.obj
+  [21/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/f_string.c.obj
+  [22/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/posix_time.c.obj
+  [23/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/tasn_dec.c.obj
+  [24/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/tasn_enc.c.obj
+  [25/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/tasn_fre.c.obj
+  [26/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/tasn_new.c.obj
+  [27/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/tasn_typ.c.obj
+  [28/262] Building C object CMakeFiles/crypto.dir/src/crypto/asn1/tasn_utl.c.obj
+  [29/262] Building C object CMakeFiles/crypto.dir/src/crypto/base64/base64.c.obj
+  [30/262] Building C object CMakeFiles/crypto.dir/src/crypto/bio/bio_mem.c.obj
+  [31/262] Building C object CMakeFiles/crypto.dir/src/crypto/bio/bio.c.obj
+  [32/262] Building C object CMakeFiles/crypto.dir/src/crypto/bio/fd.c.obj
+  [33/262] Building C object CMakeFiles/crypto.dir/src/crypto/bio/connect.c.obj
+  [34/262] Building C object CMakeFiles/crypto.dir/src/crypto/bio/file.c.obj
+  [35/262] Building C object CMakeFiles/crypto.dir/src/crypto/bio/hexdump.c.obj
+  [36/262] Building C object CMakeFiles/crypto.dir/src/crypto/bio/printf.c.obj
+  [37/262] Building C object CMakeFiles/crypto.dir/src/crypto/bio/pair.c.obj
+  [38/262] Building C object CMakeFiles/crypto.dir/src/crypto/bio/socket.c.obj
+  [39/262] Building C object CMakeFiles/crypto.dir/src/crypto/bio/socket_helper.c.obj
+  [40/262] Building C object CMakeFiles/crypto.dir/src/crypto/blake2/blake2.c.obj
+  [41/262] Building C object CMakeFiles/crypto.dir/src/crypto/bn_extra/bn_asn1.c.obj
+  [42/262] Building C object CMakeFiles/crypto.dir/src/crypto/buf/buf.c.obj
+  [43/262] Building C object CMakeFiles/crypto.dir/src/crypto/bn_extra/convert.c.obj
+  [44/262] Building C object CMakeFiles/crypto.dir/src/crypto/bytestring/asn1_compat.c.obj
+  [45/262] Building C object CMakeFiles/crypto.dir/src/crypto/bytestring/ber.c.obj
+  [46/262] Building C object CMakeFiles/crypto.dir/src/crypto/bytestring/cbb.c.obj
+  [47/262] Building C object CMakeFiles/crypto.dir/src/crypto/bytestring/cbs.c.obj
+  [48/262] Building C object CMakeFiles/crypto.dir/src/crypto/bytestring/unicode.c.obj
+  [49/262] Building C object CMakeFiles/crypto.dir/src/crypto/chacha/chacha.c.obj
+  [50/262] Building C object CMakeFiles/crypto.dir/src/crypto/cipher_extra/cipher_extra.c.obj
+  [51/262] Building C object CMakeFiles/crypto.dir/src/crypto/cipher_extra/derive_key.c.obj
+  [52/262] Building C object CMakeFiles/crypto.dir/src/crypto/cipher_extra/e_aesctrhmac.c.obj
+  [53/262] Building C object CMakeFiles/crypto.dir/src/crypto/cipher_extra/e_aesgcmsiv.c.obj
+  [54/262] Building C object CMakeFiles/crypto.dir/src/crypto/cipher_extra/e_chacha20poly1305.c.obj
+  [55/262] Building C object CMakeFiles/crypto.dir/src/crypto/cipher_extra/e_des.c.obj
+  [56/262] Building C object CMakeFiles/crypto.dir/src/crypto/cipher_extra/e_null.c.obj
+  [57/262] Building C object CMakeFiles/crypto.dir/src/crypto/cipher_extra/e_rc2.c.obj
+  [58/262] Building C object CMakeFiles/crypto.dir/src/crypto/cipher_extra/e_rc4.c.obj
+  [59/262] Building C object CMakeFiles/crypto.dir/src/crypto/cipher_extra/e_tls.c.obj
+  [60/262] Building C object CMakeFiles/crypto.dir/src/crypto/cipher_extra/tls_cbc.c.obj
+  [61/262] Building C object CMakeFiles/crypto.dir/src/crypto/cpu_aarch64_apple.c.obj
+  [62/262] Building C object CMakeFiles/crypto.dir/src/crypto/conf/conf.c.obj
+  [63/262] Building C object CMakeFiles/crypto.dir/src/crypto/cpu_aarch64_freebsd.c.obj
+  [64/262] Building C object CMakeFiles/crypto.dir/src/crypto/cpu_aarch64_fuchsia.c.obj
+  [65/262] Building C object CMakeFiles/crypto.dir/src/crypto/cpu_aarch64_linux.c.obj
+  [66/262] Building C object CMakeFiles/crypto.dir/src/crypto/cpu_aarch64_win.c.obj
+  [67/262] Building C object CMakeFiles/crypto.dir/src/crypto/cpu_arm.c.obj
+  [68/262] Building C object CMakeFiles/crypto.dir/src/crypto/cpu_arm_freebsd.c.obj
+  [69/262] Building C object CMakeFiles/crypto.dir/src/crypto/cpu_arm_linux.c.obj
+  [70/262] Building C object CMakeFiles/crypto.dir/src/crypto/cpu_intel.c.obj
+  [71/262] Building C object CMakeFiles/crypto.dir/src/crypto/crypto.c.obj
+  [72/262] Building C object CMakeFiles/crypto.dir/src/crypto/curve25519/spake25519.c.obj
+  [73/262] Building C object CMakeFiles/crypto.dir/src/crypto/curve25519/curve25519.c.obj
+  [74/262] Building C object CMakeFiles/crypto.dir/src/crypto/des/des.c.obj
+  [75/262] Building C object CMakeFiles/crypto.dir/src/crypto/dh_extra/dh_asn1.c.obj
+  [76/262] Building C object CMakeFiles/crypto.dir/src/crypto/dh_extra/params.c.obj
+  [77/262] Building C object CMakeFiles/crypto.dir/src/crypto/digest_extra/digest_extra.c.obj
+  [78/262] Building C object CMakeFiles/crypto.dir/src/crypto/dsa/dsa.c.obj
+  [79/262] Building C object CMakeFiles/crypto.dir/src/crypto/dsa/dsa_asn1.c.obj
+  [80/262] Building C object CMakeFiles/crypto.dir/src/crypto/ec_extra/ec_derive.c.obj
+  [81/262] Building C object CMakeFiles/crypto.dir/src/crypto/ec_extra/ec_asn1.c.obj
+  [82/262] Building C object CMakeFiles/crypto.dir/src/crypto/ecdh_extra/ecdh_extra.c.obj
+  [83/262] Building C object CMakeFiles/crypto.dir/src/crypto/ec_extra/hash_to_curve.c.obj
+  [84/262] Building C object CMakeFiles/crypto.dir/src/crypto/ecdsa_extra/ecdsa_asn1.c.obj
+  [85/262] Building C object CMakeFiles/crypto.dir/src/crypto/engine/engine.c.obj
+  [86/262] Building C object CMakeFiles/crypto.dir/src/crypto/evp/evp.c.obj
+  [87/262] Building C object CMakeFiles/crypto.dir/src/crypto/evp/evp_asn1.c.obj
+  [88/262] Building C object CMakeFiles/crypto.dir/src/crypto/evp/evp_ctx.c.obj
+  [89/262] Building C object CMakeFiles/crypto.dir/src/crypto/evp/p_dsa_asn1.c.obj
+  [90/262] Building C object CMakeFiles/crypto.dir/src/crypto/evp/p_ec.c.obj
+  [91/262] Building C object CMakeFiles/crypto.dir/src/crypto/err/err.c.obj
+  [92/262] Building C object CMakeFiles/crypto.dir/src/crypto/evp/p_ec_asn1.c.obj
+  [93/262] Building C object CMakeFiles/crypto.dir/src/crypto/evp/p_ed25519.c.obj
+  [94/262] Building C object CMakeFiles/crypto.dir/src/crypto/evp/p_ed25519_asn1.c.obj
+  [95/262] Building C object CMakeFiles/crypto.dir/src/crypto/evp/p_hkdf.c.obj
+  [96/262] Building C object CMakeFiles/crypto.dir/src/crypto/evp/p_rsa.c.obj
+  [97/262] Building C object CMakeFiles/crypto.dir/src/crypto/evp/p_rsa_asn1.c.obj
+  [98/262] Building C object CMakeFiles/crypto.dir/src/crypto/evp/p_x25519.c.obj
+  [99/262] Building C object CMakeFiles/crypto.dir/src/crypto/evp/p_x25519_asn1.c.obj
+  [100/262] Building C object CMakeFiles/crypto.dir/src/crypto/evp/pbkdf.c.obj
+  [101/262] Building C object CMakeFiles/crypto.dir/src/crypto/evp/print.c.obj
+  [102/262] Building C object CMakeFiles/crypto.dir/src/crypto/evp/scrypt.c.obj
+  [103/262] Building C object CMakeFiles/crypto.dir/src/crypto/evp/sign.c.obj
+  [104/262] Building C object CMakeFiles/crypto.dir/src/crypto/ex_data.c.obj
+  [105/262] Building C object CMakeFiles/crypto.dir/src/crypto/hpke/hpke.c.obj
+  [106/262] Building C object CMakeFiles/crypto.dir/src/crypto/hrss/hrss.c.obj
+  [107/262] Building C object CMakeFiles/crypto.dir/src/crypto/kyber/kyber512.c.obj
+  [108/262] Building C object CMakeFiles/crypto.dir/src/crypto/kyber/kyber768.c.obj
+  [109/262] Building C object CMakeFiles/crypto.dir/src/crypto/lhash/lhash.c.obj
+  [110/262] Building C object CMakeFiles/crypto.dir/src/crypto/mem.c.obj
+  [111/262] Building C object CMakeFiles/crypto.dir/src/crypto/obj/obj.c.obj
+  [112/262] Building C object CMakeFiles/crypto.dir/src/crypto/obj/obj_xref.c.obj
+  [113/262] Building C object CMakeFiles/crypto.dir/src/crypto/pem/pem_all.c.obj
+  [114/262] Building C object CMakeFiles/crypto.dir/src/crypto/pem/pem_info.c.obj
+  [115/262] Building C object CMakeFiles/crypto.dir/src/crypto/fipsmodule/bcm.c.obj
+  [116/262] Building C object CMakeFiles/crypto.dir/src/crypto/pem/pem_oth.c.obj
+  [117/262] Building C object CMakeFiles/crypto.dir/src/crypto/pem/pem_lib.c.obj
+  [118/262] Building C object CMakeFiles/crypto.dir/src/crypto/pem/pem_pkey.c.obj
+  [119/262] Building C object CMakeFiles/crypto.dir/src/crypto/pem/pem_pk8.c.obj
+  [120/262] Building C object CMakeFiles/crypto.dir/src/crypto/pem/pem_x509.c.obj
+  [121/262] Building C object CMakeFiles/crypto.dir/src/crypto/pem/pem_xaux.c.obj
+  [122/262] Building C object CMakeFiles/crypto.dir/src/crypto/pkcs7/pkcs7.c.obj
+  [123/262] Building C object CMakeFiles/crypto.dir/src/crypto/pkcs7/pkcs7_x509.c.obj
+  [124/262] Building C object CMakeFiles/crypto.dir/src/crypto/pkcs8/p5_pbev2.c.obj
+  [125/262] Building C object CMakeFiles/crypto.dir/src/crypto/pkcs8/pkcs8.c.obj
+  [126/262] Building C object CMakeFiles/crypto.dir/src/crypto/poly1305/poly1305.c.obj
+  [127/262] Building C object CMakeFiles/crypto.dir/src/crypto/pkcs8/pkcs8_x509.c.obj
+  [128/262] Building C object CMakeFiles/crypto.dir/src/crypto/poly1305/poly1305_arm.c.obj
+  [129/262] Building C object CMakeFiles/crypto.dir/src/crypto/pool/pool.c.obj
+  [130/262] Building C object CMakeFiles/crypto.dir/src/crypto/poly1305/poly1305_vec.c.obj
+  [131/262] Building C object CMakeFiles/crypto.dir/src/crypto/rand_extra/deterministic.c.obj
+  [132/262] Building C object CMakeFiles/crypto.dir/src/crypto/rand_extra/forkunsafe.c.obj
+  [133/262] Building C object CMakeFiles/crypto.dir/src/crypto/rand_extra/fuchsia.c.obj
+  [134/262] Building C object CMakeFiles/crypto.dir/src/crypto/rand_extra/passive.c.obj
+  [135/262] Building C object CMakeFiles/crypto.dir/src/crypto/rand_extra/rand_extra.c.obj
+  [136/262] Building C object CMakeFiles/crypto.dir/src/crypto/rc4/rc4.c.obj
+  [137/262] Building C object CMakeFiles/crypto.dir/src/crypto/refcount_c11.c.obj
+  [138/262] Building C object CMakeFiles/crypto.dir/src/crypto/refcount_lock.c.obj
+  [139/262] Building C object CMakeFiles/crypto.dir/src/crypto/rsa_extra/rsa_asn1.c.obj
+  [140/262] Building C object CMakeFiles/crypto.dir/src/crypto/rsa_extra/rsa_crypt.c.obj
+  [141/262] Building C object CMakeFiles/crypto.dir/src/crypto/rsa_extra/rsa_print.c.obj
+  [142/262] Building C object CMakeFiles/crypto.dir/src/crypto/rand_extra/windows.c.obj
+  [143/262] Building C object CMakeFiles/crypto.dir/src/crypto/siphash/siphash.c.obj
+  [144/262] Building C object CMakeFiles/crypto.dir/src/crypto/thread.c.obj
+  [145/262] Building C object CMakeFiles/crypto.dir/src/crypto/stack/stack.c.obj
+  [146/262] Building C object CMakeFiles/crypto.dir/src/crypto/thread_none.c.obj
+  [147/262] Building C object CMakeFiles/crypto.dir/src/crypto/thread_pthread.c.obj
+  [148/262] Building C object CMakeFiles/crypto.dir/src/crypto/thread_win.c.obj
+  [149/262] Building C object CMakeFiles/crypto.dir/src/crypto/trust_token/trust_token.c.obj
+  [150/262] Building C object CMakeFiles/crypto.dir/src/crypto/trust_token/pmbtoken.c.obj
+  [151/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/a_digest.c.obj
+  [152/262] Building C object CMakeFiles/crypto.dir/src/crypto/trust_token/voprf.c.obj
+  [153/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/a_sign.c.obj
+  [154/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/a_verify.c.obj
+  [155/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/algorithm.c.obj
+  [156/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/asn1_gen.c.obj
+  [157/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/by_dir.c.obj
+  [158/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/i2d_pr.c.obj
+  [159/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/by_file.c.obj
+  [160/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/name_print.c.obj
+  [161/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/policy.c.obj
+  [162/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/rsa_pss.c.obj
+  [163/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/t_crl.c.obj
+  [164/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/t_req.c.obj
+  [165/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/t_x509.c.obj
+  [166/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/t_x509a.c.obj
+  [167/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x509.c.obj
+  [168/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x509_att.c.obj
+  [169/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x509_d2.c.obj
+  [170/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x509_cmp.c.obj
+  [171/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x509_def.c.obj
+  [172/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x509_ext.c.obj
+  [173/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x509_obj.c.obj
+  [174/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x509_lu.c.obj
+  [175/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x509_req.c.obj
+  [176/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x509_set.c.obj
+  [177/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x509_trs.c.obj
+  [178/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x509_txt.c.obj
+  [179/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x509_v3.c.obj
+  [180/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x509_vfy.c.obj
+  [181/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x509_vpm.c.obj
+  [182/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x509cset.c.obj
+  [183/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x509name.c.obj
+  [184/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x509rset.c.obj
+  [185/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x509spki.c.obj
+  [186/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x_algor.c.obj
+  [187/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x_attrib.c.obj
+  [188/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x_all.c.obj
+  [189/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x_exten.c.obj
+  [190/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x_crl.c.obj
+  [191/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x_info.c.obj
+  [192/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x_name.c.obj
+  [193/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x_pkey.c.obj
+  [194/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x_req.c.obj
+  [195/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x_pubkey.c.obj
+  [196/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x_spki.c.obj
+  [197/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x_sig.c.obj
+  [198/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x_val.c.obj
+  [199/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x_x509.c.obj
+  [200/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509/x_x509a.c.obj
+  [201/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509v3/v3_akey.c.obj
+  [202/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509v3/v3_akeya.c.obj
+  [203/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509v3/v3_bcons.c.obj
+  [204/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509v3/v3_alt.c.obj
+  [205/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509v3/v3_bitst.c.obj
+  [206/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509v3/v3_conf.c.obj
+  [207/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509v3/v3_cpols.c.obj
+  [208/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509v3/v3_crld.c.obj
+  [209/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509v3/v3_enum.c.obj
+  [210/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509v3/v3_extku.c.obj
+  [211/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509v3/v3_genn.c.obj
+  [212/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509v3/v3_ia5.c.obj
+  [213/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509v3/v3_info.c.obj
+  [214/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509v3/v3_int.c.obj
+  [215/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509v3/v3_lib.c.obj
+  [216/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509v3/v3_ncons.c.obj
+  [217/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509v3/v3_ocsp.c.obj
+  [218/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509v3/v3_pcons.c.obj
+  [219/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509v3/v3_pmaps.c.obj
+  [220/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509v3/v3_prn.c.obj
+  [221/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509v3/v3_purp.c.obj
+  [222/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509v3/v3_skey.c.obj
+  [223/262] Building C object CMakeFiles/crypto.dir/src/crypto/x509v3/v3_utl.c.obj
+  [224/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/bio_ssl.cc.obj
+  [225/262] Linking C static library libcrypto.a
+  [226/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/d1_both.cc.obj
+  [227/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/d1_lib.cc.obj
+  [228/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/d1_pkt.cc.obj
+  [229/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/d1_srtp.cc.obj
+  [230/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/dtls_method.cc.obj
+  [231/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/dtls_record.cc.obj
+  [232/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/encrypted_client_hello.cc.obj
+  [233/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/extensions.cc.obj
+  [234/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/handoff.cc.obj
+  [235/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/handshake.cc.obj
+  [236/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/handshake_client.cc.obj
+  [237/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/handshake_server.cc.obj
+  [238/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/s3_both.cc.obj
+  [239/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/s3_lib.cc.obj
+  [240/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/s3_pkt.cc.obj
+  [241/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/ssl_aead_ctx.cc.obj
+  [242/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/ssl_asn1.cc.obj
+  [243/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/ssl_buffer.cc.obj
+  [244/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/ssl_cert.cc.obj
+  [245/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/ssl_cipher.cc.obj
+  [246/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/ssl_file.cc.obj
+  [247/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/ssl_key_share.cc.obj
+  [248/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/ssl_privkey.cc.obj
+  [249/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/ssl_lib.cc.obj
+  [250/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/ssl_session.cc.obj
+  [251/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/ssl_stat.cc.obj
+  [252/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/ssl_transcript.cc.obj
+  [253/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/ssl_versions.cc.obj
+  [254/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/t1_enc.cc.obj
+  [255/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/ssl_x509.cc.obj
+  [256/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/tls13_both.cc.obj
+  [257/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/tls13_client.cc.obj
+  [258/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/tls13_enc.cc.obj
+  [259/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/tls13_server.cc.obj
+  [260/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/tls_method.cc.obj
+  [261/262] Building CXX object CMakeFiles/ssl.dir/src/ssl/tls_record.cc.obj
+  [262/262] Linking CXX static library libssl.a
+  cargo:root=C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/tls-lab-20261109/target-windows-188\debug\build\boring-sys2-79bad1bb5a8a2bba\out
+  -- Configuring done (0.1s)
+  -- Generating done (0.2s)
+  -- Build files have been written to: C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/tls-lab-20261109/target-windows-188/debug/build/boring-sys2-79bad1bb5a8a2bba/out/build
+  ninja: no work to do.
+  cargo:root=C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/tls-lab-20261109/target-windows-188\debug\build\boring-sys2-79bad1bb5a8a2bba\out
+  cargo:rustc-link-search=native=C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/tls-lab-20261109/target-windows-188\debug\build\boring-sys2-79bad1bb5a8a2bba\out/build/crypto/
+  cargo:rustc-link-search=native=C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/tls-lab-20261109/target-windows-188\debug\build\boring-sys2-79bad1bb5a8a2bba\out/build/ssl/
+  cargo:rustc-link-search=native=C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/tls-lab-20261109/target-windows-188\debug\build\boring-sys2-79bad1bb5a8a2bba\out/build/
+  cargo:rustc-link-search=native=C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/tls-lab-20261109/target-windows-188\debug\build\boring-sys2-79bad1bb5a8a2bba\out/build
+  cargo:rustc-link-lib=static=crypto
+  cargo:rustc-link-lib=static=ssl
+  cargo:rustc-link-lib=advapi32
+
+  --- stderr
+  hint: Using 'master' as the name for the initial branch. This default branch name
+  hint: will change to "main" in Git 3.0. To configure the initial branch name
+  hint: to use in all of your new repositories, which will suppress this warning,
+  hint: call:
+  hint:
+  hint: 	git config --global init.defaultBranch <name>
+  hint:
+  hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+  hint: 'development'. The just-created branch can be renamed via this command:
+  hint:
+  hint: 	git branch -m <name>
+  hint:
+  hint: Disable this message with "git config set advice.defaultBranchName false"
+
+  C:/Users/Administrator/Desktop/workspace/.tools/cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/boring-sys2-4.15.15/patches/boringssl-44b3df6f03d85c901767250329c571db405122d5.patch:73: trailing whitespace.
+      "src/crypto/fipsmodule/fips_shared_support.c", 
+  C:/Users/Administrator/Desktop/workspace/.tools/cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/boring-sys2-4.15.15/patches/boringssl-44b3df6f03d85c901767250329c571db405122d5.patch:74: trailing whitespace.
+      "src/crypto/hpke/hpke.c", 
+  C:/Users/Administrator/Desktop/workspace/.tools/cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/boring-sys2-4.15.15/patches/boringssl-44b3df6f03d85c901767250329c571db405122d5.patch:75: trailing whitespace.
+      "src/crypto/hrss/hrss.c", 
+  C:/Users/Administrator/Desktop/workspace/.tools/cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/boring-sys2-4.15.15/patches/boringssl-44b3df6f03d85c901767250329c571db405122d5.patch:78: trailing whitespace.
+      "src/crypto/kyber/kyber512.c", 
+  C:/Users/Administrator/Desktop/workspace/.tools/cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/boring-sys2-4.15.15/patches/boringssl-44b3df6f03d85c901767250329c571db405122d5.patch:79: trailing whitespace.
+      "src/crypto/kyber/kyber768.c", 
+  Checking patch BUILD.generated.bzl...
+  Checking patch BUILD.generated_tests.bzl...
+  Checking patch CMakeLists.txt...
+  Checking patch sources.json...
+  Checking patch src/crypto/CMakeLists.txt...
+  Checking patch src/crypto/cipher_extra/e_tls.c...
+  Checking patch src/crypto/kyber/internal.h...
+  Checking patch src/crypto/kyber/keccak.c...
+  Checking patch src/crypto/kyber/kyber.c...
+  Checking patch src/crypto/kyber/kyber512.c...
+  Checking patch src/crypto/kyber/kyber768.c...
+  Checking patch src/crypto/kyber/kyber_test.cc...
+  Checking patch src/crypto/obj/obj_dat.h...
+  Checking patch src/crypto/obj/obj_mac.num...
+  Checking patch src/crypto/obj/objects.txt...
+  Checking patch src/include/openssl/aead.h...
+  Checking patch src/include/openssl/kyber.h...
+  Checking patch src/include/openssl/nid.h...
+  Checking patch src/include/openssl/ssl.h...
+  Checking patch src/include/openssl/tls1.h...
+  Checking patch src/sources.cmake...
+  Checking patch src/ssl/extensions.cc...
+  Checking patch src/ssl/handoff.cc...
+  Checking patch src/ssl/handshake_client.cc...
+  Checking patch src/ssl/internal.h...
+  Checking patch src/ssl/ssl_cipher.cc...
+  Checking patch src/ssl/ssl_key_share.cc...
+  Checking patch src/ssl/ssl_lib.cc...
+  Checking patch src/ssl/ssl_privkey.cc...
+  Checking patch src/ssl/ssl_test.cc...
+  Checking patch src/ssl/tls13_client.cc...
+  Checking patch src/ssl/tls13_server.cc...
+  Checking patch src/tool/speed.cc...
+  Applied patch BUILD.generated.bzl cleanly.
+  Applied patch BUILD.generated_tests.bzl cleanly.
+  Applied patch CMakeLists.txt cleanly.
+  Applied patch sources.json cleanly.
+  Applied patch src/crypto/CMakeLists.txt cleanly.
+  Applied patch src/crypto/cipher_extra/e_tls.c cleanly.
+  Applied patch src/crypto/kyber/internal.h cleanly.
+  Applied patch src/crypto/kyber/keccak.c cleanly.
+  Applied patch src/crypto/kyber/kyber.c cleanly.
+  Applied patch src/crypto/kyber/kyber512.c cleanly.
+  Applied patch src/crypto/kyber/kyber768.c cleanly.
+  Applied patch src/crypto/kyber/kyber_test.cc cleanly.
+  Applied patch src/crypto/obj/obj_dat.h cleanly.
+  Applied patch src/crypto/obj/obj_mac.num cleanly.
+  Applied patch src/crypto/obj/objects.txt cleanly.
+  Applied patch src/include/openssl/aead.h cleanly.
+  Applied patch src/include/openssl/kyber.h cleanly.
+  Applied patch src/include/openssl/nid.h cleanly.
+  Applied patch src/include/openssl/ssl.h cleanly.
+  Applied patch src/include/openssl/tls1.h cleanly.
+  Applied patch src/sources.cmake cleanly.
+  Applied patch src/ssl/extensions.cc cleanly.
+  Applied patch src/ssl/handoff.cc cleanly.
+  Applied patch src/ssl/handshake_client.cc cleanly.
+  Applied patch src/ssl/internal.h cleanly.
+  Applied patch src/ssl/ssl_cipher.cc cleanly.
+  Applied patch src/ssl/ssl_key_share.cc cleanly.
+  Applied patch src/ssl/ssl_lib.cc cleanly.
+  Applied patch src/ssl/ssl_privkey.cc cleanly.
+  Applied patch src/ssl/ssl_test.cc cleanly.
+  Applied patch src/ssl/tls13_client.cc cleanly.
+  Applied patch src/ssl/tls13_server.cc cleanly.
+  Applied patch src/tool/speed.cc cleanly.
+  warning: squelched 40 whitespace errors
+  warning: 25 lines applied after fixing whitespace errors.
+
+  Checking patch src/crypto/fipsmodule/rand/getrandom_fillin.h...
+  Checking patch src/include/openssl/base.h...
+  Applied patch src/crypto/fipsmodule/rand/getrandom_fillin.h cleanly.
+  Applied patch src/include/openssl/base.h cleanly.
+
+  running: "cmake" "C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/tls-lab-20261109/target-windows-188\\debug\\build\\boring-sys2-79bad1bb5a8a2bba\\out\\boringssl" "-B" "C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/tls-lab-20261109/target-windows-188\\debug\\build\\boring-sys2-79bad1bb5a8a2bba\\out\\build" "-G" "Ninja" "-DCMAKE_INSTALL_PREFIX=C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/tls-lab-20261109/target-windows-188\\debug\\build\\boring-sys2-79bad1bb5a8a2bba\\out" "-DCMAKE_C_FLAGS= -ffunction-sections -fdata-sections -m64 -w" "-DCMAKE_CXX_FLAGS= -ffunction-sections -fdata-sections -m64 -w" "-DCMAKE_ASM_FLAGS= -ffunction-sections -fdata-sections -m64 -w" "-DCMAKE_BUILD_TYPE=Debug"
+  running: "cmake" "--build" "C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/tls-lab-20261109/target-windows-188\\debug\\build\\boring-sys2-79bad1bb5a8a2bba\\out\\build" "--target" "ssl" "--config" "Debug" "--parallel" "2"
+  running: "cmake" "C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/tls-lab-20261109/target-windows-188\\debug\\build\\boring-sys2-79bad1bb5a8a2bba\\out\\boringssl" "-B" "C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/tls-lab-20261109/target-windows-188\\debug\\build\\boring-sys2-79bad1bb5a8a2bba\\out\\build" "-G" "Ninja" "-DCMAKE_INSTALL_PREFIX=C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/tls-lab-20261109/target-windows-188\\debug\\build\\boring-sys2-79bad1bb5a8a2bba\\out" "-DCMAKE_C_FLAGS= -ffunction-sections -fdata-sections -m64 -w" "-DCMAKE_CXX_FLAGS= -ffunction-sections -fdata-sections -m64 -w" "-DCMAKE_ASM_FLAGS= -ffunction-sections -fdata-sections -m64 -w" "-DCMAKE_BUILD_TYPE=Debug"
+  running: "cmake" "--build" "C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/tls-lab-20261109/target-windows-188\\debug\\build\\boring-sys2-79bad1bb5a8a2bba\\out\\build" "--target" "crypto" "--config" "Debug" "--parallel" "2"
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\time.h:280:30: error: expected ';' after top level declarator
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\time.h:280:31: warning: declaration does not declare anything [-Wmissing-declarations]
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\time.h:281:31: error: expected ';' after top level declarator
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\time.h:281:32: warning: declaration does not declare anything [-Wmissing-declarations]
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\time.h:282:33: error: expected ';' after top level declarator
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\time.h:282:34: warning: declaration does not declare anything [-Wmissing-declarations]
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\stdlib.h:274:47: error: expected ';' after top level declarator
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\stdlib.h:274:48: warning: declaration does not declare anything [-Wmissing-declarations]
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\stdlib.h:275:48: error: expected ';' after top level declarator
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\stdlib.h:275:49: warning: declaration does not declare anything [-Wmissing-declarations]
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\stdlib.h:277:53: error: expected ';' after top level declarator
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\stdlib.h:277:54: warning: declaration does not declare anything [-Wmissing-declarations]
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\stdlib.h:282:26: error: expected ';' after top level declarator
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\stdlib.h:282:27: warning: declaration does not declare anything [-Wmissing-declarations]
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\stdlib.h:640:69: error: expected ';' after top level declarator
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\stdlib.h:640:70: warning: declaration does not declare anything [-Wmissing-declarations]
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\stdlib.h:642:48: error: expected ';' after top level declarator
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\stdlib.h:642:49: warning: declaration does not declare anything [-Wmissing-declarations]
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\stdlib.h:643:55: error: expected ';' after top level declarator
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\stdlib.h:643:56: warning: declaration does not declare anything [-Wmissing-declarations]
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/lib/gcc/x86_64-w64-mingw32/16.2.0/include\stdarg.h:52:9: warning: 'va_start' macro redefined [-Wmacro-redefined]
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\_mingw_stdarg.h:17:9: note: previous definition is here
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/lib/gcc/x86_64-w64-mingw32/16.2.0/include\stdarg.h:54:9: warning: 'va_end' macro redefined [-Wmacro-redefined]
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\_mingw_stdarg.h:25:9: note: previous definition is here
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/lib/gcc/x86_64-w64-mingw32/16.2.0/include\stdarg.h:55:9: warning: 'va_arg' macro redefined [-Wmacro-redefined]
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\_mingw_stdarg.h:21:9: note: previous definition is here
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/lib/gcc/x86_64-w64-mingw32/16.2.0/include\stdarg.h:58:9: warning: 'va_copy' macro redefined [-Wmacro-redefined]
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\_mingw_stdarg.h:34:9: note: previous definition is here
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/lib/gcc/x86_64-w64-mingw32/16.2.0/include\stdarg.h:60:9: warning: '__va_copy' macro redefined [-Wmacro-redefined]
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\_mingw_stdarg.h:29:9: note: previous definition is here
+  clang diag: C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\time.h:280:31: warning: declaration does not declare anything [-Wmissing-declarations]
+  clang diag: C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\time.h:281:32: warning: declaration does not declare anything [-Wmissing-declarations]
+  clang diag: C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\time.h:282:34: warning: declaration does not declare anything [-Wmissing-declarations]
+  clang diag: C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\stdlib.h:274:48: warning: declaration does not declare anything [-Wmissing-declarations]
+  clang diag: C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\stdlib.h:275:49: warning: declaration does not declare anything [-Wmissing-declarations]
+  clang diag: C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\stdlib.h:277:54: warning: declaration does not declare anything [-Wmissing-declarations]
+  clang diag: C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\stdlib.h:282:27: warning: declaration does not declare anything [-Wmissing-declarations]
+  clang diag: C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\stdlib.h:640:70: warning: declaration does not declare anything [-Wmissing-declarations]
+  clang diag: C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\stdlib.h:642:49: warning: declaration does not declare anything [-Wmissing-declarations]
+  clang diag: C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\stdlib.h:643:56: warning: declaration does not declare anything [-Wmissing-declarations]
+  clang diag: C:/Users/Administrator/Desktop/workspace/.tools/mingw64/lib/gcc/x86_64-w64-mingw32/16.2.0/include\stdarg.h:52:9: warning: 'va_start' macro redefined [-Wmacro-redefined]
+  clang diag: C:/Users/Administrator/Desktop/workspace/.tools/mingw64/lib/gcc/x86_64-w64-mingw32/16.2.0/include\stdarg.h:54:9: warning: 'va_end' macro redefined [-Wmacro-redefined]
+  clang diag: C:/Users/Administrator/Desktop/workspace/.tools/mingw64/lib/gcc/x86_64-w64-mingw32/16.2.0/include\stdarg.h:55:9: warning: 'va_arg' macro redefined [-Wmacro-redefined]
+  clang diag: C:/Users/Administrator/Desktop/workspace/.tools/mingw64/lib/gcc/x86_64-w64-mingw32/16.2.0/include\stdarg.h:58:9: warning: 'va_copy' macro redefined [-Wmacro-redefined]
+  clang diag: C:/Users/Administrator/Desktop/workspace/.tools/mingw64/lib/gcc/x86_64-w64-mingw32/16.2.0/include\stdarg.h:60:9: warning: '__va_copy' macro redefined [-Wmacro-redefined]
+
+  thread 'main' panicked at C:\Users\Administrator\Desktop\workspace\.tools\cargo\registry\src\mirrors.ustc.edu.cn-38d0e5eb5da2abae\boring-sys2-4.15.15\build\main.rs:791:39:
+  Unable to generate bindings: ClangDiagnostic("C:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\\time.h:280:30: error: expected ';' after top level declarator\nC:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\\time.h:281:31: error: expected ';' after top level declarator\nC:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\\time.h:282:33: error: expected ';' after top level declarator\nC:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\\stdlib.h:274:47: error: expected ';' after top level declarator\nC:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\\stdlib.h:275:48: error: expected ';' after top level declarator\nC:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\\stdlib.h:277:53: error: expected ';' after top level declarator\nC:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\\stdlib.h:282:26: error: expected ';' after top level declarator\nC:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\\stdlib.h:640:69: error: expected ';' after top level declarator\nC:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\\stdlib.h:642:48: error: expected ';' after top level declarator\nC:/Users/Administrator/Desktop/workspace/.tools/mingw64/x86_64-w64-mingw32/include\\stdlib.h:643:55: error: expected ';' after top level declarator\n")
+  note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

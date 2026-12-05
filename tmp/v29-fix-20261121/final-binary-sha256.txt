@@ -1,0 +1,1 @@
+0a4fd50f95495809369e3f50b0eca0bb78c90820e57babc12f16b9a656db61c8 *target/debug/wsnet.exe

@@ -1,0 +1,33 @@
+{
+  "report": {
+    "hidden": false,
+    "kind": "本机客户端 · client.toml",
+    "overlayPath": "client.overlay.json",
+    "rowCount": 34,
+    "editableCount": 24,
+    "tagCounts": {
+      "TOML": 28,
+      "TOML 固定": 6
+    },
+    "dirty": "当前 overlay 有 0 项覆盖",
+    "saveDisabled": true,
+    "sample": [
+      "acl = [] [TOML]",
+      "browser_exit.http_ports = 80, 443 [TOML]",
+      "browser_exit.max_body_bytes = 8388608 [TOML]",
+      "browser_exit.ws = on [TOML]",
+      "client.node_id = local-1 [TOML 固定]",
+      "client.socks_listen = 127.0.0.1:1080 [TOML]"
+    ]
+  },
+  "consoleErrors": []
+}
+{
+  "edit": {
+    "field": "decoy",
+    "dirtyAfterEdit": "当前 overlay 有 0 项覆盖",
+    "saveEnabledAfterEdit": false,
+    "status": "JSON 无效：Unexpected non-whitespace character after JSON at position 129 (line 7 column 2)",
+    "dirtyAfterSave": "当前 overlay 有 0 项覆盖"
+  }
+}

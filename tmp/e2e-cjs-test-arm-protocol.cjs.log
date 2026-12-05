@@ -1,0 +1,9 @@
+  ok   the arm carries a POST with its body — status 200
+  ok   the body arrives byte-identical — {"hello":"arm","n":42}
+  ok   request headers survive — {"method":"POST","contentType":"application/json","custom":"yes","bytes":22,"body":"{\"hello\":\"arm\",\"n\":42}"}
+  ok   response headers come back in META — [["connection","keep-alive"],["content-type","application/json"],["date","Sun, 01 Nov 2026 07:35:18 GMT"],["keep-alive","timeout=5"],["transfer-encoding","chunked"]]
+  ok   a binary body comes back unmangled — len 256, head 0,1,2,3, tail 252,253,254,255
+  ok   a WebSocket opens through the arm — meta 101
+  ok   bytes round-trip through the socket — ["ping-through-arm"]
+  ok   a frame sent before the socket opens is queued, not dropped — ["first-frame"]
+E2E OK: arm protocol (method+body, binary, websocket)

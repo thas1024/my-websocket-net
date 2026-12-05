@@ -1,0 +1,27 @@
+{
+  "refusals_total": 127915,
+  "max_refusals_between_received_peer_proofs": 15,
+  "largest_one_second_buckets": [
+    [
+      "2026-11-09T01:41:42",
+      161
+    ],
+    [
+      "2026-11-09T01:41:37",
+      160
+    ],
+    [
+      "2026-11-09T01:41:40",
+      160
+    ],
+    [
+      "2026-11-09T01:41:38",
+      159
+    ],
+    [
+      "2026-11-09T01:41:43",
+      159
+    ]
+  ],
+  "note": "received-peer-proof boundaries are not TX packet high-water marks; no replay-jump causality claim"
+}

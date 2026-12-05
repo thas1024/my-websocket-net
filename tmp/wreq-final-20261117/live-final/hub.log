@@ -1,0 +1,8 @@
+2026-11-17T10:56:27.294446Z  INFO wsnet::hub: wsnet Hub listening; nginx is expected to terminate TLS in front of this address hub="wreq-local-hub" listen=127.0.0.1:33407
+2026-11-17T10:56:27.294946Z  INFO wsnet::hub: the built-in browser client and downloads are served under /portal/ and /download/
+2026-11-17T10:56:27.295329Z  INFO wsnet::hub: the management page is served here; it is not reachable from the client port address=127.0.0.1:33408
+2026-11-17T10:56:27.295617Z  INFO wsnet_hub::admin: the management page is listening; it is a separate port with a separate credential admin=Some(127.0.0.1:33408)
+2026-11-17T10:56:37.140772Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=wreq-local-client winner_attempt=42e0938d733da1ae8a68516b39b43747 group=4e0c61d83413d2739ffa313abfc4df14
+2026-11-17T10:56:37.187206Z  INFO wsnet_hub::hub: Auth loser cancellation processed node=wreq-local-client winner_attempt=42e0938d733da1ae8a68516b39b43747 cancelled_attempt=e9da551bebdc0eb1ab7861d76d5724b0
+2026-11-17T10:56:50.698030Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=wreq-local-client winner_attempt=ae3b2f06ef826f46082913be02ea1a27 group=2ac882876c3852c9d33b140e19220b6a
+2026-11-17T10:56:51.054048Z  INFO wsnet_hub::hub: Auth loser cancellation processed node=wreq-local-client winner_attempt=ae3b2f06ef826f46082913be02ea1a27 cancelled_attempt=6dd34e820fe5ba6cc3e56d638d78312e

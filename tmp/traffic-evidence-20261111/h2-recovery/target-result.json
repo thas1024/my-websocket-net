@@ -1,0 +1,17 @@
+{
+  "pid": 2078865,
+  "port": 45061,
+  "address": "240e:390:c8a:b400:be24:11ff:fe5f:ade5",
+  "route": "local 240e:390:c8a:b400:be24:11ff:fe5f:ade5 from :: dev lo table local proto kernel src 240e:390:c8a:b400:be24:11ff:fe5f:ade5 metric 0 pref medium\n",
+  "connections": 1,
+  "peer": [
+    "240e:390:c8a:b400:be24:11ff:fe5f:ade5",
+    50536,
+    0,
+    0
+  ],
+  "started": 1794356190.6418037,
+  "download_sent": 458752,
+  "passed": false,
+  "error": "BrokenPipeError(32, 'Broken pipe')"
+}

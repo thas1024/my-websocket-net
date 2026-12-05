@@ -1,0 +1,27 @@
+{
+  "binary": "1285835a7393a6148a5bdf6a73224177424cb0626f20efd905ee3e33b37e10af",
+  "files": [
+    {
+      "file": "main.js",
+      "status": 200,
+      "bytes": 51978,
+      "source": "84184b9486b069ee0584200ec2802c9e242391564f42edb19e924d81c35bd3b4",
+      "embedded": "84184b9486b069ee0584200ec2802c9e242391564f42edb19e924d81c35bd3b4"
+    },
+    {
+      "file": "pkg-web/wsnet_web.js",
+      "status": 200,
+      "bytes": 30438,
+      "source": "0979098f79e512fe9a51c3af407b6b3277ce73486ebd3ee214251d828fbd2a89",
+      "embedded": "0979098f79e512fe9a51c3af407b6b3277ce73486ebd3ee214251d828fbd2a89"
+    },
+    {
+      "file": "pkg-web/wsnet_web_bg.wasm",
+      "status": 200,
+      "bytes": 604549,
+      "source": "8e2570f45a60dd40dceeecd501bd7d096b5c40b701849f38f3512ab8b291b1c9",
+      "embedded": "8e2570f45a60dd40dceeecd501bd7d096b5c40b701849f38f3512ab8b291b1c9"
+    }
+  ],
+  "passed": true
+}

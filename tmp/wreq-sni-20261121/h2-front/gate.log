@@ -1,0 +1,5 @@
+H2_HEADERS_COUNT 18
+PSEUDO_ORDER_OK true
+NO_HOST_DOUBLE false
+NO_CONNECTION_HEADER true
+SAMPLE {"t":1795240252146,"pseudo":[":method",":authority",":scheme",":path"],"hasAuthority":true,"hasHostPlain":true,"authority":"wsnet.thas.cc:41282","hostPlain":"wsnet.thas.cc:41282","method":"GET","connectionHeader":null,"names":[":method",":authority",":scheme",":path","host","sec-ch-ua","sec-ch-ua-mobile","sec-ch-ua-platform","upgrade-insecure-requests","user-agent","accept","sec-fetch-site","sec-fetch-mode","sec-fetch-user","sec-fetch-dest","accept-language"]}

@@ -1,0 +1,20 @@
+{
+  "pid": 2087574,
+  "port": 48225,
+  "address": "240e:390:c8a:b400:be24:11ff:fe5f:ade5",
+  "route": "local 240e:390:c8a:b400:be24:11ff:fe5f:ade5 from :: dev lo table local proto kernel src 240e:390:c8a:b400:be24:11ff:fe5f:ade5 metric 0 pref medium\n",
+  "connections": 1,
+  "peer": [
+    "240e:390:c8a:b400:be24:11ff:fe5f:ade5",
+    37584,
+    0,
+    0
+  ],
+  "started": 1794357254.2960947,
+  "download_sent": 2097152,
+  "upload_bytes": 524288,
+  "upload_equal": true,
+  "upload_sha256": "b462684c998eeb7497080dc032738817e5bfcd51ea64c8fcc9d64f5f963e31ca",
+  "ended": 1794357318.5589101,
+  "passed": true
+}

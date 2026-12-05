@@ -1,0 +1,19 @@
+{
+  "Cargo.lock": "15fe832776c68d8ee50938b646a1b9cb7cc1bf93445ab99b42f2de55222d0338",
+  "crates/wsnet-node/src/endpoint.rs": "c1e8a0faa9b1fd32fd79252d7962e32ebbaebc4e23d686942d58a7d88eed20e3",
+  "crates/wsnet-node/src/http.rs": "a29b7236ef9db961ace80a0ba5e00b888743e0d3b357137d13c9196f1b3c813f",
+  "crates/wsnet-node/src/hub.rs": "c0f31f28c7b2159014c63b8d33083236bfb270c8180c6292940c645ae206d0b9",
+  "tools/traffic-evidence/http1-tap.mjs": "8bf636764028e9efb4949ed5226f3ac226dcd0c90fd7159a9dd0f863ba45b904",
+  "tools/traffic-evidence/http1-tap.test.mjs": "6dfa23d1579de0a7460703e3f1ce5f7cb76c40c694bbc7c04e549a242586ae25",
+  "tools/traffic-evidence/README.md": "f8ceeacbd299fe058820bfe94d12a256b7a8ee15027e6e065646bbeed8b8570c",
+  "docs/DEVELOPMENT-PLAN.md": "aa16ebabaa58898adc168643d0405b20b225c24e37e0a4ff291aecff442e32c9",
+  "docs/USAGE.md": "f147ad33a698032630f716c96c25e57a5c51196d66c23263ac5c0830fee13ea8",
+  "tmp/traffic-evidence-20261111/h2-forward-proxy.cjs": "128eed5e2f0473001e103249f72d7e041cfd23a35ddaab190d6d21bf31cfbd75",
+  "tmp/traffic-evidence-20261111/decode-h2.py": "e9a41c797cd6db7069c14684c79a805b3382af5df9e43aa149fd2686ce6e3462",
+  "tmp/traffic-evidence-20261111/compare-h2.py": "61fd2e46c84cc2db7eefe144a6b99ae3c39e31b60cdcbe1a6b099ae3e54f10b1",
+  "tmp/traffic-evidence-20261111/browser-h2.cjs": "c6dd01d8e2bd36193785ac3af760554217089852b4927f9be0ee30231c671a2d",
+  "tmp/traffic-evidence-20261111/h2-recovery-policy-run.py": "40100006f42843b209ebe30ac5095e10be10007f3d6bc6bd3c8b80ff3fba3d52",
+  "tmp/traffic-evidence-20261111/h2-recovery-policy-proxy.cjs": "7a143a9a3ec0ae5f0385ba3c78889253f01b0c232a6c655e881a50cba0a5cb14",
+  "tmp/traffic-evidence-20261111/h2-recovery-policy-target.py": "d90bc4a25429875cf6c2b5a483f260e23ab78711f3e43fbc5f50f42832c28ec0",
+  "installed-client.exe": "57f0c2460bc673509c3e6a2e49dc93bc89a93555187a45235bd22322bed38a5b"
+}

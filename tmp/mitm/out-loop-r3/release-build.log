@@ -1,0 +1,140 @@
+=== wasm core + bindings ===
+=== wasm core (wasm32-unknown-unknown) ===
+    Finished `release` profile [optimized] target(s) in 0.51s
+=== bindings for the browser ===
+=== bindings for the e2e suite (node) ===
+=== copy the core into the extension ===
+-rw-r--r-- 1 Administrator 197121 602930 Nov  7 11:43 web/portal/pkg-web/wsnet_web_bg.wasm
+=== the binary (release) ===
+   Compiling syn v3.0.6
+   Compiling generic-array v0.14.7
+   Compiling thiserror v1.0.69
+   Compiling zeroize v1.9.0
+   Compiling serde v1.0.229
+   Compiling tracing v0.1.44
+   Compiling zerocopy v0.8.57
+   Compiling wsnet-limits v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-limits)
+   Compiling rustls-pki-types v1.15.1
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling digest v0.10.7
+   Compiling wsnet-protocol v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-protocol)
+   Compiling rustls-webpki v0.103.15
+   Compiling ahash v0.8.12
+   Compiling rustls v0.23.45
+   Compiling webpki-roots v1.0.9
+   Compiling inout v0.1.4
+   Compiling cipher v0.4.4
+   Compiling universal-hash v0.5.1
+   Compiling poly1305 v0.8.0
+   Compiling synstructure v0.14.0
+   Compiling chacha20 v0.9.1
+   Compiling ppv-lite86 v0.2.21
+   Compiling hashbrown v0.14.5
+   Compiling rand_chacha v0.3.1
+   Compiling rand v0.8.8
+   Compiling tokio-macros v2.7.2
+   Compiling zerofrom-derive v0.1.8
+   Compiling tokio v1.53.1
+   Compiling serde_derive v1.0.229
+   Compiling zerofrom v0.1.8
+   Compiling yoke-derive v0.8.3
+   Compiling yoke v0.8.3
+   Compiling futures-macro v0.3.34
+   Compiling futures-util v0.3.34
+   Compiling zerovec-derive v0.11.6
+   Compiling zerovec v0.11.8
+   Compiling displaydoc v0.2.7
+   Compiling tokio-util v0.7.19
+   Compiling tinystr v0.8.4
+   Compiling icu_locale_core v2.3.0
+   Compiling zerotrie v0.2.5
+   Compiling potential_utf v0.1.6
+   Compiling icu_collections v2.3.0
+   Compiling icu_provider v2.3.1
+   Compiling wsnet-routing v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-routing)
+   Compiling async-trait v0.1.92
+   Compiling h2 v0.4.19
+   Compiling icu_properties v2.3.0
+   Compiling icu_normalizer v2.3.0
+   Compiling tokio-rustls v0.26.5
+   Compiling toml_datetime v0.6.11
+   Compiling serde_spanned v0.6.9
+   Compiling toml_edit v0.22.27
+   Compiling tokio-postgres v0.7.18
+   Compiling idna_adapter v1.2.2
+   Compiling tower v0.5.3
+   Compiling hashlink v0.9.1
+   Compiling hmac v0.12.1
+   Compiling sha2 v0.10.9
+   Compiling sha1 v0.10.7
+   Compiling aead v0.5.2
+   Compiling tungstenite v0.24.0
+   Compiling hyper v1.11.1
+   Compiling serde_urlencoded v0.7.1
+   Compiling rusqlite v0.32.1
+   Compiling chacha20poly1305 v0.10.1
+   Compiling postgres v0.19.14
+   Compiling hyper-util v0.1.20
+   Compiling toml v0.8.23
+   Compiling hkdf v0.12.4
+   Compiling idna v1.1.0
+   Compiling webpki-roots v0.26.11
+   Compiling tokio-tungstenite v0.24.0
+   Compiling url v2.5.8
+   Compiling wsnet-crypto v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-crypto)
+   Compiling wsnet-config v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-config)
+   Compiling wsnet-auth-store v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-auth-store)
+   Compiling wsnet-operation v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-operation)
+   Compiling wsnet-transport v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-transport)
+   Compiling wsnet-stream v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-stream)
+   Compiling axum-core v0.4.5
+   Compiling wsnet-session v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+   Compiling tower-http v0.6.11
+   Compiling hyper-rustls v0.27.9
+   Compiling wsnet-hub v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub)
+   Compiling axum v0.7.9
+   Compiling clap_derive v4.6.7
+   Compiling rcgen v0.13.2
+   Compiling reqwest v0.12.28
+   Compiling wsnet-registry v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-registry)
+   Compiling wsnet-forward v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-forward)
+   Compiling wsnet-socks v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-socks)
+   Compiling wsnet-site v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-site)
+   Compiling tracing-subscriber v0.3.23
+   Compiling wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+   Compiling clap v4.6.7
+   Compiling wsnet-control v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-control)
+   Compiling wsnet v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\bins\wsnet)
+    Finished `release` profile [optimized] target(s) in 5m 00s
+
+artifact: release/wsnet-0.2.0-x86_64-pc-windows-gnu.exe
+  size  : 21M
+  serves: /portal/  /download/wsnet  /download/extension.zip
+
+=== disguised extension variant ===
+variant   : disguise (标签页助手)
+output    : build\extension-disguise
+files     : 16, 678042 bytes
+strings   : 398 literal(s) encrypted
+terser    : yes
+leak scan :
+  background.js: exit×6, psk×3
+  offscreen.js: carrier×1, exit×3, psk×2
+  pkg\engine.js: wsnet×1, exit×2, psk×2
+  popup.js: exit×1
+  shared\service.js: exit×1
+  shared\services.js: exit×1
+  shared\session-link.js: carrier×1, exit×2, psk×3
+archive   : release\extension-disguise.zip (679726 bytes)
+
+发布（不需要重新编译 Hub）：
+  1. 把 archive 传到 /opt/wsnet/downloads/tab-helper.zip
+  2. 把下面这段加进 server.toml 的 [server] 之后：
+
+     [[server.downloads]]
+     name = "tab-helper.zip"
+     path = "/opt/wsnet/downloads/tab-helper.zip"
+     summary = "浏览器扩展（解压后以开发者模式加载）"
+
+  3. systemctl restart wsnet，然后打开 /download/ 就能看到它

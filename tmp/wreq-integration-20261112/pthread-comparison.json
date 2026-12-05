@@ -1,0 +1,10 @@
+{
+  "rust_library": {
+    "run": 1,
+    "build": 0
+  },
+  "mingw_library": {
+    "run": 1,
+    "build": 0
+  }
+}

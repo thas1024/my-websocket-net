@@ -1,0 +1,86 @@
+{
+  "isolated_structural_and_behavioral_checks": "PASS",
+  "checks": [
+    {
+      "profile": "HTTP-fresh",
+      "browser_N": 3,
+      "candidate_N": 4,
+      "structural_match": true,
+      "browser_bytes": [
+        1730,
+        1826,
+        1826
+      ],
+      "candidate_bytes": [
+        1818,
+        1786,
+        1722,
+        1722
+      ],
+      "length_distribution_status": "NOT_ADJUDICATED",
+      "extensions_including_grease": 18
+    },
+    {
+      "profile": "WSS-fresh",
+      "browser_N": 3,
+      "candidate_N": 2,
+      "structural_match": true,
+      "browser_bytes": [
+        1814,
+        1814,
+        1782
+      ],
+      "candidate_bytes": [
+        1806,
+        1742
+      ],
+      "length_distribution_status": "NOT_ADJUDICATED",
+      "extensions_including_grease": 17
+    },
+    {
+      "profile": "WSS-resumed",
+      "browser_N": 3,
+      "candidate_N": 1,
+      "structural_match": true,
+      "browser_bytes": [
+        2085,
+        2117,
+        2053
+      ],
+      "candidate_bytes": [
+        2077
+      ],
+      "length_distribution_status": "NOT_ADJUDICATED",
+      "extensions_including_grease": 18
+    }
+  ],
+  "h2_samples": 4,
+  "behavioral_checks": 9,
+  "wreq_util_in_dependency_tree": false,
+  "full_R4_product_acceptance": "NOT_PASSED",
+  "limits": [
+    "Edge157 reference, not Google Chrome distribution equivalence",
+    "ordinary request headers/HPACK policy, deployed product, and product WS accounting not validated",
+    "length distributions recorded without changing existing R4 thresholds"
+  ],
+  "source_sha256": {
+    "tools\\tls-persona-lab\\analyze.py": "92b00f8d1912adfa52a46dd0819e089c036752ac5332ecb7849725c2bde86c4b",
+    "tools\\tls-persona-lab\\browser-fresh.cjs": "adf672403ae46ae98b5e6041e902f607e5f63b80f041ab87d2fc8c64d6646790",
+    "tools\\tls-persona-lab\\browser.cjs": "20d372cd148bce510978f2558e0bb7a73899cae85f76c6c52651fb50096729aa",
+    "tools\\tls-persona-lab\\capture.cjs": "c160caecc3fe2f2a23b7a65fa5bc188fd8e3672124691d5e6a8de8941d1462ab",
+    "tools\\tls-persona-lab\\Cargo.lock": "a4978919d979b749c6230106501966d0857da296e7fabe8ec391d51755a1c436",
+    "tools\\tls-persona-lab\\Cargo.toml": "3138577278697e84c7f441514fc0cbb6d36a14dd483d65cda12fcbfee9095ec7",
+    "tools\\tls-persona-lab\\profile.rs": "4efc8065c125dafa388f14471a8dbf60133ca279334fa2ff0b070b9cc31b3682",
+    "tools\\tls-persona-lab\\README.md": "f3b815e5f20a96e5d9867097abdc13c604480b4d7a8b9f66919a75000c6183e6",
+    "tools\\tls-persona-lab\\run.py": "9177f1bcffad3d0ccdf465f26d4991589f75be37bbe5b66669ffe0161a1326a3",
+    "tools\\tls-persona-lab\\src\\main.rs": "fdf37e8ca0c412101e3f58b11da476cbb9a15379523dcf4df3f8d4a34b8bc811",
+    "tools\\tls-persona-lab\\src\\ws_probe.rs": "3f3dfbf56edec971af70877260964b16ec02825fdc522dd85f54afa7dbd52fbf",
+    "tools\\tls-persona-lab\\verify.py": "58d7ec421678202aa7cce9aa2c19dc769d1dcdfe5ef0ee18ef4c667a74accc58"
+  },
+  "raw_sha256": {
+    "clienthello.jsonl": "b55ea25ca18178184112b610e0338c1498f145f4657058db75503761e946f4c5",
+    "h2-frames.jsonl": "474b3edb8af7932ccca22b1c694fbcdecd287aa014db3254edd53cc8b741d6c7",
+    "negotiated.jsonl": "7c2b62a9d9fa3381b6a07f1c5b7310571c6a52486e5f654c6e4d222f40131202",
+    "ws-events.jsonl": "372a4612f10dbc8c6954dc95c744a600df17f3c5dd55a15d63bb7e68c10c546f"
+  }
+}

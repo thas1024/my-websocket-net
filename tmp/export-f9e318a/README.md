@@ -1,0 +1,56 @@
+# wsnet
+
+Rust 分层代理，包含消息保护、认证/replay、会话与载体、路由、SOCKS5、Local Forward、Hub/节点及管理 CLI。参考 [Xray-core](https://github.com/XTLS/Xray-core) 的分层思路，不声明线协议兼容或已经验证抗封锁。
+
+## 当前状态（2026-10-26 校验）
+
+**原冻结计划已按历史账关闭；当前扩展工作树的同版本发布验收尚未闭环。** 唯一状态与证据入口是[开发清单 §0](<docs/DEVELOPMENT-PLAN.md#0-当前工作树状态校验2026-10-26>)，不以测试数量或历史关闭记录代替当前版本验收。
+
+- 原冻结范围 `F20261002.1` 的 R00–R18 均有历史关闭决定；R18 最终关闭于 2026-10-22，发布源码身份 `af0354f`。历史结果不回溯撤销，也不自动覆盖后续扩展。
+- 本次校验对象是 `main` HEAD `25ace18` **加未提交的工作树**，包含单程序合并、浏览器/WASM/门户/扩展、注册/闸门/管理页及载体、配置变化；并非该提交的干净导出树。
+- 当前源码使用**一个 `wsnet` 程序、两种角色**：`wsnet run` 启动节点，`wsnet hub serve` 启动 Hub；旧 `wsnetd` 命令不再是当前工作区的构建入口。
+- 本次只读源码与现存日志核对，未重跑测试、构建、浏览器或远程验收。较新日志有长时转发字节摘要不一致、故障注入判据失败、控制延迟超 100ms 的记录，尚未绑定当前源码并完成定因；不能宣传当前版全绿或稳定性已证明。
+- 原交付清单和部分收据的本地原件已缺失；源码已接线、测试定义存在、历史文档记录、当前实际通过必须分层阅读。详见[唯一状态账](<docs/DEVELOPMENT-PLAN.md>)。
+
+## 已有实现与使用边界
+
+以下列举当前源码中的能力，不是本轮运行通过声明：
+
+- WebSocket、HTTP POST、SSE；同会话载体 fallback/Resume 和有界恢复。载体恢复、运行中节点的 Hub 重建、进程重启及浏览器后台重连是不同层级，不能混同为“任何故障都无缝恢复”。
+- SOCKS5 TCP CONNECT / UDP ASSOCIATE、TCP/UDP Local Forward、命名服务、受控同 Hub chain；多 Hub 仅新连接转移，不迁移存量 socket/association。
+- 方向隔离的消息保护、认证 nonce 持久/共享登记、传输 replay、业务幂等、字节 credit 和恢复预算。
+- Hub 内嵌门户/WASM/扩展资产与下载分发；MV3 扩展支持受信任站点授权和 offscreen 后台会话。macOS 产物、Chrome 实测和有在线客户端的升级演练仍需补证；关标签页保持运行不等于 Hub 重启后自动重连。
+- 可选部署闸门、自助注册、独立管理端审批/撤销；限定 HTTP 失败响应等价不是“不可识别”保证。
+- 应用层 JSON/HTML/JS/CSS profile 与可选 padding；默认 padding 关闭，包装形态不等于真实浏览器行为或抗识别证明。
+
+入口默认 loopback；非 loopback 的认证和来源规则按具体入口配置，详见[用法契约](<docs/USAGE.md>)。ACL 默认拒绝、Hub/出口二次检查，每条 relay edge 都需授权。UDP 在可靠 TLS/TCP 载体中受 HOL 影响，不保证实时或零丢包。门户及扩展可持久化连接凭据，应仅在可信设备使用；fragment 清理不等于凭据不落盘。不得为通过测试关闭证书校验，不得把密钥提交到仓库或日志。
+
+## 构建与使用
+
+[工作区清单](<Cargo.toml>)声明 MSRV **1.88**；旧 R18 有最低工具链记录，但当前依赖/源码变化后仍需同版本复验，较新 stable 构建不能替代 MSRV 门。
+
+```text
+cargo fmt --all -- --check
+cargo test --workspace --no-fail-fast
+cargo clippy --workspace --all-targets -- -D warnings
+cargo build --release -p wsnet
+
+wsnet hub check --config server.toml
+wsnet hub serve --config server.toml
+wsnet check --config client.toml
+wsnet run --config client.toml
+```
+
+以上是复现命令，**不是本轮新执行的通过结果**。门户/扩展发布还需先生成 WASM 及共享资产；直接 Cargo 构建不等于这些生成物已更新。完整单文件发布流程和平台边界见[发布说明](<docs/RELEASE.md>)，首次配置见[用户指南](<docs/USER-GUIDE.md>)。Windows TOML 路径可用 `C:/...` 或字面串 `'C:\...'`，避免反斜杠被解释为转义。
+
+## 文档入口
+
+- [开发清单与唯一关闭账](<docs/DEVELOPMENT-PLAN.md>)：§0 当前代码校验、证据缺口及后续门；其后保留 R00–R18 历史关闭账。
+- [交接入口](<docs/NEXT-STEPS.md>)：当前入口与历史交接边界，不维护第二套状态表。
+- [用户指南](<docs/USER-GUIDE.md>)：启动、配置、门户/扩展和常见问题。
+- [用法契约](<docs/USAGE.md>)：CLI、配置、ACL、命名服务、多 Hub、TCP/UDP 生命周期。
+- [发布说明](<docs/RELEASE.md>)：单程序、资产生成/分发、历史验收记录与尚未覆盖项。
+- [设计与 T01–T25](<docs/DESIGN.md>)：需求契约，不代替当前完成状态。
+- [流量包装与测量边界](<docs/TRAFFIC.md>)、[浏览器客户端研究](<docs/RESEARCH-BROWSER-CLIENT.md>)、[GFW 资料](<docs/GFW-RESEARCH.md>)：实现/研究/测量证据各有边界，不构成不可识别承诺。
+- [项目索引](<AGENTS.md>)：模块与测试导航。
+- [计划历史快照](<docs/DEVELOPMENT-PLAN-HISTORY-2026-10-02.md>)、[旧 README 快照](<docs/README-HISTORY-2026-10-02.md>)：仅供追溯，不作为当前未实现清单。

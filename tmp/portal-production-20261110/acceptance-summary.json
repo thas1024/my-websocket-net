@@ -1,0 +1,44 @@
+{
+  "kind": "production-A5-functional-self-check",
+  "passed": true,
+  "version": "157.0.4341.42",
+  "quiet": {
+    "start": 1794304863379,
+    "end": 1794304983379,
+    "windowRequests": 0,
+    "totalRequests": 1
+  },
+  "live": {
+    "start": 1794304874373,
+    "end": 1794304994378,
+    "peers": 0,
+    "upstream_ws_frames": {
+      "up": 0,
+      "down": 0
+    }
+  },
+  "manualRefresh": true,
+  "activeRestored": true,
+  "protocols": {
+    "h2": 26
+  },
+  "front_change": {
+    "before_sha256": "70de43aba15523a34893c3b54734b6aa082d1cac93d4816c35e395ff544a935c",
+    "backup": "/proc/2717411/root/www/sites/wsnet.thas.cc/proxy/root.conf.bak-20261110-180034",
+    "setting": "proxy_read_timeout 960s;",
+    "syntax": 0,
+    "reload": 0,
+    "after_sha256": "953cbcc9818330fe26d730a6834048c5444736b1a01a763350d0e84cd3ff1dc1"
+  },
+  "limits": [
+    "same executor, not independent review",
+    "upstream WS and browser CDP support functional counts; not raw HTTP2 header/HPACK verification",
+    "historical failures retained; global NO-GO and TLS candidate pause remain"
+  ],
+  "source_hashes": {
+    "web/portal/main.js": "84184b9486b069ee0584200ec2802c9e242391564f42edb19e924d81c35bd3b4",
+    "web/portal/session-link.js": "759d552fdc32b8f34deb97e8ffe8e2e248776fbbd44225db540ae63d466ba002",
+    "web/portal/pkg-web/wsnet_web.js": "0979098f79e512fe9a51c3af407b6b3277ce73486ebd3ee214251d828fbd2a89",
+    "web/portal/pkg-web/wsnet_web_bg.wasm": "29af65f96f21c9e407027485eb9571673e110deee0f6ecaf3ea054388d2c3574"
+  }
+}

@@ -1,0 +1,3 @@
+C:\Users\Administrator\Desktop\workspace\my-websocket-net\tmp\camo-completion-20261111\unpack-linux.py:6: DeprecationWarning: Python 3.14 will, by default, filter extracted tar archives and reject files or modify their metadata. Use the filter argument to control this behavior.
+  archive.extractall(root)
+{"linux": {"build": 0, "source_unchanged": true, "lint": 0, "probe": 0, "binary_sha256": "bdcb2b2e8aa2d4254c1c36824fe40a4077fd81feb13500f67699f4e9aaa1d576"}, "same_Rust_manifest_lock": true}

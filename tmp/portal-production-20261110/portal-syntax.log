@@ -1,0 +1,322 @@
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "1.thas.cc" on 0.0.0.0:80, ignored
+nginx: [warn] conflicting server name "1.thas.cc" on 0.0.0.0:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "agents.thas.cc" on 0.0.0.0:80, ignored
+nginx: [warn] conflicting server name "agents.thas.cc" on 0.0.0.0:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "aigw.thas.cc" on 0.0.0.0:80, ignored
+nginx: [warn] conflicting server name "aigw.thas.cc" on 0.0.0.0:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "clouddb.thas.cc" on 0.0.0.0:80, ignored
+nginx: [warn] conflicting server name "clouddb.thas.cc" on 0.0.0.0:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "devspace-cowork.thas.cc" on 0.0.0.0:80, ignored
+nginx: [warn] conflicting server name "devspace-cowork.thas.cc" on 0.0.0.0:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "fnos.thas.cc" on 0.0.0.0:80, ignored
+nginx: [warn] conflicting server name "fnos.thas.cc" on 0.0.0.0:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "httpp.thas.cc" on 0.0.0.0:80, ignored
+nginx: [warn] conflicting server name "httpp.thas.cc" on 0.0.0.0:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "list.thas.cc" on 0.0.0.0:80, ignored
+nginx: [warn] conflicting server name "list.thas.cc" on 0.0.0.0:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "music.thas.cc" on 0.0.0.0:80, ignored
+nginx: [warn] conflicting server name "music.thas.cc" on 0.0.0.0:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "n8n.thas.cc" on 0.0.0.0:80, ignored
+nginx: [warn] conflicting server name "n8n.thas.cc" on 0.0.0.0:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "nvr.thas.cc" on 0.0.0.0:80, ignored
+nginx: [warn] conflicting server name "nvr.thas.cc" on 0.0.0.0:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "oneapi.thas.cc" on 0.0.0.0:80, ignored
+nginx: [warn] conflicting server name "oneapi.thas.cc" on 0.0.0.0:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "openclaw.thas.cc" on 0.0.0.0:80, ignored
+nginx: [warn] conflicting server name "openclaw.thas.cc" on 0.0.0.0:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "pan.thas.cc" on 0.0.0.0:80, ignored
+nginx: [warn] conflicting server name "pan.thas.cc" on 0.0.0.0:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "password.thas.cc" on 0.0.0.0:80, ignored
+nginx: [warn] conflicting server name "password.thas.cc" on 0.0.0.0:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "s3.thas.cc" on 0.0.0.0:80, ignored
+nginx: [warn] conflicting server name "s3.thas.cc" on 0.0.0.0:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "sub2api.thas.cc" on 0.0.0.0:80, ignored
+nginx: [warn] conflicting server name "sub2api.thas.cc" on 0.0.0.0:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "test-a2ui.thas.cc" on 0.0.0.0:80, ignored
+nginx: [warn] conflicting server name "test-a2ui.thas.cc" on 0.0.0.0:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "test.thas.cc" on 0.0.0.0:80, ignored
+nginx: [warn] conflicting server name "test.thas.cc" on 0.0.0.0:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "url.thas.cc" on 0.0.0.0:80, ignored
+nginx: [warn] conflicting server name "url.thas.cc" on 0.0.0.0:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "url.thas.cc" on 0.0.0.0:80, ignored
+nginx: [warn] conflicting server name "url.thas.cc" on 0.0.0.0:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "wsnet.thas.cc" on 0.0.0.0:80, ignored
+nginx: [warn] conflicting server name "wsnet.thas.cc" on 0.0.0.0:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "1.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "1.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "agents.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "agents.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "aigw.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "aigw.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "clouddb.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "clouddb.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "devspace-cowork.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "devspace-cowork.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "fnos.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "fnos.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "httpp.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "httpp.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "list.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "list.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "music.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "music.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "n8n.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "n8n.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "nvr.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "nvr.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "oneapi.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "oneapi.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "openclaw.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "openclaw.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "pan.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "pan.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "password.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "password.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "s3.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "s3.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "sub2api.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "sub2api.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "test-a2ui.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "test-a2ui.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "test.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "test.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "url.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "url.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "url.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "url.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "wsnet.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "wsnet.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "1.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "1.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "clouddb.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "clouddb.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "fnos.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "fnos.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "music.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "music.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "oneapi.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "oneapi.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "pan.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "pan.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "password.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "password.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "s3.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "s3.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "test.thas.cc" on 0.0.0.0:8443, ignored
+nginx: [warn] conflicting server name "test.thas.cc" on 0.0.0.0:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "1.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "1.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "agents.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "agents.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "aigw.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "aigw.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "clouddb.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "clouddb.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "devspace-cowork.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "devspace-cowork.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "fnos.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "fnos.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "httpp.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "httpp.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "list.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "list.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "music.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "music.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "n8n.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "n8n.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "nvr.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "nvr.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "oneapi.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "oneapi.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "openclaw.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "openclaw.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "pan.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "pan.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "password.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "password.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "s3.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "s3.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "sub2api.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "sub2api.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "test-a2ui.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "test-a2ui.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "test.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "test.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "url.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "url.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "url.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "url.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "wsnet.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "wsnet.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "1.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "1.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "clouddb.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "clouddb.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "fnos.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "fnos.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "music.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "music.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "oneapi.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "oneapi.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "pan.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "pan.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "password.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "password.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "s3.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "s3.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "test.thas.cc" on 0.0.0.0:443, ignored
+nginx: [warn] conflicting server name "test.thas.cc" on 0.0.0.0:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "1.thas.cc" on [::]:80, ignored
+nginx: [warn] conflicting server name "1.thas.cc" on [::]:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "agents.thas.cc" on [::]:80, ignored
+nginx: [warn] conflicting server name "agents.thas.cc" on [::]:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "aigw.thas.cc" on [::]:80, ignored
+nginx: [warn] conflicting server name "aigw.thas.cc" on [::]:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "clouddb.thas.cc" on [::]:80, ignored
+nginx: [warn] conflicting server name "clouddb.thas.cc" on [::]:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "devspace-cowork.thas.cc" on [::]:80, ignored
+nginx: [warn] conflicting server name "devspace-cowork.thas.cc" on [::]:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "fnos.thas.cc" on [::]:80, ignored
+nginx: [warn] conflicting server name "fnos.thas.cc" on [::]:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "httpp.thas.cc" on [::]:80, ignored
+nginx: [warn] conflicting server name "httpp.thas.cc" on [::]:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "list.thas.cc" on [::]:80, ignored
+nginx: [warn] conflicting server name "list.thas.cc" on [::]:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "music.thas.cc" on [::]:80, ignored
+nginx: [warn] conflicting server name "music.thas.cc" on [::]:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "nvr.thas.cc" on [::]:80, ignored
+nginx: [warn] conflicting server name "nvr.thas.cc" on [::]:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "oneapi.thas.cc" on [::]:80, ignored
+nginx: [warn] conflicting server name "oneapi.thas.cc" on [::]:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "openclaw.thas.cc" on [::]:80, ignored
+nginx: [warn] conflicting server name "openclaw.thas.cc" on [::]:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "pan.thas.cc" on [::]:80, ignored
+nginx: [warn] conflicting server name "pan.thas.cc" on [::]:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "password.thas.cc" on [::]:80, ignored
+nginx: [warn] conflicting server name "password.thas.cc" on [::]:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "s3.thas.cc" on [::]:80, ignored
+nginx: [warn] conflicting server name "s3.thas.cc" on [::]:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "sub2api.thas.cc" on [::]:80, ignored
+nginx: [warn] conflicting server name "sub2api.thas.cc" on [::]:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "test-a2ui.thas.cc" on [::]:80, ignored
+nginx: [warn] conflicting server name "test-a2ui.thas.cc" on [::]:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "url.thas.cc" on [::]:80, ignored
+nginx: [warn] conflicting server name "url.thas.cc" on [::]:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "url.thas.cc" on [::]:80, ignored
+nginx: [warn] conflicting server name "url.thas.cc" on [::]:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "wsnet.thas.cc" on [::]:80, ignored
+nginx: [warn] conflicting server name "wsnet.thas.cc" on [::]:80, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "1.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "1.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "agents.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "agents.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "aigw.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "aigw.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "clouddb.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "clouddb.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "devspace-cowork.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "devspace-cowork.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "fnos.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "fnos.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "httpp.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "httpp.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "list.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "list.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "music.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "music.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "nvr.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "nvr.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "oneapi.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "oneapi.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "openclaw.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "openclaw.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "pan.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "pan.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "password.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "password.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "s3.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "s3.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "sub2api.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "sub2api.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "test-a2ui.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "test-a2ui.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "url.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "url.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "url.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "url.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "wsnet.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "wsnet.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "1.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "1.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "clouddb.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "clouddb.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "fnos.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "fnos.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "music.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "music.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "oneapi.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "oneapi.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "pan.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "pan.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "password.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "password.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "s3.thas.cc" on [::]:8443, ignored
+nginx: [warn] conflicting server name "s3.thas.cc" on [::]:8443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "1.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "1.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "agents.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "agents.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "aigw.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "aigw.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "clouddb.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "clouddb.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "devspace-cowork.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "devspace-cowork.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "fnos.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "fnos.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "httpp.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "httpp.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "list.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "list.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "music.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "music.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "nvr.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "nvr.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "oneapi.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "oneapi.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "openclaw.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "openclaw.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "pan.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "pan.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "password.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "password.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "s3.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "s3.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "sub2api.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "sub2api.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "test-a2ui.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "test-a2ui.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "url.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "url.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "url.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "url.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "wsnet.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "wsnet.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "1.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "1.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "clouddb.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "clouddb.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "fnos.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "fnos.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "music.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "music.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "oneapi.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "oneapi.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "pan.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "pan.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "password.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "password.thas.cc" on [::]:443, ignored
+2026/11/10 18:00:35 [warn] 114#114: conflicting server name "s3.thas.cc" on [::]:443, ignored
+nginx: [warn] conflicting server name "s3.thas.cc" on [::]:443, ignored
+nginx: the configuration file /usr/local/openresty/nginx/conf/nginx.conf syntax is ok
+nginx: configuration file /usr/local/openresty/nginx/conf/nginx.conf test is successful

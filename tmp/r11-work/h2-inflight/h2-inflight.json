@@ -1,0 +1,12 @@
+{
+  "kind": "product-exe-h2-head-concurrency-observation",
+  "definition": "request HEADERS arrived but response HEADERS not yet sent",
+  "exe_sha256": "405a61145200b098bad859d9abb08d2ac35bc1682c40d0bfe9b75a7237a58092",
+  "headers": 18,
+  "per_connection_peak": {
+    "c1": 2
+  },
+  "max_per_connection": 2,
+  "events": 36,
+  "note": "observation-only gate copy; threshold >=2 unchanged; no product/assertion/timeout change"
+}

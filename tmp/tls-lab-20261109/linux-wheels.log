@@ -1,0 +1,14 @@
+Collecting cmake==4.4.4
+  Downloading cmake-4.4.4-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (7.0 kB)
+Collecting libclang==18.1.1
+  Downloading libclang-18.1.1-py2.py3-none-manylinux2010_x86_64.whl.metadata (5.2 kB)
+Downloading cmake-4.4.4-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (30.2 MB)
+   ---------------------------------------- 30.2/30.2 MB 5.5 MB/s  0:00:05
+Downloading libclang-18.1.1-py2.py3-none-manylinux2010_x86_64.whl (24.5 MB)
+   ---------------------------------------- 24.5/24.5 MB 5.4 MB/s  0:00:04
+Saved .\tmp\tls-lab-20261109\linux-wheels\cmake-4.4.4-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+Saved .\tmp\tls-lab-20261109\linux-wheels\libclang-18.1.1-py2.py3-none-manylinux2010_x86_64.whl
+Successfully downloaded cmake libclang
+
+[notice] A new release of pip is available: 26.2.2 -> 26.3
+[notice] To update, run: C:\Users\Administrator\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe -m pip install --upgrade pip

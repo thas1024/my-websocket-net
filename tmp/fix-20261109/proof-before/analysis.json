@@ -1,0 +1,18 @@
+{
+  "old_deployment_active": {
+    "passed": true,
+    "events": 41,
+    "seconds": 122.55291938781738,
+    "download_rounds": 20,
+    "upload_rounds": 20
+  },
+  "control_staging_refusals": 79287,
+  "client_complete_proofs": 126,
+  "hub_complete_proofs": 127,
+  "hub_expiry": [
+    "2026-11-09T01:28:04.782340Z DEBUG wsnet_hub::hub: session expired session=ba3ddb1403cfbdf1c059bc5852144c02",
+    "2026-11-09T01:28:04.782642Z DEBUG wsnet_hub::hub: node lease released node_id=local-1 reason=\"expired\""
+  ],
+  "original_64second_failure_reproduced": false,
+  "causality": "confirmed authenticated lifetime defect; typed staging allocation defect separately reproduced; not a unique root-cause claim for historical 64.530s failure"
+}

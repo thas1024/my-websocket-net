@@ -1,0 +1,4 @@
+active
+418530
+e2d3255ce4f932e334184ef9f7f64a8291b8d15b30ed7e5ea1fbe14ef52b187d  /usr/local/bin/wsnet
+{"at_utc": "2026-11-08T14:00:02.479388+00:00", "kind": "read-only-no-config-service-or-identity-change", "http_status": 200, "source_in_existing_admin_acl": true, "online_count": 0, "online_nodes": [], "binary_md5": "aff8761d536efd1819eeaf2a90a5fab0"}

@@ -1,0 +1,59 @@
+{
+  "candidate": "wreq=0.15.3 / wreq-util=0.1.0",
+  "checks": [
+    {
+      "name": "untrusted_certificate_rejected",
+      "passed": true
+    },
+    {
+      "name": "wrong_hostname_rejected",
+      "passed": true
+    },
+    {
+      "bytes": 3909,
+      "name": "get",
+      "sample": 0,
+      "sha256": "89bda8edb425129e417fe61dfd8f654cc7965e8e49d519fe7157a9387175d86c",
+      "status": 200,
+      "version": "HTTP/2.0"
+    },
+    {
+      "bytes": 3909,
+      "name": "get",
+      "sample": 1,
+      "sha256": "89bda8edb425129e417fe61dfd8f654cc7965e8e49d519fe7157a9387175d86c",
+      "status": 200,
+      "version": "HTTP/2.0"
+    },
+    {
+      "bytes": 3909,
+      "name": "get",
+      "sample": 2,
+      "sha256": "89bda8edb425129e417fe61dfd8f654cc7965e8e49d519fe7157a9387175d86c",
+      "status": 200,
+      "version": "HTTP/2.0"
+    },
+    {
+      "bytes": 65536,
+      "name": "stream_post",
+      "passed": true,
+      "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+    },
+    {
+      "first_ms": 4,
+      "name": "sse_streaming",
+      "passed": true,
+      "total_ms": 1505
+    },
+    {
+      "cancelled_before": 1,
+      "name": "drop_stream_then_reuse",
+      "passed": true,
+      "server_cancellation_evidence": {
+        "cancelled": 2
+      }
+    }
+  ],
+  "passed": true,
+  "profile": "Chrome137 (not Edge157)"
+}

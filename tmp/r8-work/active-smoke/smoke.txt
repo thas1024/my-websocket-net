@@ -1,0 +1,11 @@
+SOCKS_PORT=40920
+curl: (97) cannot complete SOCKS5 connection to httpbingo.org. (1)
+url=https://httpbingo.org/get code=000 size=0/nurl=https://httpbingo.org/get FAILED rc=97
+curl: (97) cannot complete SOCKS5 connection to httpbingo.org. (1)
+url=http://httpbingo.org/get code=000 size=0/nurl=http://httpbingo.org/get FAILED rc=97
+HUB_PORT=40919 GATE_KEY=gate-b0c3e13...
+curl: (56) Recv failure: Connection was reset
+big code=200 size=35995423
+big FAILED rc=56
+GATE_EXIT=0
+PROXY_RESTORED=1

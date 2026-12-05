@@ -1,0 +1,17 @@
+[
+  {
+    "ProcessId": 14540,
+    "ExecutablePath": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\network-resilience-20261110\\live\\wsnet.exe",
+    "CommandLine": "\"C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\network-resilience-20261110\\live\\wsnet.exe\" hub serve --config C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\network-resilience-20261110\\live/h2-hub.toml"
+  },
+  {
+    "ProcessId": 14736,
+    "ExecutablePath": "C:\\Users\\Administrator\\.workbuddy\\runtimes\\node\\24.22.2\\node.exe",
+    "CommandLine": "\"C:\\Users\\Administrator\\.workbuddy\\runtimes\\node\\24.22.2\\node.exe\" C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\network-resilience-20261110\\live/h2-front.cjs"
+  },
+  {
+    "ProcessId": 9492,
+    "ExecutablePath": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\network-resilience-20261110\\live\\wsnet.exe",
+    "CommandLine": "\"C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\network-resilience-20261110\\live\\wsnet.exe\" run --config C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\network-resilience-20261110\\live/h2-client.toml --endpoint wsnet-network-resilience-20261110"
+  }
+]

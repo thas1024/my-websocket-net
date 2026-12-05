@@ -1,0 +1,19 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.45s
+     Running tests\r08_residency_fairness.rs (target\debug\deps\r08_residency_fairness-568a46d52e7f0d4c.exe)
+
+running 1 test
+
+thread 'r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline' (8004) panicked at crates\wsnet-node\tests\r08_residency_fairness.rs:1560:5:
+control enqueue→peer took 750.9312ms while data was saturated (samples [ControlSample { enqueue_to_peer: 58.4038ms, command_to_peer: 60.9509ms }, ControlSample { enqueue_to_peer: 750.9312ms, command_to_peer: 751.1559ms }, ControlSample { enqueue_to_peer: 21.4116ms, command_to_peer: 23.0816ms }]); the original 100ms deadline is not relaxed
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline ... FAILED
+
+failures:
+
+failures:
+    r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 13 filtered out; finished in 1.52s
+
+error: test failed, to rerun pass `-p wsnet-node --test r08_residency_fairness`
+NATIVE_EXIT=101

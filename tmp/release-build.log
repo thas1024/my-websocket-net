@@ -1,0 +1,40 @@
+=== wasm core + bindings ===
+=== wasm core (wasm32-unknown-unknown) ===
+   Compiling wsnet-limits v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-limits)
+   Compiling wsnet-protocol v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-protocol)
+   Compiling wsnet-stream v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-stream)
+   Compiling wsnet-operation v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-operation)
+   Compiling wsnet-transport v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-transport)
+   Compiling wsnet-routing v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-routing)
+   Compiling wsnet-crypto v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-crypto)
+   Compiling wsnet-session v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+   Compiling wsnet-web v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-web)
+    Finished `release` profile [optimized] target(s) in 55.11s
+=== bindings for the browser ===
+=== bindings for the e2e suite (node) ===
+=== copy the core into the extension ===
+-rw-r--r-- 1 Administrator 197121 599292 Oct 30 12:05 web/portal/pkg-web/wsnet_web_bg.wasm
+=== the binary (release) ===
+   Compiling wsnet-limits v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-limits)
+   Compiling wsnet-protocol v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-protocol)
+   Compiling wsnet-routing v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-routing)
+   Compiling wsnet-auth-store v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-auth-store)
+   Compiling wsnet-crypto v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-crypto)
+   Compiling wsnet-operation v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-operation)
+   Compiling wsnet-config v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-config)
+   Compiling wsnet-transport v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-transport)
+   Compiling wsnet-stream v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-stream)
+   Compiling wsnet-hub v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub)
+   Compiling wsnet-registry v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-registry)
+   Compiling wsnet-forward v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-forward)
+   Compiling wsnet-socks v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-socks)
+   Compiling wsnet-session v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+   Compiling wsnet-site v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-site)
+   Compiling wsnet-node v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+   Compiling wsnet-control v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-control)
+   Compiling wsnet v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\bins\wsnet)
+    Finished `release` profile [optimized] target(s) in 4m 20s
+
+artifact: release/wsnet-0.1.0-x86_64-pc-windows-gnu.exe
+  size  : 19M
+  serves: /portal/  /download/wsnet  /download/extension.zip

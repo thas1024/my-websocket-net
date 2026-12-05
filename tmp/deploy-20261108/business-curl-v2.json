@@ -1,0 +1,129 @@
+{
+  "started": 1794145260.5316017,
+  "driver": "curl SOCKS5 hostname, system TLS verification",
+  "events": [
+    {
+      "index": 0,
+      "kind": "download",
+      "start": 1794145260.5316017,
+      "end": 1794145261.6998367,
+      "http": 200,
+      "bytes": 262144,
+      "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+      "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+    },
+    {
+      "index": 0,
+      "kind": "upload-echo",
+      "start": 1794145261.701327,
+      "end": 1794145262.6827507,
+      "http": 200,
+      "bytes": 65536,
+      "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+      "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+    },
+    {
+      "index": 1,
+      "kind": "download",
+      "start": 1794145266.5321956,
+      "end": 1794145267.7539713,
+      "http": 200,
+      "bytes": 262144,
+      "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+      "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+    },
+    {
+      "index": 1,
+      "kind": "upload-echo",
+      "start": 1794145267.7550173,
+      "end": 1794145268.7263472,
+      "http": 200,
+      "bytes": 65536,
+      "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+      "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+    },
+    {
+      "index": 2,
+      "kind": "download",
+      "start": 1794145272.5333781,
+      "end": 1794145273.750876,
+      "http": 200,
+      "bytes": 262144,
+      "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+      "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+    },
+    {
+      "index": 2,
+      "kind": "upload-echo",
+      "start": 1794145273.7522035,
+      "end": 1794145274.7588215,
+      "http": 200,
+      "bytes": 65536,
+      "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+      "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+    },
+    {
+      "index": 3,
+      "kind": "download",
+      "start": 1794145278.5322702,
+      "end": 1794145280.1848106,
+      "http": 200,
+      "bytes": 262144,
+      "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+      "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+    },
+    {
+      "index": 3,
+      "kind": "upload-echo",
+      "start": 1794145280.1848106,
+      "end": 1794145281.363791,
+      "http": 200,
+      "bytes": 65536,
+      "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+      "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+    },
+    {
+      "index": 4,
+      "kind": "download",
+      "start": 1794145284.53181,
+      "end": 1794145285.7796109,
+      "http": 200,
+      "bytes": 262144,
+      "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+      "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+    },
+    {
+      "index": 4,
+      "kind": "upload-echo",
+      "start": 1794145285.7806354,
+      "end": 1794145286.7858226,
+      "http": 200,
+      "bytes": 65536,
+      "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+      "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+    },
+    {
+      "index": 5,
+      "kind": "download",
+      "start": 1794145290.5326748,
+      "end": 1794145305.0274127,
+      "http": 200,
+      "bytes": 262144,
+      "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+      "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+    },
+    {
+      "index": 5,
+      "kind": "upload-echo",
+      "start": 1794145305.0274127,
+      "end": 1794145310.7584207,
+      "http": 200,
+      "bytes": 65536,
+      "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+      "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+    }
+  ],
+  "passed": false,
+  "error": "AssertionError({'exit': 56, 'stderr': 'curl: (56) schannel: server closed abruptly (missing close_notify)\\n'})",
+  "ended": 1794145325.0616648
+}

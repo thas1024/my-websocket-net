@@ -1,0 +1,24 @@
+
+Red Hat VirtIO Ethernet Adapter #2
+ ID 名称                         计数器      方向               数据包             字节 | 方向               数据包             字节 
+ -- --                         ---      --               ---             -- | --               ---             -- 
+ 11 Red Hat VirtIO Ethern...#2 Upper    Rx            30,395     32,937,654 | Tx            14,081      8,822,886 
+                                                                            |                                     
+ 24 Npcap Packet Driver (NP... Lower    Rx            30,395     32,937,654 | Tx            14,081      8,822,886 
+                               Upper    Rx            30,395     32,937,654 | Tx            14,081      8,822,886 
+                                                                            |                                     
+ 50 TCPIP                      丢弃       Rx                22            512 | Tx                 0              0 
+                               Lower    Rx            30,395     32,937,654 | Tx            14,081      8,822,886 
+
+
+Meta Tunnel
+ ID 名称                         计数器      方向               数据包             字节 | 方向               数据包             字节 
+ -- --                         ---      --               ---             -- | --               ---             -- 
+ 69 Meta Tunnel                Upper    Rx            32,909     32,720,376 | Tx            23,095      8,986,838 
+                                                                            |                                     
+ 70 Npcap Packet Driver (NP... Lower    Rx            32,909     32,720,376 | Tx            23,095      8,986,838 
+                               Upper    Rx            32,909     32,720,376 | Tx            23,095      8,986,838 
+                                                                            |                                     
+ 74 TCPIP                      丢弃       Rx                25          1,618 | Tx                 0              0 
+                               Lower    Rx            32,909     32,720,376 | Tx            23,095      8,986,838 
+

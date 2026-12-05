@@ -1,0 +1,12 @@
+[
+  {
+    "ProcessId": 5772,
+    "CreationDate": "2026-11-09T16:14:16.482217+08:00",
+    "CommandLine": "\"C:\\WINDOWS\\System32\\OpenSSH\\ssh.exe\" -n -p 5822 -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=yes root@1.thas.cc \"python3 /root/wsnet-fix-20261109/linux-debt-gates.py\""
+  },
+  {
+    "ProcessId": 14700,
+    "CreationDate": "2026-11-09T16:37:33.380393+08:00",
+    "CommandLine": "\"C:\\WINDOWS\\System32\\OpenSSH\\ssh.exe\" -n -p 5822 -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=yes root@1.thas.cc \"python3 /root/wsnet-fix-20261109/linux-release-v2.py\""
+  }
+]

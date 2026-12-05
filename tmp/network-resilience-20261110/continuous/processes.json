@@ -1,0 +1,30 @@
+[
+  {
+    "pid": 17252,
+    "args": [
+      "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\network-resilience-20261110\\continuous\\wsnet.exe",
+      "hub",
+      "serve",
+      "--config",
+      "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\network-resilience-20261110\\continuous\\h2-hub.toml"
+    ]
+  },
+  {
+    "pid": 20168,
+    "args": [
+      "C:/Users/Administrator/.workbuddy/runtimes/node/24.22.2/node.exe",
+      "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\network-resilience-20261110\\continuous\\h2-front.cjs"
+    ]
+  },
+  {
+    "pid": 2144,
+    "args": [
+      "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\network-resilience-20261110\\continuous\\wsnet.exe",
+      "run",
+      "--config",
+      "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\network-resilience-20261110\\continuous\\h2-client.toml",
+      "--endpoint",
+      "wsnet-continuous-20261110"
+    ]
+  }
+]

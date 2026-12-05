@@ -1,0 +1,23 @@
+
+=== camo regression gate: 190 decrypted requests ===
+  ok   the client reached the Hub through the mitm at all — 190 decrypted request(s)
+  ok   the shell load shows up as a document navigation — 1 document request(s)
+  ok   carrier traffic accumulated beyond the shell — 190 request(s) in the 90s window
+  ok   1. no user-agent carries the product name
+  ok   2. every header name is a standard browser header
+  ok   3. no x-wsnet-gate literal and no raw gate key
+  ok   7. dest=document always rides mode=navigate
+  ok   8. Cookie replays both the site sid and the opaque session proof — 189 cookie header(s), 189 with sid, 185 with the proof
+  ok   9. shell answers carry Set-Cookie, ETag and Last-Modified — status=200 set-cookie=sid=43a57e134605183d87b26193559101c7; Path=/; Max-Age=86400; SameSite=Lax etag="8d692fa7d1ebe0525bcfd4b3acb8d97d8b62a20f6390fdca865d022e6d78f24c" last-modified=Thu, 05 Nov 2026 17:07:46 GMT
+  ok   10. a matching If-None-Match returns a bodiless 304 — status=304 body=0B
+  ok   11. Host is the first header on >=95% of requests — 190/190 host-first; first={"host":190}
+  ok   12. UA-CH trio is present on >=95% of requests — sec-ch-ua=190/190 sec-ch-ua-mobile=190/190 sec-ch-ua-platform=190/190
+  ok   12b. sec-ch-ua major version matches the pinned User-Agent — UA major=156; 190 sec-ch-ua value(s); first="Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+  ok   12c. no connection-specific headers on any request (h2-safe) — 190 request(s) checked
+  ok   14. the unauthenticated 401 names a neutral realm — status=401 www-authenticate=Basic realm="restricted", charset="UTF-8"
+  skip  15. /enter 303 fragment is a short-lived ticket, not the raw gate key — TODO: enable with R1-d (portal fragment consumption must migrate too)
+  skip  4. idle-window max_idle ≥ 10 s — TODO: enable with C3.1, capture ≥ 90 s
+  skip  5. uplink record-size entropy ≥ 4 bit — TODO: enable with C3.2
+  skip  6. ClientHello Chrome profile (GREASE/PQ/size/extension shape) — TODO: enable with R4; rewrite the assertion, do not just change a threshold
+
+=== exported capture evidence: C:\Users\Administrator\Desktop\workspace\my-websocket-net\tmp\mitm\out-loop-r2 ===

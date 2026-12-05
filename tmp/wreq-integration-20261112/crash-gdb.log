@@ -1,0 +1,270 @@
+Python Exception <class 'ModuleNotFoundError'>: No module named 'gdb'
+C:\Users\Administrator\Desktop\workspace\.tools\mingw64\bin\gdb.exe: warning: 
+Could not load the Python gdb module from `C:/R/winlibs_staging_ucrt64/inst_gdb-17.2/share/gdb/share/gdb/python'.
+Limited Python support is available from the _gdb module.
+Suggest passing --data-directory=/path/to/gdb/data-directory.
+[New Thread 4780.0x97c]
+[New Thread 4780.0x1860]
+[New Thread 4780.0x5348]
+
+running 6 tests
+[New Thread 4780.0x1954]
+[New Thread 4780.0x20a4]
+[New Thread 4780.0x29b8]
+[New Thread 4780.0x49e8]
+[New Thread 4780.0x4868]
+[New Thread 4780.0x48ac]
+[New Thread 4780.0x3fa8]
+gdb: unknown target exception 0xc0000409 at 0x7ffdcbc3caee
+
+Thread 7 "an_untrusted_tls_front_end_is_refused" received signal ?, Unknown signal.
+[Switching to Thread 4780.0x29b8]
+0x00007ffdcbc3caee in ucrtbase!abort () from C:\WINDOWS\System32\ucrtbase.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+
+Thread 11 (Thread 4780.0x3fa8):
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'ModuleNotFoundError'>: No module named 'gdb'
+#0  0x00007ffdce520474 in ntdll!ZwRemoveIoCompletion () from C:\WINDOWS\SYSTEM32\ntdll.dll
+#1  0x00007ffdcaef026b in Tcpip4_WSHGetWildcardSockaddr () from C:\WINDOWS\system32\mswsock.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#2  0x00007ffdcd204cb0 in KERNEL32!BaseThreadInitThunk () from C:\WINDOWS\System32\kernel32.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#3  0x00007ffdce4fedfb in ntdll!RtlUserThreadStart () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#4  0x0000000000000000 in ?? ()
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+
+Thread 10 (Thread 4780.0x48ac "wss_rejects_a_trusted_ca_with_the_wrong_hostname"):
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'ModuleNotFoundError'>: No module named 'gdb'
+#0  0x00007ffdce523e44 in ntdll!ZwWaitForAlertByThreadId () from C:\WINDOWS\SYSTEM32\ntdll.dll
+#1  0x00007ffdce499f09 in ntdll!RtlQueryEnvironmentVariable () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#2  0x00007ffdce4974c2 in ntdll!RtlEnterCriticalSection () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#3  0x00007ffdce57d113 in ntdll!RtlRegisterSecureMemoryCacheCallback () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#4  0x00007ffdce534662 in ntdll!RtlIsNonEmptyDirectoryReparsePointAllowed () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#5  0x00007ffdce49c4f9 in ntdll!RtlAllocateHeap () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#6  0x00007ffdcbbcffa6 in ucrtbase!_malloc_base () from C:\WINDOWS\System32\ucrtbase.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#7  0x00007ff6ea7828e6 in OPENSSL_malloc (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+size=32) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\mem.c:255
+#8  0x00007ff6eaa83643 in sk_new (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+comp=0x0) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\stack\stack.c:77
+#9  0x00007ff6eaa836d2 in sk_new_null () at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\stack\stack.c:94
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#10 0x00007ff6eaa7e22d in sk_ASN1_VALUE_new_null () at C:/Users/Administrator/Desktop/workspace/my-websocket-net/target/debug/build/boring-sys2-52575e998c3aa029/out/boringssl/src/include/openssl/asn1t.h:659
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#11 0x00007ff6ea978c74 in asn1_template_noexp_d2i (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+val=0x182c660, in=0x182c670, len=49, tt=0x7ff6eb1933e0 <X509_NAME_ENTRIES_item_tt>, opt=0 '\000', buf=0x0, depth=2) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\asn1\tasn_dec.c:598
+
+Thread 9 (Thread 4780.0x4868 "the_carriers_work_through_a_tls_front_end"):
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'ModuleNotFoundError'>: No module named 'gdb'
+#0  0x00007ffdce499cd3 in ntdll!RtlQueryEnvironmentVariable () from C:\WINDOWS\SYSTEM32\ntdll.dll
+#1  0x00007ffdce4974c2 in ntdll!RtlEnterCriticalSection () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#2  0x00007ffdce57daed in ntdll!RtlRegisterSecureMemoryCacheCallback () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#3  0x00007ffdce53324c in ntdll!RtlIsNonEmptyDirectoryReparsePointAllowed () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#4  0x00007ffdce49b550 in ntdll!RtlGetCurrentServiceSessionId () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#5  0x00007ffdce49a8c1 in ntdll!RtlFreeHeap () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#6  0x00007ffdcbbd208b in ucrtbase!_free_base () from C:\WINDOWS\System32\ucrtbase.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#7  0x00007ff6ea781daa in OPENSSL_free (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+orig_ptr=0x1c7f9b8) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\mem.c:295
+#8  0x00007ff6ea6e4e33 in ASN1_STRING_free (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+str=0x1e8b408) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\asn1\asn1_lib.c:336
+#9  0x00007ff6ea6e843f in ASN1_primitive_free (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+pval=0x1fcad20, it=0x7ff6eb18e9c0 <ASN1_PRINTABLE_it>) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\asn1\tasn_fre.c:207
+#10 0x00007ff6ea6e6ba3 in ASN1_item_ex_free (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+pval=0x1fcad20, it=0x7ff6eb18e9c0 <ASN1_PRINTABLE_it>) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\asn1\tasn_fre.c:93
+#11 0x00007ff6ea6e888e in ASN1_template_free (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+pval=0x1fcad20, tt=0x7ff6eb193460 <X509_NAME_ENTRY_seq_tt+32>) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\asn1\tasn_fre.c:173
+
+Thread 8 (Thread 4780.0x49e8 "https_rejects_a_trusted_ca_with_the_wrong_hostname"):
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'ModuleNotFoundError'>: No module named 'gdb'
+#0  0x00007ff6ea7828f9 in OPENSSL_malloc (size=40) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\mem.c:260
+#1  0x00007ff6eaa83606 in sk_new (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+comp=0x0) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\stack\stack.c:71
+#2  0x00007ff6eaa836d2 in sk_new_null () at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\stack\stack.c:94
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#3  0x00007ff6eaa7e22d in sk_ASN1_VALUE_new_null () at C:/Users/Administrator/Desktop/workspace/my-websocket-net/target/debug/build/boring-sys2-52575e998c3aa029/out/boringssl/src/include/openssl/asn1t.h:659
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#4  0x00007ff6ea978c74 in asn1_template_noexp_d2i (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+val=0x122b6d0, in=0x122b6e0, len=45, tt=0x7ff6eb1933e0 <X509_NAME_ENTRIES_item_tt>, opt=0 '\000', buf=0x0, depth=2) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\asn1\tasn_dec.c:598
+#5  0x00007ff6ea978690 in asn1_template_ex_d2i (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+val=0x122b6d0, in=0x122b6e0, inlen=103, tt=0x7ff6eb1933e0 <X509_NAME_ENTRIES_item_tt>, opt=0 '\000', buf=0x0, depth=2) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\asn1\tasn_dec.c:548
+#6  0x00007ff6ea97675d in asn1_item_ex_d2i (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+pval=0x122b6d0, in=0x122b6e0, len=103, it=0x7ff6eb1933a0 <X509_NAME_ENTRIES_it>, tag=-1, aclass=0, opt=0 '\000', buf=0x0, depth=2) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\asn1\tasn_dec.c:237
+#7  0x00007ff6ea978d28 in asn1_template_noexp_d2i (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+val=0x122b970, in=0x122b978, len=103, tt=0x7ff6eb1934c0 <X509_NAME_INTERNAL_item_tt>, opt=0 '\000', buf=0x0, depth=1) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\asn1\tasn_dec.c:618
+#8  0x00007ff6ea978690 in asn1_template_ex_d2i (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+val=0x122b970, in=0x122b978, inlen=820, tt=0x7ff6eb1934c0 <X509_NAME_INTERNAL_item_tt>, opt=0 '\000', buf=0x0, depth=1) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\asn1\tasn_dec.c:548
+#9  0x00007ff6ea97675d in asn1_item_ex_d2i (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+pval=0x122b970, in=0x122b978, len=820, it=0x7ff6eb193480 <X509_NAME_INTERNAL_it>, tag=-1, aclass=0, opt=0 '\000', buf=0x0, depth=1) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\asn1\tasn_dec.c:237
+#10 0x00007ff6ea6e6ac7 in ASN1_item_ex_d2i (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+pval=0x122b970, in=0x122b978, len=820, it=0x7ff6eb193480 <X509_NAME_INTERNAL_it>, tag=-1, aclass=0, opt=0 '\000', buf=0x0) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\asn1\tasn_dec.c:494
+#11 0x00007ff6eab41466 in x509_name_ex_d2i (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+val=0xdbcc80, in=0x122bb40, len=820, it=0x7ff6eb1934e0 <X509_NAME_it>, opt=0, ctx=0x0) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\x509\x_name.c:206
+
+Thread 7 (Thread 4780.0x29b8 "an_untrusted_tls_front_end_is_refused"):
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'ModuleNotFoundError'>: No module named 'gdb'
+#0  0x00007ffdcbc3caee in ucrtbase!abort () from C:\WINDOWS\System32\ucrtbase.dll
+#1  0x00007ff6ea6fe4e1 in CRYPTO_STATIC_MUTEX_lock_read (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+lock=0x7ff6eab5d460 <built_in_groups_lock>) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\thread_pthread.c:67
+#2  0x00007ff6ea71117a in EC_GROUP_new_by_curve_name (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+nid=415) at C:/Users/Administrator/Desktop/workspace/my-websocket-net/target/debug/build/boring-sys2-52575e998c3aa029/out/boringssl/src/crypto/fipsmodule/ec/ec.c:523
+#3  0x00007ff6ea71280e in EC_KEY_parse_curve_name (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+cbs=0xfffc20) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\ec_extra\ec_asn1.c:338
+#4  0x00007ff6ea9b8b0b in eckey_pub_decode (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+out=0x1bd5b18, params=0xfffc20, key=0xfffc10) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\evp\p_ec_asn1.c:97
+#5  0x00007ff6ea721c5c in EVP_parse_public_key (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+cbs=0xfffc90) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\evp\evp_asn1.c:134
+#6  0x00007ff6ea917680 in bssl::ssl_cert_parse_pubkey (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+in=0xfffd70) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\ssl\ssl_cert.cc:487
+#7  0x00007ff6ea91f3dc in bssl::tls13_process_certificate (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+hs=0x1dc6118, msg=..., allow_anonymous=false) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\ssl\tls13_both.cc:201
+#8  0x00007ff6ea941643 in bssl::do_read_server_certificate (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+hs=0x1dc6118) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\ssl\tls13_client.cc:703
+#9  0x00007ff6ea91b075 in bssl::tls13_client_handshake (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+hs=0x1dc6118) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\ssl\tls13_client.cc:953
+#10 0x00007ff6ea951e18 in bssl::do_tls13 (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+hs=0x1dc6118) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\ssl\handshake_client.cc:921
+#11 0x00007ff6ea914bb5 in bssl::ssl_client_handshake (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+hs=0x1dc6118) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\ssl\handshake_client.cc:1959
+
+Thread 6 (Thread 4780.0x20a4 "wss_rejects_an_untrusted_ca"):
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'ModuleNotFoundError'>: No module named 'gdb'
+#0  0x00007ffdce499cd3 in ntdll!RtlQueryEnvironmentVariable () from C:\WINDOWS\SYSTEM32\ntdll.dll
+#1  0x00007ffdce4974c2 in ntdll!RtlEnterCriticalSection () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#2  0x00007ffdce57d113 in ntdll!RtlRegisterSecureMemoryCacheCallback () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#3  0x00007ffdce534662 in ntdll!RtlIsNonEmptyDirectoryReparsePointAllowed () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#4  0x00007ffdce49c4f9 in ntdll!RtlAllocateHeap () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#5  0x00007ffdcbbcffa6 in ucrtbase!_malloc_base () from C:\WINDOWS\System32\ucrtbase.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#6  0x00007ff6ea7828e6 in OPENSSL_malloc (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+size=24) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\mem.c:255
+#7  0x00007ff6ea6f5c82 in BN_new () at C:/Users/Administrator/Desktop/workspace/my-websocket-net/target/debug/build/boring-sys2-52575e998c3aa029/out/boringssl/src/crypto/fipsmodule/bn/bn.c:76
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#8  0x00007ff6ea6ef238 in BN_bin2bn (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+in=0x7ff6eb202580 <kP256Params> "\377\377\377\377", len=32, ret=0x0) at C:/Users/Administrator/Desktop/workspace/my-websocket-net/target/debug/build/boring-sys2-52575e998c3aa029/out/boringssl/src/crypto/fipsmodule/bn/bytes.c:91
+#9  0x00007ff6ea9b61e3 in ec_group_new_from_data (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+curve=0x7ff6eab58030 <OPENSSL_built_in_curves_storage+112>) at C:/Users/Administrator/Desktop/workspace/my-websocket-net/target/debug/build/boring-sys2-52575e998c3aa029/out/boringssl/src/crypto/fipsmodule/ec/ec.c:455
+#10 0x00007ff6ea7111ae in EC_GROUP_new_by_curve_name (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+nid=415) at C:/Users/Administrator/Desktop/workspace/my-websocket-net/target/debug/build/boring-sys2-52575e998c3aa029/out/boringssl/src/crypto/fipsmodule/ec/ec.c:530
+#11 0x00007ff6ea71280e in EC_KEY_parse_curve_name (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+cbs=0x19fa540) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\ec_extra\ec_asn1.c:338
+
+Thread 5 (Thread 4780.0x1954 "the_websocket_carrier_works_through_a_tls_front_end"):
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'ModuleNotFoundError'>: No module named 'gdb'
+#0  0x00007ffdce49eba9 in ntdll!RtlAllocateHeap () from C:\WINDOWS\SYSTEM32\ntdll.dll
+#1  0x00007ffdce49c4f9 in ntdll!RtlAllocateHeap () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#2  0x00007ffdce57d136 in ntdll!RtlRegisterSecureMemoryCacheCallback () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#3  0x00007ffdce534662 in ntdll!RtlIsNonEmptyDirectoryReparsePointAllowed () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#4  0x00007ffdce49c4f9 in ntdll!RtlAllocateHeap () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#5  0x00007ffdcbbcffa6 in ucrtbase!_malloc_base () from C:\WINDOWS\System32\ucrtbase.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#6  0x00007ff6ea7828e6 in OPENSSL_malloc (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+size=26) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\mem.c:255
+#7  0x00007ff6ea6e534e in ASN1_STRING_set (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+str=0x162c600, _data=0x1a6bc98, len_s=25) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\asn1\asn1_lib.c:286
+#8  0x00007ff6ea6e80eb in ASN1_mbstring_ncopy (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+out=0x162c5f8, in=0x1a6bc98 "e-Szigno TLS Root CA 2023", len=25, inform=4096, mask=8192, minsize=0, maxsize=0) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\asn1\a_mbstr.c:230
+#9  0x00007ff6ea6e7bf9 in ASN1_mbstring_copy (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+out=0x162c5f8, in=0x1a6bc98 "e-Szigno TLS Root CA 2023", len=25, inform=4096, mask=8192) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\asn1\a_mbstr.c:78
+#10 0x00007ff6ea6e55e3 in ASN1_STRING_to_UTF8 (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+out=0x1ac27b0, in=0x1a62d8) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\asn1\a_strex.c:390
+#11 0x00007ff6ea977dfe in asn1_string_canon (Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+out=0x1ac27a8, in=0x1a62d8) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\x509\x_name.c:431
+
+Thread 4 (Thread 4780.0x5348):
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'ModuleNotFoundError'>: No module named 'gdb'
+#0  0x00007ffdce523ea4 in ntdll!ZwWaitForWorkViaWorkerFactory () from C:\WINDOWS\SYSTEM32\ntdll.dll
+#1  0x00007ffdce48b77f in ntdll!RtlInitializeResource () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#2  0x00007ffdcd204cb0 in KERNEL32!BaseThreadInitThunk () from C:\WINDOWS\System32\kernel32.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#3  0x00007ffdce4fedfb in ntdll!RtlUserThreadStart () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#4  0x0000000000000000 in ?? ()
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+
+Thread 3 (Thread 4780.0x1860):
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'ModuleNotFoundError'>: No module named 'gdb'
+#0  0x00007ffdce523ea4 in ntdll!ZwWaitForWorkViaWorkerFactory () from C:\WINDOWS\SYSTEM32\ntdll.dll
+#1  0x00007ffdce48b77f in ntdll!RtlInitializeResource () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#2  0x00007ffdcd204cb0 in KERNEL32!BaseThreadInitThunk () from C:\WINDOWS\System32\kernel32.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#3  0x00007ffdce4fedfb in ntdll!RtlUserThreadStart () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#4  0x0000000000000000 in ?? ()
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+
+Thread 2 (Thread 4780.0x97c):
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'ModuleNotFoundError'>: No module named 'gdb'
+#0  0x00007ffdce523ea4 in ntdll!ZwWaitForWorkViaWorkerFactory () from C:\WINDOWS\SYSTEM32\ntdll.dll
+#1  0x00007ffdce48b77f in ntdll!RtlInitializeResource () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#2  0x00007ffdcd204cb0 in KERNEL32!BaseThreadInitThunk () from C:\WINDOWS\System32\kernel32.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#3  0x00007ffdce4fedfb in ntdll!RtlUserThreadStart () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#4  0x0000000000000000 in ?? ()
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+
+Thread 1 (Thread 4780.0x4e48 "main"):
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'ModuleNotFoundError'>: No module named 'gdb'
+#0  0x00007ffdce523e44 in ntdll!ZwWaitForAlertByThreadId () from C:\WINDOWS\SYSTEM32\ntdll.dll
+#1  0x00007ffdce483a97 in ntdll!RtlCreateTimerQueue () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#2  0x00007ffdce483be4 in ntdll!RtlCreateTimerQueue () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#3  0x00007ffdce483743 in ntdll!RtlWaitOnAddress () from C:\WINDOWS\SYSTEM32\ntdll.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#4  0x00007ffdcc0aec7f in WaitOnAddress () from C:\WINDOWS\System32\KernelBase.dll
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#5  0x00007ff6ea660894 in std::sys::pal::windows::futex::wait_on_address<u8> () at library\std\src\sys\pal\windows/futex.rs:67
+#6  std::sys::pal::windows::futex::futex_wait<u8> () at library\std\src\sys\pal\windows/futex.rs:87
+#7  std::sys::sync::thread_parking::futex::Parker::park_timeout () at library\std\src\sys\sync\thread_parking/futex.rs:75
+#8  std::thread::thread::Thread::park_timeout () at library\std\src\thread/thread.rs:132
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#9  0x00007ff6e8678cef in std::sync::mpmc::context::Context::wait_until () at library\std\src\sync\mpmc/context.rs:133
+#10 std::sync::mpmc::list::{impl#3}::recv::{closure#1}<test::event::CompletedTest> () at library\std\src\sync\mpmc/list.rs:453
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#11 0x00007ff6e8687ffb in std::sync::mpmc::context::{impl#0}::with::{closure#0}<std::sync::mpmc::list::{impl#3}::recv::{closure_env#1}<test::event::CompletedTest>, ()> () at library\std\src\sync\mpmc/context.rs:49

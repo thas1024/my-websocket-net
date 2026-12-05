@@ -1,0 +1,44 @@
+   Compiling wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 36.99s
+     Running unittests src\lib.rs (target\debug\deps\wsnet_node-4a73dbda1eee392b.exe)
+
+running 36 tests
+test http::tests::a_parked_body_without_named_streams_is_never_released ... ok
+test http::tests::a_legacy_post_body_is_its_encoded_bytes_and_none_to_freeze ... ok
+test http::tests::a_record_past_the_post_count_cap_is_preserved ... ok
+test http::tests::a_record_that_crosses_the_post_byte_cap_is_preserved_for_the_next_batch ... ok
+test http::tests::a_parked_body_with_a_live_stream_keeps_its_queue_permit ... ok
+test http::tests::a_full_retry_park_still_serves_an_eligible_fresh_entry_within_a_fixed_cap ... ok
+test http::tests::a_parked_body_is_released_after_the_owner_resets_the_stream ... ok
+test http::tests::a_parked_entry_is_never_overtaken_and_its_records_stay_in_order ... ok
+test http::tests::a_retained_record_leads_the_next_batch_without_waiting ... ok
+test http::tests::an_unfittable_retained_record_is_reported ... ok
+test http::tests::a_spent_ledger_residues_response_records_in_wire_order_without_losing_any ... ok
+test http::tests::an_unfittable_lane_record_is_reported_rather_than_retried ... ok
+test http::tests::an_unpolled_accounted_post_body_charges_nothing_across_retries ... ok
+test http::tests::bind_proof_cannot_outlive_authenticated_session ... ok
+test http::tests::e_c_a_refused_reset_leaves_the_stream_unproven_and_keeps_the_parked_body ... ok
+test http::tests::e1_a_parked_uplink_body_survives_a_plain_local_close_without_reset ... ok
+test http::tests::fetch_context_does_not_expose_url_credentials_or_query ... ok
+test http::tests::a_health_probe_with_an_empty_answer_returns_no_records ... ok
+test http::tests::a_declared_response_past_the_bound_is_refused_without_buffering_it ... ok
+test http::tests::a_response_at_the_transport_batch_cap_is_read_in_full ... ok
+test http::tests::http_bind_preserves_every_record_consumed_by_acceptance ... ok
+test http::tests::liability_http_request_owners_hold_actual_snapshot_resources_until_last_drop ... ok
+test http::tests::the_downlink_poll_reads_the_profile_path_while_every_write_lands_on_the_api_path ... ok
+test http::tests::liability_http_two_real_snapshot_pages_are_independent_request_owners ... ok
+test http::tests::a_streamed_response_past_the_bound_is_refused_mid_stream ... ok
+test http::tests::the_lane_record_carry_is_bounded_and_refuses_past_its_cap ... ok
+test http::tests::the_health_probe_returns_the_records_its_answer_carried ... ok
+test http::tests::the_two_post_lanes_keep_separate_decision_counts ... ok
+test http::tests::a_hedged_session_loads_the_shell_once ... ok
+test http::tests::without_the_prefix_the_bootstrap_is_the_first_request ... ok
+test http::tests::recovery_escapes_a_restricted_keepalive_connection_and_keeps_credentials ... ok
+test http::tests::the_page_load_prefix_runs_before_the_first_carrier_request ... ok
+test http::tests::http_bind_refuses_unaccepted_post_before_spawning_any_carrier ... ok
+test http::tests::the_http_client_does_not_follow_a_redirect ... ok
+test http::tests::an_unfunded_post_batch_waits_instead_of_ending_the_carrier ... ok
+test http::tests::recovery_preserves_private_tls_roots_when_replacing_pool ... ok
+
+test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 204 filtered out; finished in 0.69s
+

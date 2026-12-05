@@ -1,0 +1,18 @@
+2026-11-09T08:47:54.841841Z  INFO wsnet: client admin management page listening addr=127.0.0.1:18446
+2026-11-09T08:47:55.177800Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-09T08:47:55.177928Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=118
+2026-11-09T08:47:55.226175Z  INFO wsnet_node::node: hub session ready hub=hub-a
+2026-11-09T08:47:55.230216Z  INFO wsnet_node::http_inbound: refreshed the HTTP-inbound CA certificate from the existing CA key cert=C:/Users/Administrator/Desktop/workspace/my-websocket-net/runtime-ca/http-inbound-ca.pem
+2026-11-09T08:47:55.231214Z  INFO wsnet_node::node: socks5 listener started listen=127.0.0.1:11080
+2026-11-09T08:47:55.231968Z  INFO wsnet_node::http_inbound: http entry point started listen=127.0.0.1:80
+2026-11-09T08:47:55.232190Z  INFO wsnet_node::http_inbound: https (mitm) entry point started listen=127.0.0.1:443
+2026-11-09T08:47:55.232230Z  INFO wsnet: SOCKS5 listening addr=127.0.0.1:11080
+2026-11-09T08:47:55.232237Z  INFO wsnet: hub session starting hub=hub-a
+2026-11-09T08:47:55.232241Z  INFO wsnet: control endpoint ready endpoint="wsnet-control-Administrator"
+2026-11-09T08:47:55.232332Z  INFO wsnet::client_admin: the client management page is listening; it is a separate port with a separate credential admin=Some(127.0.0.1:18446)
+2026-11-09T09:02:55.205882Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-09T09:02:57.612079Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-09T09:02:57.612218Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=164
+2026-11-09T09:02:57.675291Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-09T09:03:55.429929Z  INFO wsnet_node::hub: the session is proven whole again; back to Ready hub=hub-a
+2026-11-09T09:10:38.380655Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=false

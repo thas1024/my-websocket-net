@@ -1,0 +1,12 @@
+  ok   entry 1 of /enter is a 303 with a ticket, not the raw key — status=303 gate=1794196814.d…
+  ok   entry 2 of /enter is a 303 with a ticket, not the raw key — status=303 gate=1794196814.4…
+  ok   two entries never mint the same ticket — 1794196814.d… / 1794196814.4…
+  ok   an expired ticket gets the failure appearance — status=404
+  ok   the fragment connects the page — ready
+  ok   the fragment is cleared from the address bar — http://127.0.0.1:52819/portal/
+  ok   a successful connect keeps the gate credential in storage — {"hubUrl":"ws://127.0.0.1:52818/ws","keyId":"b-1","nodeId":"browser-1","psk":"<set>","exitService":"web-exit","services":[{"name":"web-exit","kind":"exit","target":""}],"gateKey":"1794196814.472b32ddf0d53c6bcf6c66deea5167f3.044d9c442e8995151ff3735227b6caf3caf807c5df17fe687c90155fde476b22"}
+  ok   a reload refills the gate key — filled
+  ok   a reload reconnects with the stored key — ready
+  ok   no page errors
+GATE KEY PERSIST e2e PASS
+NATIVE_EXIT=0

@@ -1,0 +1,11 @@
+AssertionError [ERR_ASSERTION]: no actual TLS attempt observed
+    at check (C:\Users\Administrator\Desktop\workspace\my-websocket-net\web\e2e\test-native-tls-policy.cjs:59:5)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async C:\Users\Administrator\Desktop\workspace\my-websocket-net\web\e2e\test-native-tls-policy.cjs:75:5 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}

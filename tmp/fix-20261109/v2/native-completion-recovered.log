@@ -1,0 +1,18 @@
+{
+  "debt-contract": 0,
+  "recovery-after-1": 0,
+  "recovery-after-2": 0,
+  "recovery-after-3": 0,
+  "recovery-after-4": 0,
+  "recovery-after-5": 0,
+  "debt-libraries": 0,
+  "carriers-remaining": 0,
+  "debt-r08": 0,
+  "debt-strict-lint": 0
+}{
+  "native_exit": 0,
+  "tested_rust_input_drift": 0,
+  "source_drift": 0,
+  "source_files": 380,
+  "hub_sha256": "00931f843d4ffc13ec1c750850ef4f94d8b06f549a87c776bf5c7130fdae654d"
+}

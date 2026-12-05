@@ -1,0 +1,309 @@
+
+=== camo regression gate: 15 decrypted requests ===
+
+-- POST /api/events
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   origin: https://wsnet.thas.cc:60787
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://wsnet.thas.cc:60787/
+   accept-language: en-US,en;q=0.9
+   authorization: Bearer 1795332430.c390b15118f88b2ba71695ea22d5d160.51cb337e55f06abfeeece8b6ee5251ad8d83c18cf7251fab47a1d744ee9f172d
+   content-length: 716
+   host: wsnet.thas.cc:60787
+
+-- POST /api/events
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   origin: https://wsnet.thas.cc:60787
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://wsnet.thas.cc:60787/
+   accept-language: en-US,en;q=0.9
+   cookie: session=Ac3Ixvq4sj5q655E6jnOcj/2lQ864c9dm1KPXaegrAGMopKEioOvCXfqKn7BXDwzWgAAAABrAUfsB5uzFhIIcdXl1ppH/CGaP+/7tIezWsWj3u9TIbi0QlM=
+   authorization: Bearer 1795332430.c390b15118f88b2ba71695ea22d5d160.51cb337e55f06abfeeece8b6ee5251ad8d83c18cf7251fab47a1d744ee9f172d
+   content-length: 28
+   host: wsnet.thas.cc:60787
+
+-- GET /api/stream
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: text/event-stream
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://wsnet.thas.cc:60787/
+   accept-language: en-US,en;q=0.9
+   cookie: session=Ac3Ixvq4sj5q655E6jnOcj9MaO2iA36hv7ih7+UR5rly4XUWSMskf17Zn7s8N64PEQAAAABrAUfssDR44tyE1+JESA4lkD3rBYapKTgNh8HH9E8HoRnX6J4=
+   authorization: Bearer 1795332430.c390b15118f88b2ba71695ea22d5d160.51cb337e55f06abfeeece8b6ee5251ad8d83c18cf7251fab47a1d744ee9f172d
+   host: wsnet.thas.cc:60787
+
+-- POST /api/events
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://wsnet.thas.cc:60787
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://wsnet.thas.cc:60787/
+   accept-language: en-US,en;q=0.9
+   cookie: session=Ac3Ixvq4sj5q655E6jnOcj/kAZfvnxuISnzkaMSPeKbbd4pJrHvSe5kokCJT4d4SmAAAAABrAUfsVdz+3I5QRM5ImE2QJPAceqwNQulpeMrWkdFTn8fVjZ8=
+   authorization: Bearer 1795332430.c390b15118f88b2ba71695ea22d5d160.51cb337e55f06abfeeece8b6ee5251ad8d83c18cf7251fab47a1d744ee9f172d
+   content-length: 568
+   host: wsnet.thas.cc:60787
+
+-- POST /api/events
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://wsnet.thas.cc:60787
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://wsnet.thas.cc:60787/
+   accept-language: en-US,en;q=0.9
+   cookie: session=Ac3Ixvq4sj5q655E6jnOcj/aKUuBwR2ozh3DEk+9VJYcplgTverBqBm07JwrNOB4ywAAAABrAUft3Ww5mqzfYuC7j9Qar4xxEIqGLpiFb5DB9KR53co8gAw=
+   authorization: Bearer 1795332430.c390b15118f88b2ba71695ea22d5d160.51cb337e55f06abfeeece8b6ee5251ad8d83c18cf7251fab47a1d744ee9f172d
+   content-length: 640
+   host: wsnet.thas.cc:60787
+
+-- POST /api/events
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://wsnet.thas.cc:60787
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://wsnet.thas.cc:60787/
+   accept-language: en-US,en;q=0.9
+   cookie: session=Ac3Ixvq4sj5q655E6jnOcj/uIJ4qePksPpVcHC1ItUuBEP44yGWpk7TDTGGWiLoQagAAAABrAUftqFQD5RZw7RrfO2vZY8X8reTJcRt7BYuWvX9jIrCAmhE=
+   authorization: Bearer 1795332430.c390b15118f88b2ba71695ea22d5d160.51cb337e55f06abfeeece8b6ee5251ad8d83c18cf7251fab47a1d744ee9f172d
+   content-length: 684
+   host: wsnet.thas.cc:60787
+
+-- POST /api/events
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://wsnet.thas.cc:60787
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://wsnet.thas.cc:60787/
+   accept-language: en-US,en;q=0.9
+   cookie: session=Ac3Ixvq4sj5q655E6jnOcj/Ey1cSNdt728jrFy/5vKKmNZwwNarB62QwQesQqHHAvAAAAABrAUfutOqlOnb4mbd0gY6FQ+FLXzELlL6W0ZCN305wYhOgjWo=
+   authorization: Bearer 1795332430.c390b15118f88b2ba71695ea22d5d160.51cb337e55f06abfeeece8b6ee5251ad8d83c18cf7251fab47a1d744ee9f172d
+   content-length: 336
+   host: wsnet.thas.cc:60787
+
+-- POST /api/events
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://wsnet.thas.cc:60787
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://wsnet.thas.cc:60787/
+   accept-language: en-US,en;q=0.9
+   cookie: session=Ac3Ixvq4sj5q655E6jnOcj++gbX3SyjFlnVPR7fPPiCljE8svSZjNOE5z0z+Gn6IwgAAAABrAUfuIuFed5DhVLJRxSOWmza03XxSsksCBzxYVQeWIXxrHM0=
+   authorization: Bearer 1795332430.c390b15118f88b2ba71695ea22d5d160.51cb337e55f06abfeeece8b6ee5251ad8d83c18cf7251fab47a1d744ee9f172d
+   content-length: 848
+   host: wsnet.thas.cc:60787
+
+-- POST /api/events
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://wsnet.thas.cc:60787
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://wsnet.thas.cc:60787/
+   accept-language: en-US,en;q=0.9
+   cookie: session=Ac3Ixvq4sj5q655E6jnOcj+7nuyq+Fnn/inRRNS6G1L3MGrQEwAJOe8KgIqHnpKFjwAAAABrAUfvX7xQUcl0MIN0Kdzqx16Rm8yy7ZURS7QhUSyoohNDqSA=
+   authorization: Bearer 1795332430.c390b15118f88b2ba71695ea22d5d160.51cb337e55f06abfeeece8b6ee5251ad8d83c18cf7251fab47a1d744ee9f172d
+   content-length: 544
+   host: wsnet.thas.cc:60787
+
+-- POST /api/events
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://wsnet.thas.cc:60787
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://wsnet.thas.cc:60787/
+   accept-language: en-US,en;q=0.9
+   cookie: session=Ac3Ixvq4sj5q655E6jnOcj8iOkkKstYZe2oUkkAh7qPSwIFBfEL6GyaZXvYlo9BTCQAAAABrAUfv4FHE8hI0kE4qH5fYnpDU8wXjs1FfOXAdjWcje4mwfzc=
+   authorization: Bearer 1795332430.c390b15118f88b2ba71695ea22d5d160.51cb337e55f06abfeeece8b6ee5251ad8d83c18cf7251fab47a1d744ee9f172d
+   content-length: 324
+   host: wsnet.thas.cc:60787
+
+-- POST /api/events
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://wsnet.thas.cc:60787
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://wsnet.thas.cc:60787/
+   accept-language: en-US,en;q=0.9
+   cookie: session=Ac3Ixvq4sj5q655E6jnOcj8zWqHz+sYKFAGEkzV7eyRJ1QhrcyQyZXaCkc0K3W3CPwAAAABrAUfwBUf67cUZXp+5pTRaBEjA1Rk6ht0te5GN3Jp9Z7q0MIw=
+   authorization: Bearer 1795332430.c390b15118f88b2ba71695ea22d5d160.51cb337e55f06abfeeece8b6ee5251ad8d83c18cf7251fab47a1d744ee9f172d
+   content-length: 380
+   host: wsnet.thas.cc:60787
+
+-- POST /api/events
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://wsnet.thas.cc:60787
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://wsnet.thas.cc:60787/
+   accept-language: en-US,en;q=0.9
+   cookie: session=Ac3Ixvq4sj5q655E6jnOcj/LPpDSDkhGVf9Trqa29+KdKOW8+Qtg0WIO7roPWnXEEQAAAABrAUfwAr7rL+RFkyndrUk8ZwyMz7afQ+B1u5g+/J0+o3MKJrw=
+   authorization: Bearer 1795332430.c390b15118f88b2ba71695ea22d5d160.51cb337e55f06abfeeece8b6ee5251ad8d83c18cf7251fab47a1d744ee9f172d
+   content-length: 728
+   host: wsnet.thas.cc:60787
+
+-- POST /api/events
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://wsnet.thas.cc:60787
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://wsnet.thas.cc:60787/
+   accept-language: en-US,en;q=0.9
+   cookie: session=Ac3Ixvq4sj5q655E6jnOcj895xW27nUPCly9vvbHUEQ3UVfY9zLfnf13PLJrLbLN8wAAAABrAUfxD2RZplR6IX7C5gjeES2ERcEHzaVrm3hq5eGVQWR8dXw=
+   authorization: Bearer 1795332430.c390b15118f88b2ba71695ea22d5d160.51cb337e55f06abfeeece8b6ee5251ad8d83c18cf7251fab47a1d744ee9f172d
+   content-length: 636
+   host: wsnet.thas.cc:60787
+
+-- POST /api/events
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://wsnet.thas.cc:60787
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://wsnet.thas.cc:60787/
+   accept-language: en-US,en;q=0.9
+   cookie: session=Ac3Ixvq4sj5q655E6jnOcj98H/4zra1XYTO3gVQ0y07eHj+zXqETKk+SoC4l9gMAVgAAAABrAUfxYANMZF8JYfKEjI3rV8Nn5vXf8uUeS6A+LinmAKPQsXU=
+   authorization: Bearer 1795332430.c390b15118f88b2ba71695ea22d5d160.51cb337e55f06abfeeece8b6ee5251ad8d83c18cf7251fab47a1d744ee9f172d
+   content-length: 436
+   host: wsnet.thas.cc:60787
+
+-- POST /api/events
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://wsnet.thas.cc:60787
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://wsnet.thas.cc:60787/
+   accept-language: en-US,en;q=0.9
+   cookie: session=Ac3Ixvq4sj5q655E6jnOcj8e9peGymaxuSHbnK2uTY8eht60o5PP1nyXBSaRh//1sgAAAABrAUg979xPn7DwC+LM8/WElXYFutp3bv8DS8xwg0NeU4WbVhY=
+   authorization: Bearer 1795332430.c390b15118f88b2ba71695ea22d5d160.51cb337e55f06abfeeece8b6ee5251ad8d83c18cf7251fab47a1d744ee9f172d
+   content-length: 592
+   host: wsnet.thas.cc:60787
+
+-- hub stderr --
+2026-11-21T07:27:06.647307Z  INFO wsnet::hub: wsnet Hub listening; nginx is expected to terminate TLS in front of this address hub="hub-a" listen=127.0.0.1:60784
+2026-11-21T07:27:06.647536Z  INFO wsnet::hub: the built-in browser client and downloads are served under /portal/ and /download/
+2026-11-21T07:27:10.914871Z DEBUG wsnet_hub::hub: session authenticated node=camo-1 session=cdc8c6fab8b23e6aeb9e44ea39ce723f
+2026-11-21T07:27:10.924587Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=camo-1 winner_attempt=9ed07b8f1bb9b56571f0b5c27c68bb65 group=aca646194c11dd97b9f88762bbc0399b
+2026-11-21T07:27:11.158736Z DEBUG wsnet_session::engine: issued a proof round round=1 cut=0 seen=0
+2026-11-21T07:27:11.164551Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=cdc8c6fab8b23e6aeb9e44ea39ce723f round=1 cut=1
+2026-11-21T07:27:12.159078Z DEBUG wsnet_session::engine: issued a proof round round=2 cut=1 seen=1
+2026-11-21T07:27:12.165303Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=cdc8c6fab8b23e6aeb9e44ea39ce723f round=2 cut=2
+2026-11-21T07:27:13.159138Z DEBUG wsnet_session::engine: issued a proof round round=3 cut=2 seen=2
+2026-11-21T07:27:13.163842Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=cdc8c6fab8b23e6aeb9e44ea39ce723f round=3 cut=3
+2026-11-21T07:27:14.159238Z DEBUG wsnet_session::engine: issued a proof round round=4 cut=3 seen=3
+2026-11-21T07:27:14.164959Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=cdc8c6fab8b23e6aeb9e44ea39ce723f round=4 cut=4
+2026-11-21T07:27:15.407895Z DEBUG wsnet_session::engine: issued a proof round round=5 cut=4 seen=4
+2026-11-21T07:27:15.412616Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=cdc8c6fab8b23e6aeb9e44ea39ce723f round=5 cut=5
+
+  ok   the client reached the Hub through the mitm at all — 15 decrypted request(s)
+ FAIL  the shell load shows up as a document navigation — 0 document request(s)
+  ok   carrier traffic accumulated beyond the shell — 15 request(s) in the 120s window
+  ok   1. no user-agent carries the product name
+  ok   2. every header name is a standard browser header
+  ok   3. no x-wsnet-gate literal and no raw gate key
+  ok   7. dest=document always rides mode=navigate
+  ok   16. API requests carry a consistent same-origin fetch context — 15 API request(s), 0 invalid context(s)
+ FAIL  8. Cookie replays both the site sid and the opaque session proof — 14 cookie header(s), 0 with sid, 14 with the proof
+  ok   9. shell answers carry Set-Cookie, ETag and Last-Modified — status=200 set-cookie=sid=88f7740bd1fe8f4166e4dcfa3503b147; Path=/; Max-Age=86400; SameSite=Lax etag="8d692fa7d1ebe0525bcfd4b3acb8d97d8b62a20f6390fdca865d022e6d78f24c" last-modified=Tue, 17 Nov 2026 10:51:00 GMT
+  ok   10. a matching If-None-Match returns a bodiless 304 — status=304 body=0B
+ FAIL  11. Host is the first header on >=95% of requests — 0/15 host-first; first={"sec-ch-ua":15}
+  ok   12. UA-CH trio is present on >=95% of requests — sec-ch-ua=15/15 sec-ch-ua-mobile=15/15 sec-ch-ua-platform=15/15
+  ok   12b. sec-ch-ua major version matches the pinned User-Agent — UA major=156; 15 sec-ch-ua value(s); first="Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+  ok   12c. no connection-specific headers on any request (h2-safe) — 15 request(s) checked
+  ok   14. the unauthenticated 401 names a neutral realm — status=401 www-authenticate=Basic realm="restricted", charset="UTF-8"
+  ok   15. /enter 303 fragment is a short-lived ticket, not the raw gate key — status=303/303 frag1=690a84919e73(108B) frag2=b868ff5be017(108B) basic=200 query=101 forged=404
+  ok   4. idle-window max_idle ≥ 10 s — max_gap=76.05s over 15 requests / 120s
+  ok   4b. no fixed 20 s metronome (gap clustering + max_idle ≥ 30 s) — gaps=14 clustered@20s±10%=0 cluster_frac=0.000 max_gap=76.05s window=120s [30 s guard: pre 20.007 s / post 54.052 s; NEW tightening, NOT 4's 10 s line]
+  DEFER 13. reconnect spacing has no stable period — needs >=5 real reconnect samples in a >=250 s window; this idle window is 120s and no disconnect was manufactured (plan §4 R2 A5)
+  skip  5. uplink record-size entropy ≥ 4 bit — TODO: enable with C3.2
+  skip  6. ClientHello Chrome profile (GREASE/PQ/size/extension shape) — TODO: enable with R4; rewrite the assertion, do not just change a threshold
+
+=== exported capture evidence: C:\Users\Administrator\Desktop\workspace\my-websocket-net\tmp\v29-fix-20261121\realdomain-final\export ===
+
+capture_profile=idle window=120s profile_skips=0 failures=3

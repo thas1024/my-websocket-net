@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>标签页助手</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --fg: #16181d;
+        --muted: #5b6270;
+        --line: #dfe3ea;
+        --accent: #1f6feb;
+        --ok: #1a7f37;
+        --warn: #9a6700;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #16181d;
+          --fg: #e6e9ef;
+          --muted: #9aa3b2;
+          --line: #2b303a;
+          --accent: #4c8dff;
+          --ok: #4ac26b;
+          --warn: #d29922;
+        }
+      }
+      body {
+        margin: 0;
+        padding: 12px 14px 14px;
+        width: 340px;
+        background: var(--bg);
+        color: var(--fg);
+        font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      h1 {
+        margin: 0 0 2px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      p.lead {
+        margin: 0 0 10px;
+        color: var(--muted);
+        font-size: 11.5px;
+      }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 9px 10px;
+        margin-bottom: 9px;
+      }
+      .card h2 {
+        margin: 0 0 4px;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .origin {
+        font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+        font-size: 12px;
+        word-break: break-all;
+      }
+      .state {
+        font-size: 11.5px;
+        margin-top: 2px;
+      }
+      .state.ok {
+        color: var(--ok);
+      }
+      .state.warn {
+        color: var(--warn);
+      }
+      button {
+        margin-top: 7px;
+        padding: 4px 10px;
+        font: inherit;
+        font-size: 12px;
+        color: var(--fg);
+        background: transparent;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      button.primary {
+        color: #fff;
+        background: var(--accent);
+        border-color: transparent;
+      }
+      button:hover {
+        border-color: var(--accent);
+      }
+      ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      li {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 3px 0;
+      }
+      li + li {
+        border-top: 1px solid var(--line);
+      }
+      li button {
+        margin: 0;
+        flex: none;
+      }
+      .empty {
+        color: var(--muted);
+        font-size: 11.5px;
+      }
+      footer {
+        color: var(--muted);
+        font-size: 11px;
+        border-top: 1px solid var(--line);
+        padding-top: 8px;
+      }
+      code {
+        font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>标签页助手</h1>
+    <p class="lead">
+      受信任的站点可以把本浏览器当作跨站点的连接使用。除此之外谁都不行。
+    </p>
+
+    <div class="card">
+      <h2>当前标签页</h2>
+      <div class="origin" id="here">—</div>
+      <div class="state" id="here-state" data-state="idle"></div>
+      <button id="here-btn" hidden></button>
+    </div>
+
+    <div class="card">
+      <h2>本标签页的连接</h2>
+      <div class="state" id="arm-state" data-state="probing">正在检查…</div>
+      <div class="empty" id="arm-detail"></div>
+    </div>
+
+    <div class="card">
+      <h2>后台会话</h2>
+      <div class="state" id="bg-state" data-state="probing">正在检查…</div>
+      <div class="empty" id="bg-detail"></div>
+      <button id="bg-stop" hidden>停止</button>
+    </div>
+
+    <div class="card">
+      <h2>请求的访问权限</h2>
+      <ul id="pending"></ul>
+      <div class="empty" id="pending-empty">没有等待中的请求。</div>
+    </div>
+
+    <div class="card">
+      <h2>受信任的站点</h2>
+      <ul id="trusted"></ul>
+      <div class="empty" id="trusted-empty">还没有。</div>
+    </div>
+
+    <footer>
+      <code>127.0.0.1</code>、<code>localhost</code> 和 <code>portal.local</code>
+      自动受信任——它们就是这台机器本身。
+    </footer>
+
+    <script src="./popup.js"></script>
+  </body>
+</html>

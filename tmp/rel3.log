@@ -1,0 +1,5 @@
+   Compiling wsnet-hub v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub)
+   Compiling wsnet-forward v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-forward)
+   Compiling wsnet-node v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+   Compiling wsnet v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\bins\wsnet)
+    Finished `release` profile [optimized] target(s) in 3m 36s

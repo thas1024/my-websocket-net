@@ -1,0 +1,13 @@
+portal      : http://127.0.0.1:8090/
+serving     : compiled into this binary
+bootstrap   : /bootstrap.json (hub http://127.0.0.1:18471, node local-1, key local-1)
+stop        : Ctrl-C
+state      : error
+hub field  : ws://127.0.0.1:18471/ws (derived from the https URL in client.toml)
+node field : local-1
+psk length : 64
+log tail   : wasm 核心已加载 | 连接参数来自 wsnet 门户——开始连接 | 载体已连接：ws://127.0.0.1:18471/ws | 连接失败：Hub carrier closed (code=1000, reason=none)
+E2E FAIL
+console errors: [
+  'Failed to load resource: the server responded with a status of 404 (Not Found)'
+]

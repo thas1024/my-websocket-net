@@ -1,0 +1,72 @@
+{
+  "candidate": "wreq=0.15.3; no wreq-util",
+  "checks": [
+    {
+      "name": "untrusted_certificate_rejected",
+      "passed": true
+    },
+    {
+      "name": "wrong_hostname_rejected",
+      "passed": true
+    },
+    {
+      "bytes": 3909,
+      "name": "get",
+      "sample": 0,
+      "sha256": "89bda8edb425129e417fe61dfd8f654cc7965e8e49d519fe7157a9387175d86c",
+      "status": 200,
+      "version": "HTTP/2.0"
+    },
+    {
+      "bytes": 3909,
+      "name": "get",
+      "sample": 1,
+      "sha256": "89bda8edb425129e417fe61dfd8f654cc7965e8e49d519fe7157a9387175d86c",
+      "status": 200,
+      "version": "HTTP/2.0"
+    },
+    {
+      "bytes": 3909,
+      "name": "get",
+      "sample": 2,
+      "sha256": "89bda8edb425129e417fe61dfd8f654cc7965e8e49d519fe7157a9387175d86c",
+      "status": 200,
+      "version": "HTTP/2.0"
+    },
+    {
+      "bytes": 65536,
+      "name": "stream_post",
+      "passed": true,
+      "server_first_to_last_ms": 813,
+      "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+    },
+    {
+      "first_ms": 2,
+      "name": "sse_streaming",
+      "passed": true,
+      "total_ms": 1505
+    },
+    {
+      "cancelled_before": 0,
+      "name": "drop_stream_then_reuse",
+      "passed": true,
+      "server_cancellation_evidence": {
+        "cancelled": 1
+      }
+    },
+    {
+      "bad_accept_rejected": true,
+      "bytes_each_direction": 65536,
+      "limits": "isolated socket adapter, no product auth/accounting validation; resumption checked in raw capture",
+      "name": "wreq_upgrade_existing_tungstenite",
+      "ordered_messages": 4,
+      "passed": true,
+      "peer_close": true,
+      "ping_pong": true,
+      "same_client_second_TLS_connection": true,
+      "untrusted_and_wrong_hostname_rejected": true
+    }
+  ],
+  "passed": true,
+  "profile": "observed Edge157 TLS/H2, independently authored, not a product preset"
+}

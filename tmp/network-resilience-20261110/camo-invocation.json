@@ -1,0 +1,7 @@
+{
+  "window_seconds": 90,
+  "profile": "idle",
+  "endpoint_name_only": "wsnet-resilience-camo-20261110",
+  "os_principal_unchanged": true,
+  "purpose": "isolate task IPC from existing Client; default_endpoint reads USERNAME"
+}

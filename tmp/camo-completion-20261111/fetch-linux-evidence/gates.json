@@ -1,0 +1,67 @@
+[
+  {
+    "name": "node-lib",
+    "args": [
+      "cargo",
+      "+1.88.0",
+      "test",
+      "--locked",
+      "--offline",
+      "-j2",
+      "-p",
+      "wsnet-node",
+      "--lib"
+    ],
+    "native": 0,
+    "seconds": 107.9903256893158,
+    "source_unchanged": true
+  },
+  {
+    "name": "carriers",
+    "args": [
+      "cargo",
+      "+1.88.0",
+      "test",
+      "--locked",
+      "--offline",
+      "-j2",
+      "-p",
+      "wsnet-node",
+      "--test",
+      "recovery",
+      "--test",
+      "carrier_grace",
+      "--test",
+      "ws_carrier",
+      "--test",
+      "tls_front",
+      "--test",
+      "post_lanes",
+      "--test",
+      "supervisor"
+    ],
+    "native": 0,
+    "seconds": 144.50433230400085,
+    "source_unchanged": true
+  },
+  {
+    "name": "strict-lint",
+    "args": [
+      "cargo",
+      "+1.88.0",
+      "clippy",
+      "--locked",
+      "--offline",
+      "-j2",
+      "-p",
+      "wsnet-node",
+      "--all-targets",
+      "--",
+      "-D",
+      "warnings"
+    ],
+    "native": 101,
+    "seconds": 22.506038904190063,
+    "source_unchanged": true
+  }
+]

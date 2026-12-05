@@ -1,0 +1,19 @@
+{"kind":"rig_mark","t_ms":14,"label":"hosts_appended","line":"127.0.0.1 wsnet.thas.cc"}
+{"kind":"rig_mark","t_ms":19,"label":"proxies_cleared","keys":["http_proxy","HTTP_PROXY","https_proxy","HTTPS_PROXY","all_proxy","ALL_PROXY"]}
+{"kind":"rig_mark","t_ms":243,"label":"proxy_ready","tee":8443,"mitm":8444,"out_rel":"..\\portal-idle-rig\\out-1794053611758-17956"}
+{"kind":"rig_mark","t_ms":1463,"label":"credential_mode","mode":"context-level Authorization (rig-side equivalent of /enter Basic credential cache)","product_changed":false,"note":"fragment #gate= is never sent to the server; front_door answers a credential-less /portal/ with a same-shape 404, not a 401 challenge"}
+{"kind":"rig_mark","t_ms":1881,"label":"edge_started","version":"156.0.4314.58","headful":true}
+{"kind":"portal_document","t_ms":2075,"status":200,"url":"https://wsnet.thas.cc:8443/portal/"}
+{"kind":"request","t_ms":2116,"method":"GET","url":"https://wsnet.thas.cc:8443/portal/main.js"}
+{"kind":"response","t_ms":2292,"status":200,"url":"https://wsnet.thas.cc:8443/portal/main.js"}
+{"kind":"request","t_ms":2451,"method":"GET","url":"https://wsnet.thas.cc:8443/api/peers"}
+{"kind":"rig_mark","t_ms":2456,"label":"navigation_done","url":"https://wsnet.thas.cc:8443/portal/#gate=<redacted>"}
+{"kind":"rig_mark","t_ms":2487,"label":"load_proof","portal_document_status":200,"main_js_200":true,"api_peers_get_count":1,"api_peers_last_status":null,"gate_key_field_set":false,"gate_key_field_matches":false,"credential_mode":"context-level Authorization (rig-side; product unchanged)","note":"portal_document_status===200 is an additional STRICTER gate added after the two failed before runs (same-shape 404 would make main.js /api/peers structurally absent). gate_key_field_* and api_peers_get_count are a SNAPSHOT taken right after navigation, before the async loadCore() fills the field (main.js:248-292, whose own comment says the first refreshPeers runs at module load before the key is filled); a false/1/null there is timing, not a product defect, and is NOT the full-window count (see http.log / api-peers-all.jsonl)"}
+{"kind":"rig_mark","t_ms":2493,"label":"idle_start","wall":1794053614254}
+{"kind":"api_peers_response","t_ms":2555,"status":200,"url":"https://wsnet.thas.cc:8443/api/peers"}
+{"kind":"request","t_ms":2762,"method":"GET","url":"https://wsnet.thas.cc:8443/api/peers"}
+{"kind":"api_peers_response","t_ms":2786,"status":200,"url":"https://wsnet.thas.cc:8443/api/peers"}
+{"kind":"rig_mark","t_ms":122501,"label":"idle_end","wall":1794053734262,"elapsed_ms":120008}
+{"kind":"rig_mark","t_ms":124056,"label":"edge_closed"}
+{"kind":"rig_mark","t_ms":124370,"label":"proxy_stopped"}
+{"kind":"rig_mark","t_ms":124387,"label":"done"}

@@ -1,0 +1,17 @@
+    Checking wsnet-node v0.2.0 (/root/wsnet-fetch-headers-20261111/source/crates/wsnet-node)
+error: variables can be used directly in the `format!` string
+    --> crates/wsnet-node/tests/r14_front.rs:1427:13
+     |
+1427 | /             assert_eq!(
+1428 | |                 &fields[0], prior_connection,
+1429 | |                 "all {} requests reuse the same TCP connection",
+1430 | |                 label
+1431 | |             );
+     | |_____________^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#uninlined_format_args
+     = note: `-D clippy::uninlined-format-args` implied by `-D warnings`
+     = help: to override `-D warnings` add `#[allow(clippy::uninlined_format_args)]`
+
+error: could not compile `wsnet-node` (test "r14_front") due to 1 previous error
+warning: build failed, waiting for other jobs to finish...

@@ -1,0 +1,11 @@
+  ok   an unkeyed portal document request is a missing path — status 404
+  ok   the keyed portal request is served — status 200
+  ok   the portal is served with real MIME types, not opaque bytes
+  ok   the browser reaches Ready through the gate — ready
+  ok   the gated session is handed to the extension — running
+  ok   a gated Hub can be killed
+  ok   the background session reconnects with the same gate key — old binds=3, new binds=1
+  ok   it reports a live session with no portal tab open — "已就绪（代理生效）"
+  ok   Stop still stops a gated session
+  ok   Stop forgets the stored gate key with the rest
+GATE e2e PASS

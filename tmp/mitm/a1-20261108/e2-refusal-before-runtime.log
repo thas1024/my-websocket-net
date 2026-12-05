@@ -1,0 +1,21 @@
+   Compiling wsnet-session v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 15.77s
+     Running unittests src\lib.rs (target\debug\deps\wsnet_session-0ef2afbca3aa615a.exe)
+
+running 1 test
+
+thread 'engine::tests::refused_legacy_control_preserves_packet_number' (2140) panicked at crates\wsnet-session\src\engine.rs:9491:9:
+assertion `left == right` failed: refusal must precede sealing
+  left: Some(34)
+ right: Some(14)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test engine::tests::refused_legacy_control_preserves_packet_number ... FAILED
+
+failures:
+
+failures:
+    engine::tests::refused_legacy_control_preserves_packet_number
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 234 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p wsnet-session --lib`

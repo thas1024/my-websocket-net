@@ -1,0 +1,81 @@
+{
+  "kind": "real-Edge-local-h2-origin-forwarding-the-Hub-public-site",
+  "certificateScope": "throwaway browser exact lab leaf SPKI; system trust unchanged",
+  "responses": [
+    {
+      "sample": 0,
+      "url": "https://lab.wsnet.invalid:34665/",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "sample": 0,
+      "url": "https://lab.wsnet.invalid:34665/style.css",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "sample": 0,
+      "url": "https://lab.wsnet.invalid:34665/app.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "sample": 0,
+      "url": "https://lab.wsnet.invalid:34665/favicon.ico",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "sample": 1,
+      "url": "https://lab.wsnet.invalid:34665/",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "sample": 1,
+      "url": "https://lab.wsnet.invalid:34665/style.css",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "sample": 1,
+      "url": "https://lab.wsnet.invalid:34665/app.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "sample": 1,
+      "url": "https://lab.wsnet.invalid:34665/favicon.ico",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "sample": 2,
+      "url": "https://lab.wsnet.invalid:34665/",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "sample": 2,
+      "url": "https://lab.wsnet.invalid:34665/app.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "sample": 2,
+      "url": "https://lab.wsnet.invalid:34665/style.css",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "sample": 2,
+      "url": "https://lab.wsnet.invalid:34665/favicon.ico",
+      "status": 200,
+      "protocol": "h2"
+    }
+  ],
+  "version": "157.0.4341.42",
+  "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+  "passed": true
+}

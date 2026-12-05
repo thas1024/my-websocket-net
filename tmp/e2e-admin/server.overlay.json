@@ -1,0 +1,9 @@
+{
+  "relay_allow": [
+    "local-1"
+  ],
+  "decoy_site": "ai-relay",
+  "gate_protect_portal": true,
+  "gate_enter": false,
+  "gate_expose_peers": false
+}

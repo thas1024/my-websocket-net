@@ -1,0 +1,83 @@
+   Compiling wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 17.37s
+     Running tests\carrier_grace.rs (target\debug\deps\carrier_grace-baeb0d9c29c88fd5.exe)
+
+running 1 test
+2026-11-12T04:28:18.333648Z DEBUG wsnet_node::hub: carrier bound carrier="ws" generation=1
+2026-11-12T04:28:18.334715Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-grace
+2026-11-12T04:28:18.334861Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-grace candidate_count=1 hedge_after_ms=250 elapsed_ms=31
+2026-11-12T04:28:18.336775Z DEBUG wsnet_node::hub: session state changed hub=hub-grace state=Binding
+2026-11-12T04:28:18.336881Z DEBUG wsnet_node::hub: session state changed hub=hub-grace state=HelloPending
+2026-11-12T04:28:18.339445Z DEBUG wsnet_node::hub: session state changed hub=hub-grace state=Ready
+2026-11-12T04:28:18.339680Z DEBUG wsnet_node::hub: hub peer list received hub=hub-grace services=0
+2026-11-12T04:28:18.356438Z  INFO wsnet_node::node: hub session ready hub=hub-grace
+2026-11-12T04:28:18.357092Z  INFO wsnet_node::node: socks5 listener started listen=127.0.0.1:35990
+2026-11-12T04:28:18.363394Z DEBUG wsnet_node::hub: stream is ready stream=1
+2026-11-12T04:28:18.368419Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-grace carrier="ws" generation=1 uplink_capable=true degraded=true
+2026-11-12T04:28:18.368551Z DEBUG wsnet_node::hub: session state changed hub=hub-grace state=Degraded
+2026-11-12T04:28:18.383668Z DEBUG wsnet_node::hub: a re-bind attempt failed hub=hub-grace error=transport: the hub answered the health check with 503 Service Unavailable
+2026-11-12T04:28:18.383960Z DEBUG wsnet_node::hub: a re-bind attempt failed hub=hub-grace error=transport: the hub answered the health check with 503 Service Unavailable
+2026-11-12T04:28:18.588383Z DEBUG wsnet_node::hub: no uplink-capable carrier; dropping an outbound envelope hub=hub-grace
+2026-11-12T04:28:18.837438Z DEBUG wsnet_node::hub: no uplink-capable carrier; dropping an outbound envelope hub=hub-grace
+2026-11-12T04:28:18.837818Z DEBUG wsnet_node::hub: no uplink-capable carrier; dropping an outbound envelope hub=hub-grace
+2026-11-12T04:28:19.837907Z DEBUG wsnet_node::hub: no uplink-capable carrier; dropping an outbound envelope hub=hub-grace
+2026-11-12T04:28:19.842224Z DEBUG wsnet_node::hub: a re-bind attempt failed hub=hub-grace error=transport: websocket upgrade refused: expected HTTP/1.1 101
+2026-11-12T04:28:19.842380Z DEBUG wsnet_node::hub: a re-bind attempt failed hub=hub-grace error=transport: websocket upgrade refused: expected HTTP/1.1 101
+2026-11-12T04:28:20.837421Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:20.837932Z DEBUG wsnet_node::hub: no uplink-capable carrier; dropping an outbound envelope hub=hub-grace
+2026-11-12T04:28:21.087452Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:21.338061Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:21.357843Z DEBUG wsnet_node::hub: a re-bind attempt failed hub=hub-grace error=transport: the hub answered the health check with 503 Service Unavailable
+2026-11-12T04:28:21.358027Z DEBUG wsnet_node::hub: a re-bind attempt failed hub=hub-grace error=transport: the hub answered the health check with 503 Service Unavailable
+2026-11-12T04:28:21.586855Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:21.837416Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:21.837875Z DEBUG wsnet_node::hub: no uplink-capable carrier; dropping an outbound envelope hub=hub-grace
+2026-11-12T04:28:22.087616Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:22.337104Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:22.587296Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:22.837243Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:22.837693Z DEBUG wsnet_node::hub: no uplink-capable carrier; dropping an outbound envelope hub=hub-grace
+2026-11-12T04:28:22.842161Z DEBUG wsnet_node::hub: a re-bind attempt failed hub=hub-grace error=transport: websocket upgrade refused: expected HTTP/1.1 101
+2026-11-12T04:28:22.842289Z DEBUG wsnet_node::hub: a re-bind attempt failed hub=hub-grace error=transport: websocket upgrade refused: expected HTTP/1.1 101
+2026-11-12T04:28:23.086470Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:23.337307Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:23.587933Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:23.837309Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:23.837854Z DEBUG wsnet_node::hub: no uplink-capable carrier; dropping an outbound envelope hub=hub-grace
+2026-11-12T04:28:23.854124Z DEBUG wsnet_node::hub: a re-bind attempt failed hub=hub-grace error=transport: the hub answered the health check with 503 Service Unavailable
+2026-11-12T04:28:23.854289Z DEBUG wsnet_node::hub: a re-bind attempt failed hub=hub-grace error=transport: the hub answered the health check with 503 Service Unavailable
+2026-11-12T04:28:24.086997Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:24.336746Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:24.586715Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:24.838204Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:24.838604Z DEBUG wsnet_node::hub: no uplink-capable carrier; dropping an outbound envelope hub=hub-grace
+2026-11-12T04:28:24.843658Z DEBUG wsnet_node::hub: a re-bind attempt failed hub=hub-grace error=transport: websocket upgrade refused: expected HTTP/1.1 101
+2026-11-12T04:28:24.843858Z DEBUG wsnet_node::hub: a re-bind attempt failed hub=hub-grace error=transport: websocket upgrade refused: expected HTTP/1.1 101
+2026-11-12T04:28:25.087218Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:25.337155Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:25.586752Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:25.837839Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:25.838267Z DEBUG wsnet_node::hub: no uplink-capable carrier; dropping an outbound envelope hub=hub-grace
+2026-11-12T04:28:26.086857Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:26.336608Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:26.351251Z DEBUG wsnet_node::hub: a re-bind attempt failed hub=hub-grace error=transport: the hub answered the health check with 503 Service Unavailable
+2026-11-12T04:28:26.351400Z DEBUG wsnet_node::hub: a re-bind attempt failed hub=hub-grace error=transport: the hub answered the health check with 503 Service Unavailable
+2026-11-12T04:28:26.587166Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:26.836832Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:27.087468Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:27.088130Z DEBUG wsnet_node::hub: no uplink-capable carrier; dropping an outbound envelope hub=hub-grace
+2026-11-12T04:28:27.337233Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:27.344248Z DEBUG wsnet_node::hub: a re-bind attempt failed hub=hub-grace error=transport: websocket upgrade refused: expected HTTP/1.1 101
+2026-11-12T04:28:27.344433Z DEBUG wsnet_node::hub: a re-bind attempt failed hub=hub-grace error=transport: websocket upgrade refused: expected HTTP/1.1 101
+2026-11-12T04:28:27.587318Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:27.837191Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:28.087646Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:28.088102Z DEBUG wsnet_node::hub: no uplink-capable carrier; dropping an outbound envelope hub=hub-grace
+2026-11-12T04:28:28.336928Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:28.587397Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-grace
+2026-11-12T04:28:28.838190Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-grace grace_ms=10000
+R06 real Node automatic grace: first_Degraded_after_fault=Some(11.9977ms), fault_to_Node_Closed=10.4811335s, fault_to_local_EOF=10.4741304s, fault_to_target_EOF=10.0022127s, observed_Degraded_to_Node_Closed=Some(10.4691358s), observed_Degraded_to_local_EOF=Some(10.4621327s), observed_Degraded_to_target_EOF=Some(9.990215s), target_accepts=1, target_extra=0, local_extra=0, Auth/Open=1/1, same_session_handle=true, Node_slots=0, Hub_sessions/slots/tasks/timers=0/0/0/0, initial_WS=2, outage_WS_rebinds=4, outage_POST=4, outage_SSE=0, rejections=8, postclosure_quiet=500ms
+test a_real_node_automatically_exhausts_carrier_grace_and_closes_both_tcp_ends ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.09s
+

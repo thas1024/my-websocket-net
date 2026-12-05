@@ -1,0 +1,7 @@
+   Compiling bindgen v0.72.1
+   Compiling boring-sys2 v4.15.15
+    Checking boring2 v4.15.15
+    Checking tokio-boring2 v4.15.15
+    Checking wreq v0.15.3
+    Checking wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2m 52s

@@ -1,0 +1,18 @@
+   Compiling tokio-postgres v0.7.18
+   Compiling tungstenite v0.24.0
+   Compiling axum-core v0.4.5
+   Compiling postgres v0.19.14
+   Compiling tokio-tungstenite v0.24.0
+   Compiling tower v0.5.3
+   Compiling wsnet-auth-store v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-auth-store)
+   Compiling axum v0.7.9
+   Compiling wsnet-session v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+   Compiling wsnet-hub v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub)
+error[E0599]: no method named `clone` found for struct `wsnet_crypto::SessionKeys` in the current scope
+   --> crates\wsnet-hub\src\server.rs:934:49
+    |
+934 |         let session = Session::new(config, keys.clone());
+    |                                                 ^^^^^ method not found in `wsnet_crypto::SessionKeys`
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `wsnet-hub` (lib test) due to 1 previous error

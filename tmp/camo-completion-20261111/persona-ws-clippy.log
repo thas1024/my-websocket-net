@@ -1,0 +1,19 @@
+    Checking zerocopy v0.8.57
+    Checking getrandom v0.2.17
+    Checking futures-util v0.3.34
+    Checking rand_core v0.6.4
+    Checking thiserror v1.0.69
+    Checking sha1 v0.10.7
+    Checking data-encoding v2.11.1
+    Checking utf-8 v0.7.6
+    Checking byteorder v1.5.0
+    Checking tower v0.5.3
+    Checking hyper2 v1.5.5
+    Checking ppv-lite86 v0.2.21
+    Checking wreq v0.15.3
+    Checking rand_chacha v0.3.1
+    Checking rand v0.8.8
+    Checking tungstenite v0.24.0
+    Checking tokio-tungstenite v0.24.0
+    Checking wsnet-tls-persona-lab v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\tools\tls-persona-lab)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.87s

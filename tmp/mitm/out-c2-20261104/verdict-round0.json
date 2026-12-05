@@ -1,0 +1,211 @@
+{
+  "sample": "out-c2-20261104",
+  "role": "subject",
+  "overall": "未达标",
+  "counts": {
+    "PASS": 3,
+    "FAIL": 14
+  },
+  "items": [
+    {
+      "id": "V2-1",
+      "view": "②",
+      "name": "越界头名数",
+      "value": 0,
+      "threshold": "== 0",
+      "status": "PASS",
+      "n": 675,
+      "note": "",
+      "baseline": 0
+    },
+    {
+      "id": "V2-2",
+      "view": "②",
+      "name": "产品名/常量痕迹",
+      "value": 0,
+      "threshold": "== 0（域名类头除外）",
+      "status": "PASS",
+      "n": 675,
+      "note": "",
+      "baseline": 0
+    },
+    {
+      "id": "V2-3",
+      "view": "②",
+      "name": "旧 gate 头 / Bearer 形态",
+      "value": "old=0, bearer=671",
+      "threshold": "old==0 且全部 Bearer 三段",
+      "status": "PASS",
+      "n": 675,
+      "note": "",
+      "baseline": "N/A（仅对 wsnet 会话有意义）"
+    },
+    {
+      "id": "V2-4",
+      "view": "②",
+      "name": "首行头为 host 的比例",
+      "value": 0.0,
+      "threshold": ">= 0.95",
+      "status": "FAIL",
+      "n": 675,
+      "note": "top=[('cookie', 671), ('user-agent', 4)]",
+      "baseline": 1.0
+    },
+    {
+      "id": "V2-5",
+      "view": "②",
+      "name": "常见头最低齐备率",
+      "value": 0.0,
+      "threshold": ">= 0.95",
+      "status": "FAIL",
+      "n": 675,
+      "note": "{\"sec-ch-ua\": 0.0, \"sec-ch-ua-mobile\": 0.0, \"sec-ch-ua-platform\": 0.0, \"accept-encoding\": 0.0, \"connection\": 0.0}",
+      "baseline": 1.0
+    },
+    {
+      "id": "V2-6",
+      "view": "②",
+      "name": "Cookie 形态（sid + session 证明）",
+      "value": "sid=674/674, session=670/671",
+      "threshold": "壳带 sid、载体带 session",
+      "status": "FAIL",
+      "n": 674,
+      "note": "",
+      "baseline": "N/A（浏览器不产生 BindProof）"
+    },
+    {
+      "id": "V1-1",
+      "view": "①",
+      "name": "ClientHello 尺寸中位数 (B)",
+      "value": 552,
+      "threshold": "每条 1700–2200 B（基线 1790–2125）",
+      "status": "FAIL",
+      "n": 9,
+      "note": "sizes=[253, 253, 552, 552, 253, 552, 552, 253]",
+      "baseline": 2125
+    },
+    {
+      "id": "V1-2",
+      "view": "①",
+      "name": "ClientHello 扩展数",
+      "value": [
+        11,
+        11,
+        11,
+        11,
+        11,
+        11,
+        11,
+        11
+      ],
+      "threshold": "每条 16–21（基线 18–19）",
+      "status": "FAIL",
+      "n": 9,
+      "note": "",
+      "baseline": [
+        18,
+        19,
+        19
+      ]
+    },
+    {
+      "id": "V1-3",
+      "view": "①",
+      "name": "含 GREASE 的 ClientHello 数",
+      "value": "0/9",
+      "threshold": "全部含",
+      "status": "FAIL",
+      "n": 9,
+      "note": "",
+      "baseline": "3/3"
+    },
+    {
+      "id": "V1-4",
+      "view": "①",
+      "name": "含 PQ (0x11ec) 的 ClientHello 数",
+      "value": "0/9",
+      "threshold": "全部含",
+      "status": "FAIL",
+      "n": 9,
+      "note": "",
+      "baseline": "3/3"
+    },
+    {
+      "id": "V1-5",
+      "view": "①",
+      "name": "每连接最长静默中位数 (ms)",
+      "value": 977,
+      "threshold": ">= 10000（基线 59–60 s）",
+      "status": "FAIL",
+      "n": 9,
+      "note": "idles=[20031, 1006, 979, 979, 977, 967]",
+      "baseline": 59317
+    },
+    {
+      "id": "V3-1",
+      "view": "③",
+      "name": "上行记录长度熵 (bit)",
+      "value": 2.057,
+      "threshold": ">= 4.0（N>=100 才可判定）",
+      "status": "FAIL",
+      "n": 685,
+      "note": "实际 N=685；§3.2 要求先补同量级活跃浏览基线",
+      "baseline": 2.646
+    },
+    {
+      "id": "V3-2",
+      "view": "③",
+      "name": "上行前 3 长度值占比",
+      "value": 0.898,
+      "threshold": "<= 0.60",
+      "status": "FAIL",
+      "n": 685,
+      "note": "",
+      "baseline": 0.6
+    },
+    {
+      "id": "V3-3",
+      "view": "③",
+      "name": "POST 请求体去重尺寸数",
+      "value": 10,
+      "threshold": ">= 20",
+      "status": "FAIL",
+      "n": 670,
+      "note": "C2 主样本为 10",
+      "baseline": 0
+    },
+    {
+      "id": "V3-4",
+      "view": "③",
+      "name": "下行 >8000 B 记录数",
+      "value": 0,
+      "threshold": ">= 1（基线 1299）",
+      "status": "FAIL",
+      "n": 1367,
+      "note": "",
+      "baseline": 1299
+    },
+    {
+      "id": "V3-5",
+      "view": "③",
+      "name": "每连接最大在途请求",
+      "value": 1,
+      "threshold": ">= 2（无逐条锁步）",
+      "status": "FAIL",
+      "n": 9,
+      "note": "",
+      "baseline": 2
+    },
+    {
+      "id": "V3-6",
+      "view": "③",
+      "name": "重连间隔抖动（窄带外比例）",
+      "value": 0.167,
+      "threshold": ">= 0.40（无稳定 48–50 s 周期，N>=5）",
+      "status": "FAIL",
+      "n": 6,
+      "note": "窄带外比例；gaps=[49568, 49996, 48331, 48820, 48715, 15146]",
+      "baseline": 0.0
+    }
+  ]
+}

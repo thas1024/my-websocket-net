@@ -1,0 +1,12 @@
+   Compiling wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 22.20s
+     Running tests\r08_residency_fairness.rs (target\debug\deps\r08_residency_fairness-568a46d52e7f0d4c.exe)
+
+running 1 test
+R08 CONTROL saturated samples=[ControlSample { enqueue_to_peer: 68.7068ms, command_to_peer: 73.6053ms }, ControlSample { enqueue_to_peer: 2.13ms, command_to_peer: 2.3652ms }, ControlSample { enqueue_to_peer: 2.2876ms, command_to_peer: 2.6327ms }]
+R08 PACING A=PacedWriteStats { written: 892928, partial_writes: 0, timeouts: 0, window_waits: 700, peak_in_flight: 131072 } B=PacedWriteStats { written: 786432, partial_writes: 0, timeouts: 0, window_waits: 702, peak_in_flight: 131072 }
+test r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 1.99s
+
+NATIVE_EXIT=0

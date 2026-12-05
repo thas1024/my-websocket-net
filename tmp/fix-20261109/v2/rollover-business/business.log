@@ -1,0 +1,1 @@
+{"passed": false, "events": 18, "seconds": 54.01573061943054, "error": "AssertionError({'exit': 97, 'stderr': 'curl: (97) cannot complete SOCKS5 connection to httpbingo.org. (5)\\n'})"}

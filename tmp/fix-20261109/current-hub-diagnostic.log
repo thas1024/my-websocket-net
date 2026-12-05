@@ -1,0 +1,7 @@
+MainPID=746873
+StandardOutput=journal
+StandardError=inherit
+0 /root/wsnet-fix-20261109/proof-before-hub.log
+lrwx------ 1 root root 64 Nov  9 09:33 /proc/746873/fd/1 -> socket:[303301088]
+lrwx------ 1 root root 64 Nov  9 09:33 /proc/746873/fd/2 -> socket:[303301088]
+{"at_utc": "2026-11-09T01:33:47.047401+00:00", "kind": "read-only-no-config-service-or-identity-change", "http_status": 200, "source_in_existing_admin_acl": true, "online_count": 0, "online_nodes": [], "binary_md5": "aff8761d536efd1819eeaf2a90a5fab0"}

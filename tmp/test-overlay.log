@@ -1,0 +1,88 @@
+   Compiling serde_core v1.0.229
+   Compiling syn v3.0.6
+   Compiling syn v2.0.119
+   Compiling serde_json v1.0.151
+   Compiling memchr v2.8.3
+   Compiling thiserror-impl v1.0.69
+   Compiling serde_derive v1.0.229
+   Compiling thiserror v1.0.69
+   Compiling wsnet-limits v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-limits)
+   Compiling serde v1.0.229
+   Compiling wsnet-protocol v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-protocol)
+   Compiling serde_spanned v0.6.9
+   Compiling toml_datetime v0.6.11
+   Compiling wsnet-routing v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-routing)
+   Compiling toml_edit v0.22.27
+   Compiling toml v0.8.23
+   Compiling wsnet-config v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-config)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 40.61s
+     Running unittests src\lib.rs (target\debug\deps\wsnet_config-28c1beb646f27c3a.exe)
+
+running 58 tests
+test browser_exit_tests::browser_exit_rejects_a_zero_port ... ok
+test overlay_tests::a_client_overlay_leaves_the_identity_alone ... ok
+test browser_exit_tests::browser_exit_is_tuning_only_by_default ... ok
+test browser_exit_tests::browser_exit_checks_limits_even_when_off ... ok
+test browser_exit_tests::a_router_rule_can_name_a_browser_exit ... ok
+test browser_exit_tests::the_old_section_shape_is_refused ... ok
+test browser_exit_tests::a_chain_may_not_name_the_exit_publisher ... ok
+test browser_exit_tests::a_browser_exit_reference_needs_both_halves ... ok
+test overlay_tests::a_key_from_the_other_overlay_is_refused ... ok
+test overlay_tests::a_missing_overlay_is_empty_rather_than_an_error ... ok
+test overlay_tests::an_overlay_that_breaks_the_document_fails_validation ... ok
+test overlay_tests::an_overlay_changes_only_the_fields_it_names ... ok
+test tests::an_empty_server_document_has_no_gate ... ok
+test tests::a_client_entry_carries_its_hubs_gate_key ... ok
+test tests::a_forward_listener_may_ask_the_os_for_its_port ... ok
+test tests::allow_from_entries_must_be_cidrs ... ok
+test tests::acl_rules_are_compiled_at_load ... ok
+test tests::auth_window_bounds_are_enforced ... ok
+test tests::decoy_bounds_are_enforced ... ok
+test overlay_tests::a_saved_overlay_reads_back_identical ... ok
+test tests::enrollment_requires_the_gate ... ok
+test tests::design_server_sample_parses ... ok
+test tests::design_client_sample_parses ... ok
+test tests::every_listed_personality_is_selectable ... ok
+test tests::duplicate_names_and_listeners_are_rejected ... ok
+test tests::inline_secrets_are_rejected ... ok
+test tests::destinations_are_validated ... ok
+test tests::forward_hubs_must_be_declared ... ok
+test tests::listeners_must_be_host_port_with_a_fixed_port ... ok
+test tests::forward_chains_are_validated ... ok
+test tests::minimal_documents_use_defaults ... ok
+test tests::http_inbound_is_off_by_default_and_rejects_bad_shapes ... ok
+test tests::loopback_forms_are_recognised ... ok
+test tests::namespace_suffix_is_validated ... ok
+test tests::nonce_cap_must_fit_the_design_bound ... ok
+test tests::router_rule_chains_are_validated ... ok
+test tests::non_loopback_listeners_need_an_allowlist ... ok
+test tests::published_downloads_must_be_plain_unique_names ... ok
+test tests::secret_files_must_be_named ... ok
+test tests::server_urls_must_be_absolute_http ... ok
+test tests::service_targets_must_be_usable ... ok
+test tests::slug_validity_is_enforced ... ok
+test tests::the_failure_appearance_is_not_configurable ... ok
+test tests::socks_udp_advertise_is_optional_and_validated ... ok
+test tests::the_default_profiles_are_the_four_http_shaped_carriers ... ok
+test tests::the_client_carrier_defaults_to_auto_and_parses_ws ... ok
+test tests::the_admin_listener_needs_a_key_and_an_allowlist ... ok
+test tests::documents_round_trip_through_toml ... ok
+test tests::the_decoy_site_must_be_a_personality_this_build_carries ... ok
+test tests::the_portal_can_be_turned_off ... ok
+test tests::the_gate_takes_one_key_source ... ok
+test tests::the_retired_carrier_token_knob_is_refused_loudly ... ok
+test tests::load_from_path_reads_and_validates ... ok
+test tests::usage_forward_samples_parse ... ok
+test tests::the_three_nonce_authorities_are_alternatives ... ok
+test tests::usage_acl_sample_parses ... ok
+test tests::udp_bounds_and_opt_in_are_enforced ... ok
+test tests::transport_bounds_are_enforced ... ok
+
+test result: ok. 58 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+   Doc-tests wsnet_config
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

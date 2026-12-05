@@ -1,0 +1,46 @@
+- main [ref=e2]:
+  - heading "wsnet portal" [level=1] [ref=e3]
+  - paragraph [ref=e4]:
+    - text: Browser client for
+    - code [ref=e5]: wsnet
+    - text: . The protocol core runs as wasm; the exit arm (optional browser extension) lifts the cross-origin limit.
+  - generic [ref=e6]:
+    - heading "Hub connection" [level=2] [ref=e7]
+    - generic [ref=e8]:
+      - text: Hub URL
+      - textbox "Hub URL" [ref=e9]:
+        - /placeholder: wss://hub.example/w
+    - generic [ref=e10]:
+      - text: key_id
+      - textbox "key_id" [ref=e11]:
+        - /placeholder: browser-client-1
+    - generic [ref=e12]:
+      - text: PSK (hex, 32 bytes)
+      - textbox "PSK (hex, 32 bytes)" [ref=e13]:
+        - /placeholder: 64 hex chars
+    - button "Connect" [ref=e14] [cursor=pointer]
+    - text: idle
+  - generic [ref=e15]:
+    - heading "Exit arm" [level=2] [ref=e16]
+    - paragraph [ref=e17]: checking for the extension…
+  - generic [ref=e18]:
+    - heading "Proxy a TCP request through the Hub" [level=2] [ref=e19]
+    - paragraph [ref=e20]:
+      - text: Opens a Hub-exit stream, sends your raw bytes and shows everything the target sends back (one-shot request/response — the same
+      - code [ref=e21]: session-link
+      - text: flow the e2e proves against a live Hub).
+    - generic [ref=e22]:
+      - text: Target host
+      - textbox "Target host" [ref=e23]:
+        - /placeholder: example.com
+    - generic [ref=e24]:
+      - text: Port
+      - textbox "Port" [ref=e25]: "80"
+    - generic [ref=e26]:
+      - text: Raw request (LF newlines are sent as CRLF)
+      - textbox "Raw request (LF newlines are sent as CRLF)" [ref=e27]: "GET / HTTP/1.0 Host: example.com User-Agent: wsnet-portal/0.1 Connection: close"
+    - button "Send via wsnet" [ref=e28] [cursor=pointer]
+    - generic [ref=e29]: not sent yet
+  - generic [ref=e30]:
+    - heading "Driver log" [level=2] [ref=e31]
+    - generic [ref=e32]: wasm core loaded

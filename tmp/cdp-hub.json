@@ -1,0 +1,34 @@
+{
+  "report": {
+    "hidden": false,
+    "kind": "Hub · server.toml",
+    "overlayPath": "server.overlay.json",
+    "rowCount": 24,
+    "editableCount": 14,
+    "tagCounts": {
+      "TOML 固定": 10,
+      "TOML": 11,
+      "overlay": 3
+    },
+    "dirty": "当前 overlay 有 3 项覆盖",
+    "saveDisabled": true,
+    "sample": [
+      "acl = undefined [TOML 固定]",
+      "nodes = undefined [TOML 固定]",
+      "server.admin.allow_from =  [TOML]",
+      "server.admin.cookie_ttl_secs = 3600 [TOML]",
+      "server.admin.has_key = true [TOML 固定]",
+      "server.admin.key_file = admin.key [TOML 固定]"
+    ]
+  },
+  "consoleErrors": []
+}
+{
+  "edit": {
+    "toggled": true,
+    "dirtyAfterEdit": "1 项未保存",
+    "saveEnabledAfterEdit": true,
+    "status": "已写入 overlay；重启守护进程后生效",
+    "dirtyAfterSave": "当前 overlay 有 3 项覆盖"
+  }
+}

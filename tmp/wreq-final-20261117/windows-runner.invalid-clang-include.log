@@ -1,0 +1,42 @@
+START final-clippy 2026-11-17T18:32:46+08:00
+END final-clippy native=101 2026-11-17T18:34:35+08:00
+  Applied patch src/crypto/kyber/kyber_test.cc cleanly.
+  Applied patch src/crypto/obj/obj_dat.h cleanly.
+  Applied patch src/crypto/obj/obj_mac.num cleanly.
+  Applied patch src/crypto/obj/objects.txt cleanly.
+  Applied patch src/include/openssl/aead.h cleanly.
+  Applied patch src/include/openssl/kyber.h cleanly.
+  Applied patch src/include/openssl/nid.h cleanly.
+  Applied patch src/include/openssl/ssl.h cleanly.
+  Applied patch src/include/openssl/tls1.h cleanly.
+  Applied patch src/sources.cmake cleanly.
+  Applied patch src/ssl/extensions.cc cleanly.
+  Applied patch src/ssl/handoff.cc cleanly.
+  Applied patch src/ssl/handshake_client.cc cleanly.
+  Applied patch src/ssl/internal.h cleanly.
+  Applied patch src/ssl/ssl_cipher.cc cleanly.
+  Applied patch src/ssl/ssl_key_share.cc cleanly.
+  Applied patch src/ssl/ssl_lib.cc cleanly.
+  Applied patch src/ssl/ssl_privkey.cc cleanly.
+  Applied patch src/ssl/ssl_test.cc cleanly.
+  Applied patch src/ssl/tls13_client.cc cleanly.
+  Applied patch src/ssl/tls13_server.cc cleanly.
+  Applied patch src/tool/speed.cc cleanly.
+  warning: squelched 40 whitespace errors
+  warning: 25 lines applied after fixing whitespace errors.
+
+  Checking patch src/crypto/fipsmodule/rand/getrandom_fillin.h...
+  Checking patch src/include/openssl/base.h...
+  Applied patch src/crypto/fipsmodule/rand/getrandom_fillin.h cleanly.
+  Applied patch src/include/openssl/base.h cleanly.
+
+  running: "cmake" "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\target\\debug\\build\\boring-sys2-49c6a6ec6da6d31b\\out\\boringssl" "-B" "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\target\\debug\\build\\boring-sys2-49c6a6ec6da6d31b\\out\\build" "-G" "MinGW Makefiles" "-DCMAKE_INSTALL_PREFIX=C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\target\\debug\\build\\boring-sys2-49c6a6ec6da6d31b\\out" "-DCMAKE_C_FLAGS= -ffunction-sections -fdata-sections -m64 -w" "-DCMAKE_CXX_FLAGS= -ffunction-sections -fdata-sections -m64 -w" "-DCMAKE_ASM_FLAGS= -ffunction-sections -fdata-sections -m64 -w" "-DCMAKE_BUILD_TYPE=Debug"
+  running: "cmake" "--build" "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\target\\debug\\build\\boring-sys2-49c6a6ec6da6d31b\\out\\build" "--target" "ssl" "--config" "Debug" "--parallel" "2"
+  running: "cmake" "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\target\\debug\\build\\boring-sys2-49c6a6ec6da6d31b\\out\\boringssl" "-B" "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\target\\debug\\build\\boring-sys2-49c6a6ec6da6d31b\\out\\build" "-G" "MinGW Makefiles" "-DCMAKE_INSTALL_PREFIX=C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\target\\debug\\build\\boring-sys2-49c6a6ec6da6d31b\\out" "-DCMAKE_C_FLAGS= -ffunction-sections -fdata-sections -m64 -w" "-DCMAKE_CXX_FLAGS= -ffunction-sections -fdata-sections -m64 -w" "-DCMAKE_ASM_FLAGS= -ffunction-sections -fdata-sections -m64 -w" "-DCMAKE_BUILD_TYPE=Debug"
+  running: "cmake" "--build" "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\target\\debug\\build\\boring-sys2-49c6a6ec6da6d31b\\out\\build" "--target" "crypto" "--config" "Debug" "--parallel" "2"
+  C:\Users\Administrator\Desktop\workspace\.tools\mingw64\x86_64-w64-mingw32\include\malloc.h:138:10: fatal error: 'mm_malloc.h' file not found
+
+  thread 'main' (11544) panicked at C:/Users/Administrator/Desktop/workspace/.tools/cargo\registry\src\mirrors.ustc.edu.cn-38d0e5eb5da2abae\boring-sys2-4.15.15\build\main.rs:791:39:
+  Unable to generate bindings: ClangDiagnostic("C:\\Users\\Administrator\\Desktop\\workspace\\.tools\\mingw64\\x86_64-w64-mingw32\\include\\malloc.h:138:10: fatal error: 'mm_malloc.h' file not found\n")
+  note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+warning: build failed, waiting for other jobs to finish...

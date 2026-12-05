@@ -1,0 +1,1141 @@
+2026-11-09T13:14:50.733395Z DEBUG wsnet_node::hub: carrier bound carrier="post" generation=1
+2026-11-09T13:14:50.737777Z DEBUG wsnet_node::hub: carrier bound carrier="sse" generation=2
+2026-11-09T13:14:50.740199Z DEBUG wsnet_node::hub: session state changed hub=loopback-hub state=Binding
+2026-11-09T13:14:50.741715Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=loopback-hub
+2026-11-09T13:14:50.742541Z DEBUG wsnet_node::hub: session state changed hub=loopback-hub state=HelloPending
+2026-11-09T13:14:50.744192Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=loopback-hub candidate_count=2 hedge_after_ms=250 elapsed_ms=406 winner_attempt=e2d635e127e6be05a452a9549b9225de loser_cancelled=true
+2026-11-09T13:14:50.756035Z DEBUG wsnet_node::hub: session state changed hub=loopback-hub state=Ready
+2026-11-09T13:14:50.758822Z DEBUG wsnet_node::hub: hub peer list received hub=loopback-hub services=0
+2026-11-09T13:14:50.761122Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=0
+2026-11-09T13:14:50.763595Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1
+2026-11-09T13:14:50.770646Z  INFO wsnet_node::node: hub session ready hub=loopback-hub
+2026-11-09T13:14:50.774135Z  INFO wsnet_node::node: socks5 listener started listen=127.0.0.1:21081
+{"at":1794230090.7770252,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:14:50.990911Z DEBUG wsnet_session::engine: issued a proof round round=1 cut=0 seen=0
+2026-11-09T13:14:51.000837Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=1 cut=1
+2026-11-09T13:14:51.003562Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=3
+{"at":1794230091.280453,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230091.7854896,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:14:51.997103Z DEBUG wsnet_session::engine: issued a proof round round=2 cut=1 seen=1
+2026-11-09T13:14:52.005726Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=2 cut=2
+2026-11-09T13:14:52.008150Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=5
+{"at":1794230092.289849,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230092.7930858,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:14:52.997863Z DEBUG wsnet_session::engine: issued a proof round round=3 cut=2 seen=2
+2026-11-09T13:14:53.012701Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=3 cut=3
+2026-11-09T13:14:53.015217Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=6
+{"at":1794230093.2967927,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230093.801072,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:14:54.248279Z DEBUG wsnet_session::engine: issued a proof round round=4 cut=3 seen=3
+2026-11-09T13:14:54.256811Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=4 cut=4
+2026-11-09T13:14:54.258992Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=8
+{"at":1794230094.3055768,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230094.811689,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230095.3154206,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:14:55.497000Z DEBUG wsnet_session::engine: issued a proof round round=5 cut=4 seen=4
+2026-11-09T13:14:55.505931Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=5 cut=5
+2026-11-09T13:14:55.508230Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=10
+{"at":1794230095.8209734,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230096.3253653,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230096.8298523,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230097.334218,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230097.838169,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230098.3424723,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230098.8476713,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230099.3523293,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230099.8564024,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230100.36095,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230100.8649292,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230101.3689508,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230101.8751943,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230102.380126,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230102.8844054,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230103.3884978,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230103.8938715,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230104.4026902,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230104.9063702,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230105.4113588,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230105.915231,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230106.4191592,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230106.9233756,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230107.4286704,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230107.932222,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230108.44103,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230108.9448457,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230109.4486444,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230109.9532082,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230110.4567928,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230110.960868,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230111.4651327,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230111.9697795,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230112.4743783,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230112.9791572,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230113.4839482,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230113.991423,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230114.496869,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230115.0016332,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230115.5128007,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230116.0165813,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230116.5209215,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230117.0251467,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230117.528881,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230118.0340269,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230118.5381942,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230119.0427847,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230119.5496109,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230120.0544379,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230120.5576634,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230121.0613923,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230121.5665388,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230122.071596,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230122.5752268,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230123.0809505,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230123.5856223,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230124.0903747,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230124.5948057,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230125.0989144,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230125.602305,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230126.1073396,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230126.6108923,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230127.1145031,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230127.618424,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230128.123353,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230128.6269805,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230129.1315699,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230129.6366026,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230130.1414218,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230130.6465805,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230131.1509106,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230131.6600847,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230132.1642382,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230132.6681466,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230133.1722126,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230133.6769888,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230134.1814528,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230134.6878693,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230135.194672,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230135.6989229,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230136.2031622,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230136.7086399,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230137.2122996,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230137.7168272,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230138.2215407,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230138.7264657,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230139.2297955,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230139.7345788,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230140.2381403,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230140.7416816,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230141.2459335,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230141.7502909,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230142.254098,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230142.760785,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230143.2646787,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230143.7699368,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230144.2732904,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230144.7780547,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230145.281604,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230145.7862298,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230146.289301,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230146.7933414,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230147.2969732,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230147.8009853,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230148.3051517,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230148.8100748,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230149.3141532,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230149.8176167,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230150.3220992,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230150.8260417,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230151.3309352,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230151.836158,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230152.3396294,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230152.844046,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230153.347588,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230153.853515,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230154.357515,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230154.861373,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230155.3661702,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230155.8706589,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230156.3747036,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230156.878439,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230157.3825505,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230157.887484,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230158.3916543,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230158.896966,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230159.401299,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230159.9055688,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230160.4088597,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230160.9132633,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230161.4168465,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230161.924037,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230162.4279323,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230162.9329271,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230163.4363592,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230163.9410462,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230164.4546208,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230164.9603899,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230165.4652953,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230165.9685295,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230166.4739308,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230166.9785085,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230167.4829955,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230167.9884832,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230168.4932015,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230168.9972677,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230169.501377,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:16:09.755240Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=12
+{"at":1794230170.005226,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230170.5089064,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230171.012802,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230171.5169213,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230172.0226653,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230172.5307872,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230173.0348516,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230173.5383697,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230174.0469677,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230174.551364,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230175.054648,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230175.5592675,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230176.064878,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230176.5690553,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230177.0730789,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230177.5770495,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230178.0858338,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230178.589182,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230179.0937119,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230179.5980647,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230180.1020904,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230180.606012,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230181.1098473,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230181.614069,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230182.1178086,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230182.6218278,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230183.1265566,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230183.6308556,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230184.1353714,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230184.6392636,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230185.143148,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230185.6467462,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230186.1512303,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230186.6550915,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230187.159767,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230187.663337,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230188.1672103,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230188.671462,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230189.1751964,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230189.6787484,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230190.1826837,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230190.6894648,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230191.1936326,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230191.6981373,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230192.2040036,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230192.7077973,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230193.2115824,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230193.714671,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230194.2196987,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230194.7244244,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230195.2285964,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230195.7336376,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230196.2371113,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230196.7413926,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230197.2540004,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230197.7576852,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230198.262029,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230198.766425,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230199.2705193,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230199.7735047,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230200.277841,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230200.7818718,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230201.287973,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230201.792678,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230202.2967515,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230202.8016565,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230203.3056443,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230203.8101492,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230204.314482,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230204.8192468,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230205.3225486,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230205.8264105,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230206.3302307,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230206.8337717,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230207.3377106,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230207.8426502,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230208.347298,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230208.8521993,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230209.3562832,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230209.860767,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230210.365236,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230210.8726692,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230211.377181,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230211.8812945,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230212.3849435,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230212.8887596,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230213.3921378,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230213.903438,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230214.4074483,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230214.9113545,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230215.4151132,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230215.921694,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230216.4264953,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230216.930922,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230217.435814,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230217.9450097,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230218.44875,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:16:58.763658Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=13
+{"at":1794230218.9536245,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230219.4582157,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230219.9628475,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230220.4667008,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230220.9708774,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230221.4747894,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230221.9807875,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230222.485704,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230223.015208,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230223.5199661,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230224.025438,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230224.5283499,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230225.0329618,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230225.5372217,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230226.0408008,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230226.545493,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230227.0502663,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230227.5547402,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230228.0586636,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230228.5681255,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230229.071379,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230229.5764937,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230230.0891654,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230230.594082,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230231.0978837,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230231.6025505,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230232.1078732,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230232.6129508,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230233.1171298,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230233.6221619,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230234.1257548,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230234.6297138,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230235.1333199,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230235.6372488,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230236.1414497,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230236.647438,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230237.1527057,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230237.656705,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230238.1643171,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230238.6680193,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230239.1719527,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230239.6760626,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230240.1823475,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230240.688563,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230241.192919,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230241.6978164,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230242.202175,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230242.7052357,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230243.2088475,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230243.7145476,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230244.219165,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230244.7235599,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230245.2276669,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230245.7321267,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230246.2385292,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230246.7428772,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230247.2474146,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230247.7526906,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230248.2571418,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230248.7606947,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230249.2659116,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230249.7697809,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230250.2745574,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230250.7785497,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230251.283283,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230251.7894318,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230252.2965374,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230252.799408,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230253.3029695,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230253.807009,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230254.3111813,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230254.815133,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230255.3188674,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230255.8231907,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230256.327606,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230256.832394,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230257.3355882,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230257.8393595,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230258.342956,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230258.848653,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230259.3533406,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230259.8609903,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230260.3647897,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230260.8689744,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230261.3732846,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230261.8772452,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:17:42.053749Z DEBUG wsnet_node::hub: stream is ready stream=1
+2026-11-09T13:17:42.146472Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:42.149354Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:42.152231Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:42.157930Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:42.160342Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:42.162618Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:42.164870Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:42.167380Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:42.169554Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:42.172765Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:42.175000Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:42.177076Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:42.179127Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:42.181513Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:42.183457Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:42.221302Z DEBUG wsnet_node::hub: stream is ready stream=3
+2026-11-09T13:17:42.253579Z DEBUG wsnet_session::engine: issued a proof round round=6 cut=5 seen=5
+2026-11-09T13:17:42.267537Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=6 cut=6
+2026-11-09T13:17:42.289757Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=50
+2026-11-09T13:17:42.292499Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=51
+{"at":1794230262.381703,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230262.88947,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:17:43.253760Z DEBUG wsnet_session::engine: issued a proof round round=7 cut=6 seen=6
+2026-11-09T13:17:43.262439Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=7 cut=7
+2026-11-09T13:17:43.264663Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=54
+2026-11-09T13:17:43.266691Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=55
+{"at":1794230263.394575,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230263.900986,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:17:44.254231Z DEBUG wsnet_session::engine: issued a proof round round=8 cut=7 seen=7
+2026-11-09T13:17:44.263184Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=8 cut=8
+2026-11-09T13:17:44.265778Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=57
+{"at":1794230264.4050908,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230264.9090726,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:17:45.254701Z DEBUG wsnet_session::engine: issued a proof round round=9 cut=8 seen=8
+2026-11-09T13:17:45.264190Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=9 cut=9
+2026-11-09T13:17:45.266701Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=58
+{"at":1794230265.41227,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230265.9164214,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230266.4205494,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:17:46.504539Z DEBUG wsnet_session::engine: issued a proof round round=10 cut=9 seen=9
+2026-11-09T13:17:46.513462Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=10 cut=10
+2026-11-09T13:17:46.515830Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=61
+{"at":1794230266.92693,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230267.4316964,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230267.9357634,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:17:48.043830Z DEBUG wsnet_node::hub: stream is ready stream=5
+2026-11-09T13:17:48.129770Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:48.134227Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:48.137124Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:48.139110Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:48.141212Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:48.144629Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:48.146569Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:48.148592Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:48.150747Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:48.152542Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:48.154307Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:48.156265Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:48.158209Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:48.160069Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:48.162079Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:48.192837Z DEBUG wsnet_node::hub: stream is ready stream=7
+2026-11-09T13:17:48.255931Z DEBUG wsnet_session::engine: issued a proof round round=11 cut=10 seen=10
+2026-11-09T13:17:48.266274Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=11 cut=11
+2026-11-09T13:17:48.270394Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=98
+2026-11-09T13:17:48.273385Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=99
+{"at":1794230268.4407742,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230268.9443479,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230269.449239,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:17:49.505004Z DEBUG wsnet_session::engine: issued a proof round round=12 cut=11 seen=11
+2026-11-09T13:17:49.515930Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=12 cut=12
+2026-11-09T13:17:49.518745Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=102
+2026-11-09T13:17:49.521328Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=103
+{"at":1794230269.9539492,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230270.4585416,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:17:50.505197Z DEBUG wsnet_session::engine: issued a proof round round=13 cut=12 seen=12
+2026-11-09T13:17:50.517660Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=13 cut=13
+2026-11-09T13:17:50.520679Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=105
+2026-11-09T13:17:50.748923Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=106
+{"at":1794230270.9649696,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230271.4686508,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:17:51.754356Z DEBUG wsnet_session::engine: issued a proof round round=14 cut=13 seen=13
+2026-11-09T13:17:51.764154Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=14 cut=14
+2026-11-09T13:17:51.766941Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=108
+{"at":1794230271.9736636,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230272.4773784,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:17:52.754392Z DEBUG wsnet_session::engine: issued a proof round round=15 cut=14 seen=14
+2026-11-09T13:17:52.764286Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=15 cut=15
+2026-11-09T13:17:52.767223Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=110
+{"at":1794230272.982569,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230273.4859405,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230273.9896626,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:17:54.043928Z DEBUG wsnet_node::hub: stream is ready stream=9
+2026-11-09T13:17:54.132950Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=9 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:54.135400Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=9 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:54.138593Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=9 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:54.140547Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=9 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:54.142638Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=9 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:54.144525Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=9 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:54.146860Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=9 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:54.148724Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=9 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:54.150458Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=9 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:54.152279Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=9 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:54.153955Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=9 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:54.155638Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=9 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:54.157461Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=9 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:54.159245Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=9 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:54.160931Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=9 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:17:54.192041Z DEBUG wsnet_node::hub: stream is ready stream=11
+2026-11-09T13:17:54.253657Z DEBUG wsnet_session::engine: issued a proof round round=16 cut=15 seen=15
+2026-11-09T13:17:54.269775Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=16 cut=16
+2026-11-09T13:17:54.272003Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=148
+2026-11-09T13:17:54.274054Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=149
+{"at":1794230274.4922452,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230274.9959383,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:17:55.254328Z DEBUG wsnet_session::engine: issued a proof round round=17 cut=16 seen=16
+2026-11-09T13:17:55.265145Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=17 cut=17
+2026-11-09T13:17:55.268195Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=150
+{"at":1794230275.4999442,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230276.004094,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:17:56.254470Z DEBUG wsnet_session::engine: issued a proof round round=18 cut=17 seen=17
+2026-11-09T13:17:56.262969Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=18 cut=18
+2026-11-09T13:17:56.265403Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=152
+{"at":1794230276.5078552,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230277.0124185,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:17:57.254551Z DEBUG wsnet_session::engine: issued a proof round round=19 cut=18 seen=18
+2026-11-09T13:17:57.263531Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=19 cut=19
+2026-11-09T13:17:57.266070Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=154
+{"at":1794230277.5173569,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230278.0247285,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:17:58.254392Z DEBUG wsnet_session::engine: issued a proof round round=20 cut=19 seen=19
+2026-11-09T13:17:58.263828Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=20 cut=20
+2026-11-09T13:17:58.266528Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=156
+{"at":1794230278.529365,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230279.0342176,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:17:59.254721Z DEBUG wsnet_session::engine: issued a proof round round=21 cut=20 seen=20
+2026-11-09T13:17:59.265255Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=21 cut=21
+2026-11-09T13:17:59.267874Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=158
+{"at":1794230279.53907,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230280.042642,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:00.046721Z DEBUG wsnet_node::hub: stream is ready stream=13
+2026-11-09T13:18:00.137156Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=13 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:00.141760Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=13 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:00.144330Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=13 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:00.146604Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=13 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:00.148651Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=13 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:00.150614Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=13 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:00.153579Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=13 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:00.155554Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=13 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:00.157554Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=13 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:00.159604Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=13 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:00.161362Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=13 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:00.163285Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=13 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:00.165156Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=13 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:00.167050Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=13 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:00.168846Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=13 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:00.201365Z DEBUG wsnet_node::hub: stream is ready stream=15
+2026-11-09T13:18:00.257404Z DEBUG wsnet_session::engine: issued a proof round round=22 cut=21 seen=21
+2026-11-09T13:18:00.272423Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=22 cut=22
+2026-11-09T13:18:00.274989Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=195
+2026-11-09T13:18:00.277439Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=196
+{"at":1794230280.5477965,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230281.0523915,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:01.504230Z DEBUG wsnet_session::engine: issued a proof round round=23 cut=22 seen=22
+2026-11-09T13:18:01.514015Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=23 cut=23
+2026-11-09T13:18:01.516834Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=199
+2026-11-09T13:18:01.519432Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=200
+{"at":1794230281.556304,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230282.0609758,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:02.504622Z DEBUG wsnet_session::engine: issued a proof round round=24 cut=23 seen=23
+2026-11-09T13:18:02.514792Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=24 cut=24
+2026-11-09T13:18:02.517325Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=202
+{"at":1794230282.564511,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230283.0694761,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:03.504717Z DEBUG wsnet_session::engine: issued a proof round round=25 cut=24 seen=24
+2026-11-09T13:18:03.513791Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=25 cut=25
+2026-11-09T13:18:03.516504Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=204
+{"at":1794230283.574102,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230284.0780547,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:04.505299Z DEBUG wsnet_session::engine: issued a proof round round=26 cut=25 seen=25
+2026-11-09T13:18:04.516074Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=26 cut=26
+2026-11-09T13:18:04.519000Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=206
+{"at":1794230284.5833776,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230285.0870275,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230285.5915499,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:06.044952Z DEBUG wsnet_node::hub: stream is ready stream=17
+{"at":1794230286.095205,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:06.131261Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=17 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:06.134370Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=17 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:06.137088Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=17 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:06.139805Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=17 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:06.141858Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=17 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:06.144227Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=17 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:06.146432Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=17 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:06.148718Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=17 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:06.150858Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=17 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:06.153084Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=17 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:06.155359Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=17 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:06.157589Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=17 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:06.159845Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=17 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:06.162277Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=17 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:06.164347Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=17 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:06.197143Z DEBUG wsnet_node::hub: stream is ready stream=19
+2026-11-09T13:18:06.255793Z DEBUG wsnet_session::engine: issued a proof round round=27 cut=26 seen=26
+2026-11-09T13:18:06.270279Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=27 cut=27
+2026-11-09T13:18:06.273101Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=244
+2026-11-09T13:18:06.275562Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=245
+{"at":1794230286.5988417,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230287.1074474,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:07.504113Z DEBUG wsnet_session::engine: issued a proof round round=28 cut=27 seen=27
+2026-11-09T13:18:07.514525Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=28 cut=28
+2026-11-09T13:18:07.517218Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=248
+2026-11-09T13:18:07.519505Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=249
+{"at":1794230287.6111283,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230288.1153457,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230288.6196313,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:08.755174Z DEBUG wsnet_session::engine: issued a proof round round=29 cut=28 seen=28
+2026-11-09T13:18:08.763401Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=29 cut=29
+2026-11-09T13:18:08.765771Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=251
+{"at":1794230289.123354,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230289.6286438,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:10.004656Z DEBUG wsnet_session::engine: issued a proof round round=30 cut=29 seen=29
+2026-11-09T13:18:10.013394Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=30 cut=30
+2026-11-09T13:18:10.015656Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=253
+{"at":1794230290.1334937,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230290.6375642,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:10.747640Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=255
+2026-11-09T13:18:11.004225Z DEBUG wsnet_session::engine: issued a proof round round=31 cut=30 seen=30
+2026-11-09T13:18:11.012535Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=31 cut=31
+2026-11-09T13:18:11.015186Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=256
+{"at":1794230291.1434302,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230291.6474195,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:12.046082Z DEBUG wsnet_node::hub: stream is ready stream=21
+2026-11-09T13:18:12.135509Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=21 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:12.140565Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=21 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:12.143137Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=21 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:12.145325Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=21 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:12.147440Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=21 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:12.149446Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=21 error=control staging refused: ordinary_instance_cap
+{"at":1794230292.1511612,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:12.151506Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=21 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:12.155187Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=21 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:12.157378Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=21 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:12.159467Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=21 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:12.161388Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=21 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:12.163426Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=21 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:12.165519Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=21 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:12.167494Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=21 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:12.169684Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=21 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:12.202703Z DEBUG wsnet_node::hub: stream is ready stream=23
+2026-11-09T13:18:12.254794Z DEBUG wsnet_session::engine: issued a proof round round=32 cut=31 seen=31
+2026-11-09T13:18:12.272250Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=32 cut=32
+2026-11-09T13:18:12.274955Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=293
+2026-11-09T13:18:12.277581Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=294
+{"at":1794230292.6547754,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230293.1588266,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:13.255102Z DEBUG wsnet_session::engine: issued a proof round round=33 cut=32 seen=32
+2026-11-09T13:18:13.264360Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=33 cut=33
+2026-11-09T13:18:13.267663Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=296
+2026-11-09T13:18:13.270790Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=297
+{"at":1794230293.6657686,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230294.17315,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:14.254783Z DEBUG wsnet_session::engine: issued a proof round round=34 cut=33 seen=33
+2026-11-09T13:18:14.266461Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=34 cut=34
+2026-11-09T13:18:14.269415Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=299
+{"at":1794230294.6780462,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230295.1830497,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:15.254475Z DEBUG wsnet_session::engine: issued a proof round round=35 cut=34 seen=34
+2026-11-09T13:18:15.262548Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=35 cut=35
+2026-11-09T13:18:15.264870Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=301
+{"at":1794230295.6876125,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230296.1913493,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:16.254558Z DEBUG wsnet_session::engine: issued a proof round round=36 cut=35 seen=35
+2026-11-09T13:18:16.263661Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=36 cut=36
+2026-11-09T13:18:16.266311Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=303
+{"at":1794230296.6963127,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230297.200834,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:17.254847Z DEBUG wsnet_session::engine: issued a proof round round=37 cut=36 seen=36
+2026-11-09T13:18:17.264127Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=37 cut=37
+2026-11-09T13:18:17.266814Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=305
+{"at":1794230297.704856,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:18.043178Z DEBUG wsnet_node::hub: stream is ready stream=25
+2026-11-09T13:18:18.131341Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=25 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:18.136246Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=25 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:18.139373Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=25 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:18.141357Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=25 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:18.143384Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=25 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:18.145593Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=25 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:18.148046Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=25 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:18.150268Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=25 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:18.153100Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=25 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:18.155617Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=25 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:18.158110Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=25 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:18.160436Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=25 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:18.162829Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=25 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:18.165865Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=25 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:18.168452Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=25 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:18.203280Z DEBUG wsnet_node::hub: stream is ready stream=27
+{"at":1794230298.2348564,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:18.258460Z DEBUG wsnet_session::engine: issued a proof round round=38 cut=37 seen=37
+2026-11-09T13:18:18.281563Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=38 cut=38
+2026-11-09T13:18:18.284307Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=342
+2026-11-09T13:18:18.287147Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=343
+{"at":1794230298.7385316,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230299.242584,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:19.260196Z DEBUG wsnet_session::engine: issued a proof round round=39 cut=38 seen=38
+2026-11-09T13:18:19.269234Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=39 cut=39
+2026-11-09T13:18:19.271882Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=346
+2026-11-09T13:18:19.274673Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=347
+{"at":1794230299.7465277,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230300.2519345,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:20.261241Z DEBUG wsnet_session::engine: issued a proof round round=40 cut=39 seen=39
+2026-11-09T13:18:20.270206Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=40 cut=40
+2026-11-09T13:18:20.273189Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=349
+{"at":1794230300.7557333,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230301.2603104,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:21.510605Z DEBUG wsnet_session::engine: issued a proof round round=41 cut=40 seen=40
+2026-11-09T13:18:21.519598Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=41 cut=41
+2026-11-09T13:18:21.522242Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=351
+{"at":1794230301.7642744,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230302.2678883,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:22.510626Z DEBUG wsnet_session::engine: issued a proof round round=42 cut=41 seen=41
+2026-11-09T13:18:22.519539Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=42 cut=42
+2026-11-09T13:18:22.522087Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=352
+{"at":1794230302.7787542,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230303.2832794,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230303.7877805,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:24.046048Z DEBUG wsnet_node::hub: stream is ready stream=29
+2026-11-09T13:18:24.134307Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=29 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:24.136697Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=29 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:24.140040Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=29 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:24.142076Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=29 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:24.144054Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=29 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:24.146332Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=29 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:24.148525Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=29 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:24.150426Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=29 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:24.152377Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=29 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:24.154355Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=29 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:24.156364Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=29 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:24.158310Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=29 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:24.160315Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=29 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:24.162192Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=29 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:24.164179Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=29 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:24.206551Z DEBUG wsnet_node::hub: stream is ready stream=31
+2026-11-09T13:18:24.261388Z DEBUG wsnet_session::engine: issued a proof round round=43 cut=42 seen=42
+2026-11-09T13:18:24.277726Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=43 cut=43
+2026-11-09T13:18:24.281773Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=390
+2026-11-09T13:18:24.284049Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=391
+{"at":1794230304.2918468,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230304.796137,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230305.2995017,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:25.510678Z DEBUG wsnet_session::engine: issued a proof round round=44 cut=43 seen=43
+2026-11-09T13:18:25.520854Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=44 cut=44
+2026-11-09T13:18:25.524158Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=394
+2026-11-09T13:18:25.526680Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=395
+{"at":1794230305.802751,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230306.3077528,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:26.760382Z DEBUG wsnet_session::engine: issued a proof round round=45 cut=44 seen=44
+2026-11-09T13:18:26.769144Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=45 cut=45
+2026-11-09T13:18:26.771535Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=397
+{"at":1794230306.8117568,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230307.3186252,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:27.760116Z DEBUG wsnet_session::engine: issued a proof round round=46 cut=45 seen=45
+2026-11-09T13:18:27.769344Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=46 cut=46
+2026-11-09T13:18:27.771733Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=399
+{"at":1794230307.8240464,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230308.3288662,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:28.760333Z DEBUG wsnet_session::engine: issued a proof round round=47 cut=46 seen=46
+2026-11-09T13:18:28.769458Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=47 cut=47
+2026-11-09T13:18:28.772008Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=401
+{"at":1794230308.8332388,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230309.338163,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230309.8423645,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:30.045696Z DEBUG wsnet_node::hub: stream is ready stream=33
+2026-11-09T13:18:30.133677Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=33 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:30.137471Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=33 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:30.140142Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=33 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:30.142738Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=33 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:30.145171Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=33 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:30.147963Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=33 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:30.149894Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=33 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:30.152216Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=33 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:30.154304Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=33 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:30.156368Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=33 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:30.158366Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=33 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:30.160349Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=33 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:30.162317Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=33 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:30.164476Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=33 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:30.169454Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=33 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:30.205551Z DEBUG wsnet_node::hub: stream is ready stream=35
+2026-11-09T13:18:30.261693Z DEBUG wsnet_session::engine: issued a proof round round=48 cut=47 seen=47
+2026-11-09T13:18:30.277371Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=48 cut=48
+2026-11-09T13:18:30.281202Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=438
+2026-11-09T13:18:30.283856Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=439
+{"at":1794230310.3508582,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:30.747444Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=441
+{"at":1794230310.8554757,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230311.3615446,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:31.510668Z DEBUG wsnet_session::engine: issued a proof round round=49 cut=48 seen=48
+2026-11-09T13:18:31.519905Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=49 cut=49
+2026-11-09T13:18:31.522679Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=443
+2026-11-09T13:18:31.526211Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=444
+{"at":1794230311.8654711,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230312.3694062,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:32.510285Z DEBUG wsnet_session::engine: issued a proof round round=50 cut=49 seen=49
+2026-11-09T13:18:32.521078Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=50 cut=50
+2026-11-09T13:18:32.523512Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=446
+{"at":1794230312.8723083,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230313.3762224,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:33.510829Z DEBUG wsnet_session::engine: issued a proof round round=51 cut=50 seen=50
+2026-11-09T13:18:33.520562Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=51 cut=51
+2026-11-09T13:18:33.522702Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=448
+{"at":1794230313.8800666,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230314.385031,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:34.510183Z DEBUG wsnet_session::engine: issued a proof round round=52 cut=51 seen=51
+2026-11-09T13:18:34.518411Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=52 cut=52
+2026-11-09T13:18:34.520761Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=450
+{"at":1794230314.8885748,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230315.391994,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230315.8978698,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:36.046638Z DEBUG wsnet_node::hub: stream is ready stream=37
+2026-11-09T13:18:36.138809Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=37 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:36.142537Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=37 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:36.145328Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=37 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:36.147611Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=37 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:36.150154Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=37 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:36.152535Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=37 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:36.154844Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=37 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:36.156939Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=37 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:36.158974Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=37 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:36.161447Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=37 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:36.163629Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=37 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:36.165969Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=37 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:36.167996Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=37 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:36.170482Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=37 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:36.172666Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=37 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:36.214111Z DEBUG wsnet_node::hub: stream is ready stream=39
+2026-11-09T13:18:36.261908Z DEBUG wsnet_session::engine: issued a proof round round=53 cut=52 seen=52
+2026-11-09T13:18:36.283654Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=53 cut=53
+2026-11-09T13:18:36.286743Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=487
+2026-11-09T13:18:36.289594Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=488
+{"at":1794230316.402905,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230316.90754,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230317.4134672,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:37.510754Z DEBUG wsnet_session::engine: issued a proof round round=54 cut=53 seen=53
+2026-11-09T13:18:37.520222Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=54 cut=54
+2026-11-09T13:18:37.522892Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=491
+2026-11-09T13:18:37.526150Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=492
+{"at":1794230317.9171822,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230318.4208267,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:38.510253Z DEBUG wsnet_session::engine: issued a proof round round=55 cut=54 seen=54
+2026-11-09T13:18:38.520129Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=55 cut=55
+2026-11-09T13:18:38.522772Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=494
+{"at":1794230318.9249961,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230319.4297836,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:39.510438Z DEBUG wsnet_session::engine: issued a proof round round=56 cut=55 seen=55
+2026-11-09T13:18:39.519099Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=56 cut=56
+2026-11-09T13:18:39.521483Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=495
+{"at":1794230319.935502,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230320.4393144,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:40.510658Z DEBUG wsnet_session::engine: issued a proof round round=57 cut=56 seen=56
+2026-11-09T13:18:40.520667Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=57 cut=57
+2026-11-09T13:18:40.523883Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=497
+{"at":1794230320.9434433,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230321.4488058,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230321.9526012,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:42.044806Z DEBUG wsnet_node::hub: stream is ready stream=41
+2026-11-09T13:18:42.136747Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=41 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:42.140117Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=41 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:42.143015Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=41 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:42.145228Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=41 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:42.147317Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=41 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:42.149635Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=41 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:42.151788Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=41 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:42.153882Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=41 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:42.155904Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=41 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:42.157994Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=41 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:42.160104Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=41 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:42.162870Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=41 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:42.165158Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=41 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:42.167282Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=41 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:42.169308Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=41 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:42.204107Z DEBUG wsnet_node::hub: stream is ready stream=43
+2026-11-09T13:18:42.262743Z DEBUG wsnet_session::engine: issued a proof round round=58 cut=57 seen=57
+2026-11-09T13:18:42.277573Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=58 cut=58
+2026-11-09T13:18:42.281108Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=535
+2026-11-09T13:18:42.283547Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=536
+{"at":1794230322.458069,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230322.9614315,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230323.4654927,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:43.510251Z DEBUG wsnet_session::engine: issued a proof round round=59 cut=58 seen=58
+2026-11-09T13:18:43.520191Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=59 cut=59
+2026-11-09T13:18:43.522710Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=539
+2026-11-09T13:18:43.525149Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=540
+{"at":1794230323.9702458,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230324.4741225,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:44.760582Z DEBUG wsnet_session::engine: issued a proof round round=60 cut=59 seen=59
+2026-11-09T13:18:44.769818Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=60 cut=60
+2026-11-09T13:18:44.772533Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=542
+{"at":1794230324.9781716,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230325.4825873,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:45.760509Z DEBUG wsnet_session::engine: issued a proof round round=61 cut=60 seen=60
+2026-11-09T13:18:45.771612Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=61 cut=61
+2026-11-09T13:18:45.774043Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=544
+{"at":1794230325.9867158,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230326.4905503,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:46.760571Z DEBUG wsnet_session::engine: issued a proof round round=62 cut=61 seen=61
+2026-11-09T13:18:46.770531Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=62 cut=62
+2026-11-09T13:18:46.773223Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=546
+{"at":1794230326.9945238,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230327.4991326,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230328.0047956,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:48.044351Z DEBUG wsnet_node::hub: stream is ready stream=45
+2026-11-09T13:18:48.131242Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=45 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:48.134510Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=45 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:48.136626Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=45 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:48.138671Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=45 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:48.140619Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=45 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:48.142347Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=45 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:48.144033Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=45 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:48.145859Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=45 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:48.147804Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=45 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:48.149844Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=45 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:48.151729Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=45 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:48.153768Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=45 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:48.156118Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=45 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:48.158369Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=45 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:48.160464Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=45 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:48.195963Z DEBUG wsnet_node::hub: stream is ready stream=47
+2026-11-09T13:18:48.259705Z DEBUG wsnet_session::engine: issued a proof round round=63 cut=62 seen=62
+2026-11-09T13:18:48.272525Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=63 cut=63
+2026-11-09T13:18:48.275446Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=584
+2026-11-09T13:18:48.278072Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=585
+{"at":1794230328.5112655,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230329.014716,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:49.259701Z DEBUG wsnet_session::engine: issued a proof round round=64 cut=63 seen=63
+2026-11-09T13:18:49.268669Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=64 cut=64
+2026-11-09T13:18:49.271105Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=587
+{"at":1794230329.5220795,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230330.0266817,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:50.260747Z DEBUG wsnet_session::engine: issued a proof round round=65 cut=64 seen=64
+2026-11-09T13:18:50.272860Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=65 cut=65
+2026-11-09T13:18:50.275279Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=588
+{"at":1794230330.530893,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:50.746767Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=590
+{"at":1794230331.035252,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:51.260475Z DEBUG wsnet_session::engine: issued a proof round round=66 cut=65 seen=65
+2026-11-09T13:18:51.268828Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=66 cut=66
+2026-11-09T13:18:51.271457Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=591
+{"at":1794230331.5382726,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230332.0431268,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:52.261318Z DEBUG wsnet_session::engine: issued a proof round round=67 cut=66 seen=66
+2026-11-09T13:18:52.270628Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=67 cut=67
+2026-11-09T13:18:52.273570Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=593
+{"at":1794230332.5488892,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230333.0541973,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230333.5577555,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:54.043559Z DEBUG wsnet_node::hub: stream is ready stream=49
+{"at":1794230334.062132,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:54.131385Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=49 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:54.135169Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=49 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:54.137825Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=49 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:54.140315Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=49 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:54.142234Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=49 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:54.144352Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=49 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:54.146917Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=49 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:54.148854Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=49 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:54.150665Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=49 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:54.152610Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=49 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:54.154521Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=49 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:54.156530Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=49 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:54.158454Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=49 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:54.160497Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=49 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:54.162455Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=49 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:18:54.193327Z DEBUG wsnet_node::hub: stream is ready stream=51
+2026-11-09T13:18:54.259920Z DEBUG wsnet_session::engine: issued a proof round round=68 cut=67 seen=67
+2026-11-09T13:18:54.270423Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=68 cut=68
+2026-11-09T13:18:54.272700Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=632
+2026-11-09T13:18:54.274688Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=633
+{"at":1794230334.56656,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230335.071855,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:55.260968Z DEBUG wsnet_session::engine: issued a proof round round=69 cut=68 seen=68
+2026-11-09T13:18:55.270134Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=69 cut=69
+2026-11-09T13:18:55.272601Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=634
+{"at":1794230335.5757277,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230336.08047,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:56.260630Z DEBUG wsnet_session::engine: issued a proof round round=70 cut=69 seen=69
+2026-11-09T13:18:56.271662Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=70 cut=70
+2026-11-09T13:18:56.274717Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=636
+{"at":1794230336.5851805,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230337.0894718,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:57.510200Z DEBUG wsnet_session::engine: issued a proof round round=71 cut=70 seen=70
+2026-11-09T13:18:57.519975Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=71 cut=71
+2026-11-09T13:18:57.522497Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=638
+{"at":1794230337.5932143,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230338.097167,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:18:58.511005Z DEBUG wsnet_session::engine: issued a proof round round=72 cut=71 seen=71
+2026-11-09T13:18:58.520273Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=72 cut=72
+2026-11-09T13:18:58.522585Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=640
+{"at":1794230338.60201,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230339.1064034,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230339.6100626,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:19:00.044499Z DEBUG wsnet_node::hub: stream is ready stream=53
+{"at":1794230340.1138484,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:19:00.137519Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=53 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:00.141046Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=53 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:00.143299Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=53 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:00.145392Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=53 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:00.147482Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=53 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:00.149475Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=53 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:00.151301Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=53 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:00.153257Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=53 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:00.155299Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=53 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:00.157465Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=53 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:00.159824Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=53 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:00.162344Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=53 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:00.164380Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=53 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:00.166450Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=53 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:00.168306Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=53 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:00.201023Z DEBUG wsnet_node::hub: stream is ready stream=55
+2026-11-09T13:19:00.261053Z DEBUG wsnet_session::engine: issued a proof round round=73 cut=72 seen=72
+2026-11-09T13:19:00.270512Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=73 cut=73
+2026-11-09T13:19:00.273460Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=678
+2026-11-09T13:19:00.276574Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=679
+{"at":1794230340.6182303,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230341.1220336,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:19:01.511101Z DEBUG wsnet_session::engine: issued a proof round round=74 cut=73 seen=73
+2026-11-09T13:19:01.520388Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=74 cut=74
+2026-11-09T13:19:01.523529Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=682
+2026-11-09T13:19:01.526054Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=683
+{"at":1794230341.6265213,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230342.1313353,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230342.6351635,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:19:02.760811Z DEBUG wsnet_session::engine: issued a proof round round=75 cut=74 seen=74
+2026-11-09T13:19:02.769938Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=75 cut=75
+2026-11-09T13:19:02.772434Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=685
+{"at":1794230343.1397686,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230343.6434734,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:19:03.760293Z DEBUG wsnet_session::engine: issued a proof round round=76 cut=75 seen=75
+2026-11-09T13:19:03.768946Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=76 cut=76
+2026-11-09T13:19:03.771510Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=687
+{"at":1794230344.1471484,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230344.650571,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:19:04.760343Z DEBUG wsnet_session::engine: issued a proof round round=77 cut=76 seen=76
+2026-11-09T13:19:04.768966Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=77 cut=77
+2026-11-09T13:19:04.771401Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=689
+{"at":1794230345.1544285,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230345.6628091,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:19:06.046494Z DEBUG wsnet_node::hub: stream is ready stream=57
+2026-11-09T13:19:06.133233Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=57 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:06.135483Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=57 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:06.138336Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=57 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:06.140229Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=57 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:06.142117Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=57 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:06.144040Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=57 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:06.145911Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=57 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:06.147709Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=57 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:06.149417Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=57 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:06.152087Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=57 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:06.154081Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=57 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:06.156475Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=57 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:06.158351Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=57 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:06.160226Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=57 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:06.162283Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=57 error=control staging refused: ordinary_instance_cap
+{"at":1794230346.166488,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:19:06.195182Z DEBUG wsnet_node::hub: stream is ready stream=59
+2026-11-09T13:19:06.259868Z DEBUG wsnet_session::engine: issued a proof round round=78 cut=77 seen=77
+2026-11-09T13:19:06.270719Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=727
+2026-11-09T13:19:06.273307Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=78 cut=78
+2026-11-09T13:19:06.275405Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=728
+{"at":1794230346.670767,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230347.1779373,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:19:07.260147Z DEBUG wsnet_session::engine: issued a proof round round=79 cut=78 seen=78
+2026-11-09T13:19:07.268912Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=79 cut=79
+2026-11-09T13:19:07.271361Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=730
+{"at":1794230347.6842747,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230348.1924903,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:19:08.260596Z DEBUG wsnet_session::engine: issued a proof round round=80 cut=79 seen=79
+2026-11-09T13:19:08.269776Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=80 cut=80
+2026-11-09T13:19:08.272593Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=731
+{"at":1794230348.6960857,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230349.1992705,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:19:09.260284Z DEBUG wsnet_session::engine: issued a proof round round=81 cut=80 seen=80
+2026-11-09T13:19:09.271282Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=81 cut=81
+2026-11-09T13:19:09.274272Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=733
+{"at":1794230349.7033522,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230350.2089193,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:19:10.510524Z DEBUG wsnet_session::engine: issued a proof round round=82 cut=81 seen=81
+2026-11-09T13:19:10.519822Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=82 cut=82
+2026-11-09T13:19:10.522292Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=735
+{"at":1794230350.713566,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:19:10.747807Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=736
+{"at":1794230351.2184148,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230351.7236748,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:19:12.046842Z DEBUG wsnet_node::hub: stream is ready stream=61
+2026-11-09T13:19:12.145116Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=61 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:12.148849Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=61 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:12.151271Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=61 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:12.153257Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=61 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:12.155228Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=61 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:12.157444Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=61 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:12.159434Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=61 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:12.161206Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=61 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:12.165000Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=61 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:12.167041Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=61 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:12.169637Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=61 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:12.171818Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=61 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:12.173921Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=61 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:12.175818Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=61 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:12.177709Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=61 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:12.212931Z DEBUG wsnet_node::hub: stream is ready stream=63
+{"at":1794230352.2422578,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:19:12.261838Z DEBUG wsnet_session::engine: issued a proof round round=83 cut=82 seen=82
+2026-11-09T13:19:12.275764Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=83 cut=83
+2026-11-09T13:19:12.278345Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=773
+2026-11-09T13:19:12.280470Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=774
+{"at":1794230352.746275,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230353.2500265,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:19:13.510067Z DEBUG wsnet_session::engine: issued a proof round round=84 cut=83 seen=83
+2026-11-09T13:19:13.521178Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=84 cut=84
+2026-11-09T13:19:13.523936Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=777
+2026-11-09T13:19:13.526146Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=778
+{"at":1794230353.75515,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230354.259005,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:19:14.510663Z DEBUG wsnet_session::engine: issued a proof round round=85 cut=84 seen=84
+2026-11-09T13:19:14.520015Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=85 cut=85
+2026-11-09T13:19:14.522762Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=780
+{"at":1794230354.7627316,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230355.2676473,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:19:15.510477Z DEBUG wsnet_session::engine: issued a proof round round=86 cut=85 seen=85
+2026-11-09T13:19:15.519531Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=86 cut=86
+2026-11-09T13:19:15.522015Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=782
+{"at":1794230355.7723353,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230356.277357,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:19:16.511259Z DEBUG wsnet_session::engine: issued a proof round round=87 cut=86 seen=86
+2026-11-09T13:19:16.521538Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=87 cut=87
+2026-11-09T13:19:16.524476Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=784
+{"at":1794230356.7810133,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230357.284395,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230357.7883976,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:19:18.044533Z DEBUG wsnet_node::hub: stream is ready stream=65
+2026-11-09T13:19:18.104985Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=65 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:18.108717Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=65 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:18.111089Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=65 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:18.114532Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=65 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:18.117558Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=65 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:18.120236Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=65 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:18.122347Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=65 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:18.124216Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=65 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:18.126378Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=65 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:18.130709Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=65 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:18.133215Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=65 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:18.135137Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=65 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:18.137040Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=65 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:18.139170Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=65 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:19:18.169363Z DEBUG wsnet_node::hub: stream is ready stream=67
+2026-11-09T13:19:18.260642Z DEBUG wsnet_session::engine: issued a proof round round=88 cut=87 seen=87
+2026-11-09T13:19:18.272410Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=88 cut=88
+2026-11-09T13:19:18.275277Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=823
+2026-11-09T13:19:18.278154Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=824
+{"at":1794230358.2947133,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230358.79941,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:19:19.264777Z DEBUG wsnet_session::engine: issued a proof round round=89 cut=88 seen=88
+2026-11-09T13:19:19.274521Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=89 cut=89
+2026-11-09T13:19:19.276903Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=826
+{"at":1794230359.3108692,"socks":"127.0.0.1:21081","state":"Ready"}
+{"at":1794230359.8149822,"socks":"127.0.0.1:21081","state":"Ready"}
+2026-11-09T13:19:20.266165Z DEBUG wsnet_session::engine: issued a proof round round=90 cut=89 seen=89
+2026-11-09T13:19:20.277601Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=90 cut=90
+2026-11-09T13:19:20.280230Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=828
+{"at":1794230360.3186321,"socks":"127.0.0.1:21081","state":"Ready"}

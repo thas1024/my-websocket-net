@@ -1,0 +1,47 @@
+ok   /portal/ is served — status 200
+ok   /portal/ is HTML — text/html; charset=utf-8
+ok   the page loads its driver relatively
+ok   /portal redirects to /portal/ — 308 → /portal/
+ok   the wasm core is served — status 200
+ok   the wasm core is typed application/wasm — application/wasm
+ok   the core is a wasm module
+ok   traversal /portal/../etc/passwd is refused — status 404
+ok   traversal /portal/pkg-web/../../Cargo.toml is refused — status 404
+ok   the client download is served — status 200
+ok   the client download is a real binary — 318147437 bytes
+ok   the client download carries a filename — attachment; filename="wsnet-x86_64-pc-windows-gnu.exe"
+ok   the client download is an executable image
+ok   the extension archive is served — status 200
+ok   the archive is a ZIP
+ok   the archive contains manifest.json
+ok   the archive contains background.js
+ok   the archive contains content.js
+ok   the archive contains popup.html
+ok   the archive contains popup.js
+ok   the archive contains offscreen.html
+ok   the archive contains offscreen.js
+ok   the archive contains arm-bridge.js
+ok   the archive contains pkg/wsnet_web.js
+ok   the archive contains pkg/wsnet_web_bg.wasm
+ok   the archive contains shared/session-link.js
+ok   the archive contains shared/exit-service.js
+ok   a published download is served — status 200
+ok   the published download matches the file on disk — 599 vs 599 bytes
+ok   the published download carries its configured name — attachment; filename="fixture.toml"
+ok   a published download is not cached — no-store
+ok   the listing names the published download
+ok   an unconfigured name is not served — status 404
+state      : ready
+hub field  : ws://127.0.0.1:18701/ws (derived from the page origin)
+log tail   : 载体已连接：ws://127.0.0.1:18701/ws | AuthOk 校验通过——会话 c063de96ad69035eb576b4d3e5d66ca5 | Hello 已入队——发布 1 个服务：web-exit（出口） | HelloOk——Ready 屏障已解除
+ok   the page reached ready — ready
+ok   the Hub URL came from the page origin — ws://127.0.0.1:18701/ws
+ok   the log names the origin as the source
+ok   the fragment is cleared after use — http://127.0.0.1:18701/portal/
+ok   the session is still ready after 12 s idle — ready
+console errors: [
+  'Failed to load resource: the server responded with a status of 404 (Not Found)',
+  'Failed to load resource: the server responded with a status of 404 (Not Found)',
+  'Failed to load resource: the server responded with a status of 404 (Not Found)'
+]
+E2E OK: the Hub served the portal, the wasm core, the client and the extension; the page connected from its own origin

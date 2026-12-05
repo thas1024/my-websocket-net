@@ -1,0 +1,10 @@
+error: failed to sync
+
+Caused by:
+  failed to download packages for C:\Users\Administrator\Desktop\workspace\my-websocket-net\tools\tls-lab
+
+Caused by:
+  failed to download `winapi-i686-pc-windows-gnu v0.4.0`
+
+Caused by:
+  attempting to make an HTTP request, but --offline was specified

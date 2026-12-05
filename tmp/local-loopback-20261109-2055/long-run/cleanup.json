@@ -1,0 +1,21 @@
+{
+  "stopped": [
+    {
+      "ProcessId": 19392,
+      "ExecutablePath": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\local-loopback-20261109-2055\\long-run\\wsnet-loopback-h2-probe.exe",
+      "CommandLine": "\"C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\local-loopback-20261109-2055\\long-run\\wsnet-loopback-h2-probe.exe\" C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\local-loopback-20261109-2055\\long-run/h2-client.toml C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\local-loopback-20261109-2055\\long-run/h2-ca.pem"
+    },
+    {
+      "ProcessId": 19156,
+      "ExecutablePath": "C:\\Users\\Administrator\\.workbuddy\\runtimes\\node\\24.22.2\\node.exe",
+      "CommandLine": "\"C:\\Users\\Administrator\\.workbuddy\\runtimes\\node\\24.22.2\\node.exe\" C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\local-loopback-20261109-2055\\long-run/h2-front.cjs"
+    },
+    {
+      "ProcessId": 992,
+      "ExecutablePath": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\local-loopback-20261109-2055\\long-run\\wsnet.exe",
+      "CommandLine": "\"C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\local-loopback-20261109-2055\\long-run\\wsnet.exe\" hub serve --config C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\local-loopback-20261109-2055\\long-run/h2-hub.toml"
+    }
+  ],
+  "reason": "post-verification cleanup, not native helper exit result",
+  "at": "2026-11-09T22:10:52.2024366+08:00"
+}

@@ -1,0 +1,17 @@
+[
+  {
+    "Algorithm": "SHA256",
+    "Hash": "5AC92D6A7D57264E7174D7663852C3E2B58F1D85BB930C7B26E4E0B931C6D4DD",
+    "Path": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\crates\\wsnet-node\\tests\\r08_residency_fairness.rs"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "F39542C8F2AC9499E334AF285D91A7DC9A4CF65E67A99E52C368AC1BA9A13FA1",
+    "Path": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\crates\\wsnet-hub\\src\\server.rs"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "9FB6997900F2352BC99FE8D09CFA3954864E6B58238AE919CFD764C63898AE11",
+    "Path": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\crates\\wsnet-session\\src\\engine.rs"
+  }
+]

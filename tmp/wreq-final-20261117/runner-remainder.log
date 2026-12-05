@@ -1,0 +1,5 @@
+{"name": "saturation", "args": ["cargo", "test", "--locked", "--offline", "-j2", "-p", "wsnet-node", "--test", "r08_residency_fairness", "r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline", "--", "--nocapture"], "native": 0, "seconds": 19.006, "source_unchanged": true}
+{"name": "strict-lint", "args": ["cargo", "clippy", "--locked", "--offline", "-j2", "-p", "wsnet-node", "--all-targets", "--", "-D", "warnings"], "native": 0, "seconds": 98.138, "source_unchanged": true}
+{"name": "msrv", "args": ["cargo", "+1.88.0", "check", "--locked", "--offline", "-j2", "-p", "wsnet-node", "--all-targets"], "native": 0, "seconds": 100.946, "source_unchanged": true}
+{"name": "binary", "args": ["cargo", "build", "--locked", "--offline", "-j2", "-p", "wsnet", "--bin", "wsnet"], "native": 0, "seconds": 22.35, "source_unchanged": true}
+ALL_LINUX_REMAINDER_OK

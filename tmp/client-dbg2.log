@@ -1,0 +1,1019 @@
+2026-10-31T14:21:37.451324Z DEBUG wsnet_node::http: page-load prefix: / -> 200 OK
+2026-10-31T14:21:37.569962Z DEBUG wsnet_node::http: page-load prefix: /style.css -> 200 OK
+2026-10-31T14:21:37.610549Z DEBUG wsnet_node::http: page-load prefix: /app.js -> 200 OK
+2026-10-31T14:21:37.650713Z DEBUG wsnet_node::http: page-load prefix: / -> 200 OK
+2026-10-31T14:21:37.651095Z DEBUG wsnet_node::http: page-load prefix: /favicon.ico -> 200 OK
+2026-10-31T14:21:37.747295Z DEBUG wsnet_node::http: page-load prefix: /style.css -> 200 OK
+2026-10-31T14:21:37.776450Z DEBUG wsnet_node::http: page-load prefix: /app.js -> 200 OK
+2026-10-31T14:21:37.806014Z DEBUG wsnet_node::http: page-load prefix: /favicon.ico -> 200 OK
+2026-10-31T14:21:37.879001Z DEBUG wsnet_node::hub: carrier bound carrier="post" generation=1
+2026-10-31T14:21:37.879087Z DEBUG wsnet_node::hub: carrier bound carrier="sse" generation=2
+2026-10-31T14:21:37.879260Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T14:21:37.879369Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=636 winner_attempt=a32f57481b4a82beb7303b3b9c72d0b7 loser_cancelled=true
+2026-10-31T14:21:37.879852Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=Binding
+2026-10-31T14:21:37.879931Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=HelloPending
+2026-10-31T14:21:37.879953Z DEBUG wsnet_node::hub: hub peer list received hub=hub-a services=1
+2026-10-31T14:21:37.927347Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=Ready
+2026-10-31T14:21:37.927419Z DEBUG wsnet_node::hub: hub peer list received hub=hub-a services=1
+2026-10-31T14:21:37.927444Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1
+2026-10-31T14:21:37.927456Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2
+2026-10-31T14:21:37.944415Z  INFO wsnet_node::node: hub session ready hub=hub-a
+2026-10-31T14:21:37.947031Z  INFO wsnet_node::http_inbound: refreshed the HTTP-inbound CA certificate from the existing CA key cert=C:/Users/Administrator/Desktop/workspace/my-websocket-net/runtime-ca/http-inbound-ca.pem
+2026-10-31T14:21:37.947124Z  INFO wsnet_node::node: browser exit route enabled (per [[router.rules]] exit) mitm=true
+2026-10-31T14:21:37.947601Z  INFO wsnet_node::node: socks5 listener started listen=127.0.0.1:11080
+2026-10-31T14:21:37.947848Z  INFO wsnet_node::http_inbound: http entry point started listen=127.0.0.1:80
+2026-10-31T14:21:37.947969Z  INFO wsnet_node::http_inbound: https (mitm) entry point started listen=127.0.0.1:443
+2026-10-31T14:21:37.948009Z  INFO wsnet: SOCKS5 listening addr=127.0.0.1:11080
+2026-10-31T14:21:37.948027Z  INFO wsnet: hub session starting hub=hub-a
+2026-10-31T14:21:37.948035Z  INFO wsnet: control endpoint ready endpoint="wsnet-control-Administrator"
+2026-10-31T14:21:38.177924Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=1 cut=1
+2026-10-31T14:21:38.178227Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=4
+2026-10-31T14:21:39.179627Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=2 cut=2
+2026-10-31T14:21:39.179844Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=6
+2026-10-31T14:21:40.429133Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=3 cut=3
+2026-10-31T14:21:40.429203Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=8
+2026-10-31T14:21:41.429153Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=4 cut=4
+2026-10-31T14:21:41.429256Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=10
+2026-10-31T14:21:42.427189Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=5 cut=5
+2026-10-31T14:21:42.427267Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=12
+2026-10-31T14:21:43.428457Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=6 cut=6
+2026-10-31T14:21:43.428620Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=14
+2026-10-31T14:21:44.223738Z DEBUG wsnet_node::hub: stream is ready stream=1
+2026-10-31T14:21:44.427476Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=7 cut=7
+2026-10-31T14:21:44.427616Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=18
+2026-10-31T14:21:45.427437Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=8 cut=8
+2026-10-31T14:21:45.427520Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=21
+2026-10-31T14:21:46.427883Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=9 cut=9
+2026-10-31T14:21:46.427946Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=23
+2026-10-31T14:21:47.677305Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=10 cut=10
+2026-10-31T14:21:47.677383Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=25
+2026-10-31T14:21:48.679335Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=11 cut=11
+2026-10-31T14:21:48.679417Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=27
+2026-10-31T14:21:49.677983Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=12 cut=12
+2026-10-31T14:21:49.678099Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=29
+2026-10-31T14:21:50.677771Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=13 cut=13
+2026-10-31T14:21:50.677857Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=31
+2026-10-31T14:21:51.677067Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=14 cut=14
+2026-10-31T14:21:51.677130Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=33
+2026-10-31T14:21:52.679357Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=15 cut=15
+2026-10-31T14:21:52.679433Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=35
+2026-10-31T14:21:53.677663Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=16 cut=16
+2026-10-31T14:21:53.677729Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=37
+2026-10-31T14:21:54.678086Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=17 cut=17
+2026-10-31T14:21:54.678173Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=39
+2026-10-31T14:21:55.679157Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=18 cut=18
+2026-10-31T14:21:55.679236Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=41
+2026-10-31T14:21:56.678109Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=19 cut=19
+2026-10-31T14:21:56.678199Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=43
+2026-10-31T14:21:57.679414Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=20 cut=20
+2026-10-31T14:21:57.679496Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=45
+2026-10-31T14:21:57.928426Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=46
+2026-10-31T14:21:58.928506Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=21 cut=21
+2026-10-31T14:21:58.928640Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=48
+2026-10-31T14:21:59.928286Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=22 cut=22
+2026-10-31T14:21:59.928372Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=50
+2026-10-31T14:22:00.928580Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=23 cut=23
+2026-10-31T14:22:00.928660Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=52
+2026-10-31T14:22:01.930503Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=24 cut=24
+2026-10-31T14:22:01.930629Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=54
+2026-10-31T14:22:03.179187Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=25 cut=25
+2026-10-31T14:22:03.179388Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=56
+2026-10-31T14:22:04.179238Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=26 cut=26
+2026-10-31T14:22:04.179298Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=58
+2026-10-31T14:22:04.356943Z DEBUG wsnet_node::hub: stream is ready stream=3
+2026-10-31T14:22:05.177857Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=27 cut=27
+2026-10-31T14:22:05.177925Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=63
+2026-10-31T14:22:06.180455Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=28 cut=28
+2026-10-31T14:22:06.180640Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=65
+2026-10-31T14:22:07.178790Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=29 cut=29
+2026-10-31T14:22:07.178871Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=67
+2026-10-31T14:22:08.430121Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=30 cut=30
+2026-10-31T14:22:08.430211Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=70
+2026-10-31T14:22:09.428605Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=31 cut=31
+2026-10-31T14:22:09.428723Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=72
+2026-10-31T14:22:10.428236Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=32 cut=32
+2026-10-31T14:22:10.428299Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=74
+2026-10-31T14:22:11.677627Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=33 cut=33
+2026-10-31T14:22:11.677706Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=76
+2026-10-31T14:22:12.677634Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=34 cut=34
+2026-10-31T14:22:12.677700Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=78
+2026-10-31T14:22:13.928320Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=35 cut=35
+2026-10-31T14:22:13.928419Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=80
+2026-10-31T14:22:14.928350Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=36 cut=36
+2026-10-31T14:22:14.928445Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=82
+2026-10-31T14:22:15.928651Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=37 cut=37
+2026-10-31T14:22:15.928718Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=84
+2026-10-31T14:22:16.928290Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=38 cut=38
+2026-10-31T14:22:16.928383Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=86
+2026-10-31T14:22:17.926888Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=88
+2026-10-31T14:22:18.178384Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=39 cut=39
+2026-10-31T14:22:18.178446Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=89
+2026-10-31T14:22:19.177891Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=40 cut=40
+2026-10-31T14:22:19.177974Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=91
+2026-10-31T14:22:20.179788Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=41 cut=41
+2026-10-31T14:22:20.179874Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=93
+2026-10-31T14:22:21.178880Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=42 cut=42
+2026-10-31T14:22:21.178946Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=95
+2026-10-31T14:22:22.177886Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=43 cut=43
+2026-10-31T14:22:22.177977Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=97
+2026-10-31T14:22:23.301823Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=44 cut=44
+2026-10-31T14:22:23.306166Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=99
+2026-10-31T14:22:24.212382Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=45 cut=45
+2026-10-31T14:22:24.216329Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=101
+2026-10-31T14:22:25.543061Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=46 cut=46
+2026-10-31T14:22:25.547327Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=104
+2026-10-31T14:22:26.711760Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=47 cut=47
+2026-10-31T14:22:26.715728Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=106
+2026-10-31T14:22:27.711835Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=48 cut=48
+2026-10-31T14:22:27.716143Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=108
+2026-10-31T14:22:28.712930Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=49 cut=49
+2026-10-31T14:22:28.715492Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=110
+2026-10-31T14:22:29.711614Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=50 cut=50
+2026-10-31T14:22:29.715703Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=112
+2026-10-31T14:22:30.713228Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=51 cut=51
+2026-10-31T14:22:30.715435Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=114
+2026-10-31T14:22:31.711857Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=52 cut=52
+2026-10-31T14:22:31.716663Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=116
+2026-10-31T14:22:32.711964Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=53 cut=53
+2026-10-31T14:22:32.717005Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=118
+2026-10-31T14:22:33.962286Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=54 cut=54
+2026-10-31T14:22:33.966132Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=120
+2026-10-31T14:22:34.961912Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=55 cut=55
+2026-10-31T14:22:34.965560Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=122
+2026-10-31T14:22:35.962869Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=56 cut=56
+2026-10-31T14:22:35.965828Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=124
+2026-10-31T14:22:36.961718Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=57 cut=57
+2026-10-31T14:22:36.965713Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=126
+2026-10-31T14:22:37.963631Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=58 cut=58
+2026-10-31T14:22:37.967868Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=128
+2026-10-31T14:22:37.967916Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=129
+2026-10-31T14:22:38.965402Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=59 cut=59
+2026-10-31T14:22:38.968528Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=131
+2026-10-31T14:22:39.961286Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=60 cut=60
+2026-10-31T14:22:39.965178Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=133
+2026-10-31T14:22:41.212832Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=61 cut=61
+2026-10-31T14:22:41.216646Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=135
+2026-10-31T14:22:42.213663Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=62 cut=62
+2026-10-31T14:22:42.217907Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=137
+2026-10-31T14:22:43.462142Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=63 cut=63
+2026-10-31T14:22:43.465858Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=140
+2026-10-31T14:22:44.712095Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=64 cut=64
+2026-10-31T14:22:44.716089Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=142
+2026-10-31T14:22:45.712601Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=65 cut=65
+2026-10-31T14:22:45.716401Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=144
+2026-10-31T14:22:46.711757Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=66 cut=66
+2026-10-31T14:22:46.715920Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=146
+2026-10-31T14:22:47.712114Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=67 cut=67
+2026-10-31T14:22:47.716376Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=148
+2026-10-31T14:22:48.712205Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=68 cut=68
+2026-10-31T14:22:48.715880Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=150
+2026-10-31T14:22:49.712995Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=69 cut=69
+2026-10-31T14:22:49.716907Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=152
+2026-10-31T14:22:50.712254Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=70 cut=70
+2026-10-31T14:22:50.715973Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=154
+2026-10-31T14:22:51.711863Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=71 cut=71
+2026-10-31T14:22:51.715171Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=156
+2026-10-31T14:22:52.712026Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=72 cut=72
+2026-10-31T14:22:52.715931Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=158
+2026-10-31T14:22:53.713722Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=73 cut=73
+2026-10-31T14:22:53.716667Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=160
+2026-10-31T14:22:54.712647Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=74 cut=74
+2026-10-31T14:22:54.716291Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=162
+2026-10-31T14:22:55.962055Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=75 cut=75
+2026-10-31T14:22:55.965868Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=164
+2026-10-31T14:22:57.211364Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=76 cut=76
+2026-10-31T14:22:57.214870Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=166
+2026-10-31T14:22:57.966441Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=168
+2026-10-31T14:22:58.212711Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=77 cut=77
+2026-10-31T14:22:58.216332Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=169
+2026-10-31T14:22:59.211302Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=78 cut=78
+2026-10-31T14:22:59.215081Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=171
+2026-10-31T14:23:00.214183Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=79 cut=79
+2026-10-31T14:23:00.219360Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=173
+2026-10-31T14:23:01.212187Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=80 cut=80
+2026-10-31T14:23:01.215526Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=175
+2026-10-31T14:23:02.213017Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=81 cut=81
+2026-10-31T14:23:02.216975Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=177
+2026-10-31T14:23:03.460511Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=82 cut=82
+2026-10-31T14:23:03.464042Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=179
+2026-10-31T14:23:04.719083Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=83 cut=83
+2026-10-31T14:23:04.722264Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=182
+2026-10-31T14:23:05.720335Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=84 cut=84
+2026-10-31T14:23:05.724089Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=184
+2026-10-31T14:23:06.727440Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=85 cut=85
+2026-10-31T14:23:06.729870Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=186
+2026-10-31T14:23:07.729198Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=86 cut=86
+2026-10-31T14:23:07.732985Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=188
+2026-10-31T14:23:08.969814Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=87 cut=87
+2026-10-31T14:23:08.974136Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=190
+2026-10-31T14:23:09.972279Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=88 cut=88
+2026-10-31T14:23:09.976054Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=192
+2026-10-31T14:23:11.222185Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=89 cut=89
+2026-10-31T14:23:11.226396Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=194
+2026-10-31T14:23:12.471408Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=90 cut=90
+2026-10-31T14:23:12.475315Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=196
+2026-10-31T14:23:13.518192Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=91 cut=91
+2026-10-31T14:23:13.518941Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=198
+2026-10-31T14:23:14.441748Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=92 cut=92
+2026-10-31T14:23:14.447151Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=200
+2026-10-31T14:23:15.443843Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=93 cut=93
+2026-10-31T14:23:15.448839Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=202
+2026-10-31T14:23:16.442446Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=94 cut=94
+2026-10-31T14:23:16.446810Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=204
+2026-10-31T14:23:17.717806Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=95 cut=95
+2026-10-31T14:23:17.723548Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=207
+2026-10-31T14:23:17.938947Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=208
+2026-10-31T14:23:18.720290Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=96 cut=96
+2026-10-31T14:23:18.726447Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=210
+2026-10-31T14:23:19.723157Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=97 cut=97
+2026-10-31T14:23:19.729299Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=212
+2026-10-31T14:23:20.729103Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=98 cut=98
+2026-10-31T14:23:20.734375Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=214
+2026-10-31T14:23:21.732869Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=99 cut=99
+2026-10-31T14:23:21.737868Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=216
+2026-10-31T14:23:22.737822Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=100 cut=100
+2026-10-31T14:23:22.742753Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=218
+2026-10-31T14:23:23.746086Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=101 cut=101
+2026-10-31T14:23:23.748907Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=220
+2026-10-31T14:23:24.748076Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=102 cut=102
+2026-10-31T14:23:24.753103Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=222
+2026-10-31T14:23:25.693671Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=103 cut=103
+2026-10-31T14:23:25.698380Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=224
+2026-10-31T14:23:26.693417Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=104 cut=104
+2026-10-31T14:23:26.697555Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=226
+2026-10-31T14:23:27.691832Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=105 cut=105
+2026-10-31T14:23:27.696415Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=228
+2026-10-31T14:23:28.690707Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=106 cut=106
+2026-10-31T14:23:28.696796Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=230
+2026-10-31T14:23:29.940196Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=107 cut=107
+2026-10-31T14:23:29.945304Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=232
+2026-10-31T14:23:31.192293Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=108 cut=108
+2026-10-31T14:23:31.197689Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=234
+2026-10-31T14:23:32.191864Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=109 cut=109
+2026-10-31T14:23:32.197105Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=236
+2026-10-31T14:23:33.191430Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=110 cut=110
+2026-10-31T14:23:33.196632Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=238
+2026-10-31T14:23:34.191701Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=111 cut=111
+2026-10-31T14:23:34.196629Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=240
+2026-10-31T14:23:35.192529Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=112 cut=112
+2026-10-31T14:23:35.198428Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=242
+2026-10-31T14:23:36.441812Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=113 cut=113
+2026-10-31T14:23:36.446775Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=244
+2026-10-31T14:23:37.441781Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=114 cut=114
+2026-10-31T14:23:37.447137Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=246
+2026-10-31T14:23:37.937710Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=248
+2026-10-31T14:23:38.691140Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=115 cut=115
+2026-10-31T14:23:38.696737Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=249
+2026-10-31T14:23:39.692154Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=116 cut=116
+2026-10-31T14:23:39.697439Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=251
+2026-10-31T14:23:40.691403Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=117 cut=117
+2026-10-31T14:23:40.696466Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=253
+2026-10-31T14:23:41.692288Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=118 cut=118
+2026-10-31T14:23:41.697990Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=255
+2026-10-31T14:23:42.943381Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=119 cut=119
+2026-10-31T14:23:42.948800Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=258
+2026-10-31T14:23:43.941947Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=120 cut=120
+2026-10-31T14:23:43.947631Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=260
+2026-10-31T14:23:44.227033Z DEBUG wsnet_node::browser_exit: browser_exit: the exit did not answer url=http://example.com/ error=transport: the exit did not answer within the reply timeout
+2026-10-31T14:23:45.191141Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=121 cut=121
+2026-10-31T14:23:45.196556Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=262
+2026-10-31T14:23:46.443248Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=122 cut=122
+2026-10-31T14:23:46.448444Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=264
+2026-10-31T14:23:47.444058Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=123 cut=123
+2026-10-31T14:23:47.448734Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=266
+2026-10-31T14:23:48.693428Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=124 cut=124
+2026-10-31T14:23:48.697730Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=268
+2026-10-31T14:23:49.940410Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=125 cut=125
+2026-10-31T14:23:49.945548Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=271
+2026-10-31T14:23:50.943113Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=126 cut=126
+2026-10-31T14:23:50.947507Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=273
+2026-10-31T14:23:51.940668Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=127 cut=127
+2026-10-31T14:23:51.945947Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=275
+2026-10-31T14:23:52.941705Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=128 cut=128
+2026-10-31T14:23:52.947545Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=277
+2026-10-31T14:23:53.943525Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=129 cut=129
+2026-10-31T14:23:53.949104Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=279
+2026-10-31T14:23:55.191731Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=130 cut=130
+2026-10-31T14:23:55.197099Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=281
+2026-10-31T14:23:56.192794Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=131 cut=131
+2026-10-31T14:23:56.197787Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=283
+2026-10-31T14:23:57.193009Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=132 cut=132
+2026-10-31T14:23:57.198410Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=285
+2026-10-31T14:23:57.936622Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=287
+2026-10-31T14:23:58.417971Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=133 cut=133
+2026-10-31T14:23:58.422973Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=288
+2026-10-31T14:23:59.444132Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=134 cut=134
+2026-10-31T14:23:59.447863Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=290
+2026-10-31T14:24:00.691602Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=135 cut=135
+2026-10-31T14:24:00.696515Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=292
+2026-10-31T14:24:01.743853Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=136 cut=136
+2026-10-31T14:24:01.745444Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=294
+2026-10-31T14:24:02.689813Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=137 cut=137
+2026-10-31T14:24:02.692025Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=296
+2026-10-31T14:24:03.938505Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=138 cut=138
+2026-10-31T14:24:03.941715Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=299
+2026-10-31T14:24:04.359662Z DEBUG wsnet_node::browser_exit: browser_exit: the exit did not answer url=http://google.com/ error=transport: the exit did not answer within the reply timeout
+2026-10-31T14:24:04.939609Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=139 cut=139
+2026-10-31T14:24:04.942044Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=301
+2026-10-31T14:24:06.189621Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=140 cut=140
+2026-10-31T14:24:06.192269Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=303
+2026-10-31T14:24:07.190201Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=141 cut=141
+2026-10-31T14:24:07.192355Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=305
+2026-10-31T14:24:08.190378Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=142 cut=142
+2026-10-31T14:24:08.193138Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=307
+2026-10-31T14:24:09.439849Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=143 cut=143
+2026-10-31T14:24:09.442704Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=309
+2026-10-31T14:24:10.439925Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=144 cut=144
+2026-10-31T14:24:10.444242Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=311
+2026-10-31T14:24:11.689185Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=145 cut=145
+2026-10-31T14:24:11.691340Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=313
+2026-10-31T14:24:12.434071Z DEBUG wsnet_node::hub: stream is ready stream=5
+2026-10-31T14:24:12.688492Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=146 cut=146
+2026-10-31T14:24:12.690971Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=318
+2026-10-31T14:24:13.688570Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=147 cut=147
+2026-10-31T14:24:13.691140Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=320
+2026-10-31T14:24:14.688242Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=148 cut=148
+2026-10-31T14:24:14.691456Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=322
+2026-10-31T14:24:15.687979Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=149 cut=149
+2026-10-31T14:24:15.691429Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=324
+2026-10-31T14:24:16.689639Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=150 cut=150
+2026-10-31T14:24:16.692201Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=326
+2026-10-31T14:24:17.976398Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=151 cut=151
+2026-10-31T14:24:17.979003Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=329
+2026-10-31T14:24:17.979070Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=330
+2026-10-31T14:24:19.189474Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=152 cut=152
+2026-10-31T14:24:19.192030Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=332
+2026-10-31T14:24:20.188512Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=153 cut=153
+2026-10-31T14:24:20.191013Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=334
+2026-10-31T14:24:21.189352Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=154 cut=154
+2026-10-31T14:24:21.191996Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=336
+2026-10-31T14:24:22.191615Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=155 cut=155
+2026-10-31T14:24:22.192888Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=338
+2026-10-31T14:24:23.191276Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=156 cut=156
+2026-10-31T14:24:23.194295Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=340
+2026-10-31T14:24:24.439234Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=157 cut=157
+2026-10-31T14:24:24.441774Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=342
+2026-10-31T14:24:25.688812Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=158 cut=158
+2026-10-31T14:24:25.691373Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=344
+2026-10-31T14:24:26.688464Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=159 cut=159
+2026-10-31T14:24:26.691292Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=346
+2026-10-31T14:24:27.693769Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=160 cut=160
+2026-10-31T14:24:27.695306Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=348
+2026-10-31T14:24:28.688503Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=161 cut=161
+2026-10-31T14:24:28.691197Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=350
+2026-10-31T14:24:29.689679Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=162 cut=162
+2026-10-31T14:24:29.691954Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=352
+2026-10-31T14:24:30.688685Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=163 cut=163
+2026-10-31T14:24:30.692160Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=354
+2026-10-31T14:24:31.694648Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=164 cut=164
+2026-10-31T14:24:31.694707Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=356
+2026-10-31T14:24:32.691507Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=165 cut=165
+2026-10-31T14:24:32.695574Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=358
+2026-10-31T14:24:33.940191Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=166 cut=166
+2026-10-31T14:24:33.943829Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=360
+2026-10-31T14:24:34.939395Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=167 cut=167
+2026-10-31T14:24:34.941580Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=362
+2026-10-31T14:24:35.939057Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=168 cut=168
+2026-10-31T14:24:35.941319Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=364
+2026-10-31T14:24:37.189184Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=169 cut=169
+2026-10-31T14:24:37.192204Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=367
+2026-10-31T14:24:37.933604Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=368
+2026-10-31T14:24:38.440431Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=170 cut=170
+2026-10-31T14:24:38.442759Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=370
+2026-10-31T14:24:39.689889Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=171 cut=171
+2026-10-31T14:24:39.691437Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=372
+2026-10-31T14:24:40.691560Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=172 cut=172
+2026-10-31T14:24:40.692901Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=374
+2026-10-31T14:24:41.137522Z DEBUG wsnet_node::hub: stream is ready stream=7
+2026-10-31T14:24:41.691540Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=173 cut=173
+2026-10-31T14:24:41.694033Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=379
+2026-10-31T14:24:42.938349Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=174 cut=174
+2026-10-31T14:24:42.941668Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=381
+2026-10-31T14:24:43.940496Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=175 cut=175
+2026-10-31T14:24:43.942420Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=383
+2026-10-31T14:24:44.939972Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=176 cut=176
+2026-10-31T14:24:44.942341Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=385
+2026-10-31T14:24:45.938906Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=177 cut=177
+2026-10-31T14:24:45.941619Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=387
+2026-10-31T14:24:46.938610Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=178 cut=178
+2026-10-31T14:24:46.944154Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=389
+2026-10-31T14:24:47.940209Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=179 cut=179
+2026-10-31T14:24:47.942565Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=391
+2026-10-31T14:24:48.938656Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=180 cut=180
+2026-10-31T14:24:48.941185Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=393
+2026-10-31T14:24:50.216749Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=181 cut=181
+2026-10-31T14:24:50.219661Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=396
+2026-10-31T14:24:51.216677Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=182 cut=182
+2026-10-31T14:24:51.219911Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=398
+2026-10-31T14:24:52.214946Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=183 cut=183
+2026-10-31T14:24:52.217848Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=400
+2026-10-31T14:24:53.216028Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=184 cut=184
+2026-10-31T14:24:53.218589Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=402
+2026-10-31T14:24:54.215943Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=185 cut=185
+2026-10-31T14:24:54.218884Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=404
+2026-10-31T14:24:55.217112Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=186 cut=186
+2026-10-31T14:24:55.220066Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=406
+2026-10-31T14:24:56.324490Z DEBUG wsnet_node::hub: stream is ready stream=9
+2026-10-31T14:24:56.440271Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=187 cut=187
+2026-10-31T14:24:56.443602Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=410
+2026-10-31T14:24:57.269447Z DEBUG wsnet_node::hub: stream is ready stream=11
+2026-10-31T14:24:57.465702Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=188 cut=188
+2026-10-31T14:24:57.468655Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=417
+2026-10-31T14:24:57.959535Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=419
+2026-10-31T14:24:58.716813Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=189 cut=189
+2026-10-31T14:24:58.719444Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=421
+2026-10-31T14:24:59.966363Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=190 cut=190
+2026-10-31T14:24:59.969481Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=423
+2026-10-31T14:25:00.966269Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=191 cut=191
+2026-10-31T14:25:00.969052Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=425
+2026-10-31T14:25:01.967676Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=192 cut=192
+2026-10-31T14:25:01.970040Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=427
+2026-10-31T14:25:02.965937Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=193 cut=193
+2026-10-31T14:25:02.968556Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=429
+2026-10-31T14:25:03.966069Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=194 cut=194
+2026-10-31T14:25:03.969145Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=431
+2026-10-31T14:25:04.966924Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=195 cut=195
+2026-10-31T14:25:04.970727Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=433
+2026-10-31T14:25:06.248050Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=196 cut=196
+2026-10-31T14:25:06.251155Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=436
+2026-10-31T14:25:07.467582Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=197 cut=197
+2026-10-31T14:25:07.470419Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=438
+2026-10-31T14:25:08.716901Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=198 cut=198
+2026-10-31T14:25:08.719453Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=440
+2026-10-31T14:25:09.717009Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=199 cut=199
+2026-10-31T14:25:09.719904Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=442
+2026-10-31T14:25:10.965913Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=200 cut=200
+2026-10-31T14:25:10.968443Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=444
+2026-10-31T14:25:11.966261Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=201 cut=201
+2026-10-31T14:25:11.969071Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=446
+2026-10-31T14:25:13.276718Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=202 cut=202
+2026-10-31T14:25:13.279673Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=449
+2026-10-31T14:25:14.281159Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=203 cut=203
+2026-10-31T14:25:14.284280Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=451
+2026-10-31T14:25:15.466026Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=204 cut=204
+2026-10-31T14:25:15.469109Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=453
+2026-10-31T14:25:16.717676Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=205 cut=205
+2026-10-31T14:25:16.721056Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=455
+2026-10-31T14:25:17.716191Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=206 cut=206
+2026-10-31T14:25:17.719271Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=457
+2026-10-31T14:25:17.960014Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=458
+2026-10-31T14:25:18.966393Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=207 cut=207
+2026-10-31T14:25:18.969556Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=460
+2026-10-31T14:25:19.966157Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=208 cut=208
+2026-10-31T14:25:19.968858Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=462
+2026-10-31T14:25:20.967162Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=209 cut=209
+2026-10-31T14:25:20.970884Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=464
+2026-10-31T14:25:22.217958Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=210 cut=210
+2026-10-31T14:25:22.220826Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=467
+2026-10-31T14:25:23.220906Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=211 cut=211
+2026-10-31T14:25:23.223751Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=469
+2026-10-31T14:25:24.465596Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=212 cut=212
+2026-10-31T14:25:24.468359Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=471
+2026-10-31T14:25:25.467656Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=213 cut=213
+2026-10-31T14:25:25.469874Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=473
+2026-10-31T14:25:26.715460Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=214 cut=214
+2026-10-31T14:25:26.718339Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=475
+2026-10-31T14:25:27.717951Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=215 cut=215
+2026-10-31T14:25:27.720058Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=477
+2026-10-31T14:25:27.845272Z DEBUG wsnet_node::hub: stream is ready stream=13
+2026-10-31T14:25:28.716352Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=216 cut=216
+2026-10-31T14:25:28.719132Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=482
+2026-10-31T14:25:29.716300Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=217 cut=217
+2026-10-31T14:25:29.718983Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=484
+2026-10-31T14:25:30.715942Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=218 cut=218
+2026-10-31T14:25:30.718822Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=486
+2026-10-31T14:25:31.716276Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=219 cut=219
+2026-10-31T14:25:31.719018Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=488
+2026-10-31T14:25:32.716491Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=220 cut=220
+2026-10-31T14:25:32.718567Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=490
+2026-10-31T14:25:33.716213Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=221 cut=221
+2026-10-31T14:25:33.719600Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=492
+2026-10-31T14:25:34.715761Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=222 cut=222
+2026-10-31T14:25:34.718674Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=494
+2026-10-31T14:25:35.762531Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=223 cut=223
+2026-10-31T14:25:35.767260Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=496
+2026-10-31T14:25:36.551386Z DEBUG wsnet_node::hub: stream is ready stream=15
+2026-10-31T14:25:36.691878Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=224 cut=224
+2026-10-31T14:25:36.696749Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=502
+2026-10-31T14:25:37.460946Z DEBUG wsnet_node::hub: stream is ready stream=17
+2026-10-31T14:25:37.691491Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=225 cut=225
+2026-10-31T14:25:37.697215Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=509
+2026-10-31T14:25:37.939709Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=511
+2026-10-31T14:25:38.712725Z DEBUG wsnet_node::hub: stream is ready stream=19
+2026-10-31T14:25:38.740881Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=226 cut=226
+2026-10-31T14:25:38.746065Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=517
+2026-10-31T14:25:39.692403Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=227 cut=227
+2026-10-31T14:25:39.698372Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=522
+2026-10-31T14:25:39.698425Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=523
+2026-10-31T14:25:40.701139Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=228 cut=228
+2026-10-31T14:25:40.706323Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=525
+2026-10-31T14:25:41.949296Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=229 cut=229
+2026-10-31T14:25:41.955424Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=527
+2026-10-31T14:25:43.198215Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=230 cut=230
+2026-10-31T14:25:43.204388Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=529
+2026-10-31T14:25:44.196844Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=231 cut=231
+2026-10-31T14:25:44.202180Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=531
+2026-10-31T14:25:45.197352Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=232 cut=232
+2026-10-31T14:25:45.202724Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=533
+2026-10-31T14:25:46.200093Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=233 cut=233
+2026-10-31T14:25:46.204952Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=535
+2026-10-31T14:25:47.198988Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=234 cut=234
+2026-10-31T14:25:47.203466Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=537
+2026-10-31T14:25:47.936246Z DEBUG wsnet_node::hub: stream is ready stream=21
+2026-10-31T14:25:48.199179Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=235 cut=235
+2026-10-31T14:25:48.203690Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=541
+2026-10-31T14:25:49.446508Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=236 cut=236
+2026-10-31T14:25:49.451984Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=545
+2026-10-31T14:25:50.447044Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=237 cut=237
+2026-10-31T14:25:50.452050Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=547
+2026-10-31T14:25:51.446580Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=238 cut=238
+2026-10-31T14:25:51.451635Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=549
+2026-10-31T14:25:52.447776Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=239 cut=239
+2026-10-31T14:25:52.453433Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=551
+2026-10-31T14:25:53.449381Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=240 cut=240
+2026-10-31T14:25:53.453698Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=553
+2026-10-31T14:25:54.698101Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=241 cut=241
+2026-10-31T14:25:54.703768Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=555
+2026-10-31T14:25:55.697470Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=242 cut=242
+2026-10-31T14:25:55.702893Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=557
+2026-10-31T14:25:56.699862Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=243 cut=243
+2026-10-31T14:25:56.705186Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=559
+2026-10-31T14:25:57.697290Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=244 cut=244
+2026-10-31T14:25:57.702682Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=561
+2026-10-31T14:25:57.938814Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=562
+2026-10-31T14:25:58.697894Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=245 cut=245
+2026-10-31T14:25:58.702911Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=564
+2026-10-31T14:25:59.947029Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=246 cut=246
+2026-10-31T14:25:59.952464Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=566
+2026-10-31T14:26:00.949524Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=247 cut=247
+2026-10-31T14:26:00.955060Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=568
+2026-10-31T14:26:02.198755Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=248 cut=248
+2026-10-31T14:26:02.203203Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=570
+2026-10-31T14:26:03.450267Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=249 cut=249
+2026-10-31T14:26:03.455525Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=573
+2026-10-31T14:26:04.698299Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=250 cut=250
+2026-10-31T14:26:04.703059Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=575
+2026-10-31T14:26:05.697368Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=251 cut=251
+2026-10-31T14:26:05.703164Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=577
+2026-10-31T14:26:06.697422Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=252 cut=252
+2026-10-31T14:26:06.702813Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=579
+2026-10-31T14:26:07.698160Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=253 cut=253
+2026-10-31T14:26:07.702969Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=581
+2026-10-31T14:26:08.698307Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=254 cut=254
+2026-10-31T14:26:08.703097Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=583
+2026-10-31T14:26:09.697228Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=255 cut=255
+2026-10-31T14:26:09.702908Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=585
+2026-10-31T14:26:10.699411Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=256 cut=256
+2026-10-31T14:26:10.705438Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=587
+2026-10-31T14:26:11.698381Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=257 cut=257
+2026-10-31T14:26:11.703628Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=589
+2026-10-31T14:26:12.435001Z DEBUG wsnet_node::browser_exit: browser_exit: the exit did not answer url=http://example.com/ error=transport: the exit did not answer within the reply timeout
+2026-10-31T14:26:12.698940Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=258 cut=258
+2026-10-31T14:26:12.703621Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=591
+2026-10-31T14:26:13.699186Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=259 cut=259
+2026-10-31T14:26:13.705013Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=593
+2026-10-31T14:26:14.699877Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=260 cut=260
+2026-10-31T14:26:14.704392Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=595
+2026-10-31T14:26:15.697870Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=261 cut=261
+2026-10-31T14:26:15.703709Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=597
+2026-10-31T14:26:16.698489Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=262 cut=262
+2026-10-31T14:26:16.703945Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=599
+2026-10-31T14:26:17.939985Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=601
+2026-10-31T14:26:18.097057Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=263 cut=263
+2026-10-31T14:26:18.099887Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=602
+2026-10-31T14:26:18.252915Z DEBUG wsnet_node::hub: stream is ready stream=23
+2026-10-31T14:26:18.970590Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=264 cut=264
+2026-10-31T14:26:18.973378Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=607
+2026-10-31T14:26:19.971163Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=265 cut=265
+2026-10-31T14:26:19.974106Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=609
+2026-10-31T14:26:20.971371Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=266 cut=266
+2026-10-31T14:26:20.974097Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=611
+2026-10-31T14:26:21.971493Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=267 cut=267
+2026-10-31T14:26:21.974332Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=613
+2026-10-31T14:26:22.972313Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=268 cut=268
+2026-10-31T14:26:22.975136Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=615
+2026-10-31T14:26:24.220890Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=269 cut=269
+2026-10-31T14:26:24.223745Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=617
+2026-10-31T14:26:25.221693Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=270 cut=270
+2026-10-31T14:26:25.224385Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=619
+2026-10-31T14:26:26.221922Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=271 cut=271
+2026-10-31T14:26:26.224707Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=621
+2026-10-31T14:26:27.222291Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=272 cut=272
+2026-10-31T14:26:27.225403Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=623
+2026-10-31T14:26:28.221787Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=273 cut=273
+2026-10-31T14:26:28.223957Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=625
+2026-10-31T14:26:29.220802Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=274 cut=274
+2026-10-31T14:26:29.223059Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=627
+2026-10-31T14:26:30.472402Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=275 cut=275
+2026-10-31T14:26:30.475855Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=630
+2026-10-31T14:26:31.721836Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=276 cut=276
+2026-10-31T14:26:31.723949Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=632
+2026-10-31T14:26:32.721871Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=277 cut=277
+2026-10-31T14:26:32.724507Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=634
+2026-10-31T14:26:33.722976Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=278 cut=278
+2026-10-31T14:26:33.726858Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=636
+2026-10-31T14:26:34.971339Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=279 cut=279
+2026-10-31T14:26:34.974150Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=638
+2026-10-31T14:26:35.973494Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=280 cut=280
+2026-10-31T14:26:35.975089Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=640
+2026-10-31T14:26:37.221173Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=281 cut=281
+2026-10-31T14:26:37.224406Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=642
+2026-10-31T14:26:37.960739Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=644
+2026-10-31T14:26:38.221887Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=282 cut=282
+2026-10-31T14:26:38.224361Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=645
+2026-10-31T14:26:39.221603Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=283 cut=283
+2026-10-31T14:26:39.224474Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=647
+2026-10-31T14:26:40.221695Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=284 cut=284
+2026-10-31T14:26:40.224326Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=649
+2026-10-31T14:26:41.140189Z DEBUG wsnet_node::browser_exit: browser_exit: the exit did not answer url=http://example.com/ error=transport: the exit did not answer within the reply timeout
+2026-10-31T14:26:41.295114Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=285 cut=285
+2026-10-31T14:26:41.296347Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=651
+2026-10-31T14:26:42.222273Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=286 cut=286
+2026-10-31T14:26:42.225166Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=653
+2026-10-31T14:26:43.222490Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=287 cut=287
+2026-10-31T14:26:43.225185Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=655
+2026-10-31T14:26:44.233819Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=288 cut=288
+2026-10-31T14:26:44.234755Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=657
+2026-10-31T14:26:45.231349Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=289 cut=289
+2026-10-31T14:26:45.234102Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=659
+2026-10-31T14:26:46.231889Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=290 cut=290
+2026-10-31T14:26:46.234469Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=661
+2026-10-31T14:26:47.231989Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=291 cut=291
+2026-10-31T14:26:47.234249Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=663
+2026-10-31T14:26:48.313157Z DEBUG wsnet_node::hub: stream is ready stream=25
+2026-10-31T14:26:48.481190Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=292 cut=292
+2026-10-31T14:26:48.483848Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=667
+2026-10-31T14:26:49.480732Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=293 cut=293
+2026-10-31T14:26:49.483076Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=670
+2026-10-31T14:26:50.481134Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=294 cut=294
+2026-10-31T14:26:50.483904Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=672
+2026-10-31T14:26:51.482091Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=295 cut=295
+2026-10-31T14:26:51.484796Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=674
+2026-10-31T14:26:52.731788Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=296 cut=296
+2026-10-31T14:26:52.733480Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=677
+2026-10-31T14:26:53.731769Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=297 cut=297
+2026-10-31T14:26:53.734262Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=679
+2026-10-31T14:26:54.730616Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=298 cut=298
+2026-10-31T14:26:54.733823Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=681
+2026-10-31T14:26:55.982217Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=299 cut=299
+2026-10-31T14:26:55.984843Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=683
+2026-10-31T14:26:56.981479Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=300 cut=300
+2026-10-31T14:26:56.984773Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=685
+2026-10-31T14:26:57.271690Z DEBUG wsnet_node::browser_exit: browser_exit: the exit did not answer url=http://example.com/ error=transport: the exit did not answer within the reply timeout
+2026-10-31T14:26:57.960760Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=687
+2026-10-31T14:26:58.035587Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=301 cut=301
+2026-10-31T14:26:58.038706Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=688
+2026-10-31T14:26:58.980633Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=302 cut=302
+2026-10-31T14:26:58.983200Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=690
+2026-10-31T14:27:00.232139Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=303 cut=303
+2026-10-31T14:27:00.234882Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=692
+2026-10-31T14:27:01.481683Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=304 cut=304
+2026-10-31T14:27:01.484278Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=694
+2026-10-31T14:27:02.764897Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=305 cut=305
+2026-10-31T14:27:02.766778Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=697
+2026-10-31T14:27:03.951998Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=306 cut=306
+2026-10-31T14:27:03.952378Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=699
+2026-10-31T14:27:04.952749Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=307 cut=307
+2026-10-31T14:27:04.953287Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=701
+2026-10-31T14:27:06.203125Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=308 cut=308
+2026-10-31T14:27:06.203584Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=703
+2026-10-31T14:27:07.202344Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=309 cut=309
+2026-10-31T14:27:07.202804Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=705
+2026-10-31T14:27:08.202973Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=310 cut=310
+2026-10-31T14:27:08.203636Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=707
+2026-10-31T14:27:09.201822Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=311 cut=311
+2026-10-31T14:27:09.202315Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=709
+2026-10-31T14:27:10.203438Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=312 cut=312
+2026-10-31T14:27:10.204101Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=711
+2026-10-31T14:27:11.451732Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=313 cut=313
+2026-10-31T14:27:11.452023Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=713
+2026-10-31T14:27:12.451913Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=314 cut=314
+2026-10-31T14:27:12.451980Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=715
+2026-10-31T14:27:13.451960Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=315 cut=315
+2026-10-31T14:27:13.452389Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=717
+2026-10-31T14:27:14.452599Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=316 cut=316
+2026-10-31T14:27:14.452656Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=719
+2026-10-31T14:27:15.451847Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=317 cut=317
+2026-10-31T14:27:15.452239Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=721
+2026-10-31T14:27:16.452301Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=318 cut=318
+2026-10-31T14:27:16.452403Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=723
+2026-10-31T14:27:17.451721Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=319 cut=319
+2026-10-31T14:27:17.452538Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=725
+2026-10-31T14:27:17.928780Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=727
+2026-10-31T14:27:18.451927Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=320 cut=320
+2026-10-31T14:27:18.452563Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=728
+2026-10-31T14:27:19.451688Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=321 cut=321
+2026-10-31T14:27:19.452247Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=730
+2026-10-31T14:27:20.452131Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=322 cut=322
+2026-10-31T14:27:20.452874Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=732
+2026-10-31T14:27:21.704708Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=323 cut=323
+2026-10-31T14:27:21.705809Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=735
+2026-10-31T14:27:22.702201Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=324 cut=324
+2026-10-31T14:27:22.702682Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=737
+2026-10-31T14:27:23.702349Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=325 cut=325
+2026-10-31T14:27:23.703459Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=739
+2026-10-31T14:27:24.952169Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=326 cut=326
+2026-10-31T14:27:24.952583Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=741
+2026-10-31T14:27:25.952114Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=327 cut=327
+2026-10-31T14:27:25.952901Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=743
+2026-10-31T14:27:26.951932Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=328 cut=328
+2026-10-31T14:27:26.952507Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=745
+2026-10-31T14:27:27.952347Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=329 cut=329
+2026-10-31T14:27:27.952812Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=747
+2026-10-31T14:27:28.952912Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=330 cut=330
+2026-10-31T14:27:28.953195Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=749
+2026-10-31T14:27:29.954065Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=331 cut=331
+2026-10-31T14:27:29.954135Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=751
+2026-10-31T14:27:30.953600Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=332 cut=332
+2026-10-31T14:27:30.954365Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=753
+2026-10-31T14:27:31.952128Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=333 cut=333
+2026-10-31T14:27:31.953122Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=755
+2026-10-31T14:27:32.955288Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=334 cut=334
+2026-10-31T14:27:32.955925Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=757
+2026-10-31T14:27:33.952070Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=335 cut=335
+2026-10-31T14:27:33.952545Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=759
+2026-10-31T14:27:34.953332Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=336 cut=336
+2026-10-31T14:27:34.953851Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=761
+2026-10-31T14:27:35.955039Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=337 cut=337
+2026-10-31T14:27:35.955303Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=763
+2026-10-31T14:27:36.956243Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=338 cut=338
+2026-10-31T14:27:36.956920Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=765
+2026-10-31T14:27:37.930234Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=767
+2026-10-31T14:27:37.977071Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=339 cut=339
+2026-10-31T14:27:37.978969Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=768
+2026-10-31T14:27:38.952493Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=340 cut=340
+2026-10-31T14:27:38.952749Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=770
+2026-10-31T14:27:39.952361Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=341 cut=341
+2026-10-31T14:27:39.953596Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=772
+2026-10-31T14:27:40.952691Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=342 cut=342
+2026-10-31T14:27:40.952854Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=774
+2026-10-31T14:27:41.952606Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=343 cut=343
+2026-10-31T14:27:41.953743Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=776
+2026-10-31T14:27:42.952541Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=344 cut=344
+2026-10-31T14:27:42.953090Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=778
+2026-10-31T14:27:43.952997Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=345 cut=345
+2026-10-31T14:27:43.953947Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=780
+2026-10-31T14:27:44.322068Z DEBUG wsnet_node::hub: stream is ready stream=27
+2026-10-31T14:27:45.203244Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=346 cut=346
+2026-10-31T14:27:45.203828Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=785
+2026-10-31T14:27:46.202040Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=347 cut=347
+2026-10-31T14:27:46.202530Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=787
+2026-10-31T14:27:47.452739Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=348 cut=348
+2026-10-31T14:27:47.453453Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=789
+2026-10-31T14:27:47.938475Z DEBUG wsnet_node::browser_exit: browser_exit: the exit did not answer url=http://google.com/ error=transport: the exit did not answer within the reply timeout
+2026-10-31T14:27:48.702505Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=349 cut=349
+2026-10-31T14:27:48.703026Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=791
+2026-10-31T14:27:49.702229Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=350 cut=350
+2026-10-31T14:27:49.702435Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=793
+2026-10-31T14:27:50.702876Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=351 cut=351
+2026-10-31T14:27:50.703293Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=795
+2026-10-31T14:27:51.730463Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=352 cut=352
+2026-10-31T14:27:51.733574Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=797
+2026-10-31T14:27:52.729435Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=353 cut=353
+2026-10-31T14:27:52.733317Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=799
+2026-10-31T14:27:53.730307Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=354 cut=354
+2026-10-31T14:27:53.735189Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=801
+2026-10-31T14:27:54.730426Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=355 cut=355
+2026-10-31T14:27:54.734072Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=803
+2026-10-31T14:27:55.731102Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=356 cut=356
+2026-10-31T14:27:55.734089Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=805
+2026-10-31T14:27:56.730750Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=357 cut=357
+2026-10-31T14:27:56.735058Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=807
+2026-10-31T14:27:57.730460Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=358 cut=358
+2026-10-31T14:27:57.734320Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=809
+2026-10-31T14:27:58.005085Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=811
+2026-10-31T14:27:58.732072Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=359 cut=359
+2026-10-31T14:27:58.733886Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=812
+2026-10-31T14:27:59.730463Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=360 cut=360
+2026-10-31T14:27:59.734004Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=814
+2026-10-31T14:28:00.732289Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=361 cut=361
+2026-10-31T14:28:00.735819Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=816
+2026-10-31T14:28:02.017904Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=362 cut=362
+2026-10-31T14:28:02.021132Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=819
+2026-10-31T14:28:03.022665Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=363 cut=363
+2026-10-31T14:28:03.026237Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=821
+2026-10-31T14:28:04.025537Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=364 cut=364
+2026-10-31T14:28:04.029182Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=823
+2026-10-31T14:28:05.031608Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=365 cut=365
+2026-10-31T14:28:05.035713Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=825
+2026-10-31T14:28:06.037503Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=366 cut=366
+2026-10-31T14:28:06.041968Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=827
+2026-10-31T14:28:07.230473Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=367 cut=367
+2026-10-31T14:28:07.234299Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=829
+2026-10-31T14:28:08.230086Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=368 cut=368
+2026-10-31T14:28:08.234269Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=831
+2026-10-31T14:28:09.230888Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=369 cut=369
+2026-10-31T14:28:09.234852Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=833
+2026-10-31T14:28:10.232122Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=370 cut=370
+2026-10-31T14:28:10.236412Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=835
+2026-10-31T14:28:11.230264Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=371 cut=371
+2026-10-31T14:28:11.233294Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=837
+2026-10-31T14:28:12.230664Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=372 cut=372
+2026-10-31T14:28:12.233905Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=839
+2026-10-31T14:28:13.231983Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=373 cut=373
+2026-10-31T14:28:13.235074Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=841
+2026-10-31T14:28:14.480223Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=374 cut=374
+2026-10-31T14:28:14.483386Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=843
+2026-10-31T14:28:15.480361Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=375 cut=375
+2026-10-31T14:28:15.484281Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=845
+2026-10-31T14:28:16.483547Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=376 cut=376
+2026-10-31T14:28:16.486230Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=847
+2026-10-31T14:28:17.481652Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=377 cut=377
+2026-10-31T14:28:17.485178Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=849
+2026-10-31T14:28:17.960237Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=851
+2026-10-31T14:28:18.255662Z DEBUG wsnet_node::browser_exit: browser_exit: the exit did not answer url=https://google.com/ error=transport: the exit did not answer within the reply timeout
+2026-10-31T14:28:18.481162Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=378 cut=378
+2026-10-31T14:28:18.484101Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=852
+2026-10-31T14:28:19.481217Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=379 cut=379
+2026-10-31T14:28:19.484208Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=854
+2026-10-31T14:28:20.480007Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=380 cut=380
+2026-10-31T14:28:20.484001Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=856
+2026-10-31T14:28:21.480696Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=381 cut=381
+2026-10-31T14:28:21.484466Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=858
+2026-10-31T14:28:22.480689Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=382 cut=382
+2026-10-31T14:28:22.484502Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=860
+2026-10-31T14:28:23.487502Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=383 cut=383
+2026-10-31T14:28:23.491169Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=862
+2026-10-31T14:28:24.487914Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=384 cut=384
+2026-10-31T14:28:24.491251Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=864
+2026-10-31T14:28:25.487483Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=385 cut=385
+2026-10-31T14:28:25.492484Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=866
+2026-10-31T14:28:26.738913Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=386 cut=386
+2026-10-31T14:28:26.741629Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=868
+2026-10-31T14:28:27.736208Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=387 cut=387
+2026-10-31T14:28:27.740833Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=870
+2026-10-31T14:28:28.738151Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=388 cut=388
+2026-10-31T14:28:28.742530Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=872
+2026-10-31T14:28:29.737811Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=389 cut=389
+2026-10-31T14:28:29.740645Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=874
+2026-10-31T14:28:30.738185Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=390 cut=390
+2026-10-31T14:28:30.743038Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=876
+2026-10-31T14:28:31.736170Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=391 cut=391
+2026-10-31T14:28:31.740185Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=878
+2026-10-31T14:28:32.736880Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=392 cut=392
+2026-10-31T14:28:32.740992Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=880
+2026-10-31T14:28:33.738535Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=393 cut=393
+2026-10-31T14:28:33.741067Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=882
+2026-10-31T14:28:34.737811Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=394 cut=394
+2026-10-31T14:28:34.742605Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=884
+2026-10-31T14:28:35.737162Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=395 cut=395
+2026-10-31T14:28:35.740682Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=886
+2026-10-31T14:28:36.737283Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=396 cut=396
+2026-10-31T14:28:36.741997Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=888
+2026-10-31T14:28:37.961405Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=890
+2026-10-31T14:28:38.035482Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=397 cut=397
+2026-10-31T14:28:38.039571Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=892
+2026-10-31T14:28:39.014368Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=398 cut=398
+2026-10-31T14:28:39.014781Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=893
+2026-10-31T14:28:40.210998Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=399 cut=399
+2026-10-31T14:28:40.212015Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=896
+2026-10-31T14:28:41.461010Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=400 cut=400
+2026-10-31T14:28:41.462401Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=898
+2026-10-31T14:28:42.462998Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=401 cut=401
+2026-10-31T14:28:42.463062Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=900
+2026-10-31T14:28:43.460076Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=402 cut=402
+2026-10-31T14:28:43.460563Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=902
+2026-10-31T14:28:44.459321Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=403 cut=403
+2026-10-31T14:28:44.459685Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=904
+2026-10-31T14:28:45.460035Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=404 cut=404
+2026-10-31T14:28:45.461533Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=906
+2026-10-31T14:28:46.461594Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=405 cut=405
+2026-10-31T14:28:46.461844Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=908
+2026-10-31T14:28:47.709914Z DEBUG wsnet_node::hub: stream is ready stream=29
+2026-10-31T14:28:47.729582Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=406 cut=406
+2026-10-31T14:28:47.730437Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=912
+2026-10-31T14:28:48.315543Z DEBUG wsnet_node::browser_exit: browser_exit: the exit did not answer url=https://google.com/ error=transport: the exit did not answer within the reply timeout
+2026-10-31T14:28:48.709804Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=407 cut=407
+2026-10-31T14:28:48.710070Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=915
+2026-10-31T14:28:49.709177Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=408 cut=408
+2026-10-31T14:28:49.709671Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=917
+2026-10-31T14:28:50.709779Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=409 cut=409
+2026-10-31T14:28:50.709840Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=919
+2026-10-31T14:28:51.710069Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=410 cut=410
+2026-10-31T14:28:51.712126Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=921
+2026-10-31T14:28:52.959759Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=411 cut=411
+2026-10-31T14:28:52.960326Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=923
+2026-10-31T14:28:53.960083Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=412 cut=412
+2026-10-31T14:28:53.960166Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=925
+2026-10-31T14:28:54.960301Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=413 cut=413
+2026-10-31T14:28:54.960551Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=927
+2026-10-31T14:28:56.209560Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=414 cut=414
+2026-10-31T14:28:56.209685Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=930
+2026-10-31T14:28:57.212162Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=415 cut=415
+2026-10-31T14:28:57.212912Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=932
+2026-10-31T14:28:57.931110Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=933
+2026-10-31T14:28:58.215581Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=416 cut=416
+2026-10-31T14:28:58.216970Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=935
+2026-10-31T14:28:59.458919Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=417 cut=417
+2026-10-31T14:28:59.459378Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=937
+2026-10-31T14:29:00.708929Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=418 cut=418
+2026-10-31T14:29:00.709167Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=939
+2026-10-31T14:29:01.709200Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=419 cut=419
+2026-10-31T14:29:01.710711Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=941
+2026-10-31T14:29:02.708837Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=420 cut=420
+2026-10-31T14:29:02.709305Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=943
+2026-10-31T14:29:02.895287Z DEBUG wsnet_node::hub: stream is ready stream=31
+2026-10-31T14:29:03.711856Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=421 cut=421
+2026-10-31T14:29:03.712909Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=948
+2026-10-31T14:29:04.709967Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=422 cut=422
+2026-10-31T14:29:04.710915Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=952
+2026-10-31T14:29:04.787706Z DEBUG wsnet_node::hub: stream is ready stream=33
+2026-10-31T14:29:05.960511Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=423 cut=423
+2026-10-31T14:29:05.960646Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=957
+2026-10-31T14:29:06.960372Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=424 cut=424
+2026-10-31T14:29:06.961262Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=959
+2026-10-31T14:29:08.212109Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=425 cut=425
+2026-10-31T14:29:08.212299Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=962
+2026-10-31T14:29:09.211291Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=426 cut=426
+2026-10-31T14:29:09.211360Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=964
+2026-10-31T14:29:10.210402Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=427 cut=427
+2026-10-31T14:29:10.210780Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=966
+2026-10-31T14:29:11.209485Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=428 cut=428
+2026-10-31T14:29:11.210718Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=968
+2026-10-31T14:29:12.209929Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=429 cut=429
+2026-10-31T14:29:12.210007Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=970
+2026-10-31T14:29:13.209644Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=430 cut=430
+2026-10-31T14:29:13.209716Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=972
+2026-10-31T14:29:14.211544Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=431 cut=431
+2026-10-31T14:29:14.211851Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=974
+2026-10-31T14:29:15.210046Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=432 cut=432
+2026-10-31T14:29:15.210320Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=976
+2026-10-31T14:29:16.223378Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=433 cut=433
+2026-10-31T14:29:16.224415Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=978
+2026-10-31T14:29:17.473298Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=434 cut=434
+2026-10-31T14:29:17.473389Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=980
+2026-10-31T14:29:17.932248Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=981
+2026-10-31T14:29:18.472506Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=435 cut=435
+2026-10-31T14:29:18.472950Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=983
+2026-10-31T14:29:19.472038Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=436 cut=436
+2026-10-31T14:29:19.473085Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=985
+2026-10-31T14:29:20.472877Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=437 cut=437
+2026-10-31T14:29:20.472970Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=987
+2026-10-31T14:29:21.493149Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=438 cut=438
+2026-10-31T14:29:21.497153Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=989
+2026-10-31T14:29:22.489379Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=439 cut=439
+2026-10-31T14:29:22.489694Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=991
+2026-10-31T14:29:23.549517Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=440 cut=440
+2026-10-31T14:29:23.552486Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=993
+2026-10-31T14:29:24.743324Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=441 cut=441
+2026-10-31T14:29:24.744749Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=995
+2026-10-31T14:29:25.740751Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=442 cut=442
+2026-10-31T14:29:25.751148Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=997
+2026-10-31T14:29:26.742180Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=443 cut=443
+2026-10-31T14:29:26.745907Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=999
+2026-10-31T14:29:27.993513Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=444 cut=444
+2026-10-31T14:29:27.996601Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1001
+2026-10-31T14:29:28.991238Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=445 cut=445
+2026-10-31T14:29:28.995928Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1003
+2026-10-31T14:29:30.242296Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=446 cut=446
+2026-10-31T14:29:30.246847Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1005
+2026-10-31T14:29:31.241291Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=447 cut=447
+2026-10-31T14:29:31.245073Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1007
+2026-10-31T14:29:32.242545Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=448 cut=448
+2026-10-31T14:29:32.248004Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1009
+2026-10-31T14:29:33.492166Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=449 cut=449
+2026-10-31T14:29:33.495891Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1012
+2026-10-31T14:29:34.741684Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=450 cut=450
+2026-10-31T14:29:34.745137Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1014
+2026-10-31T14:29:35.741705Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=451 cut=451
+2026-10-31T14:29:35.745295Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1016
+2026-10-31T14:29:36.742224Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=452 cut=452
+2026-10-31T14:29:36.745976Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1018
+2026-10-31T14:29:37.936626Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1020
+2026-10-31T14:29:37.991663Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=453 cut=453
+2026-10-31T14:29:37.995029Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1021
+2026-10-31T14:29:38.992021Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=454 cut=454
+2026-10-31T14:29:38.996382Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1023
+2026-10-31T14:29:39.993225Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=455 cut=455
+2026-10-31T14:29:39.996513Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1025
+2026-10-31T14:29:41.241853Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=456 cut=456
+2026-10-31T14:29:41.245319Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1027
+2026-10-31T14:29:42.241734Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=457 cut=457
+2026-10-31T14:29:42.246124Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1029
+2026-10-31T14:29:43.492707Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=458 cut=458
+2026-10-31T14:29:43.495949Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1032
+2026-10-31T14:29:44.325268Z DEBUG wsnet_node::browser_exit: browser_exit: the exit did not answer url=https://google.com/ error=transport: the exit did not answer within the reply timeout
+2026-10-31T14:29:44.741884Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=459 cut=459
+2026-10-31T14:29:44.746006Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1034
+2026-10-31T14:29:45.993246Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=460 cut=460
+2026-10-31T14:29:45.997398Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1036
+2026-10-31T14:29:46.991347Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=461 cut=461
+2026-10-31T14:29:46.994702Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1038
+2026-10-31T14:29:47.990898Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=462 cut=462
+2026-10-31T14:29:47.994727Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1040
+2026-10-31T14:29:48.994161Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=463 cut=463
+2026-10-31T14:29:48.998300Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1042
+2026-10-31T14:29:50.242917Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=464 cut=464
+2026-10-31T14:29:50.245595Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1044
+2026-10-31T14:29:51.241966Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=465 cut=465
+2026-10-31T14:29:51.245275Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1046
+2026-10-31T14:29:52.242301Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=466 cut=466
+2026-10-31T14:29:52.245874Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1048
+2026-10-31T14:29:53.242618Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=467 cut=467
+2026-10-31T14:29:53.246205Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1050
+2026-10-31T14:29:54.242981Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=468 cut=468
+2026-10-31T14:29:54.248692Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1052
+2026-10-31T14:29:55.492342Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=469 cut=469
+2026-10-31T14:29:55.496230Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1055
+2026-10-31T14:29:56.495371Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=470 cut=470
+2026-10-31T14:29:56.496780Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1057

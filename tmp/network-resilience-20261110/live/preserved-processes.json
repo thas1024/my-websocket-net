@@ -1,0 +1,18 @@
+[
+  {
+    "ProcessId": 10520,
+    "ExecutablePath": "C:\\Users\\Administrator\\wsnet\\wsnet.exe"
+  },
+  {
+    "ProcessId": 15760,
+    "ExecutablePath": "C:\\Users\\Administrator\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe"
+  },
+  {
+    "ProcessId": 15204,
+    "ExecutablePath": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\local-loopback-20261109-2055\\wsnet.exe"
+  },
+  {
+    "ProcessId": 8484,
+    "ExecutablePath": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\local-loopback-20261109-2055\\wsnet.exe"
+  }
+]

@@ -1,0 +1,83 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "duration": 5.25,
+      "started": 1794297626.0830853,
+      "samples": [
+        {
+          "at": 1794297629.084742,
+          "value": {
+            "counters": {
+              "bytes_received": null,
+              "bytes_sent": null,
+              "control_requests": 489,
+              "forwards_active": 0,
+              "services_published": 0,
+              "streams_open": 1
+            },
+            "daemon": "running",
+            "endpoint": "wsnet-network-resilience-20261110",
+            "hubs": [
+              {
+                "hub_id": "loopback-hub",
+                "state": "degraded"
+              }
+            ],
+            "node_id": "loopback-client",
+            "schema": "wsnet.status/v1",
+            "unavailable": [
+              "counters.bytes_sent",
+              "counters.bytes_received"
+            ],
+            "unavailable_reason": "no carrier byte accounting producer in this build",
+            "uptime_secs": 340
+          }
+        }
+      ],
+      "ended": 1794297631.5235336,
+      "bytes": 262144,
+      "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+      "passed": true
+    },
+    {
+      "duration": 8,
+      "started": 1794297631.868132,
+      "samples": [
+        {
+          "at": 1794297634.8702683,
+          "value": {
+            "counters": {
+              "bytes_received": null,
+              "bytes_sent": null,
+              "control_requests": 493,
+              "forwards_active": 0,
+              "services_published": 0,
+              "streams_open": 1
+            },
+            "daemon": "running",
+            "endpoint": "wsnet-network-resilience-20261110",
+            "hubs": [
+              {
+                "hub_id": "loopback-hub",
+                "state": "degraded"
+              }
+            ],
+            "node_id": "loopback-client",
+            "schema": "wsnet.status/v1",
+            "unavailable": [
+              "counters.bytes_sent",
+              "counters.bytes_received"
+            ],
+            "unavailable_reason": "no carrier byte accounting producer in this build",
+            "uptime_secs": 346
+          }
+        }
+      ],
+      "ended": 1794297640.0415943,
+      "bytes": 262144,
+      "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+      "passed": true
+    }
+  ]
+}

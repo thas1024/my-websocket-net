@@ -1,0 +1,65 @@
+{
+  "kind": "baseline-dimensions-and-usability-not-product-verdict",
+  "captureNativeExit": 0,
+  "originalAnalyzerNativeExit": 0,
+  "originalVerdictNativeExit": 1,
+  "browser": "157.0.4341.42",
+  "activeWindowMs": 300001,
+  "reloads": 43,
+  "downloads": 3,
+  "browserResponseCount": 135,
+  "browserFailedRequests": 0,
+  "allBrowserResponses200": true,
+  "plaintextHttpRequests": 50,
+  "plaintextResponseHeads": 2,
+  "tlsUplinkApplicationRecords": 52,
+  "entropyBits": 1.083,
+  "top3Fraction": 0.923,
+  "postRequests": 0,
+  "thresholdDecision": "unchanged; insufficient POST workload; no threshold calibration or R3 closure",
+  "invalidDimensions": [
+    {
+      "id": "V3-5",
+      "originalValue": 47,
+      "reason": "The unchanged original MITM HTTP tap remains in body_chunked state and misses subsequent response heads; this is not valid concurrency evidence."
+    }
+  ],
+  "inputs": [
+    {
+      "path": "raw/wire.log",
+      "sha256": "fec2352a567bb4f003d36ec805569f1ff461c9a8eeb9945334ec9dd0fee9b58e"
+    },
+    {
+      "path": "raw/http.log",
+      "sha256": "5f87ffb2d5463537eba9550c1fccbaa677ec124839a893721007f57ba1473b55"
+    },
+    {
+      "path": "raw/clienthello.jsonl",
+      "sha256": "cdeb65f1182a4d422ec0d1f1b0cadb883dae788f0dfae27c47f76b9dd0fadcc9"
+    },
+    {
+      "path": "metadata.json",
+      "sha256": "33cb73f0c30031e1cd67fd72443b1768846679f1dbbbf87826b6e5963b846b83"
+    },
+    {
+      "path": "responses.json",
+      "sha256": "c581cbdb8b242475dca42ccd3924c2377e65af3e1547ecbeb933ac0944a4c1df"
+    },
+    {
+      "path": "events.jsonl",
+      "sha256": "9963a77daabfd334d583c262519ca2ea5a5d433e2a71dfef288ddca88bffcce8"
+    },
+    {
+      "path": "verdict.json",
+      "sha256": "33b31b664284e7722c83f3b98d61e1f4cf2bb31327d9e547762292c54265f570"
+    },
+    {
+      "path": "analysis-original.log",
+      "sha256": "907706c384e88fd205d6c2b4fb5d6fc643eb1f7136bf096273e48f8735495e2c"
+    },
+    {
+      "path": "proxy.log",
+      "sha256": "0a3ba8d9c0885d693fcf49ef6b21084f2cb76e6de74167a5b492efd7b5b4403e"
+    }
+  ]
+}

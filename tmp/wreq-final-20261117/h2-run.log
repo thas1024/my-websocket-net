@@ -1,0 +1,1 @@
+{"browser_native": 0, "http": {"requests": 5, "seconds": 12.000480599992443}, "ws": {"requests": 5, "seconds": 0.8861400999885518}, "passed": true, "task_processes_stopped": true, "binary_sha256": "ace259df81916f2ac24a54a4e4cfd40451b5ed0f7349c1126b9ad5143aceddc9"}

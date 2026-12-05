@@ -1,0 +1,1099 @@
+{
+  "pcap_sha256": "e16c2ef170a5bbc875b2d3e5b23e0bba72ae17be419742965bbad158b457292b",
+  "packets": 9435,
+  "stream_audit": [
+    {
+      "conn": "115.236.119.135:11596",
+      "direction": "S>C",
+      "bytes": 1728,
+      "gaps": [],
+      "duplicate_bytes_removed": 108,
+      "first_bytes": "1703030016"
+    },
+    {
+      "conn": "115.236.119.135:11596",
+      "direction": "C>S",
+      "bytes": 1984,
+      "gaps": [],
+      "duplicate_bytes_removed": 155,
+      "first_bytes": "170303001a"
+    },
+    {
+      "conn": "115.236.119.135:12872",
+      "direction": "S>C",
+      "bytes": 1728,
+      "gaps": [],
+      "duplicate_bytes_removed": 108,
+      "first_bytes": "1703030016"
+    },
+    {
+      "conn": "115.236.119.135:12872",
+      "direction": "C>S",
+      "bytes": 1984,
+      "gaps": [],
+      "duplicate_bytes_removed": 155,
+      "first_bytes": "170303001a"
+    },
+    {
+      "conn": "106.42.212.42:41613",
+      "direction": "C>S",
+      "bytes": 3475,
+      "gaps": [],
+      "duplicate_bytes_removed": 0,
+      "first_bytes": "16030106be"
+    },
+    {
+      "conn": "106.42.212.42:41613",
+      "direction": "S>C",
+      "bytes": 27723,
+      "gaps": [],
+      "duplicate_bytes_removed": 0,
+      "first_bytes": "16030304ba"
+    },
+    {
+      "conn": "106.42.212.42:41714",
+      "direction": "C>S",
+      "bytes": 1314,
+      "gaps": [],
+      "duplicate_bytes_removed": 0,
+      "first_bytes": "16030100fd"
+    },
+    {
+      "conn": "106.42.212.42:41714",
+      "direction": "S>C",
+      "bytes": 18750,
+      "gaps": [],
+      "duplicate_bytes_removed": 0,
+      "first_bytes": "160303007a"
+    },
+    {
+      "conn": "106.42.212.42:41715",
+      "direction": "C>S",
+      "bytes": 380788,
+      "gaps": [],
+      "duplicate_bytes_removed": 6,
+      "first_bytes": "16030100fd"
+    },
+    {
+      "conn": "106.42.212.42:41715",
+      "direction": "S>C",
+      "bytes": 7142416,
+      "gaps": [],
+      "duplicate_bytes_removed": 0,
+      "first_bytes": "160303007a"
+    },
+    {
+      "conn": "106.42.212.42:41982",
+      "direction": "C>S",
+      "bytes": 388682,
+      "gaps": [],
+      "duplicate_bytes_removed": 0,
+      "first_bytes": "1603010228"
+    },
+    {
+      "conn": "106.42.212.42:41982",
+      "direction": "S>C",
+      "bytes": 23853,
+      "gaps": [],
+      "duplicate_bytes_removed": 0,
+      "first_bytes": "1603030080"
+    },
+    {
+      "conn": "106.42.212.42:42021",
+      "direction": "C>S",
+      "bytes": 388632,
+      "gaps": [],
+      "duplicate_bytes_removed": 0,
+      "first_bytes": "1603010228"
+    },
+    {
+      "conn": "106.42.212.42:42021",
+      "direction": "S>C",
+      "bytes": 23769,
+      "gaps": [],
+      "duplicate_bytes_removed": 390,
+      "first_bytes": "1603030080"
+    },
+    {
+      "conn": "106.42.212.42:42022",
+      "direction": "C>S",
+      "bytes": 779,
+      "gaps": [],
+      "duplicate_bytes_removed": 0,
+      "first_bytes": "1603010228"
+    },
+    {
+      "conn": "106.42.212.42:42022",
+      "direction": "S>C",
+      "bytes": 563,
+      "gaps": [],
+      "duplicate_bytes_removed": 0,
+      "first_bytes": "1603030080"
+    },
+    {
+      "conn": "106.42.212.42:42059",
+      "direction": "C>S",
+      "bytes": 386531,
+      "gaps": [],
+      "duplicate_bytes_removed": 0,
+      "first_bytes": "1603010228"
+    },
+    {
+      "conn": "106.42.212.42:42059",
+      "direction": "S>C",
+      "bytes": 23817,
+      "gaps": [],
+      "duplicate_bytes_removed": 0,
+      "first_bytes": "1603030080"
+    },
+    {
+      "conn": "106.42.212.42:42060",
+      "direction": "C>S",
+      "bytes": 480,
+      "gaps": [],
+      "duplicate_bytes_removed": 0,
+      "first_bytes": "16030100fd"
+    },
+    {
+      "conn": "106.42.212.42:42060",
+      "direction": "S>C",
+      "bytes": 5214,
+      "gaps": [],
+      "duplicate_bytes_removed": 0,
+      "first_bytes": "160303007a"
+    },
+    {
+      "conn": "106.42.212.42:42101",
+      "direction": "C>S",
+      "bytes": 256542,
+      "gaps": [],
+      "duplicate_bytes_removed": 0,
+      "first_bytes": "1603010228"
+    },
+    {
+      "conn": "106.42.212.42:42101",
+      "direction": "S>C",
+      "bytes": 17886,
+      "gaps": [],
+      "duplicate_bytes_removed": 0,
+      "first_bytes": "1603030080"
+    },
+    {
+      "conn": "106.42.212.42:42100",
+      "direction": "C>S",
+      "bytes": 480,
+      "gaps": [],
+      "duplicate_bytes_removed": 0,
+      "first_bytes": "16030100fd"
+    },
+    {
+      "conn": "106.42.212.42:42100",
+      "direction": "S>C",
+      "bytes": 5214,
+      "gaps": [],
+      "duplicate_bytes_removed": 0,
+      "first_bytes": "160303007a"
+    }
+  ],
+  "matched_connections": [
+    "106.42.212.42:41613",
+    "106.42.212.42:41714",
+    "106.42.212.42:41715",
+    "106.42.212.42:41982",
+    "106.42.212.42:42021",
+    "106.42.212.42:42022",
+    "106.42.212.42:42059",
+    "106.42.212.42:42060",
+    "106.42.212.42:42100",
+    "106.42.212.42:42101"
+  ],
+  "unmatched_records_excluded": 256,
+  "phases": [
+    {
+      "name": "browser-baseline",
+      "start": 1794214027.579,
+      "end": 1794214074.826,
+      "tls_outer_type23": {
+        "C>S": {
+          "records": 19,
+          "ciphertext_bytes": 1643,
+          "distinct_lengths": 10,
+          "most_common": [
+            [
+              52,
+              7
+            ],
+            [
+              30,
+              4
+            ],
+            [
+              53,
+              1
+            ],
+            [
+              87,
+              1
+            ],
+            [
+              526,
+              1
+            ],
+            [
+              26,
+              1
+            ],
+            [
+              147,
+              1
+            ],
+            [
+              64,
+              1
+            ],
+            [
+              121,
+              1
+            ],
+            [
+              135,
+              1
+            ]
+          ],
+          "entropy_bits": 2.792586226369731,
+          "top3_fraction": 0.631578947368421
+        },
+        "S>C": {
+          "records": 20,
+          "ciphertext_bytes": 26402,
+          "distinct_lengths": 13,
+          "most_common": [
+            [
+              1854,
+              5
+            ],
+            [
+              1855,
+              3
+            ],
+            [
+              266,
+              2
+            ],
+            [
+              36,
+              1
+            ],
+            [
+              4079,
+              1
+            ],
+            [
+              281,
+              1
+            ],
+            [
+              53,
+              1
+            ],
+            [
+              57,
+              1
+            ],
+            [
+              26,
+              1
+            ],
+            [
+              1919,
+              1
+            ]
+          ],
+          "entropy_bits": 3.4037016960573485,
+          "top3_fraction": 0.5
+        }
+      },
+      "per_connection_observed_gaps": [
+        {
+          "conn": "106.42.212.42:41613",
+          "max_gap_seconds": 7.473931074142456,
+          "before": 1794214066.557124,
+          "after": 1794214074.031055
+        }
+      ],
+      "clienthellos": [
+        {
+          "conn": "106.42.212.42:41613",
+          "time": 1794214029.477099,
+          "phase": "browser-baseline",
+          "handshake_bytes": 1726,
+          "sni": "wsnet.thas.cc",
+          "cipher_count": 16,
+          "extension_count": 18,
+          "extensions": [
+            47802,
+            0,
+            16,
+            65281,
+            27,
+            17613,
+            65037,
+            10,
+            45,
+            35,
+            43,
+            11,
+            18,
+            51,
+            13,
+            5,
+            23,
+            31354
+          ],
+          "alpn": [
+            "h2",
+            "http/1.1"
+          ],
+          "groups": [
+            35466,
+            4588,
+            29,
+            23,
+            24
+          ],
+          "key_share_groups": [
+            35466,
+            4588,
+            29
+          ],
+          "grease_ciphers": true,
+          "grease_extensions": true,
+          "pq_11ec": true
+        }
+      ]
+    },
+    {
+      "name": "client-startup",
+      "start": 1794214074.826,
+      "end": 1794214075.87,
+      "tls_outer_type23": {
+        "C>S": {
+          "records": 25,
+          "ciphertext_bytes": 6435,
+          "distinct_lengths": 20,
+          "most_common": [
+            [
+              69,
+              2
+            ],
+            [
+              41,
+              2
+            ],
+            [
+              63,
+              2
+            ],
+            [
+              26,
+              2
+            ],
+            [
+              270,
+              2
+            ],
+            [
+              405,
+              1
+            ],
+            [
+              137,
+              1
+            ],
+            [
+              87,
+              1
+            ],
+            [
+              119,
+              1
+            ],
+            [
+              34,
+              1
+            ]
+          ],
+          "entropy_bits": 4.243856189774725,
+          "top3_fraction": 0.24
+        },
+        "S>C": {
+          "records": 35,
+          "ciphertext_bytes": 26998,
+          "distinct_lengths": 21,
+          "most_common": [
+            [
+              282,
+              4
+            ],
+            [
+              26,
+              4
+            ],
+            [
+              30,
+              4
+            ],
+            [
+              58,
+              2
+            ],
+            [
+              4079,
+              2
+            ],
+            [
+              281,
+              2
+            ],
+            [
+              69,
+              2
+            ],
+            [
+              133,
+              2
+            ],
+            [
+              57,
+              1
+            ],
+            [
+              4190,
+              1
+            ]
+          ],
+          "entropy_bits": 4.157854445516395,
+          "top3_fraction": 0.34285714285714286
+        }
+      },
+      "per_connection_observed_gaps": [
+        {
+          "conn": "106.42.212.42:41714",
+          "max_gap_seconds": 0.028931140899658203,
+          "before": 1794214075.013377,
+          "after": 1794214075.042308
+        },
+        {
+          "conn": "106.42.212.42:41715",
+          "max_gap_seconds": 0.16156792640686035,
+          "before": 1794214075.199842,
+          "after": 1794214075.36141
+        }
+      ],
+      "clienthellos": [
+        {
+          "conn": "106.42.212.42:41714",
+          "time": 1794214074.918567,
+          "phase": "client-startup",
+          "handshake_bytes": 253,
+          "sni": "wsnet.thas.cc",
+          "cipher_count": 10,
+          "extension_count": 11,
+          "extensions": [
+            23,
+            16,
+            13,
+            11,
+            43,
+            10,
+            35,
+            45,
+            5,
+            0,
+            51
+          ],
+          "alpn": [
+            "h2",
+            "http/1.1"
+          ],
+          "groups": [
+            29,
+            23,
+            24
+          ],
+          "key_share_groups": [
+            29
+          ],
+          "grease_ciphers": false,
+          "grease_extensions": false,
+          "pq_11ec": false
+        },
+        {
+          "conn": "106.42.212.42:41715",
+          "time": 1794214075.101571,
+          "phase": "client-startup",
+          "handshake_bytes": 253,
+          "sni": "wsnet.thas.cc",
+          "cipher_count": 10,
+          "extension_count": 11,
+          "extensions": [
+            43,
+            23,
+            13,
+            45,
+            5,
+            0,
+            16,
+            51,
+            10,
+            11,
+            35
+          ],
+          "alpn": [
+            "h2",
+            "http/1.1"
+          ],
+          "groups": [
+            29,
+            23,
+            24
+          ],
+          "key_share_groups": [
+            29
+          ],
+          "grease_ciphers": false,
+          "grease_extensions": false,
+          "pq_11ec": false
+        }
+      ]
+    },
+    {
+      "name": "client-idle",
+      "start": 1794214075.87,
+      "end": 1794214196.631,
+      "tls_outer_type23": {
+        "C>S": {
+          "records": 20,
+          "ciphertext_bytes": 9769,
+          "distinct_lengths": 15,
+          "most_common": [
+            [
+              272,
+              3
+            ],
+            [
+              270,
+              3
+            ],
+            [
+              271,
+              2
+            ],
+            [
+              650,
+              1
+            ],
+            [
+              902,
+              1
+            ],
+            [
+              778,
+              1
+            ],
+            [
+              682,
+              1
+            ],
+            [
+              273,
+              1
+            ],
+            [
+              842,
+              1
+            ],
+            [
+              954,
+              1
+            ]
+          ],
+          "entropy_bits": 3.746439344671016,
+          "top3_fraction": 0.4
+        },
+        "S>C": {
+          "records": 32,
+          "ciphertext_bytes": 4982,
+          "distinct_lengths": 8,
+          "most_common": [
+            [
+              30,
+              10
+            ],
+            [
+              202,
+              4
+            ],
+            [
+              133,
+              4
+            ],
+            [
+              382,
+              4
+            ],
+            [
+              274,
+              4
+            ],
+            [
+              40,
+              2
+            ],
+            [
+              213,
+              2
+            ],
+            [
+              106,
+              2
+            ]
+          ],
+          "entropy_bits": 2.774397470347699,
+          "top3_fraction": 0.5625
+        }
+      },
+      "per_connection_observed_gaps": [
+        {
+          "conn": "106.42.212.42:41715",
+          "max_gap_seconds": 34.973679065704346,
+          "before": 1794214079.888017,
+          "after": 1794214114.861696
+        }
+      ],
+      "clienthellos": []
+    },
+    {
+      "name": "client-active-success-v2",
+      "start": 1794214196.77661,
+      "end": 1794214317.0238473,
+      "tls_outer_type23": {
+        "C>S": {
+          "records": 1037,
+          "ciphertext_bytes": 1778743,
+          "distinct_lengths": 252,
+          "most_common": [
+            [
+              271,
+              139
+            ],
+            [
+              272,
+              95
+            ],
+            [
+              270,
+              92
+            ],
+            [
+              16401,
+              70
+            ],
+            [
+              273,
+              60
+            ],
+            [
+              269,
+              38
+            ],
+            [
+              210,
+              22
+            ],
+            [
+              186,
+              22
+            ],
+            [
+              26,
+              18
+            ],
+            [
+              570,
+              17
+            ]
+          ],
+          "entropy_bits": 5.948918777174985,
+          "top3_fraction": 0.31436837029893927
+        },
+        "S>C": {
+          "records": 3246,
+          "ciphertext_bytes": 7211710,
+          "distinct_lengths": 316,
+          "most_common": [
+            [
+              30,
+              443
+            ],
+            [
+              132,
+              348
+            ],
+            [
+              4122,
+              340
+            ],
+            [
+              4115,
+              254
+            ],
+            [
+              2038,
+              239
+            ],
+            [
+              4108,
+              223
+            ],
+            [
+              4114,
+              193
+            ],
+            [
+              4116,
+              143
+            ],
+            [
+              4107,
+              64
+            ],
+            [
+              206,
+              61
+            ]
+          ],
+          "entropy_bits": 5.099361428794769,
+          "top3_fraction": 0.34842883548983367
+        }
+      },
+      "per_connection_observed_gaps": [
+        {
+          "conn": "106.42.212.42:41715",
+          "max_gap_seconds": 1.019071102142334,
+          "before": 1794214241.420292,
+          "after": 1794214242.439363
+        },
+        {
+          "conn": "106.42.212.42:41982",
+          "max_gap_seconds": 0.9508872032165527,
+          "before": 1794214211.138656,
+          "after": 1794214212.089543
+        },
+        {
+          "conn": "106.42.212.42:42021",
+          "max_gap_seconds": 1.0169851779937744,
+          "before": 1794214241.420112,
+          "after": 1794214242.437097
+        },
+        {
+          "conn": "106.42.212.42:42022",
+          "max_gap_seconds": 0.02115797996520996,
+          "before": 1794214228.178544,
+          "after": 1794214228.199702
+        },
+        {
+          "conn": "106.42.212.42:42059",
+          "max_gap_seconds": 0.935460090637207,
+          "before": 1794214259.63852,
+          "after": 1794214260.57398
+        },
+        {
+          "conn": "106.42.212.42:42060",
+          "max_gap_seconds": 0.019292116165161133,
+          "before": 1794214246.152793,
+          "after": 1794214246.172085
+        },
+        {
+          "conn": "106.42.212.42:42100",
+          "max_gap_seconds": 0.03498101234436035,
+          "before": 1794214264.278473,
+          "after": 1794214264.313454
+        },
+        {
+          "conn": "106.42.212.42:42101",
+          "max_gap_seconds": 0.9957268238067627,
+          "before": 1794214277.423432,
+          "after": 1794214278.419159
+        }
+      ],
+      "clienthellos": [
+        {
+          "conn": "106.42.212.42:41982",
+          "time": 1794214210.027117,
+          "phase": "client-active-success-v2",
+          "handshake_bytes": 552,
+          "sni": "wsnet.thas.cc",
+          "cipher_count": 10,
+          "extension_count": 11,
+          "extensions": [
+            16,
+            23,
+            0,
+            51,
+            11,
+            10,
+            43,
+            45,
+            5,
+            13,
+            41
+          ],
+          "alpn": [
+            "h2",
+            "http/1.1"
+          ],
+          "groups": [
+            29,
+            23,
+            24
+          ],
+          "key_share_groups": [
+            29
+          ],
+          "grease_ciphers": false,
+          "grease_extensions": false,
+          "pq_11ec": false
+        },
+        {
+          "conn": "106.42.212.42:42021",
+          "time": 1794214228.168474,
+          "phase": "client-active-success-v2",
+          "handshake_bytes": 552,
+          "sni": "wsnet.thas.cc",
+          "cipher_count": 10,
+          "extension_count": 11,
+          "extensions": [
+            13,
+            5,
+            43,
+            23,
+            0,
+            11,
+            51,
+            10,
+            16,
+            45,
+            41
+          ],
+          "alpn": [
+            "h2",
+            "http/1.1"
+          ],
+          "groups": [
+            29,
+            23,
+            24
+          ],
+          "key_share_groups": [
+            29
+          ],
+          "grease_ciphers": false,
+          "grease_extensions": false,
+          "pq_11ec": false
+        },
+        {
+          "conn": "106.42.212.42:42022",
+          "time": 1794214228.178058,
+          "phase": "client-active-success-v2",
+          "handshake_bytes": 552,
+          "sni": "wsnet.thas.cc",
+          "cipher_count": 10,
+          "extension_count": 11,
+          "extensions": [
+            5,
+            23,
+            0,
+            11,
+            51,
+            43,
+            13,
+            45,
+            16,
+            10,
+            41
+          ],
+          "alpn": [
+            "h2",
+            "http/1.1"
+          ],
+          "groups": [
+            29,
+            23,
+            24
+          ],
+          "key_share_groups": [
+            29
+          ],
+          "grease_ciphers": false,
+          "grease_extensions": false,
+          "pq_11ec": false
+        },
+        {
+          "conn": "106.42.212.42:42059",
+          "time": 1794214246.144357,
+          "phase": "client-active-success-v2",
+          "handshake_bytes": 552,
+          "sni": "wsnet.thas.cc",
+          "cipher_count": 10,
+          "extension_count": 11,
+          "extensions": [
+            11,
+            51,
+            0,
+            23,
+            13,
+            10,
+            5,
+            43,
+            16,
+            45,
+            41
+          ],
+          "alpn": [
+            "h2",
+            "http/1.1"
+          ],
+          "groups": [
+            29,
+            23,
+            24
+          ],
+          "key_share_groups": [
+            29
+          ],
+          "grease_ciphers": false,
+          "grease_extensions": false,
+          "pq_11ec": false
+        },
+        {
+          "conn": "106.42.212.42:42060",
+          "time": 1794214246.150841,
+          "phase": "client-active-success-v2",
+          "handshake_bytes": 253,
+          "sni": "wsnet.thas.cc",
+          "cipher_count": 10,
+          "extension_count": 11,
+          "extensions": [
+            43,
+            16,
+            51,
+            45,
+            11,
+            5,
+            13,
+            23,
+            10,
+            0,
+            35
+          ],
+          "alpn": [
+            "h2",
+            "http/1.1"
+          ],
+          "groups": [
+            29,
+            23,
+            24
+          ],
+          "key_share_groups": [
+            29
+          ],
+          "grease_ciphers": false,
+          "grease_extensions": false,
+          "pq_11ec": false
+        },
+        {
+          "conn": "106.42.212.42:42101",
+          "time": 1794214264.263558,
+          "phase": "client-active-success-v2",
+          "handshake_bytes": 552,
+          "sni": "wsnet.thas.cc",
+          "cipher_count": 10,
+          "extension_count": 11,
+          "extensions": [
+            13,
+            0,
+            10,
+            43,
+            16,
+            51,
+            23,
+            11,
+            45,
+            5,
+            41
+          ],
+          "alpn": [
+            "h2",
+            "http/1.1"
+          ],
+          "groups": [
+            29,
+            23,
+            24
+          ],
+          "key_share_groups": [
+            29
+          ],
+          "grease_ciphers": false,
+          "grease_extensions": false,
+          "pq_11ec": false
+        },
+        {
+          "conn": "106.42.212.42:42100",
+          "time": 1794214264.276408,
+          "phase": "client-active-success-v2",
+          "handshake_bytes": 253,
+          "sni": "wsnet.thas.cc",
+          "cipher_count": 10,
+          "extension_count": 11,
+          "extensions": [
+            43,
+            51,
+            16,
+            23,
+            13,
+            10,
+            35,
+            0,
+            11,
+            5,
+            45
+          ],
+          "alpn": [
+            "h2",
+            "http/1.1"
+          ],
+          "groups": [
+            29,
+            23,
+            24
+          ],
+          "key_share_groups": [
+            29
+          ],
+          "grease_ciphers": false,
+          "grease_extensions": false,
+          "pq_11ec": false
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Passive TLS only; type 23 includes encrypted TLS1.3 handshake.",
+    "No HTTP headers/HPACK decryption; no full three-view verdict.",
+    "Only within-window observed record gaps, no boundary silence imputation.",
+    "IPv4 Ethernet only; TCP sequence wrap and IP fragments unsupported and checked."
+  ]
+}

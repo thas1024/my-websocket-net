@@ -1,0 +1,52 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.57s
+
+running 6 tests
+     Running tests\tls_front.rs (target\debug\deps\tls_front-588062ea8b94f7f5.exe)
+test an_untrusted_tls_front_end_is_refused ... 2026-11-12T04:12:57.481668Z DEBUG wsnet_node::node: first Auth candidate failed; launching independent retry hub=hub-a
+2026-11-12T04:12:57.500181Z DEBUG wsnet_node::node: both Auth candidates failed hub=hub-a first=transport: error sending request for url (https://localhost:33519/api/events): client error (Connect) second=transport: error sending request for url (https://localhost:33519/api/events): client error (Connect)
+2026-11-12T04:12:57.500375Z  WARN wsnet_node::node: hub session unavailable hub=hub-a error=transport: error sending request for url (https://localhost:33519/api/events): client error (Connect)
+ok
+test https_rejects_a_trusted_ca_with_the_wrong_hostname ... 2026-11-12T04:12:57.545146Z DEBUG wsnet_node::node: first Auth candidate failed; launching independent retry hub=hub-a
+2026-11-12T04:12:57.560140Z DEBUG wsnet_node::node: both Auth candidates failed hub=hub-a first=transport: error sending request for url (https://127.0.0.1:33527/m): client error (Connect) second=transport: error sending request for url (https://127.0.0.1:33527/m): client error (Connect)
+2026-11-12T04:12:57.560235Z  WARN wsnet_node::node: hub session unavailable hub=hub-a error=transport: error sending request for url (https://127.0.0.1:33527/m): client error (Connect)
+ok
+test the_carriers_work_through_a_tls_front_end ... 2026-11-12T04:12:57.600273Z DEBUG wsnet_node::hub: carrier bound carrier="post" generation=1
+2026-11-12T04:12:57.600442Z DEBUG wsnet_node::hub: carrier bound carrier="sse" generation=2
+2026-11-12T04:12:57.600899Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-12T04:12:57.600943Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=17
+2026-11-12T04:12:57.602917Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=Binding
+2026-11-12T04:12:57.602982Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=HelloPending
+2026-11-12T04:12:57.611208Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=Ready
+2026-11-12T04:12:57.611515Z DEBUG wsnet_node::hub: hub peer list received hub=hub-a services=0
+2026-11-12T04:12:57.611998Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=0
+2026-11-12T04:12:57.612187Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1
+2026-11-12T04:12:57.621773Z  INFO wsnet_node::node: hub session ready hub=hub-a
+2026-11-12T04:12:57.622280Z  INFO wsnet_node::node: socks5 listener started listen=127.0.0.1:33536
+2026-11-12T04:12:57.622836Z  INFO wsnet_node::node: local forward bound forward=to-echo listen=127.0.0.1:33543
+2026-11-12T04:12:57.632300Z DEBUG wsnet_node::hub: stream is ready stream=1
+2026-11-12T04:12:57.638570Z DEBUG wsnet_node::hub: hub session closed locally hub=hub-a reason="node shutdown"
+ok
+test the_websocket_carrier_works_through_a_tls_front_end ... 2026-11-12T04:12:57.697638Z DEBUG wsnet_node::hub: carrier bound carrier="ws" generation=1
+2026-11-12T04:12:57.698176Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-12T04:12:57.698237Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=28
+2026-11-12T04:12:57.700137Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=Binding
+2026-11-12T04:12:57.700189Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=HelloPending
+2026-11-12T04:12:57.702607Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=Ready
+2026-11-12T04:12:57.702774Z DEBUG wsnet_node::hub: hub peer list received hub=hub-a services=0
+2026-11-12T04:12:57.719726Z  INFO wsnet_node::node: hub session ready hub=hub-a
+2026-11-12T04:12:57.720078Z  INFO wsnet_node::node: socks5 listener started listen=127.0.0.1:33549
+2026-11-12T04:12:57.720261Z  INFO wsnet_node::node: local forward bound forward=to-echo listen=127.0.0.1:33556
+2026-11-12T04:12:57.724347Z DEBUG wsnet_node::hub: stream is ready stream=1
+2026-11-12T04:12:57.727292Z DEBUG wsnet_node::hub: hub session closed locally hub=hub-a reason="node shutdown"
+ok
+test wss_rejects_a_trusted_ca_with_the_wrong_hostname ... 2026-11-12T04:12:57.761923Z DEBUG wsnet_node::node: first Auth candidate failed; launching independent retry hub=hub-a
+2026-11-12T04:12:57.779324Z DEBUG wsnet_node::node: both Auth candidates failed hub=hub-a first=transport: websocket upgrade refused: error sending request for url (https://127.0.0.1:33561/ws): client error (Connect) second=transport: websocket upgrade refused: error sending request for url (https://127.0.0.1:33561/ws): client error (Connect)
+2026-11-12T04:12:57.779436Z  WARN wsnet_node::node: hub session unavailable hub=hub-a error=transport: websocket upgrade refused: error sending request for url (https://127.0.0.1:33561/ws): client error (Connect)
+ok
+test wss_rejects_an_untrusted_ca ... 2026-11-12T04:12:57.800812Z DEBUG wsnet_node::node: first Auth candidate failed; launching independent retry hub=hub-a
+2026-11-12T04:12:57.815295Z DEBUG wsnet_node::node: both Auth candidates failed hub=hub-a first=transport: websocket upgrade refused: error sending request for url (https://localhost:33569/ws): client error (Connect) second=transport: websocket upgrade refused: error sending request for url (https://localhost:33569/ws): client error (Connect)
+2026-11-12T04:12:57.815477Z  WARN wsnet_node::node: hub session unavailable hub=hub-a error=transport: websocket upgrade refused: error sending request for url (https://localhost:33569/ws): client error (Connect)
+ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+

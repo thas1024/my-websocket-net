@@ -1,0 +1,21 @@
+
+记录程序参数:
+    记录程序名称:        PktMon
+    日志模式:       循环
+    日志文件:           C:\Users\Administrator\Desktop\workspace\my-websocket-net\tmp\network-resilience-20261110\diagnostic\client.etl
+    最大文件大小:      512 MB
+    已用内存:        256 MB
+
+收集的数据:
+    数据包计数器，数据包捕获
+
+捕获类型:
+    所有数据包
+
+监视的组件:
+    全部
+
+数据包筛选器:
+     # 名称                  协议        端口 
+     - --                  --        -- 
+     1 wsnet-20261110-8443 TCP     8443 

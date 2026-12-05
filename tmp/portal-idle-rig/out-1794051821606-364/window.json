@@ -1,0 +1,9 @@
+{
+  "idle_start_wall": 1794051823697,
+  "idle_end_wall": 1794051943703,
+  "proxy_spawn_wall": 1794051821639,
+  "win_start_ms": 2058,
+  "win_end_ms": 122064,
+  "idle_ms": 120000,
+  "note": "proxy t_ms 轴以 proxy 启动时刻折算；折算误差限于进程启动延迟(数十 ms)，远小于 5 s 轮询与 120 s 窗口。全时段列表另行输出供下游同口径重划窗口。"
+}

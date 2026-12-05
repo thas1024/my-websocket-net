@@ -1,0 +1,42 @@
+[
+  {
+    "url": "/portal/main.js",
+    "status": 200,
+    "bytes": 51978,
+    "expectedSha256": "84184b9486b069ee0584200ec2802c9e242391564f42edb19e924d81c35bd3b4",
+    "actualSha256": "84184b9486b069ee0584200ec2802c9e242391564f42edb19e924d81c35bd3b4",
+    "passed": true
+  },
+  {
+    "url": "/portal/pkg-web/wsnet_web.js",
+    "status": 200,
+    "bytes": 30438,
+    "expectedSha256": "0979098f79e512fe9a51c3af407b6b3277ce73486ebd3ee214251d828fbd2a89",
+    "actualSha256": "0979098f79e512fe9a51c3af407b6b3277ce73486ebd3ee214251d828fbd2a89",
+    "passed": true
+  },
+  {
+    "url": "/portal/pkg-web/wsnet_web_bg.wasm",
+    "status": 200,
+    "bytes": 604864,
+    "expectedSha256": "29af65f96f21c9e407027485eb9571673e110deee0f6ecaf3ea054388d2c3574",
+    "actualSha256": "29af65f96f21c9e407027485eb9571673e110deee0f6ecaf3ea054388d2c3574",
+    "passed": true
+  },
+  {
+    "url": "/download/wsnet-x86_64-pc-windows-gnu.exe",
+    "status": 200,
+    "bytes": 21364456,
+    "expectedSha256": "e788676b6843316f8b135dae235648b78d6951fe98a905ec60e3372598a1b9d2",
+    "actualSha256": "e788676b6843316f8b135dae235648b78d6951fe98a905ec60e3372598a1b9d2",
+    "passed": true
+  },
+  {
+    "url": "/download/tab-helper.zip",
+    "status": 200,
+    "bytes": 681818,
+    "expectedSha256": "cf977655c87807610fa3fb2a2b3c1ff444d4c04b605b888600772e4a926c23da",
+    "actualSha256": "cf977655c87807610fa3fb2a2b3c1ff444d4c04b605b888600772e4a926c23da",
+    "passed": true
+  }
+]

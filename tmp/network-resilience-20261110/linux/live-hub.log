@@ -1,0 +1,13 @@
+Nov 10 17:15:48 pve-ubuntu systemd[1]: Stopping wsnet Hub (one binary, two roles)...
+Nov 10 17:15:48 pve-ubuntu systemd[1]: wsnet.service: Deactivated successfully.
+Nov 10 17:15:48 pve-ubuntu systemd[1]: Stopped wsnet Hub (one binary, two roles).
+Nov 10 17:15:48 pve-ubuntu systemd[1]: wsnet.service: Consumed 27.243s CPU time.
+Nov 10 17:15:48 pve-ubuntu systemd[1]: Started wsnet Hub (one binary, two roles).
+Nov 10 17:15:48 pve-ubuntu wsnet[1654901]: 2026-11-10T09:15:48.223199Z  INFO wsnet::hub: wsnet Hub listening; nginx is expected to terminate TLS in front of this address hub="hub-a" listen=127.0.0.1:18443
+Nov 10 17:15:48 pve-ubuntu wsnet[1654901]: 2026-11-10T09:15:48.223339Z  INFO wsnet::hub: the built-in browser client and downloads are served under /portal/ and /download/
+Nov 10 17:15:48 pve-ubuntu wsnet[1654901]: 2026-11-10T09:15:48.223999Z  INFO wsnet::hub: publishing a download from disk name=wsnet-x86_64-pc-windows-gnu.exe path=/opt/wsnet/downloads/wsnet-x86_64-pc-windows-gnu.exe bytes=21364456
+Nov 10 17:15:48 pve-ubuntu wsnet[1654901]: 2026-11-10T09:15:48.224041Z  INFO wsnet::hub: publishing a download from disk name=tab-helper.zip path=/opt/wsnet/downloads/tab-helper.zip bytes=681818
+Nov 10 17:15:48 pve-ubuntu wsnet[1654901]: 2026-11-10T09:15:48.224088Z  INFO wsnet::hub: the management page is served here; it is not reachable from the client port address=0.0.0.0:18444
+Nov 10 17:15:48 pve-ubuntu wsnet[1654901]: 2026-11-10T09:15:48.224095Z  INFO wsnet_hub::admin: the management page is listening; it is a separate port with a separate credential admin=Some(0.0.0.0:18444)
+Nov 10 17:15:52 pve-ubuntu wsnet[1654901]: 2026-11-10T09:15:52.114662Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=local-1 winner_attempt=4e953ec850a5fddc44829daeeba0dbdd group=795e8e69c48c2f7046daf5584be57cb1
+Nov 10 17:18:17 pve-ubuntu wsnet[1654901]: 2026-11-10T09:18:17.492090Z  WARN wsnet_hub::hub: the first full delivery-debt window expired without contiguous progress session=54e05e7412784c4137da12c709ddf53a stream_id=3

@@ -1,0 +1,299 @@
+{
+  "kind": "real-Edge-direct-production-TLS-baseline",
+  "started": 1794214028.277,
+  "responses": [
+    {
+      "at": 1794214029.541,
+      "url": "https://wsnet.thas.cc:8443/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214029.632,
+      "url": "https://wsnet.thas.cc:8443/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214029.633,
+      "url": "https://wsnet.thas.cc:8443/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214029.751,
+      "url": "https://wsnet.thas.cc:8443/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214033.3,
+      "url": "https://wsnet.thas.cc:8443/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214033.325,
+      "url": "https://wsnet.thas.cc:8443/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214033.325,
+      "url": "https://wsnet.thas.cc:8443/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214033.36,
+      "url": "https://wsnet.thas.cc:8443/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214039.583,
+      "url": "https://wsnet.thas.cc:8443/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214039.602,
+      "url": "https://wsnet.thas.cc:8443/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214039.602,
+      "url": "https://wsnet.thas.cc:8443/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214039.639,
+      "url": "https://wsnet.thas.cc:8443/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214044.36,
+      "url": "https://wsnet.thas.cc:8443/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214044.379,
+      "url": "https://wsnet.thas.cc:8443/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214044.38,
+      "url": "https://wsnet.thas.cc:8443/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214044.412,
+      "url": "https://wsnet.thas.cc:8443/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214051.834,
+      "url": "https://wsnet.thas.cc:8443/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214051.853,
+      "url": "https://wsnet.thas.cc:8443/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214051.854,
+      "url": "https://wsnet.thas.cc:8443/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214051.891,
+      "url": "https://wsnet.thas.cc:8443/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214055.511,
+      "url": "https://wsnet.thas.cc:8443/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214055.53,
+      "url": "https://wsnet.thas.cc:8443/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214055.53,
+      "url": "https://wsnet.thas.cc:8443/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214055.568,
+      "url": "https://wsnet.thas.cc:8443/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214061.787,
+      "url": "https://wsnet.thas.cc:8443/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214061.812,
+      "url": "https://wsnet.thas.cc:8443/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214061.812,
+      "url": "https://wsnet.thas.cc:8443/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214061.843,
+      "url": "https://wsnet.thas.cc:8443/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214066.57,
+      "url": "https://wsnet.thas.cc:8443/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214066.592,
+      "url": "https://wsnet.thas.cc:8443/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214066.592,
+      "url": "https://wsnet.thas.cc:8443/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214066.629,
+      "url": "https://wsnet.thas.cc:8443/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214074.045,
+      "url": "https://wsnet.thas.cc:8443/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214074.065,
+      "url": "https://wsnet.thas.cc:8443/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214074.065,
+      "url": "https://wsnet.thas.cc:8443/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    },
+    {
+      "at": 1794214074.102,
+      "url": "https://wsnet.thas.cc:8443/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3",
+      "cipher": "AES_128_GCM"
+    }
+  ],
+  "failures": [],
+  "note": "Headless default UA, no MITM, no certificate bypass, no synthetic POST",
+  "version": "157.0.4341.42",
+  "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+  "ended": 1794214074.803
+}

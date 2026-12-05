@@ -1,0 +1,34 @@
+{
+  "capture_start": 1794213799.759036,
+  "capture_end": 1794214278.701122,
+  "phases": [
+    {
+      "name": "browser-baseline",
+      "requested_seconds": 47.246999979019165,
+      "observed_span_seconds": 47.246999979019165,
+      "covers_full_window": true
+    },
+    {
+      "name": "client-startup",
+      "requested_seconds": 1.0439999103546143,
+      "observed_span_seconds": 1.0439999103546143,
+      "covers_full_window": true
+    },
+    {
+      "name": "client-idle",
+      "requested_seconds": 120.76100015640259,
+      "observed_span_seconds": 120.76100015640259,
+      "covers_full_window": true
+    },
+    {
+      "name": "client-active-success-v2",
+      "requested_seconds": 120.24723744392395,
+      "observed_span_seconds": 81.92451214790344,
+      "covers_full_window": false
+    }
+  ],
+  "limitations": [
+    "480-second capture safety limit started before baseline setup; active ends after capture, so no full-window active camouflage pass.",
+    "No window concatenation or threshold change. Functional business evidence covers its full 120-second window separately."
+  ]
+}

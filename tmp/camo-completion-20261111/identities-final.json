@@ -1,0 +1,22 @@
+{
+  "crates\\wsnet-node\\src\\http.rs": "abdaa76c67a0be7621007326c80507468725a7f90ffe692a39b98c951758a288",
+  "crates\\wsnet-node\\tests\\r08_residency_fairness.rs": "52318e9e75e7dbb424f912d253ad0039e5d6f73d44d9ca50c8914cd5ceea337b",
+  "crates\\wsnet-node\\tests\\r14_front.rs": "b905ddd4680e66ecdf8d134f73970cd4ba695869bc08869a434c187531fa9e26",
+  "Cargo.lock": "15fe832776c68d8ee50938b646a1b9cb7cc1bf93445ab99b42f2de55222d0338",
+  "web\\e2e\\test-camo-regression.cjs": "b072d9522992098820a20b08cb9a22e01af605b20b6ed321066f3049c2781a58",
+  "docs\\USAGE.md": "9267d52dbd9a12bb4a0f583d7371f500b1f3274739d6893d3e17eb23ac96b6e0",
+  "docs\\DEVELOPMENT-PLAN.md": "818128f2f61eef5f1ed2c87704ce63d555ab5f4b0154852af79c80fc0bde8aef",
+  "_net\\wsnet-fetch-context-20261111.md": "32a739e1474348c02f7ba30f0f827e26435267793854ab2dc613c8fdcfab230e",
+  "tools\\traffic-evidence\\fetch-context.py": "7322c2d53153abdb0745199c6d606eba1794d184527f8b015bd39e96abd32540",
+  "tools\\traffic-evidence\\h2-inflight.py": "458ad8e21cda9c3aa5670f981c5bd5ccd7c5cb646121696b2239235b80ad47f7",
+  "tools\\traffic-evidence\\http1-tap.mjs": "8bf636764028e9efb4949ed5226f3ac226dcd0c90fd7159a9dd0f863ba45b904",
+  "tools\\traffic-evidence\\http1-tap.test.mjs": "6dfa23d1579de0a7460703e3f1ce5f7cb76c40c694bbc7c04e549a242586ae25",
+  "tools\\traffic-evidence\\r3_metrics.py": "912aab762c4d0e516900d29598808dd1e156cee8a208a4fdb00d354e8408ebf9",
+  "tools\\traffic-evidence\\README.md": "17504006bd817cda7e493f3b692efd5fd9b81e19f7117e7bd8554b1e71b122b7",
+  "tools\\traffic-evidence\\test_h2_inflight.py": "e8beb746665393318bf9d550b7777a63e9498af35ff7ca82d94ab6e0f764e3fa",
+  "tools\\traffic-evidence\\test_r3_metrics.py": "4b81826c411be2d6016a3c8624e106424621a16fcf5e877972bc61e0d9476a68",
+  "debug_binary": "d7032bf87cc62ed7c8d01fc44aad9a6279dd20fe03c22e0cf0db9cc9905d041f",
+  "release_installed_binary": "c8fa055c2a6a140a752686cbf818477691320d2b979b85d449b3877cbf60acb5",
+  "linux_source_archive": "22029706dd39a33dab939d1f5164588e99e317c034f173667ecaf9e627c9369d",
+  "live_capture_archive": "7ab3270a2734ed151b98e63117c19339a2f44877b708c4f207eadf1c689dc32e"
+}

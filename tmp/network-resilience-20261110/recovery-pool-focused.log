@@ -1,0 +1,12 @@
+   Compiling wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 40.57s
+     Running unittests src\lib.rs (target\debug\deps\wsnet_node-4a73dbda1eee392b.exe)
+
+running 4 tests
+test hub::tests::a_stable_recovery_closes_the_episode_so_the_next_loss_gets_its_own_grace ... ok
+test hub::tests::a_recovery_pending_session_takes_no_new_stream ... ok
+test http::tests::recovery_escapes_a_restricted_keepalive_connection_and_keeps_credentials ... ok
+test http::tests::recovery_preserves_private_tls_roots_when_replacing_pool ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 235 filtered out; finished in 0.64s
+

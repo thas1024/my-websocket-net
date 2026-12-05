@@ -1,0 +1,7 @@
+{"t_ms":704,"label":"browser_started","version":"156.0.4314.58","ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36 Edg/156.0.0.0"}
+{"t_ms":963,"label":"navigation_done","url":"https://wsnet.thas.cc:8443/"}
+{"t_ms":3469,"label":"subresources_settled"}
+{"t_ms":7182,"label":"bulk_response_done","status":200,"bytes":21275616,"type":"application/octet-stream"}
+{"t_ms":102186,"label":"idle_window_done"}
+{"t_ms":102330,"label":"reload_done"}
+{"t_ms":104749,"label":"browser_closed"}

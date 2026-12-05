@@ -1,0 +1,4 @@
+{"at":1794365257.606,"label":"wreq-linux-local","error":"Error: 403D88B85A7E0000:error:0A000418:SSL routines:ssl3_read_bytes:tlsv1 alert unknown ca:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:916:SSL alert number 48\n"}
+{"at":1794365257.612,"label":"wreq-linux-local","error":"Error: 403D88B85A7E0000:error:0A000412:SSL routines:ssl3_read_bytes:ssl/tls alert bad certificate:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:916:SSL alert number 42\n"}
+{"at":1794365261.202,"label":"wreq-linux-local","error":"Error: 403D88B85A7E0000:error:0A000418:SSL routines:ssl3_read_bytes:tlsv1 alert unknown ca:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:916:SSL alert number 48\n"}
+{"at":1794365261.208,"label":"wreq-linux-local","error":"Error: 403D88B85A7E0000:error:0A000412:SSL routines:ssl3_read_bytes:ssl/tls alert bad certificate:../deps/openssl/openssl/ssl/record/rec_layer_s3.c:916:SSL alert number 42\n"}

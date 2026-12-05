@@ -1,0 +1,26 @@
+   Compiling windows-sys v0.61.2
+   Compiling smallvec v1.16.1
+   Compiling serde_core v1.0.229
+   Compiling parking_lot_core v0.9.12
+   Compiling parking_lot v0.12.5
+   Compiling socket2 v0.6.5
+   Compiling mio v1.2.3
+   Compiling tokio v1.53.1
+   Compiling serde_json v1.0.151
+   Compiling rusqlite v0.32.1
+   Compiling tracing v0.1.44
+   Compiling serde v1.0.229
+   Compiling wsnet-routing v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-routing)
+   Compiling tokio-util v0.7.19
+   Compiling tokio-postgres v0.7.18
+   Compiling postgres v0.19.14
+   Compiling wsnet-auth-store v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-auth-store)
+   Compiling wsnet-session v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 52.50s
+     Running unittests src\lib.rs (target\debug\deps\wsnet_session-0ef2afbca3aa615a.exe)
+
+running 1 test
+test engine::tests::carrier_payload_preserves_control_and_all_ordered_business_lanes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 231 filtered out; finished in 0.00s
+

@@ -1,0 +1,37 @@
+portal-idle-rig 抓包汇总（只观测，不下结论）
+========================================
+生成时间: 2026-11-07T11:45:45.517Z
+BASE: https://wsnet.thas.cc:8443
+PORTAL_PATH: /portal/
+gate 凭据: <set:len=108>
+凭据呈递: context 级 Authorization: Basic <ticket>（台架侧等价替代 /enter 的浏览器 Basic 凭据缓存；产品/闸门/判定器均未改动）
+凭据差异登记: 真实浏览器先带 Basic 访问 /enter 再经 303 落 /portal/；本台架由外部步骤取得票据后直接打开 /portal/，仅呈递路径不同，不影响 main.js 的 5 s 轮询观测
+加载证据: portal_document_status=200 main_js_200=true api_peers_get_count(全流程)=1 api_peers_last_status=null
+HEADFUL: 1
+IDLE_MS: 120000 ms (≥120000)
+窗口(proxy t_ms): [2058, 122064]  (由 wall 按 proxy 启动时刻折算；误差限于进程启动延迟数十 ms，远小于 5 s 轮询与 120 s 窗口)
+证据注意: http.log 为解密 C>S 原文，含 Authorization 头（24h 短期票据、非永久 deployment key）；证据仅限工作区内，不得外传；原始证据不改写
+
+http.log 中 GET /api/peers C>S 总数(全时段): 26
+窗口内 GET /api/peers C>S 次数: 25
+窗口内首个 t_ms: 2210
+窗口内末个 t_ms: 121894
+相邻 gap 统计(ms): n=24 min=4685 max=5002 mean=4986.8 median=5000
+
+逐次时间戳与 gap 见 api-peers-requests.jsonl；全时段列表见 api-peers-all.jsonl。
+加载/请求证据见 portal-idle-events.jsonl / load-proof.json。
+
+计数口径（只观测，不下结论）：
+  · 数据源 = proxy.mjs 写出的 http.log（解密后的 C>S 请求；t_ms 为 proxy 进程相对毫秒）。
+  · 过滤条件 = dir==="C>S" && kind==="request" && method==="GET" && path(去 query)==="/api/peers"。
+  · 窗口 = [win_start_ms, win_end_ms]，由 Idle 起止 wall 时刻按 proxy 启动时刻折算到 t_ms。
+  · 逐次时间戳 = 窗口内命中的 t_ms（升序）；相邻 gap = 本条 t_ms - 上一条 t_ms（首条 gap=null）。
+  · 输出 api-peers-requests.jsonl（窗口内逐条）+ summary.txt（次数 / gap 统计 / 配置）。
+  · 另写 api-peers-all.jsonl（全时段逐条）供下游同口径自行重划窗口。
+  · 不应用任何 idle 判定线 / 断言 / 聚类判据，不产生 PASS/FAIL，不下结论。
+
+【免责】台架产出需另经同口径判定与独立复核，不直接计入三视角
+本台架不实现任何判定阈值/断言，不产生 PASS/FAIL；以上仅为观测数值。
+[restore] hosts 逐字节复原: OK (Buffer.equals=true)
+[restore] 六个 *_proxy 已按快照还原
+[portal-idle-rig] capture 分支结束

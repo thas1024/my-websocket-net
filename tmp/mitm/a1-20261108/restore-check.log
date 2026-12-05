@@ -1,0 +1,20 @@
+   Compiling wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 20.96s
+     Running tests\r08_residency_fairness.rs (target\debug\deps\r08_residency_fairness-568a46d52e7f0d4c.exe)
+
+running 1 test
+
+thread 'r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline' (13024) panicked at crates\wsnet-node\tests\r08_residency_fairness.rs:1428:13:
+the control Ping was never answered by the peer
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline ... FAILED
+
+failures:
+
+failures:
+    r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 13 filtered out; finished in 2.65s
+
+error: test failed, to rerun pass `-p wsnet-node --test r08_residency_fairness`
+NATIVE_EXIT=101

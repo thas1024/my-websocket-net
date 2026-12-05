@@ -1,0 +1,5 @@
+2026-11-10T08:57:20.371991Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=loopback-hub carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-11-10T08:57:20.536171Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=loopback-hub round=None
+2026-11-10T08:57:20.536674Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=loopback-hub grace_ms=10000
+2026-11-10T08:57:26.794486Z  WARN wsnet_node::node: hub reconnect failed hub=loopback-hub error=transport: error sending request for url (https://localhost:28454/api/events)
+2026-11-10T08:57:34.053068Z  WARN wsnet_node::node: hub reconnect failed hub=loopback-hub error=transport: error sending request for url (https://localhost:28454/api/events)

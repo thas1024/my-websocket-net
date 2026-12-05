@@ -1,0 +1,27 @@
+{
+  "requests": 549,
+  "responses": {
+    "200": 548
+  },
+  "host_plus_authority": 549,
+  "header_orders": {
+    ":method,:scheme,:authority,:path,host,sec-ch-ua,sec-ch-ua-mobile,sec-ch-ua-platform,user-agent,accept,accept-language,sec-fetch-dest,sec-fetch-mode,sec-fetch-site,sec-fetch-user,upgrade-insecure-requests": 1,
+    ":method,:scheme,:authority,:path,host,sec-ch-ua,sec-ch-ua-mobile,sec-ch-ua-platform,user-agent,accept,accept-language,sec-fetch-dest,sec-fetch-mode,sec-fetch-site,referer,cookie": 3,
+    ":method,:scheme,:authority,:path,host,sec-ch-ua,sec-ch-ua-mobile,sec-ch-ua-platform,cookie,content-type,user-agent,accept,authorization,content-length": 1,
+    ":method,:scheme,:authority,:path,host,sec-ch-ua,sec-ch-ua-mobile,sec-ch-ua-platform,cookie,user-agent,content-type,accept,authorization,content-length": 313,
+    ":method,:scheme,:authority,:path,host,sec-ch-ua,sec-ch-ua-mobile,sec-ch-ua-platform,cookie,accept,user-agent,authorization": 1,
+    ":method,:scheme,:authority,:path,host,sec-ch-ua,sec-ch-ua-mobile,sec-ch-ua-platform,cookie,user-agent,accept,authorization": 230
+  },
+  "forbidden": [],
+  "peak_header_inflight": 3,
+  "server_resets": [],
+  "max_requests_in_rolling_10s_by_path": {
+    "/": 1,
+    "/style.css": 1,
+    "/app.js": 1,
+    "/favicon.ico": 1,
+    "/api/events": 64,
+    "/api/stream": 1,
+    "/static/app.css": 41
+  }
+}

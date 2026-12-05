@@ -1,0 +1,42 @@
+{
+  "client_pid": 2912,
+  "proxy": {
+    "pid": 4584,
+    "port": 26121
+  },
+  "initial": {
+    "counters": {
+      "bytes_received": null,
+      "bytes_sent": null,
+      "control_requests": 1,
+      "forwards_active": 0,
+      "services_published": 0,
+      "streams_open": 0
+    },
+    "daemon": "running",
+    "endpoint": "wsnet-h2-recover-20261111",
+    "hubs": [
+      {
+        "hub_id": "hub-a",
+        "state": "ready"
+      }
+    ],
+    "node_id": "local-1",
+    "schema": "wsnet.status/v1",
+    "unavailable": [
+      "counters.bytes_sent",
+      "counters.bytes_received"
+    ],
+    "unavailable_reason": "no carrier byte accounting producer in this build",
+    "uptime_secs": 0
+  },
+  "socks_greeting": "0500",
+  "socks_reply": "050000017f0000012b48",
+  "injected_at": 1794356028.7332444,
+  "bytes_before_injection": 262144,
+  "passed": false,
+  "error": "AssertionError([\"OSError(10038, '\u5728\u4e00\u4e2a\u975e\u5957\u63a5\u5b57\u4e0a\u5c1d\u8bd5\u4e86\u4e00\u4e2a\u64cd\u4f5c\u3002', None, 10038, None)\"])",
+  "proxy_exit": 0,
+  "production_config_unchanged": true,
+  "restored_pid": 10224
+}

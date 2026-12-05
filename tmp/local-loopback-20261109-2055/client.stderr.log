@@ -1,0 +1,1712 @@
+2026-11-09T12:59:57.223012Z DEBUG wsnet_node::hub: carrier bound carrier="post" generation=1
+2026-11-09T12:59:57.225858Z DEBUG wsnet_node::hub: carrier bound carrier="sse" generation=2
+2026-11-09T12:59:57.227851Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=loopback-hub
+2026-11-09T12:59:57.228502Z DEBUG wsnet_node::hub: session state changed hub=loopback-hub state=Binding
+2026-11-09T12:59:57.229558Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=loopback-hub candidate_count=1 hedge_after_ms=250 elapsed_ms=26
+2026-11-09T12:59:57.231369Z DEBUG wsnet_node::hub: session state changed hub=loopback-hub state=HelloPending
+2026-11-09T12:59:57.239628Z DEBUG wsnet_node::hub: session state changed hub=loopback-hub state=Ready
+2026-11-09T12:59:57.241762Z DEBUG wsnet_node::hub: hub peer list received hub=loopback-hub services=0
+2026-11-09T12:59:57.243586Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=0
+2026-11-09T12:59:57.245355Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1
+2026-11-09T12:59:57.254255Z  INFO wsnet_node::node: hub session ready hub=loopback-hub
+2026-11-09T12:59:57.256960Z  INFO wsnet_node::node: socks5 listener started listen=127.0.0.1:21080
+2026-11-09T12:59:57.259207Z  INFO wsnet: SOCKS5 listening addr=127.0.0.1:21080
+2026-11-09T12:59:57.261030Z  INFO wsnet: hub session starting hub=loopback-hub
+2026-11-09T12:59:57.263129Z  INFO wsnet: control endpoint ready endpoint="wsnet-loopback-20261109"
+2026-11-09T12:59:57.479767Z DEBUG wsnet_session::engine: issued a proof round round=1 cut=0 seen=0
+2026-11-09T12:59:57.483366Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=1 cut=1
+2026-11-09T12:59:57.485600Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=3
+2026-11-09T12:59:58.489382Z DEBUG wsnet_session::engine: issued a proof round round=2 cut=1 seen=1
+2026-11-09T12:59:58.492917Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=2 cut=2
+2026-11-09T12:59:58.495121Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=5
+2026-11-09T12:59:59.488451Z DEBUG wsnet_session::engine: issued a proof round round=3 cut=2 seen=2
+2026-11-09T12:59:59.494208Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=3 cut=3
+2026-11-09T12:59:59.496546Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=6
+2026-11-09T13:00:00.489523Z DEBUG wsnet_session::engine: issued a proof round round=4 cut=3 seen=3
+2026-11-09T13:00:00.494162Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=4 cut=4
+2026-11-09T13:00:00.496709Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=8
+2026-11-09T13:00:01.739295Z DEBUG wsnet_session::engine: issued a proof round round=5 cut=4 seen=4
+2026-11-09T13:00:01.742653Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=5 cut=5
+2026-11-09T13:00:01.745231Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=11
+2026-11-09T13:01:09.730531Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=12
+2026-11-09T13:02:25.230774Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=13
+2026-11-09T13:03:12.730637Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=14
+2026-11-09T13:03:21.819094Z DEBUG wsnet_node::hub: stream is ready stream=1
+2026-11-09T13:03:21.828197Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:03:21.831116Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:03:21.854342Z DEBUG wsnet_node::hub: stream is ready stream=3
+2026-11-09T13:03:21.996773Z DEBUG wsnet_session::engine: issued a proof round round=6 cut=5 seen=5
+2026-11-09T13:03:22.000116Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=6 cut=6
+2026-11-09T13:03:22.003844Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=51
+2026-11-09T13:03:22.006220Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=52
+2026-11-09T13:03:22.997128Z DEBUG wsnet_session::engine: issued a proof round round=7 cut=6 seen=6
+2026-11-09T13:03:23.000768Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=7 cut=7
+2026-11-09T13:03:23.003042Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=54
+2026-11-09T13:03:24.246466Z DEBUG wsnet_session::engine: issued a proof round round=8 cut=7 seen=7
+2026-11-09T13:03:24.249719Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=8 cut=8
+2026-11-09T13:03:24.252167Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=56
+2026-11-09T13:03:25.246367Z DEBUG wsnet_session::engine: issued a proof round round=9 cut=8 seen=8
+2026-11-09T13:03:25.249477Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=9 cut=9
+2026-11-09T13:03:25.251538Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=58
+2026-11-09T13:03:26.246864Z DEBUG wsnet_session::engine: issued a proof round round=10 cut=9 seen=9
+2026-11-09T13:03:26.250177Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=10 cut=10
+2026-11-09T13:03:26.252919Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=60
+2026-11-09T13:03:27.817527Z DEBUG wsnet_node::hub: stream is ready stream=5
+2026-11-09T13:03:27.824121Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:03:27.846023Z DEBUG wsnet_node::hub: stream is ready stream=7
+2026-11-09T13:03:27.996619Z DEBUG wsnet_session::engine: issued a proof round round=11 cut=10 seen=10
+2026-11-09T13:03:27.999763Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=11 cut=11
+2026-11-09T13:03:28.002008Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=98
+2026-11-09T13:03:28.004242Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=99
+2026-11-09T13:03:28.996338Z DEBUG wsnet_session::engine: issued a proof round round=12 cut=11 seen=11
+2026-11-09T13:03:28.999704Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=12 cut=12
+2026-11-09T13:03:29.001659Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=101
+2026-11-09T13:03:29.997079Z DEBUG wsnet_session::engine: issued a proof round round=13 cut=12 seen=12
+2026-11-09T13:03:30.000413Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=13 cut=13
+2026-11-09T13:03:30.002482Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=103
+2026-11-09T13:03:31.245592Z DEBUG wsnet_session::engine: issued a proof round round=14 cut=13 seen=13
+2026-11-09T13:03:31.249248Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=14 cut=14
+2026-11-09T13:03:31.252406Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=105
+2026-11-09T13:03:32.245995Z DEBUG wsnet_session::engine: issued a proof round round=15 cut=14 seen=14
+2026-11-09T13:03:32.249540Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=15 cut=15
+2026-11-09T13:03:32.252110Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=107
+2026-11-09T13:03:33.819175Z DEBUG wsnet_node::hub: stream is ready stream=9
+2026-11-09T13:03:33.825533Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=9 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:03:33.828866Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=9 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:03:33.849487Z DEBUG wsnet_node::hub: stream is ready stream=11
+2026-11-09T13:03:33.995779Z DEBUG wsnet_session::engine: issued a proof round round=16 cut=15 seen=15
+2026-11-09T13:03:34.000383Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=16 cut=16
+2026-11-09T13:03:34.003179Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=145
+2026-11-09T13:03:34.005294Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=146
+2026-11-09T13:03:35.246366Z DEBUG wsnet_session::engine: issued a proof round round=17 cut=16 seen=16
+2026-11-09T13:03:35.249637Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=17 cut=17
+2026-11-09T13:03:35.251735Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=148
+2026-11-09T13:03:36.245884Z DEBUG wsnet_session::engine: issued a proof round round=18 cut=17 seen=17
+2026-11-09T13:03:36.248994Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=18 cut=18
+2026-11-09T13:03:36.251166Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=150
+2026-11-09T13:03:37.232158Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=152
+2026-11-09T13:03:37.246041Z DEBUG wsnet_session::engine: issued a proof round round=19 cut=18 seen=18
+2026-11-09T13:03:37.249241Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=19 cut=19
+2026-11-09T13:03:37.251220Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=153
+2026-11-09T13:03:38.246423Z DEBUG wsnet_session::engine: issued a proof round round=20 cut=19 seen=19
+2026-11-09T13:03:38.249856Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=20 cut=20
+2026-11-09T13:03:38.252228Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=155
+2026-11-09T13:03:39.818451Z DEBUG wsnet_node::hub: stream is ready stream=13
+2026-11-09T13:03:39.825122Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=13 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:03:39.845545Z DEBUG wsnet_node::hub: stream is ready stream=15
+2026-11-09T13:03:39.995973Z DEBUG wsnet_session::engine: issued a proof round round=21 cut=20 seen=20
+2026-11-09T13:03:39.999150Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=21 cut=21
+2026-11-09T13:03:40.001261Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=193
+2026-11-09T13:03:40.003444Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=194
+2026-11-09T13:03:40.995911Z DEBUG wsnet_session::engine: issued a proof round round=22 cut=21 seen=21
+2026-11-09T13:03:40.999079Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=22 cut=22
+2026-11-09T13:03:41.001101Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=196
+2026-11-09T13:03:41.996737Z DEBUG wsnet_session::engine: issued a proof round round=23 cut=22 seen=22
+2026-11-09T13:03:42.000412Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=23 cut=23
+2026-11-09T13:03:42.002542Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=198
+2026-11-09T13:03:42.996706Z DEBUG wsnet_session::engine: issued a proof round round=24 cut=23 seen=23
+2026-11-09T13:03:43.000004Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=24 cut=24
+2026-11-09T13:03:43.002356Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=200
+2026-11-09T13:03:44.247019Z DEBUG wsnet_session::engine: issued a proof round round=25 cut=24 seen=24
+2026-11-09T13:03:44.250472Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=25 cut=25
+2026-11-09T13:03:44.252589Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=202
+2026-11-09T13:03:45.817185Z DEBUG wsnet_node::hub: stream is ready stream=17
+2026-11-09T13:03:45.823735Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=17 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:03:45.844561Z DEBUG wsnet_node::hub: stream is ready stream=19
+2026-11-09T13:03:45.996916Z DEBUG wsnet_session::engine: issued a proof round round=26 cut=25 seen=25
+2026-11-09T13:03:46.001292Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=26 cut=26
+2026-11-09T13:03:46.003579Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=240
+2026-11-09T13:03:46.005429Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=241
+2026-11-09T13:03:46.996888Z DEBUG wsnet_session::engine: issued a proof round round=27 cut=26 seen=26
+2026-11-09T13:03:47.000593Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=27 cut=27
+2026-11-09T13:03:47.002957Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=242
+2026-11-09T13:03:47.996912Z DEBUG wsnet_session::engine: issued a proof round round=28 cut=27 seen=27
+2026-11-09T13:03:47.999942Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=28 cut=28
+2026-11-09T13:03:48.001901Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=244
+2026-11-09T13:03:49.246700Z DEBUG wsnet_session::engine: issued a proof round round=29 cut=28 seen=28
+2026-11-09T13:03:49.255786Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=29 cut=29
+2026-11-09T13:03:49.258037Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=246
+2026-11-09T13:03:50.495632Z DEBUG wsnet_session::engine: issued a proof round round=30 cut=29 seen=29
+2026-11-09T13:03:50.498827Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=30 cut=30
+2026-11-09T13:03:50.500830Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=249
+2026-11-09T13:03:51.817574Z DEBUG wsnet_node::hub: stream is ready stream=21
+2026-11-09T13:03:51.824771Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=21 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:03:51.846227Z DEBUG wsnet_node::hub: stream is ready stream=23
+2026-11-09T13:03:51.996094Z DEBUG wsnet_session::engine: issued a proof round round=31 cut=30 seen=30
+2026-11-09T13:03:51.999286Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=31 cut=31
+2026-11-09T13:03:52.001251Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=286
+2026-11-09T13:03:52.003392Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=287
+2026-11-09T13:03:52.996389Z DEBUG wsnet_session::engine: issued a proof round round=32 cut=31 seen=31
+2026-11-09T13:03:53.026895Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=32 cut=32
+2026-11-09T13:03:53.029590Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=289
+2026-11-09T13:03:53.997032Z DEBUG wsnet_session::engine: issued a proof round round=33 cut=32 seen=32
+2026-11-09T13:03:54.000657Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=33 cut=33
+2026-11-09T13:03:54.003119Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=291
+2026-11-09T13:03:54.996921Z DEBUG wsnet_session::engine: issued a proof round round=34 cut=33 seen=33
+2026-11-09T13:03:55.000883Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=34 cut=34
+2026-11-09T13:03:55.003658Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=293
+2026-11-09T13:03:56.247373Z DEBUG wsnet_session::engine: issued a proof round round=35 cut=34 seen=34
+2026-11-09T13:03:56.251221Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=35 cut=35
+2026-11-09T13:03:56.253471Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=295
+2026-11-09T13:03:57.818211Z DEBUG wsnet_node::hub: stream is ready stream=25
+2026-11-09T13:03:57.824379Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=25 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:03:57.844513Z DEBUG wsnet_node::hub: stream is ready stream=27
+2026-11-09T13:03:57.996639Z DEBUG wsnet_session::engine: issued a proof round round=36 cut=35 seen=35
+2026-11-09T13:03:58.000497Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=36 cut=36
+2026-11-09T13:03:58.002794Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=333
+2026-11-09T13:03:58.004881Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=334
+2026-11-09T13:03:58.996430Z DEBUG wsnet_session::engine: issued a proof round round=37 cut=36 seen=36
+2026-11-09T13:03:59.000016Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=37 cut=37
+2026-11-09T13:03:59.002195Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=336
+2026-11-09T13:03:59.996796Z DEBUG wsnet_session::engine: issued a proof round round=38 cut=37 seen=37
+2026-11-09T13:04:00.000511Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=38 cut=38
+2026-11-09T13:04:00.004607Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=337
+2026-11-09T13:04:00.997140Z DEBUG wsnet_session::engine: issued a proof round round=39 cut=38 seen=38
+2026-11-09T13:04:01.001004Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=39 cut=39
+2026-11-09T13:04:01.003302Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=339
+2026-11-09T13:04:02.246817Z DEBUG wsnet_session::engine: issued a proof round round=40 cut=39 seen=39
+2026-11-09T13:04:02.250529Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=40 cut=40
+2026-11-09T13:04:02.252900Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=341
+2026-11-09T13:04:03.818327Z DEBUG wsnet_node::hub: stream is ready stream=29
+2026-11-09T13:04:03.825157Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=29 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:04:03.827937Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=29 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:04:03.846643Z DEBUG wsnet_node::hub: stream is ready stream=31
+2026-11-09T13:04:03.997045Z DEBUG wsnet_session::engine: issued a proof round round=41 cut=40 seen=40
+2026-11-09T13:04:04.000311Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=41 cut=41
+2026-11-09T13:04:04.002302Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=380
+2026-11-09T13:04:04.004526Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=381
+2026-11-09T13:04:05.246491Z DEBUG wsnet_session::engine: issued a proof round round=42 cut=41 seen=41
+2026-11-09T13:04:05.249830Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=42 cut=42
+2026-11-09T13:04:05.253194Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=383
+2026-11-09T13:04:06.496109Z DEBUG wsnet_session::engine: issued a proof round round=43 cut=42 seen=42
+2026-11-09T13:04:06.499225Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=43 cut=43
+2026-11-09T13:04:06.501271Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=385
+2026-11-09T13:04:07.496783Z DEBUG wsnet_session::engine: issued a proof round round=44 cut=43 seen=43
+2026-11-09T13:04:07.500073Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=44 cut=44
+2026-11-09T13:04:07.502369Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=387
+2026-11-09T13:04:08.745650Z DEBUG wsnet_session::engine: issued a proof round round=45 cut=44 seen=44
+2026-11-09T13:04:08.749680Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=45 cut=45
+2026-11-09T13:04:08.752097Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=389
+2026-11-09T13:04:09.817270Z DEBUG wsnet_node::hub: stream is ready stream=33
+2026-11-09T13:04:09.823297Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=33 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:04:09.843372Z DEBUG wsnet_node::hub: stream is ready stream=35
+2026-11-09T13:04:09.996156Z DEBUG wsnet_session::engine: issued a proof round round=46 cut=45 seen=45
+2026-11-09T13:04:09.999419Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=46 cut=46
+2026-11-09T13:04:10.001784Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=427
+2026-11-09T13:04:10.003879Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=428
+2026-11-09T13:04:10.996779Z DEBUG wsnet_session::engine: issued a proof round round=47 cut=46 seen=46
+2026-11-09T13:04:10.999846Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=47 cut=47
+2026-11-09T13:04:11.002496Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=430
+2026-11-09T13:04:12.247136Z DEBUG wsnet_session::engine: issued a proof round round=48 cut=47 seen=47
+2026-11-09T13:04:12.256171Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=48 cut=48
+2026-11-09T13:04:12.258649Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=432
+2026-11-09T13:04:13.496604Z DEBUG wsnet_session::engine: issued a proof round round=49 cut=48 seen=48
+2026-11-09T13:04:13.500230Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=49 cut=49
+2026-11-09T13:04:13.502319Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=434
+2026-11-09T13:04:14.496977Z DEBUG wsnet_session::engine: issued a proof round round=50 cut=49 seen=49
+2026-11-09T13:04:14.500155Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=50 cut=50
+2026-11-09T13:04:14.501967Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=436
+2026-11-09T13:04:15.818596Z DEBUG wsnet_node::hub: stream is ready stream=37
+2026-11-09T13:04:15.824477Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=37 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:04:15.827281Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=37 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:04:15.846132Z DEBUG wsnet_node::hub: stream is ready stream=39
+2026-11-09T13:04:15.996911Z DEBUG wsnet_session::engine: issued a proof round round=51 cut=50 seen=50
+2026-11-09T13:04:16.000347Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=51 cut=51
+2026-11-09T13:04:16.002920Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=474
+2026-11-09T13:04:16.004945Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=475
+2026-11-09T13:04:17.230681Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=477
+2026-11-09T13:04:17.246547Z DEBUG wsnet_session::engine: issued a proof round round=52 cut=51 seen=51
+2026-11-09T13:04:17.249751Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=52 cut=52
+2026-11-09T13:04:17.251917Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=478
+2026-11-09T13:04:18.246605Z DEBUG wsnet_session::engine: issued a proof round round=53 cut=52 seen=52
+2026-11-09T13:04:18.249862Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=53 cut=53
+2026-11-09T13:04:18.252161Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=480
+2026-11-09T13:04:19.246746Z DEBUG wsnet_session::engine: issued a proof round round=54 cut=53 seen=53
+2026-11-09T13:04:19.250602Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=54 cut=54
+2026-11-09T13:04:19.252859Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=482
+2026-11-09T13:04:20.247152Z DEBUG wsnet_session::engine: issued a proof round round=55 cut=54 seen=54
+2026-11-09T13:04:20.251152Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=55 cut=55
+2026-11-09T13:04:20.255434Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=484
+2026-11-09T13:04:21.818492Z DEBUG wsnet_node::hub: stream is ready stream=41
+2026-11-09T13:04:21.830181Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=41 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:04:21.853546Z DEBUG wsnet_node::hub: stream is ready stream=43
+2026-11-09T13:04:21.996938Z DEBUG wsnet_session::engine: issued a proof round round=56 cut=55 seen=55
+2026-11-09T13:04:22.000022Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=56 cut=56
+2026-11-09T13:04:22.001854Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=522
+2026-11-09T13:04:22.003885Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=523
+2026-11-09T13:04:23.246313Z DEBUG wsnet_session::engine: issued a proof round round=57 cut=56 seen=56
+2026-11-09T13:04:23.252085Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=57 cut=57
+2026-11-09T13:04:23.253873Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=525
+2026-11-09T13:04:24.246707Z DEBUG wsnet_session::engine: issued a proof round round=58 cut=57 seen=57
+2026-11-09T13:04:24.249923Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=58 cut=58
+2026-11-09T13:04:24.251969Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=527
+2026-11-09T13:04:25.246548Z DEBUG wsnet_session::engine: issued a proof round round=59 cut=58 seen=58
+2026-11-09T13:04:25.250001Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=59 cut=59
+2026-11-09T13:04:25.252183Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=529
+2026-11-09T13:04:26.246026Z DEBUG wsnet_session::engine: issued a proof round round=60 cut=59 seen=59
+2026-11-09T13:04:26.250194Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=60 cut=60
+2026-11-09T13:04:26.252529Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=530
+2026-11-09T13:04:27.818832Z DEBUG wsnet_node::hub: stream is ready stream=45
+2026-11-09T13:04:27.825688Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=45 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:04:27.828837Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=45 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:04:27.848924Z DEBUG wsnet_node::hub: stream is ready stream=47
+2026-11-09T13:04:27.996263Z DEBUG wsnet_session::engine: issued a proof round round=61 cut=60 seen=60
+2026-11-09T13:04:27.999950Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=61 cut=61
+2026-11-09T13:04:28.002410Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=569
+2026-11-09T13:04:28.004618Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=570
+2026-11-09T13:04:28.996798Z DEBUG wsnet_session::engine: issued a proof round round=62 cut=61 seen=61
+2026-11-09T13:04:28.999934Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=62 cut=62
+2026-11-09T13:04:29.001960Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=572
+2026-11-09T13:04:30.246199Z DEBUG wsnet_session::engine: issued a proof round round=63 cut=62 seen=62
+2026-11-09T13:04:30.249243Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=63 cut=63
+2026-11-09T13:04:30.251010Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=574
+2026-11-09T13:04:31.246167Z DEBUG wsnet_session::engine: issued a proof round round=64 cut=63 seen=63
+2026-11-09T13:04:31.250254Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=64 cut=64
+2026-11-09T13:04:31.252668Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=576
+2026-11-09T13:04:32.247395Z DEBUG wsnet_session::engine: issued a proof round round=65 cut=64 seen=64
+2026-11-09T13:04:32.251000Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=65 cut=65
+2026-11-09T13:04:32.253092Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=578
+2026-11-09T13:04:33.828671Z DEBUG wsnet_node::hub: stream is ready stream=49
+2026-11-09T13:04:33.835016Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=49 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:04:33.855619Z DEBUG wsnet_node::hub: stream is ready stream=51
+2026-11-09T13:04:33.995974Z DEBUG wsnet_session::engine: issued a proof round round=66 cut=65 seen=65
+2026-11-09T13:04:33.998987Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=66 cut=66
+2026-11-09T13:04:34.001016Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=616
+2026-11-09T13:04:34.002885Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=617
+2026-11-09T13:04:34.996214Z DEBUG wsnet_session::engine: issued a proof round round=67 cut=66 seen=66
+2026-11-09T13:04:34.999765Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=67 cut=67
+2026-11-09T13:04:35.003382Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=619
+2026-11-09T13:04:35.996566Z DEBUG wsnet_session::engine: issued a proof round round=68 cut=67 seen=67
+2026-11-09T13:04:35.999868Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=68 cut=68
+2026-11-09T13:04:36.001755Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=620
+2026-11-09T13:04:36.996494Z DEBUG wsnet_session::engine: issued a proof round round=69 cut=68 seen=68
+2026-11-09T13:04:37.003908Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=69 cut=69
+2026-11-09T13:04:37.005993Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=622
+2026-11-09T13:04:37.232484Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=624
+2026-11-09T13:04:37.996035Z DEBUG wsnet_session::engine: issued a proof round round=70 cut=69 seen=69
+2026-11-09T13:04:37.999111Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=70 cut=70
+2026-11-09T13:04:38.001184Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=625
+2026-11-09T13:04:39.818101Z DEBUG wsnet_node::hub: stream is ready stream=53
+2026-11-09T13:04:39.824319Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=53 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:04:39.827327Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=53 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:04:39.846431Z DEBUG wsnet_node::hub: stream is ready stream=55
+2026-11-09T13:04:39.996400Z DEBUG wsnet_session::engine: issued a proof round round=71 cut=70 seen=70
+2026-11-09T13:04:39.999705Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=71 cut=71
+2026-11-09T13:04:40.001786Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=664
+2026-11-09T13:04:40.003875Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=665
+2026-11-09T13:04:40.996217Z DEBUG wsnet_session::engine: issued a proof round round=72 cut=71 seen=71
+2026-11-09T13:04:40.999523Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=72 cut=72
+2026-11-09T13:04:41.001871Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=667
+2026-11-09T13:04:41.996080Z DEBUG wsnet_session::engine: issued a proof round round=73 cut=72 seen=72
+2026-11-09T13:04:42.000322Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=73 cut=73
+2026-11-09T13:04:42.002200Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=669
+2026-11-09T13:04:42.996132Z DEBUG wsnet_session::engine: issued a proof round round=74 cut=73 seen=73
+2026-11-09T13:04:42.999258Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=74 cut=74
+2026-11-09T13:04:43.001319Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=671
+2026-11-09T13:04:43.996197Z DEBUG wsnet_session::engine: issued a proof round round=75 cut=74 seen=74
+2026-11-09T13:04:44.000044Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=75 cut=75
+2026-11-09T13:04:44.002234Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=673
+2026-11-09T13:04:45.819407Z DEBUG wsnet_node::hub: stream is ready stream=57
+2026-11-09T13:04:45.825984Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=57 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:04:45.828605Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=57 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:04:45.850961Z DEBUG wsnet_node::hub: stream is ready stream=59
+2026-11-09T13:04:45.996676Z DEBUG wsnet_session::engine: issued a proof round round=76 cut=75 seen=75
+2026-11-09T13:04:46.001120Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=76 cut=76
+2026-11-09T13:04:46.003419Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=711
+2026-11-09T13:04:46.005757Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=712
+2026-11-09T13:04:46.996185Z DEBUG wsnet_session::engine: issued a proof round round=77 cut=76 seen=76
+2026-11-09T13:04:46.999527Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=77 cut=77
+2026-11-09T13:04:47.004831Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=714
+2026-11-09T13:04:47.996080Z DEBUG wsnet_session::engine: issued a proof round round=78 cut=77 seen=77
+2026-11-09T13:04:48.000459Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=78 cut=78
+2026-11-09T13:04:48.002867Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=716
+2026-11-09T13:04:48.996190Z DEBUG wsnet_session::engine: issued a proof round round=79 cut=78 seen=78
+2026-11-09T13:04:48.999351Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=79 cut=79
+2026-11-09T13:04:49.001284Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=718
+2026-11-09T13:04:49.996505Z DEBUG wsnet_session::engine: issued a proof round round=80 cut=79 seen=79
+2026-11-09T13:04:49.999921Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=80 cut=80
+2026-11-09T13:04:50.001806Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=719
+2026-11-09T13:04:51.818819Z DEBUG wsnet_node::hub: stream is ready stream=61
+2026-11-09T13:04:51.826961Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=61 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:04:51.830047Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=61 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:04:51.851420Z DEBUG wsnet_node::hub: stream is ready stream=63
+2026-11-09T13:04:51.996542Z DEBUG wsnet_session::engine: issued a proof round round=81 cut=80 seen=80
+2026-11-09T13:04:51.999908Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=81 cut=81
+2026-11-09T13:04:52.002263Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=758
+2026-11-09T13:04:52.004235Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=759
+2026-11-09T13:04:52.996998Z DEBUG wsnet_session::engine: issued a proof round round=82 cut=81 seen=81
+2026-11-09T13:04:53.000250Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=82 cut=82
+2026-11-09T13:04:53.002101Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=760
+2026-11-09T13:04:54.246643Z DEBUG wsnet_session::engine: issued a proof round round=83 cut=82 seen=82
+2026-11-09T13:04:54.249869Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=83 cut=83
+2026-11-09T13:04:54.251910Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=763
+2026-11-09T13:04:55.247026Z DEBUG wsnet_session::engine: issued a proof round round=84 cut=83 seen=83
+2026-11-09T13:04:55.250398Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=84 cut=84
+2026-11-09T13:04:55.252751Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=764
+2026-11-09T13:04:56.246918Z DEBUG wsnet_session::engine: issued a proof round round=85 cut=84 seen=84
+2026-11-09T13:04:56.250657Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=85 cut=85
+2026-11-09T13:04:56.252709Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=766
+2026-11-09T13:04:57.817403Z DEBUG wsnet_node::hub: stream is ready stream=65
+2026-11-09T13:04:57.824300Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=65 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:04:57.827353Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=65 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:04:57.847650Z DEBUG wsnet_node::hub: stream is ready stream=67
+2026-11-09T13:04:57.995830Z DEBUG wsnet_session::engine: issued a proof round round=86 cut=85 seen=85
+2026-11-09T13:04:57.998963Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=86 cut=86
+2026-11-09T13:04:58.000916Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=805
+2026-11-09T13:04:58.002699Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=806
+2026-11-09T13:04:58.996292Z DEBUG wsnet_session::engine: issued a proof round round=87 cut=86 seen=86
+2026-11-09T13:04:58.999341Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=87 cut=87
+2026-11-09T13:04:59.002555Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=808
+2026-11-09T13:04:59.995790Z DEBUG wsnet_session::engine: issued a proof round round=88 cut=87 seen=87
+2026-11-09T13:04:59.999112Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=88 cut=88
+2026-11-09T13:05:00.001593Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=810
+2026-11-09T13:05:01.246664Z DEBUG wsnet_session::engine: issued a proof round round=89 cut=88 seen=88
+2026-11-09T13:05:01.253766Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=89 cut=89
+2026-11-09T13:05:01.257978Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=812
+2026-11-09T13:05:02.246578Z DEBUG wsnet_session::engine: issued a proof round round=90 cut=89 seen=89
+2026-11-09T13:05:02.249834Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=90 cut=90
+2026-11-09T13:05:02.251987Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=814
+2026-11-09T13:05:03.817874Z DEBUG wsnet_node::hub: stream is ready stream=69
+2026-11-09T13:05:03.824807Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=69 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:05:03.845830Z DEBUG wsnet_node::hub: stream is ready stream=71
+2026-11-09T13:05:03.996666Z DEBUG wsnet_session::engine: issued a proof round round=91 cut=90 seen=90
+2026-11-09T13:05:03.999726Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=91 cut=91
+2026-11-09T13:05:04.001865Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=852
+2026-11-09T13:05:04.003911Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=853
+2026-11-09T13:05:04.996960Z DEBUG wsnet_session::engine: issued a proof round round=92 cut=91 seen=91
+2026-11-09T13:05:05.000235Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=92 cut=92
+2026-11-09T13:05:05.002094Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=854
+2026-11-09T13:05:06.245816Z DEBUG wsnet_session::engine: issued a proof round round=93 cut=92 seen=92
+2026-11-09T13:05:06.248903Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=93 cut=93
+2026-11-09T13:05:06.251036Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=857
+2026-11-09T13:05:07.246171Z DEBUG wsnet_session::engine: issued a proof round round=94 cut=93 seen=93
+2026-11-09T13:05:07.250911Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=94 cut=94
+2026-11-09T13:05:07.253570Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=858
+2026-11-09T13:05:08.246474Z DEBUG wsnet_session::engine: issued a proof round round=95 cut=94 seen=94
+2026-11-09T13:05:08.250697Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=95 cut=95
+2026-11-09T13:05:08.252784Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=860
+2026-11-09T13:05:09.816453Z DEBUG wsnet_node::hub: stream is ready stream=73
+2026-11-09T13:05:09.823923Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=73 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:05:09.844410Z DEBUG wsnet_node::hub: stream is ready stream=75
+2026-11-09T13:05:09.996954Z DEBUG wsnet_session::engine: issued a proof round round=96 cut=95 seen=95
+2026-11-09T13:05:10.000855Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=96 cut=96
+2026-11-09T13:05:10.003272Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=899
+2026-11-09T13:05:10.005425Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=900
+2026-11-09T13:05:11.246686Z DEBUG wsnet_session::engine: issued a proof round round=97 cut=96 seen=96
+2026-11-09T13:05:11.250018Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=97 cut=97
+2026-11-09T13:05:11.252443Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=902
+2026-11-09T13:05:12.246287Z DEBUG wsnet_session::engine: issued a proof round round=98 cut=97 seen=97
+2026-11-09T13:05:12.249473Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=98 cut=98
+2026-11-09T13:05:12.251540Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=904
+2026-11-09T13:05:13.496652Z DEBUG wsnet_session::engine: issued a proof round round=99 cut=98 seen=98
+2026-11-09T13:05:13.500905Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=99 cut=99
+2026-11-09T13:05:13.503322Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=906
+2026-11-09T13:05:14.497117Z DEBUG wsnet_session::engine: issued a proof round round=100 cut=99 seen=99
+2026-11-09T13:05:14.500421Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=100 cut=100
+2026-11-09T13:05:14.502671Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=908
+2026-11-09T13:05:15.817251Z DEBUG wsnet_node::hub: stream is ready stream=77
+2026-11-09T13:05:15.824594Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=77 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:05:15.827494Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=77 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:05:15.846363Z DEBUG wsnet_node::hub: stream is ready stream=79
+2026-11-09T13:05:15.996510Z DEBUG wsnet_session::engine: issued a proof round round=101 cut=100 seen=100
+2026-11-09T13:05:15.999596Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=101 cut=101
+2026-11-09T13:05:16.001835Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=946
+2026-11-09T13:05:16.003843Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=947
+2026-11-09T13:05:16.995899Z DEBUG wsnet_session::engine: issued a proof round round=102 cut=101 seen=101
+2026-11-09T13:05:16.999006Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=102 cut=102
+2026-11-09T13:05:17.000899Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=949
+2026-11-09T13:05:17.230008Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=950
+2026-11-09T13:05:17.996590Z DEBUG wsnet_session::engine: issued a proof round round=103 cut=102 seen=102
+2026-11-09T13:05:17.999861Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=103 cut=103
+2026-11-09T13:05:18.001987Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=951
+2026-11-09T13:05:18.996605Z DEBUG wsnet_session::engine: issued a proof round round=104 cut=103 seen=103
+2026-11-09T13:05:19.000657Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=104 cut=104
+2026-11-09T13:05:19.002625Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=953
+2026-11-09T13:05:19.996384Z DEBUG wsnet_session::engine: issued a proof round round=105 cut=104 seen=104
+2026-11-09T13:05:20.000638Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=105 cut=105
+2026-11-09T13:05:20.003213Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=955
+2026-11-09T13:05:21.817972Z DEBUG wsnet_node::hub: stream is ready stream=81
+2026-11-09T13:05:21.996406Z DEBUG wsnet_session::engine: issued a proof round round=106 cut=105 seen=105
+2026-11-09T13:05:21.999489Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=106 cut=106
+2026-11-09T13:05:22.001630Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=962
+2026-11-09T13:05:22.003376Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=963
+2026-11-09T13:05:22.410028Z DEBUG wsnet_node::hub: stream is ready stream=83
+2026-11-09T13:05:22.416719Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=83 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:05:22.436256Z DEBUG wsnet_node::hub: stream is ready stream=85
+2026-11-09T13:05:22.996005Z DEBUG wsnet_session::engine: issued a proof round round=107 cut=106 seen=106
+2026-11-09T13:05:22.999220Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=107 cut=107
+2026-11-09T13:05:23.001365Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1001
+2026-11-09T13:05:23.003129Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1002
+2026-11-09T13:05:23.996103Z DEBUG wsnet_session::engine: issued a proof round round=108 cut=107 seen=107
+2026-11-09T13:05:23.999173Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=108 cut=108
+2026-11-09T13:05:24.001367Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1004
+2026-11-09T13:05:24.997207Z DEBUG wsnet_session::engine: issued a proof round round=109 cut=108 seen=108
+2026-11-09T13:05:25.000926Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=109 cut=109
+2026-11-09T13:05:25.003075Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1005
+2026-11-09T13:05:26.246127Z DEBUG wsnet_session::engine: issued a proof round round=110 cut=109 seen=109
+2026-11-09T13:05:26.249269Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=110 cut=110
+2026-11-09T13:05:26.251259Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1008
+2026-11-09T13:05:27.246889Z DEBUG wsnet_session::engine: issued a proof round round=111 cut=110 seen=110
+2026-11-09T13:05:27.249826Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=111 cut=111
+2026-11-09T13:05:27.251661Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1010
+2026-11-09T13:05:28.412337Z DEBUG wsnet_node::hub: stream is ready stream=87
+2026-11-09T13:05:28.419527Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=87 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:05:28.439964Z DEBUG wsnet_node::hub: stream is ready stream=89
+2026-11-09T13:05:28.496723Z DEBUG wsnet_session::engine: issued a proof round round=112 cut=111 seen=111
+2026-11-09T13:05:28.501092Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=112 cut=112
+2026-11-09T13:05:28.502992Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1047
+2026-11-09T13:05:28.504787Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1048
+2026-11-09T13:05:29.496899Z DEBUG wsnet_session::engine: issued a proof round round=113 cut=112 seen=112
+2026-11-09T13:05:29.500011Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=113 cut=113
+2026-11-09T13:05:29.501991Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1050
+2026-11-09T13:05:30.746589Z DEBUG wsnet_session::engine: issued a proof round round=114 cut=113 seen=113
+2026-11-09T13:05:30.749768Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=114 cut=114
+2026-11-09T13:05:30.751640Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1052
+2026-11-09T13:05:31.746026Z DEBUG wsnet_session::engine: issued a proof round round=115 cut=114 seen=114
+2026-11-09T13:05:31.749407Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=115 cut=115
+2026-11-09T13:05:31.751990Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1054
+2026-11-09T13:05:32.746095Z DEBUG wsnet_session::engine: issued a proof round round=116 cut=115 seen=115
+2026-11-09T13:05:32.749153Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=116 cut=116
+2026-11-09T13:05:32.751235Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1055
+2026-11-09T13:05:34.411139Z DEBUG wsnet_node::hub: stream is ready stream=91
+2026-11-09T13:05:34.418010Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=91 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:05:34.420693Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=91 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:05:34.442826Z DEBUG wsnet_node::hub: stream is ready stream=93
+2026-11-09T13:05:34.495806Z DEBUG wsnet_session::engine: issued a proof round round=117 cut=116 seen=116
+2026-11-09T13:05:34.498946Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=117 cut=117
+2026-11-09T13:05:34.501012Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1094
+2026-11-09T13:05:34.502881Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1095
+2026-11-09T13:05:35.497278Z DEBUG wsnet_session::engine: issued a proof round round=118 cut=117 seen=117
+2026-11-09T13:05:35.502475Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=118 cut=118
+2026-11-09T13:05:35.504826Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1096
+2026-11-09T13:05:36.746791Z DEBUG wsnet_session::engine: issued a proof round round=119 cut=118 seen=118
+2026-11-09T13:05:36.749820Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=119 cut=119
+2026-11-09T13:05:36.751786Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1099
+2026-11-09T13:05:37.230561Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1100
+2026-11-09T13:05:37.745947Z DEBUG wsnet_session::engine: issued a proof round round=120 cut=119 seen=119
+2026-11-09T13:05:37.749439Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=120 cut=120
+2026-11-09T13:05:37.751575Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1102
+2026-11-09T13:05:38.746568Z DEBUG wsnet_session::engine: issued a proof round round=121 cut=120 seen=120
+2026-11-09T13:05:38.749835Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=121 cut=121
+2026-11-09T13:05:38.752047Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1103
+2026-11-09T13:05:40.411985Z DEBUG wsnet_node::hub: stream is ready stream=95
+2026-11-09T13:05:40.420255Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=95 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:05:40.423059Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=95 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:05:40.444480Z DEBUG wsnet_node::hub: stream is ready stream=97
+2026-11-09T13:05:40.496014Z DEBUG wsnet_session::engine: issued a proof round round=122 cut=121 seen=121
+2026-11-09T13:05:40.499627Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=122 cut=122
+2026-11-09T13:05:40.501773Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1141
+2026-11-09T13:05:40.503570Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1142
+2026-11-09T13:05:41.747314Z DEBUG wsnet_session::engine: issued a proof round round=123 cut=122 seen=122
+2026-11-09T13:05:41.751185Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=123 cut=123
+2026-11-09T13:05:41.753302Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1144
+2026-11-09T13:05:42.747160Z DEBUG wsnet_session::engine: issued a proof round round=124 cut=123 seen=123
+2026-11-09T13:05:42.750849Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=124 cut=124
+2026-11-09T13:05:42.753095Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1146
+2026-11-09T13:05:43.997583Z DEBUG wsnet_session::engine: issued a proof round round=125 cut=124 seen=124
+2026-11-09T13:05:44.000932Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=125 cut=125
+2026-11-09T13:05:44.002995Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1148
+2026-11-09T13:05:45.246302Z DEBUG wsnet_session::engine: issued a proof round round=126 cut=125 seen=125
+2026-11-09T13:05:45.251365Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=126 cut=126
+2026-11-09T13:05:45.253776Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1150
+2026-11-09T13:05:46.411701Z DEBUG wsnet_node::hub: stream is ready stream=99
+2026-11-09T13:05:46.418547Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=99 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:05:46.421420Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=99 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:05:46.453097Z DEBUG wsnet_node::hub: stream is ready stream=101
+2026-11-09T13:05:46.496034Z DEBUG wsnet_session::engine: issued a proof round round=127 cut=126 seen=126
+2026-11-09T13:05:46.499080Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=127 cut=127
+2026-11-09T13:05:46.500900Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1187
+2026-11-09T13:05:46.502761Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1188
+2026-11-09T13:05:47.496282Z DEBUG wsnet_session::engine: issued a proof round round=128 cut=127 seen=127
+2026-11-09T13:05:47.499476Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=128 cut=128
+2026-11-09T13:05:47.501420Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1190
+2026-11-09T13:05:48.496140Z DEBUG wsnet_session::engine: issued a proof round round=129 cut=128 seen=128
+2026-11-09T13:05:48.499419Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=129 cut=129
+2026-11-09T13:05:48.501491Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1192
+2026-11-09T13:05:49.496091Z DEBUG wsnet_session::engine: issued a proof round round=130 cut=129 seen=129
+2026-11-09T13:05:49.498957Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=130 cut=130
+2026-11-09T13:05:49.500889Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1194
+2026-11-09T13:05:50.496033Z DEBUG wsnet_session::engine: issued a proof round round=131 cut=130 seen=130
+2026-11-09T13:05:50.498990Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=131 cut=131
+2026-11-09T13:05:50.500822Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1196
+2026-11-09T13:05:52.413740Z DEBUG wsnet_node::hub: stream is ready stream=103
+2026-11-09T13:05:52.420794Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=103 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:05:52.442336Z DEBUG wsnet_node::hub: stream is ready stream=105
+2026-11-09T13:05:52.496269Z DEBUG wsnet_session::engine: issued a proof round round=132 cut=131 seen=131
+2026-11-09T13:05:52.499425Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=132 cut=132
+2026-11-09T13:05:52.501442Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1234
+2026-11-09T13:05:52.503567Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1235
+2026-11-09T13:05:53.746415Z DEBUG wsnet_session::engine: issued a proof round round=133 cut=132 seen=132
+2026-11-09T13:05:53.750292Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=133 cut=133
+2026-11-09T13:05:53.752467Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1237
+2026-11-09T13:05:54.747099Z DEBUG wsnet_session::engine: issued a proof round round=134 cut=133 seen=133
+2026-11-09T13:05:54.750858Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=134 cut=134
+2026-11-09T13:05:54.753241Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1239
+2026-11-09T13:05:55.996874Z DEBUG wsnet_session::engine: issued a proof round round=135 cut=134 seen=134
+2026-11-09T13:05:56.000711Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=135 cut=135
+2026-11-09T13:05:56.003211Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1241
+2026-11-09T13:05:57.003409Z DEBUG wsnet_session::engine: issued a proof round round=136 cut=135 seen=135
+2026-11-09T13:05:57.006847Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=136 cut=136
+2026-11-09T13:05:57.009041Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1243
+2026-11-09T13:05:57.230310Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1244
+2026-11-09T13:05:58.410786Z DEBUG wsnet_node::hub: stream is ready stream=107
+2026-11-09T13:05:58.419284Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=107 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:05:58.422582Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=107 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:05:58.441160Z DEBUG wsnet_node::hub: stream is ready stream=109
+2026-11-09T13:05:58.503325Z DEBUG wsnet_session::engine: issued a proof round round=137 cut=136 seen=136
+2026-11-09T13:05:58.506997Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=137 cut=137
+2026-11-09T13:05:58.509254Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1282
+2026-11-09T13:05:58.511257Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1283
+2026-11-09T13:05:59.503729Z DEBUG wsnet_session::engine: issued a proof round round=138 cut=137 seen=137
+2026-11-09T13:05:59.506826Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=138 cut=138
+2026-11-09T13:05:59.508803Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1285
+2026-11-09T13:06:00.502910Z DEBUG wsnet_session::engine: issued a proof round round=139 cut=138 seen=138
+2026-11-09T13:06:00.514072Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=139 cut=139
+2026-11-09T13:06:00.515785Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1286
+2026-11-09T13:06:01.503176Z DEBUG wsnet_session::engine: issued a proof round round=140 cut=139 seen=139
+2026-11-09T13:06:01.506599Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=140 cut=140
+2026-11-09T13:06:01.508837Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1288
+2026-11-09T13:06:02.503430Z DEBUG wsnet_session::engine: issued a proof round round=141 cut=140 seen=140
+2026-11-09T13:06:02.507833Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=141 cut=141
+2026-11-09T13:06:02.511209Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1290
+2026-11-09T13:06:04.421152Z DEBUG wsnet_node::hub: stream is ready stream=111
+2026-11-09T13:06:04.428277Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=111 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:06:04.431277Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=111 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:06:04.452520Z DEBUG wsnet_node::hub: stream is ready stream=113
+2026-11-09T13:06:04.503933Z DEBUG wsnet_session::engine: issued a proof round round=142 cut=141 seen=141
+2026-11-09T13:06:04.507411Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=142 cut=142
+2026-11-09T13:06:04.509775Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1329
+2026-11-09T13:06:04.511748Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1330
+2026-11-09T13:06:05.753745Z DEBUG wsnet_session::engine: issued a proof round round=143 cut=142 seen=142
+2026-11-09T13:06:05.757065Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=143 cut=143
+2026-11-09T13:06:05.759137Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1332
+2026-11-09T13:06:06.754054Z DEBUG wsnet_session::engine: issued a proof round round=144 cut=143 seen=143
+2026-11-09T13:06:06.757822Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=144 cut=144
+2026-11-09T13:06:06.760096Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1334
+2026-11-09T13:06:08.003369Z DEBUG wsnet_session::engine: issued a proof round round=145 cut=144 seen=144
+2026-11-09T13:06:08.006740Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=145 cut=145
+2026-11-09T13:06:08.009017Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1336
+2026-11-09T13:06:09.003394Z DEBUG wsnet_session::engine: issued a proof round round=146 cut=145 seen=145
+2026-11-09T13:06:09.006679Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=146 cut=146
+2026-11-09T13:06:09.008693Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1338
+2026-11-09T13:06:10.410889Z DEBUG wsnet_node::hub: stream is ready stream=115
+2026-11-09T13:06:10.417926Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=115 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:06:10.421917Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=115 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:06:10.443198Z DEBUG wsnet_node::hub: stream is ready stream=117
+2026-11-09T13:06:10.502849Z DEBUG wsnet_session::engine: issued a proof round round=147 cut=146 seen=146
+2026-11-09T13:06:10.506229Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=147 cut=147
+2026-11-09T13:06:10.508531Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1376
+2026-11-09T13:06:10.510517Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1377
+2026-11-09T13:06:11.503928Z DEBUG wsnet_session::engine: issued a proof round round=148 cut=147 seen=147
+2026-11-09T13:06:11.507171Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=148 cut=148
+2026-11-09T13:06:11.509609Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1379
+2026-11-09T13:06:12.504010Z DEBUG wsnet_session::engine: issued a proof round round=149 cut=148 seen=148
+2026-11-09T13:06:12.507158Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=149 cut=149
+2026-11-09T13:06:12.509533Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1381
+2026-11-09T13:06:13.753468Z DEBUG wsnet_session::engine: issued a proof round round=150 cut=149 seen=149
+2026-11-09T13:06:13.757495Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=150 cut=150
+2026-11-09T13:06:13.760192Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1383
+2026-11-09T13:06:14.753729Z DEBUG wsnet_session::engine: issued a proof round round=151 cut=150 seen=150
+2026-11-09T13:06:14.756831Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=151 cut=151
+2026-11-09T13:06:14.759409Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1385
+2026-11-09T13:06:16.410462Z DEBUG wsnet_node::hub: stream is ready stream=119
+2026-11-09T13:06:16.425982Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=119 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:06:16.429026Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=119 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:06:16.450580Z DEBUG wsnet_node::hub: stream is ready stream=121
+2026-11-09T13:06:16.502832Z DEBUG wsnet_session::engine: issued a proof round round=152 cut=151 seen=151
+2026-11-09T13:06:16.506281Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=152 cut=152
+2026-11-09T13:06:16.508556Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1423
+2026-11-09T13:06:16.510681Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1424
+2026-11-09T13:06:17.231210Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1425
+2026-11-09T13:06:17.502957Z DEBUG wsnet_session::engine: issued a proof round round=153 cut=152 seen=152
+2026-11-09T13:06:17.507222Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=153 cut=153
+2026-11-09T13:06:17.509720Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1427
+2026-11-09T13:06:18.503612Z DEBUG wsnet_session::engine: issued a proof round round=154 cut=153 seen=153
+2026-11-09T13:06:18.507230Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=154 cut=154
+2026-11-09T13:06:18.509520Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1429
+2026-11-09T13:06:19.504054Z DEBUG wsnet_session::engine: issued a proof round round=155 cut=154 seen=154
+2026-11-09T13:06:19.507773Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=155 cut=155
+2026-11-09T13:06:19.509986Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1430
+2026-11-09T13:06:20.753435Z DEBUG wsnet_session::engine: issued a proof round round=156 cut=155 seen=155
+2026-11-09T13:06:20.756699Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=156 cut=156
+2026-11-09T13:06:20.758631Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1433
+2026-11-09T13:06:22.410158Z DEBUG wsnet_node::hub: stream is ready stream=123
+2026-11-09T13:06:22.418321Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=123 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:06:22.421032Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=123 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:06:22.440993Z DEBUG wsnet_node::hub: stream is ready stream=125
+2026-11-09T13:06:22.503756Z DEBUG wsnet_session::engine: issued a proof round round=157 cut=156 seen=156
+2026-11-09T13:06:22.507052Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=157 cut=157
+2026-11-09T13:06:22.508952Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1471
+2026-11-09T13:06:22.510690Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1472
+2026-11-09T13:06:23.504201Z DEBUG wsnet_session::engine: issued a proof round round=158 cut=157 seen=157
+2026-11-09T13:06:23.507616Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=158 cut=158
+2026-11-09T13:06:23.509970Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1474
+2026-11-09T13:06:24.504047Z DEBUG wsnet_session::engine: issued a proof round round=159 cut=158 seen=158
+2026-11-09T13:06:24.507460Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=159 cut=159
+2026-11-09T13:06:24.509701Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1476
+2026-11-09T13:06:25.753827Z DEBUG wsnet_session::engine: issued a proof round round=160 cut=159 seen=159
+2026-11-09T13:06:25.757174Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=160 cut=160
+2026-11-09T13:06:25.759496Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1478
+2026-11-09T13:06:26.753434Z DEBUG wsnet_session::engine: issued a proof round round=161 cut=160 seen=160
+2026-11-09T13:06:26.756634Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=161 cut=161
+2026-11-09T13:06:26.758801Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1480
+2026-11-09T13:06:28.416729Z DEBUG wsnet_node::hub: stream is ready stream=127
+2026-11-09T13:06:28.424947Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=127 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:06:28.453307Z DEBUG wsnet_node::hub: stream is ready stream=129
+2026-11-09T13:06:28.503536Z DEBUG wsnet_session::engine: issued a proof round round=162 cut=161 seen=161
+2026-11-09T13:06:28.510678Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=162 cut=162
+2026-11-09T13:06:28.513066Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1517
+2026-11-09T13:06:28.515458Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1518
+2026-11-09T13:06:29.504140Z DEBUG wsnet_session::engine: issued a proof round round=163 cut=162 seen=162
+2026-11-09T13:06:29.508336Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=163 cut=163
+2026-11-09T13:06:29.510454Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1520
+2026-11-09T13:06:30.753708Z DEBUG wsnet_session::engine: issued a proof round round=164 cut=163 seen=163
+2026-11-09T13:06:30.757304Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=164 cut=164
+2026-11-09T13:06:30.759828Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1522
+2026-11-09T13:06:31.753150Z DEBUG wsnet_session::engine: issued a proof round round=165 cut=164 seen=164
+2026-11-09T13:06:31.756215Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=165 cut=165
+2026-11-09T13:06:31.758327Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1524
+2026-11-09T13:06:32.753911Z DEBUG wsnet_session::engine: issued a proof round round=166 cut=165 seen=165
+2026-11-09T13:06:32.764972Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=166 cut=166
+2026-11-09T13:06:32.767369Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1526
+2026-11-09T13:06:34.412208Z DEBUG wsnet_node::hub: stream is ready stream=131
+2026-11-09T13:06:34.419635Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=131 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:06:34.422763Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=131 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:06:34.443809Z DEBUG wsnet_node::hub: stream is ready stream=133
+2026-11-09T13:06:34.503216Z DEBUG wsnet_session::engine: issued a proof round round=167 cut=166 seen=166
+2026-11-09T13:06:34.506653Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=167 cut=167
+2026-11-09T13:06:34.508940Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1564
+2026-11-09T13:06:34.511323Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1565
+2026-11-09T13:06:35.503253Z DEBUG wsnet_session::engine: issued a proof round round=168 cut=167 seen=167
+2026-11-09T13:06:35.506527Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=168 cut=168
+2026-11-09T13:06:35.508880Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1567
+2026-11-09T13:06:36.504145Z DEBUG wsnet_session::engine: issued a proof round round=169 cut=168 seen=168
+2026-11-09T13:06:36.508043Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=169 cut=169
+2026-11-09T13:06:36.510744Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1568
+2026-11-09T13:06:37.230249Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1570
+2026-11-09T13:06:37.504087Z DEBUG wsnet_session::engine: issued a proof round round=170 cut=169 seen=169
+2026-11-09T13:06:37.508237Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=170 cut=170
+2026-11-09T13:06:37.511407Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1571
+2026-11-09T13:06:38.504206Z DEBUG wsnet_session::engine: issued a proof round round=171 cut=170 seen=170
+2026-11-09T13:06:38.508628Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=171 cut=171
+2026-11-09T13:06:38.510937Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1573
+2026-11-09T13:06:40.411589Z DEBUG wsnet_node::hub: stream is ready stream=135
+2026-11-09T13:06:40.418770Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=135 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:06:40.438209Z DEBUG wsnet_node::hub: stream is ready stream=137
+2026-11-09T13:06:40.502725Z DEBUG wsnet_session::engine: issued a proof round round=172 cut=171 seen=171
+2026-11-09T13:06:40.506037Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=172 cut=172
+2026-11-09T13:06:40.508194Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1612
+2026-11-09T13:06:40.510292Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1613
+2026-11-09T13:06:41.504031Z DEBUG wsnet_session::engine: issued a proof round round=173 cut=172 seen=172
+2026-11-09T13:06:41.510165Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=173 cut=173
+2026-11-09T13:06:41.512360Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1614
+2026-11-09T13:06:42.504272Z DEBUG wsnet_session::engine: issued a proof round round=174 cut=173 seen=173
+2026-11-09T13:06:42.511608Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=174 cut=174
+2026-11-09T13:06:42.513717Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1616
+2026-11-09T13:06:43.504187Z DEBUG wsnet_session::engine: issued a proof round round=175 cut=174 seen=174
+2026-11-09T13:06:43.512494Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=175 cut=175
+2026-11-09T13:06:43.514771Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1618
+2026-11-09T13:06:44.504360Z DEBUG wsnet_session::engine: issued a proof round round=176 cut=175 seen=175
+2026-11-09T13:06:44.507777Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=176 cut=176
+2026-11-09T13:06:44.510177Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1620
+2026-11-09T13:06:46.419653Z DEBUG wsnet_node::hub: stream is ready stream=139
+2026-11-09T13:06:46.426401Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=139 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:06:46.429023Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=139 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:06:46.430754Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=139 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:06:46.450235Z DEBUG wsnet_node::hub: stream is ready stream=141
+2026-11-09T13:06:46.502741Z DEBUG wsnet_session::engine: issued a proof round round=177 cut=176 seen=176
+2026-11-09T13:06:46.506083Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=177 cut=177
+2026-11-09T13:06:46.508267Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1659
+2026-11-09T13:06:46.510059Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1660
+2026-11-09T13:06:47.502845Z DEBUG wsnet_session::engine: issued a proof round round=178 cut=177 seen=177
+2026-11-09T13:06:47.505949Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=178 cut=178
+2026-11-09T13:06:47.507917Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1662
+2026-11-09T13:06:48.503400Z DEBUG wsnet_session::engine: issued a proof round round=179 cut=178 seen=178
+2026-11-09T13:06:48.506638Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=179 cut=179
+2026-11-09T13:06:48.508857Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1664
+2026-11-09T13:06:49.503479Z DEBUG wsnet_session::engine: issued a proof round round=180 cut=179 seen=179
+2026-11-09T13:06:49.506577Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=180 cut=180
+2026-11-09T13:06:49.508703Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1666
+2026-11-09T13:06:50.503016Z DEBUG wsnet_session::engine: issued a proof round round=181 cut=180 seen=180
+2026-11-09T13:06:50.506525Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=181 cut=181
+2026-11-09T13:06:50.508908Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1668
+2026-11-09T13:06:52.422416Z DEBUG wsnet_node::hub: stream is ready stream=143
+2026-11-09T13:06:52.430382Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=143 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:06:52.433588Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=143 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:06:52.453872Z DEBUG wsnet_node::hub: stream is ready stream=145
+2026-11-09T13:06:52.503461Z DEBUG wsnet_session::engine: issued a proof round round=182 cut=181 seen=181
+2026-11-09T13:06:52.506608Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=182 cut=182
+2026-11-09T13:06:52.508614Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1706
+2026-11-09T13:06:52.510652Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1707
+2026-11-09T13:06:53.503617Z DEBUG wsnet_session::engine: issued a proof round round=183 cut=182 seen=182
+2026-11-09T13:06:53.507040Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=183 cut=183
+2026-11-09T13:06:53.509277Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1709
+2026-11-09T13:06:54.503341Z DEBUG wsnet_session::engine: issued a proof round round=184 cut=183 seen=183
+2026-11-09T13:06:54.506868Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=184 cut=184
+2026-11-09T13:06:54.509000Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1711
+2026-11-09T13:06:55.503461Z DEBUG wsnet_session::engine: issued a proof round round=185 cut=184 seen=184
+2026-11-09T13:06:55.506438Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=185 cut=185
+2026-11-09T13:06:55.508481Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1713
+2026-11-09T13:06:56.503007Z DEBUG wsnet_session::engine: issued a proof round round=186 cut=185 seen=185
+2026-11-09T13:06:56.506625Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=186 cut=186
+2026-11-09T13:06:56.508841Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1715
+2026-11-09T13:06:57.230560Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1716
+2026-11-09T13:06:58.411644Z DEBUG wsnet_node::hub: stream is ready stream=147
+2026-11-09T13:06:58.419876Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=147 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:06:58.422862Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=147 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:06:58.446577Z DEBUG wsnet_node::hub: stream is ready stream=149
+2026-11-09T13:06:58.503655Z DEBUG wsnet_session::engine: issued a proof round round=187 cut=186 seen=186
+2026-11-09T13:06:58.507089Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=187 cut=187
+2026-11-09T13:06:58.509571Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1754
+2026-11-09T13:06:58.512273Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1755
+2026-11-09T13:06:59.504266Z DEBUG wsnet_session::engine: issued a proof round round=188 cut=187 seen=187
+2026-11-09T13:06:59.507953Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=188 cut=188
+2026-11-09T13:06:59.510508Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1757
+2026-11-09T13:07:00.504179Z DEBUG wsnet_session::engine: issued a proof round round=189 cut=188 seen=188
+2026-11-09T13:07:00.507486Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=189 cut=189
+2026-11-09T13:07:00.509527Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1759
+2026-11-09T13:07:01.753026Z DEBUG wsnet_session::engine: issued a proof round round=190 cut=189 seen=189
+2026-11-09T13:07:01.756183Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=190 cut=190
+2026-11-09T13:07:01.758353Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1761
+2026-11-09T13:07:02.753867Z DEBUG wsnet_session::engine: issued a proof round round=191 cut=190 seen=190
+2026-11-09T13:07:02.757045Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=191 cut=191
+2026-11-09T13:07:02.759198Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1763
+2026-11-09T13:07:04.412776Z DEBUG wsnet_node::hub: stream is ready stream=151
+2026-11-09T13:07:04.418975Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=151 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:07:04.438716Z DEBUG wsnet_node::hub: stream is ready stream=153
+2026-11-09T13:07:04.503044Z DEBUG wsnet_session::engine: issued a proof round round=192 cut=191 seen=191
+2026-11-09T13:07:04.506315Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=192 cut=192
+2026-11-09T13:07:04.508410Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1801
+2026-11-09T13:07:04.510656Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1802
+2026-11-09T13:07:05.503925Z DEBUG wsnet_session::engine: issued a proof round round=193 cut=192 seen=192
+2026-11-09T13:07:05.514328Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=193 cut=193
+2026-11-09T13:07:05.516486Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1803
+2026-11-09T13:07:06.753507Z DEBUG wsnet_session::engine: issued a proof round round=194 cut=193 seen=193
+2026-11-09T13:07:06.757070Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=194 cut=194
+2026-11-09T13:07:06.759374Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1806
+2026-11-09T13:07:07.753695Z DEBUG wsnet_session::engine: issued a proof round round=195 cut=194 seen=194
+2026-11-09T13:07:07.757104Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=195 cut=195
+2026-11-09T13:07:07.759684Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1808
+2026-11-09T13:07:09.003769Z DEBUG wsnet_session::engine: issued a proof round round=196 cut=195 seen=195
+2026-11-09T13:07:09.006749Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=196 cut=196
+2026-11-09T13:07:09.008684Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1810
+2026-11-09T13:07:10.412333Z DEBUG wsnet_node::hub: stream is ready stream=155
+2026-11-09T13:07:10.419163Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=155 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:07:10.422666Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=155 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:07:10.446781Z DEBUG wsnet_node::hub: stream is ready stream=157
+2026-11-09T13:07:10.502773Z DEBUG wsnet_session::engine: issued a proof round round=197 cut=196 seen=196
+2026-11-09T13:07:10.505973Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=197 cut=197
+2026-11-09T13:07:10.508138Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1848
+2026-11-09T13:07:10.510528Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1849
+2026-11-09T13:07:11.503064Z DEBUG wsnet_session::engine: issued a proof round round=198 cut=197 seen=197
+2026-11-09T13:07:11.506721Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=198 cut=198
+2026-11-09T13:07:11.509033Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1851
+2026-11-09T13:07:12.503521Z DEBUG wsnet_session::engine: issued a proof round round=199 cut=198 seen=198
+2026-11-09T13:07:12.506667Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=199 cut=199
+2026-11-09T13:07:12.508843Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1853
+2026-11-09T13:07:13.504181Z DEBUG wsnet_session::engine: issued a proof round round=200 cut=199 seen=199
+2026-11-09T13:07:13.507451Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=200 cut=200
+2026-11-09T13:07:13.509532Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1855
+2026-11-09T13:07:14.753397Z DEBUG wsnet_session::engine: issued a proof round round=201 cut=200 seen=200
+2026-11-09T13:07:14.757182Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=201 cut=201
+2026-11-09T13:07:14.759684Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1857
+2026-11-09T13:07:16.411529Z DEBUG wsnet_node::hub: stream is ready stream=159
+2026-11-09T13:07:16.419876Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=159 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:07:16.440340Z DEBUG wsnet_node::hub: stream is ready stream=161
+2026-11-09T13:07:16.502882Z DEBUG wsnet_session::engine: issued a proof round round=202 cut=201 seen=201
+2026-11-09T13:07:16.506245Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=202 cut=202
+2026-11-09T13:07:16.508601Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1895
+2026-11-09T13:07:16.510479Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1896
+2026-11-09T13:07:17.230547Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1897
+2026-11-09T13:07:17.503720Z DEBUG wsnet_session::engine: issued a proof round round=203 cut=202 seen=202
+2026-11-09T13:07:17.506977Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=203 cut=203
+2026-11-09T13:07:17.509031Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1898
+2026-11-09T13:07:18.504188Z DEBUG wsnet_session::engine: issued a proof round round=204 cut=203 seen=203
+2026-11-09T13:07:18.507327Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=204 cut=204
+2026-11-09T13:07:18.509354Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1900
+2026-11-09T13:07:19.504220Z DEBUG wsnet_session::engine: issued a proof round round=205 cut=204 seen=204
+2026-11-09T13:07:19.509229Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=205 cut=205
+2026-11-09T13:07:19.511556Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1902
+2026-11-09T13:07:20.753166Z DEBUG wsnet_session::engine: issued a proof round round=206 cut=205 seen=205
+2026-11-09T13:07:20.756767Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=206 cut=206
+2026-11-09T13:07:20.758853Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1904
+2026-11-09T13:07:22.413070Z DEBUG wsnet_node::hub: stream is ready stream=163
+2026-11-09T13:07:22.503508Z DEBUG wsnet_session::engine: issued a proof round round=207 cut=206 seen=206
+2026-11-09T13:07:22.507029Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=207 cut=207
+2026-11-09T13:07:22.509777Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1912
+2026-11-09T13:07:22.511842Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1913
+2026-11-09T13:07:23.108229Z DEBUG wsnet_node::hub: stream is ready stream=165
+2026-11-09T13:07:23.115715Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=165 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:07:23.118582Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=165 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:07:23.138643Z DEBUG wsnet_node::hub: stream is ready stream=167
+2026-11-09T13:07:23.503183Z DEBUG wsnet_session::engine: issued a proof round round=208 cut=207 seen=207
+2026-11-09T13:07:23.507354Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=208 cut=208
+2026-11-09T13:07:23.511692Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1951
+2026-11-09T13:07:23.513717Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1952
+2026-11-09T13:07:24.753637Z DEBUG wsnet_session::engine: issued a proof round round=209 cut=208 seen=208
+2026-11-09T13:07:24.757522Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=209 cut=209
+2026-11-09T13:07:24.759587Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1954
+2026-11-09T13:07:25.754555Z DEBUG wsnet_session::engine: issued a proof round round=210 cut=209 seen=209
+2026-11-09T13:07:25.758850Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=210 cut=210
+2026-11-09T13:07:25.760862Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1956
+2026-11-09T13:07:26.754344Z DEBUG wsnet_session::engine: issued a proof round round=211 cut=210 seen=210
+2026-11-09T13:07:26.757962Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=211 cut=211
+2026-11-09T13:07:26.760785Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1958
+2026-11-09T13:07:28.004294Z DEBUG wsnet_session::engine: issued a proof round round=212 cut=211 seen=211
+2026-11-09T13:07:28.007799Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=212 cut=212
+2026-11-09T13:07:28.009930Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1960
+2026-11-09T13:07:29.108021Z DEBUG wsnet_node::hub: stream is ready stream=169
+2026-11-09T13:07:29.115538Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=169 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:07:29.135854Z DEBUG wsnet_node::hub: stream is ready stream=171
+2026-11-09T13:07:29.253606Z DEBUG wsnet_session::engine: issued a proof round round=213 cut=212 seen=212
+2026-11-09T13:07:29.256851Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=213 cut=213
+2026-11-09T13:07:29.258620Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1998
+2026-11-09T13:07:29.262203Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1999
+2026-11-09T13:07:30.253130Z DEBUG wsnet_session::engine: issued a proof round round=214 cut=213 seen=213
+2026-11-09T13:07:30.258308Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=214 cut=214
+2026-11-09T13:07:30.260652Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2000
+2026-11-09T13:07:31.278969Z DEBUG wsnet_session::engine: issued a proof round round=215 cut=214 seen=214
+2026-11-09T13:07:31.285423Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=215 cut=215
+2026-11-09T13:07:31.287604Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2002
+2026-11-09T13:07:32.296792Z DEBUG wsnet_session::engine: issued a proof round round=216 cut=215 seen=215
+2026-11-09T13:07:32.300252Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=216 cut=216
+2026-11-09T13:07:32.302572Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2004
+2026-11-09T13:07:33.297551Z DEBUG wsnet_session::engine: issued a proof round round=217 cut=216 seen=216
+2026-11-09T13:07:33.300689Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=217 cut=217
+2026-11-09T13:07:33.302932Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2006
+2026-11-09T13:07:35.108276Z DEBUG wsnet_node::hub: stream is ready stream=173
+2026-11-09T13:07:35.115432Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=173 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:07:35.146088Z DEBUG wsnet_node::hub: stream is ready stream=175
+2026-11-09T13:07:35.296753Z DEBUG wsnet_session::engine: issued a proof round round=218 cut=217 seen=217
+2026-11-09T13:07:35.303950Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=218 cut=218
+2026-11-09T13:07:35.306406Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2045
+2026-11-09T13:07:35.309578Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2046
+2026-11-09T13:07:36.296787Z DEBUG wsnet_session::engine: issued a proof round round=219 cut=218 seen=218
+2026-11-09T13:07:36.300102Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=219 cut=219
+2026-11-09T13:07:36.302634Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2048
+2026-11-09T13:07:37.230967Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2049
+2026-11-09T13:07:37.295955Z DEBUG wsnet_session::engine: issued a proof round round=220 cut=219 seen=219
+2026-11-09T13:07:37.301619Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=220 cut=220
+2026-11-09T13:07:37.303809Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2051
+2026-11-09T13:07:38.295944Z DEBUG wsnet_session::engine: issued a proof round round=221 cut=220 seen=220
+2026-11-09T13:07:38.299652Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=221 cut=221
+2026-11-09T13:07:38.302774Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2053
+2026-11-09T13:07:39.296021Z DEBUG wsnet_session::engine: issued a proof round round=222 cut=221 seen=221
+2026-11-09T13:07:39.301344Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=222 cut=222
+2026-11-09T13:07:39.304677Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2054
+2026-11-09T13:07:41.137167Z DEBUG wsnet_node::hub: stream is ready stream=177
+2026-11-09T13:07:41.144233Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=177 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:07:41.165804Z DEBUG wsnet_node::hub: stream is ready stream=179
+2026-11-09T13:07:41.296548Z DEBUG wsnet_session::engine: issued a proof round round=223 cut=222 seen=222
+2026-11-09T13:07:41.302468Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=223 cut=223
+2026-11-09T13:07:41.304594Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2092
+2026-11-09T13:07:41.307247Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2093
+2026-11-09T13:07:42.297053Z DEBUG wsnet_session::engine: issued a proof round round=224 cut=223 seen=223
+2026-11-09T13:07:42.302765Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=224 cut=224
+2026-11-09T13:07:42.305076Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2095
+2026-11-09T13:07:43.297033Z DEBUG wsnet_session::engine: issued a proof round round=225 cut=224 seen=224
+2026-11-09T13:07:43.300723Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=225 cut=225
+2026-11-09T13:07:43.302969Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2096
+2026-11-09T13:07:44.297057Z DEBUG wsnet_session::engine: issued a proof round round=226 cut=225 seen=225
+2026-11-09T13:07:44.301723Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=226 cut=226
+2026-11-09T13:07:44.304084Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2098
+2026-11-09T13:07:45.546075Z DEBUG wsnet_session::engine: issued a proof round round=227 cut=226 seen=226
+2026-11-09T13:07:45.551911Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=227 cut=227
+2026-11-09T13:07:45.553883Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2100
+2026-11-09T13:07:47.115778Z DEBUG wsnet_node::hub: stream is ready stream=181
+2026-11-09T13:07:47.127985Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=181 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:07:47.150160Z DEBUG wsnet_node::hub: stream is ready stream=183
+2026-11-09T13:07:47.352219Z DEBUG wsnet_session::engine: issued a proof round round=228 cut=227 seen=227
+2026-11-09T13:07:47.357212Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=228 cut=228
+2026-11-09T13:07:47.359557Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2139
+2026-11-09T13:07:47.362310Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2140
+2026-11-09T13:07:48.352494Z DEBUG wsnet_session::engine: issued a proof round round=229 cut=228 seen=228
+2026-11-09T13:07:48.355978Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=229 cut=229
+2026-11-09T13:07:48.358296Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2141
+2026-11-09T13:07:49.352600Z DEBUG wsnet_session::engine: issued a proof round round=230 cut=229 seen=229
+2026-11-09T13:07:49.355779Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=230 cut=230
+2026-11-09T13:07:49.357939Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2143
+2026-11-09T13:07:50.352191Z DEBUG wsnet_session::engine: issued a proof round round=231 cut=230 seen=230
+2026-11-09T13:07:50.372847Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=231 cut=231
+2026-11-09T13:07:50.375145Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2145
+2026-11-09T13:07:51.351997Z DEBUG wsnet_session::engine: issued a proof round round=232 cut=231 seen=231
+2026-11-09T13:07:51.355474Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=232 cut=232
+2026-11-09T13:07:51.357818Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2147
+2026-11-09T13:07:53.119025Z DEBUG wsnet_node::hub: stream is ready stream=185
+2026-11-09T13:07:53.125770Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=185 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:07:53.128584Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=185 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:07:53.149253Z DEBUG wsnet_node::hub: stream is ready stream=187
+2026-11-09T13:07:53.352482Z DEBUG wsnet_session::engine: issued a proof round round=233 cut=232 seen=232
+2026-11-09T13:07:53.357304Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=233 cut=233
+2026-11-09T13:07:53.360238Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2186
+2026-11-09T13:07:53.362934Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2187
+2026-11-09T13:07:54.352771Z DEBUG wsnet_session::engine: issued a proof round round=234 cut=233 seen=233
+2026-11-09T13:07:54.356118Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=234 cut=234
+2026-11-09T13:07:54.358538Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2188
+2026-11-09T13:07:55.353057Z DEBUG wsnet_session::engine: issued a proof round round=235 cut=234 seen=234
+2026-11-09T13:07:55.358486Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=235 cut=235
+2026-11-09T13:07:55.361158Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2190
+2026-11-09T13:07:56.605554Z DEBUG wsnet_session::engine: issued a proof round round=236 cut=235 seen=235
+2026-11-09T13:07:56.610608Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=236 cut=236
+2026-11-09T13:07:56.613582Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2193
+2026-11-09T13:07:57.231278Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2194
+2026-11-09T13:07:57.852466Z DEBUG wsnet_session::engine: issued a proof round round=237 cut=236 seen=236
+2026-11-09T13:07:57.857201Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=237 cut=237
+2026-11-09T13:07:57.859726Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2196
+2026-11-09T13:07:59.108123Z DEBUG wsnet_node::hub: stream is ready stream=189
+2026-11-09T13:07:59.136883Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=189 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:07:59.140179Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=189 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:07:59.162079Z DEBUG wsnet_node::hub: stream is ready stream=191
+2026-11-09T13:07:59.351896Z DEBUG wsnet_session::engine: issued a proof round round=238 cut=237 seen=237
+2026-11-09T13:07:59.356778Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=238 cut=238
+2026-11-09T13:07:59.359224Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2234
+2026-11-09T13:07:59.361737Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2235
+2026-11-09T13:08:00.352673Z DEBUG wsnet_session::engine: issued a proof round round=239 cut=238 seen=238
+2026-11-09T13:08:00.357722Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=239 cut=239
+2026-11-09T13:08:00.360796Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2237
+2026-11-09T13:08:01.352948Z DEBUG wsnet_session::engine: issued a proof round round=240 cut=239 seen=239
+2026-11-09T13:08:01.356368Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=240 cut=240
+2026-11-09T13:08:01.358720Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2238
+2026-11-09T13:08:02.352526Z DEBUG wsnet_session::engine: issued a proof round round=241 cut=240 seen=240
+2026-11-09T13:08:02.355777Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=241 cut=241
+2026-11-09T13:08:02.357853Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2240
+2026-11-09T13:08:03.353204Z DEBUG wsnet_session::engine: issued a proof round round=242 cut=241 seen=241
+2026-11-09T13:08:03.358082Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=242 cut=242
+2026-11-09T13:08:03.360227Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2242
+2026-11-09T13:08:05.109216Z DEBUG wsnet_node::hub: stream is ready stream=193
+2026-11-09T13:08:05.119172Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=193 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:08:05.122067Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=193 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:08:05.142333Z DEBUG wsnet_node::hub: stream is ready stream=195
+2026-11-09T13:08:05.352515Z DEBUG wsnet_session::engine: issued a proof round round=243 cut=242 seen=242
+2026-11-09T13:08:05.356578Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=243 cut=243
+2026-11-09T13:08:05.358930Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2281
+2026-11-09T13:08:05.361464Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2282
+2026-11-09T13:08:06.352758Z DEBUG wsnet_session::engine: issued a proof round round=244 cut=243 seen=243
+2026-11-09T13:08:06.357569Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=244 cut=244
+2026-11-09T13:08:06.360763Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2284
+2026-11-09T13:08:07.352946Z DEBUG wsnet_session::engine: issued a proof round round=245 cut=244 seen=244
+2026-11-09T13:08:07.356450Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=245 cut=245
+2026-11-09T13:08:07.358620Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2285
+2026-11-09T13:08:08.352407Z DEBUG wsnet_session::engine: issued a proof round round=246 cut=245 seen=245
+2026-11-09T13:08:08.356042Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=246 cut=246
+2026-11-09T13:08:08.358147Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2287
+2026-11-09T13:08:09.352805Z DEBUG wsnet_session::engine: issued a proof round round=247 cut=246 seen=246
+2026-11-09T13:08:09.356156Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=247 cut=247
+2026-11-09T13:08:09.358331Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2289
+2026-11-09T13:08:11.109023Z DEBUG wsnet_node::hub: stream is ready stream=197
+2026-11-09T13:08:11.115982Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=197 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:08:11.141249Z DEBUG wsnet_node::hub: stream is ready stream=199
+2026-11-09T13:08:11.352826Z DEBUG wsnet_session::engine: issued a proof round round=248 cut=247 seen=247
+2026-11-09T13:08:11.356411Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2328
+2026-11-09T13:08:11.359262Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=248 cut=248
+2026-11-09T13:08:11.362262Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2329
+2026-11-09T13:08:12.352682Z DEBUG wsnet_session::engine: issued a proof round round=249 cut=248 seen=248
+2026-11-09T13:08:12.359267Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=249 cut=249
+2026-11-09T13:08:12.362999Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2331
+2026-11-09T13:08:13.352412Z DEBUG wsnet_session::engine: issued a proof round round=250 cut=249 seen=249
+2026-11-09T13:08:13.357169Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=250 cut=250
+2026-11-09T13:08:13.359788Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2333
+2026-11-09T13:08:14.352102Z DEBUG wsnet_session::engine: issued a proof round round=251 cut=250 seen=250
+2026-11-09T13:08:14.356331Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=251 cut=251
+2026-11-09T13:08:14.358822Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2335
+2026-11-09T13:08:15.352235Z DEBUG wsnet_session::engine: issued a proof round round=252 cut=251 seen=251
+2026-11-09T13:08:15.357066Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=252 cut=252
+2026-11-09T13:08:15.360198Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2337
+2026-11-09T13:08:17.110873Z DEBUG wsnet_node::hub: stream is ready stream=201
+2026-11-09T13:08:17.118739Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=201 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:08:17.144036Z DEBUG wsnet_node::hub: stream is ready stream=203
+2026-11-09T13:08:17.230872Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2374
+2026-11-09T13:08:17.352020Z DEBUG wsnet_session::engine: issued a proof round round=253 cut=252 seen=252
+2026-11-09T13:08:17.356528Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=253 cut=253
+2026-11-09T13:08:17.359028Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2376
+2026-11-09T13:08:17.361410Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2377
+2026-11-09T13:08:18.352530Z DEBUG wsnet_session::engine: issued a proof round round=254 cut=253 seen=253
+2026-11-09T13:08:18.357285Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=254 cut=254
+2026-11-09T13:08:18.360156Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2379
+2026-11-09T13:08:19.353395Z DEBUG wsnet_session::engine: issued a proof round round=255 cut=254 seen=254
+2026-11-09T13:08:19.358055Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=255 cut=255
+2026-11-09T13:08:19.360923Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2381
+2026-11-09T13:08:20.602781Z DEBUG wsnet_session::engine: issued a proof round round=256 cut=255 seen=255
+2026-11-09T13:08:20.606004Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=256 cut=256
+2026-11-09T13:08:20.608240Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2383
+2026-11-09T13:08:21.603077Z DEBUG wsnet_session::engine: issued a proof round round=257 cut=256 seen=256
+2026-11-09T13:08:21.606231Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=257 cut=257
+2026-11-09T13:08:21.608294Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2385
+2026-11-09T13:08:23.111076Z DEBUG wsnet_node::hub: stream is ready stream=205
+2026-11-09T13:08:23.130785Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=205 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:08:23.134073Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=205 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:08:23.155358Z DEBUG wsnet_node::hub: stream is ready stream=207
+2026-11-09T13:08:23.353773Z DEBUG wsnet_session::engine: issued a proof round round=258 cut=257 seen=257
+2026-11-09T13:08:23.357817Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=258 cut=258
+2026-11-09T13:08:23.359873Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2423
+2026-11-09T13:08:23.361685Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2424
+2026-11-09T13:08:24.603257Z DEBUG wsnet_session::engine: issued a proof round round=259 cut=258 seen=258
+2026-11-09T13:08:24.610733Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=259 cut=259
+2026-11-09T13:08:24.613961Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2426
+2026-11-09T13:08:25.603311Z DEBUG wsnet_session::engine: issued a proof round round=260 cut=259 seen=259
+2026-11-09T13:08:25.606774Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=260 cut=260
+2026-11-09T13:08:25.608871Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2428
+2026-11-09T13:08:26.852350Z DEBUG wsnet_session::engine: issued a proof round round=261 cut=260 seen=260
+2026-11-09T13:08:26.855746Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=261 cut=261
+2026-11-09T13:08:26.857691Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2430
+2026-11-09T13:08:27.852144Z DEBUG wsnet_session::engine: issued a proof round round=262 cut=261 seen=261
+2026-11-09T13:08:27.855569Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=262 cut=262
+2026-11-09T13:08:27.857532Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2432
+2026-11-09T13:08:29.110021Z DEBUG wsnet_node::hub: stream is ready stream=209
+2026-11-09T13:08:29.117151Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=209 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:08:29.138834Z DEBUG wsnet_node::hub: stream is ready stream=211
+2026-11-09T13:08:29.353378Z DEBUG wsnet_session::engine: issued a proof round round=263 cut=262 seen=262
+2026-11-09T13:08:29.357784Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=263 cut=263
+2026-11-09T13:08:29.360253Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2470
+2026-11-09T13:08:29.362663Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2471
+2026-11-09T13:08:30.603183Z DEBUG wsnet_session::engine: issued a proof round round=264 cut=263 seen=263
+2026-11-09T13:08:30.607419Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=264 cut=264
+2026-11-09T13:08:30.611345Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2473
+2026-11-09T13:08:31.603028Z DEBUG wsnet_session::engine: issued a proof round round=265 cut=264 seen=264
+2026-11-09T13:08:31.637846Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=265 cut=265
+2026-11-09T13:08:31.641567Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2475
+2026-11-09T13:08:32.603305Z DEBUG wsnet_session::engine: issued a proof round round=266 cut=265 seen=265
+2026-11-09T13:08:32.610624Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=266 cut=266
+2026-11-09T13:08:32.613450Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2477
+2026-11-09T13:08:33.853387Z DEBUG wsnet_session::engine: issued a proof round round=267 cut=266 seen=266
+2026-11-09T13:08:33.856644Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=267 cut=267
+2026-11-09T13:08:33.858630Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2479
+2026-11-09T13:08:35.108397Z DEBUG wsnet_node::hub: stream is ready stream=213
+2026-11-09T13:08:35.114533Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=213 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:08:35.117466Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=213 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:08:35.139664Z DEBUG wsnet_node::hub: stream is ready stream=215
+2026-11-09T13:08:35.352984Z DEBUG wsnet_session::engine: issued a proof round round=268 cut=267 seen=267
+2026-11-09T13:08:35.356400Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=268 cut=268
+2026-11-09T13:08:35.359057Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2517
+2026-11-09T13:08:35.361192Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2518
+2026-11-09T13:08:36.353110Z DEBUG wsnet_session::engine: issued a proof round round=269 cut=268 seen=268
+2026-11-09T13:08:36.358257Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=269 cut=269
+2026-11-09T13:08:36.361169Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2520
+2026-11-09T13:08:37.230781Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2521
+2026-11-09T13:08:37.353070Z DEBUG wsnet_session::engine: issued a proof round round=270 cut=269 seen=269
+2026-11-09T13:08:37.356949Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=270 cut=270
+2026-11-09T13:08:37.359061Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2522
+2026-11-09T13:08:38.602876Z DEBUG wsnet_session::engine: issued a proof round round=271 cut=270 seen=270
+2026-11-09T13:08:38.607396Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=271 cut=271
+2026-11-09T13:08:38.613541Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2525
+2026-11-09T13:08:39.603219Z DEBUG wsnet_session::engine: issued a proof round round=272 cut=271 seen=271
+2026-11-09T13:08:39.607153Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=272 cut=272
+2026-11-09T13:08:39.609800Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2527
+2026-11-09T13:08:41.119638Z DEBUG wsnet_node::hub: stream is ready stream=217
+2026-11-09T13:08:41.125893Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=217 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:08:41.147164Z DEBUG wsnet_node::hub: stream is ready stream=219
+2026-11-09T13:08:41.352919Z DEBUG wsnet_session::engine: issued a proof round round=273 cut=272 seen=272
+2026-11-09T13:08:41.357062Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2565
+2026-11-09T13:08:41.359841Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=273 cut=273
+2026-11-09T13:08:41.362397Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2566
+2026-11-09T13:08:42.352646Z DEBUG wsnet_session::engine: issued a proof round round=274 cut=273 seen=273
+2026-11-09T13:08:42.361801Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=274 cut=274
+2026-11-09T13:08:42.364422Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2568
+2026-11-09T13:08:43.353507Z DEBUG wsnet_session::engine: issued a proof round round=275 cut=274 seen=274
+2026-11-09T13:08:43.357420Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=275 cut=275
+2026-11-09T13:08:43.359787Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2569
+2026-11-09T13:08:44.602496Z DEBUG wsnet_session::engine: issued a proof round round=276 cut=275 seen=275
+2026-11-09T13:08:44.607264Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=276 cut=276
+2026-11-09T13:08:44.610051Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2572
+2026-11-09T13:08:45.602556Z DEBUG wsnet_session::engine: issued a proof round round=277 cut=276 seen=276
+2026-11-09T13:08:45.606411Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=277 cut=277
+2026-11-09T13:08:45.608979Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2574
+2026-11-09T13:08:47.110646Z DEBUG wsnet_node::hub: stream is ready stream=221
+2026-11-09T13:08:47.117179Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=221 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:08:47.120131Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=221 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:08:47.138958Z DEBUG wsnet_node::hub: stream is ready stream=223
+2026-11-09T13:08:47.352919Z DEBUG wsnet_session::engine: issued a proof round round=278 cut=277 seen=277
+2026-11-09T13:08:47.356475Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=278 cut=278
+2026-11-09T13:08:47.359307Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2612
+2026-11-09T13:08:47.361688Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2613
+2026-11-09T13:08:48.352552Z DEBUG wsnet_session::engine: issued a proof round round=279 cut=278 seen=278
+2026-11-09T13:08:48.359337Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=279 cut=279
+2026-11-09T13:08:48.362244Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2615
+2026-11-09T13:08:49.353053Z DEBUG wsnet_session::engine: issued a proof round round=280 cut=279 seen=279
+2026-11-09T13:08:49.359058Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=280 cut=280
+2026-11-09T13:08:49.361912Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2617
+2026-11-09T13:08:50.603080Z DEBUG wsnet_session::engine: issued a proof round round=281 cut=280 seen=280
+2026-11-09T13:08:50.606452Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=281 cut=281
+2026-11-09T13:08:50.608820Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2619
+2026-11-09T13:08:51.851962Z DEBUG wsnet_session::engine: issued a proof round round=282 cut=281 seen=281
+2026-11-09T13:08:51.856217Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=282 cut=282
+2026-11-09T13:08:51.858239Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2621
+2026-11-09T13:08:53.110261Z DEBUG wsnet_node::hub: stream is ready stream=225
+2026-11-09T13:08:53.116389Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=225 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:08:53.119250Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=225 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:08:53.138861Z DEBUG wsnet_node::hub: stream is ready stream=227
+2026-11-09T13:08:53.353161Z DEBUG wsnet_session::engine: issued a proof round round=283 cut=282 seen=282
+2026-11-09T13:08:53.357435Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=283 cut=283
+2026-11-09T13:08:53.360130Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2659
+2026-11-09T13:08:53.362674Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2660
+2026-11-09T13:08:54.353081Z DEBUG wsnet_session::engine: issued a proof round round=284 cut=283 seen=283
+2026-11-09T13:08:54.356274Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=284 cut=284
+2026-11-09T13:08:54.358405Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2661
+2026-11-09T13:08:55.602802Z DEBUG wsnet_session::engine: issued a proof round round=285 cut=284 seen=284
+2026-11-09T13:08:55.607011Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=285 cut=285
+2026-11-09T13:08:55.609553Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2664
+2026-11-09T13:08:56.602823Z DEBUG wsnet_session::engine: issued a proof round round=286 cut=285 seen=285
+2026-11-09T13:08:56.607516Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=286 cut=286
+2026-11-09T13:08:56.609635Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2666
+2026-11-09T13:08:57.230700Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2667
+2026-11-09T13:08:57.602723Z DEBUG wsnet_session::engine: issued a proof round round=287 cut=286 seen=286
+2026-11-09T13:08:57.607428Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=287 cut=287
+2026-11-09T13:08:57.609563Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2669
+2026-11-09T13:08:59.109044Z DEBUG wsnet_node::hub: stream is ready stream=229
+2026-11-09T13:08:59.115558Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=229 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:08:59.118447Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=229 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:08:59.139966Z DEBUG wsnet_node::hub: stream is ready stream=231
+2026-11-09T13:08:59.352736Z DEBUG wsnet_session::engine: issued a proof round round=288 cut=287 seen=287
+2026-11-09T13:08:59.359212Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=288 cut=288
+2026-11-09T13:08:59.362469Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2707
+2026-11-09T13:08:59.364601Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2708
+2026-11-09T13:09:00.352604Z DEBUG wsnet_session::engine: issued a proof round round=289 cut=288 seen=288
+2026-11-09T13:09:00.357146Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=289 cut=289
+2026-11-09T13:09:00.359621Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2710
+2026-11-09T13:09:01.353100Z DEBUG wsnet_session::engine: issued a proof round round=290 cut=289 seen=289
+2026-11-09T13:09:01.356457Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=290 cut=290
+2026-11-09T13:09:01.358467Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2711
+2026-11-09T13:09:02.603170Z DEBUG wsnet_session::engine: issued a proof round round=291 cut=290 seen=290
+2026-11-09T13:09:02.608474Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=291 cut=291
+2026-11-09T13:09:02.610405Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2714
+2026-11-09T13:09:03.852722Z DEBUG wsnet_session::engine: issued a proof round round=292 cut=291 seen=291
+2026-11-09T13:09:03.856040Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=292 cut=292
+2026-11-09T13:09:03.858086Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2716
+2026-11-09T13:09:05.109360Z DEBUG wsnet_node::hub: stream is ready stream=233
+2026-11-09T13:09:05.120489Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=233 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:09:05.123307Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=233 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:09:05.125314Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=233 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:09:05.146729Z DEBUG wsnet_node::hub: stream is ready stream=235
+2026-11-09T13:09:05.353470Z DEBUG wsnet_session::engine: issued a proof round round=293 cut=292 seen=292
+2026-11-09T13:09:05.357207Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2754
+2026-11-09T13:09:05.359953Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=293 cut=293
+2026-11-09T13:09:05.362701Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2755
+2026-11-09T13:09:06.602883Z DEBUG wsnet_session::engine: issued a proof round round=294 cut=293 seen=293
+2026-11-09T13:09:06.606045Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=294 cut=294
+2026-11-09T13:09:06.608312Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2757
+2026-11-09T13:09:07.602376Z DEBUG wsnet_session::engine: issued a proof round round=295 cut=294 seen=294
+2026-11-09T13:09:07.606955Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=295 cut=295
+2026-11-09T13:09:07.609505Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2759
+2026-11-09T13:09:08.602812Z DEBUG wsnet_session::engine: issued a proof round round=296 cut=295 seen=295
+2026-11-09T13:09:08.606009Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=296 cut=296
+2026-11-09T13:09:08.608048Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2760
+2026-11-09T13:09:09.603217Z DEBUG wsnet_session::engine: issued a proof round round=297 cut=296 seen=296
+2026-11-09T13:09:09.606529Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=297 cut=297
+2026-11-09T13:09:09.608706Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2762
+2026-11-09T13:09:11.108666Z DEBUG wsnet_node::hub: stream is ready stream=237
+2026-11-09T13:09:11.115759Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=237 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:09:11.136169Z DEBUG wsnet_node::hub: stream is ready stream=239
+2026-11-09T13:09:11.352402Z DEBUG wsnet_session::engine: issued a proof round round=298 cut=297 seen=297
+2026-11-09T13:09:11.356809Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=298 cut=298
+2026-11-09T13:09:11.360407Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2801
+2026-11-09T13:09:11.363220Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2802
+2026-11-09T13:09:12.352958Z DEBUG wsnet_session::engine: issued a proof round round=299 cut=298 seen=298
+2026-11-09T13:09:12.358120Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=299 cut=299
+2026-11-09T13:09:12.361025Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2804
+2026-11-09T13:09:13.353074Z DEBUG wsnet_session::engine: issued a proof round round=300 cut=299 seen=299
+2026-11-09T13:09:13.356162Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=300 cut=300
+2026-11-09T13:09:13.358509Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2805
+2026-11-09T13:09:14.602909Z DEBUG wsnet_session::engine: issued a proof round round=301 cut=300 seen=300
+2026-11-09T13:09:14.605982Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=301 cut=301
+2026-11-09T13:09:14.608134Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2807
+2026-11-09T13:09:15.602268Z DEBUG wsnet_session::engine: issued a proof round round=302 cut=301 seen=301
+2026-11-09T13:09:15.605837Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=302 cut=302
+2026-11-09T13:09:15.608250Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2809
+2026-11-09T13:09:17.108593Z DEBUG wsnet_node::hub: stream is ready stream=241
+2026-11-09T13:09:17.116810Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=241 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:09:17.119196Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=241 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:09:17.139124Z DEBUG wsnet_node::hub: stream is ready stream=243
+2026-11-09T13:09:17.230707Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2847
+2026-11-09T13:09:17.352891Z DEBUG wsnet_session::engine: issued a proof round round=303 cut=302 seen=302
+2026-11-09T13:09:17.357392Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=303 cut=303
+2026-11-09T13:09:17.359887Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2849
+2026-11-09T13:09:17.362487Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2850
+2026-11-09T13:09:18.353104Z DEBUG wsnet_session::engine: issued a proof round round=304 cut=303 seen=303
+2026-11-09T13:09:18.357752Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=304 cut=304
+2026-11-09T13:09:18.359963Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2852
+2026-11-09T13:09:19.353642Z DEBUG wsnet_session::engine: issued a proof round round=305 cut=304 seen=304
+2026-11-09T13:09:19.360444Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=305 cut=305
+2026-11-09T13:09:19.362668Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2854
+2026-11-09T13:09:20.602239Z DEBUG wsnet_session::engine: issued a proof round round=306 cut=305 seen=305
+2026-11-09T13:09:20.606399Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=306 cut=306
+2026-11-09T13:09:20.608895Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2856
+2026-11-09T13:09:21.602394Z DEBUG wsnet_session::engine: issued a proof round round=307 cut=306 seen=306
+2026-11-09T13:09:21.607802Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=307 cut=307
+2026-11-09T13:09:21.610488Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2858
+2026-11-09T13:09:23.109125Z DEBUG wsnet_node::hub: stream is ready stream=245
+2026-11-09T13:09:23.353440Z DEBUG wsnet_session::engine: issued a proof round round=308 cut=307 seen=307
+2026-11-09T13:09:23.358899Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=308 cut=308
+2026-11-09T13:09:23.361554Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2864
+2026-11-09T13:09:23.364060Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2865
+2026-11-09T13:09:24.602933Z DEBUG wsnet_session::engine: issued a proof round round=309 cut=308 seen=308
+2026-11-09T13:09:24.607413Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=309 cut=309
+2026-11-09T13:09:24.610023Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2867
+2026-11-09T13:09:25.602804Z DEBUG wsnet_session::engine: issued a proof round round=310 cut=309 seen=309
+2026-11-09T13:09:25.605983Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=310 cut=310
+2026-11-09T13:09:25.607996Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2868
+2026-11-09T13:09:26.603015Z DEBUG wsnet_session::engine: issued a proof round round=311 cut=310 seen=310
+2026-11-09T13:09:26.606332Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=311 cut=311
+2026-11-09T13:09:26.608441Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2870
+2026-11-09T13:09:27.602878Z DEBUG wsnet_session::engine: issued a proof round round=312 cut=311 seen=311
+2026-11-09T13:09:27.606101Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=312 cut=312
+2026-11-09T13:09:27.607984Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2872
+2026-11-09T13:10:40.742854Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2874
+2026-11-09T13:11:49.242447Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2875
+2026-11-09T13:12:39.243478Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2876
+2026-11-09T13:13:51.742886Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2877
+2026-11-09T13:14:57.233419Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=loopback-hub
+2026-11-09T13:14:59.249005Z DEBUG wsnet_node::hub: carrier bound carrier="post" generation=1
+2026-11-09T13:14:59.250923Z DEBUG wsnet_node::hub: carrier bound carrier="sse" generation=2
+2026-11-09T13:14:59.252657Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=loopback-hub
+2026-11-09T13:14:59.255175Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=loopback-hub candidate_count=1 hedge_after_ms=250 elapsed_ms=16
+2026-11-09T13:14:59.258544Z DEBUG wsnet_node::hub: session state changed hub=loopback-hub state=Binding
+2026-11-09T13:14:59.260503Z DEBUG wsnet_node::hub: session state changed hub=loopback-hub state=HelloPending
+2026-11-09T13:14:59.263596Z DEBUG wsnet_node::hub: session state changed hub=loopback-hub state=Ready
+2026-11-09T13:14:59.265569Z DEBUG wsnet_node::hub: hub peer list received hub=loopback-hub services=0
+2026-11-09T13:14:59.267301Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=0
+2026-11-09T13:14:59.269080Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1
+2026-11-09T13:14:59.278891Z  INFO wsnet_node::node: hub session re-established hub=loopback-hub
+2026-11-09T13:14:59.508720Z DEBUG wsnet_session::engine: issued a proof round round=1 cut=0 seen=0
+2026-11-09T13:14:59.512273Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=1 cut=1
+2026-11-09T13:14:59.514556Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=3
+2026-11-09T13:14:59.632816Z DEBUG wsnet_node::hub: stream is ready stream=1
+2026-11-09T13:14:59.640895Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:14:59.643630Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:14:59.662112Z DEBUG wsnet_node::hub: stream is ready stream=3
+2026-11-09T13:15:00.509125Z DEBUG wsnet_session::engine: issued a proof round round=2 cut=1 seen=1
+2026-11-09T13:15:00.512427Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=2 cut=2
+2026-11-09T13:15:00.514827Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=41
+2026-11-09T13:15:00.516887Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=42
+2026-11-09T13:15:01.758679Z DEBUG wsnet_session::engine: issued a proof round round=3 cut=2 seen=2
+2026-11-09T13:15:01.762733Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=3 cut=3
+2026-11-09T13:15:01.765391Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=44
+2026-11-09T13:15:02.759201Z DEBUG wsnet_session::engine: issued a proof round round=4 cut=3 seen=3
+2026-11-09T13:15:02.762307Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=4 cut=4
+2026-11-09T13:15:02.764390Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=46
+2026-11-09T13:15:03.759878Z DEBUG wsnet_session::engine: issued a proof round round=5 cut=4 seen=4
+2026-11-09T13:15:03.763437Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=5 cut=5
+2026-11-09T13:15:03.765504Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=48
+2026-11-09T13:15:05.634377Z DEBUG wsnet_node::hub: stream is ready stream=5
+2026-11-09T13:15:05.641485Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:15:05.644281Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:15:05.646431Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:15:05.648254Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:15:05.650121Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:15:05.652011Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:15:05.653846Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:15:05.674532Z DEBUG wsnet_node::hub: stream is ready stream=7
+2026-11-09T13:15:05.758327Z DEBUG wsnet_session::engine: issued a proof round round=6 cut=5 seen=5
+2026-11-09T13:15:05.761469Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=6 cut=6
+2026-11-09T13:15:05.763441Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=86
+2026-11-09T13:15:05.765361Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=87
+2026-11-09T13:15:06.759152Z DEBUG wsnet_session::engine: issued a proof round round=7 cut=6 seen=6
+2026-11-09T13:15:06.762666Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=7 cut=7
+2026-11-09T13:15:06.764913Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=89
+2026-11-09T13:15:07.758899Z DEBUG wsnet_session::engine: issued a proof round round=8 cut=7 seen=7
+2026-11-09T13:15:07.762411Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=8 cut=8
+2026-11-09T13:15:07.764796Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=91
+2026-11-09T13:15:08.758583Z DEBUG wsnet_session::engine: issued a proof round round=9 cut=8 seen=8
+2026-11-09T13:15:08.763703Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=9 cut=9
+2026-11-09T13:15:08.766125Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=93
+2026-11-09T13:15:09.759635Z DEBUG wsnet_session::engine: issued a proof round round=10 cut=9 seen=9
+2026-11-09T13:15:09.763026Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=10 cut=10
+2026-11-09T13:15:09.765600Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=95
+2026-11-09T13:15:11.634860Z DEBUG wsnet_node::hub: stream is ready stream=9
+2026-11-09T13:15:11.641504Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=9 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:15:11.662441Z DEBUG wsnet_node::hub: stream is ready stream=11
+2026-11-09T13:15:11.758995Z DEBUG wsnet_session::engine: issued a proof round round=11 cut=10 seen=10
+2026-11-09T13:15:11.762221Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=11 cut=11
+2026-11-09T13:15:11.764382Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=133
+2026-11-09T13:15:11.766496Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=134
+2026-11-09T13:15:12.758942Z DEBUG wsnet_session::engine: issued a proof round round=12 cut=11 seen=11
+2026-11-09T13:15:12.762646Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=12 cut=12
+2026-11-09T13:15:12.765019Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=136
+2026-11-09T13:15:14.008385Z DEBUG wsnet_session::engine: issued a proof round round=13 cut=12 seen=12
+2026-11-09T13:15:14.011703Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=13 cut=13
+2026-11-09T13:15:14.013615Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=138
+2026-11-09T13:15:15.008453Z DEBUG wsnet_session::engine: issued a proof round round=14 cut=13 seen=13
+2026-11-09T13:15:15.013351Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=14 cut=14
+2026-11-09T13:15:15.016691Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=140
+2026-11-09T13:15:16.008710Z DEBUG wsnet_session::engine: issued a proof round round=15 cut=14 seen=14
+2026-11-09T13:15:16.011904Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=15 cut=15
+2026-11-09T13:15:16.013933Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=142
+2026-11-09T13:15:17.634949Z DEBUG wsnet_node::hub: stream is ready stream=13
+2026-11-09T13:15:17.641375Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=13 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:15:17.663224Z DEBUG wsnet_node::hub: stream is ready stream=15
+2026-11-09T13:15:17.758543Z DEBUG wsnet_session::engine: issued a proof round round=16 cut=15 seen=15
+2026-11-09T13:15:17.761697Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=16 cut=16
+2026-11-09T13:15:17.763704Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=180
+2026-11-09T13:15:17.765745Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=181
+2026-11-09T13:15:18.758813Z DEBUG wsnet_session::engine: issued a proof round round=17 cut=16 seen=16
+2026-11-09T13:15:18.762510Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=17 cut=17
+2026-11-09T13:15:18.764538Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=183
+2026-11-09T13:15:19.259578Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=185
+2026-11-09T13:15:19.758599Z DEBUG wsnet_session::engine: issued a proof round round=18 cut=17 seen=17
+2026-11-09T13:15:19.761985Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=18 cut=18
+2026-11-09T13:15:19.764235Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=186
+2026-11-09T13:15:20.758657Z DEBUG wsnet_session::engine: issued a proof round round=19 cut=18 seen=18
+2026-11-09T13:15:20.761894Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=19 cut=19
+2026-11-09T13:15:20.764144Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=188
+2026-11-09T13:15:22.008782Z DEBUG wsnet_session::engine: issued a proof round round=20 cut=19 seen=19
+2026-11-09T13:15:22.012189Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=20 cut=20
+2026-11-09T13:15:22.014347Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=191
+2026-11-09T13:15:23.632387Z DEBUG wsnet_node::hub: stream is ready stream=17
+2026-11-09T13:15:23.639386Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=17 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:15:23.641987Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=17 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:15:23.661873Z DEBUG wsnet_node::hub: stream is ready stream=19
+2026-11-09T13:15:23.758186Z DEBUG wsnet_session::engine: issued a proof round round=21 cut=20 seen=20
+2026-11-09T13:15:23.761670Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=21 cut=21
+2026-11-09T13:15:23.763682Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=229
+2026-11-09T13:15:23.765676Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=230
+2026-11-09T13:15:24.759477Z DEBUG wsnet_session::engine: issued a proof round round=22 cut=21 seen=21
+2026-11-09T13:15:24.762587Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=22 cut=22
+2026-11-09T13:15:24.764647Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=232
+2026-11-09T13:15:26.008643Z DEBUG wsnet_session::engine: issued a proof round round=23 cut=22 seen=22
+2026-11-09T13:15:26.014048Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=23 cut=23
+2026-11-09T13:15:26.016407Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=234
+2026-11-09T13:15:27.259048Z DEBUG wsnet_session::engine: issued a proof round round=24 cut=23 seen=23
+2026-11-09T13:15:27.263607Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=24 cut=24
+2026-11-09T13:15:27.265939Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=236
+2026-11-09T13:15:28.258621Z DEBUG wsnet_session::engine: issued a proof round round=25 cut=24 seen=24
+2026-11-09T13:15:28.261906Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=25 cut=25
+2026-11-09T13:15:28.263935Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=238
+2026-11-09T13:15:29.633121Z DEBUG wsnet_node::hub: stream is ready stream=21
+2026-11-09T13:15:29.643038Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=21 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:15:29.645992Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=21 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:15:29.666167Z DEBUG wsnet_node::hub: stream is ready stream=23
+2026-11-09T13:15:29.758893Z DEBUG wsnet_session::engine: issued a proof round round=26 cut=25 seen=25
+2026-11-09T13:15:29.762507Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=26 cut=26
+2026-11-09T13:15:29.764551Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=275
+2026-11-09T13:15:29.766593Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=276
+2026-11-09T13:15:30.758650Z DEBUG wsnet_session::engine: issued a proof round round=27 cut=26 seen=26
+2026-11-09T13:15:30.762425Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=27 cut=27
+2026-11-09T13:15:30.764527Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=277
+2026-11-09T13:15:31.759223Z DEBUG wsnet_session::engine: issued a proof round round=28 cut=27 seen=27
+2026-11-09T13:15:31.762606Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=28 cut=28
+2026-11-09T13:15:31.764586Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=279
+2026-11-09T13:15:32.759324Z DEBUG wsnet_session::engine: issued a proof round round=29 cut=28 seen=28
+2026-11-09T13:15:32.762469Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=29 cut=29
+2026-11-09T13:15:32.764494Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=281
+2026-11-09T13:15:33.759054Z DEBUG wsnet_session::engine: issued a proof round round=30 cut=29 seen=29
+2026-11-09T13:15:33.763360Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=30 cut=30
+2026-11-09T13:15:33.765989Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=283
+2026-11-09T13:15:35.633698Z DEBUG wsnet_node::hub: stream is ready stream=25
+2026-11-09T13:15:35.639835Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=25 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:15:35.642940Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=25 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:15:35.663033Z DEBUG wsnet_node::hub: stream is ready stream=27
+2026-11-09T13:15:35.759487Z DEBUG wsnet_session::engine: issued a proof round round=31 cut=30 seen=30
+2026-11-09T13:15:35.762461Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=31 cut=31
+2026-11-09T13:15:35.764198Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=322
+2026-11-09T13:15:35.766154Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=323
+2026-11-09T13:15:37.008886Z DEBUG wsnet_session::engine: issued a proof round round=32 cut=31 seen=31
+2026-11-09T13:15:37.011991Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=32 cut=32
+2026-11-09T13:15:37.014375Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=325
+2026-11-09T13:15:38.259288Z DEBUG wsnet_session::engine: issued a proof round round=33 cut=32 seen=32
+2026-11-09T13:15:38.262713Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=33 cut=33
+2026-11-09T13:15:38.264643Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=327
+2026-11-09T13:15:39.258583Z DEBUG wsnet_session::engine: issued a proof round round=34 cut=33 seen=33
+2026-11-09T13:15:39.262302Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=34 cut=34
+2026-11-09T13:15:39.264354Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=329
+2026-11-09T13:15:39.266273Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=330
+2026-11-09T13:15:40.258939Z DEBUG wsnet_session::engine: issued a proof round round=35 cut=34 seen=34
+2026-11-09T13:15:40.262025Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=35 cut=35
+2026-11-09T13:15:40.263962Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=332
+2026-11-09T13:15:41.633794Z DEBUG wsnet_node::hub: stream is ready stream=29
+2026-11-09T13:15:41.642077Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=29 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:15:41.646359Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=29 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:15:41.668322Z DEBUG wsnet_node::hub: stream is ready stream=31
+2026-11-09T13:15:41.759120Z DEBUG wsnet_session::engine: issued a proof round round=36 cut=35 seen=35
+2026-11-09T13:15:41.762400Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=36 cut=36
+2026-11-09T13:15:41.764478Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=370
+2026-11-09T13:15:41.766398Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=371
+2026-11-09T13:15:42.758685Z DEBUG wsnet_session::engine: issued a proof round round=37 cut=36 seen=36
+2026-11-09T13:15:42.761779Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=37 cut=37
+2026-11-09T13:15:42.763636Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=373
+2026-11-09T13:15:43.759031Z DEBUG wsnet_session::engine: issued a proof round round=38 cut=37 seen=37
+2026-11-09T13:15:43.762348Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=38 cut=38
+2026-11-09T13:15:43.764838Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=375
+2026-11-09T13:15:44.758988Z DEBUG wsnet_session::engine: issued a proof round round=39 cut=38 seen=38
+2026-11-09T13:15:44.765766Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=39 cut=39
+2026-11-09T13:15:44.768834Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=377
+2026-11-09T13:15:46.008763Z DEBUG wsnet_session::engine: issued a proof round round=40 cut=39 seen=39
+2026-11-09T13:15:46.013413Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=40 cut=40
+2026-11-09T13:15:46.015881Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=379
+2026-11-09T13:15:47.632777Z DEBUG wsnet_node::hub: stream is ready stream=33
+2026-11-09T13:15:47.647314Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=33 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:15:47.650091Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=33 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:15:47.674846Z DEBUG wsnet_node::hub: stream is ready stream=35
+2026-11-09T13:15:47.759048Z DEBUG wsnet_session::engine: issued a proof round round=41 cut=40 seen=40
+2026-11-09T13:15:47.762468Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=41 cut=41
+2026-11-09T13:15:47.764624Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=417
+2026-11-09T13:15:47.766488Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=418
+2026-11-09T13:15:48.758895Z DEBUG wsnet_session::engine: issued a proof round round=42 cut=41 seen=41
+2026-11-09T13:15:48.762093Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=42 cut=42
+2026-11-09T13:15:48.764022Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=420
+2026-11-09T13:15:50.008732Z DEBUG wsnet_session::engine: issued a proof round round=43 cut=42 seen=42
+2026-11-09T13:15:50.012152Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=43 cut=43
+2026-11-09T13:15:50.014469Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=423
+2026-11-09T13:15:51.009056Z DEBUG wsnet_session::engine: issued a proof round round=44 cut=43 seen=43
+2026-11-09T13:15:51.012406Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=44 cut=44
+2026-11-09T13:15:51.014404Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=425
+2026-11-09T13:15:52.009050Z DEBUG wsnet_session::engine: issued a proof round round=45 cut=44 seen=44
+2026-11-09T13:15:52.012490Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=45 cut=45
+2026-11-09T13:15:52.014660Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=427
+2026-11-09T13:15:53.634543Z DEBUG wsnet_node::hub: stream is ready stream=37
+2026-11-09T13:15:53.641125Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=37 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:15:53.641542Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=447
+2026-11-09T13:15:53.644567Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=37 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:15:53.665114Z DEBUG wsnet_node::hub: stream is ready stream=39
+2026-11-09T13:15:53.758571Z DEBUG wsnet_session::engine: issued a proof round round=46 cut=45 seen=45
+2026-11-09T13:15:53.761905Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=46 cut=46
+2026-11-09T13:15:53.763829Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=465
+2026-11-09T13:15:53.765805Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=466
+2026-11-09T13:15:54.758796Z DEBUG wsnet_session::engine: issued a proof round round=47 cut=46 seen=46
+2026-11-09T13:15:54.762097Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=47 cut=47
+2026-11-09T13:15:54.764316Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=468
+2026-11-09T13:15:56.008642Z DEBUG wsnet_session::engine: issued a proof round round=48 cut=47 seen=47
+2026-11-09T13:15:56.011928Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=48 cut=48
+2026-11-09T13:15:56.013988Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=470
+2026-11-09T13:15:57.008779Z DEBUG wsnet_session::engine: issued a proof round round=49 cut=48 seen=48
+2026-11-09T13:15:57.012090Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=49 cut=49
+2026-11-09T13:15:57.014393Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=472
+2026-11-09T13:15:58.008740Z DEBUG wsnet_session::engine: issued a proof round round=50 cut=49 seen=49
+2026-11-09T13:15:58.011943Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=50 cut=50
+2026-11-09T13:15:58.014014Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=474
+2026-11-09T13:15:59.631799Z DEBUG wsnet_node::hub: stream is ready stream=41
+2026-11-09T13:15:59.637905Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=41 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:15:59.641264Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=495
+2026-11-09T13:15:59.657427Z DEBUG wsnet_node::hub: stream is ready stream=43
+2026-11-09T13:15:59.758421Z DEBUG wsnet_session::engine: issued a proof round round=51 cut=50 seen=50
+2026-11-09T13:15:59.764648Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=51 cut=51
+2026-11-09T13:15:59.766585Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=512
+2026-11-09T13:15:59.768586Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=513
+2026-11-09T13:16:00.757864Z DEBUG wsnet_session::engine: issued a proof round round=52 cut=51 seen=51
+2026-11-09T13:16:00.760977Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=52 cut=52
+2026-11-09T13:16:00.762868Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=515
+2026-11-09T13:16:01.759054Z DEBUG wsnet_session::engine: issued a proof round round=53 cut=52 seen=52
+2026-11-09T13:16:01.763001Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=53 cut=53
+2026-11-09T13:16:01.765725Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=517
+2026-11-09T13:16:02.759145Z DEBUG wsnet_session::engine: issued a proof round round=54 cut=53 seen=53
+2026-11-09T13:16:02.763194Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=54 cut=54
+2026-11-09T13:16:02.765576Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=519
+2026-11-09T13:16:03.758782Z DEBUG wsnet_session::engine: issued a proof round round=55 cut=54 seen=54
+2026-11-09T13:16:03.762623Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=55 cut=55
+2026-11-09T13:16:03.765046Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=521
+2026-11-09T13:16:05.632148Z DEBUG wsnet_node::hub: stream is ready stream=45
+2026-11-09T13:16:05.639110Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=45 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:16:05.642376Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=45 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:16:05.662285Z DEBUG wsnet_node::hub: stream is ready stream=47
+2026-11-09T13:16:05.758418Z DEBUG wsnet_session::engine: issued a proof round round=56 cut=55 seen=55
+2026-11-09T13:16:05.761741Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=56 cut=56
+2026-11-09T13:16:05.764223Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=559
+2026-11-09T13:16:05.766319Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=560
+2026-11-09T13:16:06.758878Z DEBUG wsnet_session::engine: issued a proof round round=57 cut=56 seen=56
+2026-11-09T13:16:06.761974Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=57 cut=57
+2026-11-09T13:16:06.764326Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=562
+2026-11-09T13:16:07.758808Z DEBUG wsnet_session::engine: issued a proof round round=58 cut=57 seen=57
+2026-11-09T13:16:07.762131Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=58 cut=58
+2026-11-09T13:16:07.764124Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=564
+2026-11-09T13:16:08.758539Z DEBUG wsnet_session::engine: issued a proof round round=59 cut=58 seen=58
+2026-11-09T13:16:08.761650Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=59 cut=59
+2026-11-09T13:16:08.763668Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=566
+2026-11-09T13:16:09.758973Z DEBUG wsnet_session::engine: issued a proof round round=60 cut=59 seen=59
+2026-11-09T13:16:09.761755Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=60 cut=60
+2026-11-09T13:16:09.763622Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=568
+2026-11-09T13:16:11.690074Z DEBUG wsnet_node::hub: stream is ready stream=49
+2026-11-09T13:16:11.708089Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=49 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:16:11.711056Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=49 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:16:11.750385Z DEBUG wsnet_node::hub: stream is ready stream=51
+2026-11-09T13:16:11.759313Z DEBUG wsnet_session::engine: issued a proof round round=61 cut=60 seen=60
+2026-11-09T13:16:11.762879Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=61 cut=61
+2026-11-09T13:16:11.765507Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=605
+2026-11-09T13:16:11.767714Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=606
+2026-11-09T13:16:12.759017Z DEBUG wsnet_session::engine: issued a proof round round=62 cut=61 seen=61
+2026-11-09T13:16:12.762205Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=62 cut=62
+2026-11-09T13:16:12.764397Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=609
+2026-11-09T13:16:12.766489Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=610
+2026-11-09T13:16:13.758548Z DEBUG wsnet_session::engine: issued a proof round round=63 cut=62 seen=62
+2026-11-09T13:16:13.762506Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=63 cut=63
+2026-11-09T13:16:13.764857Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=612
+2026-11-09T13:16:14.769229Z DEBUG wsnet_session::engine: issued a proof round round=64 cut=63 seen=63
+2026-11-09T13:16:14.774327Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=64 cut=64
+2026-11-09T13:16:14.776694Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=614
+2026-11-09T13:16:15.770512Z DEBUG wsnet_session::engine: issued a proof round round=65 cut=64 seen=64
+2026-11-09T13:16:15.774263Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=65 cut=65
+2026-11-09T13:16:15.776460Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=616
+2026-11-09T13:16:17.632742Z DEBUG wsnet_node::hub: stream is ready stream=53
+2026-11-09T13:16:17.639303Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=53 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:16:17.642193Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=53 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:16:17.662370Z DEBUG wsnet_node::hub: stream is ready stream=55
+2026-11-09T13:16:17.770638Z DEBUG wsnet_session::engine: issued a proof round round=66 cut=65 seen=65
+2026-11-09T13:16:17.773494Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=66 cut=66
+2026-11-09T13:16:17.775818Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=655
+2026-11-09T13:16:17.777637Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=656
+2026-11-09T13:16:18.770684Z DEBUG wsnet_session::engine: issued a proof round round=67 cut=66 seen=66
+2026-11-09T13:16:18.773885Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=67 cut=67
+2026-11-09T13:16:18.776447Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=658
+2026-11-09T13:16:19.260250Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=659
+2026-11-09T13:16:20.021698Z DEBUG wsnet_session::engine: issued a proof round round=68 cut=67 seen=67
+2026-11-09T13:16:20.024947Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=68 cut=68
+2026-11-09T13:16:20.026917Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=661
+2026-11-09T13:16:21.270147Z DEBUG wsnet_session::engine: issued a proof round round=69 cut=68 seen=68
+2026-11-09T13:16:21.273364Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=69 cut=69
+2026-11-09T13:16:21.275903Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=663
+2026-11-09T13:16:22.270895Z DEBUG wsnet_session::engine: issued a proof round round=70 cut=69 seen=69
+2026-11-09T13:16:22.274540Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=70 cut=70
+2026-11-09T13:16:22.277070Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=665
+2026-11-09T13:16:23.636025Z DEBUG wsnet_node::hub: stream is ready stream=57
+2026-11-09T13:16:23.642348Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=57 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:16:23.645253Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=57 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:16:23.672599Z DEBUG wsnet_node::hub: stream is ready stream=59
+2026-11-09T13:16:23.771373Z DEBUG wsnet_session::engine: issued a proof round round=71 cut=70 seen=70
+2026-11-09T13:16:23.775285Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=71 cut=71
+2026-11-09T13:16:23.777500Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=703
+2026-11-09T13:16:23.779795Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=704
+2026-11-09T13:16:25.020659Z DEBUG wsnet_session::engine: issued a proof round round=72 cut=71 seen=71
+2026-11-09T13:16:25.024188Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=72 cut=72
+2026-11-09T13:16:25.026243Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=706
+2026-11-09T13:16:26.020676Z DEBUG wsnet_session::engine: issued a proof round round=73 cut=72 seen=72
+2026-11-09T13:16:26.024617Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=73 cut=73
+2026-11-09T13:16:26.027033Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=708
+2026-11-09T13:16:27.021557Z DEBUG wsnet_session::engine: issued a proof round round=74 cut=73 seen=73
+2026-11-09T13:16:27.027163Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=74 cut=74
+2026-11-09T13:16:27.029270Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=710
+2026-11-09T13:16:28.021799Z DEBUG wsnet_session::engine: issued a proof round round=75 cut=74 seen=74
+2026-11-09T13:16:28.025226Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=75 cut=75
+2026-11-09T13:16:28.027368Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=712
+2026-11-09T13:16:29.634456Z DEBUG wsnet_node::hub: stream is ready stream=61
+2026-11-09T13:16:29.640723Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=61 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:16:29.643695Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=61 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:16:29.663938Z DEBUG wsnet_node::hub: stream is ready stream=63
+2026-11-09T13:16:29.770712Z DEBUG wsnet_session::engine: issued a proof round round=76 cut=75 seen=75
+2026-11-09T13:16:29.777655Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=76 cut=76
+2026-11-09T13:16:29.779890Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=750
+2026-11-09T13:16:29.781969Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=751
+2026-11-09T13:16:30.771177Z DEBUG wsnet_session::engine: issued a proof round round=77 cut=76 seen=76
+2026-11-09T13:16:30.778091Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=77 cut=77
+2026-11-09T13:16:30.780420Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=753
+2026-11-09T13:16:31.770551Z DEBUG wsnet_session::engine: issued a proof round round=78 cut=77 seen=77
+2026-11-09T13:16:31.773904Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=78 cut=78
+2026-11-09T13:16:31.776223Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=754
+2026-11-09T13:16:33.019988Z DEBUG wsnet_session::engine: issued a proof round round=79 cut=78 seen=78
+2026-11-09T13:16:33.023364Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=79 cut=79
+2026-11-09T13:16:33.025628Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=756
+2026-11-09T13:16:34.021688Z DEBUG wsnet_session::engine: issued a proof round round=80 cut=79 seen=79
+2026-11-09T13:16:34.027358Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=80 cut=80
+2026-11-09T13:16:34.029525Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=758
+2026-11-09T13:16:35.632430Z DEBUG wsnet_node::hub: stream is ready stream=65
+2026-11-09T13:16:35.639569Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=65 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:16:35.642472Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=65 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:16:35.644719Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=65 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:16:35.647416Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=65 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:16:35.649576Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=65 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:16:35.671697Z DEBUG wsnet_node::hub: stream is ready stream=67
+2026-11-09T13:16:35.770661Z DEBUG wsnet_session::engine: issued a proof round round=81 cut=80 seen=80
+2026-11-09T13:16:35.774305Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=81 cut=81
+2026-11-09T13:16:35.776816Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=797
+2026-11-09T13:16:35.778842Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=798
+2026-11-09T13:16:37.021733Z DEBUG wsnet_session::engine: issued a proof round round=82 cut=81 seen=81
+2026-11-09T13:16:37.025422Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=82 cut=82
+2026-11-09T13:16:37.027881Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=800
+2026-11-09T13:16:38.271466Z DEBUG wsnet_session::engine: issued a proof round round=83 cut=82 seen=82
+2026-11-09T13:16:38.275237Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=83 cut=83
+2026-11-09T13:16:38.279747Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=802
+2026-11-09T13:16:39.259334Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=804
+2026-11-09T13:16:39.521446Z DEBUG wsnet_session::engine: issued a proof round round=84 cut=83 seen=83
+2026-11-09T13:16:39.527817Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=84 cut=84
+2026-11-09T13:16:39.530247Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=805
+2026-11-09T13:16:40.520620Z DEBUG wsnet_session::engine: issued a proof round round=85 cut=84 seen=84
+2026-11-09T13:16:40.523992Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=85 cut=85
+2026-11-09T13:16:40.526305Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=807
+2026-11-09T13:16:41.633306Z DEBUG wsnet_node::hub: stream is ready stream=69
+2026-11-09T13:16:41.639524Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=69 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:16:41.643050Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=69 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:16:41.662593Z DEBUG wsnet_node::hub: stream is ready stream=71
+2026-11-09T13:16:41.770453Z DEBUG wsnet_session::engine: issued a proof round round=86 cut=85 seen=85
+2026-11-09T13:16:41.773782Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=86 cut=86
+2026-11-09T13:16:41.776534Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=845
+2026-11-09T13:16:41.780012Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=846
+2026-11-09T13:16:42.770851Z DEBUG wsnet_session::engine: issued a proof round round=87 cut=86 seen=86
+2026-11-09T13:16:42.774369Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=87 cut=87
+2026-11-09T13:16:42.776482Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=848
+2026-11-09T13:16:43.771025Z DEBUG wsnet_session::engine: issued a proof round round=88 cut=87 seen=87
+2026-11-09T13:16:43.774494Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=88 cut=88
+2026-11-09T13:16:43.776701Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=850
+2026-11-09T13:16:44.770788Z DEBUG wsnet_session::engine: issued a proof round round=89 cut=88 seen=88
+2026-11-09T13:16:44.777198Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=89 cut=89
+2026-11-09T13:16:44.779397Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=852
+2026-11-09T13:16:45.770594Z DEBUG wsnet_session::engine: issued a proof round round=90 cut=89 seen=89
+2026-11-09T13:16:45.773436Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=90 cut=90
+2026-11-09T13:16:45.775580Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=854
+2026-11-09T13:16:47.632040Z DEBUG wsnet_node::hub: stream is ready stream=73
+2026-11-09T13:16:47.638716Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=73 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:16:47.659722Z DEBUG wsnet_node::hub: stream is ready stream=75
+2026-11-09T13:16:47.770548Z DEBUG wsnet_session::engine: issued a proof round round=91 cut=90 seen=90
+2026-11-09T13:16:47.774027Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=91 cut=91
+2026-11-09T13:16:47.776488Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=892
+2026-11-09T13:16:47.779723Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=893
+2026-11-09T13:16:48.770579Z DEBUG wsnet_session::engine: issued a proof round round=92 cut=91 seen=91
+2026-11-09T13:16:48.773886Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=92 cut=92
+2026-11-09T13:16:48.776473Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=895
+2026-11-09T13:16:50.020790Z DEBUG wsnet_session::engine: issued a proof round round=93 cut=92 seen=92
+2026-11-09T13:16:50.023932Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=93 cut=93
+2026-11-09T13:16:50.025879Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=897
+2026-11-09T13:16:51.020882Z DEBUG wsnet_session::engine: issued a proof round round=94 cut=93 seen=93
+2026-11-09T13:16:51.024584Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=94 cut=94
+2026-11-09T13:16:51.026813Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=899
+2026-11-09T13:16:52.021937Z DEBUG wsnet_session::engine: issued a proof round round=95 cut=94 seen=94
+2026-11-09T13:16:52.025559Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=95 cut=95
+2026-11-09T13:16:52.027750Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=901
+2026-11-09T13:16:53.646959Z DEBUG wsnet_node::hub: stream is ready stream=77
+2026-11-09T13:16:53.654796Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=77 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:16:53.657373Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=77 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:16:53.659600Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=77 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:16:53.661623Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=77 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:16:53.663651Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=77 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:16:53.665470Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=77 error=control staging refused: ordinary_instance_cap
+2026-11-09T13:16:53.683978Z DEBUG wsnet_node::hub: stream is ready stream=79
+2026-11-09T13:16:53.770080Z DEBUG wsnet_session::engine: issued a proof round round=96 cut=95 seen=95
+2026-11-09T13:16:53.773618Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=96 cut=96
+2026-11-09T13:16:53.775558Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=939
+2026-11-09T13:16:53.777271Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=940
+2026-11-09T13:16:54.769983Z DEBUG wsnet_session::engine: issued a proof round round=97 cut=96 seen=96
+2026-11-09T13:16:54.773588Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=97 cut=97
+2026-11-09T13:16:54.775462Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=942
+2026-11-09T13:16:55.770193Z DEBUG wsnet_session::engine: issued a proof round round=98 cut=97 seen=97
+2026-11-09T13:16:55.773747Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=98 cut=98
+2026-11-09T13:16:55.776177Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=944
+2026-11-09T13:16:56.770916Z DEBUG wsnet_session::engine: issued a proof round round=99 cut=98 seen=98
+2026-11-09T13:16:56.774277Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=99 cut=99
+2026-11-09T13:16:56.776514Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=946
+2026-11-09T13:16:58.020989Z DEBUG wsnet_session::engine: issued a proof round round=100 cut=99 seen=99
+2026-11-09T13:16:58.024183Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=100 cut=100
+2026-11-09T13:16:58.026305Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=948
+2026-11-09T13:16:59.632989Z DEBUG wsnet_node::hub: stream is ready stream=81
+2026-11-09T13:16:59.770804Z DEBUG wsnet_session::engine: issued a proof round round=101 cut=100 seen=100
+2026-11-09T13:16:59.800479Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=101 cut=101
+2026-11-09T13:16:59.802638Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=954
+2026-11-09T13:16:59.804745Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=955
+2026-11-09T13:17:00.770816Z DEBUG wsnet_session::engine: issued a proof round round=102 cut=101 seen=101
+2026-11-09T13:17:00.774218Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=102 cut=102
+2026-11-09T13:17:00.776202Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=957
+2026-11-09T13:17:01.771594Z DEBUG wsnet_session::engine: issued a proof round round=103 cut=102 seen=102
+2026-11-09T13:17:01.775588Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=103 cut=103
+2026-11-09T13:17:01.778027Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=958
+2026-11-09T13:17:02.770985Z DEBUG wsnet_session::engine: issued a proof round round=104 cut=103 seen=103
+2026-11-09T13:17:02.774308Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=104 cut=104
+2026-11-09T13:17:02.776241Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=960
+2026-11-09T13:17:03.770930Z DEBUG wsnet_session::engine: issued a proof round round=105 cut=104 seen=104
+2026-11-09T13:17:03.775015Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=loopback-hub round=105 cut=105
+2026-11-09T13:17:03.777382Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=962
+2026-11-09T13:17:53.771113Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=964
+2026-11-09T13:19:04.271003Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=965
+2026-11-09T13:20:16.286279Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=966
+2026-11-09T13:21:02.284527Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=967
+2026-11-09T13:22:10.296661Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=968
+2026-11-09T13:22:58.796507Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=969
+2026-11-09T13:23:46.797897Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=970
+2026-11-09T13:24:59.296969Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=971
+2026-11-09T13:25:47.297475Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=972
+2026-11-09T13:26:42.297421Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=973
+2026-11-09T13:27:32.801843Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=974
+2026-11-09T13:28:23.303646Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=975

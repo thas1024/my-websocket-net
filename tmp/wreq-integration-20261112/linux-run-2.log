@@ -1,0 +1,2 @@
+{"name": "node-lib", "args": ["cargo", "+1.88.0", "test", "--locked", "--offline", "-j2", "-p", "wsnet-node", "--lib"], "native": 0, "seconds": 124.20334482192993, "source_unchanged": true}
+{"name": "carriers", "args": ["cargo", "+1.88.0", "test", "--locked", "--offline", "-j2", "-p", "wsnet-node", "--test", "tls_front", "--test", "ws_carrier", "--test", "recovery", "--test", "carrier_grace", "--test", "post_lanes", "--test", "supervisor"], "native": 101, "seconds": 64.58314990997314, "source_unchanged": true}

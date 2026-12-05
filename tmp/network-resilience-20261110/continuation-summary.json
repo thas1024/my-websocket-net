@@ -1,0 +1,194 @@
+{
+  "continuous": {
+    "old_flow_eof_seconds": 12.977789640426636,
+    "blocked_new_socks_reply": "05050001000000000000",
+    "target_active_while_blocked": 0,
+    "blocked_seconds": 35.04707169532776,
+    "recovered_bytes": 262144,
+    "passed": true
+  },
+  "linux_gates": [
+    {
+      "name": "node-lib",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "-p",
+        "wsnet-node",
+        "--lib"
+      ],
+      "native": 0,
+      "seconds": 27.46200966835022
+    },
+    {
+      "name": "real-carriers",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "-p",
+        "wsnet-node",
+        "--test",
+        "recovery",
+        "--test",
+        "carrier_grace",
+        "--test",
+        "ws_carrier",
+        "--test",
+        "tls_front",
+        "--test",
+        "post_lanes",
+        "--test",
+        "supervisor"
+      ],
+      "native": 0,
+      "seconds": 124.9778950214386
+    },
+    {
+      "name": "strict-lint",
+      "command": [
+        "cargo",
+        "clippy",
+        "--locked",
+        "--offline",
+        "-p",
+        "wsnet-node",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "native": 0,
+      "seconds": 17.32123374938965
+    },
+    {
+      "name": "msrv",
+      "command": [
+        "cargo",
+        "+1.88.0",
+        "check",
+        "--locked",
+        "--offline",
+        "-p",
+        "wsnet-node",
+        "--all-targets"
+      ],
+      "native": 0,
+      "seconds": 82.61299514770508
+    },
+    {
+      "name": "release",
+      "command": [
+        "cargo",
+        "build",
+        "--locked",
+        "--offline",
+        "--release",
+        "-p",
+        "wsnet"
+      ],
+      "native": 0,
+      "seconds": 142.36632871627808
+    }
+  ],
+  "windows_release_native": 0,
+  "windows_sha256": "57f0c2460bc673509c3e6a2e49dc93bc89a93555187a45235bd22322bed38a5b",
+  "linux_sha256": "a95d0ce5b9f3de0c44da429c71d755a2da8695072ffde34f4e9ee8007ce80647",
+  "remote": {
+    "stamp": "20261110-171548",
+    "client_before": "e788676b6843316f8b135dae235648b78d6951fe98a905ec60e3372598a1b9d2",
+    "client_after": "57f0c2460bc673509c3e6a2e49dc93bc89a93555187a45235bd22322bed38a5b",
+    "client_backup": "C:\\Users\\Administrator\\wsnet\\wsnet.exe.bak-20261110-171548",
+    "client_pid": 14916,
+    "initial": {
+      "counters": {
+        "bytes_received": null,
+        "bytes_sent": null,
+        "control_requests": 1,
+        "forwards_active": 0,
+        "services_published": 0,
+        "streams_open": 0
+      },
+      "daemon": "running",
+      "endpoint": "wsnet-control-Administrator",
+      "hubs": [
+        {
+          "hub_id": "hub-a",
+          "state": "ready"
+        }
+      ],
+      "node_id": "local-1",
+      "schema": "wsnet.status/v1",
+      "unavailable": [
+        "counters.bytes_sent",
+        "counters.bytes_received"
+      ],
+      "unavailable_reason": "no carrier byte accounting producer in this build",
+      "uptime_secs": 0
+    },
+    "after_idle": {
+      "counters": {
+        "bytes_received": null,
+        "bytes_sent": null,
+        "control_requests": 236,
+        "forwards_active": 0,
+        "services_published": 0,
+        "streams_open": 0
+      },
+      "daemon": "running",
+      "endpoint": "wsnet-control-Administrator",
+      "hubs": [
+        {
+          "hub_id": "hub-a",
+          "state": "ready"
+        }
+      ],
+      "node_id": "local-1",
+      "schema": "wsnet.status/v1",
+      "unavailable": [
+        "counters.bytes_sent",
+        "counters.bytes_received"
+      ],
+      "unavailable_reason": "no carrier byte accounting producer in this build",
+      "uptime_secs": 120
+    },
+    "business_native": 1,
+    "final": {
+      "counters": {
+        "bytes_received": null,
+        "bytes_sent": null,
+        "control_requests": 253,
+        "forwards_active": 0,
+        "services_published": 0,
+        "streams_open": 0
+      },
+      "daemon": "running",
+      "endpoint": "wsnet-control-Administrator",
+      "hubs": [
+        {
+          "hub_id": "hub-a",
+          "state": "degraded"
+        }
+      ],
+      "node_id": "local-1",
+      "schema": "wsnet.status/v1",
+      "unavailable": [
+        "counters.bytes_sent",
+        "counters.bytes_received"
+      ],
+      "unavailable_reason": "no carrier byte accounting producer in this build",
+      "uptime_secs": 127
+    },
+    "passed": false,
+    "error": "AssertionError('remote original business failure')"
+  },
+  "remote_states": {
+    "ready": 244,
+    "degraded": 5
+  },
+  "pre_receipt_input_drift": [],
+  "status": "remote FAIL; downstream stopped; NO-GO retained"
+}

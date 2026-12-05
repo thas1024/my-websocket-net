@@ -1,0 +1,10 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.19s
+     Running tests/r08_residency_fairness.rs (/root/wsnet-a1-selfcheck-20261108-Mme8hK/target/debug/deps/r08_residency_fairness-2d89e367213723a4)
+
+running 1 test
+test r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline ... R08 CONTROL saturated samples=[ControlSample { enqueue_to_peer: 32.639122ms, command_to_peer: 35.689674ms }, ControlSample { enqueue_to_peer: 4.671301ms, command_to_peer: 5.424629ms }, ControlSample { enqueue_to_peer: 7.392028ms, command_to_peer: 18.415678ms }]
+R08 PACING A=PacedWriteStats { written: 950272, partial_writes: 0, timeouts: 0, window_waits: 462, peak_in_flight: 131072 } B=PacedWriteStats { written: 929792, partial_writes: 0, timeouts: 0, window_waits: 459, peak_in_flight: 131072 }
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 1.89s
+

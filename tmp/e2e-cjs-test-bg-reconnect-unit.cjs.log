@@ -1,0 +1,177 @@
+TAP version 13
+# Subtest: Stop fences a deferred core load; it cannot create a late link
+ok 1 - Stop fences a deferred core load; it cannot create a late link
+  ---
+  duration_ms: 15.8619
+  type: 'test'
+  ...
+# Subtest: Stop during connect cancels the result and ignores late state callbacks
+not ok 2 - Stop during connect cancels the result and ignores late state callbacks
+  ---
+  duration_ms: 5.3712
+  type: 'test'
+  location: 'C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\web\\e2e\\test-bg-reconnect-unit.cjs:186:1'
+  failureType: 'testCodeFailure'
+  error: "Cannot read properties of undefined (reading 'opts')"
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    TestContext.<anonymous> (C:\Users\Administrator\Desktop\workspace\my-websocket-net\web\e2e\test-bg-reconnect-unit.cjs:195:17)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: a new start wins over a superseded pending connect and failed links are closed
+not ok 3 - a new start wins over a superseded pending connect and failed links are closed
+  ---
+  duration_ms: 7.3511
+  type: 'test'
+  location: 'C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\web\\e2e\\test-bg-reconnect-unit.cjs:203:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    false !== true
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (C:\Users\Administrator\Desktop\workspace\my-websocket-net\web\e2e\test-bg-reconnect-unit.cjs:209:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: the shipped offscreen document contains the retry policy
+ok 4 - the shipped offscreen document contains the retry policy
+  ---
+  duration_ms: 1.3422
+  type: 'test'
+  ...
+# Subtest: a lost carrier schedules a bounded jittered retry and recovers on the same config
+not ok 5 - a lost carrier schedules a bounded jittered retry and recovers on the same config
+  ---
+  duration_ms: 3.7308
+  type: 'test'
+  location: 'C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\web\\e2e\\test-bg-reconnect-unit.cjs:236:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    the hand-over must succeed: "createBrowserServices is not defined"
+    
+    false !== true
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (C:\Users\Administrator\Desktop\workspace\my-websocket-net\web\e2e\test-bg-reconnect-unit.cjs:239:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: a post-Ready transport error schedules recovery even without a later close event
+not ok 6 - a post-Ready transport error schedules recovery even without a later close event
+  ---
+  duration_ms: 1.4985
+  type: 'test'
+  location: 'C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\web\\e2e\\test-bg-reconnect-unit.cjs:251:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    false !== true
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (C:\Users\Administrator\Desktop\workspace\my-websocket-net\web\e2e\test-bg-reconnect-unit.cjs:253:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: repeated failures grow the delay and stay inside the 30s ceiling
+not ok 7 - repeated failures grow the delay and stay inside the 30s ceiling
+  ---
+  duration_ms: 1.6329
+  type: 'test'
+  location: 'C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\web\\e2e\\test-bg-reconnect-unit.cjs:261:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    false !== true
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (C:\Users\Administrator\Desktop\workspace\my-websocket-net\web\e2e\test-bg-reconnect-unit.cjs:264:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: a refusal naming our credential is terminal: never retried
+not ok 8 - a refusal naming our credential is terminal: never retried
+  ---
+  duration_ms: 10.1536
+  type: 'test'
+  location: 'C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\web\\e2e\\test-bg-reconnect-unit.cjs:278:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    the refused attempt is never repeated
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (C:\Users\Administrator\Desktop\workspace\my-websocket-net\web\e2e\test-bg-reconnect-unit.cjs:283:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: a generic handshake failure is retryable; only typed auth/config errors are terminal
+ok 9 - a generic handshake failure is retryable; only typed auth/config errors are terminal
+  ---
+  duration_ms: 2.7252
+  type: 'test'
+  ...
+# Subtest: the retry budget ends with a stated verdict instead of spinning forever
+ok 10 - the retry budget ends with a stated verdict instead of spinning forever
+  ---
+  duration_ms: 1.0996
+  type: 'test'
+  ...
+# Subtest: stop cancels a pending retry and leaves no timer behind
+not ok 11 - stop cancels a pending retry and leaves no timer behind
+  ---
+  duration_ms: 2.6823
+  type: 'test'
+  location: 'C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\web\\e2e\\test-bg-reconnect-unit.cjs:307:1'
+  failureType: 'testCodeFailure'
+  error: 'a retry was pending'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (C:\Users\Administrator\Desktop\workspace\my-websocket-net\web\e2e\test-bg-reconnect-unit.cjs:310:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 4
+# fail 7
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 64.9332

@@ -1,0 +1,34 @@
+{
+  "report": {
+    "hidden": false,
+    "kind": "本机客户端 · client.toml",
+    "overlayPath": "client-e2e/client.overlay.json",
+    "rowCount": 52,
+    "editableCount": 22,
+    "tagCounts": {
+      "TOML": 23,
+      "overlay": 3,
+      "TOML 固定": 26
+    },
+    "dirty": "当前 overlay 有 3 项覆盖",
+    "saveDisabled": true,
+    "sample": [
+      "acl = [] [TOML]",
+      "browser_exit.http_ports = 80, 443, 8080, 8443 [TOML]",
+      "browser_exit.max_body_bytes = 8388608 [TOML]",
+      "browser_exit.ws = on [overlay]",
+      "client.allow_from =  [TOML]",
+      "client.allow_node_address =  [TOML]"
+    ]
+  },
+  "consoleErrors": []
+}
+{
+  "edit": {
+    "field": "client.socks_listen",
+    "dirtyAfterEdit": "1 项未保存",
+    "saveEnabledAfterEdit": true,
+    "status": "client.socks_listen: `127.0.0.1:184751` is not a `host:port` address",
+    "dirtyAfterSave": "1 项未保存"
+  }
+}

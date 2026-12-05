@@ -1,0 +1,4 @@
+2026-11-01T03:09:07.581916Z  INFO wsnet::hub: wsnet Hub listening; nginx is expected to terminate TLS in front of this address hub="hub-a" listen=127.0.0.1:18471
+2026-11-01T03:09:07.583082Z  INFO wsnet::hub: the built-in browser client and downloads are served under /portal/ and /download/
+2026-11-01T03:09:07.585388Z  INFO wsnet::hub: the management page is served here; it is not reachable from the client port address=127.0.0.1:18472
+2026-11-01T03:09:07.585642Z  INFO wsnet_hub::admin: the management page is listening; it is a separate port with a separate credential admin=Some(127.0.0.1:18472)

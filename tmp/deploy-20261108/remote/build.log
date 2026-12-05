@@ -1,0 +1,24 @@
+PRE_BUILD_SOURCE_HASHES_OK 380
+   Compiling wsnet-limits v0.2.0 (/root/wsnet-acceptance-20261108/crates/wsnet-limits)
+   Compiling wsnet-hub v0.2.0 (/root/wsnet-acceptance-20261108/crates/wsnet-hub)
+   Compiling wsnet-protocol v0.2.0 (/root/wsnet-acceptance-20261108/crates/wsnet-protocol)
+   Compiling wsnet-stream v0.2.0 (/root/wsnet-acceptance-20261108/crates/wsnet-stream)
+   Compiling wsnet-routing v0.2.0 (/root/wsnet-acceptance-20261108/crates/wsnet-routing)
+   Compiling wsnet-transport v0.2.0 (/root/wsnet-acceptance-20261108/crates/wsnet-transport)
+   Compiling wsnet-config v0.2.0 (/root/wsnet-acceptance-20261108/crates/wsnet-config)
+   Compiling wsnet-auth-store v0.2.0 (/root/wsnet-acceptance-20261108/crates/wsnet-auth-store)
+   Compiling wsnet-operation v0.2.0 (/root/wsnet-acceptance-20261108/crates/wsnet-operation)
+   Compiling wsnet-crypto v0.2.0 (/root/wsnet-acceptance-20261108/crates/wsnet-crypto)
+   Compiling wsnet-session v0.2.0 (/root/wsnet-acceptance-20261108/crates/wsnet-session)
+   Compiling wsnet-registry v0.2.0 (/root/wsnet-acceptance-20261108/crates/wsnet-registry)
+   Compiling wsnet-socks v0.2.0 (/root/wsnet-acceptance-20261108/crates/wsnet-socks)
+   Compiling wsnet-forward v0.2.0 (/root/wsnet-acceptance-20261108/crates/wsnet-forward)
+   Compiling wsnet-site v0.2.0 (/root/wsnet-acceptance-20261108/crates/wsnet-site)
+   Compiling wsnet-node v0.2.0 (/root/wsnet-acceptance-20261108/crates/wsnet-node)
+   Compiling wsnet-control v0.2.0 (/root/wsnet-acceptance-20261108/crates/wsnet-control)
+   Compiling wsnet v0.2.0 (/root/wsnet-acceptance-20261108/bins/wsnet)
+    Finished `release` profile [optimized] target(s) in 2m 45s
+LINUX_RELEASE_EXIT=0
+e2d3255ce4f932e334184ef9f7f64a8291b8d15b30ed7e5ea1fbe14ef52b187d  target/release/wsnet
+3c161baec721d40f0973f4f63ce1049a815f05487c7ac8396b608d80edd6d4dc  web/portal/pkg-web/wsnet_web_bg.wasm
+POST_BUILD_SOURCE_HASHES_OK 380

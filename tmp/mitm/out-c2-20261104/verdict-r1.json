@@ -1,0 +1,264 @@
+{
+  "sample": "out-c2-20261104",
+  "role": "subject",
+  "verdict_version": "r1-calibrated-20261105",
+  "overall": "未达标",
+  "views": {
+    "①": "未达标",
+    "②": "未达标",
+    "③": "未达标"
+  },
+  "counts": {
+    "PASS": 6,
+    "N/A": 2,
+    "FAIL": 11,
+    "UNDETERMINED": 1,
+    "DEFERRED": 1
+  },
+  "items": [
+    {
+      "id": "V2-1",
+      "view": "②",
+      "name": "越界头名数",
+      "value": 0,
+      "threshold": "== 0",
+      "status": "PASS",
+      "n": 675,
+      "note": "",
+      "baseline": 0
+    },
+    {
+      "id": "V2-2",
+      "view": "②",
+      "name": "头名/头值产品名痕迹",
+      "value": 0,
+      "threshold": "== 0（域名类头除外）",
+      "status": "PASS",
+      "n": 675,
+      "note": "",
+      "baseline": 0
+    },
+    {
+      "id": "V2-7",
+      "view": "②",
+      "name": "域名产品名（R5 部署侧）",
+      "value": "N/A",
+      "threshold": "—",
+      "status": "N/A",
+      "n": 675,
+      "note": "命中 678 次；§4 R5 是 DNS/证书决策，单独记账，不混入代码验收",
+      "baseline": "N/A"
+    },
+    {
+      "id": "V2-3",
+      "view": "②",
+      "name": "旧 gate 头 / Bearer 形态",
+      "value": "old=0, bearer=671, unique=1",
+      "threshold": "old==0 且全部 Bearer 三段",
+      "status": "PASS",
+      "n": 675,
+      "note": "",
+      "baseline": "N/A"
+    },
+    {
+      "id": "V2-8",
+      "view": "②",
+      "name": "Bearer 令牌跨会话差异",
+      "value": "own=1, peer=1, overlap=0",
+      "threshold": "两会话令牌集合不相交",
+      "status": "PASS",
+      "n": 2,
+      "note": "",
+      "baseline": "N/A"
+    },
+    {
+      "id": "V2-4",
+      "view": "②",
+      "name": "首行头为 host 的比例",
+      "value": 0.0,
+      "threshold": ">= 0.95（§3.2 基线 7/7）",
+      "status": "FAIL",
+      "n": 675,
+      "note": "top=[('cookie', 671), ('user-agent', 4)]",
+      "baseline": 1.0
+    },
+    {
+      "id": "V2-5a",
+      "view": "②",
+      "name": "UA-CH / Connection 最低齐备率",
+      "value": 0.0,
+      "threshold": ">= 0.95",
+      "status": "FAIL",
+      "n": 675,
+      "note": "{\"sec-ch-ua\": 0.0, \"sec-ch-ua-mobile\": 0.0, \"sec-ch-ua-platform\": 0.0, \"connection\": 0.0}",
+      "baseline": 1.0
+    },
+    {
+      "id": "V2-5b",
+      "view": "②",
+      "name": "UA-CH 版本与钉死 UA 一致",
+      "value": "ua=[156], ch=[]",
+      "threshold": "UA 主版本出现在 sec-ch-ua",
+      "status": "UNDETERMINED",
+      "n": 0,
+      "note": "缺 sec-ch-ua 时 N=0 → 证据不足",
+      "baseline": "ua=[156], ch=[8, 156]"
+    },
+    {
+      "id": "V2-5c",
+      "view": "②",
+      "name": "accept-encoding 协商",
+      "value": "N/A",
+      "threshold": "—",
+      "status": "N/A",
+      "n": 675,
+      "note": "实测齐备率 0.00；§9「h2/gzip 不重新立项」+ R1-b「不接受假声明」：当前 reqwest 无 gzip/br/zstd 解压 feature，声明却不能解码会破坏 carrier decode，故已裁决不补、不作验收项",
+      "baseline": "N/A"
+    },
+    {
+      "id": "V2-6",
+      "view": "②",
+      "name": "Cookie 形态（sid + session 证明）",
+      "value": "sid=674/674, session=670/670, bootstrap_exempt=1",
+      "threshold": "壳带 sid、载体带 session（豁免 Auth bootstrap）",
+      "status": "PASS",
+      "n": 674,
+      "note": "",
+      "baseline": "N/A"
+    },
+    {
+      "id": "V1-1",
+      "view": "①",
+      "name": "ClientHello 尺寸中位数 (B)",
+      "value": 552,
+      "threshold": "每条 1790–2125 B（§3.2 基线区间）",
+      "status": "FAIL",
+      "n": 9,
+      "note": "sizes=[253, 253, 552, 552, 253, 552, 552, 253]",
+      "baseline": 2125
+    },
+    {
+      "id": "V1-2",
+      "view": "①",
+      "name": "ClientHello 扩展数",
+      "value": [
+        11,
+        11,
+        11,
+        11,
+        11,
+        11,
+        11,
+        11
+      ],
+      "threshold": "每条 18–19（§3.2 基线）",
+      "status": "FAIL",
+      "n": 9,
+      "note": "",
+      "baseline": [
+        18,
+        19,
+        19
+      ]
+    },
+    {
+      "id": "V1-3",
+      "view": "①",
+      "name": "含 GREASE 的 ClientHello 数",
+      "value": "0/9",
+      "threshold": "全部含",
+      "status": "FAIL",
+      "n": 9,
+      "note": "",
+      "baseline": "3/3"
+    },
+    {
+      "id": "V1-4",
+      "view": "①",
+      "name": "含 PQ (0x11ec) 的 ClientHello 数",
+      "value": "0/9",
+      "threshold": "全部含",
+      "status": "FAIL",
+      "n": 9,
+      "note": "",
+      "baseline": "3/3"
+    },
+    {
+      "id": "V1-5",
+      "view": "①",
+      "name": "每连接最长静默中位数 (ms)",
+      "value": 977,
+      "threshold": ">= 10000（§2；基线 59317 / 60002 ms (N=3, §3.2)）",
+      "status": "FAIL",
+      "n": 9,
+      "note": "idles=[20031, 1006, 979, 979, 977, 967]；阈值按 §2 取下限，基线锚用于量级对照，不放宽",
+      "baseline": 59317
+    },
+    {
+      "id": "V3-1",
+      "view": "③",
+      "name": "上行记录长度熵 (bit)",
+      "value": 2.057,
+      "threshold": "§2 标记「阈值待重定、先补证据」",
+      "status": "DEFERRED",
+      "n": 685,
+      "note": "主判据暂由 V3-2 / V3-3 承担；§3.2 基线仅 N=10（2.646 bit）且场景不同量级，不得直接比较；待 P0′ 持续活跃浏览基线后重定",
+      "baseline": 2.646
+    },
+    {
+      "id": "V3-2",
+      "view": "③",
+      "name": "上行前 3 长度值占比",
+      "value": 0.898,
+      "threshold": "<= 0.60（§3.2 基线锚）",
+      "status": "FAIL",
+      "n": 685,
+      "note": "",
+      "baseline": 0.6
+    },
+    {
+      "id": "V3-3",
+      "view": "③",
+      "name": "POST 请求体去重尺寸数",
+      "value": 10,
+      "threshold": ">= 20（§2「显著下降」）",
+      "status": "FAIL",
+      "n": 670,
+      "note": "C2 主样本为 10；基线无 POST，此项靠主判据自身收敛",
+      "baseline": 0
+    },
+    {
+      "id": "V3-4",
+      "view": "③",
+      "name": "下行 >5 KB 记录数",
+      "value": "1 条 / 最大 5147 B",
+      "threshold": ">= 1（§2；基线 1299 条 16401 B）",
+      "status": "PASS",
+      "n": 1367,
+      "note": "按 §2「出现 >5 KB 响应」口径判定；但本次量级远低于 §3.2 基线的连续 16401 B 满记录，不构成「大流量段证据」，该项仍需 ≥100 KiB 下载场景单独取证",
+      "baseline": "1299 条 / 最大 16401 B"
+    },
+    {
+      "id": "V3-5",
+      "view": "③",
+      "name": "每连接最大在途请求",
+      "value": 1,
+      "threshold": ">= 2（无逐条锁步）",
+      "status": "FAIL",
+      "n": 9,
+      "note": "",
+      "baseline": 2
+    },
+    {
+      "id": "V3-6",
+      "view": "③",
+      "name": "重连间隔抖动（窄带外比例）",
+      "value": 0.167,
+      "threshold": ">= 0.40（N>=5，无稳定周期）",
+      "status": "FAIL",
+      "n": 6,
+      "note": "gaps=[49568, 49996, 48331, 48820, 48715, 15146]；相对中位数 ±20% 带只识别单一周期",
+      "baseline": 0.0
+    }
+  ]
+}

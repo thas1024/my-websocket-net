@@ -1,0 +1,74 @@
+{
+  "before": {
+    "ProcessId": 16828,
+    "ExecutablePath": "C:\\Users\\Administrator\\wsnet\\wsnet.exe",
+    "CommandLine": "C:\\Users\\Administrator\\wsnet\\wsnet.exe run --config C:\\Users\\Administrator\\wsnet\\client.toml",
+    "CreationDate": "/Date(1794400032789)/"
+  },
+  "before_status": {
+    "counters": {
+      "bytes_received": null,
+      "bytes_sent": null,
+      "control_requests": 1,
+      "forwards_active": 0,
+      "services_published": 0,
+      "streams_open": 0
+    },
+    "daemon": "running",
+    "endpoint": "wsnet-control-Administrator",
+    "hubs": [
+      {
+        "hub_id": "hub-a",
+        "state": "ready"
+      }
+    ],
+    "node_id": "local-1",
+    "schema": "wsnet.status/v1",
+    "unavailable": [
+      "counters.bytes_sent",
+      "counters.bytes_received"
+    ],
+    "unavailable_reason": "no carrier byte accounting producer in this build",
+    "uptime_secs": 1496
+  },
+  "backup": "C:\\Users\\Administrator\\wsnet\\wsnet.exe.bak-fetch-context-20261111-205209",
+  "old_sha256": "57f0c2460bc673509c3e6a2e49dc93bc89a93555187a45235bd22322bed38a5b",
+  "new_sha256": "c8fa055c2a6a140a752686cbf818477691320d2b979b85d449b3877cbf60acb5",
+  "config_sha256": "87111e206ba4b2fdf85101ec20090d3ba02bca5dba3ca7c82a05800b1c77cf0e",
+  "started": "2026-11-11T20:52:09.739756+08:00",
+  "new_pid": 20804,
+  "after": {
+    "ProcessId": 20804,
+    "ExecutablePath": "C:\\Users\\Administrator\\wsnet\\wsnet.exe",
+    "CommandLine": "C:\\Users\\Administrator\\wsnet\\wsnet.exe run --config C:\\Users\\Administrator\\wsnet\\client.toml",
+    "CreationDate": "/Date(1794401532384)/"
+  },
+  "after_status": {
+    "counters": {
+      "bytes_received": null,
+      "bytes_sent": null,
+      "control_requests": 1,
+      "forwards_active": 0,
+      "services_published": 0,
+      "streams_open": 0
+    },
+    "daemon": "running",
+    "endpoint": "wsnet-control-Administrator",
+    "hubs": [
+      {
+        "hub_id": "hub-a",
+        "state": "ready"
+      }
+    ],
+    "node_id": "local-1",
+    "schema": "wsnet.status/v1",
+    "unavailable": [
+      "counters.bytes_sent",
+      "counters.bytes_received"
+    ],
+    "unavailable_reason": "no carrier byte accounting producer in this build",
+    "uptime_secs": 0
+  },
+  "config_unchanged": true,
+  "passed": true
+}

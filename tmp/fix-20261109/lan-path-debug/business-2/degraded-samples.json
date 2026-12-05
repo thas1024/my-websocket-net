@@ -1,0 +1,176 @@
+[
+  {
+    "at": 1794217398.0189638,
+    "state": {
+      "counters": {
+        "bytes_received": null,
+        "bytes_sent": null,
+        "control_requests": 262,
+        "forwards_active": 0,
+        "services_published": 0,
+        "streams_open": 1
+      },
+      "daemon": "running",
+      "endpoint": "wsnet-control-Administrator",
+      "hubs": [
+        {
+          "hub_id": "hub-a",
+          "state": "degraded"
+        }
+      ],
+      "node_id": "local-1",
+      "schema": "wsnet.status/v1",
+      "unavailable": [
+        "counters.bytes_sent",
+        "counters.bytes_received"
+      ],
+      "unavailable_reason": "no carrier byte accounting producer in this build",
+      "uptime_secs": 139
+    }
+  },
+  {
+    "at": 1794217398.5538757,
+    "state": {
+      "counters": {
+        "bytes_received": null,
+        "bytes_sent": null,
+        "control_requests": 263,
+        "forwards_active": 0,
+        "services_published": 0,
+        "streams_open": 1
+      },
+      "daemon": "running",
+      "endpoint": "wsnet-control-Administrator",
+      "hubs": [
+        {
+          "hub_id": "hub-a",
+          "state": "degraded"
+        }
+      ],
+      "node_id": "local-1",
+      "schema": "wsnet.status/v1",
+      "unavailable": [
+        "counters.bytes_sent",
+        "counters.bytes_received"
+      ],
+      "unavailable_reason": "no carrier byte accounting producer in this build",
+      "uptime_secs": 139
+    }
+  },
+  {
+    "at": 1794217399.0897512,
+    "state": {
+      "counters": {
+        "bytes_received": null,
+        "bytes_sent": null,
+        "control_requests": 264,
+        "forwards_active": 0,
+        "services_published": 0,
+        "streams_open": 1
+      },
+      "daemon": "running",
+      "endpoint": "wsnet-control-Administrator",
+      "hubs": [
+        {
+          "hub_id": "hub-a",
+          "state": "degraded"
+        }
+      ],
+      "node_id": "local-1",
+      "schema": "wsnet.status/v1",
+      "unavailable": [
+        "counters.bytes_sent",
+        "counters.bytes_received"
+      ],
+      "unavailable_reason": "no carrier byte accounting producer in this build",
+      "uptime_secs": 140
+    }
+  },
+  {
+    "at": 1794217399.6285176,
+    "state": {
+      "counters": {
+        "bytes_received": null,
+        "bytes_sent": null,
+        "control_requests": 265,
+        "forwards_active": 0,
+        "services_published": 0,
+        "streams_open": 1
+      },
+      "daemon": "running",
+      "endpoint": "wsnet-control-Administrator",
+      "hubs": [
+        {
+          "hub_id": "hub-a",
+          "state": "degraded"
+        }
+      ],
+      "node_id": "local-1",
+      "schema": "wsnet.status/v1",
+      "unavailable": [
+        "counters.bytes_sent",
+        "counters.bytes_received"
+      ],
+      "unavailable_reason": "no carrier byte accounting producer in this build",
+      "uptime_secs": 140
+    }
+  },
+  {
+    "at": 1794217400.1632493,
+    "state": {
+      "counters": {
+        "bytes_received": null,
+        "bytes_sent": null,
+        "control_requests": 266,
+        "forwards_active": 0,
+        "services_published": 0,
+        "streams_open": 1
+      },
+      "daemon": "running",
+      "endpoint": "wsnet-control-Administrator",
+      "hubs": [
+        {
+          "hub_id": "hub-a",
+          "state": "degraded"
+        }
+      ],
+      "node_id": "local-1",
+      "schema": "wsnet.status/v1",
+      "unavailable": [
+        "counters.bytes_sent",
+        "counters.bytes_received"
+      ],
+      "unavailable_reason": "no carrier byte accounting producer in this build",
+      "uptime_secs": 141
+    }
+  },
+  {
+    "at": 1794217400.6959374,
+    "state": {
+      "counters": {
+        "bytes_received": null,
+        "bytes_sent": null,
+        "control_requests": 267,
+        "forwards_active": 0,
+        "services_published": 0,
+        "streams_open": 1
+      },
+      "daemon": "running",
+      "endpoint": "wsnet-control-Administrator",
+      "hubs": [
+        {
+          "hub_id": "hub-a",
+          "state": "degraded"
+        }
+      ],
+      "node_id": "local-1",
+      "schema": "wsnet.status/v1",
+      "unavailable": [
+        "counters.bytes_sent",
+        "counters.bytes_received"
+      ],
+      "unavailable_reason": "no carrier byte accounting producer in this build",
+      "uptime_secs": 141
+    }
+  }
+]

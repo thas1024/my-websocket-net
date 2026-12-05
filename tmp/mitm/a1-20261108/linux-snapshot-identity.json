@@ -1,0 +1,81 @@
+{
+  "kind": "uncommitted-self-check-snapshot-not-release",
+  "baseHead": "f9e318aac3a4a238ad2cb5d14f60199e97df9252",
+  "overlay": [
+    {
+      "path": "AGENTS.md",
+      "bytes": 19832,
+      "sha256": "75411ac4d9e2d84636c790adf580b8fa5d7da70b61788bf575ba762280d5edff"
+    },
+    {
+      "path": "crates/wsnet-hub/src/server.rs",
+      "bytes": 110402,
+      "sha256": "f39542c8f2ac9499e334af285d91a7dc9a4cf65e67a99e52c368ac1ba9a13fa1"
+    },
+    {
+      "path": "crates/wsnet-node/src/gate.rs",
+      "bytes": 6457,
+      "sha256": "8fe5e4ec305937f5fb1c2a4f9e4e1b707d6ddbb267fd5d21fd3af9ec9fadc452"
+    },
+    {
+      "path": "crates/wsnet-node/src/hub.rs",
+      "bytes": 261185,
+      "sha256": "24789d243da88a87ef412adcca65b403d9f20b66c99d28a47790f9a7f5784d87"
+    },
+    {
+      "path": "crates/wsnet-node/src/node.rs",
+      "bytes": 94994,
+      "sha256": "09b559f96bcede190dac4e5ab44b000f575fe06f7d1ac4e3d8a99bbac5efddc7"
+    },
+    {
+      "path": "crates/wsnet-session/src/engine.rs",
+      "bytes": 556477,
+      "sha256": "ba22936081dac9f8e3505d91c9807873fab99a540920802073d569f3a0e7ba19"
+    },
+    {
+      "path": "crates/wsnet-session/tests/r2_dual_clocks.rs",
+      "bytes": 12526,
+      "sha256": "5d2b65d2f7cb0334768f46c6534fb225b9fe04485b4c25fb9b3a3bb5e0b30864"
+    },
+    {
+      "path": "docs/DEVELOPMENT-PLAN.md",
+      "bytes": 1235001,
+      "sha256": "51062ccf6de7d0899d95292db4e96078f2e1d703e89dc7d3baae91dd1bf7d417"
+    },
+    {
+      "path": "web/extension/pkg/wsnet_web_bg.wasm",
+      "bytes": 604384,
+      "sha256": "29b94eb3c72c316c309a8e5a11f627df115766e8938914b65f2fd27ac27c4f31"
+    },
+    {
+      "path": "web/portal/main.js",
+      "bytes": 51978,
+      "sha256": "84184b9486b069ee0584200ec2802c9e242391564f42edb19e924d81c35bd3b4"
+    },
+    {
+      "path": "web/portal/pkg-web/wsnet_web_bg.wasm",
+      "bytes": 604384,
+      "sha256": "29b94eb3c72c316c309a8e5a11f627df115766e8938914b65f2fd27ac27c4f31"
+    },
+    {
+      "path": "web/portal/pkg/wsnet_web_bg.wasm",
+      "bytes": 604384,
+      "sha256": "29b94eb3c72c316c309a8e5a11f627df115766e8938914b65f2fd27ac27c4f31"
+    },
+    {
+      "path": "crates/wsnet-node/tests/r2_native_idle.rs",
+      "bytes": 5087,
+      "sha256": "2d048a1de708128dd5c11f8db35b8cdb8ddcbd19797c81443a42a29fd97bfec1"
+    },
+    {
+      "path": "crates/wsnet-web/tests/r2_wasm_idle_uplink.rs",
+      "bytes": 4279,
+      "sha256": "3ec5c3b43aad8bd6e0fb532caec6c64b899957efcfbe8ce8303335fd90b5d246"
+    },
+    {
+      "path": "web/e2e/test-portal-idle.cjs",
+      "bytes": 13899,
+      "sha256": "6755c9a031f851bc1824cb8788f7b92fc8697d02f0956e18409538db05475e1a"
+    }
+  ]
+}

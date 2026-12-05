@@ -1,0 +1,37 @@
+
+running 15 tests
+test a_hub_that_retires_the_target_ahead_of_the_node_close_is_rejected - should panic ... ok
+test a_tick_phase_inside_the_cross_endpoint_tolerance_is_accepted ... ok
+test fault_proxy::tests::sha256_known_answers ... ok
+test fault_proxy::tests::sse_http_chunks_are_decoded_before_event_filtering ... ok
+test fault_proxy::tests::withheld_reframer_finds_event_boundaries ... ok
+test a_silent_post_black_hole_cannot_hang_the_session_past_its_grace ... FAILED
+test one_millisecond_past_the_cross_endpoint_tolerance_is_rejected - should panic ... ok
+test the_cross_endpoint_tolerance_is_exactly_two_endpoint_ticks ... ok
+test fault_proxy::tests::authenticated_data_selector_preserves_maximum_padded_controls_on_every_profile ... ok
+test a_bodyless_http_200_without_an_authenticated_receipt_must_not_false_recover ... FAILED
+test h2n_data_only_loss_fails_with_current_proofs ... ok
+test a_withheld_fresh_record_delivered_as_the_faked_200_body_is_the_level_2_residual ... ok
+test a_withheld_fresh_supply_chained_across_three_windows_is_sustainable_or_bounded ... ok
+test an_attached_carrier_answering_only_captured_duplicates_cannot_hide_the_black_hole ... ok
+test a_captured_authenticated_record_replayed_during_the_grace_is_the_discriminator ... ok
+
+failures:
+
+---- a_silent_post_black_hole_cannot_hang_the_session_past_its_grace stdout ----
+
+thread 'a_silent_post_black_hole_cannot_hang_the_session_past_its_grace' (28224) panicked at crates\wsnet-node\tests\carrier_fault.rs:653:24:
+start the production Node: Transport("error sending request for url (http://127.0.0.1:30164/m)")
+
+---- a_bodyless_http_200_without_an_authenticated_receipt_must_not_false_recover stdout ----
+
+thread 'a_bodyless_http_200_without_an_authenticated_receipt_must_not_false_recover' (19616) panicked at crates\wsnet-node\tests\carrier_fault.rs:696:9:
+the healthy baseline never established its SSE owner: CarrierOwnerCounts { websocket: 0, sse: 0 }
+
+
+failures:
+    a_bodyless_http_200_without_an_authenticated_receipt_must_not_false_recover
+    a_silent_post_black_hole_cannot_hang_the_session_past_its_grace
+
+test result: FAILED. 13 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.59s
+

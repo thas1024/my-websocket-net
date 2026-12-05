@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relay — one endpoint for every model</title>
+<meta name="description" content="Relay is an OpenAI-compatible inference gateway. One key, one URL, any model, with per-key spend limits.">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.ico">
+</head>
+<body>
+<header class="bar">
+  <a class="mark" href="/">relay<span class="dot">.</span></a>
+  <nav>
+    <a href="/docs">Docs</a>
+    <a href="/models">Models</a>
+    <a href="/pricing">Pricing</a>
+    <a href="/status">Status</a>
+  </nav>
+  <a class="cta" href="/console">Get a key</a>
+</header>
+
+<main>
+  <section class="intro">
+    <p class="eyebrow">inference gateway</p>
+    <h1>One endpoint.<br>Every model you already pay for.</h1>
+    <p class="lede">Relay speaks the OpenAI wire format on the way in and routes to whichever
+      upstream is cheapest and healthy on the way out. Your code keeps the client it has.</p>
+
+    <div class="quickstart">
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-lang="curl">curl</button>
+        <button role="tab" aria-selected="false" data-lang="python">python</button>
+        <button role="tab" aria-selected="false" data-lang="node">node</button>
+      </div>
+      <pre id="snippet"><code>curl https://api.relay.internal/v1/chat/completions \
+  -H "authorization: Bearer $RELAY_KEY" \
+  -H "content-type: application/json" \
+  -d '{"model":"auto","messages":[{"role":"user","content":"ping"}]}'</code></pre>
+      <button class="copy" id="copy">copy</button>
+    </div>
+  </section>
+
+  <section class="grid">
+    <article>
+      <h2>Routing</h2>
+      <p>Pick a model by name, or send <code>auto</code> and let the router choose on price,
+         latency, and the last five minutes of upstream error rates.</p>
+    </article>
+    <article>
+      <h2>Limits that hold</h2>
+      <p>Per-key budgets are enforced before the request leaves the edge, not after the
+         upstream has already billed you for it.</p>
+    </article>
+    <article>
+      <h2>Nothing rewritten</h2>
+      <p>Streaming, tool calls, and structured output pass through untouched. If an upstream
+         changes shape, you find out from its error, not from ours.</p>
+    </article>
+  </section>
+
+  <section class="models">
+    <h2>Available now</h2>
+    <table>
+      <thead>
+        <tr><th>model</th><th>context</th><th class="num">in / 1M</th><th class="num">out / 1M</th><th>status</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>auto</code></td><td>—</td><td class="num">varies</td><td class="num">varies</td><td><span class="ok">ok</span></td></tr>
+        <tr><td><code>mid-1</code></td><td>128k</td><td class="num">$0.60</td><td class="num">$2.40</td><td><span class="ok">ok</span></td></tr>
+        <tr><td><code>mid-1-mini</code></td><td>128k</td><td class="num">$0.15</td><td class="num">$0.60</td><td><span class="ok">ok</span></td></tr>
+        <tr><td><code>long-2</code></td><td>1M</td><td class="num">$2.00</td><td class="num">$8.00</td><td><span class="warn">degraded</span></td></tr>
+        <tr><td><code>embed-3</code></td><td>8k</td><td class="num">$0.02</td><td class="num">—</td><td><span class="ok">ok</span></td></tr>
+      </tbody>
+    </table>
+    <p class="fine">Prices are per million tokens, billed at the upstream rate plus a flat 4%.
+      <span id="checked">checked just now</span>.</p>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Relay · <a href="/docs">docs</a> · <a href="/status">status</a> · <a href="/legal">legal</a></p>
+  <p class="fine">Status page updates every 30 seconds. No analytics on this domain.</p>
+</footer>
+
+<script src="/app.js" defer></script>
+</body>
+</html>

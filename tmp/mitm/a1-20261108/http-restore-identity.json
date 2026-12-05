@@ -1,0 +1,22 @@
+{
+  "Before": [
+    {
+      "Path": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\crates\\wsnet-node\\tests\\r08_residency_fairness.rs",
+      "Hash": "5AC92D6A7D57264E7174D7663852C3E2B58F1D85BB930C7B26E4E0B931C6D4DD"
+    },
+    {
+      "Path": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\crates\\wsnet-node\\src\\http.rs",
+      "Hash": "85B0111A87130C56940EAF39FC81C4EE2ECE2A885EB4E4D0CFD3F1A63592CE1D"
+    }
+  ],
+  "Restored": [
+    {
+      "Path": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\crates\\wsnet-node\\tests\\r08_residency_fairness.rs",
+      "Hash": "5AC92D6A7D57264E7174D7663852C3E2B58F1D85BB930C7B26E4E0B931C6D4DD"
+    },
+    {
+      "Path": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\crates\\wsnet-node\\src\\http.rs",
+      "Hash": "85B0111A87130C56940EAF39FC81C4EE2ECE2A885EB4E4D0CFD3F1A63592CE1D"
+    }
+  ]
+}

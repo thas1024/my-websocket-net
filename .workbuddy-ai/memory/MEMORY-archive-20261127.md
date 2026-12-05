@@ -1,0 +1,51 @@
+# wsnet 长期记忆（2026-11-21 第九次精简：R6 后）
+> 完整历史归档 `.workbuddy-ai/memory/MEMORY-archive-20261106.md`；逐日 `YYYY-MM-DD.md`（append-only）；循环账 `tmp/mitm/loop-roundN.md`；**文档/证据总索引 `tmp/mitm/INDEX-20261108.md`**（状态/缺口/接续点）。此处只留跨会话规则与陷阱，状态细节回索引与逐日日志。
+
+## 铁律
+- 唯一验收依据 `docs/CAMO-REMEDIATION-PLAN.md`；设计 `CAMO-HARDENING-PLAN.md`；关闭账 `docs/DEVELOPMENT-PLAN.md`。
+- **循环协议**：修复→真实二进制≥90 s 抓包→`tmp/mitm/verdict.py` 同口径重判→独立专家复核→缺陷清单→再修复。**先修尺子再修流量；阈值只随基线收紧，绝不放宽断言/超时/删测试换绿**。三视角全 PASS 且 DEFERRED 清零才判正常；不拼接不同剖面 PASS；原始证据不可覆盖。
+- 尺子 `r3-calibrated-20261107-rev2`（25 项；状态 PASS/FAIL/UNDETERMINED/N/A/DEFERRED/**PROFILE_N/A**；`--capture-profile idle|active|reconnect` 必记、N 硬门槛、② 正常硬绑 V2-9 PASS）。profile-bound 项在不匹配剖面既不 PASS 也不 FAIL（原 FAIL→PROFILE_N/A，原 PASS→DEFERRED），双重硬守卫禁止据此判正常。camo 门已同步加 `--capture-profile`（默认 idle 行为不变）。版本化尺子 `verdict-r4/r5/r6.py` 均保留，原 `verdict.py` 未动（SHA `d2a9ac5b…`）。
+- **只有真实二进制 e2e 门抓到过真 bug**（gate_bearer 曾缺 `Bearer `→同形 404 而单测全绿）。门 `web/e2e/test-camo-regression.cjs`（挂 `web/e2e/run.sh:35`，`CAMO_DUMP=1`，`CAMO_SECS≥90`）；线格式改动必配此门。`CAMO_EXPORT_DIR` 导出 wire/http/clienthello（TLS server 前加纯 TCP tee）。测 `/ws` 的 `?gate=` 呈递必须真实 WS upgrade 探针（只 `101` 能证明放行）。
+
+## 已完成基线（勿重开）
+- C1/C2：UA 钉 Chrome156（`[transport] user_agent` 可配）；壳单次加载；gate=`Authorization: Bearer <HMAC 派生令牌>`（`wsnet-crypto::gate_token` 唯一出处）；BindProof=`Cookie: session=<base64(89B)>`（hub/session 两份 bind.rs 逐字节相同）；ETag/304 + `Set-Cookie: sid=` + cookie 罐。**Hub 与客户端无兼容、必须同批升级**。
+- R1-d（11-06）：`/enter` 303 fragment 改 HMAC 票据 `enter_ticket`（TTL 24h、非一次性=adjudicated risk）；门户零结构改动只换值；过期不可自动检测（同形 404），门户只提示+重入链接，**勿改成自动跳转**。
+- R3-a：`padding_max_bytes` 默认 512（`0` 关），生产点 `engine.rs::encode_record()`，受 `ExtraBudget` 4096 B/s 门控；`WebRecords` 在 512 上限恒返 0，默认 `Uniform`。别切 `padding_shape=web`（会完全关填充）。padding 在 AEAD 密文内（`Record::encode()`→`submission.rs:1491`→`envelope.rs:117-143` ChaCha20Poly1305；POST body 是已 sealed envelope `http.rs:1637`），①②③ 只见随机化长度，无人能剥离。R3-c「改 record 格式」已被第 2 轮复核 §7 撤销，别再立。
+- R2（11-07）：attestor 收 `LiabilityPing` **无条件**应答（Node `hub.rs:2805`/Hub `2934`/wasm `322`）→只拉长 issuance 不会 12 s 断连，只会翻转提问方，静默仍不达标。三个 challenger（原生 Node/Hub supervisor/浏览器出口 `wsnet-web/session.rs::tick`）须同批加相位门。Idle 保活用 legacy `Ping`（空 metadata），liability Ping 会打断静默。相位判据 `SessionEvent::is_business_activity()` 排除 control（Ping/Pong/Progress/liability/StateChanged/Dropped/PeerList/Bye）；解耦靠加相位条件不改数值（20 s keepalive 仅 Active、黑洞判定 `!idle`、500 ms stall tick 复用为 45–75 s 抖动）；两个 250 ms 驱动周期绝对不动（505 ms 容差）。
+
+## 关键陷阱（反复踩过）
+- 手拼 HTTP 别 `.trim_end()` helper 的 `\r\n`（吃头终止空行→hyper 静默挂起）；三段探针+`escape_ascii()` dump。`BadField.expected` 是 `&'static str`；base64 需 `use base64::Engine as _;`。
+- R1-a/b：`browser_lead()` 必须是**首个** `.headers()`（注入 UA-CH；显式 Host 仅 IP/localhost/`*.localhost`，生产 DNS 不走）；**不发 accept-encoding**（reqwest 无解压 feature）、**不发 Connection**（生产 h2 禁，RFC 9113 §8.2.2）。`GATE_REALM="restricted"`。
+- **h2 双头（11-21 已修产品）**：生产前置 OpenResty `http2 on`，Hub 自身只 loopback h1.1；本地 MITM 无 ALPN→只 h1.1，**头形结论绝不外推 h2/HPACK**。修前真实客户端 18 帧 host 与 :authority 18/18 并列（R5 FAIL）；用户「授权」后 `http.rs::needs_explicit_h1_host()` 只对 IP/localhost 注入普通 Host，DNS 由 h2 生成 :authority，`browser_tls.rs` 仅改注释。最终 exe `0a4fd50f…db61c8` 重抓 14 帧 host=0/connection=0→**V2-9 PASS**。残留：真实域名 h1.1 回退 host 首行 0/20（画像缺口，待裁决是否单独立项），别改回 h1.1 反代。
+- P0-2 基线：Edge156 同进程 3 连接=3 个 JA3→**撤销「JA3 收敛到 1」**；CH 画像 **1718–2125 B**（36 真浏览器样本校准，上限不变）/18–19 扩展/GREASE/0x11ec PQ。`host` 首行 7/7、max_idle 59–60 s、大响应 16401 B。门 5 熵阈值待 P0′ 重定，不放宽。**R6 新抓包出现 1710 B 低于下限→V1-1 FAIL，未下调阈值。** 用户裁定"补样本重定下限"后补采 54 条 Edge 158 独立 CH（`tmp/v1-1-resample-20261121/`），min 仍 1718、≤1710=0、cipher 恒 15 套件 → **1718 是 15 套件 cipher 表的结构性下沿，补样路径走不通**；wsnet 因 T19 保 PFS 少 4 RSA 套件（8 B）等价下沿 1710。强行降下限无基线支撑→维持 1718。D 独立复核裁定维持 FAIL（豁免=放水）。**最终用户裁 B 补回 4 RSA、牺牲 PFS，R7 V1-1 转 PASS（CH 回落 [1782,1782,2085]，下限仍 1718）**，见裁定链与 `_net/wsnet-decision-b-r7-20261124.md`。
+- R4 事实纠错（`tmp/mitm/r4-feasibility-20261106.md`）：rustls 0.23.45 官方**有** PQ（aws_lc_rs+prefer-post-quantum 的 0x11ec 双 keyshare）与 `order_seed` 扩展随机化（9/9 JA3 由此），是项目 `default-features=false+ring` 关掉的；真卡点无 custom-extension API、官方建议 fork。R4-p（切 provider 零 fork 补 PQ）需联网+cmake+统一 provider，**待用户裁决**，勿擅自触发。
+- P0-1：5/5 SOCKS 502 真因是出口节点离线（`/api/state online:[]`），非旧客户端。
+- **ACL 多余字段=死规则**（`AclTable::matches` 对非 None 字段 AND）。放通公网用不带 host_cidr 的 allow；fake-ip 需显式 CIDR。
+- `carrier_fault` 全量并行 `a_bodyless_http_200…` 是**负载敏感 flake**，单跑 14 s 通过；按计划 §8.4，不是 R2 引入的红、不许放宽超时。
+- **导出树 minifier 静默降级**：`scripts/extension-variant.mjs` 的 `loadModule()` 回退路径写死 `ROOT/../.tools/node-tools/node_modules`，git archive 展开到 `tmp/export-*` 解析不到→terser/acorn 缺失但不报错、产出未压缩 zip（764325 B vs 680990 B），release.sh 无 fail-fast。发布前必查 `terser: yes` 且 `strings: N literal(s) encrypted` 的 N>0，核对 zip md5。补相对位置依赖即可修，**别改源码身份**。
+- **exe 字节差≠源码差**：`crates/wsnet-hub/build.rs:63-67` 注入构建时刻 `WSNET_BUILD_HTTP_DATE`（`server.rs:1810` 的 BUILD_LAST_MODIFIED），两次构建 exe 必不同（如 `f78a0119→0a4fd50f`），以 last-modified 头出现。判同源看 wasm md5/web 资产/zip md5；发布以 `git archive HEAD` 导出树为唯一依据。
+- **中文 MD 一律用独立脚本文件生成，不用 shell 内联 heredoc**：反引号/命令替换把中文当重定向目标，在仓库根静默建 0 字节文件（已归档 `tmp/mitm/root-shell-quoting-debris-20261107/`，只归档不删除）。`git status` 冒奇怪中文名先查 0 字节+mtime。
+- **平台 429 会掐断 teammate**（round6-reviewer 23m46s 后 429）：框架失败通知≠完成，须查目标文件是否真落盘；后台任务通知也不是用户确认；按真实退出码判定，wrapper exit 0 不算数。
+
+## 裁定链 / 当前状态（NO-GO 不变）
+- 生产是验证性部署：`git archive f9e318a` 导出树（三件见 `_net/wsnet-release-f9e318a.md`），git HEAD=f9e318a、干净。前序 `7b6f2e9` 收据 `_net/wsnet-release-20261107.md`。
+- `expert-review-round3/4/5.md` 连续 NO-GO。第 6 轮 A-5 门户轮询相位门产品整改+同源重建+验证性部署+抓包完成，5 s 节拍消除（`/api/peers` 25→1）但 S6/S7 字面「0」NOT_MET（残留 1 次加载期刷新）；**第 6 轮独立复核因 429 失败、`expert-review-round6.md` 零产物，循环协议未闭合**，不得代写/推定。
+- R4/R5/R6（11-21 单执行者自检）：R5=16P/1F/3NA/4D/1U（①正常②未达标③证据不足）。用户「授权」修 V2-9 后 **R6=16P/1F/3NA/4D/1U**（①未达标②正常③证据不足，总体未达标）：V2-9 FAIL→PASS，V1-1 因 1710 B 新样本 PASS→FAIL。Windows 门 9/9 原生 0（关系统代理后），正式 camo 门 exit 0/19-19 host-first。收据 `_net/wsnet-v2-9-fix-r6-20261121.md`，表 `tmp/v29-fix-20261121/r6-final.json`，尺子 `verdict-r6.py` SHA `ee126a37…7c77397`。
+- **V1-1 闭环（11-24 用户裁决 B）**：1710 B 根因=T19 保 PFS 少 4 静态 RSA（11 vs 15 套件=8 B）。过程中用户先裁"补样本"→54 条 Edge158 真样本仍 0 条 ≤1710，路径走不通；再裁 D→独立复核 `round7-d-v1-1`（`tmp/mitm/expert-review-round7-d-v1-1.md`）裁定维持 FAIL/NO-GO（豁免=为变绿放宽判据）。**最终用户在 B/C/D 中明确选 B**：`browser_tls.rs::cipher_list` 补回 4 静态 RSA（0x009c/9d/002f/35），知情**牺牲 TLS1.2 PFS、推翻 T19**；V1-1 下限仍 1718 未动，真实域名 CH `[1782,1782,2085]` 自然回落。**R7=17P/0F/3NA/4D/1U**，①正常/②正常/③证据不足/overall 证据不足；相对 R6 唯一变化 V1-1 FAIL→PASS、①转正常。尺子 `verdict-r7.py`（`7454a17d…c06ed`，仅 exe SHA/版本标签，阈值未动）；最终 exe `d82433f2…cb98c51e`；Windows 门 9/9 原生 0；收据 `_net/wsnet-decision-b-r7-20261124.md`。`test-native-tls-policy.cjs` 的 static-rsa 断言（拒绝 RSA）是 T19 可执行编码、未改、不在门链，其分支今后 FAIL 属预期非回归。**V1-1 勿再动阈值/豁免**。
+- **R8 收敛（11-27 用户两项裁定：V3-1 维持 DEFERRED 不放宽 + 按指标合并汇总）**：P0′ 两份 300s 真浏览器活跃基线离线重算 C>S 熵仅 **1.484/1.465 bit**（43/56 同一 949B GET）→ 证伪"≥4 bit 有基线支撑"，降阈值属放宽（禁）→ V3-1 维持 DEFERRED。尺子 `verdict-r8.py`（`d57c29f6…14a014`，diff R7 仅 docstring+ruler 标签，阈值未动）。汇总器 `tmp/r8-work/aggregate-r8.py`（`bc9000a2…940170`）：每指标只取匹配剖面 subject 证据、baseline 只作证、同指标不拼接。**R8=①正常/②正常/③未闭环，overall 未闭环，20P/3NA/2D**，0 FAIL/0 UNDETERMINED；③ V3-2/3/4 有达标证据（11-11 r3_metrics）、V3-5 最终二进制、V3-1/V3-6 DEFERRED。相对 R7：③由"证据不足"→"未闭环"、UNDETERMINED 清零。收据 `tmp/r8-work/{p0prime-entropy-evidence,self-review-r8,r8-aggregate}.md`。**勿再动 V3-1 阈值**（P0′ 已证伪）；别把 11-11 旧二进制 active 证据当最终证据（流级与 cipher 无关但需重抓闭环）。
+- **未闭环**：V3-1（裁定 DEFERRED）、V3-6（无 ≥250s reconnect subject 证据，禁人为制造断连）、V3-2/3/4 最终二进制身份缺口（现为 11-11 旧二进制外部负载）、真实域名 h1.1 回退 host 首行 0/20（待裁决立项）；全批次 W1/W3 独立复核缺失（本轮为主 Agent 自检、round7 仅 D 方法论裁定）；未提交/部署/放行。三端 Idle 零上行反例测试全缺（`now_ms()` 墙钟不可注入）。**不宣布任何视角正常，NO-GO 不放行**。生产服务是活的：`wsnet.thas.cc` CNAME→1.thas.cc，8443 首页 decoy 人格 "Relay"（/enter 303、/portal/ 200、/api/peers 200、/download/wsnet 200），非被替换。
+
+## 环境
+- 构建：toolchain `C:\Users\Administrator\Desktop\workspace\.tools`；`CARGO_HOME=.tools/cargo`；PATH 前插 `.tools/{mingw64/bin,cargo/bin}`；`TMP/TEMP/TMPDIR`→工作区 tmp；`CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc`；一律 `--offline`、`CARGO_INCREMENTAL=0`。wasm 须 `export RUSTUP_HOME=/c/.../.tools/rustup`；动过 `wsnet-{web,session,crypto,transport,limits}` 先 `scripts/build-wasm.sh` 再 `scripts/release.sh`。
+- `cargo clean` 清理；跨盘搬 `robocopy /E /MOV /MT:32`；Git Bash 无 pkill/pgrep，停进程用 PowerShell `Stop-Process` 按出件名；起后台 Hub 必须 `run_in_background:true`。
+- **写盘限制只取决于 exe 所在目录**：工作区内只能写工作区，区外 `os error 5`；同二进制换目录对照排查。现配 `C:/Users/Administrator/wsnet/wsnet.exe`+`start-client.bat`（注释 ASCII、CRLF）。
+- **代理双重坑**：沙箱 `http_proxy/https_proxy` 轮换端口让 reqwest 绕过 hosts→验生产连通性 `env -u http_proxy -u HTTP_PROXY -u https_proxy -u HTTPS_PROXY -u all_proxy -u ALL_PROXY ./wsnet.exe …`。**Windows 系统代理**（`HKCU:\...\Internet Settings` ProxyEnable=1/ProxyServer=127.0.0.1:7897 Clash Verge）让 native 门 Auth bootstrap/WS handshake 超时；临时置 0 后全绿，**跑完恢复 1**。`env -i` 最小环境还须带 `USERNAME=Administrator` 与 node 目录进 PATH（否则 `cannot determine the current OS user`/exit127）。
+- 远程生产：本机内网不通 192.168.100.71，实际 `ssh -p 5822 root@1.thas.cc`；ssh 执行需 `export PATH=/root/.cargo/bin:$PATH`；传文件用 ssh 管道（scp 断），md5 对齐再 mv；在线 `hub check` 必失败→stop→check→start。**admin API 用 Basic**（`curl -u ":$KEY"`）；`allow_from=192.168.100.0/24` 连 127.0.0.1 也拒；`/download/` 在闸门保护路径内。`tab-helper.zip` 升级只换 `pkg/engine.wasm`（复用 ZipInfo、核 import/export 表）。
+- 抓包台架 `tmp/mitm/proxy.mjs`+`c2-analyze.py`+`baseline-capture.cjs`（playwright-core 在 `tmp/e2e-deps/node_modules`，Edge 要 `HEADFUL=1`）；`/download/wsnet` 21 MB 天然大响应。hosts 临时指向+清六个 `*_proxy`+收尾逐字节复原。
+
+## 门户 / 约定
+- 公网入口只 `/enter`（401+Basic→303→`/portal/#gate=`）；**fragment 一次性副本**（applyBootstrap 读完 replaceState 清掉），从 fragment 学到的必须当场落盘；`rememberConfig()` 是合并语义别改回覆盖。回归 `web/e2e/test-gate-key-persist.cjs`。
+- CSP 需 `'wasm-unsafe-eval'`；wasm32 的 Instant panic；HTML 重复 id 静默故障；出口需 MV3 扩展 worker+popup「Trust this site」；`armCall` 无超时；bfcache 强拆 Port 见 `5b596ad`。
+- 站点人格 `decoy_site`（模板+`SITE_TEMPLATES` 两处）；默认四人格 json/html/js/css；`POST /m` 密集=SSE 没起来；**405 是泄漏**（路由一律 `any()`）；cache-control 永不 `immutable`；载体路径同步五处。浏览器出口 `exit="<node>/<service>"` 首命中决定；伪装扩展走配置发布不编进二进制。
+- `save_to_path` 原子写（scratch→rename）；写失败 `ConfigError::IoWrite`、读失败 `Io`；overlay 损坏隔离后继续启动。
+- 用户约定：**中文回复**；金融红涨绿跌、¥ 默认；`.workbuddy-ai` 勿删；**禁止重启/重试后台客户端任务 SgyyPT**；Linux 侧真实失败见 `linux-test-findings.md`（CI 只跑 windows-2022，别放宽断言）；已注册专家团 `traffic-verdict`。

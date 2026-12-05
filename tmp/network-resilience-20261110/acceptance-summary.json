@@ -1,0 +1,295 @@
+{
+  "kind": "same-agent-local-self-check",
+  "binary_kind": "debug actual wsnet CLI",
+  "binary_sha256": "dad57cf5ae4ca94c0511b9343fcdb2dbc82ddf9a860ad3dde7e5e09d142ae267",
+  "lock_sha256": "15fe832776c68d8ee50938b646a1b9cb7cc1bf93445ab99b42f2de55222d0338",
+  "build_input_drift_from_v2": [
+    {
+      "path": "crates/wsnet-node/src/endpoint.rs",
+      "previous": "63e31f3d6617ed573636b7bc08af52318d8d70d43e3c0ef00fad4e4bce3dc332",
+      "current": "c1e8a0faa9b1fd32fd79252d7962e32ebbaebc4e23d686942d58a7d88eed20e3"
+    },
+    {
+      "path": "crates/wsnet-node/src/http.rs",
+      "previous": "894fbd06f9e86bcb2d6dd2f1143ca485529f5dcbbd87e0326f50508e378046a6",
+      "current": "a29b7236ef9db961ace80a0ba5e00b888743e0d3b357137d13c9196f1b3c813f"
+    },
+    {
+      "path": "crates/wsnet-node/src/hub.rs",
+      "previous": "c52f910c008eb6d8223cc75ab61895e886e13bf20f5440f22f1a01c6f750e867",
+      "current": "c0f31f28c7b2159014c63b8d33083236bfb270c8180c6292940c645ae206d0b9"
+    },
+    {
+      "path": "docs/DEVELOPMENT-PLAN.md",
+      "previous": "d32128b59b4d896a26a2e654a6ef08520b8c47452080ef7c673c92720f0b754c",
+      "current": "40114639450a9133e7cbe115b8cf8d60f902dc3f45eb4557f095645bb5138d5c"
+    }
+  ],
+  "windows": {
+    "healthy": {
+      "passed": true,
+      "requests": 41,
+      "seconds": 120.03434801101685,
+      "samples": 226,
+      "bad_samples": 0
+    },
+    "after-restriction": {
+      "passed": true,
+      "requests": 41,
+      "seconds": 120.03740191459656,
+      "samples": 226,
+      "bad_samples": 0
+    }
+  },
+  "restriction": {
+    "started": 1794297477.8412266,
+    "ended": 1794297490.0694382,
+    "bytes": 0,
+    "outcome": "eof"
+  },
+  "ready_after_hold_start_seconds": 15.544939756393433,
+  "short_profiles": {
+    "passed": true,
+    "results": [
+      {
+        "duration": 5.25,
+        "started": 1794297626.0830853,
+        "samples": [
+          {
+            "at": 1794297629.084742,
+            "value": {
+              "counters": {
+                "bytes_received": null,
+                "bytes_sent": null,
+                "control_requests": 489,
+                "forwards_active": 0,
+                "services_published": 0,
+                "streams_open": 1
+              },
+              "daemon": "running",
+              "endpoint": "wsnet-network-resilience-20261110",
+              "hubs": [
+                {
+                  "hub_id": "loopback-hub",
+                  "state": "degraded"
+                }
+              ],
+              "node_id": "loopback-client",
+              "schema": "wsnet.status/v1",
+              "unavailable": [
+                "counters.bytes_sent",
+                "counters.bytes_received"
+              ],
+              "unavailable_reason": "no carrier byte accounting producer in this build",
+              "uptime_secs": 340
+            }
+          }
+        ],
+        "ended": 1794297631.5235336,
+        "bytes": 262144,
+        "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+        "passed": true
+      },
+      {
+        "duration": 8,
+        "started": 1794297631.868132,
+        "samples": [
+          {
+            "at": 1794297634.8702683,
+            "value": {
+              "counters": {
+                "bytes_received": null,
+                "bytes_sent": null,
+                "control_requests": 493,
+                "forwards_active": 0,
+                "services_published": 0,
+                "streams_open": 1
+              },
+              "daemon": "running",
+              "endpoint": "wsnet-network-resilience-20261110",
+              "hubs": [
+                {
+                  "hub_id": "loopback-hub",
+                  "state": "degraded"
+                }
+              ],
+              "node_id": "loopback-client",
+              "schema": "wsnet.status/v1",
+              "unavailable": [
+                "counters.bytes_sent",
+                "counters.bytes_received"
+              ],
+              "unavailable_reason": "no carrier byte accounting producer in this build",
+              "uptime_secs": 346
+            }
+          }
+        ],
+        "ended": 1794297640.0415943,
+        "bytes": 262144,
+        "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+        "passed": true
+      }
+    ]
+  },
+  "h2_responses": {
+    "2.0/200": 892,
+    "2.0/404": 11
+  },
+  "fixture_holds": 17,
+  "gates": [
+    {
+      "name": "node-lib",
+      "native": 0,
+      "started": "2026-11-10T15:44:39.3609543+08:00",
+      "ended": "2026-11-10T15:44:45.7780531+08:00",
+      "args": [
+        "test",
+        "--locked",
+        "--offline",
+        "-j",
+        "2",
+        "-p",
+        "wsnet-node",
+        "--lib"
+      ]
+    },
+    {
+      "name": "node-real-carriers",
+      "native": 0,
+      "started": "2026-11-10T15:44:45.8259074+08:00",
+      "ended": "2026-11-10T15:47:11.3840737+08:00",
+      "args": [
+        "test",
+        "--locked",
+        "--offline",
+        "-j",
+        "2",
+        "-p",
+        "wsnet-node",
+        "--test",
+        "recovery",
+        "--test",
+        "carrier_grace",
+        "--test",
+        "ws_carrier",
+        "--test",
+        "tls_front",
+        "--test",
+        "post_lanes",
+        "--test",
+        "supervisor"
+      ]
+    },
+    {
+      "name": "node-strict-lint",
+      "native": 0,
+      "started": "2026-11-10T15:47:11.3889648+08:00",
+      "ended": "2026-11-10T15:47:50.3732846+08:00",
+      "args": [
+        "clippy",
+        "--locked",
+        "--offline",
+        "-j",
+        "2",
+        "-p",
+        "wsnet-node",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ]
+    },
+    {
+      "name": "node-msrv",
+      "native": 0,
+      "started": "2026-11-10T15:47:50.3761866+08:00",
+      "ended": "2026-11-10T15:48:28.1700886+08:00",
+      "args": [
+        "+1.88.0",
+        "check",
+        "--locked",
+        "--offline",
+        "-j",
+        "2",
+        "-p",
+        "wsnet-node",
+        "--all-targets",
+        "--target-dir",
+        "target/msrv-1.88-selfcheck-20261108"
+      ]
+    },
+    {
+      "name": "binary-build",
+      "native": 0,
+      "started": "2026-11-10T15:48:28.1742009+08:00",
+      "ended": "2026-11-10T15:48:50.7014200+08:00",
+      "args": [
+        "build",
+        "--locked",
+        "--offline",
+        "-j",
+        "2",
+        "-p",
+        "wsnet",
+        "--bin",
+        "wsnet"
+      ]
+    }
+  ],
+  "native_exits": {
+    "binary-build.exit": 0,
+    "camo-idle.exit": 0,
+    "diff-check.exit": 0,
+    "document-check.exit": 0,
+    "finalize.exit": 0,
+    "fixture-conversion-compile.exit": 101,
+    "format.exit": 0,
+    "gate-fixture-before-correction.exit": 101,
+    "live-run.exit": 0,
+    "node-lib.exit": 0,
+    "node-msrv.exit": 0,
+    "node-real-carriers.exit": 0,
+    "node-strict-lint.exit": 0,
+    "recovery-pool-focused.exit": 0,
+    "restricted-pool-before.exit": 101,
+    "short-live.exit": 0
+  },
+  "final_status": {
+    "counters": {
+      "bytes_received": null,
+      "bytes_sent": null,
+      "control_requests": 496,
+      "forwards_active": 0,
+      "services_published": 0,
+      "streams_open": 0
+    },
+    "daemon": "running",
+    "endpoint": "wsnet-network-resilience-20261110",
+    "hubs": [
+      {
+        "hub_id": "loopback-hub",
+        "state": "ready"
+      }
+    ],
+    "node_id": "loopback-client",
+    "schema": "wsnet.status/v1",
+    "unavailable": [
+      "counters.bytes_sent",
+      "counters.bytes_received"
+    ],
+    "unavailable_reason": "no carrier byte accounting producer in this build",
+    "uptime_secs": 392
+  },
+  "limitations": [
+    "POST delay fixture can ACK TCP locally; not raw packet-loss reproduction",
+    "new pool helps only existing recovery trigger; proof-only due does not rotate",
+    "idle camo gate does not certify recovery spacing/entropy/browser TLS shape",
+    "Windows self-check only; no new Linux build, independent TEST/REVIEW or release",
+    "remote deployment and NO-GO unchanged; wreq-util paused"
+  ],
+  "states": {
+    "ready": 458,
+    "degraded": 19,
+    "offline": 6
+  }
+}

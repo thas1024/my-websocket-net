@@ -1,0 +1,11 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.67s
+     Running tests\supervisor.rs (target\debug\deps\supervisor-18bb74f8b4989eca.exe)
+
+running 4 tests
+test hub_process_child ... ok
+test a_new_flow_fails_over_to_the_second_hub ... ok
+test a_closed_hub_session_is_re_established_by_the_supervisor ... ok
+test a_dead_hub_is_reconnected_by_the_supervisor ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.63s
+

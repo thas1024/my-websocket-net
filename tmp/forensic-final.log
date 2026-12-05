@@ -1,0 +1,16 @@
+document   : 200 wsnet 门户
+conn-state : {"text":"已就绪（代理生效）","state":"ready"}
+log tail   : wasm 核心已加载 | 连接参数来自 本 Hub——开始连接 | 载体已连接：wss://wsnet.thas.cc:8443/ws | AuthOk 校验通过——会话 5419491b69d87c65370f2adb22277740 | Hello 已入队（能力：flow.credit,carrier.ws,client.browser,recovery.challenge,transport.liability） | HelloOk——Ready 屏障已解除
+requests   :
+    GET /portal/
+    GET /portal/style.css
+    GET /portal/main.js
+    GET /portal/session-link.js
+    GET /portal/arm.js
+    GET /portal/exit-service.js
+    GET /portal/bytes.js
+    GET /api/peers
+    GET /portal/pkg-web/wsnet_web.js
+    GET /portal/pkg-web/wsnet_web_bg.wasm
+    POST /api/carrier-token
+after 9s   : {"text":"已就绪（代理生效）","state":"ready"}

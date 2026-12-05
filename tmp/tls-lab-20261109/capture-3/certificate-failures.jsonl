@@ -1,0 +1,2 @@
+{"at":1794183600.72,"label":"wreq-local","error":"Error: DC3E0000:error:0A000418:SSL routines:ssl3_read_bytes:tlsv1 alert unknown ca:openssl\\ssl\\record\\rec_layer_s3.c:918:SSL alert number 48\n"}
+{"at":1794183600.729,"label":"wreq-local","error":"Error: DC3E0000:error:0A000412:SSL routines:ssl3_read_bytes:ssl/tls alert bad certificate:openssl\\ssl\\record\\rec_layer_s3.c:918:SSL alert number 42\n"}

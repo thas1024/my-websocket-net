@@ -1,0 +1,11 @@
+Collecting cmake
+  Downloading cmake-4.4.4-py3-none-win_amd64.whl.metadata (7.0 kB)
+Collecting libclang
+  Downloading libclang-18.1.1-py2.py3-none-win_amd64.whl.metadata (5.3 kB)
+Downloading cmake-4.4.4-py3-none-win_amd64.whl (42.3 MB)
+   ---------------------------------------- 42.3/42.3 MB 5.3 MB/s  0:00:08
+Downloading libclang-18.1.1-py2.py3-none-win_amd64.whl (26.4 MB)
+   ---------------------------------------- 26.4/26.4 MB 4.5 MB/s  0:00:05
+Installing collected packages: libclang, cmake
+
+Successfully installed cmake-4.4.4 libclang-18.1.1

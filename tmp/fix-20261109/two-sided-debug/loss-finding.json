@@ -1,0 +1,287 @@
+{
+  "scope": "one reproduced failed original business window; no unique historical root cause claimed",
+  "flow_client_port": 49232,
+  "flow_matched_by": "both TCP initial sequence numbers",
+  "client_downlink": [
+    {
+      "at": 1794217935.6878018,
+      "direction": "S>C",
+      "seq": 1673479759,
+      "ack": 2000743445,
+      "flags": 24,
+      "window": 1420,
+      "bytes": 227,
+      "utc": "2026-11-09T09:52:15.687802+00:00"
+    },
+    {
+      "at": 1794217935.922278,
+      "direction": "S>C",
+      "seq": 1673479759,
+      "ack": 2000743445,
+      "flags": 24,
+      "window": 1420,
+      "bytes": 227,
+      "utc": "2026-11-09T09:52:15.922278+00:00"
+    },
+    {
+      "at": 1794217936.162246,
+      "direction": "S>C",
+      "seq": 1673479759,
+      "ack": 2000743445,
+      "flags": 24,
+      "window": 1420,
+      "bytes": 227,
+      "utc": "2026-11-09T09:52:16.162246+00:00"
+    },
+    {
+      "at": 1794217936.6342728,
+      "direction": "S>C",
+      "seq": 1673479759,
+      "ack": 2000743445,
+      "flags": 24,
+      "window": 1420,
+      "bytes": 227,
+      "utc": "2026-11-09T09:52:16.634273+00:00"
+    },
+    {
+      "at": 1794217937.57832,
+      "direction": "S>C",
+      "seq": 1673479759,
+      "ack": 2000743445,
+      "flags": 24,
+      "window": 1420,
+      "bytes": 227,
+      "utc": "2026-11-09T09:52:17.578320+00:00"
+    },
+    {
+      "at": 1794217939.499254,
+      "direction": "S>C",
+      "seq": 1673479759,
+      "ack": 2000743445,
+      "flags": 24,
+      "window": 1420,
+      "bytes": 227,
+      "utc": "2026-11-09T09:52:19.499254+00:00"
+    }
+  ],
+  "server_downlink": [
+    {
+      "at": 1794217935.671341,
+      "direction": "S>C",
+      "seq": 1673479759,
+      "ack": 2000743445,
+      "flags": 24,
+      "window": 1420,
+      "bytes": 227,
+      "utc": "2026-11-09T09:52:15.671341+00:00"
+    },
+    {
+      "at": 1794217935.905787,
+      "direction": "S>C",
+      "seq": 1673479759,
+      "ack": 2000743445,
+      "flags": 24,
+      "window": 1420,
+      "bytes": 227,
+      "utc": "2026-11-09T09:52:15.905787+00:00"
+    },
+    {
+      "at": 1794217936.145786,
+      "direction": "S>C",
+      "seq": 1673479759,
+      "ack": 2000743445,
+      "flags": 24,
+      "window": 1420,
+      "bytes": 227,
+      "utc": "2026-11-09T09:52:16.145786+00:00"
+    },
+    {
+      "at": 1794217936.617784,
+      "direction": "S>C",
+      "seq": 1673479759,
+      "ack": 2000743445,
+      "flags": 24,
+      "window": 1420,
+      "bytes": 227,
+      "utc": "2026-11-09T09:52:16.617784+00:00"
+    },
+    {
+      "at": 1794217937.561843,
+      "direction": "S>C",
+      "seq": 1673479759,
+      "ack": 2000743445,
+      "flags": 24,
+      "window": 1420,
+      "bytes": 227,
+      "utc": "2026-11-09T09:52:17.561843+00:00"
+    },
+    {
+      "at": 1794217939.482822,
+      "direction": "S>C",
+      "seq": 1673479759,
+      "ack": 2000743445,
+      "flags": 24,
+      "window": 1420,
+      "bytes": 227,
+      "utc": "2026-11-09T09:52:19.482822+00:00"
+    }
+  ],
+  "client_uplink": [
+    {
+      "at": 1794217935.727661,
+      "direction": "C>S",
+      "seq": 2000743445,
+      "ack": 1673479986,
+      "flags": 16,
+      "window": 6142,
+      "bytes": 0,
+      "utc": "2026-11-09T09:52:15.727661+00:00"
+    },
+    {
+      "at": 1794217935.922322,
+      "direction": "C>S",
+      "seq": 2000743445,
+      "ack": 1673479986,
+      "flags": 16,
+      "window": 6142,
+      "bytes": 0,
+      "utc": "2026-11-09T09:52:15.922322+00:00"
+    },
+    {
+      "at": 1794217936.162282,
+      "direction": "C>S",
+      "seq": 2000743445,
+      "ack": 1673479986,
+      "flags": 16,
+      "window": 6142,
+      "bytes": 0,
+      "utc": "2026-11-09T09:52:16.162282+00:00"
+    },
+    {
+      "at": 1794217936.232091,
+      "direction": "C>S",
+      "seq": 2000743445,
+      "ack": 1673479986,
+      "flags": 24,
+      "window": 6142,
+      "bytes": 273,
+      "utc": "2026-11-09T09:52:16.232091+00:00"
+    },
+    {
+      "at": 1794217936.232132,
+      "direction": "C>S",
+      "seq": 2000743718,
+      "ack": 1673479986,
+      "flags": 24,
+      "window": 6142,
+      "bytes": 487,
+      "utc": "2026-11-09T09:52:16.232132+00:00"
+    },
+    {
+      "at": 1794217936.469365,
+      "direction": "C>S",
+      "seq": 2000743445,
+      "ack": 1673479986,
+      "flags": 24,
+      "window": 6142,
+      "bytes": 760,
+      "utc": "2026-11-09T09:52:16.469365+00:00"
+    },
+    {
+      "at": 1794217936.634306,
+      "direction": "C>S",
+      "seq": 2000744205,
+      "ack": 1673479986,
+      "flags": 16,
+      "window": 6142,
+      "bytes": 0,
+      "utc": "2026-11-09T09:52:16.634306+00:00"
+    },
+    {
+      "at": 1794217936.77019,
+      "direction": "C>S",
+      "seq": 2000743445,
+      "ack": 1673479986,
+      "flags": 24,
+      "window": 6142,
+      "bytes": 760,
+      "utc": "2026-11-09T09:52:16.770190+00:00"
+    },
+    {
+      "at": 1794217937.3700058,
+      "direction": "C>S",
+      "seq": 2000743445,
+      "ack": 1673479986,
+      "flags": 24,
+      "window": 6142,
+      "bytes": 760,
+      "utc": "2026-11-09T09:52:17.370006+00:00"
+    },
+    {
+      "at": 1794217937.5783658,
+      "direction": "C>S",
+      "seq": 2000744205,
+      "ack": 1673479986,
+      "flags": 16,
+      "window": 6142,
+      "bytes": 0,
+      "utc": "2026-11-09T09:52:17.578366+00:00"
+    },
+    {
+      "at": 1794217938.569557,
+      "direction": "C>S",
+      "seq": 2000743445,
+      "ack": 1673479986,
+      "flags": 24,
+      "window": 6142,
+      "bytes": 760,
+      "utc": "2026-11-09T09:52:18.569557+00:00"
+    },
+    {
+      "at": 1794217939.499291,
+      "direction": "C>S",
+      "seq": 2000744205,
+      "ack": 1673479986,
+      "flags": 16,
+      "window": 6142,
+      "bytes": 0,
+      "utc": "2026-11-09T09:52:19.499291+00:00"
+    },
+    {
+      "at": 1794217940.970507,
+      "direction": "C>S",
+      "seq": 2000743445,
+      "ack": 1673479986,
+      "flags": 24,
+      "window": 6142,
+      "bytes": 760,
+      "utc": "2026-11-09T09:52:20.970507+00:00"
+    }
+  ],
+  "server_uplink": [
+    {
+      "at": 1794217940.980153,
+      "direction": "C>S",
+      "seq": 2000743445,
+      "ack": 1673479986,
+      "flags": 24,
+      "window": 6142,
+      "bytes": 760,
+      "utc": "2026-11-09T09:52:20.980153+00:00"
+    }
+  ],
+  "first_emitted_ack_to_first_server_observation_s": 5.252492189407349,
+  "capture_integrity": {
+    "windows_etw_lost_events": 0,
+    "server_eth0_kernel_drops": 0,
+    "server_loopback_kernel_drops": 0
+  },
+  "conclusion": "Repeated C>S ACK/data visible at Windows NIC capture are absent at Hub eth0 until retransmission about 5.25 seconds later. S>C retransmissions continue arriving at Windows.",
+  "limits": [
+    "NIC capture precedes physical/virtual offload; not proof of delivery beyond the VM.",
+    "Loss point between the two captured endpoints remains unresolved.",
+    "No attribution to TLS fingerprint filtering, a specific router, driver or EasyTier.",
+    "Temporary 192.168.100.71 route comparison traversed easy0; not a physical LAN control.",
+    "No TLS decryption or mapping to individual HTTP/2 streams."
+  ]
+}

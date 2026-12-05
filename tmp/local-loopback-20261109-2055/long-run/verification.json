@@ -1,0 +1,3354 @@
+{
+  "started": 1794232349.786951,
+  "passed": true,
+  "h1_parallel": [
+    {
+      "name": "h1-parallel-1",
+      "native": 0,
+      "started": 1794232349.9273202,
+      "driver": "curl SOCKS5 hostname, isolated loopback HTTP target",
+      "events": [
+        {
+          "index": 0,
+          "kind": "download",
+          "start": 1794232349.9273202,
+          "end": 1794232349.9525027,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 0,
+          "kind": "upload-echo",
+          "start": 1794232349.9525027,
+          "end": 1794232349.9830244,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 1,
+          "kind": "download",
+          "start": 1794232355.9289124,
+          "end": 1794232355.9487062,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 1,
+          "kind": "upload-echo",
+          "start": 1794232355.9487062,
+          "end": 1794232355.9753852,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 2,
+          "kind": "download",
+          "start": 1794232361.92873,
+          "end": 1794232361.951731,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 2,
+          "kind": "upload-echo",
+          "start": 1794232361.9527667,
+          "end": 1794232361.9757326,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 3,
+          "kind": "download",
+          "start": 1794232367.9282799,
+          "end": 1794232367.953872,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 3,
+          "kind": "upload-echo",
+          "start": 1794232367.9554942,
+          "end": 1794232367.9809978,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 4,
+          "kind": "download",
+          "start": 1794232373.9285493,
+          "end": 1794232373.955207,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 4,
+          "kind": "upload-echo",
+          "start": 1794232373.9577239,
+          "end": 1794232373.9777365,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 5,
+          "kind": "download",
+          "start": 1794232379.9301846,
+          "end": 1794232379.9465938,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 5,
+          "kind": "upload-echo",
+          "start": 1794232379.9515214,
+          "end": 1794232379.9769168,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 6,
+          "kind": "download",
+          "start": 1794232385.9282603,
+          "end": 1794232385.9571526,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 6,
+          "kind": "upload-echo",
+          "start": 1794232385.9583075,
+          "end": 1794232385.9811735,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 7,
+          "kind": "download",
+          "start": 1794232391.9283829,
+          "end": 1794232391.9493608,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 7,
+          "kind": "upload-echo",
+          "start": 1794232391.9503622,
+          "end": 1794232391.975168,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 8,
+          "kind": "download",
+          "start": 1794232397.928694,
+          "end": 1794232397.952899,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 8,
+          "kind": "upload-echo",
+          "start": 1794232397.9548457,
+          "end": 1794232397.9678988,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 9,
+          "kind": "download",
+          "start": 1794232403.9421453,
+          "end": 1794232403.9618518,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 9,
+          "kind": "upload-echo",
+          "start": 1794232403.9633996,
+          "end": 1794232403.985623,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 10,
+          "kind": "download",
+          "start": 1794232409.9278164,
+          "end": 1794232409.9580004,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 10,
+          "kind": "upload-echo",
+          "start": 1794232409.9590738,
+          "end": 1794232409.9823782,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 11,
+          "kind": "download",
+          "start": 1794232415.9293988,
+          "end": 1794232415.9481485,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 11,
+          "kind": "upload-echo",
+          "start": 1794232415.9496944,
+          "end": 1794232415.970224,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 12,
+          "kind": "download",
+          "start": 1794232421.9308236,
+          "end": 1794232421.9527605,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 12,
+          "kind": "upload-echo",
+          "start": 1794232421.9527605,
+          "end": 1794232421.9813743,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 13,
+          "kind": "download",
+          "start": 1794232427.9286258,
+          "end": 1794232427.9528377,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 13,
+          "kind": "upload-echo",
+          "start": 1794232427.9544203,
+          "end": 1794232427.9778352,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 14,
+          "kind": "download",
+          "start": 1794232433.9284852,
+          "end": 1794232433.948269,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 14,
+          "kind": "upload-echo",
+          "start": 1794232433.949323,
+          "end": 1794232433.972343,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 15,
+          "kind": "download",
+          "start": 1794232439.9279091,
+          "end": 1794232439.947318,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 15,
+          "kind": "upload-echo",
+          "start": 1794232439.9489262,
+          "end": 1794232439.9717095,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 16,
+          "kind": "download",
+          "start": 1794232445.9331284,
+          "end": 1794232445.952582,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 16,
+          "kind": "upload-echo",
+          "start": 1794232445.952582,
+          "end": 1794232445.9646485,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 17,
+          "kind": "download",
+          "start": 1794232451.941286,
+          "end": 1794232451.959935,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 17,
+          "kind": "upload-echo",
+          "start": 1794232451.9610064,
+          "end": 1794232451.991945,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 18,
+          "kind": "download",
+          "start": 1794232457.9282057,
+          "end": 1794232457.956892,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 18,
+          "kind": "upload-echo",
+          "start": 1794232457.9582067,
+          "end": 1794232457.9862862,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 19,
+          "kind": "download",
+          "start": 1794232463.928556,
+          "end": 1794232463.9490464,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 19,
+          "kind": "upload-echo",
+          "start": 1794232463.9506273,
+          "end": 1794232463.9744923,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "kind": "plain-http",
+          "http": 200,
+          "bytes": 58,
+          "end": 1794232469.95177
+        }
+      ],
+      "passed": true,
+      "ended": 1794232469.95177
+    },
+    {
+      "name": "h1-parallel-2",
+      "native": 0,
+      "started": 1794232349.9242463,
+      "driver": "curl SOCKS5 hostname, isolated loopback HTTP target",
+      "events": [
+        {
+          "index": 0,
+          "kind": "download",
+          "start": 1794232349.9242463,
+          "end": 1794232349.9525027,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 0,
+          "kind": "upload-echo",
+          "start": 1794232349.9525027,
+          "end": 1794232349.980374,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 1,
+          "kind": "download",
+          "start": 1794232355.9253051,
+          "end": 1794232355.944114,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 1,
+          "kind": "upload-echo",
+          "start": 1794232355.944114,
+          "end": 1794232355.9717834,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 2,
+          "kind": "download",
+          "start": 1794232361.9251335,
+          "end": 1794232361.945996,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 2,
+          "kind": "upload-echo",
+          "start": 1794232361.9470327,
+          "end": 1794232361.9720657,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 3,
+          "kind": "download",
+          "start": 1794232367.9255137,
+          "end": 1794232367.953872,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 3,
+          "kind": "upload-echo",
+          "start": 1794232367.9554942,
+          "end": 1794232367.9839046,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 4,
+          "kind": "download",
+          "start": 1794232373.9249241,
+          "end": 1794232373.9458034,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 4,
+          "kind": "upload-echo",
+          "start": 1794232373.9468336,
+          "end": 1794232373.968597,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 5,
+          "kind": "download",
+          "start": 1794232379.927604,
+          "end": 1794232379.9465938,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 5,
+          "kind": "upload-echo",
+          "start": 1794232379.9515214,
+          "end": 1794232379.980027,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 6,
+          "kind": "download",
+          "start": 1794232385.9256027,
+          "end": 1794232385.945627,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 6,
+          "kind": "upload-echo",
+          "start": 1794232385.9466534,
+          "end": 1794232385.96967,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 7,
+          "kind": "download",
+          "start": 1794232391.9253085,
+          "end": 1794232391.945676,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 7,
+          "kind": "upload-echo",
+          "start": 1794232391.9466975,
+          "end": 1794232391.9677272,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 8,
+          "kind": "download",
+          "start": 1794232397.928694,
+          "end": 1794232397.952899,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 8,
+          "kind": "upload-echo",
+          "start": 1794232397.9548457,
+          "end": 1794232397.9678988,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 9,
+          "kind": "download",
+          "start": 1794232403.940068,
+          "end": 1794232403.9618518,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 9,
+          "kind": "upload-echo",
+          "start": 1794232403.9633996,
+          "end": 1794232403.9882202,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 10,
+          "kind": "download",
+          "start": 1794232409.9246726,
+          "end": 1794232409.9447846,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 10,
+          "kind": "upload-echo",
+          "start": 1794232409.9458249,
+          "end": 1794232409.967938,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 11,
+          "kind": "download",
+          "start": 1794232415.924587,
+          "end": 1794232415.9450018,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 11,
+          "kind": "upload-echo",
+          "start": 1794232415.9471064,
+          "end": 1794232415.9692428,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 12,
+          "kind": "download",
+          "start": 1794232421.9259892,
+          "end": 1794232421.9478776,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 12,
+          "kind": "upload-echo",
+          "start": 1794232421.9500017,
+          "end": 1794232421.978267,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 13,
+          "kind": "download",
+          "start": 1794232427.924416,
+          "end": 1794232427.937481,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 13,
+          "kind": "upload-echo",
+          "start": 1794232427.937481,
+          "end": 1794232427.9746897,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 14,
+          "kind": "download",
+          "start": 1794232433.9247913,
+          "end": 1794232433.9446576,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 14,
+          "kind": "upload-echo",
+          "start": 1794232433.9456773,
+          "end": 1794232433.969697,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 15,
+          "kind": "download",
+          "start": 1794232439.9258444,
+          "end": 1794232439.947318,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 15,
+          "kind": "upload-echo",
+          "start": 1794232439.9489262,
+          "end": 1794232439.9717095,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 16,
+          "kind": "download",
+          "start": 1794232445.9283721,
+          "end": 1794232445.9494157,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 16,
+          "kind": "upload-echo",
+          "start": 1794232445.9505026,
+          "end": 1794232445.9646485,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 17,
+          "kind": "download",
+          "start": 1794232451.9351802,
+          "end": 1794232451.9547873,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 17,
+          "kind": "upload-echo",
+          "start": 1794232451.9547873,
+          "end": 1794232451.9810822,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 18,
+          "kind": "download",
+          "start": 1794232457.9245071,
+          "end": 1794232457.9565964,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 18,
+          "kind": "upload-echo",
+          "start": 1794232457.9576373,
+          "end": 1794232457.9833531,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 19,
+          "kind": "download",
+          "start": 1794232463.9255083,
+          "end": 1794232463.9459639,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 19,
+          "kind": "upload-echo",
+          "start": 1794232463.946999,
+          "end": 1794232463.971468,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "kind": "plain-http",
+          "http": 200,
+          "bytes": 58,
+          "end": 1794232469.9507356
+        }
+      ],
+      "passed": true,
+      "ended": 1794232469.9507356
+    }
+  ],
+  "h2_business": [
+    {
+      "name": "h2-business-1",
+      "native": 0,
+      "started": 1794232470.5673385,
+      "driver": "curl SOCKS5 hostname, isolated loopback HTTP target",
+      "events": [
+        {
+          "index": 0,
+          "kind": "download",
+          "start": 1794232470.5673385,
+          "end": 1794232470.6869917,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 0,
+          "kind": "upload-echo",
+          "start": 1794232470.687805,
+          "end": 1794232470.777146,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 1,
+          "kind": "download",
+          "start": 1794232476.567905,
+          "end": 1794232476.7325153,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 1,
+          "kind": "upload-echo",
+          "start": 1794232476.7366369,
+          "end": 1794232476.828036,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 2,
+          "kind": "download",
+          "start": 1794232482.5682352,
+          "end": 1794232482.7039542,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 2,
+          "kind": "upload-echo",
+          "start": 1794232482.7055426,
+          "end": 1794232482.7919874,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 3,
+          "kind": "download",
+          "start": 1794232488.5678058,
+          "end": 1794232488.691936,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 3,
+          "kind": "upload-echo",
+          "start": 1794232488.693597,
+          "end": 1794232488.7761414,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 4,
+          "kind": "download",
+          "start": 1794232494.5717835,
+          "end": 1794232494.697162,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 4,
+          "kind": "upload-echo",
+          "start": 1794232494.6992245,
+          "end": 1794232494.7888253,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 5,
+          "kind": "download",
+          "start": 1794232500.568237,
+          "end": 1794232500.7056031,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 5,
+          "kind": "upload-echo",
+          "start": 1794232500.7076907,
+          "end": 1794232500.7986822,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 6,
+          "kind": "download",
+          "start": 1794232506.568126,
+          "end": 1794232506.6962278,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 6,
+          "kind": "upload-echo",
+          "start": 1794232506.6983197,
+          "end": 1794232506.7953339,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 7,
+          "kind": "download",
+          "start": 1794232512.568715,
+          "end": 1794232512.7358527,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 7,
+          "kind": "upload-echo",
+          "start": 1794232512.7368822,
+          "end": 1794232512.823163,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 8,
+          "kind": "download",
+          "start": 1794232518.5691943,
+          "end": 1794232518.723797,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 8,
+          "kind": "upload-echo",
+          "start": 1794232518.7248018,
+          "end": 1794232518.8198051,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 9,
+          "kind": "download",
+          "start": 1794232524.5688179,
+          "end": 1794232524.6948876,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 9,
+          "kind": "upload-echo",
+          "start": 1794232524.6959457,
+          "end": 1794232524.78439,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 10,
+          "kind": "download",
+          "start": 1794232530.5688725,
+          "end": 1794232530.6922114,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 10,
+          "kind": "upload-echo",
+          "start": 1794232530.6937997,
+          "end": 1794232530.7815883,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 11,
+          "kind": "download",
+          "start": 1794232536.5682757,
+          "end": 1794232536.72541,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 11,
+          "kind": "upload-echo",
+          "start": 1794232536.7275503,
+          "end": 1794232536.8225725,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 12,
+          "kind": "download",
+          "start": 1794232542.5686524,
+          "end": 1794232542.7026696,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 12,
+          "kind": "upload-echo",
+          "start": 1794232542.7047906,
+          "end": 1794232542.792005,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 13,
+          "kind": "download",
+          "start": 1794232548.568144,
+          "end": 1794232548.7065003,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 13,
+          "kind": "upload-echo",
+          "start": 1794232548.7080839,
+          "end": 1794232548.7981458,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 14,
+          "kind": "download",
+          "start": 1794232554.5692556,
+          "end": 1794232554.6924665,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 14,
+          "kind": "upload-echo",
+          "start": 1794232554.6936557,
+          "end": 1794232554.7809339,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 15,
+          "kind": "download",
+          "start": 1794232560.5680115,
+          "end": 1794232560.710139,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 15,
+          "kind": "upload-echo",
+          "start": 1794232560.7122395,
+          "end": 1794232560.817532,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 16,
+          "kind": "download",
+          "start": 1794232566.5688343,
+          "end": 1794232566.702692,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 16,
+          "kind": "upload-echo",
+          "start": 1794232566.7045214,
+          "end": 1794232566.7989967,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 17,
+          "kind": "download",
+          "start": 1794232572.5680673,
+          "end": 1794232572.7173202,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 17,
+          "kind": "upload-echo",
+          "start": 1794232572.718206,
+          "end": 1794232572.8076947,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 18,
+          "kind": "download",
+          "start": 1794232578.5679991,
+          "end": 1794232578.6921206,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 18,
+          "kind": "upload-echo",
+          "start": 1794232578.693398,
+          "end": 1794232578.7911093,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 19,
+          "kind": "download",
+          "start": 1794232584.5680964,
+          "end": 1794232584.689309,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 19,
+          "kind": "upload-echo",
+          "start": 1794232584.6903715,
+          "end": 1794232584.7819939,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "kind": "plain-http",
+          "http": 200,
+          "bytes": 58,
+          "end": 1794232590.5999334
+        }
+      ],
+      "passed": true,
+      "ended": 1794232590.5999334
+    },
+    {
+      "name": "h2-business-2",
+      "native": 0,
+      "started": 1794232591.2404964,
+      "driver": "curl SOCKS5 hostname, isolated loopback HTTP target",
+      "events": [
+        {
+          "index": 0,
+          "kind": "download",
+          "start": 1794232591.2404964,
+          "end": 1794232591.3654587,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 0,
+          "kind": "upload-echo",
+          "start": 1794232591.3654587,
+          "end": 1794232591.4523938,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 1,
+          "kind": "download",
+          "start": 1794232597.2421248,
+          "end": 1794232597.378853,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 1,
+          "kind": "upload-echo",
+          "start": 1794232597.380353,
+          "end": 1794232597.4685893,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 2,
+          "kind": "download",
+          "start": 1794232603.241473,
+          "end": 1794232603.3784623,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 2,
+          "kind": "upload-echo",
+          "start": 1794232603.3791058,
+          "end": 1794232603.4834836,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 3,
+          "kind": "download",
+          "start": 1794232609.2413177,
+          "end": 1794232609.3658352,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 3,
+          "kind": "upload-echo",
+          "start": 1794232609.3674111,
+          "end": 1794232609.456577,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 4,
+          "kind": "download",
+          "start": 1794232615.241281,
+          "end": 1794232615.379825,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 4,
+          "kind": "upload-echo",
+          "start": 1794232615.380908,
+          "end": 1794232615.467437,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 5,
+          "kind": "download",
+          "start": 1794232621.2469923,
+          "end": 1794232621.40645,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 5,
+          "kind": "upload-echo",
+          "start": 1794232621.4069235,
+          "end": 1794232621.4996243,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 6,
+          "kind": "download",
+          "start": 1794232627.2410054,
+          "end": 1794232627.3848553,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 6,
+          "kind": "upload-echo",
+          "start": 1794232627.3868823,
+          "end": 1794232627.4716506,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 7,
+          "kind": "download",
+          "start": 1794232633.2414687,
+          "end": 1794232633.3632612,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 7,
+          "kind": "upload-echo",
+          "start": 1794232633.3649473,
+          "end": 1794232633.4509451,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 8,
+          "kind": "download",
+          "start": 1794232639.2411518,
+          "end": 1794232639.4030533,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 8,
+          "kind": "upload-echo",
+          "start": 1794232639.405112,
+          "end": 1794232639.4913628,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 9,
+          "kind": "download",
+          "start": 1794232645.2418375,
+          "end": 1794232645.3739552,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 9,
+          "kind": "upload-echo",
+          "start": 1794232645.375011,
+          "end": 1794232645.4834838,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 10,
+          "kind": "download",
+          "start": 1794232651.2414894,
+          "end": 1794232651.400351,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 10,
+          "kind": "upload-echo",
+          "start": 1794232651.4024394,
+          "end": 1794232651.517579,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 11,
+          "kind": "download",
+          "start": 1794232657.241674,
+          "end": 1794232657.3997107,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 11,
+          "kind": "upload-echo",
+          "start": 1794232657.400848,
+          "end": 1794232657.516257,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 12,
+          "kind": "download",
+          "start": 1794232663.241791,
+          "end": 1794232663.3850646,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 12,
+          "kind": "upload-echo",
+          "start": 1794232663.3860943,
+          "end": 1794232663.4690473,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 13,
+          "kind": "download",
+          "start": 1794232669.2417295,
+          "end": 1794232669.4007473,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 13,
+          "kind": "upload-echo",
+          "start": 1794232669.4012854,
+          "end": 1794232669.4903097,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 14,
+          "kind": "download",
+          "start": 1794232675.2411485,
+          "end": 1794232675.3613176,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 14,
+          "kind": "upload-echo",
+          "start": 1794232675.363389,
+          "end": 1794232675.4520273,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 15,
+          "kind": "download",
+          "start": 1794232681.2410462,
+          "end": 1794232681.364585,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 15,
+          "kind": "upload-echo",
+          "start": 1794232681.366031,
+          "end": 1794232681.4583175,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 16,
+          "kind": "download",
+          "start": 1794232687.241406,
+          "end": 1794232687.38672,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 16,
+          "kind": "upload-echo",
+          "start": 1794232687.3883107,
+          "end": 1794232687.4715497,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 17,
+          "kind": "download",
+          "start": 1794232693.2471972,
+          "end": 1794232693.3978176,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 17,
+          "kind": "upload-echo",
+          "start": 1794232693.3988488,
+          "end": 1794232693.4864016,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 18,
+          "kind": "download",
+          "start": 1794232699.2418985,
+          "end": 1794232699.3835046,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 18,
+          "kind": "upload-echo",
+          "start": 1794232699.384523,
+          "end": 1794232699.471827,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 19,
+          "kind": "download",
+          "start": 1794232705.240596,
+          "end": 1794232705.402196,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 19,
+          "kind": "upload-echo",
+          "start": 1794232705.4043338,
+          "end": 1794232705.487009,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "kind": "plain-http",
+          "http": 200,
+          "bytes": 58,
+          "end": 1794232711.2767353
+        }
+      ],
+      "passed": true,
+      "ended": 1794232711.2767353
+    },
+    {
+      "name": "h2-business-3",
+      "native": 0,
+      "started": 1794232711.849426,
+      "driver": "curl SOCKS5 hostname, isolated loopback HTTP target",
+      "events": [
+        {
+          "index": 0,
+          "kind": "download",
+          "start": 1794232711.849426,
+          "end": 1794232712.000086,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 0,
+          "kind": "upload-echo",
+          "start": 1794232712.0011852,
+          "end": 1794232712.0847588,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 1,
+          "kind": "download",
+          "start": 1794232717.8500423,
+          "end": 1794232718.0052476,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 1,
+          "kind": "upload-echo",
+          "start": 1794232718.007355,
+          "end": 1794232718.1040127,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 2,
+          "kind": "download",
+          "start": 1794232723.8514783,
+          "end": 1794232723.975418,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 2,
+          "kind": "upload-echo",
+          "start": 1794232723.9774673,
+          "end": 1794232724.096995,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 3,
+          "kind": "download",
+          "start": 1794232729.8501697,
+          "end": 1794232730.0004618,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 3,
+          "kind": "upload-echo",
+          "start": 1794232730.0015073,
+          "end": 1794232730.0845597,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 4,
+          "kind": "download",
+          "start": 1794232735.850462,
+          "end": 1794232736.0003147,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 4,
+          "kind": "upload-echo",
+          "start": 1794232736.0017135,
+          "end": 1794232736.094351,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 5,
+          "kind": "download",
+          "start": 1794232741.8502371,
+          "end": 1794232741.9773593,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 5,
+          "kind": "upload-echo",
+          "start": 1794232741.9794214,
+          "end": 1794232742.064589,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 6,
+          "kind": "download",
+          "start": 1794232747.8504207,
+          "end": 1794232747.9863825,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 6,
+          "kind": "upload-echo",
+          "start": 1794232747.9884439,
+          "end": 1794232748.0810413,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 7,
+          "kind": "download",
+          "start": 1794232753.8503625,
+          "end": 1794232753.9995947,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 7,
+          "kind": "upload-echo",
+          "start": 1794232754.0008588,
+          "end": 1794232754.0904262,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 8,
+          "kind": "download",
+          "start": 1794232759.8504696,
+          "end": 1794232759.9758756,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 8,
+          "kind": "upload-echo",
+          "start": 1794232759.97739,
+          "end": 1794232760.068431,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 9,
+          "kind": "download",
+          "start": 1794232765.8502095,
+          "end": 1794232765.9832165,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 9,
+          "kind": "upload-echo",
+          "start": 1794232765.9848797,
+          "end": 1794232766.0687582,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 10,
+          "kind": "download",
+          "start": 1794232771.850749,
+          "end": 1794232772.0164754,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 10,
+          "kind": "upload-echo",
+          "start": 1794232772.0174942,
+          "end": 1794232772.1108856,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 11,
+          "kind": "download",
+          "start": 1794232777.8589604,
+          "end": 1794232777.9933927,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 11,
+          "kind": "upload-echo",
+          "start": 1794232777.995458,
+          "end": 1794232778.0891984,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 12,
+          "kind": "download",
+          "start": 1794232783.8498728,
+          "end": 1794232783.9786317,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 12,
+          "kind": "upload-echo",
+          "start": 1794232783.9786317,
+          "end": 1794232784.0717213,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 13,
+          "kind": "download",
+          "start": 1794232789.8507876,
+          "end": 1794232789.9872618,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 13,
+          "kind": "upload-echo",
+          "start": 1794232789.9888308,
+          "end": 1794232790.0801938,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 14,
+          "kind": "download",
+          "start": 1794232795.8511188,
+          "end": 1794232795.9860475,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 14,
+          "kind": "upload-echo",
+          "start": 1794232795.9881678,
+          "end": 1794232796.0899339,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 15,
+          "kind": "download",
+          "start": 1794232801.8511329,
+          "end": 1794232801.9769785,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 15,
+          "kind": "upload-echo",
+          "start": 1794232801.9824224,
+          "end": 1794232802.0938241,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 16,
+          "kind": "download",
+          "start": 1794232807.8507323,
+          "end": 1794232807.9777062,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 16,
+          "kind": "upload-echo",
+          "start": 1794232807.9802508,
+          "end": 1794232808.082557,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 17,
+          "kind": "download",
+          "start": 1794232813.8500454,
+          "end": 1794232814.0041103,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 17,
+          "kind": "upload-echo",
+          "start": 1794232814.0062282,
+          "end": 1794232814.0989118,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 18,
+          "kind": "download",
+          "start": 1794232819.8502746,
+          "end": 1794232819.9721134,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 18,
+          "kind": "upload-echo",
+          "start": 1794232819.9741225,
+          "end": 1794232820.061349,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 19,
+          "kind": "download",
+          "start": 1794232825.8506594,
+          "end": 1794232825.9820855,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 19,
+          "kind": "upload-echo",
+          "start": 1794232825.9842331,
+          "end": 1794232826.0705438,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "kind": "plain-http",
+          "http": 200,
+          "bytes": 58,
+          "end": 1794232831.8815944
+        }
+      ],
+      "passed": true,
+      "ended": 1794232831.8815944
+    },
+    {
+      "name": "h2-business-4",
+      "native": 0,
+      "started": 1794232832.3354974,
+      "driver": "curl SOCKS5 hostname, isolated loopback HTTP target",
+      "events": [
+        {
+          "index": 0,
+          "kind": "download",
+          "start": 1794232832.3354974,
+          "end": 1794232832.4971857,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 0,
+          "kind": "upload-echo",
+          "start": 1794232832.4982333,
+          "end": 1794232832.5907433,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 1,
+          "kind": "download",
+          "start": 1794232838.3363671,
+          "end": 1794232838.4651096,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 1,
+          "kind": "upload-echo",
+          "start": 1794232838.466166,
+          "end": 1794232838.5706894,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 2,
+          "kind": "download",
+          "start": 1794232844.3365886,
+          "end": 1794232844.457524,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 2,
+          "kind": "upload-echo",
+          "start": 1794232844.4585564,
+          "end": 1794232844.5436249,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 3,
+          "kind": "download",
+          "start": 1794232850.3362463,
+          "end": 1794232850.4873755,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 3,
+          "kind": "upload-echo",
+          "start": 1794232850.4874406,
+          "end": 1794232850.5770345,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 4,
+          "kind": "download",
+          "start": 1794232856.3370614,
+          "end": 1794232856.4623199,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 4,
+          "kind": "upload-echo",
+          "start": 1794232856.4644191,
+          "end": 1794232856.554207,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 5,
+          "kind": "download",
+          "start": 1794232862.3368568,
+          "end": 1794232862.4692082,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 5,
+          "kind": "upload-echo",
+          "start": 1794232862.471449,
+          "end": 1794232862.5583212,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 6,
+          "kind": "download",
+          "start": 1794232868.3366268,
+          "end": 1794232868.479322,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 6,
+          "kind": "upload-echo",
+          "start": 1794232868.4803371,
+          "end": 1794232868.5627806,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 7,
+          "kind": "download",
+          "start": 1794232874.3359706,
+          "end": 1794232874.4875128,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 7,
+          "kind": "upload-echo",
+          "start": 1794232874.4891057,
+          "end": 1794232874.5758963,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 8,
+          "kind": "download",
+          "start": 1794232880.336211,
+          "end": 1794232880.5006187,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 8,
+          "kind": "upload-echo",
+          "start": 1794232880.5006187,
+          "end": 1794232880.602273,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 9,
+          "kind": "download",
+          "start": 1794232886.337109,
+          "end": 1794232886.496769,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 9,
+          "kind": "upload-echo",
+          "start": 1794232886.4977808,
+          "end": 1794232886.6157923,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 10,
+          "kind": "download",
+          "start": 1794232892.3360226,
+          "end": 1794232892.479367,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 10,
+          "kind": "upload-echo",
+          "start": 1794232892.4810655,
+          "end": 1794232892.5733123,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 11,
+          "kind": "download",
+          "start": 1794232898.3362901,
+          "end": 1794232898.474318,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 11,
+          "kind": "upload-echo",
+          "start": 1794232898.476335,
+          "end": 1794232898.5618207,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 12,
+          "kind": "download",
+          "start": 1794232904.3362646,
+          "end": 1794232904.516512,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 12,
+          "kind": "upload-echo",
+          "start": 1794232904.5185378,
+          "end": 1794232904.6033535,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 13,
+          "kind": "download",
+          "start": 1794232910.337068,
+          "end": 1794232910.5071206,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 13,
+          "kind": "upload-echo",
+          "start": 1794232910.508209,
+          "end": 1794232910.590574,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 14,
+          "kind": "download",
+          "start": 1794232916.3379252,
+          "end": 1794232916.463756,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 14,
+          "kind": "upload-echo",
+          "start": 1794232916.4658139,
+          "end": 1794232916.5630584,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 15,
+          "kind": "download",
+          "start": 1794232922.344829,
+          "end": 1794232922.484555,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 15,
+          "kind": "upload-echo",
+          "start": 1794232922.4866288,
+          "end": 1794232922.5991793,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 16,
+          "kind": "download",
+          "start": 1794232928.3362217,
+          "end": 1794232928.4674993,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 16,
+          "kind": "upload-echo",
+          "start": 1794232928.4695742,
+          "end": 1794232928.5600567,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 17,
+          "kind": "download",
+          "start": 1794232934.3366137,
+          "end": 1794232934.4697597,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 17,
+          "kind": "upload-echo",
+          "start": 1794232934.470172,
+          "end": 1794232934.5597844,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 18,
+          "kind": "download",
+          "start": 1794232940.3364096,
+          "end": 1794232940.4564793,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 18,
+          "kind": "upload-echo",
+          "start": 1794232940.4594667,
+          "end": 1794232940.556343,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 19,
+          "kind": "download",
+          "start": 1794232946.3359382,
+          "end": 1794232946.4614143,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 19,
+          "kind": "upload-echo",
+          "start": 1794232946.4624586,
+          "end": 1794232946.554671,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "kind": "plain-http",
+          "http": 200,
+          "bytes": 58,
+          "end": 1794232952.367776
+        }
+      ],
+      "passed": true,
+      "ended": 1794232952.367776
+    },
+    {
+      "name": "h2-business-5",
+      "native": 0,
+      "started": 1794232952.65232,
+      "driver": "curl SOCKS5 hostname, isolated loopback HTTP target",
+      "events": [
+        {
+          "index": 0,
+          "kind": "download",
+          "start": 1794232952.65232,
+          "end": 1794232952.8147542,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 0,
+          "kind": "upload-echo",
+          "start": 1794232952.8158593,
+          "end": 1794232952.913543,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 1,
+          "kind": "download",
+          "start": 1794232958.653342,
+          "end": 1794232958.8172276,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 1,
+          "kind": "upload-echo",
+          "start": 1794232958.8192637,
+          "end": 1794232958.9186842,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 2,
+          "kind": "download",
+          "start": 1794232964.6544461,
+          "end": 1794232964.813676,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 2,
+          "kind": "upload-echo",
+          "start": 1794232964.8147492,
+          "end": 1794232964.9147446,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 3,
+          "kind": "download",
+          "start": 1794232970.653321,
+          "end": 1794232970.8145716,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 3,
+          "kind": "upload-echo",
+          "start": 1794232970.8161712,
+          "end": 1794232970.9003866,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 4,
+          "kind": "download",
+          "start": 1794232976.653689,
+          "end": 1794232976.8262098,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 4,
+          "kind": "upload-echo",
+          "start": 1794232976.8274827,
+          "end": 1794232976.9179842,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 5,
+          "kind": "download",
+          "start": 1794232982.6533642,
+          "end": 1794232982.8086965,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 5,
+          "kind": "upload-echo",
+          "start": 1794232982.8092434,
+          "end": 1794232982.9001746,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 6,
+          "kind": "download",
+          "start": 1794232988.6536944,
+          "end": 1794232988.8276677,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 6,
+          "kind": "upload-echo",
+          "start": 1794232988.8290172,
+          "end": 1794232988.9142811,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 7,
+          "kind": "download",
+          "start": 1794232994.6536767,
+          "end": 1794232994.808222,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 7,
+          "kind": "upload-echo",
+          "start": 1794232994.810261,
+          "end": 1794232994.8918092,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 8,
+          "kind": "download",
+          "start": 1794233000.6539378,
+          "end": 1794233000.7826698,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 8,
+          "kind": "upload-echo",
+          "start": 1794233000.7839224,
+          "end": 1794233000.871256,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 9,
+          "kind": "download",
+          "start": 1794233006.6538365,
+          "end": 1794233006.7699175,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 9,
+          "kind": "upload-echo",
+          "start": 1794233006.7713218,
+          "end": 1794233006.8578343,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 10,
+          "kind": "download",
+          "start": 1794233012.6534674,
+          "end": 1794233012.7837267,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 10,
+          "kind": "upload-echo",
+          "start": 1794233012.7837267,
+          "end": 1794233012.875799,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 11,
+          "kind": "download",
+          "start": 1794233018.653496,
+          "end": 1794233018.7974412,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 11,
+          "kind": "upload-echo",
+          "start": 1794233018.7988281,
+          "end": 1794233018.8831553,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 12,
+          "kind": "download",
+          "start": 1794233024.6536493,
+          "end": 1794233024.8079364,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 12,
+          "kind": "upload-echo",
+          "start": 1794233024.8089502,
+          "end": 1794233024.8952343,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 13,
+          "kind": "download",
+          "start": 1794233030.6530101,
+          "end": 1794233030.8059638,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 13,
+          "kind": "upload-echo",
+          "start": 1794233030.8089733,
+          "end": 1794233030.9005926,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 14,
+          "kind": "download",
+          "start": 1794233036.6533172,
+          "end": 1794233036.8001273,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 14,
+          "kind": "upload-echo",
+          "start": 1794233036.8007033,
+          "end": 1794233036.8885646,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 15,
+          "kind": "download",
+          "start": 1794233042.6525483,
+          "end": 1794233042.7766843,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 15,
+          "kind": "upload-echo",
+          "start": 1794233042.7773979,
+          "end": 1794233042.8654768,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 16,
+          "kind": "download",
+          "start": 1794233048.6541119,
+          "end": 1794233048.796942,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 16,
+          "kind": "upload-echo",
+          "start": 1794233048.7989962,
+          "end": 1794233048.8928459,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 17,
+          "kind": "download",
+          "start": 1794233054.6525812,
+          "end": 1794233054.9469216,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 17,
+          "kind": "upload-echo",
+          "start": 1794233054.949508,
+          "end": 1794233055.0489416,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 18,
+          "kind": "download",
+          "start": 1794233060.6533165,
+          "end": 1794233060.7651167,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 18,
+          "kind": "upload-echo",
+          "start": 1794233060.7651167,
+          "end": 1794233060.8587937,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 19,
+          "kind": "download",
+          "start": 1794233066.653468,
+          "end": 1794233066.7828274,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 19,
+          "kind": "upload-echo",
+          "start": 1794233066.7828274,
+          "end": 1794233066.8893757,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "kind": "plain-http",
+          "http": 200,
+          "bytes": 58,
+          "end": 1794233072.6857498
+        }
+      ],
+      "passed": true,
+      "ended": 1794233072.6857498
+    },
+    {
+      "name": "h2-business-after-rollover",
+      "native": 0,
+      "started": 1794233251.4628413,
+      "driver": "curl SOCKS5 hostname, isolated loopback HTTP target",
+      "events": [
+        {
+          "index": 0,
+          "kind": "download",
+          "start": 1794233251.4628413,
+          "end": 1794233251.5955925,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 0,
+          "kind": "upload-echo",
+          "start": 1794233251.5971913,
+          "end": 1794233251.692982,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 1,
+          "kind": "download",
+          "start": 1794233257.463955,
+          "end": 1794233257.5837848,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 1,
+          "kind": "upload-echo",
+          "start": 1794233257.5848284,
+          "end": 1794233257.6795874,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 2,
+          "kind": "download",
+          "start": 1794233263.4637868,
+          "end": 1794233263.602192,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 2,
+          "kind": "upload-echo",
+          "start": 1794233263.60382,
+          "end": 1794233263.6979744,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 3,
+          "kind": "download",
+          "start": 1794233269.4641669,
+          "end": 1794233269.5886953,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 3,
+          "kind": "upload-echo",
+          "start": 1794233269.5902581,
+          "end": 1794233269.6758192,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 4,
+          "kind": "download",
+          "start": 1794233275.463758,
+          "end": 1794233275.6127846,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 4,
+          "kind": "upload-echo",
+          "start": 1794233275.6127846,
+          "end": 1794233275.7028868,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 5,
+          "kind": "download",
+          "start": 1794233281.463951,
+          "end": 1794233281.6346614,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 5,
+          "kind": "upload-echo",
+          "start": 1794233281.636362,
+          "end": 1794233281.7335727,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 6,
+          "kind": "download",
+          "start": 1794233287.4638336,
+          "end": 1794233287.5875869,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 6,
+          "kind": "upload-echo",
+          "start": 1794233287.5891757,
+          "end": 1794233287.7021024,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 7,
+          "kind": "download",
+          "start": 1794233293.4634402,
+          "end": 1794233293.6125016,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 7,
+          "kind": "upload-echo",
+          "start": 1794233293.614082,
+          "end": 1794233293.7066681,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 8,
+          "kind": "download",
+          "start": 1794233299.4641135,
+          "end": 1794233299.608495,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 8,
+          "kind": "upload-echo",
+          "start": 1794233299.6127455,
+          "end": 1794233299.7298295,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 9,
+          "kind": "download",
+          "start": 1794233305.4637299,
+          "end": 1794233305.6021013,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 9,
+          "kind": "upload-echo",
+          "start": 1794233305.6021013,
+          "end": 1794233305.6860368,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 10,
+          "kind": "download",
+          "start": 1794233311.4648488,
+          "end": 1794233311.6044054,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 10,
+          "kind": "upload-echo",
+          "start": 1794233311.6054373,
+          "end": 1794233311.7009652,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 11,
+          "kind": "download",
+          "start": 1794233317.4642692,
+          "end": 1794233317.5943778,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 11,
+          "kind": "upload-echo",
+          "start": 1794233317.5955136,
+          "end": 1794233317.6981053,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 12,
+          "kind": "download",
+          "start": 1794233323.4631383,
+          "end": 1794233323.5855987,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 12,
+          "kind": "upload-echo",
+          "start": 1794233323.5900214,
+          "end": 1794233323.6836264,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 13,
+          "kind": "download",
+          "start": 1794233329.4636652,
+          "end": 1794233329.5890422,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 13,
+          "kind": "upload-echo",
+          "start": 1794233329.590114,
+          "end": 1794233329.6863854,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 14,
+          "kind": "download",
+          "start": 1794233335.4642506,
+          "end": 1794233335.6132553,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 14,
+          "kind": "upload-echo",
+          "start": 1794233335.6147137,
+          "end": 1794233335.6959882,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 15,
+          "kind": "download",
+          "start": 1794233341.4692101,
+          "end": 1794233341.6165867,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 15,
+          "kind": "upload-echo",
+          "start": 1794233341.6186638,
+          "end": 1794233341.7158444,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 16,
+          "kind": "download",
+          "start": 1794233347.4639335,
+          "end": 1794233347.6139688,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 16,
+          "kind": "upload-echo",
+          "start": 1794233347.6150267,
+          "end": 1794233347.7109084,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 17,
+          "kind": "download",
+          "start": 1794233353.4643774,
+          "end": 1794233353.596389,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 17,
+          "kind": "upload-echo",
+          "start": 1794233353.5974016,
+          "end": 1794233353.6937878,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 18,
+          "kind": "download",
+          "start": 1794233359.4636385,
+          "end": 1794233359.6153347,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 18,
+          "kind": "upload-echo",
+          "start": 1794233359.6169217,
+          "end": 1794233359.7175744,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "index": 19,
+          "kind": "download",
+          "start": 1794233365.4639237,
+          "end": 1794233365.5898247,
+          "http": 200,
+          "bytes": 262144,
+          "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+          "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+        },
+        {
+          "index": 19,
+          "kind": "upload-echo",
+          "start": 1794233365.590845,
+          "end": 1794233365.6859028,
+          "http": 200,
+          "bytes": 65536,
+          "sha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388",
+          "expectedSha256": "6fc179cfd193754e6109ad043f56d146c7e7d7c3623ffceae318266286f58388"
+        },
+        {
+          "kind": "plain-http",
+          "http": 200,
+          "bytes": 58,
+          "end": 1794233371.4948096
+        }
+      ],
+      "passed": true,
+      "ended": 1794233371.4948096
+    }
+  ],
+  "bad_samples": [],
+  "first_auth": 1794232348.086876,
+  "progress": {
+    "stage": "h2-business-after-rollover-completed",
+    "at": 1794233371.57568,
+    "native": 0,
+    "requests": 41,
+    "seconds": 120.03196835517883,
+    "bad_samples": 0
+  },
+  "h2_idle_seconds": 120.625,
+  "reauth": 1794233250.456685,
+  "auth_to_reauth_seconds": 902.3698091506958,
+  "front_responses": 2553,
+  "front_protocols": [
+    "2.0"
+  ],
+  "ended": 1794233374.7566633
+}

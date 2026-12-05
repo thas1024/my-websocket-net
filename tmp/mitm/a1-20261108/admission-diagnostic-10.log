@@ -1,0 +1,129 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.45s
+     Running tests\r08_residency_fairness.rs (target\debug\deps\r08_residency_fairness-568a46d52e7f0d4c.exe)
+
+running 1 test
+test r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline ... 2026-11-08T06:44:26.723435Z DEBUG wsnet_node::hub: carrier bound carrier="post" generation=1
+2026-11-08T06:44:26.723629Z DEBUG wsnet_node::hub: carrier bound carrier="sse" generation=2
+2026-11-08T06:44:26.724025Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-08T06:44:26.724851Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=Binding
+2026-11-08T06:44:26.724921Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=HelloPending
+2026-11-08T06:44:26.728434Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=Ready
+2026-11-08T06:44:26.728700Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=0
+2026-11-08T06:44:26.728838Z DEBUG wsnet_node::hub: hub peer list received hub=hub-a services=0
+2026-11-08T06:44:26.728946Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1
+2026-11-08T06:44:26.753629Z DEBUG wsnet_node::hub: stream is ready stream=1
+2026-11-08T06:44:26.757941Z DEBUG wsnet_node::hub: stream is ready stream=3
+2026-11-08T06:44:26.762146Z DEBUG wsnet_node::hub: stream is ready stream=5
+2026-11-08T06:44:26.986898Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=1 cut=1
+2026-11-08T06:44:27.017479Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=8
+2026-11-08T06:44:27.018258Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=15
+2026-11-08T06:44:27.018462Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=16
+2026-11-08T06:44:27.018615Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=18
+2026-11-08T06:44:27.018770Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=20
+2026-11-08T06:44:27.040129Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=9
+2026-11-08T06:44:27.040471Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=10
+2026-11-08T06:44:27.040628Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=12
+2026-11-08T06:44:27.040770Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=13
+2026-11-08T06:44:27.040901Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=15
+2026-11-08T06:44:27.041061Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=16
+2026-11-08T06:44:27.041195Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=18
+2026-11-08T06:44:27.041339Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=20
+2026-11-08T06:44:27.041460Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=22
+2026-11-08T06:44:27.041577Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=23
+2026-11-08T06:44:27.041699Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=24
+2026-11-08T06:44:27.138062Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=71
+2026-11-08T06:44:27.232383Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=73
+2026-11-08T06:44:27.232574Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=75
+2026-11-08T06:44:27.232696Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=77
+2026-11-08T06:44:27.232813Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=79
+2026-11-08T06:44:27.232936Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=80
+2026-11-08T06:44:27.233052Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=81
+2026-11-08T06:44:27.233211Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=86
+2026-11-08T06:44:27.245648Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=108
+2026-11-08T06:44:27.346966Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=109
+2026-11-08T06:44:27.347189Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=110
+2026-11-08T06:44:27.347334Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=111
+2026-11-08T06:44:27.347463Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=114
+2026-11-08T06:44:27.347609Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=115
+2026-11-08T06:44:27.347754Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=117
+2026-11-08T06:44:27.347874Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=118
+2026-11-08T06:44:27.347995Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=119
+2026-11-08T06:44:27.348123Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=120
+2026-11-08T06:44:27.348242Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=121
+2026-11-08T06:44:27.348366Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=125
+2026-11-08T06:44:27.348496Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=126
+2026-11-08T06:44:27.350564Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=129
+R08 CONTROL saturated samples=[ControlSample { enqueue_to_peer: 71.1897ms, command_to_peer: 73.4952ms }, ControlSample { enqueue_to_peer: 3.8859ms, command_to_peer: 5.0845ms }, ControlSample { enqueue_to_peer: 3.6967ms, command_to_peer: 5.8831ms }]
+2026-11-08T06:44:27.502239Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=148
+2026-11-08T06:44:27.502440Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=149
+2026-11-08T06:44:27.502586Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=151
+2026-11-08T06:44:27.742852Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=198
+2026-11-08T06:44:27.743044Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=199
+2026-11-08T06:44:27.743278Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=201
+2026-11-08T06:44:27.743420Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=202
+2026-11-08T06:44:27.743683Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=205
+2026-11-08T06:44:27.743876Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=206
+2026-11-08T06:44:27.992461Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=289
+2026-11-08T06:44:27.992657Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=290
+2026-11-08T06:44:27.992790Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=291
+2026-11-08T06:44:27.992923Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=292
+2026-11-08T06:44:28.052207Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=303
+2026-11-08T06:44:28.052820Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=2 cut=2
+2026-11-08T06:44:28.053038Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=305
+2026-11-08T06:44:28.053266Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=306
+2026-11-08T06:44:28.219749Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=324
+2026-11-08T06:44:28.219970Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=325
+2026-11-08T06:44:28.220118Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=327
+2026-11-08T06:44:28.220255Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=328
+2026-11-08T06:44:28.220407Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=331
+2026-11-08T06:44:28.494011Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=432
+2026-11-08T06:44:28.494277Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=433
+2026-11-08T06:44:28.494413Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=434
+2026-11-08T06:44:28.494545Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=435
+2026-11-08T06:44:28.494674Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=436
+2026-11-08T06:44:28.494805Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=437
+2026-11-08T06:44:28.494941Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=438
+2026-11-08T06:44:28.495062Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=439
+2026-11-08T06:44:28.495197Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=440
+2026-11-08T06:44:28.495320Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=441
+2026-11-08T06:44:28.495441Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=442
+2026-11-08T06:44:28.495559Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=443
+2026-11-08T06:44:28.495687Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=444
+2026-11-08T06:44:28.495818Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=445
+R08 PACING A=PacedWriteStats { written: 942080, partial_writes: 0, timeouts: 0, window_waits: 567, peak_in_flight: 131072 } B=PacedWriteStats { written: 933888, partial_writes: 0, timeouts: 0, window_waits: 568, peak_in_flight: 131072 }
+2026-11-08T06:44:28.596564Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=465
+2026-11-08T06:44:28.596800Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=466
+2026-11-08T06:44:28.596940Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=467
+2026-11-08T06:44:28.597072Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=468
+2026-11-08T06:44:28.597273Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=469
+2026-11-08T06:44:28.597448Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=470
+2026-11-08T06:44:28.597582Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=471
+2026-11-08T06:44:28.597704Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=472
+2026-11-08T06:44:28.671592Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=475
+2026-11-08T06:44:28.671769Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=476
+2026-11-08T06:44:28.671902Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=477
+2026-11-08T06:44:28.672010Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=478
+2026-11-08T06:44:28.672119Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=479
+2026-11-08T06:44:28.672217Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=480
+2026-11-08T06:44:28.672325Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=481
+2026-11-08T06:44:28.672500Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=482
+2026-11-08T06:44:28.672692Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=483
+2026-11-08T06:44:28.672808Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=484
+2026-11-08T06:44:28.672913Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=485
+2026-11-08T06:44:28.673011Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=486
+2026-11-08T06:44:28.673135Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=487
+2026-11-08T06:44:28.673255Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=488
+2026-11-08T06:44:28.701314Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=498
+2026-11-08T06:44:28.701471Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=499
+2026-11-08T06:44:28.701571Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=500
+2026-11-08T06:44:28.702221Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=501
+2026-11-08T06:44:28.702337Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=502
+2026-11-08T06:44:28.702448Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=503
+2026-11-08T06:44:28.702566Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=504
+2026-11-08T06:44:28.702695Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=505
+2026-11-08T06:44:28.702820Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=506
+2026-11-08T06:44:28.725891Z DEBUG wsnet_node::hub: hub session closed locally hub=hub-a reason="node shutdown"
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 2.02s
+

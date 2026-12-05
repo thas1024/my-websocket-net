@@ -1,0 +1,184 @@
+{
+  "browser_native": 0,
+  "http": {
+    "passed": true,
+    "requests": 5,
+    "seconds": 12.000480599992443,
+    "samples": [
+      {
+        "index": 0,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 1,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 2,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      },
+      {
+        "index": 3,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 4,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      }
+    ],
+    "initial": {
+      "counters": {
+        "bytes_received": null,
+        "bytes_sent": null,
+        "control_requests": 1,
+        "forwards_active": 0,
+        "services_published": 0,
+        "streams_open": 0
+      },
+      "daemon": "running",
+      "endpoint": "wsnet-wreq-http-20261117",
+      "hubs": [
+        {
+          "hub_id": "wreq-local-hub",
+          "state": "ready"
+        }
+      ],
+      "node_id": "wreq-local-client",
+      "schema": "wsnet.status/v1",
+      "unavailable": [
+        "counters.bytes_sent",
+        "counters.bytes_received"
+      ],
+      "unavailable_reason": "no carrier byte accounting producer in this build",
+      "uptime_secs": 0
+    },
+    "final": {
+      "counters": {
+        "bytes_received": null,
+        "bytes_sent": null,
+        "control_requests": 4,
+        "forwards_active": 0,
+        "services_published": 0,
+        "streams_open": 0
+      },
+      "daemon": "running",
+      "endpoint": "wsnet-wreq-http-20261117",
+      "hubs": [
+        {
+          "hub_id": "wreq-local-hub",
+          "state": "ready"
+        }
+      ],
+      "node_id": "wreq-local-client",
+      "schema": "wsnet.status/v1",
+      "unavailable": [
+        "counters.bytes_sent",
+        "counters.bytes_received"
+      ],
+      "unavailable_reason": "no carrier byte accounting producer in this build",
+      "uptime_secs": 12
+    }
+  },
+  "ws": {
+    "passed": true,
+    "requests": 5,
+    "seconds": 0.8861400999885518,
+    "samples": [
+      {
+        "index": 0,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 1,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 2,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      },
+      {
+        "index": 3,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 4,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      }
+    ],
+    "initial": {
+      "counters": {
+        "bytes_received": null,
+        "bytes_sent": null,
+        "control_requests": 1,
+        "forwards_active": 0,
+        "services_published": 0,
+        "streams_open": 0
+      },
+      "daemon": "running",
+      "endpoint": "wsnet-wreq-ws-20261117",
+      "hubs": [
+        {
+          "hub_id": "wreq-local-hub",
+          "state": "ready"
+        }
+      ],
+      "node_id": "wreq-local-client",
+      "schema": "wsnet.status/v1",
+      "unavailable": [
+        "counters.bytes_sent",
+        "counters.bytes_received"
+      ],
+      "unavailable_reason": "no carrier byte accounting producer in this build",
+      "uptime_secs": 0
+    },
+    "final": {
+      "counters": {
+        "bytes_received": null,
+        "bytes_sent": null,
+        "control_requests": 4,
+        "forwards_active": 0,
+        "services_published": 0,
+        "streams_open": 0
+      },
+      "daemon": "running",
+      "endpoint": "wsnet-wreq-ws-20261117",
+      "hubs": [
+        {
+          "hub_id": "wreq-local-hub",
+          "state": "ready"
+        }
+      ],
+      "node_id": "wreq-local-client",
+      "schema": "wsnet.status/v1",
+      "unavailable": [
+        "counters.bytes_sent",
+        "counters.bytes_received"
+      ],
+      "unavailable_reason": "no carrier byte accounting producer in this build",
+      "uptime_secs": 0
+    }
+  },
+  "passed": true,
+  "task_processes_stopped": true,
+  "binary_sha256": "ace259df81916f2ac24a54a4e4cfd40451b5ed0f7349c1126b9ad5143aceddc9"
+}

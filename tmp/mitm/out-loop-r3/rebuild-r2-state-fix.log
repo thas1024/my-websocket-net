@@ -1,0 +1,66 @@
+=== scripts/release.sh (wasm + release exe + disguised zip) ===
+=== wasm core + bindings ===
+=== wasm core (wasm32-unknown-unknown) ===
+   Compiling wsnet-session v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+   Compiling wsnet-web v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-web)
+    Finished `release` profile [optimized] target(s) in 29.94s
+=== bindings for the browser ===
+=== bindings for the e2e suite (node) ===
+=== copy the core into the extension ===
+-rw-r--r-- 1 Administrator 197121 604194 Nov  7 12:40 web/portal/pkg-web/wsnet_web_bg.wasm
+=== the binary (release) ===
+   Compiling wsnet-session v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+   Compiling wsnet-hub v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub)
+   Compiling wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+   Compiling wsnet v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\bins\wsnet)
+    Finished `release` profile [optimized] target(s) in 3m 36s
+
+artifact: release/wsnet-0.2.0-x86_64-pc-windows-gnu.exe
+  size  : 21M
+  serves: /portal/  /download/wsnet  /download/extension.zip
+
+=== disguised extension variant ===
+variant   : disguise (标签页助手)
+output    : build\extension-disguise
+files     : 16, 679306 bytes
+strings   : 398 literal(s) encrypted
+terser    : yes
+leak scan :
+  background.js: exit×6, psk×3
+  offscreen.js: carrier×1, exit×3, psk×2
+  pkg\engine.js: wsnet×1, exit×2, psk×2
+  popup.js: exit×1
+  shared\service.js: exit×1
+  shared\services.js: exit×1
+  shared\session-link.js: carrier×1, exit×2, psk×3
+archive   : release\extension-disguise.zip (680990 bytes)
+
+发布（不需要重新编译 Hub）：
+  1. 把 archive 传到 /opt/wsnet/downloads/tab-helper.zip
+  2. 把下面这段加进 server.toml 的 [server] 之后：
+
+     [[server.downloads]]
+     name = "tab-helper.zip"
+     path = "/opt/wsnet/downloads/tab-helper.zip"
+     summary = "浏览器扩展（解压后以开发者模式加载）"
+
+  3. systemctl restart wsnet，然后打开 /download/ 就能看到它
+RELEASE_EXIT=0
+=== debug binary for camo gate ===
+   Compiling wsnet-session v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+   Compiling wsnet-hub v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub)
+   Compiling wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+   Compiling wsnet v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\bins\wsnet)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 51.76s
+DEBUG_EXIT=0
+=== hashes ===
+726b7f3ba50a88b4e0517298e07b84d4 *release/wsnet-0.2.0-x86_64-pc-windows-gnu.exe
+643af51c3332240f9ca7e385d50a1a19 *release/extension-disguise.zip
+e7c0c6776e89e8a76d42ac0c94a40a84 *web/portal/pkg-web/wsnet_web_bg.wasm
+e7c0c6776e89e8a76d42ac0c94a40a84 *web/extension/pkg/wsnet_web_bg.wasm
+e7c0c6776e89e8a76d42ac0c94a40a84 *web/portal/pkg/wsnet_web_bg.wasm
+=== mtimes ===
+-rw-r--r-- 1 Administrator 197121    680990 2026-11-07 12:44:14.500060100 +0800 release/extension-disguise.zip
+-rwxr-xr-x 1 Administrator 197121  21333235 2026-11-07 12:44:12.707173900 +0800 release/wsnet-0.2.0-x86_64-pc-windows-gnu.exe
+-rwxr-xr-x 2 Administrator 197121 319972162 2026-11-07 12:45:06.051109000 +0800 target/debug/wsnet.exe
+-rw-r--r-- 1 Administrator 197121    604194 2026-11-07 12:40:34.015745300 +0800 web/portal/pkg-web/wsnet_web_bg.wasm

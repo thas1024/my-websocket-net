@@ -1,0 +1,37 @@
+{
+  "passed": true,
+  "requests": 5,
+  "seconds": 0.5940000000409782,
+  "samples": [
+    {
+      "index": 0,
+      "native": 0,
+      "status": "200",
+      "bytes": 262144
+    },
+    {
+      "index": 1,
+      "native": 0,
+      "status": "200",
+      "bytes": 262144
+    },
+    {
+      "index": 2,
+      "native": 0,
+      "status": "200",
+      "bytes": 65536
+    },
+    {
+      "index": 3,
+      "native": 0,
+      "status": "200",
+      "bytes": 262144
+    },
+    {
+      "index": 4,
+      "native": 0,
+      "status": "200",
+      "bytes": 65536
+    }
+  ]
+}

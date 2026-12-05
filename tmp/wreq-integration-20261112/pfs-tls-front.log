@@ -1,0 +1,14 @@
+   Compiling wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 38.21s
+     Running tests\tls_front.rs (target\debug\deps\tls_front-e689307966073403.exe)
+
+running 6 tests
+test wss_rejects_a_trusted_ca_with_the_wrong_hostname ... ok
+test wss_rejects_an_untrusted_ca ... ok
+test https_rejects_a_trusted_ca_with_the_wrong_hostname ... ok
+test an_untrusted_tls_front_end_is_refused ... ok
+test the_websocket_carrier_works_through_a_tls_front_end ... ok
+test the_carriers_work_through_a_tls_front_end ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+

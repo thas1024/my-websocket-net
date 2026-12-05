@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hollow — a quiet place to argue about code</title>
+<meta name="description" content="Hollow is a small discussion board for people who build things. Long-form threads, no algorithmic feed.">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.ico">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">Hollow</a>
+  <nav>
+    <a href="/" aria-current="page">Threads</a>
+    <a href="/new">New</a>
+    <a href="/about">About</a>
+  </nav>
+  <form class="search" action="/search" method="get" role="search">
+    <input name="q" type="search" placeholder="search threads" aria-label="search threads">
+  </form>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Threads worth reading twice</h1>
+    <p>Hollow keeps every discussion in one place, ordered by the last reply rather than by
+       how angry it makes people. No ranking, no recommendations, no infinite scroll.</p>
+  </section>
+
+  <div class="layout">
+    <section class="threads" aria-labelledby="recent">
+      <h2 id="recent">Recent</h2>
+      <ol id="thread-list" class="thread-list">
+        <li>
+          <a class="title" href="/thread/2141">Why does my router drop long-lived connections at 300s?</a>
+          <p class="meta"><span class="board">networking</span> · 42 replies · last reply 12m ago</p>
+        </li>
+        <li>
+          <a class="title" href="/thread/2138">Reverse proxies that rewrite Location headers are lying to you</a>
+          <p class="meta"><span class="board">http</span> · 17 replies · last reply 40m ago</p>
+        </li>
+        <li>
+          <a class="title" href="/thread/2130">Ask Hollow: what do you actually monitor on a single box?</a>
+          <p class="meta"><span class="board">ops</span> · 88 replies · last reply 1h ago</p>
+        </li>
+        <li>
+          <a class="title" href="/thread/2124">A note on read-only filesystems and log rotation</a>
+          <p class="meta"><span class="board">storage</span> · 9 replies · last reply 3h ago</p>
+        </li>
+        <li>
+          <a class="title" href="/thread/2119">The case against one more config format</a>
+          <p class="meta"><span class="board">meta</span> · 126 replies · last reply 5h ago</p>
+        </li>
+        <li>
+          <a class="title" href="/thread/2107">WASM modules that never touch the DOM</a>
+          <p class="meta"><span class="board">wasm</span> · 31 replies · last reply 8h ago</p>
+        </li>
+      </ol>
+      <p class="more"><a href="/page/2">older threads →</a></p>
+    </section>
+
+    <aside class="side">
+      <section>
+        <h3>Boards</h3>
+        <ul class="boards">
+          <li><a href="/b/networking">networking</a> <span>1.2k</span></li>
+          <li><a href="/b/http">http</a> <span>840</span></li>
+          <li><a href="/b/ops">ops</a> <span>2.1k</span></li>
+          <li><a href="/b/storage">storage</a> <span>310</span></li>
+          <li><a href="/b/wasm">wasm</a> <span>96</span></li>
+          <li><a href="/b/meta">meta</a> <span>1.7k</span></li>
+        </ul>
+      </section>
+      <section>
+        <h3>House rules</h3>
+        <ol class="rules">
+          <li>Quote the part you disagree with.</li>
+          <li>Numbers or it did not happen.</li>
+          <li>No recruiting, no link drops.</li>
+        </ol>
+      </section>
+      <section class="stats">
+        <h3>Right now</h3>
+        <p><strong id="online">128</strong> reading · <strong>6</strong> boards · <strong>18,402</strong> threads</p>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<footer class="bottom">
+  <p>Hollow · <a href="/about">about</a> · <a href="/rules">rules</a> · <a href="/robots.txt">robots</a></p>
+  <p class="fine">Rendered server-side. No trackers, no third-party fonts.</p>
+</footer>
+
+<script src="/app.js" defer></script>
+</body>
+</html>

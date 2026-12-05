@@ -1,0 +1,15 @@
+{"label":"post-ecdhe","passed":true,"accepted":2,"tlsRefusals":0}
+AssertionError [ERR_ASSERTION]: T19: static RSA without forward secrecy was accepted
+
+2 !== 0
+
+    at check (C:\Users\Administrator\Desktop\workspace\my-websocket-net\web\e2e\test-native-tls-policy.cjs:69:14)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async C:\Users\Administrator\Desktop\workspace\my-websocket-net\web\e2e\test-native-tls-policy.cjs:81:5 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 2,
+  expected: 0,
+  operator: 'strictEqual',
+  diff: 'simple'
+}

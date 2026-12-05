@@ -1,0 +1,4 @@
+{"kind":"rig_mark","t_ms":16,"label":"hosts_appended","line":"127.0.0.1 wsnet.thas.cc"}
+{"kind":"rig_mark","t_ms":19,"label":"proxies_cleared","keys":["http_proxy","HTTP_PROXY","https_proxy","HTTPS_PROXY","all_proxy","ALL_PROXY"]}
+{"kind":"rig_mark","t_ms":242,"label":"proxy_ready","tee":8443,"mitm":8444,"out_rel":"..\\portal-idle-rig\\out-1794050565586-16796"}
+{"kind":"rig_mark","t_ms":2144,"label":"edge_started","version":"156.0.4314.58","headful":true}

@@ -1,0 +1,19 @@
+START=2026-11-28T07:02:21Z
+EXE_SHA=405a61145200b098bad859d9abb08d2ac35bc1682c40d0bfe9b75a7237a58092
+PROFILE=active WINDOW=120s CAPTURE=camo-active-gate(temp copy, 4 test-rig patches)
+RULER=v3-camo-metrics.py (thresholds UNCHANGED: top3<=0.60 / post_distinct>=20 / big>=6&>=102400&peak>=8000)
+LOAD=client carrier POSTs + SOCKS->hub-loopback /download/wsnet Basic-auth big download
+SOCKS_PORT=41344 HUB_PORT=41343
+LOAD_RESULT:
+curl: (28) Operation timed out after 25000 milliseconds with 27402015 out of 374209055 bytes received
+round=1 code=200 size=27402015
+round=1 rc=28 (download ended; big records already in wire.log)
+curl: (28) Operation timed out after 25000 milliseconds with 18267935 out of 374209055 bytes received
+round=2 code=200 size=18267935
+round=2 rc=28 (download ended; big records already in wire.log)
+curl: (56) Recv failure: Connection was reset
+round=3 code=200 size=14515999
+round=3 rc=56 (download ended; big records already in wire.log)
+END=2026-11-28T07:04:29Z
+GATE_EXIT=0
+PROXY_RESTORED=1

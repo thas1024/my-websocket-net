@@ -1,0 +1,2 @@
+{"t_ms":2057,"conn":"m1","kind":"client_hello","servername":"wsnet.thas.cc","tls_version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384","alpn":"http/1.1","client_cert_present":false}
+{"t_ms":23063,"conn":"m1","kind":"upstream_error","error":"connect ETIMEDOUT 125.121.183.196:8443"}

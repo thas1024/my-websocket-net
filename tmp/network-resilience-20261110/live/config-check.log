@@ -1,0 +1,7 @@
+configuration is valid
+  node id   : loopback-client
+  socks     : 127.0.0.1:21081
+  hubs      : 1
+  services  : 0
+  forwards  : 0
+  gate      : none — every Hub is expected to be ungated

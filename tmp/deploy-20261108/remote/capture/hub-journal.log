@@ -1,0 +1,15 @@
+Nov 08 21:26:05 pve-ubuntu systemd[1]: Stopping wsnet Hub (one binary, two roles)...
+Nov 08 21:26:05 pve-ubuntu systemd[1]: wsnet.service: Deactivated successfully.
+Nov 08 21:26:05 pve-ubuntu systemd[1]: Stopped wsnet Hub (one binary, two roles).
+Nov 08 21:26:05 pve-ubuntu systemd[1]: wsnet.service: Consumed 30.308s CPU time.
+Nov 08 21:26:05 pve-ubuntu systemd[1]: Started wsnet Hub (one binary, two roles).
+Nov 08 21:26:05 pve-ubuntu wsnet[418530]: 2026-11-08T13:26:05.945470Z  INFO wsnet::hub: wsnet Hub listening; nginx is expected to terminate TLS in front of this address hub="hub-a" listen=127.0.0.1:18443
+Nov 08 21:26:05 pve-ubuntu wsnet[418530]: 2026-11-08T13:26:05.945593Z  INFO wsnet::hub: the built-in browser client and downloads are served under /portal/ and /download/
+Nov 08 21:26:05 pve-ubuntu wsnet[418530]: 2026-11-08T13:26:05.945605Z  INFO wsnet::hub: publishing a download from disk name=wsnet-x86_64-pc-windows-gnu.exe path=/opt/wsnet/downloads/wsnet-x86_64-pc-windows-gnu.exe bytes=21357153
+Nov 08 21:26:05 pve-ubuntu wsnet[418530]: 2026-11-08T13:26:05.945625Z  INFO wsnet::hub: publishing a download from disk name=tab-helper.zip path=/opt/wsnet/downloads/tab-helper.zip bytes=681503
+Nov 08 21:26:05 pve-ubuntu wsnet[418530]: 2026-11-08T13:26:05.946009Z  INFO wsnet::hub: the management page is served here; it is not reachable from the client port address=0.0.0.0:18444
+Nov 08 21:26:05 pve-ubuntu wsnet[418530]: 2026-11-08T13:26:05.946020Z  INFO wsnet_hub::admin: the management page is listening; it is a separate port with a separate credential admin=Some(0.0.0.0:18444)
+Nov 08 21:32:25 pve-ubuntu wsnet[418530]: 2026-11-08T13:32:25.565386Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=local-1 winner_attempt=f9fd4b8e856ce882c1f08d482d25e096 group=d123e8d4f933870d2d28eaf0ff6fc07f
+Nov 08 21:40:57 pve-ubuntu wsnet[418530]: 2026-11-08T13:40:57.720672Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=local-1 winner_attempt=f53788367783664a5b6ad999a748a57e group=d2c94014f8f8f3cfd3245c0b54cdfc09
+Nov 08 21:42:05 pve-ubuntu wsnet[418530]: 2026-11-08T13:42:05.460728Z  WARN wsnet_hub::hub: the independent liability proof scope expired session=0207960b7a337e94652ca9d1ef228d36
+Nov 08 21:42:25 pve-ubuntu wsnet[418530]: 2026-11-08T13:42:25.274798Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=local-1 winner_attempt=23c48558cba5ac08c72b44009090bdf6 group=0372cbabcf49ae4cb56f8d7869004f90

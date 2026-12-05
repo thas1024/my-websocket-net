@@ -1,0 +1,17 @@
+[
+  {
+    "stopped": true,
+    "id": 9492,
+    "path": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\network-resilience-20261110\\live\\wsnet.exe"
+  },
+  {
+    "stopped": true,
+    "id": 14540,
+    "path": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\network-resilience-20261110\\live\\wsnet.exe"
+  },
+  {
+    "stopped": true,
+    "id": 14736,
+    "path": "C:\\Users\\Administrator\\.workbuddy\\runtimes\\node\\24.22.2\\node.exe"
+  }
+]

@@ -1,0 +1,58 @@
+   Compiling wsnet-limits v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-limits)
+   Compiling regex-automata v0.4.18
+   Compiling yasna v0.5.2
+   Compiling hyper-rustls v0.27.9
+   Compiling wsnet-protocol v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-protocol)
+   Compiling wsnet-stream v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-stream)
+   Compiling wsnet-routing v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-routing)
+   Compiling wsnet-transport v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-transport)
+   Compiling wsnet-operation v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-operation)
+   Compiling wsnet-config v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-config)
+   Compiling wsnet-auth-store v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-auth-store)
+   Compiling wsnet-crypto v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-crypto)
+   Compiling pem v3.0.6
+   Compiling wsnet-session v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+   Compiling serde_path_to_error v0.1.20
+   Compiling lazy_static v1.5.0
+   Compiling clap_lex v1.1.1
+   Compiling heck v0.5.0
+   Compiling anyhow v1.0.104
+   Compiling strsim v0.11.1
+   Compiling wsnet-hub v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub)
+   Compiling matchit v0.7.3
+   Compiling axum v0.7.9
+   Compiling clap_builder v4.6.7
+   Compiling clap_derive v4.6.7
+   Compiling sharded-slab v0.1.7
+   Compiling rcgen v0.13.2
+   Compiling matchers v0.2.0
+   Compiling wsnet-socks v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-socks)
+   Compiling wsnet-forward v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-forward)
+   Compiling wsnet-registry v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-registry)
+   Compiling reqwest v0.12.28
+   Compiling wsnet-site v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-site)
+   Compiling tracing-log v0.2.0
+   Compiling nu-ansi-term v0.50.3
+   Compiling thread_local v1.1.10
+   Compiling clap v4.6.7
+   Compiling tracing-subscriber v0.3.23
+   Compiling wsnet-node v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+   Compiling wsnet-control v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-control)
+   Compiling wsnet v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\bins\wsnet)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 20s
+     Running unittests src\main.rs (target\debug\deps\wsnet-fc4979929b398a3b.exe)
+
+running 10 tests
+test init::tests::accepts_the_shapes_people_paste ... ok
+test init::tests::refuses_what_it_cannot_normalise ... ok
+test the_services_list_filter_is_applied ... ok
+test status_json_tests::availability_is_not_inferred_from_a_zero_or_nonzero_sample ... ok
+test init::tests::a_gate_key_with_a_line_break_is_refused ... ok
+test enroll::tests::a_gate_key_may_come_from_a_file ... ok
+test status_json_tests::json_flag_is_additive_and_does_not_change_default_endpoint_selection ... ok
+test init::tests::generated_configuration_parses_and_validates ... ok
+test init::tests::a_gate_key_is_written_beside_the_configuration_not_inside_it ... ok
+test init::tests::a_trailing_line_break_on_the_gate_key_is_only_whitespace ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

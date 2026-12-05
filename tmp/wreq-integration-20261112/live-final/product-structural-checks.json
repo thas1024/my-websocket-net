@@ -1,0 +1,52 @@
+{
+  "checks": [
+    {
+      "protocol": "h2",
+      "resumed": false,
+      "browser_samples": 3,
+      "product_samples": 2,
+      "match": true,
+      "product_bytes": [
+        1746,
+        1746
+      ],
+      "product_extension_counts": [
+        18,
+        18
+      ]
+    },
+    {
+      "protocol": "http/1.1",
+      "resumed": false,
+      "browser_samples": 3,
+      "product_samples": 2,
+      "match": true,
+      "product_bytes": [
+        1734,
+        1798
+      ],
+      "product_extension_counts": [
+        17,
+        17
+      ]
+    },
+    {
+      "protocol": "http/1.1",
+      "resumed": true,
+      "browser_samples": 3,
+      "product_samples": 1,
+      "match": true,
+      "product_bytes": [
+        2101
+      ],
+      "product_extension_counts": [
+        18
+      ]
+    }
+  ],
+  "product_h2_header_blocks": 56,
+  "product_parallel_host_fields": 56,
+  "full_R4": "NOT_PASSED",
+  "length_distribution": "NOT_ADJUDICATED",
+  "ordinary_headers_and_HPACK": "NOT_EQUIVALENT"
+}

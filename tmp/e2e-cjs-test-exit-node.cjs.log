@@ -1,0 +1,16 @@
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8080/#hub=wss%3A%2F%2Fwsnet.thas.cc%3A8443%2Fws&key=b-1&node=browser-1&psk=undefined&exit=web-exit
+Call log:
+[2m  - navigating to "http://127.0.0.1:8080/#hub=wss%3A%2F%2Fwsnet.thas.cc%3A8443%2Fws&key=b-1&node=browser-1&psk=undefined&exit=web-exit", waiting until "load"[22m
+
+    at C:\Users\Administrator\Desktop\workspace\my-websocket-net\web\e2e\test-exit-node.cjs:50:15 {
+  log: [
+    '  - navigating to "http://127.0.0.1:8080/#hub=wss%3A%2F%2Fwsnet.thas.cc%3A8443%2Fws&key=b-1&node=browser-1&psk=undefined&exit=web-exit", waiting until "load"'
+  ],
+  name: 'Error'
+}
+
+Node.js v22.22.2

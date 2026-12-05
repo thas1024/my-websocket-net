@@ -1,0 +1,17 @@
+=== tcp_saturation alone ===
+
+
+failures:
+    r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 13 filtered out; finished in 1.43s
+
+error: test failed, to rerun pass `-p wsnet-node --test r08_residency_fairness`
+TCP_ALONE_EXIT=101
+=== control_round_trip alone (repeat x3) ===
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 0.36s
+REPEAT_1_EXIT=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 0.36s
+REPEAT_2_EXIT=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 0.36s
+REPEAT_3_EXIT=0

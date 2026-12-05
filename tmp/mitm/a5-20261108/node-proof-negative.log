@@ -1,0 +1,22 @@
+   Compiling wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 33.57s
+     Running tests\r2_native_idle.rs (target\debug\deps\r2_native_idle-4b1632a97cb73b38.exe)
+
+running 1 test
+
+thread 'real_node_and_hub_stay_idle_without_proofs_or_supervisor_probes' (8612) panicked at crates\wsnet-node\tests\r2_native_idle.rs:76:13:
+assertion `left == right` failed: Node proof driver ran in Idle
+  left: LiabilityCounters { malformed_total: 0, completed_rounds: 7, expired_rounds: 0, late_rounds: 0, stale_proofs: 0, applied_total: 7, matched_incomplete: 0, unavailable_total: 0, active_debts: 0 }
+ right: LiabilityCounters { malformed_total: 0, completed_rounds: 6, expired_rounds: 0, late_rounds: 0, stale_proofs: 0, applied_total: 6, matched_incomplete: 0, unavailable_total: 0, active_debts: 0 }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test real_node_and_hub_stay_idle_without_proofs_or_supervisor_probes ... FAILED
+
+failures:
+
+failures:
+    real_node_and_hub_stay_idle_without_proofs_or_supervisor_probes
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.81s
+
+error: test failed, to rerun pass `-p wsnet-node --test r2_native_idle`
+NATIVE_EXIT=101

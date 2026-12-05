@@ -1,0 +1,43 @@
+Python Exception <class 'ModuleNotFoundError'>: No module named 'gdb'
+C:\Users\Administrator\Desktop\workspace\.tools\mingw64\bin\gdb.exe: warning: 
+Could not load the Python gdb module from `C:/R/winlibs_staging_ucrt64/inst_gdb-17.2/share/gdb/share/gdb/python'.
+Limited Python support is available from the _gdb module.
+Suggest passing --data-directory=/path/to/gdb/data-directory.
+Breakpoint 1 at 0x1424be4dc: file C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\thread_pthread.c, line 67.
+[New Thread 20684.0x53ec]
+[New Thread 20684.0x53c8]
+
+running 6 tests
+[New Thread 20684.0x52b0]
+[New Thread 20684.0x343c]
+[New Thread 20684.0x4e2c]
+[New Thread 20684.0x2058]
+[New Thread 20684.0x4ba0]
+[New Thread 20684.0x1594]
+[New Thread 20684.0x4164]
+2026-11-12T04:15:23.315739Z  WARN wsnet_node::node: hub session unavailable hub=hub-a error=transport: websocket upgrade refused: error sending request for url (https://localhost:33996/ws): client error (Connect)
+2026-11-12T04:15:23.316543Z  WARN wsnet_node::node: hub session unavailable hub=hub-a error=transport: error sending request for url (https://localhost:33994/api/events): client error (Connect)
+[Thread 20684.0x4ba0 exited with code 0]
+test the_websocket_carrier_works_through_a_tls_front_end ... ok
+[Thread 20684.0x1594 exited with code 0]
+test wss_rejects_an_untrusted_ca ... ok
+[Thread 20684.0x52b0 exited with code 0]
+test an_untrusted_tls_front_end_is_refused ... ok
+[Thread 20684.0x2058 exited with code 0]
+test the_carriers_work_through_a_tls_front_end ... ok
+2026-11-12T04:15:23.373350Z  WARN wsnet_node::node: hub session unavailable hub=hub-a error=transport: websocket upgrade refused: error sending request for url (https://127.0.0.1:33993/ws): client error (Connect)
+[Thread 20684.0x4e2c exited with code 0]
+test wss_rejects_a_trusted_ca_with_the_wrong_hostname ... ok
+2026-11-12T04:15:23.378998Z  WARN wsnet_node::node: hub session unavailable hub=hub-a error=transport: error sending request for url (https://127.0.0.1:33995/m): client error (Connect)
+[Thread 20684.0x343c exited with code 0]
+test https_rejects_a_trusted_ca_with_the_wrong_hostname ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.89s
+
+[Thread 20684.0x4164 exited with code 0]
+[Thread 20684.0x53c8 exited with code 0]
+[Thread 20684.0x53ec exited with code 0]
+[Inferior 1 (process 20684) exited normally]
+No registers.
+No symbol 'lock' in current context
+No symbol 'pthread_rwlock_rdlock' in current context

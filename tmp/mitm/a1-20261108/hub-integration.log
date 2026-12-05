@@ -1,0 +1,70 @@
+   Compiling wsnet-session v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+   Compiling wsnet-hub v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 40.93s
+     Running tests\hub.rs (target\debug\deps\hub-3accdd79164b9834.exe)
+
+running 61 tests
+test a_bad_websocket_auth_is_closed_rather_than_answered_with_http ... ok
+test a_bound_probe_earns_the_route_only_with_an_authenticated_accepted_record ... ok
+test a_chain_needs_relay_allow_and_a_relay_rule ... ok
+test a_closed_session_gate_never_nominates_a_bound_probe ... ok
+test a_damaged_nonce_store_refuses_authentication_without_failing_the_hub ... ok
+test a_downlink_record_produced_with_no_carrier_is_retained_for_the_next_post ... ok
+test a_durable_nonce_store_rejects_an_auth_replayed_across_a_restart ... ok
+test a_get_proof_is_not_an_uplink_proof ... ok
+test a_hub_exit_delivers_a_repeated_datagram_id_once ... ok
+test a_hub_refuses_to_start_when_its_shared_registry_is_unusable ... ok
+test a_live_accounted_websocket_owner_loop_retires_inside_a_bound ... ok
+test a_live_hub_exit_delivers_ready_then_exact_data_then_fin_over_a_bootstrap_websocket ... ok
+test a_name_resolving_into_special_space_needs_the_range_written_down ... ok
+test a_networked_authority_does_not_panic_inside_the_runtime ... ok
+test a_node_address_target_needs_its_own_rule ... ok
+test a_non_loopback_listen_is_refused_at_construction ... ok
+test a_real_downlink_resend_charges_the_hub_recovery_budget_as_the_same_original ... ok
+test a_real_tcp_block_is_resent_only_three_times_before_the_recovery_deadline ... ok
+test a_real_tcp_oldest_unacknowledged_prefix_is_replayed_in_order_before_any_ack ... ok
+test a_real_tcp_retained_tail_recovers_and_unblocks_the_exact_pending_suffix ... ok
+test a_real_tcp_target_is_retired_when_the_last_carrier_grace_expires ... ok
+test a_rebuilt_sqlite_authority_holds_old_and_new_auth ... ok
+test a_replay_an_unknown_node_and_a_bad_mac_are_byte_identical ... ok
+test a_resume_for_an_unknown_stream_is_ignored_rather_than_reset ... ok
+test a_resume_makes_the_hub_resend_the_missing_block_as_a_new_record ... ok
+test a_retried_open_on_a_second_carrier_is_answered_from_the_session_table ... ok
+test a_second_hub_cannot_share_a_nonce_log ... ok
+test a_service_with_a_rule_resolves_and_a_service_rule_grants_no_raw_access ... ok
+test a_service_without_an_acl_rule_is_denied_and_nothing_is_dialled ... ok
+test a_shared_registry_refuses_a_future_stamp_a_full_node_and_another_hub ... ok
+test a_udp_service_route_is_refused_to_an_end_without_the_route_bound_shape ... ok
+test a_websocket_bootstrap_authenticates_on_a_text_frame_then_carries_binary_records ... ok
+test an_open_before_hello_ok_is_refused_and_hello_ok_lifts_the_barrier ... ok
+test an_unauthenticated_batch_must_carry_exactly_one_auth ... ok
+test an_unbound_sse_subscription_is_refused_with_the_site_failure ... ok
+test an_unrecoverable_tcp_gap_times_out_and_retires_the_target_socket ... ok
+test bind_proofs_cannot_be_replayed_expired_or_moved_between_paths ... ok
+test idle_sse_ends_when_the_session_is_superseded ... ok
+test idle_websocket_ends_when_the_session_is_superseded ... ok
+test oversized_bodies_and_failures_stay_inside_their_limits ... ok
+test post_auth_returns_authok_and_the_derived_keys_verify_a_follow_up_record ... ok
+test profile_paths_accept_their_own_encoding ... ok
+test profile_paths_answer_a_get_with_their_own_encoding ... ok
+test r08_control_admission_is_enforced_and_released_on_the_real_http_path ... ok
+test r13_a_site_response_over_its_byte_ceiling_is_refused_stage_correctly ... ok
+test r13_a_slow_reader_holds_a_site_and_failure_response_charge_until_it_is_dropped ... ok
+test r13_accepted_connection_bound_is_charged_before_any_header ... ok
+test r13_default_entry_policy_and_nonce_snapshot_are_numeric ... ok
+test r13_pre_auth_body_admission_precedes_the_body_read ... ok
+test r13_serve_owns_connection_tasks_and_keeps_upgrades_and_site_working ... ok
+test r13_site_and_failure_response_budgets_are_observable_and_stage_correct ... ok
+test r13_source_buckets_are_hard_capped_and_spoofed_headers_do_not_create_sources ... ok
+test r13_the_existing_handshake_deadline_returns_the_body_charge ... ok
+test sse_emits_a_well_formed_event_for_a_downlink_record ... ok
+test submission_snapshot_never_mixes_a_missing_or_replaced_session ... ok
+test the_date_exemption_hides_nothing_but_the_date ... ok
+test three_real_generations_keep_the_newest_lease_and_refuse_stale_hellos ... ok
+test two_hubs_on_a_networked_authority_accept_the_same_auth_only_once ... ok
+test two_hubs_sharing_one_registry_accept_the_same_auth_only_once ... ok
+test unknown_paths_use_the_site_404_and_reserved_paths_are_not_served_by_it ... ok
+test via_chains_are_validated_and_never_silently_ignored ... ok
+
+test result: ok. 61 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 55.12s
+

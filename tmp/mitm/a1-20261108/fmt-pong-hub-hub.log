@@ -1,0 +1,20 @@
+Diff in \\?\C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub\src\hub.rs:4345:
+             answer.as_bytes(),
+         )
+         .unwrap();
+-        assert_eq!(Record::decode(&opened.plaintext).unwrap().kind, MessageKind::Pong);
++        assert_eq!(
++            Record::decode(&opened.plaintext).unwrap().kind,
++            MessageKind::Pong
++        );
+         drop(answer);
+         assert_eq!(
+-            segment.entry.handle.liability_ownership_snapshot().staged_ordinary_control_instances,
++            segment
++                .entry
++                .handle
++                .liability_ownership_snapshot()
++                .staged_ordinary_control_instances,
+             0
+         );
+ 

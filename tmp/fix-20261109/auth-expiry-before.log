@@ -1,0 +1,29 @@
+   Compiling wsnet-hub v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub)
+   Compiling wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 44.82s
+     Running tests\node.rs (target\debug\deps\node-d1d071743a033cd6.exe)
+
+running 4 tests
+test a_bad_authok_mac_is_refused ... ok
+
+thread 'an_expired_authok_is_refused_before_hello' (11848) panicked at crates\wsnet-node\tests\node.rs:192:5:
+an expired AuthOk reached Ready
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test an_expired_authok_is_refused_before_hello ... FAILED
+
+thread 'authenticated_expiry_closes_idle_session_and_supervisor_reauthenticates' (16684) panicked at crates\wsnet-node\tests\node.rs:232:5:
+assertion `left == right` failed: expired session remained Ready
+  left: Ready
+ right: Closed
+test authenticated_expiry_closes_idle_session_and_supervisor_reauthenticates ... FAILED
+test node_hedges_auth_after_250ms_and_cancels_the_loser ... ok
+
+failures:
+
+failures:
+    an_expired_authok_is_refused_before_hello
+    authenticated_expiry_closes_idle_session_and_supervisor_reauthenticates
+
+test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 11 filtered out; finished in 14.74s
+
+error: test failed, to rerun pass `-p wsnet-node --test node`

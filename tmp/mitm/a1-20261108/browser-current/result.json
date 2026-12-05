@@ -1,0 +1,1213 @@
+{
+  "kind": "same-executor-local-tls-self-check",
+  "windowMs": 120000,
+  "tls": "local TLS termination, exact leaf SPKI browser exception; no OS trust change",
+  "requests": [
+    {
+      "at": 1794121824305,
+      "path": "/enter",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform",
+        "Upgrade-Insecure-Requests",
+        "User-Agent",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-User",
+        "Sec-Fetch-Dest",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": false
+    },
+    {
+      "at": 1794121824323,
+      "path": "/enter",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform",
+        "Upgrade-Insecure-Requests",
+        "User-Agent",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-User",
+        "Sec-Fetch-Dest",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121824334,
+      "path": "/portal/",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform",
+        "Upgrade-Insecure-Requests",
+        "User-Agent",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-User",
+        "Sec-Fetch-Dest",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121824386,
+      "path": "/portal/style.css",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121824388,
+      "path": "/portal/main.js",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "Origin",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121824517,
+      "path": "/portal/session-link.js",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "Origin",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121824518,
+      "path": "/portal/arm.js",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "Origin",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121824522,
+      "path": "/portal/services.js",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "Origin",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121824522,
+      "path": "/portal/bytes.js",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "Origin",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121824531,
+      "path": "/portal/exit-service.js",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "Origin",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121824531,
+      "path": "/portal/map-service.js",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "Origin",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121824569,
+      "path": "/api/peers",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "sec-ch-ua-platform",
+        "authorization",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121824572,
+      "path": "/portal/pkg-web/wsnet_web.js",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "Origin",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121824880,
+      "path": "/enter",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform",
+        "Upgrade-Insecure-Requests",
+        "User-Agent",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-User",
+        "Sec-Fetch-Dest",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": false
+    },
+    {
+      "at": 1794121824883,
+      "path": "/enter",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform",
+        "Upgrade-Insecure-Requests",
+        "User-Agent",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-User",
+        "Sec-Fetch-Dest",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121824893,
+      "path": "/portal/",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform",
+        "Upgrade-Insecure-Requests",
+        "User-Agent",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-User",
+        "Sec-Fetch-Dest",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121824929,
+      "path": "/portal/style.css",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121824931,
+      "path": "/portal/main.js",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "Origin",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121824942,
+      "path": "/portal/session-link.js",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "Origin",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121824942,
+      "path": "/portal/arm.js",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "Origin",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121824946,
+      "path": "/portal/services.js",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "Origin",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121824946,
+      "path": "/portal/bytes.js",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "Origin",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121825055,
+      "path": "/portal/exit-service.js",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "Origin",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121825055,
+      "path": "/portal/map-service.js",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "Origin",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121825095,
+      "path": "/portal/pkg-web/wsnet_web.js",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "Origin",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121825096,
+      "path": "/api/peers",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "sec-ch-ua-platform",
+        "authorization",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121826081,
+      "path": "/portal/pkg-web/wsnet_web_bg.wasm",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121826604,
+      "path": "/portal/pkg-web/wsnet_web_bg.wasm",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121830067,
+      "path": "/api/peers",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "sec-ch-ua-platform",
+        "authorization",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121944602,
+      "path": "/api/peers",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "sec-ch-ua-platform",
+        "authorization",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121960075,
+      "path": "/api/peers",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "sec-ch-ua-platform",
+        "authorization",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121960348,
+      "path": "/enter",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform",
+        "Upgrade-Insecure-Requests",
+        "User-Agent",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-User",
+        "Sec-Fetch-Dest",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": false
+    },
+    {
+      "at": 1794121960353,
+      "path": "/enter",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform",
+        "Upgrade-Insecure-Requests",
+        "User-Agent",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-User",
+        "Sec-Fetch-Dest",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121960364,
+      "path": "/portal/",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform",
+        "Upgrade-Insecure-Requests",
+        "User-Agent",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-User",
+        "Sec-Fetch-Dest",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121960403,
+      "path": "/portal/style.css",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121960406,
+      "path": "/portal/main.js",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "Origin",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121960416,
+      "path": "/portal/session-link.js",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "Origin",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121960417,
+      "path": "/portal/arm.js",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "Origin",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121960421,
+      "path": "/portal/services.js",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "Origin",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121960421,
+      "path": "/portal/bytes.js",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "Origin",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121960528,
+      "path": "/portal/exit-service.js",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "Origin",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121960529,
+      "path": "/portal/map-service.js",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "Authorization",
+        "Origin",
+        "sec-ch-ua-platform",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    },
+    {
+      "at": 1794121960558,
+      "path": "/api/peers",
+      "httpVersion": "1.1",
+      "headers": [
+        "Host",
+        "Connection",
+        "Pragma",
+        "Cache-Control",
+        "sec-ch-ua-platform",
+        "authorization",
+        "User-Agent",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "Accept",
+        "Sec-Fetch-Site",
+        "Sec-Fetch-Mode",
+        "Sec-Fetch-Dest",
+        "Referer",
+        "Accept-Encoding",
+        "Accept-Language"
+      ],
+      "authorized": true
+    }
+  ],
+  "errors": [],
+  "sources": {
+    "web/portal/main.js": "84184b9486b069ee0584200ec2802c9e242391564f42edb19e924d81c35bd3b4",
+    "web/portal/session-link.js": "759d552fdc32b8f34deb97e8ffe8e2e248776fbbd44225db540ae63d466ba002",
+    "web/portal/pkg-web/wsnet_web.js": "0979098f79e512fe9a51c3af407b6b3277ce73486ebd3ee214251d828fbd2a89",
+    "web/portal/pkg-web/wsnet_web_bg.wasm": "29b94eb3c72c316c309a8e5a11f627df115766e8938914b65f2fd27ac27c4f31",
+    "crates/wsnet-node/src/node.rs": "09b559f96bcede190dac4e5ab44b000f575fe06f7d1ac4e3d8a99bbac5efddc7",
+    "web/e2e/test-portal-idle.cjs": "6755c9a031f851bc1824cb8788f7b92fc8697d02f0956e18409538db05475e1a"
+  },
+  "binary": {
+    "path": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\target\\debug\\wsnet.exe",
+    "sha256": "13ff7254a69180692e66f827ba87a20630b0969231ce0b68175d3fbff50e149a"
+  },
+  "servedMain": {
+    "path": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\web\\portal\\main.js",
+    "sha256": "84184b9486b069ee0584200ec2802c9e242391564f42edb19e924d81c35bd3b4"
+  },
+  "noSession": {
+    "start": 1794121824556,
+    "end": 1794121944557,
+    "startup": {
+      "document": 1794121824351,
+      "main": 1794121824513,
+      "peers": 1794121824556
+    },
+    "initialRequests": 1,
+    "windowRequests": 0,
+    "totalRequests": 1
+  },
+  "manualRefresh": true,
+  "live": {
+    "start": 1794121835081,
+    "end": 1794121955269,
+    "windowRequests": 0,
+    "samples": [
+      {
+        "at": 1794121830064,
+        "active": true
+      },
+      {
+        "at": 1794121835064,
+        "active": false
+      },
+      {
+        "at": 1794121840064,
+        "active": false
+      },
+      {
+        "at": 1794121845064,
+        "active": false
+      },
+      {
+        "at": 1794121850064,
+        "active": false
+      },
+      {
+        "at": 1794121855064,
+        "active": false
+      },
+      {
+        "at": 1794121860064,
+        "active": false
+      },
+      {
+        "at": 1794121865065,
+        "active": false
+      },
+      {
+        "at": 1794121870064,
+        "active": false
+      },
+      {
+        "at": 1794121875064,
+        "active": false
+      },
+      {
+        "at": 1794121880065,
+        "active": false
+      },
+      {
+        "at": 1794121885065,
+        "active": false
+      },
+      {
+        "at": 1794121890065,
+        "active": false
+      },
+      {
+        "at": 1794121895065,
+        "active": false
+      },
+      {
+        "at": 1794121900064,
+        "active": false
+      },
+      {
+        "at": 1794121905065,
+        "active": false
+      },
+      {
+        "at": 1794121910065,
+        "active": false
+      },
+      {
+        "at": 1794121915064,
+        "active": false
+      },
+      {
+        "at": 1794121920064,
+        "active": false
+      },
+      {
+        "at": 1794121925064,
+        "active": false
+      },
+      {
+        "at": 1794121930065,
+        "active": false
+      },
+      {
+        "at": 1794121935064,
+        "active": false
+      },
+      {
+        "at": 1794121940064,
+        "active": false
+      },
+      {
+        "at": 1794121945065,
+        "active": false
+      },
+      {
+        "at": 1794121950066,
+        "active": false
+      },
+      {
+        "at": 1794121955065,
+        "active": false
+      }
+    ],
+    "sameClient": true
+  },
+  "activeRestored": true,
+  "missingWasmInitialRefresh": true,
+  "pass": true
+}

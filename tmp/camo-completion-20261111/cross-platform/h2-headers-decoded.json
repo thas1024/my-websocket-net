@@ -1,0 +1,1590 @@
+[
+  {
+    "conn": "windows-c1",
+    "label": "edge-0",
+    "stream": 1,
+    "hpack_bytes": 499,
+    "hpack_sha256": "a29eed158427bc1020bde720c62d753624c24d12432d9c144da3ba8639fa87a1",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path",
+      "sec-ch-ua",
+      "sec-ch-ua-mobile",
+      "sec-ch-ua-platform",
+      "upgrade-insecure-requests",
+      "user-agent",
+      "accept",
+      "sec-fetch-site",
+      "sec-fetch-mode",
+      "sec-fetch-user",
+      "sec-fetch-dest",
+      "accept-encoding",
+      "accept-language",
+      "priority"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:45477"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/"
+      ],
+      [
+        "sec-ch-ua",
+        "\"Not-A.Brand\";v=\"99\", \"Microsoft Edge\";v=\"157\", \"Chromium\";v=\"157\""
+      ],
+      [
+        "sec-ch-ua-mobile",
+        "?0"
+      ],
+      [
+        "sec-ch-ua-platform",
+        "\"Windows\""
+      ],
+      [
+        "upgrade-insecure-requests",
+        "1"
+      ],
+      [
+        "user-agent",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ],
+      [
+        "accept",
+        "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
+      ],
+      [
+        "sec-fetch-site",
+        "none"
+      ],
+      [
+        "sec-fetch-mode",
+        "navigate"
+      ],
+      [
+        "sec-fetch-user",
+        "?1"
+      ],
+      [
+        "sec-fetch-dest",
+        "document"
+      ],
+      [
+        "accept-encoding",
+        "gzip, deflate, br, zstd"
+      ],
+      [
+        "accept-language",
+        "zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6"
+      ],
+      [
+        "priority",
+        "u=0, i"
+      ]
+    ]
+  },
+  {
+    "conn": "windows-c1",
+    "label": "edge-0",
+    "stream": 3,
+    "hpack_bytes": 92,
+    "hpack_sha256": "b0db99bd46053b45ee2ede0285b7fff1819950f389b285a0d81dfb868de4c5fe",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path",
+      "sec-ch-ua-platform",
+      "user-agent",
+      "sec-ch-ua",
+      "sec-ch-ua-mobile",
+      "accept",
+      "sec-fetch-site",
+      "sec-fetch-mode",
+      "sec-fetch-dest",
+      "referer",
+      "accept-encoding",
+      "accept-language",
+      "priority"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:45477"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/style.css"
+      ],
+      [
+        "sec-ch-ua-platform",
+        "\"Windows\""
+      ],
+      [
+        "user-agent",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ],
+      [
+        "sec-ch-ua",
+        "\"Not-A.Brand\";v=\"99\", \"Microsoft Edge\";v=\"157\", \"Chromium\";v=\"157\""
+      ],
+      [
+        "sec-ch-ua-mobile",
+        "?0"
+      ],
+      [
+        "accept",
+        "text/css,*/*;q=0.1"
+      ],
+      [
+        "sec-fetch-site",
+        "same-origin"
+      ],
+      [
+        "sec-fetch-mode",
+        "no-cors"
+      ],
+      [
+        "sec-fetch-dest",
+        "style"
+      ],
+      [
+        "referer",
+        "https://lab.wsnet.invalid:45477/"
+      ],
+      [
+        "accept-encoding",
+        "gzip, deflate, br, zstd"
+      ],
+      [
+        "accept-language",
+        "zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6"
+      ],
+      [
+        "priority",
+        "u=0"
+      ]
+    ]
+  },
+  {
+    "conn": "windows-c1",
+    "label": "edge-0",
+    "stream": 5,
+    "hpack_bytes": 32,
+    "hpack_sha256": "8c2391138b55a8b2c15c683806902e7462b5033bc2b6cb8a9da63abfd7b299aa",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path",
+      "sec-ch-ua-platform",
+      "user-agent",
+      "sec-ch-ua",
+      "sec-ch-ua-mobile",
+      "accept",
+      "sec-fetch-site",
+      "sec-fetch-mode",
+      "sec-fetch-dest",
+      "referer",
+      "accept-encoding",
+      "accept-language"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:45477"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/app.js"
+      ],
+      [
+        "sec-ch-ua-platform",
+        "\"Windows\""
+      ],
+      [
+        "user-agent",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ],
+      [
+        "sec-ch-ua",
+        "\"Not-A.Brand\";v=\"99\", \"Microsoft Edge\";v=\"157\", \"Chromium\";v=\"157\""
+      ],
+      [
+        "sec-ch-ua-mobile",
+        "?0"
+      ],
+      [
+        "accept",
+        "*/*"
+      ],
+      [
+        "sec-fetch-site",
+        "same-origin"
+      ],
+      [
+        "sec-fetch-mode",
+        "no-cors"
+      ],
+      [
+        "sec-fetch-dest",
+        "script"
+      ],
+      [
+        "referer",
+        "https://lab.wsnet.invalid:45477/"
+      ],
+      [
+        "accept-encoding",
+        "gzip, deflate, br, zstd"
+      ],
+      [
+        "accept-language",
+        "zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6"
+      ]
+    ]
+  },
+  {
+    "conn": "windows-c1",
+    "label": "edge-0",
+    "stream": 7,
+    "hpack_bytes": 89,
+    "hpack_sha256": "70dfa2ba4c2d10191302a6edeeb77003017b16b5664a4f865c160fb72a537066",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path",
+      "sec-ch-ua-platform",
+      "user-agent",
+      "sec-ch-ua",
+      "sec-ch-ua-mobile",
+      "accept",
+      "sec-fetch-site",
+      "sec-fetch-mode",
+      "sec-fetch-dest",
+      "referer",
+      "accept-encoding",
+      "accept-language",
+      "priority"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:45477"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/favicon.ico"
+      ],
+      [
+        "sec-ch-ua-platform",
+        "\"Windows\""
+      ],
+      [
+        "user-agent",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ],
+      [
+        "sec-ch-ua",
+        "\"Not-A.Brand\";v=\"99\", \"Microsoft Edge\";v=\"157\", \"Chromium\";v=\"157\""
+      ],
+      [
+        "sec-ch-ua-mobile",
+        "?0"
+      ],
+      [
+        "accept",
+        "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"
+      ],
+      [
+        "sec-fetch-site",
+        "same-origin"
+      ],
+      [
+        "sec-fetch-mode",
+        "no-cors"
+      ],
+      [
+        "sec-fetch-dest",
+        "image"
+      ],
+      [
+        "referer",
+        "https://lab.wsnet.invalid:45477/"
+      ],
+      [
+        "accept-encoding",
+        "gzip, deflate, br, zstd"
+      ],
+      [
+        "accept-language",
+        "zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6"
+      ],
+      [
+        "priority",
+        "u=1, i"
+      ]
+    ]
+  },
+  {
+    "conn": "windows-c4",
+    "label": "edge-1",
+    "stream": 1,
+    "hpack_bytes": 499,
+    "hpack_sha256": "a29eed158427bc1020bde720c62d753624c24d12432d9c144da3ba8639fa87a1",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path",
+      "sec-ch-ua",
+      "sec-ch-ua-mobile",
+      "sec-ch-ua-platform",
+      "upgrade-insecure-requests",
+      "user-agent",
+      "accept",
+      "sec-fetch-site",
+      "sec-fetch-mode",
+      "sec-fetch-user",
+      "sec-fetch-dest",
+      "accept-encoding",
+      "accept-language",
+      "priority"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:45477"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/"
+      ],
+      [
+        "sec-ch-ua",
+        "\"Not-A.Brand\";v=\"99\", \"Microsoft Edge\";v=\"157\", \"Chromium\";v=\"157\""
+      ],
+      [
+        "sec-ch-ua-mobile",
+        "?0"
+      ],
+      [
+        "sec-ch-ua-platform",
+        "\"Windows\""
+      ],
+      [
+        "upgrade-insecure-requests",
+        "1"
+      ],
+      [
+        "user-agent",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ],
+      [
+        "accept",
+        "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
+      ],
+      [
+        "sec-fetch-site",
+        "none"
+      ],
+      [
+        "sec-fetch-mode",
+        "navigate"
+      ],
+      [
+        "sec-fetch-user",
+        "?1"
+      ],
+      [
+        "sec-fetch-dest",
+        "document"
+      ],
+      [
+        "accept-encoding",
+        "gzip, deflate, br, zstd"
+      ],
+      [
+        "accept-language",
+        "zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6"
+      ],
+      [
+        "priority",
+        "u=0, i"
+      ]
+    ]
+  },
+  {
+    "conn": "windows-c4",
+    "label": "edge-1",
+    "stream": 3,
+    "hpack_bytes": 92,
+    "hpack_sha256": "b0db99bd46053b45ee2ede0285b7fff1819950f389b285a0d81dfb868de4c5fe",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path",
+      "sec-ch-ua-platform",
+      "user-agent",
+      "sec-ch-ua",
+      "sec-ch-ua-mobile",
+      "accept",
+      "sec-fetch-site",
+      "sec-fetch-mode",
+      "sec-fetch-dest",
+      "referer",
+      "accept-encoding",
+      "accept-language",
+      "priority"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:45477"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/style.css"
+      ],
+      [
+        "sec-ch-ua-platform",
+        "\"Windows\""
+      ],
+      [
+        "user-agent",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ],
+      [
+        "sec-ch-ua",
+        "\"Not-A.Brand\";v=\"99\", \"Microsoft Edge\";v=\"157\", \"Chromium\";v=\"157\""
+      ],
+      [
+        "sec-ch-ua-mobile",
+        "?0"
+      ],
+      [
+        "accept",
+        "text/css,*/*;q=0.1"
+      ],
+      [
+        "sec-fetch-site",
+        "same-origin"
+      ],
+      [
+        "sec-fetch-mode",
+        "no-cors"
+      ],
+      [
+        "sec-fetch-dest",
+        "style"
+      ],
+      [
+        "referer",
+        "https://lab.wsnet.invalid:45477/"
+      ],
+      [
+        "accept-encoding",
+        "gzip, deflate, br, zstd"
+      ],
+      [
+        "accept-language",
+        "zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6"
+      ],
+      [
+        "priority",
+        "u=0"
+      ]
+    ]
+  },
+  {
+    "conn": "windows-c4",
+    "label": "edge-1",
+    "stream": 5,
+    "hpack_bytes": 32,
+    "hpack_sha256": "8c2391138b55a8b2c15c683806902e7462b5033bc2b6cb8a9da63abfd7b299aa",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path",
+      "sec-ch-ua-platform",
+      "user-agent",
+      "sec-ch-ua",
+      "sec-ch-ua-mobile",
+      "accept",
+      "sec-fetch-site",
+      "sec-fetch-mode",
+      "sec-fetch-dest",
+      "referer",
+      "accept-encoding",
+      "accept-language"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:45477"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/app.js"
+      ],
+      [
+        "sec-ch-ua-platform",
+        "\"Windows\""
+      ],
+      [
+        "user-agent",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ],
+      [
+        "sec-ch-ua",
+        "\"Not-A.Brand\";v=\"99\", \"Microsoft Edge\";v=\"157\", \"Chromium\";v=\"157\""
+      ],
+      [
+        "sec-ch-ua-mobile",
+        "?0"
+      ],
+      [
+        "accept",
+        "*/*"
+      ],
+      [
+        "sec-fetch-site",
+        "same-origin"
+      ],
+      [
+        "sec-fetch-mode",
+        "no-cors"
+      ],
+      [
+        "sec-fetch-dest",
+        "script"
+      ],
+      [
+        "referer",
+        "https://lab.wsnet.invalid:45477/"
+      ],
+      [
+        "accept-encoding",
+        "gzip, deflate, br, zstd"
+      ],
+      [
+        "accept-language",
+        "zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6"
+      ]
+    ]
+  },
+  {
+    "conn": "windows-c4",
+    "label": "edge-1",
+    "stream": 7,
+    "hpack_bytes": 89,
+    "hpack_sha256": "70dfa2ba4c2d10191302a6edeeb77003017b16b5664a4f865c160fb72a537066",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path",
+      "sec-ch-ua-platform",
+      "user-agent",
+      "sec-ch-ua",
+      "sec-ch-ua-mobile",
+      "accept",
+      "sec-fetch-site",
+      "sec-fetch-mode",
+      "sec-fetch-dest",
+      "referer",
+      "accept-encoding",
+      "accept-language",
+      "priority"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:45477"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/favicon.ico"
+      ],
+      [
+        "sec-ch-ua-platform",
+        "\"Windows\""
+      ],
+      [
+        "user-agent",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ],
+      [
+        "sec-ch-ua",
+        "\"Not-A.Brand\";v=\"99\", \"Microsoft Edge\";v=\"157\", \"Chromium\";v=\"157\""
+      ],
+      [
+        "sec-ch-ua-mobile",
+        "?0"
+      ],
+      [
+        "accept",
+        "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"
+      ],
+      [
+        "sec-fetch-site",
+        "same-origin"
+      ],
+      [
+        "sec-fetch-mode",
+        "no-cors"
+      ],
+      [
+        "sec-fetch-dest",
+        "image"
+      ],
+      [
+        "referer",
+        "https://lab.wsnet.invalid:45477/"
+      ],
+      [
+        "accept-encoding",
+        "gzip, deflate, br, zstd"
+      ],
+      [
+        "accept-language",
+        "zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6"
+      ],
+      [
+        "priority",
+        "u=1, i"
+      ]
+    ]
+  },
+  {
+    "conn": "windows-c7",
+    "label": "edge-2",
+    "stream": 1,
+    "hpack_bytes": 499,
+    "hpack_sha256": "a29eed158427bc1020bde720c62d753624c24d12432d9c144da3ba8639fa87a1",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path",
+      "sec-ch-ua",
+      "sec-ch-ua-mobile",
+      "sec-ch-ua-platform",
+      "upgrade-insecure-requests",
+      "user-agent",
+      "accept",
+      "sec-fetch-site",
+      "sec-fetch-mode",
+      "sec-fetch-user",
+      "sec-fetch-dest",
+      "accept-encoding",
+      "accept-language",
+      "priority"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:45477"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/"
+      ],
+      [
+        "sec-ch-ua",
+        "\"Not-A.Brand\";v=\"99\", \"Microsoft Edge\";v=\"157\", \"Chromium\";v=\"157\""
+      ],
+      [
+        "sec-ch-ua-mobile",
+        "?0"
+      ],
+      [
+        "sec-ch-ua-platform",
+        "\"Windows\""
+      ],
+      [
+        "upgrade-insecure-requests",
+        "1"
+      ],
+      [
+        "user-agent",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ],
+      [
+        "accept",
+        "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
+      ],
+      [
+        "sec-fetch-site",
+        "none"
+      ],
+      [
+        "sec-fetch-mode",
+        "navigate"
+      ],
+      [
+        "sec-fetch-user",
+        "?1"
+      ],
+      [
+        "sec-fetch-dest",
+        "document"
+      ],
+      [
+        "accept-encoding",
+        "gzip, deflate, br, zstd"
+      ],
+      [
+        "accept-language",
+        "zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6"
+      ],
+      [
+        "priority",
+        "u=0, i"
+      ]
+    ]
+  },
+  {
+    "conn": "windows-c7",
+    "label": "edge-2",
+    "stream": 3,
+    "hpack_bytes": 92,
+    "hpack_sha256": "b0db99bd46053b45ee2ede0285b7fff1819950f389b285a0d81dfb868de4c5fe",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path",
+      "sec-ch-ua-platform",
+      "user-agent",
+      "sec-ch-ua",
+      "sec-ch-ua-mobile",
+      "accept",
+      "sec-fetch-site",
+      "sec-fetch-mode",
+      "sec-fetch-dest",
+      "referer",
+      "accept-encoding",
+      "accept-language",
+      "priority"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:45477"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/style.css"
+      ],
+      [
+        "sec-ch-ua-platform",
+        "\"Windows\""
+      ],
+      [
+        "user-agent",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ],
+      [
+        "sec-ch-ua",
+        "\"Not-A.Brand\";v=\"99\", \"Microsoft Edge\";v=\"157\", \"Chromium\";v=\"157\""
+      ],
+      [
+        "sec-ch-ua-mobile",
+        "?0"
+      ],
+      [
+        "accept",
+        "text/css,*/*;q=0.1"
+      ],
+      [
+        "sec-fetch-site",
+        "same-origin"
+      ],
+      [
+        "sec-fetch-mode",
+        "no-cors"
+      ],
+      [
+        "sec-fetch-dest",
+        "style"
+      ],
+      [
+        "referer",
+        "https://lab.wsnet.invalid:45477/"
+      ],
+      [
+        "accept-encoding",
+        "gzip, deflate, br, zstd"
+      ],
+      [
+        "accept-language",
+        "zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6"
+      ],
+      [
+        "priority",
+        "u=0"
+      ]
+    ]
+  },
+  {
+    "conn": "windows-c7",
+    "label": "edge-2",
+    "stream": 5,
+    "hpack_bytes": 32,
+    "hpack_sha256": "8c2391138b55a8b2c15c683806902e7462b5033bc2b6cb8a9da63abfd7b299aa",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path",
+      "sec-ch-ua-platform",
+      "user-agent",
+      "sec-ch-ua",
+      "sec-ch-ua-mobile",
+      "accept",
+      "sec-fetch-site",
+      "sec-fetch-mode",
+      "sec-fetch-dest",
+      "referer",
+      "accept-encoding",
+      "accept-language"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:45477"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/app.js"
+      ],
+      [
+        "sec-ch-ua-platform",
+        "\"Windows\""
+      ],
+      [
+        "user-agent",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ],
+      [
+        "sec-ch-ua",
+        "\"Not-A.Brand\";v=\"99\", \"Microsoft Edge\";v=\"157\", \"Chromium\";v=\"157\""
+      ],
+      [
+        "sec-ch-ua-mobile",
+        "?0"
+      ],
+      [
+        "accept",
+        "*/*"
+      ],
+      [
+        "sec-fetch-site",
+        "same-origin"
+      ],
+      [
+        "sec-fetch-mode",
+        "no-cors"
+      ],
+      [
+        "sec-fetch-dest",
+        "script"
+      ],
+      [
+        "referer",
+        "https://lab.wsnet.invalid:45477/"
+      ],
+      [
+        "accept-encoding",
+        "gzip, deflate, br, zstd"
+      ],
+      [
+        "accept-language",
+        "zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6"
+      ]
+    ]
+  },
+  {
+    "conn": "windows-c7",
+    "label": "edge-2",
+    "stream": 7,
+    "hpack_bytes": 89,
+    "hpack_sha256": "70dfa2ba4c2d10191302a6edeeb77003017b16b5664a4f865c160fb72a537066",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path",
+      "sec-ch-ua-platform",
+      "user-agent",
+      "sec-ch-ua",
+      "sec-ch-ua-mobile",
+      "accept",
+      "sec-fetch-site",
+      "sec-fetch-mode",
+      "sec-fetch-dest",
+      "referer",
+      "accept-encoding",
+      "accept-language",
+      "priority"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:45477"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/favicon.ico"
+      ],
+      [
+        "sec-ch-ua-platform",
+        "\"Windows\""
+      ],
+      [
+        "user-agent",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+      ],
+      [
+        "sec-ch-ua",
+        "\"Not-A.Brand\";v=\"99\", \"Microsoft Edge\";v=\"157\", \"Chromium\";v=\"157\""
+      ],
+      [
+        "sec-ch-ua-mobile",
+        "?0"
+      ],
+      [
+        "accept",
+        "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"
+      ],
+      [
+        "sec-fetch-site",
+        "same-origin"
+      ],
+      [
+        "sec-fetch-mode",
+        "no-cors"
+      ],
+      [
+        "sec-fetch-dest",
+        "image"
+      ],
+      [
+        "referer",
+        "https://lab.wsnet.invalid:45477/"
+      ],
+      [
+        "accept-encoding",
+        "gzip, deflate, br, zstd"
+      ],
+      [
+        "accept-language",
+        "zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6"
+      ],
+      [
+        "priority",
+        "u=1, i"
+      ]
+    ]
+  },
+  {
+    "conn": "windows-c12",
+    "label": "wreq-local",
+    "stream": 1,
+    "hpack_bytes": 22,
+    "hpack_sha256": "bed3b9a5ff00d01c4464fbe6df916ab3666810602078c0b0ecf2dccca9fff751",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:45477"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/"
+      ]
+    ]
+  },
+  {
+    "conn": "windows-c13",
+    "label": "wreq-local",
+    "stream": 1,
+    "hpack_bytes": 22,
+    "hpack_sha256": "bed3b9a5ff00d01c4464fbe6df916ab3666810602078c0b0ecf2dccca9fff751",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:45477"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/"
+      ]
+    ]
+  },
+  {
+    "conn": "windows-c14",
+    "label": "wreq-local",
+    "stream": 1,
+    "hpack_bytes": 22,
+    "hpack_sha256": "bed3b9a5ff00d01c4464fbe6df916ab3666810602078c0b0ecf2dccca9fff751",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:45477"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/"
+      ]
+    ]
+  },
+  {
+    "conn": "windows-c15",
+    "label": "wreq-local",
+    "stream": 1,
+    "hpack_bytes": 27,
+    "hpack_sha256": "7c764af145ceb874c1448d82500bf8635713f96866b37690ef8bd796f881eb4b",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path"
+    ],
+    "headers": [
+      [
+        ":method",
+        "POST"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:45477"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/echo"
+      ]
+    ]
+  },
+  {
+    "conn": "windows-c15",
+    "label": "wreq-local",
+    "stream": 3,
+    "hpack_bytes": 8,
+    "hpack_sha256": "7b7173d35e8dcf7c32ba58d99efc2a467c2de66842f8121252c70ae068b5839d",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:45477"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/sse"
+      ]
+    ]
+  },
+  {
+    "conn": "windows-c15",
+    "label": "wreq-local",
+    "stream": 5,
+    "hpack_bytes": 14,
+    "hpack_sha256": "eb8006bb052f764a1f02290488129f05449796f7d6cee01e1c749b9faaa89e9f",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:45477"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/after-cancel"
+      ]
+    ]
+  },
+  {
+    "conn": "windows-c15",
+    "label": "wreq-local",
+    "stream": 7,
+    "hpack_bytes": 10,
+    "hpack_sha256": "fd5bcf088614d30f14f255238c6b1dd3fec9e7e45b1f272d18da54c63824587d",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:45477"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/cancel"
+      ]
+    ]
+  },
+  {
+    "conn": "windows-c15",
+    "label": "wreq-local",
+    "stream": 9,
+    "hpack_bytes": 14,
+    "hpack_sha256": "eb8006bb052f764a1f02290488129f05449796f7d6cee01e1c749b9faaa89e9f",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:45477"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/after-cancel"
+      ]
+    ]
+  },
+  {
+    "conn": "linux-c3",
+    "label": "wreq-linux-local",
+    "stream": 1,
+    "hpack_bytes": 22,
+    "hpack_sha256": "6392114db79a1005bb232b7ece43fa44b9e2a277dbadb48843eceb681328fb7e",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:36869"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/"
+      ]
+    ]
+  },
+  {
+    "conn": "linux-c4",
+    "label": "wreq-linux-local",
+    "stream": 1,
+    "hpack_bytes": 22,
+    "hpack_sha256": "6392114db79a1005bb232b7ece43fa44b9e2a277dbadb48843eceb681328fb7e",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:36869"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/"
+      ]
+    ]
+  },
+  {
+    "conn": "linux-c5",
+    "label": "wreq-linux-local",
+    "stream": 1,
+    "hpack_bytes": 22,
+    "hpack_sha256": "6392114db79a1005bb232b7ece43fa44b9e2a277dbadb48843eceb681328fb7e",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:36869"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/"
+      ]
+    ]
+  },
+  {
+    "conn": "linux-c6",
+    "label": "wreq-linux-local",
+    "stream": 1,
+    "hpack_bytes": 27,
+    "hpack_sha256": "599963269e29ef2015b2007f93e2dbdee0b0eca7e0d5f8fd4b5d1a23dd2d1424",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path"
+    ],
+    "headers": [
+      [
+        ":method",
+        "POST"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:36869"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/echo"
+      ]
+    ]
+  },
+  {
+    "conn": "linux-c6",
+    "label": "wreq-linux-local",
+    "stream": 3,
+    "hpack_bytes": 8,
+    "hpack_sha256": "7b7173d35e8dcf7c32ba58d99efc2a467c2de66842f8121252c70ae068b5839d",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:36869"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/sse"
+      ]
+    ]
+  },
+  {
+    "conn": "linux-c6",
+    "label": "wreq-linux-local",
+    "stream": 5,
+    "hpack_bytes": 14,
+    "hpack_sha256": "eb8006bb052f764a1f02290488129f05449796f7d6cee01e1c749b9faaa89e9f",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:36869"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/after-cancel"
+      ]
+    ]
+  },
+  {
+    "conn": "linux-c6",
+    "label": "wreq-linux-local",
+    "stream": 7,
+    "hpack_bytes": 10,
+    "hpack_sha256": "fd5bcf088614d30f14f255238c6b1dd3fec9e7e45b1f272d18da54c63824587d",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:36869"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/cancel"
+      ]
+    ]
+  },
+  {
+    "conn": "linux-c6",
+    "label": "wreq-linux-local",
+    "stream": 9,
+    "hpack_bytes": 14,
+    "hpack_sha256": "eb8006bb052f764a1f02290488129f05449796f7d6cee01e1c749b9faaa89e9f",
+    "names": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path"
+    ],
+    "headers": [
+      [
+        ":method",
+        "GET"
+      ],
+      [
+        ":authority",
+        "lab.wsnet.invalid:36869"
+      ],
+      [
+        ":scheme",
+        "https"
+      ],
+      [
+        ":path",
+        "/after-cancel"
+      ]
+    ]
+  }
+]

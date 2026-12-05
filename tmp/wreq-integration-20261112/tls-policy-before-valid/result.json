@@ -1,0 +1,42 @@
+[
+  {
+    "label": "post-ecdhe",
+    "forwardSecret": true,
+    "native": {
+      "code": 1,
+      "signal": null
+    },
+    "timedOut": false,
+    "accepted": [
+      {
+        "cipher": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+        "version": "TLSv1.2"
+      },
+      {
+        "cipher": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+        "version": "TLSv1.2"
+      }
+    ],
+    "failures": []
+  },
+  {
+    "label": "post-static-rsa",
+    "forwardSecret": false,
+    "native": {
+      "code": 1,
+      "signal": null
+    },
+    "timedOut": false,
+    "accepted": [
+      {
+        "cipher": "TLS_RSA_WITH_AES_128_GCM_SHA256",
+        "version": "TLSv1.2"
+      },
+      {
+        "cipher": "TLS_RSA_WITH_AES_128_GCM_SHA256",
+        "version": "TLSv1.2"
+      }
+    ],
+    "failures": []
+  }
+]

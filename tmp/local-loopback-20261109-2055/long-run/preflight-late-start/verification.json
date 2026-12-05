@@ -1,0 +1,10 @@
+{
+  "started": 1794232311.5672762,
+  "passed": false,
+  "h1_parallel": [],
+  "h2_business": [],
+  "bad_samples": [],
+  "first_auth": 1794232058.859699,
+  "error": "AssertionError('start too late for fixed helper lifetime')",
+  "ended": 1794232311.5763428
+}

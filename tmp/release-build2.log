@@ -1,0 +1,12 @@
+=== wasm core + bindings ===
+=== wasm core (wasm32-unknown-unknown) ===
+    Finished `release` profile [optimized] target(s) in 0.62s
+=== bindings for the browser ===
+=== bindings for the e2e suite (node) ===
+=== copy the core into the extension ===
+-rw-r--r-- 1 Administrator 197121 599292 Oct 31 09:32 web/portal/pkg-web/wsnet_web_bg.wasm
+=== the binary (release) ===
+   Compiling wsnet-hub v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub)
+   Compiling wsnet v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\bins\wsnet)
+    Finished `release` profile [optimized] target(s) in 3m 33s
+cp: cannot create regular file 'release/wsnet-0.1.0-x86_64-pc-windows-gnu.exe': Device or resource busy

@@ -1,0 +1,21 @@
+   Compiling wsnet-hub v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 27.83s
+     Running unittests src\lib.rs (target\debug\deps\wsnet_hub-8f92ff89a3cc594f.exe)
+
+running 1 test
+
+thread 'server::sse_scheduling_tests::sse_control_precedes_a_nonempty_accounted_business_backlog' (18676) panicked at crates\wsnet-hub\src\server.rs:971:9:
+assertion `left == right` failed: true control must be delivered while business remains queued
+  left: [[2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 176, 104, 224, 226, 204, 124, 131, 197, 43, 103, 76, 92, 245, 102, 92, 47, 132, 153, 144, 223, 36, 80, 202, 165, 178, 6, 29, 100, 48, 155, 140, 151, 1, 117]]
+ right: [[2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 144, 94, 163, 164, 43, 106, 201, 92, 88, 2, 93, 170, 201, 221, 79, 139, 252, 31, 36, 99, 17, 47, 96, 177, 201, 177, 55, 107, 202]]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test server::sse_scheduling_tests::sse_control_precedes_a_nonempty_accounted_business_backlog ... FAILED
+
+failures:
+
+failures:
+    server::sse_scheduling_tests::sse_control_precedes_a_nonempty_accounted_business_backlog
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 171 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p wsnet-hub --lib`

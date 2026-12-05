@@ -1,0 +1,42 @@
+START final-clippy 2026-11-17T18:27:08+08:00
+END final-clippy native=101 2026-11-17T18:30:17+08:00
+  cargo:rerun-if-env-changed=BORING_BSSL_PRECOMPILED_BCM_O
+  cargo:rerun-if-env-changed=BORING_BSSL_ASSUME_PATCHED_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=BORING_BSSL_ASSUME_PATCHED_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_BORING_BSSL_ASSUME_PATCHED
+  cargo:rerun-if-env-changed=BORING_BSSL_ASSUME_PATCHED
+  cargo:rerun-if-env-changed=BORING_BSSL_SYSROOT_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=BORING_BSSL_SYSROOT_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_BORING_BSSL_SYSROOT
+  cargo:rerun-if-env-changed=BORING_BSSL_SYSROOT
+  cargo:rerun-if-env-changed=BORING_BSSL_COMPILER_EXTERNAL_TOOLCHAIN_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=BORING_BSSL_COMPILER_EXTERNAL_TOOLCHAIN_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_BORING_BSSL_COMPILER_EXTERNAL_TOOLCHAIN
+  cargo:rerun-if-env-changed=BORING_BSSL_COMPILER_EXTERNAL_TOOLCHAIN
+  cargo:rerun-if-env-changed=DEBUG_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=DEBUG_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_DEBUG
+  cargo:rerun-if-env-changed=DEBUG
+  cargo:rerun-if-env-changed=OPT_LEVEL_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=OPT_LEVEL_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_OPT_LEVEL
+  cargo:rerun-if-env-changed=OPT_LEVEL
+  cargo:rerun-if-env-changed=ANDROID_NDK_HOME_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=ANDROID_NDK_HOME_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_ANDROID_NDK_HOME
+  cargo:rerun-if-env-changed=ANDROID_NDK_HOME
+  cargo:rerun-if-env-changed=CMAKE_TOOLCHAIN_FILE_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=CMAKE_TOOLCHAIN_FILE_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_CMAKE_TOOLCHAIN_FILE
+  cargo:rerun-if-env-changed=CMAKE_TOOLCHAIN_FILE
+  cargo:rerun-if-env-changed=BORING_BSSL_RUST_CPPLIB_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=BORING_BSSL_RUST_CPPLIB_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_BORING_BSSL_RUST_CPPLIB
+  cargo:rerun-if-env-changed=BORING_BSSL_RUST_CPPLIB
+
+  --- stderr
+
+  thread 'main' (3384) panicked at C:/Users/Administrator/Desktop/workspace/.tools/cargo\registry\src\mirrors.ustc.edu.cn-38d0e5eb5da2abae\boring-sys2-4.15.15\build\main.rs:573:44:
+  called `Result::unwrap()` on an `Err` value: Os { code: 5, kind: PermissionDenied, message: "拒绝访问。" }
+  note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+warning: build failed, waiting for other jobs to finish...

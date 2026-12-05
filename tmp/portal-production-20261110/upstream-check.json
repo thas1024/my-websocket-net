@@ -1,0 +1,47 @@
+{
+  "window": [
+    1794304874.373,
+    1794304994.378
+  ],
+  "ws": [
+    {
+      "port": 53536,
+      "directions": {
+        "up": {
+          "total_frames": 24,
+          "window_frames": [],
+          "gaps": [],
+          "error": null
+        },
+        "down": {
+          "total_frames": 24,
+          "window_frames": [],
+          "gaps": [],
+          "error": null
+        }
+      }
+    }
+  ],
+  "peers": [
+    {
+      "at": 1794304863.455318,
+      "auth_sha256": "967df74cc07e9bccaf5763c6b8df30345d7f38076c6259a72ad0ddd0b03a5288"
+    },
+    {
+      "at": 1794304864.582512,
+      "auth_sha256": "50668e4acdddd681dda833efad81dd8a3a14f048e0d476ce8daf0c2165f5880a"
+    },
+    {
+      "at": 1794304869.373608,
+      "auth_sha256": "50668e4acdddd681dda833efad81dd8a3a14f048e0d476ce8daf0c2165f5880a"
+    },
+    {
+      "at": 1794304983.534094,
+      "auth_sha256": "967df74cc07e9bccaf5763c6b8df30345d7f38076c6259a72ad0ddd0b03a5288"
+    },
+    {
+      "at": 1794304999.425721,
+      "auth_sha256": "50668e4acdddd681dda833efad81dd8a3a14f048e0d476ce8daf0c2165f5880a"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+2026-11-01T08:32:43.764270Z  INFO wsnet: client admin management page listening addr=127.0.0.1:18445
+2026-11-01T08:32:44.043985Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-01T08:32:44.044140Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=276 winner_attempt=3fbd950db317c42a36207e73163dce48 loser_cancelled=true
+2026-11-01T08:32:44.109719Z  INFO wsnet_node::node: hub session ready hub=hub-a
+2026-11-01T08:32:44.110110Z  INFO wsnet_node::node: socks5 listener started listen=127.0.0.1:11081
+2026-11-01T08:32:44.110280Z  INFO wsnet: SOCKS5 listening addr=127.0.0.1:11081
+2026-11-01T08:32:44.110676Z  INFO wsnet: hub session starting hub=hub-a
+2026-11-01T08:32:44.110711Z  INFO wsnet: control endpoint ready endpoint="verify-local-1"
+2026-11-01T08:32:44.110780Z  INFO wsnet::client_admin: the client management page is listening; it is a separate port with a separate credential admin=Some(127.0.0.1:18445)

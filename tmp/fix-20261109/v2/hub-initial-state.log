@@ -1,0 +1,3 @@
+MainPID=953977
+Environment=
+{"at_utc": "2026-11-09T08:47:41.320014+00:00", "kind": "read-only-no-config-service-or-identity-change", "http_status": 200, "source_in_existing_admin_acl": true, "online_count": 0, "online_nodes": [], "binary_md5": "73131488e7c260c791acdbf76980eaae"}

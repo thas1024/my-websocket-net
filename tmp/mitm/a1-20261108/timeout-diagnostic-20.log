@@ -1,0 +1,19 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.46s
+     Running tests\r08_residency_fairness.rs (target\debug\deps\r08_residency_fairness-568a46d52e7f0d4c.exe)
+
+running 1 test
+A1_TIMEOUT command=Instant { t: 4612055182.240770003s } enqueued_before=Some(Instant { t: 4612055182.133421403s }) observed_before=Some(Instant { t: 4612055182.135717803s }) enqueued=Some(Instant { t: 4612055182.133421403s }) observed=Some(Instant { t: 4612055182.927721403s }) lanes=PostLaneCounts { control_requests: 85, data_requests: 25, control_send_errors: 0, data_send_errors: 0, control_retries: 0, data_retries: 0, control_responses_ok: 85, data_responses_ok: 24, control_budget_waits: 0, data_budget_waits: 0, control_fatal_stops: 0, data_fatal_stops: 0, control_fresh_probes: 0, data_fresh_probes: 0, control_retired_park_releases: 0, data_retired_park_releases: 0, control_parked_depth: 0, data_parked_depth: 0, control_parked_peak: 0, data_parked_peak: 0 } proof=LiabilityCounters { malformed_total: 0, completed_rounds: 3, expired_rounds: 0, late_rounds: 0, stale_proofs: 0, applied_total: 3, matched_incomplete: 0, unavailable_total: 0, active_debts: 2 } state=Ready
+
+thread 'r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline' (9004) panicked at crates\wsnet-node\tests\r08_residency_fairness.rs:1434:13:
+the control Ping was never answered by the peer
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline ... FAILED
+
+failures:
+
+failures:
+    r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 13 filtered out; finished in 2.64s
+
+error: test failed, to rerun pass `-p wsnet-node --test r08_residency_fairness`

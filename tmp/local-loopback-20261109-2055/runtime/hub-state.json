@@ -1,0 +1,6 @@
+{
+  "http_status": 200,
+  "online_nodes": [
+    "loopback-client"
+  ]
+}

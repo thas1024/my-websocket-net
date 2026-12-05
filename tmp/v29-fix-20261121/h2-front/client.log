@@ -1,0 +1,9 @@
+2026-11-21T07:53:22.269547Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-21T07:53:22.269834Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=61
+2026-11-21T07:53:22.291879Z  INFO wsnet_node::node: hub session ready hub=hub-a
+2026-11-21T07:53:22.292680Z  INFO wsnet_node::node: socks5 listener started listen=127.0.0.1:18738
+2026-11-21T07:53:22.293030Z  INFO wsnet: SOCKS5 listening addr=127.0.0.1:18738
+2026-11-21T07:53:22.293105Z  INFO wsnet: hub session starting hub=hub-a
+2026-11-21T07:53:22.293141Z  INFO wsnet: control endpoint ready endpoint="wsnet-control-Administrator"
+
+[client exit] code=null signal=SIGTERM

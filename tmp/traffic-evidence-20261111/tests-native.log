@@ -1,0 +1,17 @@
+✔ chunked response finishes before the next keepalive response at every split (15.4856ms)
+✔ zero-length and no-body responses leave the next response visible (1.0295ms)
+✔ continue does not consume a final response or become a completed request (0.6217ms)
+✔ streaming SSE remains open until a terminal chunk; partial input is explicit (0.4997ms)
+✔ close-delimited body ends only at EOF and never treats body as headers (0.6223ms)
+✔ chunked POST followed by GET preserves request boundary and decoded bytes (0.9522ms)
+✔ ambiguous or malformed framing emits a parse error and no synthetic next head (2.6671ms)
+✔ upgrade becomes opaque and does not parse WebSocket payload as HTTP (0.4697ms)
+✔ native TCP keepalive: 30 serial requests have 30 final responses and peak one (95.486ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 281.4431

@@ -1,0 +1,32 @@
+{
+  "base": "https://wsnet.thas.cc:8443",
+  "portal_path": "/portal/",
+  "portal_url": "https://wsnet.thas.cc:8443/portal/#gate=<set:len=108>",
+  "gate_key": "<set:len=108>",
+  "headful": true,
+  "edge": "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+  "idle_ms": 120000,
+  "proxy_mjs": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\mitm\\proxy.mjs",
+  "pw_core": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\e2e-deps\\node_modules\\playwright-core",
+  "tee_port": 8443,
+  "mitm_port": 8444,
+  "hub_host": "125.121.0.247",
+  "hub_port": 8443,
+  "hub_sni": "wsnet.thas.cc",
+  "hosts_path": "C:/Windows/System32/drivers/etc/hosts",
+  "host_line": "127.0.0.1 wsnet.thas.cc",
+  "proxy_keys_cleared": [
+    "http_proxy",
+    "HTTP_PROXY",
+    "https_proxy",
+    "HTTPS_PROXY",
+    "all_proxy",
+    "ALL_PROXY"
+  ],
+  "out_dir": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\portal-idle-rig\\out-1794053611758-17956",
+  "disclaimer": "台架产出需另经同口径判定与独立复核，不直接计入三视角",
+  "credential_mode": "context-level Authorization: Basic <ticket> (rig-side equivalent of the /enter Basic credential cache; product/gate unchanged)",
+  "credential_rationale": "fragment #gate= is never sent to the server; front_door answers a credential-less /portal/ with a same-shape 404, not a 401 challenge",
+  "stricter_gate": "portal document response must be 200 (added after the two failed before runs); main.js 200 + GET /api/peers >= 1 unchanged",
+  "evidence_caveat": "http.log is decrypted C>S and contains the Authorization header (24h non-permanent /enter ticket); keep evidence inside the workspace, do not export"
+}

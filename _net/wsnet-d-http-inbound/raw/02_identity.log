@@ -1,0 +1,17 @@
+27f1a808fbc0d2c57b34b30a7d0d0be1 *Cargo.lock
+---
+53190 bytes  crates/wsnet-node/src/http_inbound.rs
+d638c7238b4549164a1b8e69e73cbb096318b5b83dca0132ae4fa15837ec1d22 *crates/wsnet-node/src/http_inbound.rs
+90233 bytes  crates/wsnet-node/src/node.rs
+1c77f14fea3174ea472e999fee6e959526863cf2b1683443d156e5af70eb0b4b *crates/wsnet-node/src/node.rs
+4740 bytes  crates/wsnet-node/src/lib.rs
+2559006578672b0c0b65019fa56b2e3f7c3a8db8052707946670124834059950 *crates/wsnet-node/src/lib.rs
+22453 bytes  crates/wsnet-node/tests/http_inbound.rs
+094cc6968196a427358a8555156fdd880084de8aa524f32b7f1e79010edb41de *crates/wsnet-node/tests/http_inbound.rs
+176408 bytes  crates/wsnet-config/src/lib.rs
+76bfc0e5a9c7c9933ece2644f7249221a13c9e161d6a99c0ad4db9ce4005b0b3 *crates/wsnet-config/src/lib.rs
+53810 bytes  bins/wsnet/src/main.rs
+1af69e1cab6a1d2a676b2c62fc94a845e8d3179a7260eafcbc1e37c97ea8e165 *bins/wsnet/src/main.rs
+2872 bytes  crates/wsnet-node/Cargo.toml
+21b0130ceed5d00532ebb57563bb6d5b2948c80f040e28c5eec53a238888c8e1 *crates/wsnet-node/Cargo.toml
+exit=0

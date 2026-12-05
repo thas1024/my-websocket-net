@@ -1,0 +1,22 @@
+{
+  "args": [
+    "cargo",
+    "+1.88.0",
+    "clippy",
+    "--locked",
+    "--offline",
+    "-j2",
+    "-p",
+    "wsnet-node",
+    "--all-targets",
+    "--",
+    "-D",
+    "warnings"
+  ],
+  "native": 101,
+  "seconds": 8.784602880477905,
+  "source_unchanged": true,
+  "only_overlay": "crates/wsnet-node/tests/r08_residency_fairness.rs",
+  "old_sha256": "5ac92d6a7d57264e7174d7663852c3e2b58f1d85bb930c7b26e4e0b931c6d4dd",
+  "new_sha256": "ba3e32ff410ccecac30313500a203946d5dcd3785bde1905ff32051d1e010b71"
+}

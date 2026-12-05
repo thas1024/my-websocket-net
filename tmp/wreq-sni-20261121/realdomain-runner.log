@@ -1,0 +1,9 @@
+HOSTS_ENTRY_ADDED
+CAMO_REALDOMAIN_GATE_EXIT 0
+HOSTS_RESTORED OK
+c1 sni= wsnet.thas.cc ext= 18
+c2 sni= wsnet.thas.cc ext= 18
+c3 sni= wsnet.thas.cc ext= 19
+CH_SIZES [1742, 1742, 2077]
+VERDICT_ORIG V1-1 FAIL 1742
+VERDICT_ORIG V1-2 PASS [18, 18, 19]

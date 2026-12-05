@@ -1,0 +1,161 @@
+##########################################################################
+# 分析目录: out-baseline-chrome-20261105
+##########################################################################
+
+[0] 规模 / 连接 / 时间
+ wire 行=2574  http 行=10  clienthello=3  tls=6
+ wire 连接: ['c1', 'c2', 'c3']
+ t 范围 9500.0 .. 113244.0 ms  (103.7 s)
+
+[1] ClientHello / TLS 协商 (被动旁路可见)
+  c1  sni=wsnet.thas.cc    alpn=h2,http/1.1      ext数=18 ext顺序=[19018, 17613, 65037, 13, 16, 5, 10, 35, 51, 18, 43, 65281, 0, 23, 45, 27, 11, 10794]
+  c2  sni=wsnet.thas.cc    alpn=h2,http/1.1      ext数=19 ext顺序=[51914, 65037, 35, 51, 45, 65281, 17613, 10, 43, 18, 16, 23, 5, 11, 27, 0, 13, 56026, 41]
+  c3  sni=wsnet.thas.cc    alpn=h2,http/1.1      ext数=19 ext顺序=[60138, 35, 18, 65037, 17613, 11, 43, 45, 13, 5, 27, 10, 65281, 23, 16, 51, 0, 51914, 41]
+  唯一 JA3-md5 数: 3 / 3
+  扩展顺序种类: 3   扩展集合种类: 3   密码套件种类: 3
+  密码套件: ['0x0a0a', '0x1301', '0x1302', '0x1303', '0xc02b', '0xc02f', '0xc02c', '0xc030', '0xcca9', '0xcca8', '0xc013', '0xc014', '0x009c', '0x009d', '0x002f', '0x0035']
+  supported_groups: ['0x3a3a', '0x11ec', '0x001d', '0x0017', '0x0018']  sigalgs数=12  supported_versions=['0x7a7a', '0x0304', '0x0303']  key_share_groups=['0x3a3a', '0x11ec', '0x001d']
+  含 GREASE(0x0a0a 类) 套件: True
+  含 PQ 组 (0x11ec X25519MLKEM768): True
+  hello-c1.bin  1790 bytes
+  hello-c2.bin  2125 bytes
+  hello-c3.bin  2093 bytes
+  tls.jsonl 协商:
+    m1 TLSv1.3 TLS_AES_256_GCM_SHA384 alpn=http/1.1 client_cert=False
+    m1 upstream authorized=True ver=TLSv1.3 cipher=TLS_AES_256_GCM_SHA384 subject=*.thas.cc issuer=Let's Encrypt
+    m2 TLSv1.3 TLS_AES_256_GCM_SHA384 alpn=http/1.1 client_cert=False
+    m2 upstream authorized=True ver=TLSv1.3 cipher=TLS_AES_256_GCM_SHA384 subject=*.thas.cc issuer=Let's Encrypt
+    m3 TLSv1.3 TLS_AES_256_GCM_SHA384 alpn=http/1.1 client_cert=False
+    m3 upstream authorized=True ver=TLSv1.3 cipher=TLS_AES_256_GCM_SHA384 subject=*.thas.cc issuer=Let's Encrypt
+
+[2] TLS 记录层 (被动旁路可见: 尺寸/方向/节奏)
+  记录类型计数: {('C>S', 'handshake'): 3, ('S>C', 'handshake'): 3, ('S>C', 'change_cipher_spec'): 3, ('S>C', 'application_data'): 1317, ('C>S', 'change_cipher_spec'): 3, ('C>S', 'application_data'): 10}
+  c1  存活  60.2s 记录字节 up=    3269 dn=    7211 比=0.45 | app记录 up=   3 dn=   9
+  c2  存活  65.7s 记录字节 up=    4331 dn=21302309 比=0.00 | app记录 up=   4 dn=1304
+  c3  存活   0.2s 记录字节 up=    3692 dn=    4814 比=0.77 | app记录 up=   3 dn=   4
+  合计记录字节 up=11292 dn=21314334 比=0.00
+  C>S app记录 n=10 min=69 max=812 mean=528.1 median=693.0 熵=2.65 bit 唯一=7
+    top10: [(69, 3), (717, 2), (740, 1), (669, 1), (652, 1), (767, 1), (812, 1)]
+    前3值占比=60%  >8000B记录=0
+  S>C app记录 n=1317 min=19 max=16401 mean=16181.2 median=16401.0 熵=0.16 bit 唯一=13
+    top10: [(16401, 1298), (38, 3), (69, 3), (282, 2), (1474, 2), (19, 2), (889, 1), (281, 1), (2103, 1), (2037, 1)]
+    前3值占比=99%  >8000B记录=1299
+  C>S 相邻间隔: min=0 max=98737 median=111  >2000ms个数=2
+  每秒 C>S app记录数(前103秒): [6, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3]
+  每连接最长静默(相邻记录间隔):
+    c1  max_idle=60004 ms  (>2000ms个数=1)
+    c2  max_idle=59418 ms  (>2000ms个数=2)
+    c3  max_idle=130 ms  (>2000ms个数=0)
+
+[3] HTTP 概览 (可解密中间盒可见)
+  请求=7 响应=3
+  method+path: [(('GET', '/'), 2), (('GET', '/favicon.ico'), 2), (('GET', '/style.css'), 1), (('GET', '/app.js'), 1), (('GET', '/download/wsnet'), 1)]
+  状态码: [(200, 3)]
+  按连接请求数: [('m2', 3), ('m1', 2), ('m3', 2)]
+
+[4] 'wsnet' 字面量扫描 (头名/头值/请求行/响应行)
+  UA 含 wsnet: 0 条 []
+  头名含 wsnet: 0 条 []
+  请求/响应行含 wsnet: 1 条 [(7, 'GET /download/wsnet HTTP/1.1')]
+  头值含 wsnet 且非 Host/Referer/Origin/Location: 0 条 []
+  头值含 wsnet 且属 Host/Referer/Origin/Location(域名,属站名): 12 条, 样例=[(1, 'host', 'wsnet.thas.cc:8443')]
+  server 响应头值: [('openresty', 3)]
+  4xx/5xx 响应数=0 (响应体文本不被 proxy.mjs 记录, 故错误页 wsnet 字样无法从本日志判定)
+
+[5] 请求头名集合 / 顺序 / 浏览器标准头
+  全部请求头名(出现次数/请求数=7):
+    host                         7/7
+    connection                   7/7
+    sec-ch-ua                    7/7
+    sec-ch-ua-mobile             7/7
+    sec-ch-ua-platform           7/7
+    user-agent                   7/7
+    accept                       7/7
+    sec-fetch-site               7/7
+    sec-fetch-mode               7/7
+    sec-fetch-dest               7/7
+    accept-encoding              7/7
+    accept-language              7/7
+    cookie                       6/7
+    referer                      5/7
+    upgrade-insecure-requests    2/7
+    sec-fetch-user               2/7
+    authorization                1/7
+    cache-control                1/7
+  落在浏览器标准头集合之外的头名: 无
+  首行头字段分布: [('host', 7)]
+  头顺序样本(每路径取第1条):
+    /                ['host', 'connection', 'sec-ch-ua', 'sec-ch-ua-mobile', 'sec-ch-ua-platform', 'upgrade-insecure-requests', 'user-agent', 'accept', 'sec-fetch-site', 'sec-fetch-mode', 'sec-fetch-user', 'sec-fetch-dest', 'accept-encoding', 'accept-language']
+    /style.css       ['host', 'connection', 'sec-ch-ua-platform', 'user-agent', 'sec-ch-ua', 'sec-ch-ua-mobile', 'accept', 'sec-fetch-site', 'sec-fetch-mode', 'sec-fetch-dest', 'referer', 'accept-encoding', 'accept-language', 'cookie']
+    /app.js          ['host', 'connection', 'sec-ch-ua-platform', 'user-agent', 'sec-ch-ua', 'sec-ch-ua-mobile', 'accept', 'sec-fetch-site', 'sec-fetch-mode', 'sec-fetch-dest', 'referer', 'accept-encoding', 'accept-language', 'cookie']
+    /favicon.ico     ['host', 'connection', 'sec-ch-ua-platform', 'user-agent', 'sec-ch-ua', 'sec-ch-ua-mobile', 'accept', 'sec-fetch-site', 'sec-fetch-mode', 'sec-fetch-dest', 'referer', 'accept-encoding', 'accept-language', 'cookie']
+    /download/wsnet  ['host', 'connection', 'sec-ch-ua-platform', 'authorization', 'user-agent', 'sec-ch-ua', 'sec-ch-ua-mobile', 'accept', 'sec-fetch-site', 'sec-fetch-mode', 'sec-fetch-dest', 'referer', 'accept-encoding', 'accept-language', 'cookie']
+
+[6] UA 与 sec-fetch 组合
+  UA 值: [('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36 Edg/156.0.0.0', 7)]
+  host 值: [('wsnet.thas.cc:8443', 7)]
+  GET / 次数=2  时刻/连接=[(9527, 'm1'), (111017, 'm3')]
+    GET / t=9527 conn=m1 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not:A-Brand";v="8", "Chromium";v="156", "Microsoft Edge";v="156" cookie=False
+    GET / t=111017 conn=m3 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not:A-Brand";v="8", "Chromium";v="156", "Microsoft Edge";v="156" cookie=True
+  壳子资源请求(style/script/image) 的 sec-fetch 组合:
+    /style.css    dest=style   mode=no-cors site=same-origin
+    /app.js       dest=script  mode=no-cors site=same-origin
+    /favicon.ico  dest=image   mode=no-cors site=same-origin
+    /favicon.ico  dest=image   mode=no-cors site=same-origin
+
+[7] 闸门凭据 (C2.1)
+  名称含 'gate' 的请求头: 无
+  头值中匹配 64-hex 的取值: []
+  Authorization 头: 出现=1 唯一值=1
+    scheme 前缀分布: [('Basic', 1)]
+    样例(截断): ['Basic OjU5YjNiYjBhZjk4ZjBlZDI3MWQwMGNhNjZiYTNkNTgxMTU0OWMzY2MxNzM3NGEwZG']
+    是否全部为 'Bearer <a>.<b>.<c>' 形态: False
+
+[8] BindProof / Cookie (C2.2/C2.3)
+  bindproof 具名头: 0 条
+  Cookie 头: 出现=6 唯一值=1
+  Cookie 样例(截断): ['sid=4252f8656a38aab90448dbbf5b4b38d8']
+  Cookie 含 'sid=' 的: 6/6
+  Cookie 含 'session=' 的: 0/6
+  Cookie 值是否为 'k=v;k=v' 具名语法(分号>1且无session=): 0
+  session= 值: 出现=0 唯一=0 长度分布=[]
+    session 样例(截断): []
+  首行头是否全为 host: True
+
+[9] 站点状态 (C2.3): Set-Cookie / ETag / Last-Modified / 304 / If-None-Match
+  响应头 set-cookie             1/3
+  响应头 etag                   3/3
+  响应头 last-modified          3/3
+  响应头 cache-control          3/3
+  响应头 content-encoding       3/3
+  响应头 server                 3/3
+  响应头 date                   3/3
+  Set-Cookie 值样例: ['sid=4252f8656a38aab90448dbbf5b4b38d8; Path=/; Max-Age=86400; SameSite=Lax']
+  ETag 值样例: ['W/"89bda8edb425129e417fe61dfd8f654cc7965e8e49d519fe7157a9387175d86c"', 'W/"d0804c06bec4fa0a4db9fd69aac3ad7a3728868e2f8da11a1742e0ad52a088d8"']
+  Last-Modified 值样例: ['Wed, 04 Nov 2026 12:16:18 GMT']
+  304 响应数=0
+  带 If-None-Match 的请求数=0
+  If-None-Match 值样例: []
+  带 If-Modified-Since 的请求数=0
+  304 响应体大小: []
+  200 响应体大小分布(body_bytes): [(0, 3)]
+
+[10] 请求体 / 响应体 尺寸码本
+  POST content-length: n=0 唯一=0 分布=[]
+  body_end 记录数=0 大小分布=[]
+  最大 POST body=0 最大 body_end=0
+
+[11] SSE / 流相关 (注释心跳在 proxy.mjs 中不被记录为文本)
+  path 含 stream/events 的请求数=0, path集合=[]
+  SSE 请求头样例: []
+  SSE 所在连接(mitm侧): set()
+  注: proxy.mjs 对 chunked/stream 体只累计 body_bytes 不记录文本, 故 ': connected'/': keep-alive' 需另行直连探测或看小尺寸下行记录节奏
+
+[12] 请求-响应延迟 / 并发度
+  请求-响应延迟 n=3 min=96 max=130 median=99.0 mean=108.3 stdev=15.4
+  每连接最大在途请求:
+    m1 max_inflight=1
+    m2 max_inflight=2
+    m3 max_inflight=1
+
+[完成]

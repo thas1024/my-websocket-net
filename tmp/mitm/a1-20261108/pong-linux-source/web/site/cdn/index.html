@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edgecast — static delivery for people who read their bills</title>
+<meta name="description" content="Edgecast serves static assets from 14 points of presence with a flat per-GB price and no per-request fee.">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.ico">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><span class="mark"></span> Edgecast</a>
+  <nav>
+    <a href="/network">Network</a>
+    <a href="/pricing">Pricing</a>
+    <a href="/docs">Docs</a>
+    <a href="/status">Status</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Static, from wherever you already are.</h1>
+    <p class="lede">Edgecast pulls from your origin once per file and serves the copies from
+      the nearest of 14 pops. Flat $0.012 per GB egress, no per-request charge, no
+      commitment.</p>
+    <div class="cta-row">
+      <a class="primary" href="/signup">Start a pull zone</a>
+      <a class="secondary" href="/docs/quickstart">Read the quickstart</a>
+    </div>
+  </section>
+
+  <section class="metrics">
+    <div class="metric"><span class="value" id="hit">97.4%</span><span class="label">cache hit ratio</span></div>
+    <div class="metric"><span class="value" id="p50">11 ms</span><span class="label">p50 TTFB, global</span></div>
+    <div class="metric"><span class="value">14</span><span class="label">points of presence</span></div>
+    <div class="metric"><span class="value">1.8 Tbps</span><span class="label">edge capacity</span></div>
+  </section>
+
+  <section class="pops">
+    <h2>Points of presence</h2>
+    <table>
+      <thead>
+        <tr><th scope="col">pop</th><th scope="col">region</th><th scope="col" class="num">p50</th><th scope="col" class="num">p99</th><th scope="col">state</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>fra1</code></td><td>eu-central</td><td class="num">8 ms</td><td class="num">41 ms</td><td><span class="ok">up</span></td></tr>
+        <tr><td><code>ams1</code></td><td>eu-west</td><td class="num">9 ms</td><td class="num">44 ms</td><td><span class="ok">up</span></td></tr>
+        <tr><td><code>lhr1</code></td><td>eu-west</td><td class="num">12 ms</td><td class="num">58 ms</td><td><span class="ok">up</span></td></tr>
+        <tr><td><code>sin1</code></td><td>ap-southeast</td><td class="num">14 ms</td><td class="num">63 ms</td><td><span class="ok">up</span></td></tr>
+        <tr><td><code>hkg1</code></td><td>ap-east</td><td class="num">16 ms</td><td class="num">71 ms</td><td><span class="degraded">degraded</span></td></tr>
+        <tr><td><code>iad1</code></td><td>us-east</td><td class="num">19 ms</td><td class="num">77 ms</td><td><span class="ok">up</span></td></tr>
+      </tbody>
+    </table>
+    <p class="fine">Measured from synthetic probes every 30 seconds. <span id="updated">updated just now</span>.</p>
+  </section>
+
+  <section class="why">
+    <h2>Why people switch</h2>
+    <ul>
+      <li><strong>Origin pulls are cached by content hash.</strong> A deploy that changes one file
+          fetches one file.</li>
+      <li><strong>Purge by tag, not by wildcard.</strong> Every asset you upload carries the tags you
+          gave it, and a purge names a tag.</li>
+      <li><strong>One number on the invoice.</strong> Egress only. Requests, purges, and TLS are
+          included.</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="bottom">
+  <p>Edgecast · <a href="/docs">docs</a> · <a href="/status">status</a> · <a href="/legal">legal</a></p>
+  <p class="fine">No third-party scripts on this page.</p>
+</footer>
+
+<script src="/app.js" defer></script>
+</body>
+</html>

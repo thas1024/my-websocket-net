@@ -1,0 +1,22 @@
+static portal: http://127.0.0.1:8081 and http://192.168.7.249:8081
+  ok   loopback origin pairs with no click at all — paired
+  ok   non-loopback origin is refused as untrusted — untrusted
+  ok   refusal does not pretend the extension is missing — untrusted
+extension id: ddkoefbnkhoijijelgndijhcjlogpodf
+  ok   popup names the requesting origin — http://192.168.7.249:8081
+  ok   the refusal was recorded as a pending request
+  ok   the origin now appears under trusted sites
+  ok   grant reaches the open page without a reload — paired
+  ok   pairing succeeds once trusted — paired
+  ok   the popup reports this tab as paired — paired
+  ok   revoking flips the live page back to untrusted — untrusted
+  ok   the popup drops the paired state on revoke — connected
+console errors: [
+  'Failed to load resource: the server responded with a status of 404 (Not Found)',
+  'Failed to load resource: the server responded with a status of 404 (Not Found)',
+  'Failed to load resource: the server responded with a status of 404 (Not Found)',
+  'Failed to load resource: the server responded with a status of 404 (Not Found)',
+  'Failed to load resource: the server responded with a status of 404 (Not Found)'
+]
+  ok   every asset the portal asks for exists
+E2E OK: origin trust gate

@@ -1,0 +1,19 @@
+Collecting curl_cffi
+  Downloading curl_cffi-0.17.0-cp310-abi3-win_amd64.whl.metadata (19 kB)
+Collecting hpack
+  Downloading hpack-4.2.0-py3-none-any.whl.metadata (3.3 kB)
+Collecting cffi>=2.1.1 (from curl_cffi)
+  Downloading cffi-2.1.1-cp312-cp312-win_amd64.whl.metadata (2.6 kB)
+Collecting certifi>=2026.10.19 (from curl_cffi)
+  Downloading certifi-2026.10.23-py3-none-any.whl.metadata (2.5 kB)
+Collecting pycparser (from cffi>=2.1.1->curl_cffi)
+  Using cached pycparser-3.12-py3-none-any.whl.metadata (9.7 kB)
+Downloading curl_cffi-0.17.0-cp310-abi3-win_amd64.whl (2.1 MB)
+   ---------------------------------------- 2.1/2.1 MB 3.6 MB/s  0:00:00
+Downloading hpack-4.2.0-py3-none-any.whl (34 kB)
+Downloading certifi-2026.10.23-py3-none-any.whl (135 kB)
+Downloading cffi-2.1.1-cp312-cp312-win_amd64.whl (185 kB)
+Using cached pycparser-3.12-py3-none-any.whl (62 kB)
+Installing collected packages: pycparser, hpack, certifi, cffi, curl_cffi
+
+Successfully installed certifi-2026.10.23 cffi-2.1.1 curl_cffi-0.17.0 hpack-4.2.0 pycparser-3.12

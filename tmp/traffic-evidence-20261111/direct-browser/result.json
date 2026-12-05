@@ -1,0 +1,529 @@
+{
+  "kind": "real-Edge-direct-production-TLS-browser-baseline",
+  "responses": [
+    {
+      "at": 1794354285.742,
+      "path": "/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354285.785,
+      "path": "/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354285.857,
+      "path": "/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354285.896,
+      "path": "/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354286.399,
+      "path": "/download/wsnet",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354294.024,
+      "path": "/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354294.045,
+      "path": "/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354294.045,
+      "path": "/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354294.082,
+      "path": "/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354301.788,
+      "path": "/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354301.813,
+      "path": "/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354301.813,
+      "path": "/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354301.848,
+      "path": "/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354307.66,
+      "path": "/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354307.684,
+      "path": "/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354307.684,
+      "path": "/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354307.714,
+      "path": "/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354316.828,
+      "path": "/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354316.857,
+      "path": "/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354316.857,
+      "path": "/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354316.901,
+      "path": "/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354321.509,
+      "path": "/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354321.527,
+      "path": "/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354321.527,
+      "path": "/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354321.562,
+      "path": "/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354329.271,
+      "path": "/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354329.296,
+      "path": "/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354329.296,
+      "path": "/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354329.33,
+      "path": "/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354335.143,
+      "path": "/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354335.166,
+      "path": "/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354335.166,
+      "path": "/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354335.203,
+      "path": "/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354344.314,
+      "path": "/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354344.342,
+      "path": "/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354344.342,
+      "path": "/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354344.374,
+      "path": "/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354348.984,
+      "path": "/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354349.011,
+      "path": "/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354349.011,
+      "path": "/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354349.044,
+      "path": "/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354356.756,
+      "path": "/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354356.78,
+      "path": "/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354356.78,
+      "path": "/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354356.825,
+      "path": "/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354362.62,
+      "path": "/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354362.646,
+      "path": "/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354362.646,
+      "path": "/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354362.678,
+      "path": "/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354371.789,
+      "path": "/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354371.807,
+      "path": "/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354371.807,
+      "path": "/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354371.843,
+      "path": "/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354376.455,
+      "path": "/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354376.475,
+      "path": "/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354376.475,
+      "path": "/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354376.507,
+      "path": "/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354384.214,
+      "path": "/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354384.239,
+      "path": "/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354384.239,
+      "path": "/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354384.271,
+      "path": "/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354390.082,
+      "path": "/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354390.114,
+      "path": "/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354390.114,
+      "path": "/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354390.151,
+      "path": "/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354399.255,
+      "path": "/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354399.278,
+      "path": "/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354399.278,
+      "path": "/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354399.319,
+      "path": "/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354403.919,
+      "path": "/",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354403.942,
+      "path": "/style.css",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354403.942,
+      "path": "/app.js",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    },
+    {
+      "at": 1794354403.976,
+      "path": "/favicon.ico",
+      "status": 200,
+      "protocol": "h2",
+      "tls": "TLS 1.3"
+    }
+  ],
+  "failures": [],
+  "certificateBypass": false,
+  "MITM": false,
+  "configShaBefore": "87111e206ba4b2fdf85101ec20090d3ba02bca5dba3ca7c82a05800b1c77cf0e",
+  "version": "157.0.4341.42",
+  "started": 1794354286.359,
+  "download": {
+    "status": 200,
+    "bytes": 21334368,
+    "sha256": "a95d0ce5b9f3de0c44da429c71d755a2da8695072ffde34f4e9ee8007ce80647"
+  },
+  "ended": 1794354406.36,
+  "passed": true
+}

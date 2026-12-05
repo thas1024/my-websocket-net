@@ -1,0 +1,3 @@
+Nov 11 20:09:59 pve-ubuntu wsnet[1654901]: 2026-11-11T12:09:59.733405Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=local-1 winner_attempt=9376db52c4d7012b0bb9a71ea5336cdb group=c8e2afdbb0014d298a2a784c0f056494
+Nov 11 20:10:36 pve-ubuntu wsnet[1654901]: 2026-11-11T12:10:35.091722Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=local-1 winner_attempt=6dede6ae14e5c24c075010a97d4c82b2 group=8f8c47fdc3aecaea7c7050d99b76cdbd
+Nov 11 20:10:36 pve-ubuntu wsnet[1654901]: 2026-11-11T12:10:35.157141Z  INFO wsnet_hub::hub: Auth loser cancellation processed node=local-1 winner_attempt=6dede6ae14e5c24c075010a97d4c82b2 cancelled_attempt=38f084ca0b01a039329d9ae45a3997f2

@@ -1,0 +1,26 @@
+{
+  "http1": {
+    "passed": true,
+    "requests": 164,
+    "auth_to_reauth_s": 902.024806022644,
+    "bad_samples": 0
+  },
+  "h2": {
+    "passed": true,
+    "idle_seconds": 120.08851432800293,
+    "business_seconds": 120.04056739807129,
+    "requests": 41,
+    "bad_samples": 0,
+    "helper_states": {
+      "Ready": 476
+    },
+    "front_window_responses": 433,
+    "front_protocols": {
+      "2.0": 433
+    },
+    "front_status": {
+      "200": 433
+    }
+  },
+  "scope": "Loopback-only targets. HTTP1 uses deployed binary. TLS/h2 client is same-source product library helper with per-process CA, not deployed CLI. No system trust changes. Production NO-GO remains."
+}

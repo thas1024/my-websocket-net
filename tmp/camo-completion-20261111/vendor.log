@@ -1,0 +1,10 @@
+error: failed to sync
+
+Caused by:
+  failed to load lockfile for C:\Users\Administrator\Desktop\workspace\my-websocket-net\tools\tls-persona-lab
+
+Caused by:
+  no matching package named `wreq` found
+  location searched: crates.io index
+  required by package `wsnet-tls-persona-lab v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\tools\tls-persona-lab)`
+  As a reminder, you're using offline mode (--offline) which can sometimes cause surprising resolution failures, if this error is too confusing you may wish to retry without `--offline`.

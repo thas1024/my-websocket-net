@@ -1,0 +1,57 @@
+{
+  "kind": "same-executor-self-check-no-independent-review",
+  "binarySha256": "1285835a7393a6148a5bdf6a73224177424cb0626f20efd905ee3e33b37e10af",
+  "command": "node web/e2e/test-camo-regression.cjs --capture-profile=idle",
+  "environment": {
+    "CAMO_SECS": 120,
+    "CAMO_DUMP": 1
+  },
+  "captures": [
+    {
+      "capture": "tmp/mitm/a1-20261108/pong-camo-export",
+      "profile": "idle",
+      "windowSeconds": 120,
+      "gateNativeExit": 0,
+      "fullVerdictNativeExit": 1,
+      "originalMedianMatches": 35003,
+      "verdictSha256": "1e51bc7bd8e4add45478993350ab4517b0dc94a5c22642548ece572923a63ac0",
+      "inputs": [
+        {
+          "path": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\mitm\\a1-20261108\\pong-camo-export\\wire.log",
+          "sha256": "bb922496990bc96654cf962e4d14ff59fcb53f3247916a075dfaacb8a0f30a9a"
+        },
+        {
+          "path": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\mitm\\a1-20261108\\pong-camo-export\\http.log",
+          "sha256": "78e27ff4eb1bcd90fcef7a26f778464a1b83b94c46efee31b0413549e72c6189"
+        },
+        {
+          "path": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\mitm\\a1-20261108\\pong-camo-export\\clienthello.jsonl",
+          "sha256": "f06f49e110848034a49d403563c44717d0aabc7822d703e111ffffe4db5e398b"
+        }
+      ]
+    },
+    {
+      "capture": "tmp/mitm/a3-current-second-20261108/raw",
+      "profile": "idle",
+      "windowSeconds": 120,
+      "gateNativeExit": 0,
+      "fullVerdictNativeExit": 1,
+      "originalMedianMatches": 34001,
+      "verdictSha256": "13c235168f520b2389f2520908d8aea57a685be4a04dcbca166c192a7f5ff0e0",
+      "inputs": [
+        {
+          "path": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\mitm\\a3-current-second-20261108\\raw\\wire.log",
+          "sha256": "545c0b2f9d2c4451031bc85015647ac8aea1d62b57a54fed11f0d024e29a7d19"
+        },
+        {
+          "path": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\mitm\\a3-current-second-20261108\\raw\\http.log",
+          "sha256": "12879425698e14c8e30583651a828fc3f63c510313f565f6a24f57ebe69d3d0e"
+        },
+        {
+          "path": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\mitm\\a3-current-second-20261108\\raw\\clienthello.jsonl",
+          "sha256": "d3b73fab149ff3a955806d45a86ea9af37cb83cb851b165ede1d74f09e9f2e70"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+[
+  {
+    "label": "post-ecdhe",
+    "forwardSecret": true,
+    "native": {
+      "code": 1,
+      "signal": null
+    },
+    "timedOut": false,
+    "accepted": [],
+    "failures": []
+  }
+]

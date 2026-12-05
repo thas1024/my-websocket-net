@@ -1,0 +1,8 @@
+{
+  "Cargo.lock": "15fe832776c68d8ee50938b646a1b9cb7cc1bf93445ab99b42f2de55222d0338",
+  "crates/wsnet-node/Cargo.toml": "8b19b8ade5ead32122a158a80a6061664d4ef68c4330dcf6a49eb8311f84b47a",
+  "crates/wsnet-node/src/http.rs": "a29b7236ef9db961ace80a0ba5e00b888743e0d3b357137d13c9196f1b3c813f",
+  "crates/wsnet-node/src/ws.rs": "a8c3845477a101c959efc0e42c4b29b9fb805d9f9c8340f8d6df3d8c03353a11",
+  "crates/wsnet-node/src/lib.rs": "42dc404d6bd0f18814414150ae9b57bd776070ae3737974fa6300d8d99a58512",
+  "crates/wsnet-node/src/transport_policy.rs": "72615ab633d4774dcc14d32060b71b4c690e339134a88d4beac36701931c4b53"
+}

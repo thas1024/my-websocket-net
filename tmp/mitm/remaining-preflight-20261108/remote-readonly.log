@@ -1,0 +1,1 @@
+[{"command": ["systemctl", "is-active", "wsnet"], "exit": 0, "stdout": "active", "stderr": ""}, {"command": ["systemctl", "show", "wsnet", "-p", "MainPID", "--value"], "exit": 0, "stdout": "3935784", "stderr": ""}, {"command": ["/usr/local/bin/wsnet", "--version"], "exit": 0, "stdout": "wsnet 0.2.0", "stderr": ""}]

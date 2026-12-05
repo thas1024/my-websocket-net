@@ -1,0 +1,11 @@
+{"at_utc": "2026-11-09T02:34:21.950428+00:00", "kind": "read-only-no-config-service-or-identity-change", "http_status": 200, "source_in_existing_admin_acl": true, "online_count": 1, "online_nodes": [{"node_id": "local-1"}], "binary_md5": "aff8761d536efd1819eeaf2a90a5fab0"}
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.31s
+     Running tests/recovery.rs (/root/wsnet-f9e318a/target/debug/deps/recovery-a20fb3499b2089f0)
+
+running 3 tests
+test a_missing_n2h_data_prefix_is_failed_inside_the_liability_debt_window ... ok
+test a_withheld_h2n_proof_answer_closes_the_session_on_the_liability_bound ... ok
+test delayed_target_response_after_half_close_is_not_a_liability_reset ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 36.13s
+

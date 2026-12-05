@@ -1,0 +1,2 @@
+PORTAL_IDLE PASS {"noSession":{"start":1794110290223,"end":1794110410224,"initialRequests":1,"windowRequests":0,"totalRequests":1},"live":{"duration":120189,"windowRequests":0},"activeRestored":true,"manualRefresh":true}
+NATIVE_EXIT=0

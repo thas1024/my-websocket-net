@@ -1,0 +1,26 @@
+exe=eb27b8bd6354cfa0b8a8da89aa605e06 size=21337909
+cfg=C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/client-verify.toml
+
+| #   | check                                                    | result | detail |
+| --- | --- | --- | --- |
+| 20  | temporary client: wsnet check                            | PASS   | exit=0 configuration is valid
+  node id   : local-1
+  socks     : 127.0.0.1:11081
+  hubs      : 1
+  services  : 0
+  forwards  : |
+| 21  | status --json: daemon running / hub ready                | PASS   | {"counters":{"bytes_received":null,"bytes_sent":null,"control_requests":2,"forwards_active":0,"services_published":0,"streams_open":0},"daemon":"running","endpoint":"wsnet-control-Administrator","hubs":[{"hub_id":"hub-a" |
+| 22  | client admin page without credentials                    | PASS   | 401 |
+| 23  | client admin page with key                               | PASS   | 200 |
+| 24  | client /api/config: four keys + kind discriminator       | PASS   | keys=bootstrap,effective,kind,overlay,overlay_path kind=client |
+| 25  | client rejects non-overridable overlay field             | PASS   | 400 |
+| 26  | client saves a legal overlay                             | PASS   | {"note":"the overlay will be applied on next start; restart the client to take effect","saved":true} |
+| 27  | overlay file content is the saved value                  | PASS   | path=C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/client-verify.overlay.json content={
+  "transport_user_agent": "wsnet-verify-7b6f2e9/1"
+} |
+| 28  | effective.transport.user_agent readback                  | PASS   | effective carries wsnet-verify-7b6f2e9/1 |
+| 29  | SOCKS5 http via Hub                                      | DEFER  | status=000 curl_exit=52 body=; Hub /api/state online=[] (P0-1 exit node offline), NOT a deployment regression |
+| 30  | SOCKS5 https via Hub                                     | DEFER  | status=000 curl_exit=97 body=; Hub /api/state online=[] (P0-1 exit node offline), NOT a deployment regression |
+| 31  | temporary client log hygiene                             | PASS   | 0 error / 0 panic (10 lines) |
+
+=== CLIENT_SIDE_SUMMARY pass=10 fail=0 defer=2 ===

@@ -1,0 +1,30 @@
+   Compiling serde v1.0.229
+   Compiling wsnet-limits v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-limits)
+   Compiling tracing v0.1.44
+   Compiling wsnet-protocol v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-protocol)
+   Compiling h2 v0.4.19
+   Compiling wsnet-routing v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-routing)
+   Compiling serde_spanned v0.6.9
+   Compiling toml_datetime v0.6.11
+   Compiling toml_edit v0.22.27
+   Compiling hyper v1.11.1
+   Compiling hyper-util v0.1.20
+   Compiling tower v0.5.3
+   Compiling serde_urlencoded v0.7.1
+   Compiling wsnet-auth-store v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-auth-store)
+   Compiling hyper-rustls v0.27.9
+   Compiling tower-http v0.6.11
+   Compiling wsnet-crypto v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-crypto)
+   Compiling toml v0.8.23
+   Compiling wsnet-operation v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-operation)
+   Compiling wsnet-transport v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-transport)
+   Compiling wsnet-stream v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-stream)
+   Compiling wsnet-session v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+   Compiling reqwest v0.12.28
+   Compiling wsnet-config v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-config)
+   Compiling wsnet-forward v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-forward)
+   Compiling wsnet-socks v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-socks)
+   Compiling tracing-subscriber v0.3.23
+   Compiling wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+   Compiling wsnet-loopback-h2-probe v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\tmp\local-loopback-20261109-2055\h2-helper)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 11s

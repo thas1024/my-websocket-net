@@ -1,0 +1,17 @@
+[
+  {
+    "Algorithm": "SHA256",
+    "Hash": "29B94EB3C72C316C309A8E5A11F627DF115766E8938914B65F2FD27AC27C4F31",
+    "Path": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\web\\portal\\pkg-web\\wsnet_web_bg.wasm"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "29B94EB3C72C316C309A8E5A11F627DF115766E8938914B65F2FD27AC27C4F31",
+    "Path": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\web\\portal\\pkg\\wsnet_web_bg.wasm"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "29B94EB3C72C316C309A8E5A11F627DF115766E8938914B65F2FD27AC27C4F31",
+    "Path": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\web\\extension\\pkg\\wsnet_web_bg.wasm"
+  }
+]

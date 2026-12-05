@@ -1,0 +1,13 @@
+{
+  "wsnet.exe": {
+    "backup": "C:\\Users\\Administrator\\wsnet\\wsnet.exe.bak-20261108-212541",
+    "oldSha256": "2131ce67459cede5a95880b73a8863ddb2786715e06a1695ed16cb571a18c972",
+    "newSha256": "a7e067b37d175ad66bbb8376bc06651571d3e4b45731ef3082ed89954d1ada4c"
+  },
+  "client.toml": {
+    "backup": "C:\\Users\\Administrator\\wsnet\\client.toml.bak-20261108-212541",
+    "oldSha256": "b2a81102592b223cd2d6bbaefd31ddd90f5c5f5081afb291602ae8f85cd4a064",
+    "newSha256": "87111e206ba4b2fdf85101ec20090d3ba02bca5dba3ca7c82a05800b1c77cf0e"
+  },
+  "stamp": "20261108-212541"
+}

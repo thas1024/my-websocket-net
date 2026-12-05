@@ -1,0 +1,46 @@
+TAP version 13
+# Subtest: Stop joins in-flight document creation and fences a deferred explicit start
+ok 1 - Stop joins in-flight document creation and fences a deferred explicit start
+  ---
+  duration_ms: 14.507
+  type: 'test'
+  ...
+# Subtest: Stop prevents a pending status-autostart from sending a start after cancellation
+ok 2 - Stop prevents a pending status-autostart from sending a start after cancellation
+  ---
+  duration_ms: 4.6603
+  type: 'test'
+  ...
+# Subtest: a stale config read cannot adopt Stop epoch and resurrect the session
+ok 3 - a stale config read cannot adopt Stop epoch and resurrect the session
+  ---
+  duration_ms: 2.6257
+  type: 'test'
+  ...
+# Subtest: new start waits for an irreversible old document close then owns the new document
+ok 4 - new start waits for an irreversible old document close then owns the new document
+  ---
+  duration_ms: 10.1983
+  type: 'test'
+  ...
+# Subtest: config writes from superseded intents cannot finish after the newer config write
+ok 5 - config writes from superseded intents cannot finish after the newer config write
+  ---
+  duration_ms: 1.4639
+  type: 'test'
+  ...
+# Subtest: a failed document restart is reported without polling retries
+ok 6 - a failed document restart is reported without polling retries
+  ---
+  duration_ms: 2.749
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 48.6268

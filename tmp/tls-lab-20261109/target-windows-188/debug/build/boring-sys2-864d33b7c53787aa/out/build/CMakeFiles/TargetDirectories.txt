@@ -1,0 +1,5 @@
+C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/tls-lab-20261109/target-windows-188/debug/build/boring-sys2-864d33b7c53787aa/out/build/CMakeFiles/crypto.dir
+C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/tls-lab-20261109/target-windows-188/debug/build/boring-sys2-864d33b7c53787aa/out/build/CMakeFiles/ssl.dir
+C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/tls-lab-20261109/target-windows-188/debug/build/boring-sys2-864d33b7c53787aa/out/build/CMakeFiles/bssl.dir
+C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/tls-lab-20261109/target-windows-188/debug/build/boring-sys2-864d33b7c53787aa/out/build/CMakeFiles/edit_cache.dir
+C:/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/tls-lab-20261109/target-windows-188/debug/build/boring-sys2-864d33b7c53787aa/out/build/CMakeFiles/rebuild_cache.dir

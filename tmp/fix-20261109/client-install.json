@@ -1,0 +1,16 @@
+{
+  "stamp": "20261109-101830",
+  "config_check_exit": 0,
+  "files": {
+    "wsnet.exe": {
+      "backup": "C:\\Users\\Administrator\\wsnet\\wsnet.exe.bak-20261109-101830",
+      "before": "a7e067b37d175ad66bbb8376bc06651571d3e4b45731ef3082ed89954d1ada4c",
+      "after": "f07bc81ae68bc571e11cf1e701fa5a5c58b8f6003f96715dc343038f45f3233d"
+    },
+    "client.toml": {
+      "backup": "C:\\Users\\Administrator\\wsnet\\client.toml.bak-20261109-101830",
+      "before": "87111e206ba4b2fdf85101ec20090d3ba02bca5dba3ca7c82a05800b1c77cf0e",
+      "after": "87111e206ba4b2fdf85101ec20090d3ba02bca5dba3ca7c82a05800b1c77cf0e"
+    }
+  }
+}

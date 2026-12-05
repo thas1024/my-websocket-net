@@ -1,0 +1,7 @@
+configuration is valid
+  node id   : local-1
+  socks     : 127.0.0.1:11080
+  hubs      : 1
+  services  : 0
+  forwards  : 0
+  gate      : set for hub-a (a Hub without `[server.gate]` ignores it)

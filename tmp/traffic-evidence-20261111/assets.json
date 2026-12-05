@@ -1,0 +1,46 @@
+{
+  "kind": "public-production-TLS-release-asset-identity",
+  "assets": [
+    {
+      "url": "/portal/main.js",
+      "expected": "84184b9486b069ee0584200ec2802c9e242391564f42edb19e924d81c35bd3b4",
+      "status": 200,
+      "bytes": 51978,
+      "sha256": "84184b9486b069ee0584200ec2802c9e242391564f42edb19e924d81c35bd3b4",
+      "match": true
+    },
+    {
+      "url": "/portal/pkg-web/wsnet_web.js",
+      "expected": "0979098f79e512fe9a51c3af407b6b3277ce73486ebd3ee214251d828fbd2a89",
+      "status": 200,
+      "bytes": 30438,
+      "sha256": "0979098f79e512fe9a51c3af407b6b3277ce73486ebd3ee214251d828fbd2a89",
+      "match": true
+    },
+    {
+      "url": "/portal/pkg-web/wsnet_web_bg.wasm",
+      "expected": "29af65f96f21c9e407027485eb9571673e110deee0f6ecaf3ea054388d2c3574",
+      "status": 200,
+      "bytes": 604864,
+      "sha256": "29af65f96f21c9e407027485eb9571673e110deee0f6ecaf3ea054388d2c3574",
+      "match": true
+    },
+    {
+      "url": "/download/wsnet-x86_64-pc-windows-gnu.exe",
+      "expected": "57f0c2460bc673509c3e6a2e49dc93bc89a93555187a45235bd22322bed38a5b",
+      "status": 200,
+      "bytes": 21368117,
+      "sha256": "57f0c2460bc673509c3e6a2e49dc93bc89a93555187a45235bd22322bed38a5b",
+      "match": true
+    },
+    {
+      "url": "/download/tab-helper.zip",
+      "expected": "cf977655c87807610fa3fb2a2b3c1ff444d4c04b605b888600772e4a926c23da",
+      "status": 200,
+      "bytes": 681818,
+      "sha256": "cf977655c87807610fa3fb2a2b3c1ff444d4c04b605b888600772e4a926c23da",
+      "match": true
+    }
+  ],
+  "passed": true
+}

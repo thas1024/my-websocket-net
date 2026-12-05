@@ -1,0 +1,7 @@
+2026-11-01T06:26:47.662556Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=json-hub
+2026-11-01T06:26:47.663082Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=json-hub candidate_count=1 hedge_after_ms=250 elapsed_ms=21
+2026-11-01T06:26:47.685235Z  INFO wsnet_node::node: hub session ready hub=json-hub
+2026-11-01T06:26:47.685764Z  INFO wsnet_node::node: socks5 listener started listen=127.0.0.1:30391
+2026-11-01T06:26:47.686032Z  INFO wsnet: SOCKS5 listening addr=127.0.0.1:30391
+2026-11-01T06:26:47.686095Z  INFO wsnet: hub session starting hub=json-hub
+2026-11-01T06:26:47.686120Z  INFO wsnet: control endpoint ready endpoint="wsnet-json-32036-1"

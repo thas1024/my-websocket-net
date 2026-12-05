@@ -1,0 +1,34 @@
+[
+  {
+    "path": "Cargo.lock",
+    "sha256": "15fe832776c68d8ee50938b646a1b9cb7cc1bf93445ab99b42f2de55222d0338"
+  },
+  {
+    "path": "crates/wsnet-node/Cargo.toml",
+    "sha256": "8b19b8ade5ead32122a158a80a6061664d4ef68c4330dcf6a49eb8311f84b47a"
+  },
+  {
+    "path": "crates/wsnet-node/src/lib.rs",
+    "sha256": "42dc404d6bd0f18814414150ae9b57bd776070ae3737974fa6300d8d99a58512"
+  },
+  {
+    "path": "crates/wsnet-node/src/http.rs",
+    "sha256": "abdaa76c67a0be7621007326c80507468725a7f90ffe692a39b98c951758a288"
+  },
+  {
+    "path": "crates/wsnet-node/src/ws.rs",
+    "sha256": "a8c3845477a101c959efc0e42c4b29b9fb805d9f9c8340f8d6df3d8c03353a11"
+  },
+  {
+    "path": "crates/wsnet-node/src/tls.rs",
+    "sha256": "9d338d4500dc5524263ee622bdf50cb5f71d58f13bcb82760cc8fe530e5ab2cf"
+  },
+  {
+    "path": "docs/DEVELOPMENT-PLAN.md",
+    "sha256": "818128f2f61eef5f1ed2c87704ce63d555ab5f4b0154852af79c80fc0bde8aef"
+  },
+  {
+    "path": "docs/USAGE.md",
+    "sha256": "9267d52dbd9a12bb4a0f583d7371f500b1f3274739d6893d3e17eb23ac96b6e0"
+  }
+]

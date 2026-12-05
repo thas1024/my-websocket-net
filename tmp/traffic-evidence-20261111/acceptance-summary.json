@@ -1,0 +1,58 @@
+{
+  "at": "2026-11-11T08:39:34.674800+08:00",
+  "role": "same-agent self-check; no independent TEST/REVIEW",
+  "business_acceptance": "PASS within tested policy/capacity conditions",
+  "full_camouflage": "NO-GO",
+  "idle_portal": "prior production120s PASS",
+  "active": "before and after41 requests each, exact bytes; after TLS >5KB813 records",
+  "recovery": {
+    "passed": true,
+    "download_bytes": 2097152,
+    "upload_bytes": 524288,
+    "target_TCP_connections": 1,
+    "auth_sessions": 1,
+    "one_controlled_eject": true,
+    "max_POST_rolling_10s": 64
+  },
+  "assets": "5/5 exact production SHA",
+  "normal_client": {
+    "counters": {
+      "bytes_received": null,
+      "bytes_sent": null,
+      "control_requests": 4,
+      "forwards_active": 0,
+      "services_published": 0,
+      "streams_open": 0
+    },
+    "daemon": "running",
+    "endpoint": "wsnet-control-Administrator",
+    "hubs": [
+      {
+        "hub_id": "hub-a",
+        "state": "ready"
+      }
+    ],
+    "node_id": "local-1",
+    "schema": "wsnet.status/v1",
+    "unavailable": [
+      "counters.bytes_sent",
+      "counters.bytes_received"
+    ],
+    "unavailable_reason": "no carrier byte accounting producer in this build",
+    "uptime_secs": 253
+  },
+  "retained_failures": [
+    "high-rate reordering cap Reset",
+    "CC-triggered pre-injection600s ban",
+    "browser first fixture used APIRequestContext and rejected task certificate; corrected to real page fetch",
+    "baseline wrong input path / old port-reuse grouping evidence invalidated, originals retained"
+  ],
+  "remaining": [
+    "wreq-util/TLS browser fingerprint explicitly paused",
+    "H2 header order and host differ from actual Edge reference; no full browser parity",
+    "no five real natural carrier-fault episodes reproduced; observation only, no fabricated counts",
+    "production100ms control latency not separately measured"
+  ],
+  "evidence_storage": "ignored tmp/ and _net/, not git archive",
+  "product_source_changed_this_turn": false
+}

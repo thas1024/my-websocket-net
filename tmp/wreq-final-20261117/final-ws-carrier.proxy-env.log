@@ -1,0 +1,30 @@
+   Compiling wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 19.42s
+     Running tests\ws_carrier.rs (target\debug\deps\ws_carrier-d8e3402b22eef41e.exe)
+
+running 3 tests
+test randomized_websocket_frame_fragments_reassemble_byte_for_byte ... ok
+test a_forward_is_carried_over_the_websocket_carrier ... FAILED
+test established_tcp_stream_survives_websocket_and_sse_loss_on_post_response_fallback ... FAILED
+
+failures:
+
+---- a_forward_is_carried_over_the_websocket_carrier stdout ----
+
+thread 'a_forward_is_carried_over_the_websocket_carrier' (3648) panicked at crates\wsnet-node\tests\ws_carrier.rs:283:24:
+the node must start: Transport("websocket upgrade refused: expected HTTP/1.1 101")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- established_tcp_stream_survives_websocket_and_sse_loss_on_post_response_fallback stdout ----
+
+thread 'established_tcp_stream_survives_websocket_and_sse_loss_on_post_response_fallback' (16508) panicked at crates\wsnet-node\tests\ws_carrier.rs:438:24:
+start node: Transport("websocket upgrade refused: expected HTTP/1.1 101")
+
+
+failures:
+    a_forward_is_carried_over_the_websocket_carrier
+    established_tcp_stream_survives_websocket_and_sse_loss_on_post_response_fallback
+
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+error: test failed, to rerun pass `-p wsnet-node --test ws_carrier`

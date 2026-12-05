@@ -1,0 +1,38 @@
+=== r08 single case, serial ===
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.29s
+     Running tests\r08_residency_fairness.rs (target\debug\deps\r08_residency_fairness-8297352782c1fac5.exe)
+
+running 1 test
+test r08_control_round_trip_inside_100ms_while_a_data_post_is_blocked ... R08 CONTROL blocked-post samples=[ControlSample { enqueue_to_peer: 4.7342ms, command_to_peer: 5.021ms }, ControlSample { enqueue_to_peer: 4.6535ms, command_to_peer: 4.9504ms }, ControlSample { enqueue_to_peer: 4.5701ms, command_to_peer: 4.8187ms }]
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 0.37s
+
+R08_SINGLE_EXIT=0
+=== r08 whole target, serial ===
+test r08_peer_flood_is_bounded_at_the_websocket_producer_and_loses_nothing ... ok
+test r08_peer_flood_with_paused_consumers_is_bounded_at_the_producer_and_loses_nothing ... ok
+test r08_real_http_dropped_request_releases_every_charge_to_baseline ... ok
+test r08_real_http_largest_business_record_and_cap_maximal_batch_on_the_wire ... ok
+test r08_real_http_short_write_fails_one_generation_and_every_charge_returns ... ok
+test r08_real_ws_carrier_exit_installs_a_new_generation_on_the_same_session ... ok
+test r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline ... FAILED
+test r08_udp_datagram_flood_refuses_whole_packets_and_keeps_control_under_100ms ... ok
+test r08_udp_multiflow_mixed_payloads_are_fair_and_never_spliced ... ok
+
+failures:
+
+---- r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline stdout ----
+
+thread 'r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline' (7288) panicked at crates\wsnet-node\tests\r08_residency_fairness.rs:1560:5:
+control enqueue→peer took 1.8282464s while data was saturated (samples [ControlSample { enqueue_to_peer: 2.0463ms, command_to_peer: 2.2968ms }, ControlSample { enqueue_to_peer: 1.8282464s, command_to_peer: 1.8284047s }, ControlSample { enqueue_to_peer: 2.9707ms, command_to_peer: 6.1986ms }]); the original 100ms deadline is not relaxed
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline
+
+test result: FAILED. 13 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 25.37s
+
+error: test failed, to rerun pass `-p wsnet-node --test r08_residency_fairness`
+R08_TARGET_EXIT=101

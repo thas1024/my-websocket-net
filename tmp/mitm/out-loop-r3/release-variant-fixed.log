@@ -1,0 +1,25 @@
+variant   : disguise (标签页助手)
+output    : build\extension-disguise
+files     : 16, 679306 bytes
+strings   : 398 literal(s) encrypted
+terser    : yes
+leak scan :
+  background.js: exit×6, psk×3
+  offscreen.js: carrier×1, exit×3, psk×2
+  pkg\engine.js: wsnet×1, exit×2, psk×2
+  popup.js: exit×1
+  shared\service.js: exit×1
+  shared\services.js: exit×1
+  shared\session-link.js: carrier×1, exit×2, psk×3
+archive   : release\extension-disguise.zip (680990 bytes)
+
+发布（不需要重新编译 Hub）：
+  1. 把 archive 传到 /opt/wsnet/downloads/tab-helper.zip
+  2. 把下面这段加进 server.toml 的 [server] 之后：
+
+     [[server.downloads]]
+     name = "tab-helper.zip"
+     path = "/opt/wsnet/downloads/tab-helper.zip"
+     summary = "浏览器扩展（解压后以开发者模式加载）"
+
+  3. systemctl restart wsnet，然后打开 /download/ 就能看到它

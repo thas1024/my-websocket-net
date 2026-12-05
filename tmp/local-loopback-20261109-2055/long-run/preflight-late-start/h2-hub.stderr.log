@@ -1,0 +1,17 @@
+2026-11-09T13:47:38.426481Z  INFO wsnet::hub: wsnet Hub listening; nginx is expected to terminate TLS in front of this address hub="loopback-hub" listen=127.0.0.1:28453
+2026-11-09T13:47:38.431158Z  INFO wsnet::hub: the built-in browser client and downloads are served under /portal/ and /download/
+2026-11-09T13:47:38.433302Z  INFO wsnet::hub: the management page is served here; it is not reachable from the client port address=127.0.0.1:28456
+2026-11-09T13:47:38.435641Z  INFO wsnet_hub::admin: the management page is listening; it is a separate port with a separate credential admin=Some(127.0.0.1:28456)
+2026-11-09T13:47:38.830814Z DEBUG wsnet_hub::hub: session authenticated node=loopback-client session=5fe04387e7e4f511711ce51c081cd5bd
+2026-11-09T13:47:38.847580Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=loopback-client winner_attempt=5d844fbd099dfc0b9e6bf4709717ff7a group=513a561e5b004a79f8793a2266fea1bc
+2026-11-09T13:47:38.871934Z  INFO wsnet_hub::hub: Auth loser cancellation processed node=loopback-client winner_attempt=5d844fbd099dfc0b9e6bf4709717ff7a cancelled_attempt=880e8076e99f6d0e6e4025ce59c8d386
+2026-11-09T13:47:38.942304Z DEBUG wsnet_session::engine: issued a proof round round=1 cut=0 seen=0
+2026-11-09T13:47:38.948858Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=5fe04387e7e4f511711ce51c081cd5bd round=1 cut=1
+2026-11-09T13:47:39.942071Z DEBUG wsnet_session::engine: issued a proof round round=2 cut=1 seen=1
+2026-11-09T13:47:39.948294Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=5fe04387e7e4f511711ce51c081cd5bd round=2 cut=2
+2026-11-09T13:47:40.942756Z DEBUG wsnet_session::engine: issued a proof round round=3 cut=2 seen=2
+2026-11-09T13:47:40.949552Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=5fe04387e7e4f511711ce51c081cd5bd round=3 cut=3
+2026-11-09T13:47:42.191829Z DEBUG wsnet_session::engine: issued a proof round round=4 cut=3 seen=3
+2026-11-09T13:47:42.197646Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=5fe04387e7e4f511711ce51c081cd5bd round=4 cut=4
+2026-11-09T13:47:43.192125Z DEBUG wsnet_session::engine: issued a proof round round=5 cut=4 seen=4
+2026-11-09T13:47:43.198933Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=5fe04387e7e4f511711ce51c081cd5bd round=5 cut=5

@@ -1,0 +1,2896 @@
+{
+  "requests": 479,
+  "method_paths": {
+    "GET /": 12,
+    "GET /style.css": 4,
+    "GET /app.js": 4,
+    "GET /favicon.ico": 4,
+    "POST /api/events": 452,
+    "GET /api/stream": 3
+  },
+  "user_agents": {
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0": 12,
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36": 467
+  },
+  "audit": [
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 35130,
+      "bytes": 849,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 35146,
+      "bytes": 775,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 35148,
+      "bytes": 743,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 35156,
+      "bytes": 826,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 35164,
+      "bytes": 1056,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 52966,
+      "bytes": 1056,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 52978,
+      "bytes": 1056,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 48790,
+      "bytes": 1056,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 48804,
+      "bytes": 1056,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 53950,
+      "bytes": 1056,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 53964,
+      "bytes": 1056,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54800,
+      "bytes": 1056,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54812,
+      "bytes": 660,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54824,
+      "bytes": 661,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54834,
+      "bytes": 644,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54850,
+      "bytes": 687,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54858,
+      "bytes": 1401,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54872,
+      "bytes": 842,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54880,
+      "bytes": 775,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54884,
+      "bytes": 1484,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54896,
+      "bytes": 1384,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54908,
+      "bytes": 1080,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54922,
+      "bytes": 1324,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54934,
+      "bytes": 1168,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54946,
+      "bytes": 1724,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54948,
+      "bytes": 1416,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54958,
+      "bytes": 1628,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54962,
+      "bytes": 1128,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 35888,
+      "bytes": 1328,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 35890,
+      "bytes": 1348,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 45354,
+      "bytes": 1000,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 52282,
+      "bytes": 960,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 49302,
+      "bytes": 1168,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 49304,
+      "bytes": 1696,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 49310,
+      "bytes": 3377,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 49314,
+      "bytes": 1914,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 49328,
+      "bytes": 1388,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 49330,
+      "bytes": 1260,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 49342,
+      "bytes": 1360,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 49358,
+      "bytes": 1696,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 49362,
+      "bytes": 1176,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 49372,
+      "bytes": 1428,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 49384,
+      "bytes": 2110,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 49394,
+      "bytes": 1760,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 33234,
+      "bytes": 1652,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 33236,
+      "bytes": 1204,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 33242,
+      "bytes": 1092,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 33258,
+      "bytes": 1324,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 33262,
+      "bytes": 1144,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 33276,
+      "bytes": 1732,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 33286,
+      "bytes": 1528,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 60086,
+      "bytes": 1104,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46172,
+      "bytes": 1656,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46188,
+      "bytes": 1680,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46192,
+      "bytes": 1536,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46204,
+      "bytes": 1910,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46210,
+      "bytes": 1548,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46218,
+      "bytes": 1096,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46226,
+      "bytes": 1296,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46230,
+      "bytes": 1192,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46232,
+      "bytes": 2014,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46242,
+      "bytes": 1360,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46256,
+      "bytes": 1204,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46266,
+      "bytes": 1496,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46282,
+      "bytes": 1428,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46286,
+      "bytes": 1148,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46298,
+      "bytes": 1228,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46306,
+      "bytes": 5538,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46312,
+      "bytes": 1160,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46322,
+      "bytes": 1265,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46324,
+      "bytes": 2901,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46336,
+      "bytes": 1008,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46340,
+      "bytes": 1893,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46356,
+      "bytes": 984,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46372,
+      "bytes": 1396,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46376,
+      "bytes": 2190,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46388,
+      "bytes": 1396,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46400,
+      "bytes": 1628,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46416,
+      "bytes": 1068,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46428,
+      "bytes": 1172,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46442,
+      "bytes": 1652,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46448,
+      "bytes": 1772,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46464,
+      "bytes": 1316,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 46472,
+      "bytes": 1124,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54262,
+      "bytes": 1608,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54268,
+      "bytes": 1704,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54274,
+      "bytes": 1464,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54280,
+      "bytes": 2166,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54282,
+      "bytes": 1520,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54290,
+      "bytes": 1556,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54298,
+      "bytes": 1644,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54302,
+      "bytes": 1252,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54318,
+      "bytes": 1340,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 54322,
+      "bytes": 1592,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38530,
+      "bytes": 1825,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38536,
+      "bytes": 2471,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38552,
+      "bytes": 1265,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38566,
+      "bytes": 1646,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38568,
+      "bytes": 3131,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38570,
+      "bytes": 1265,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38578,
+      "bytes": 5235,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38594,
+      "bytes": 1576,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38598,
+      "bytes": 2022,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38614,
+      "bytes": 1144,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38620,
+      "bytes": 1744,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38624,
+      "bytes": 1072,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38632,
+      "bytes": 1994,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38646,
+      "bytes": 1084,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38662,
+      "bytes": 89706,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38668,
+      "bytes": 1056,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38672,
+      "bytes": 1056,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38678,
+      "bytes": 1060,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38682,
+      "bytes": 1060,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38698,
+      "bytes": 1012,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38712,
+      "bytes": 2520,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38728,
+      "bytes": 988,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38738,
+      "bytes": 1480,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38748,
+      "bytes": 2338,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38752,
+      "bytes": 1648,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38754,
+      "bytes": 1232,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38756,
+      "bytes": 1588,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38760,
+      "bytes": 1532,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38768,
+      "bytes": 1588,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38772,
+      "bytes": 1636,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38788,
+      "bytes": 1156,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 38800,
+      "bytes": 1424,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 41920,
+      "bytes": 1604,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback.pcap",
+      "source_port": 35632,
+      "bytes": 1248,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41538,
+      "bytes": 1136,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 55740,
+      "bytes": 660,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 55752,
+      "bytes": 661,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 55768,
+      "bytes": 644,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 55774,
+      "bytes": 687,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 55776,
+      "bytes": 1401,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 55788,
+      "bytes": 842,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 55794,
+      "bytes": 775,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 55796,
+      "bytes": 1845,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 55812,
+      "bytes": 1512,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 55820,
+      "bytes": 1400,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 40898,
+      "bytes": 1408,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 40908,
+      "bytes": 1156,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 40914,
+      "bytes": 1252,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 40930,
+      "bytes": 1700,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 40946,
+      "bytes": 1412,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 40952,
+      "bytes": 1640,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 40960,
+      "bytes": 1488,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 40962,
+      "bytes": 1636,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 40968,
+      "bytes": 1388,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 40984,
+      "bytes": 1124,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 40998,
+      "bytes": 1324,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41010,
+      "bytes": 2090,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41026,
+      "bytes": 1397,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41042,
+      "bytes": 1680,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41058,
+      "bytes": 3181,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41060,
+      "bytes": 1564,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41070,
+      "bytes": 1881,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41078,
+      "bytes": 1428,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41084,
+      "bytes": 6354,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41090,
+      "bytes": 1452,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41106,
+      "bytes": 1092,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41118,
+      "bytes": 2808,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41122,
+      "bytes": 1008,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41126,
+      "bytes": 3303,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41142,
+      "bytes": 984,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41146,
+      "bytes": 1372,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41156,
+      "bytes": 1084,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41164,
+      "bytes": 89706,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41176,
+      "bytes": 1056,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41182,
+      "bytes": 1389,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41196,
+      "bytes": 1233,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41212,
+      "bytes": 1112,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41228,
+      "bytes": 1918,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41244,
+      "bytes": 1208,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41246,
+      "bytes": 6760,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41248,
+      "bytes": 1036,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41262,
+      "bytes": 1349,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41268,
+      "bytes": 1084,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41280,
+      "bytes": 1296,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41296,
+      "bytes": 1152,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41312,
+      "bytes": 1556,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41326,
+      "bytes": 1484,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41336,
+      "bytes": 1168,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41342,
+      "bytes": 1708,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41348,
+      "bytes": 1668,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41362,
+      "bytes": 1636,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41374,
+      "bytes": 1752,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41376,
+      "bytes": 1284,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41378,
+      "bytes": 1336,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41382,
+      "bytes": 1604,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41384,
+      "bytes": 1128,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41396,
+      "bytes": 1368,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41404,
+      "bytes": 1156,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41410,
+      "bytes": 1184,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41426,
+      "bytes": 6230,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41428,
+      "bytes": 1581,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41440,
+      "bytes": 1420,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41446,
+      "bytes": 4893,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41454,
+      "bytes": 1265,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41460,
+      "bytes": 1486,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41470,
+      "bytes": 1060,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41476,
+      "bytes": 1008,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41482,
+      "bytes": 2391,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41486,
+      "bytes": 984,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41490,
+      "bytes": 1372,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41500,
+      "bytes": 1032,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41504,
+      "bytes": 1084,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41508,
+      "bytes": 89706,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41520,
+      "bytes": 1056,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41532,
+      "bytes": 2154,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41540,
+      "bytes": 1128,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41548,
+      "bytes": 1448,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41560,
+      "bytes": 7437,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 41570,
+      "bytes": 1108,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 58978,
+      "bytes": 1036,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 58988,
+      "bytes": 2246,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 58996,
+      "bytes": 1692,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59000,
+      "bytes": 1508,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59004,
+      "bytes": 1108,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59012,
+      "bytes": 1400,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59014,
+      "bytes": 1208,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59026,
+      "bytes": 1180,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59032,
+      "bytes": 1496,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59034,
+      "bytes": 2178,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59036,
+      "bytes": 1148,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59044,
+      "bytes": 1172,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59046,
+      "bytes": 1152,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59050,
+      "bytes": 1284,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59064,
+      "bytes": 1460,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59078,
+      "bytes": 1232,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59094,
+      "bytes": 1616,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59100,
+      "bytes": 1300,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59110,
+      "bytes": 1693,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59120,
+      "bytes": 1736,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59126,
+      "bytes": 3731,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59138,
+      "bytes": 5215,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59154,
+      "bytes": 1881,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59170,
+      "bytes": 1060,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59186,
+      "bytes": 2158,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59200,
+      "bytes": 1008,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59202,
+      "bytes": 2672,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59204,
+      "bytes": 984,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59218,
+      "bytes": 1372,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59220,
+      "bytes": 1084,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59228,
+      "bytes": 89710,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59240,
+      "bytes": 1056,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59254,
+      "bytes": 1124,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59266,
+      "bytes": 2306,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59278,
+      "bytes": 1336,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59294,
+      "bytes": 6691,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59304,
+      "bytes": 1232,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59312,
+      "bytes": 1445,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59322,
+      "bytes": 1668,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59326,
+      "bytes": 1656,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59336,
+      "bytes": 1644,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59342,
+      "bytes": 1776,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59344,
+      "bytes": 1500,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59348,
+      "bytes": 842,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59360,
+      "bytes": 1396,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59376,
+      "bytes": 1520,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59392,
+      "bytes": 1468,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 59400,
+      "bytes": 2278,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35266,
+      "bytes": 1404,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35282,
+      "bytes": 1708,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35286,
+      "bytes": 1660,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35288,
+      "bytes": 1364,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35292,
+      "bytes": 1328,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35298,
+      "bytes": 1728,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35308,
+      "bytes": 1320,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35312,
+      "bytes": 1817,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35322,
+      "bytes": 1356,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35332,
+      "bytes": 1108,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35344,
+      "bytes": 4639,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35348,
+      "bytes": 1709,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35364,
+      "bytes": 1084,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35372,
+      "bytes": 4008,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35386,
+      "bytes": 1273,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35388,
+      "bytes": 1064,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35392,
+      "bytes": 1064,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35402,
+      "bytes": 1012,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35406,
+      "bytes": 3573,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35420,
+      "bytes": 988,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35432,
+      "bytes": 1144,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35448,
+      "bytes": 1036,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35456,
+      "bytes": 1372,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35462,
+      "bytes": 1256,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35468,
+      "bytes": 92938,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35476,
+      "bytes": 2334,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35480,
+      "bytes": 1652,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35488,
+      "bytes": 1188,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35492,
+      "bytes": 1148,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35498,
+      "bytes": 1686,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35502,
+      "bytes": 1012,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35512,
+      "bytes": 2540,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35526,
+      "bytes": 988,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35530,
+      "bytes": 2090,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35540,
+      "bytes": 1284,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35550,
+      "bytes": 1464,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35554,
+      "bytes": 1060,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35570,
+      "bytes": 1144,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35580,
+      "bytes": 1700,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35584,
+      "bytes": 1176,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35596,
+      "bytes": 1420,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35602,
+      "bytes": 2202,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35618,
+      "bytes": 1504,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35620,
+      "bytes": 1400,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35636,
+      "bytes": 1480,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35650,
+      "bytes": 1124,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35654,
+      "bytes": 1104,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35668,
+      "bytes": 1368,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35670,
+      "bytes": 1404,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35676,
+      "bytes": 1376,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35678,
+      "bytes": 3966,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35680,
+      "bytes": 3677,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35694,
+      "bytes": 1744,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35700,
+      "bytes": 4793,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35712,
+      "bytes": 1168,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35724,
+      "bytes": 1353,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35734,
+      "bytes": 2110,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35740,
+      "bytes": 1012,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35748,
+      "bytes": 1771,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35762,
+      "bytes": 988,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35768,
+      "bytes": 1372,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35772,
+      "bytes": 1084,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35786,
+      "bytes": 89710,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35796,
+      "bytes": 1056,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35802,
+      "bytes": 1104,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35816,
+      "bytes": 1549,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35820,
+      "bytes": 1480,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35828,
+      "bytes": 1012,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35842,
+      "bytes": 7254,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35854,
+      "bytes": 1100,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35862,
+      "bytes": 1480,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35870,
+      "bytes": 2198,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35878,
+      "bytes": 1644,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 35888,
+      "bytes": 1232,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53328,
+      "bytes": 1372,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53338,
+      "bytes": 1280,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53344,
+      "bytes": 1536,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53354,
+      "bytes": 1164,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53356,
+      "bytes": 1953,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53364,
+      "bytes": 1505,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53376,
+      "bytes": 1636,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53386,
+      "bytes": 1640,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53392,
+      "bytes": 1612,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53396,
+      "bytes": 1452,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53404,
+      "bytes": 1168,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53418,
+      "bytes": 1536,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53420,
+      "bytes": 2070,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53422,
+      "bytes": 1504,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53434,
+      "bytes": 1568,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53442,
+      "bytes": 1048,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53448,
+      "bytes": 1592,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53464,
+      "bytes": 1404,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53478,
+      "bytes": 1966,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53482,
+      "bytes": 1096,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53488,
+      "bytes": 1336,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53504,
+      "bytes": 1552,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53508,
+      "bytes": 1324,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53510,
+      "bytes": 1564,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53518,
+      "bytes": 1753,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53532,
+      "bytes": 1468,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53540,
+      "bytes": 1144,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53548,
+      "bytes": 1536,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53556,
+      "bytes": 1068,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53568,
+      "bytes": 1680,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53584,
+      "bytes": 1100,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53588,
+      "bytes": 2118,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53604,
+      "bytes": 1624,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53616,
+      "bytes": 1588,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53618,
+      "bytes": 1500,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53624,
+      "bytes": 1608,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53626,
+      "bytes": 1132,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53634,
+      "bytes": 1496,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53640,
+      "bytes": 1862,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53654,
+      "bytes": 1264,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53670,
+      "bytes": 1688,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53678,
+      "bytes": 1412,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53692,
+      "bytes": 1356,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53694,
+      "bytes": 2634,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53700,
+      "bytes": 1172,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53712,
+      "bytes": 842,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53716,
+      "bytes": 1392,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53720,
+      "bytes": 1192,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53730,
+      "bytes": 2290,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53740,
+      "bytes": 1740,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53748,
+      "bytes": 1556,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53754,
+      "bytes": 1192,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53764,
+      "bytes": 1428,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53766,
+      "bytes": 1300,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56436,
+      "bytes": 1240,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56438,
+      "bytes": 1998,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56442,
+      "bytes": 1228,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56444,
+      "bytes": 1520,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56446,
+      "bytes": 1156,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56458,
+      "bytes": 2306,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56466,
+      "bytes": 2522,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56468,
+      "bytes": 1700,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56476,
+      "bytes": 1364,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56492,
+      "bytes": 1320,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56506,
+      "bytes": 1064,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56516,
+      "bytes": 1950,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56526,
+      "bytes": 1781,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56532,
+      "bytes": 2054,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56538,
+      "bytes": 1652,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56544,
+      "bytes": 1420,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56552,
+      "bytes": 1640,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56558,
+      "bytes": 2026,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56574,
+      "bytes": 1360,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56590,
+      "bytes": 1116,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56604,
+      "bytes": 1568,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56606,
+      "bytes": 1072,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56618,
+      "bytes": 1600,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56620,
+      "bytes": 1661,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56634,
+      "bytes": 1464,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56636,
+      "bytes": 1820,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56652,
+      "bytes": 1472,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56664,
+      "bytes": 1913,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56678,
+      "bytes": 1216,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56692,
+      "bytes": 1208,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56696,
+      "bytes": 93310,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56710,
+      "bytes": 1600,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56714,
+      "bytes": 1741,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56728,
+      "bytes": 1712,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56734,
+      "bytes": 1036,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56736,
+      "bytes": 1813,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56746,
+      "bytes": 1781,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56756,
+      "bytes": 1124,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56770,
+      "bytes": 2410,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56784,
+      "bytes": 1444,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56798,
+      "bytes": 2242,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 56800,
+      "bytes": 1664,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 45744,
+      "bytes": 1532,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 45760,
+      "bytes": 1874,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 45776,
+      "bytes": 1252,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 45786,
+      "bytes": 1548,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 45796,
+      "bytes": 1336,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 45806,
+      "bytes": 1672,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 45822,
+      "bytes": 2030,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 45830,
+      "bytes": 1176,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 45846,
+      "bytes": 1472,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 45858,
+      "bytes": 1036,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 45866,
+      "bytes": 1072,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 45880,
+      "bytes": 1388,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 45884,
+      "bytes": 1356,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 45892,
+      "bytes": 1332,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 45906,
+      "bytes": 1620,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 45916,
+      "bytes": 1432,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 45924,
+      "bytes": 1452,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 45934,
+      "bytes": 1732,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 45950,
+      "bytes": 2198,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 45954,
+      "bytes": 1688,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 45958,
+      "bytes": 1312,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 45970,
+      "bytes": 1248,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 45976,
+      "bytes": 1572,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 45986,
+      "bytes": 1312,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 46000,
+      "bytes": 1108,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 46008,
+      "bytes": 1540,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 46024,
+      "bytes": 1717,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 46036,
+      "bytes": 1392,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 51680,
+      "bytes": 706,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 51694,
+      "bytes": 661,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 51708,
+      "bytes": 644,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 51714,
+      "bytes": 687,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 51726,
+      "bytes": 1401,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 51742,
+      "bytes": 842,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 51748,
+      "bytes": 775,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 51758,
+      "bytes": 1564,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 51772,
+      "bytes": 1200,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 51784,
+      "bytes": 1168,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 51792,
+      "bytes": 1164,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 51796,
+      "bytes": 1136,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 51802,
+      "bytes": 1480,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 51818,
+      "bytes": 1036,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 51830,
+      "bytes": 1656,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 51838,
+      "bytes": 1660,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53200,
+      "bytes": 1108,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 53214,
+      "bytes": 1672,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 38042,
+      "bytes": 1380,
+      "sequence_gap": false
+    },
+    {
+      "file": "upstream-loopback-part2.pcap",
+      "source_port": 54854,
+      "bytes": 1276,
+      "sequence_gap": false
+    }
+  ],
+  "limitations": [
+    "nginx translated upstream HTTP1.1, not original h2 header order/HPACK",
+    "No response parser or in-flight concurrency verdict",
+    "No credential header values exported"
+  ]
+}

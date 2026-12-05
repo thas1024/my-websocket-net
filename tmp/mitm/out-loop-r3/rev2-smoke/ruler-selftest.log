@@ -1,0 +1,12 @@
+VERDICT_VERSION = r3-calibrated-20261107-rev2
+PROFILE_NA      = PROFILE_N/A
+ACTIVE_ONLY     = ['V3-1', 'V3-2', 'V3-3', 'V3-4'] IDLE_ONLY = ['V1-5', 'V1-5b'] RECONNECT_ONLY = ['V3-6']
+
+S1 all-PASS + PNA  -> 未闭环 (want 未闭环)
+S2 real-FAIL + PNA -> 未达标 (want 未达标)
+S3 no-PNA all-PASS -> 正常 (want 正常)
+S4 gate(active)    -> [('V1-5', 'PROFILE_N/A'), ('V1-5b', 'PROFILE_N/A'), ('V3-2', 'PASS'), ('V1-1', 'FAIL'), ('V3-5', 'FAIL')]
+S5 gate(idle)      -> [('V1-5', 'PASS'), ('V3-3', 'PROFILE_N/A'), ('V3-2', 'DEFERRED'), ('V3-5', 'FAIL')]
+S6 gate(unspecified)-> [('V1-5', 'DEFERRED'), ('V3-3', 'DEFERRED'), ('V1-1', 'FAIL')]
+
+SELFTEST_OK  (no threshold/assertion/timeout changed)

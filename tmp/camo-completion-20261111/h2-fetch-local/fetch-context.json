@@ -1,0 +1,13 @@
+{
+  "criterion": "same-origin script-fetch metadata, not navigation",
+  "API_headers": 436,
+  "POST": 435,
+  "GET": 1,
+  "invalid": [],
+  "status": "PASS",
+  "input_sha256": "08909984a6efa0251fc777f745086356ffcdcd9c885d3c6e7a6860133e9890cb",
+  "script_sha256": "7322c2d53153abdb0745199c6d606eba1794d184527f8b015bd39e96abd32540",
+  "limits": [
+    "original H2 field values only; pseudo/ordinary order and TLS fingerprint acceptance remain separate"
+  ]
+}

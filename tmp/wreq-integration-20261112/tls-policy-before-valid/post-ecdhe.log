@@ -1,0 +1,5 @@
+2026-11-12T04:51:31.324875Z  WARN wsnet_node::node: hub session unavailable hub=tls-policy-hub error=transport: the hub answered the Auth bootstrap with 404 Not Found
+Error: starting the node
+
+Caused by:
+    transport: the hub answered the Auth bootstrap with 404 Not Found

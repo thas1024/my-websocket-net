@@ -1,0 +1,467 @@
+{
+  "kind": "original-native-H2-frames-through-transparent-loopback-TLS-observer-to-production-Hub",
+  "hpack_version": "4.2.0",
+  "hpack_connections": 18,
+  "header_blocks": 1525,
+  "request_header_blocks": 763,
+  "active_POST": 745,
+  "POST_distinct": 348,
+  "POST_entropy_bits": 7.90202830066453,
+  "max_header_inflight_all": 4,
+  "max_header_inflight_active": 4,
+  "host_authority_conflicts": 0,
+  "host_plus_authority": 763,
+  "forbidden_headers": [],
+  "pseudo_orders": {
+    ":method,:scheme,:authority,:path": 763
+  },
+  "response_statuses": {
+    "200": 762
+  },
+  "goaway": [
+    {
+      "conn": "h1",
+      "direction": "C>S",
+      "last_stream": 0,
+      "code": 0
+    },
+    {
+      "conn": "h2",
+      "direction": "S>C",
+      "last_stream": 199,
+      "code": 0
+    },
+    {
+      "conn": "h3",
+      "direction": "S>C",
+      "last_stream": 199,
+      "code": 0
+    },
+    {
+      "conn": "h5",
+      "direction": "C>S",
+      "last_stream": 0,
+      "code": 0
+    },
+    {
+      "conn": "h4",
+      "direction": "S>C",
+      "last_stream": 199,
+      "code": 0
+    },
+    {
+      "conn": "h6",
+      "direction": "S>C",
+      "last_stream": 199,
+      "code": 0
+    },
+    {
+      "conn": "h7",
+      "direction": "S>C",
+      "last_stream": 199,
+      "code": 0
+    },
+    {
+      "conn": "h8",
+      "direction": "S>C",
+      "last_stream": 199,
+      "code": 0
+    },
+    {
+      "conn": "h9",
+      "direction": "S>C",
+      "last_stream": 199,
+      "code": 0
+    }
+  ],
+  "resets": [],
+  "settings": [
+    {
+      "conn": "h1",
+      "direction": "C>S",
+      "values": [
+        [
+          2,
+          0
+        ],
+        [
+          4,
+          2097152
+        ],
+        [
+          5,
+          16384
+        ],
+        [
+          6,
+          16384
+        ]
+      ]
+    },
+    {
+      "conn": "h1",
+      "direction": "S>C",
+      "values": [
+        [
+          3,
+          128
+        ],
+        [
+          4,
+          65536
+        ],
+        [
+          5,
+          16777215
+        ]
+      ]
+    },
+    {
+      "conn": "h2",
+      "direction": "C>S",
+      "values": [
+        [
+          2,
+          0
+        ],
+        [
+          4,
+          2097152
+        ],
+        [
+          5,
+          16384
+        ],
+        [
+          6,
+          16384
+        ]
+      ]
+    },
+    {
+      "conn": "h2",
+      "direction": "S>C",
+      "values": [
+        [
+          3,
+          128
+        ],
+        [
+          4,
+          65536
+        ],
+        [
+          5,
+          16777215
+        ]
+      ]
+    },
+    {
+      "conn": "h3",
+      "direction": "C>S",
+      "values": [
+        [
+          2,
+          0
+        ],
+        [
+          4,
+          2097152
+        ],
+        [
+          5,
+          16384
+        ],
+        [
+          6,
+          16384
+        ]
+      ]
+    },
+    {
+      "conn": "h3",
+      "direction": "S>C",
+      "values": [
+        [
+          3,
+          128
+        ],
+        [
+          4,
+          65536
+        ],
+        [
+          5,
+          16777215
+        ]
+      ]
+    },
+    {
+      "conn": "h4",
+      "direction": "C>S",
+      "values": [
+        [
+          2,
+          0
+        ],
+        [
+          4,
+          2097152
+        ],
+        [
+          5,
+          16384
+        ],
+        [
+          6,
+          16384
+        ]
+      ]
+    },
+    {
+      "conn": "h5",
+      "direction": "C>S",
+      "values": [
+        [
+          2,
+          0
+        ],
+        [
+          4,
+          2097152
+        ],
+        [
+          5,
+          16384
+        ],
+        [
+          6,
+          16384
+        ]
+      ]
+    },
+    {
+      "conn": "h4",
+      "direction": "S>C",
+      "values": [
+        [
+          3,
+          128
+        ],
+        [
+          4,
+          65536
+        ],
+        [
+          5,
+          16777215
+        ]
+      ]
+    },
+    {
+      "conn": "h6",
+      "direction": "C>S",
+      "values": [
+        [
+          2,
+          0
+        ],
+        [
+          4,
+          2097152
+        ],
+        [
+          5,
+          16384
+        ],
+        [
+          6,
+          16384
+        ]
+      ]
+    },
+    {
+      "conn": "h6",
+      "direction": "S>C",
+      "values": [
+        [
+          3,
+          128
+        ],
+        [
+          4,
+          65536
+        ],
+        [
+          5,
+          16777215
+        ]
+      ]
+    },
+    {
+      "conn": "h7",
+      "direction": "C>S",
+      "values": [
+        [
+          2,
+          0
+        ],
+        [
+          4,
+          2097152
+        ],
+        [
+          5,
+          16384
+        ],
+        [
+          6,
+          16384
+        ]
+      ]
+    },
+    {
+      "conn": "h7",
+      "direction": "S>C",
+      "values": [
+        [
+          3,
+          128
+        ],
+        [
+          4,
+          65536
+        ],
+        [
+          5,
+          16777215
+        ]
+      ]
+    },
+    {
+      "conn": "h8",
+      "direction": "C>S",
+      "values": [
+        [
+          2,
+          0
+        ],
+        [
+          4,
+          2097152
+        ],
+        [
+          5,
+          16384
+        ],
+        [
+          6,
+          16384
+        ]
+      ]
+    },
+    {
+      "conn": "h8",
+      "direction": "S>C",
+      "values": [
+        [
+          3,
+          128
+        ],
+        [
+          4,
+          65536
+        ],
+        [
+          5,
+          16777215
+        ]
+      ]
+    },
+    {
+      "conn": "h9",
+      "direction": "C>S",
+      "values": [
+        [
+          2,
+          0
+        ],
+        [
+          4,
+          2097152
+        ],
+        [
+          5,
+          16384
+        ],
+        [
+          6,
+          16384
+        ]
+      ]
+    },
+    {
+      "conn": "h9",
+      "direction": "S>C",
+      "values": [
+        [
+          3,
+          128
+        ],
+        [
+          4,
+          65536
+        ],
+        [
+          5,
+          16777215
+        ]
+      ]
+    },
+    {
+      "conn": "h10",
+      "direction": "C>S",
+      "values": [
+        [
+          2,
+          0
+        ],
+        [
+          4,
+          2097152
+        ],
+        [
+          5,
+          16384
+        ],
+        [
+          6,
+          16384
+        ]
+      ]
+    },
+    {
+      "conn": "h10",
+      "direction": "S>C",
+      "values": [
+        [
+          3,
+          128
+        ],
+        [
+          4,
+          65536
+        ],
+        [
+          5,
+          16777215
+        ]
+      ]
+    }
+  ],
+  "limits": [
+    "explicit temporary process CA/HTTPS_PROXY; not direct-production TLS ClientHello/passive segmentation evidence",
+    "HEADERS/SETTINGS/HPACK bytes passed through without HTTP translation; credential values omitted from decoded output",
+    "no browser header-order parity or overall camouflage PASS inferred"
+  ]
+}

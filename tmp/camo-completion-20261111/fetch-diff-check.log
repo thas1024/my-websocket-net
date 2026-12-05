@@ -1,0 +1,5 @@
+warning: in the working copy of 'crates/wsnet-node/src/http.rs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'crates/wsnet-node/tests/r08_residency_fairness.rs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'crates/wsnet-node/tests/r14_front.rs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/USAGE.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'web/e2e/test-camo-regression.cjs', LF will be replaced by CRLF the next time Git touches it

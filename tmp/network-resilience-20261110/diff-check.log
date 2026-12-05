@@ -1,0 +1,4 @@
+warning: in the working copy of 'crates/wsnet-node/src/endpoint.rs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'crates/wsnet-node/src/http.rs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'crates/wsnet-node/src/hub.rs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/DEVELOPMENT-PLAN.md', LF will be replaced by CRLF the next time Git touches it

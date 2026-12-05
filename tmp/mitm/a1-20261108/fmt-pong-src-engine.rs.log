@@ -1,0 +1,61 @@
+Diff in \\?\C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session\src\engine.rs:35:
+ use bytes::Bytes;
+ use tokio::sync::{mpsc, watch};
+ 
+-use wsnet_limits::{ReplayError, ReplayWindow};
+ use wsnet_crypto::{open, Direction, EnvelopeContext, EnvelopeError, PacketNoError, SessionKeys};
++use wsnet_limits::{ReplayError, ReplayWindow};
+ use wsnet_limits::{
+     AEAD_TAG_LEN, CONTROL_QUEUE_BYTES, ENVELOPE_HEADER_LEN, FLOW_WINDOW_BYTES, MAX_CARRIER_RECORD,
+     MAX_IN_FLIGHT_RECORDS, MAX_RECORD_PLAINTEXT, MAX_STREAMS_PER_SESSION, MAX_TCP_PAYLOAD,
+Diff in \\?\C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session\src\engine.rs:6811:
+     /// Reset". Without this the receiver simply waits, and because the design
+     /// never retransmits on demand, a record lost by a carrier leaves the
+     /// application hanging instead of failing.
+-    pub fn stalled_streams(
+-        &self,
+-        now: Instant,
+-        timeout: std::time::Duration,
+-    ) -> Vec<u64> {
++    pub fn stalled_streams(&self, now: Instant, timeout: std::time::Duration) -> Vec<u64> {
+         let streams = self.inner.streams.lock().expect("streams mutex");
+         streams
+             .iter()
+Diff in \\?\C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session\src\engine.rs:7048:
+                     // reader waiting on a stream whose peer clearly disagrees about the
+                     // bytes, and logging it would hide the disagreement from the
+                     // application.
+-                    Err(error @ SessionError::Stream(
+-                        StreamError::ConflictingOverlap { .. }
+-                        | StreamError::ReorderOverflow { .. }
+-                        | StreamError::TooManyBlocks { .. }
+-                        | StreamError::TooFarAhead { .. }
+-                        | StreamError::OffsetOverflow
+-                        | StreamError::CreditExceeded { .. },
+-                    )) => {
++                    Err(
++                        error @ SessionError::Stream(
++                            StreamError::ConflictingOverlap { .. }
++                            | StreamError::ReorderOverflow { .. }
++                            | StreamError::TooManyBlocks { .. }
++                            | StreamError::TooFarAhead { .. }
++                            | StreamError::OffsetOverflow
++                            | StreamError::CreditExceeded { .. },
++                        ),
++                    ) => {
+                         if std::env::var_os("WSNET_A1_CLOSE_DIAG").is_some() {
+                             eprintln!("A1_TERMINAL event=stream_error node={} side={:?} sid={:?} stream={stream_id} error={error:?} progress={:?} at={:?}", self.inner.config.node_id, self.inner.config.side, self.inner.config.session_id, self.progress_fields(stream_id), Instant::now());
+                         }
+Diff in \\?\C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session\src\engine.rs:9490:
+                 Err(SessionError::ControlStagingFull(_))
+             ));
+         }
+-        assert_eq!(handle.next_packet_no(), before, "refusal must precede sealing");
++        assert_eq!(
++            handle.next_packet_no(),
++            before,
++            "refusal must precede sealing"
++        );
+         drop(owners);
+         handle.send_pong().unwrap();
+         assert_eq!(handle.next_packet_no(), before.map(|number| number + 1));

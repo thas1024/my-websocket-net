@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>wsnet 后台会话</title>
+  </head>
+  <body>
+    <!-- The arm bridge must be a classic script: it installs the
+         window.postMessage ⇄ Port relay before the module below starts
+         talking to the arm. -->
+    <script src="./arm-bridge.js"></script>
+    <script type="module" src="./offscreen.js"></script>
+  </body>
+</html>

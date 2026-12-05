@@ -1,0 +1,19 @@
+{
+  "started": 1794145008.2025428,
+  "driver": "curl SOCKS5 hostname, system TLS verification",
+  "events": [
+    {
+      "index": 0,
+      "kind": "download",
+      "start": 1794145008.2025428,
+      "end": 1794145009.211186,
+      "http": 200,
+      "bytes": 262144,
+      "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+      "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+    }
+  ],
+  "passed": false,
+  "error": "Error('Invalid base64-encoded string: number of data characters (84649) cannot be 1 more than a multiple of 4')",
+  "ended": 1794145010.1746516
+}

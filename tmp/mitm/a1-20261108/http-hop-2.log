@@ -1,0 +1,109 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.51s
+     Running tests\r08_residency_fairness.rs (target\debug\deps\r08_residency_fairness-568a46d52e7f0d4c.exe)
+
+running 1 test
+A1_HTTP id=1794112123428084 stage=start bytes=714 poll=false
+A1_HTTP id=1794112123428084 stage=headers elapsed=2.8806ms status=Some(200)
+A1_HTTP id=1794112123428084 stage=body elapsed=2.9871ms bytes=367
+A1_HTTP id=1794112123452811 stage=start bytes=510 poll=false
+A1_HTTP id=1794112123452811 stage=headers elapsed=1.9312ms status=Some(200)
+A1_HTTP id=1794112123452811 stage=body elapsed=2.0128ms bytes=0
+A1_HTTP id=1794112123457570 stage=start bytes=332 poll=false
+A1_HTTP id=1794112123457570 stage=headers elapsed=1.6734ms status=Some(200)
+A1_HTTP id=1794112123457570 stage=body elapsed=1.7549ms bytes=0
+A1_HTTP id=1794112123461900 stage=start bytes=466 poll=false
+A1_HTTP id=1794112123461900 stage=headers elapsed=1.7624ms status=Some(200)
+A1_HTTP id=1794112123461900 stage=body elapsed=1.8577ms bytes=0
+A1_HTTP id=1794112123669523 stage=start bytes=427 poll=false
+A1_HTTP id=1794112123669523 stage=headers elapsed=2.9199ms status=Some(200)
+A1_HTTP id=1794112123669523 stage=body elapsed=3.0074ms bytes=0
+A1_HTTP id=1794112123682180 stage=start bytes=128 poll=false
+A1_HTTP id=1794112123682180 stage=headers elapsed=1.7655ms status=Some(200)
+A1_HTTP id=1794112123682180 stage=body elapsed=1.8548ms bytes=183
+A1_CMD at_us=1794112123765410
+A1_HTTP id=1794112123766117 stage=start bytes=58 poll=false
+A1_HTTP id=1794112123766117 stage=headers elapsed=1.884ms status=Some(200)
+A1_HTTP id=1794112123766117 stage=body elapsed=2.0276ms bytes=58
+A1_DONE elapsed=2.2504ms max_poll_gap=1.3715ms lanes_before=PostLaneCounts { control_requests: 6, data_requests: 2, control_send_errors: 0, data_send_errors: 0, control_retries: 0, data_retries: 0, control_responses_ok: 6, data_responses_ok: 1, control_budget_waits: 0, data_budget_waits: 0, control_fatal_stops: 0, data_fatal_stops: 0, control_fresh_probes: 0, data_fresh_probes: 0, control_retired_park_releases: 0, data_retired_park_releases: 0, control_parked_depth: 0, data_parked_depth: 0, control_parked_peak: 0, data_parked_peak: 0 } lanes_after=PostLaneCounts { control_requests: 7, data_requests: 2, control_send_errors: 0, data_send_errors: 0, control_retries: 0, data_retries: 0, control_responses_ok: 7, data_responses_ok: 1, control_budget_waits: 0, data_budget_waits: 0, control_fatal_stops: 0, data_fatal_stops: 0, control_fresh_probes: 0, data_fresh_probes: 0, control_retired_park_releases: 0, data_retired_park_releases: 0, control_parked_depth: 0, data_parked_depth: 0, control_parked_peak: 0, data_parked_peak: 0 }
+A1_CMD at_us=1794112123871669
+A1_HTTP id=1794112123872388 stage=start bytes=58 poll=false
+A1_HTTP id=1794112123872388 stage=headers elapsed=50.7791ms status=Some(200)
+A1_HTTP id=1794112123872388 stage=body elapsed=50.8841ms bytes=0
+A1_HTTP id=1794112124000216 stage=start bytes=2087 poll=false
+A1_HTTP id=1794112124000216 stage=headers elapsed=3.5258ms status=Some(200)
+A1_HTTP id=1794112124000216 stage=body elapsed=3.6009ms bytes=0
+A1_HTTP id=1794112124015819 stage=start bytes=453 poll=false
+A1_HTTP id=1794112124015819 stage=headers elapsed=1.6738ms status=Some(200)
+A1_HTTP id=1794112124015819 stage=body elapsed=1.7543ms bytes=0
+A1_HTTP id=1794112124181986 stage=start bytes=151 poll=false
+A1_HTTP id=1794112124181986 stage=headers elapsed=1.8983ms status=Some(200)
+A1_HTTP id=1794112124181986 stage=body elapsed=1.9824ms bytes=0
+A1_HTTP id=1794112124231248 stage=start bytes=151 poll=false
+A1_HTTP id=1794112124231248 stage=headers elapsed=2.0062ms status=Some(200)
+A1_HTTP id=1794112124231248 stage=body elapsed=2.1093ms bytes=0
+A1_HTTP id=1794112124242533 stage=start bytes=151 poll=false
+A1_HTTP id=1794112124242533 stage=headers elapsed=1.5876ms status=Some(200)
+A1_HTTP id=1794112124242533 stage=body elapsed=1.6695ms bytes=0
+A1_HTTP id=1794112124244666 stage=start bytes=1963 poll=false
+A1_HTTP id=1794112124244666 stage=headers elapsed=3.0304ms status=Some(200)
+A1_HTTP id=1794112124244666 stage=body elapsed=3.1168ms bytes=0
+A1_HTTP id=1794112124248089 stage=start bytes=151 poll=false
+A1_HTTP id=1794112124248089 stage=headers elapsed=1.18ms status=Some(200)
+A1_HTTP id=1794112124248089 stage=body elapsed=1.2473ms bytes=0
+A1_HTTP id=1794112124439512 stage=start bytes=1663 poll=false
+A1_HTTP id=1794112124439512 stage=headers elapsed=2.9548ms status=Some(200)
+A1_HTTP id=1794112124439512 stage=body elapsed=3.0436ms bytes=0
+A1_HTTP id=1794112124477486 stage=start bytes=255 poll=false
+A1_HTTP id=1794112124477486 stage=headers elapsed=1.641ms status=Some(200)
+A1_HTTP id=1794112124477486 stage=body elapsed=1.7221ms bytes=0
+A1_HTTP id=1794112124491482 stage=start bytes=359 poll=false
+A1_HTTP id=1794112124491482 stage=headers elapsed=1.679ms status=Some(200)
+A1_HTTP id=1794112124491482 stage=body elapsed=1.7518ms bytes=0
+A1_HTTP id=1794112124495607 stage=start bytes=635 poll=false
+A1_HTTP id=1794112124495607 stage=headers elapsed=1.6158ms status=Some(200)
+A1_HTTP id=1794112124495607 stage=body elapsed=1.7123ms bytes=0
+A1_HTTP id=1794112124502158 stage=start bytes=342 poll=false
+A1_HTTP id=1794112124502158 stage=headers elapsed=1.7874ms status=Some(200)
+A1_HTTP id=1794112124502158 stage=body elapsed=1.8712ms bytes=0
+A1_HTTP id=1794112124508637 stage=start bytes=2153 poll=false
+A1_HTTP id=1794112124508637 stage=headers elapsed=3.2484ms status=Some(200)
+A1_HTTP id=1794112124508637 stage=body elapsed=3.3471ms bytes=0
+A1_HTTP id=1794112124513202 stage=start bytes=151 poll=false
+A1_HTTP id=1794112124513202 stage=headers elapsed=1.4787ms status=Some(200)
+A1_HTTP id=1794112124513202 stage=body elapsed=1.5506ms bytes=0
+A1_HTTP id=1794112124515070 stage=start bytes=453 poll=false
+A1_HTTP id=1794112124515070 stage=headers elapsed=1.3709ms status=Some(200)
+A1_HTTP id=1794112124515070 stage=body elapsed=1.433ms bytes=0
+A1_HTTP id=1794112124687473 stage=start bytes=128 poll=false
+A1_HTTP id=1794112124687473 stage=headers elapsed=3.4623ms status=Some(200)
+A1_HTTP id=1794112124687473 stage=body elapsed=3.5698ms bytes=396
+A1_DONE elapsed=819.9377ms max_poll_gap=81.1399ms lanes_before=PostLaneCounts { control_requests: 7, data_requests: 3, control_send_errors: 0, data_send_errors: 0, control_retries: 0, data_retries: 0, control_responses_ok: 7, data_responses_ok: 2, control_budget_waits: 0, data_budget_waits: 0, control_fatal_stops: 0, data_fatal_stops: 0, control_fresh_probes: 0, data_fresh_probes: 0, control_retired_park_releases: 0, data_retired_park_releases: 0, control_parked_depth: 0, data_parked_depth: 0, control_parked_peak: 0, data_parked_peak: 0 } lanes_after=PostLaneCounts { control_requests: 24, data_requests: 10, control_send_errors: 0, data_send_errors: 0, control_retries: 0, data_retries: 0, control_responses_ok: 24, data_responses_ok: 10, control_budget_waits: 0, data_budget_waits: 0, control_fatal_stops: 0, data_fatal_stops: 0, control_fresh_probes: 0, data_fresh_probes: 0, control_retired_park_releases: 0, data_retired_park_releases: 0, control_parked_depth: 0, data_parked_depth: 0, control_parked_peak: 0, data_parked_peak: 0 }
+A1_HTTP id=1794112124728551 stage=start bytes=151 poll=false
+A1_HTTP id=1794112124728551 stage=headers elapsed=1.5191ms status=Some(200)
+A1_HTTP id=1794112124728551 stage=body elapsed=1.6691ms bytes=0
+A1_HTTP id=1794112124763509 stage=start bytes=151 poll=false
+A1_HTTP id=1794112124763509 stage=headers elapsed=10.3684ms status=Some(200)
+A1_HTTP id=1794112124763509 stage=body elapsed=10.4532ms bytes=0
+A1_HTTP id=1794112124774580 stage=start bytes=1963 poll=false
+A1_HTTP id=1794112124774580 stage=headers elapsed=3.0778ms status=Some(200)
+A1_HTTP id=1794112124774580 stage=body elapsed=3.1819ms bytes=0
+A1_CMD at_us=1794112124794462
+A1_HTTP id=1794112124819518 stage=start bytes=511 poll=false
+A1_HTTP id=1794112124819518 stage=headers elapsed=2.2351ms status=Some(200)
+A1_HTTP id=1794112124819518 stage=body elapsed=2.3562ms bytes=58
+A1_DONE elapsed=2.7868ms max_poll_gap=2.7633ms lanes_before=PostLaneCounts { control_requests: 27, data_requests: 11, control_send_errors: 0, data_send_errors: 0, control_retries: 0, data_retries: 0, control_responses_ok: 27, data_responses_ok: 10, control_budget_waits: 0, data_budget_waits: 0, control_fatal_stops: 0, data_fatal_stops: 0, control_fresh_probes: 0, data_fresh_probes: 0, control_retired_park_releases: 0, data_retired_park_releases: 0, control_parked_depth: 0, data_parked_depth: 0, control_parked_peak: 0, data_parked_peak: 0 } lanes_after=PostLaneCounts { control_requests: 28, data_requests: 11, control_send_errors: 0, data_send_errors: 0, control_retries: 0, data_retries: 0, control_responses_ok: 28, data_responses_ok: 10, control_budget_waits: 0, data_budget_waits: 0, control_fatal_stops: 0, data_fatal_stops: 0, control_fresh_probes: 0, data_fresh_probes: 0, control_retired_park_releases: 0, data_retired_park_releases: 0, control_parked_depth: 0, data_parked_depth: 0, control_parked_peak: 0, data_parked_peak: 0 }
+
+thread 'r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline' (2388) panicked at crates\wsnet-node\tests\r08_residency_fairness.rs:1568:5:
+control enqueue→peer took 819.9377ms while data was saturated (samples [ControlSample { enqueue_to_peer: 2.2504ms, command_to_peer: 2.5153ms }, ControlSample { enqueue_to_peer: 819.9377ms, command_to_peer: 820.2367ms }, ControlSample { enqueue_to_peer: 2.7868ms, command_to_peer: 27.3121ms }]); the original 100ms deadline is not relaxed
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline ... FAILED
+
+failures:
+
+failures:
+    r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 13 filtered out; finished in 1.56s
+
+error: test failed, to rerun pass `-p wsnet-node --test r08_residency_fairness`
+NATIVE_EXIT=101

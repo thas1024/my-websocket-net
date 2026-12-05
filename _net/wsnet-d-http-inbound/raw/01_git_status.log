@@ -1,0 +1,20 @@
+ M bins/wsnet/src/enroll.rs
+ M bins/wsnet/src/hub.rs
+ M bins/wsnet/src/init.rs
+ M bins/wsnet/src/main.rs
+ M bins/wsnet/src/portal.rs
+ M crates/wsnet-config/src/lib.rs
+ M crates/wsnet-node/Cargo.toml
+ M crates/wsnet-node/src/http.rs
+ M crates/wsnet-node/src/identity.rs
+ M crates/wsnet-node/src/lib.rs
+ M crates/wsnet-node/src/node.rs
+ M crates/wsnet-node/src/ws.rs
+ M docs/DEVELOPMENT-PLAN.md
+ M docs/USAGE.md
+ M web/portal/exit-trust-popup.png
+ M web/portal/exit-trust.png
+?? crates/wsnet-node/src/http_inbound.rs
+?? crates/wsnet-node/tests/http_inbound.rs
+?? portal.yaml
+exit=0

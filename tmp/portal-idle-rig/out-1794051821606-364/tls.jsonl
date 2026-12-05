@@ -1,0 +1,10 @@
+{"t_ms":1363,"conn":"m1","kind":"client_hello","servername":"wsnet.thas.cc","tls_version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384","alpn":"http/1.1","client_cert_present":false}
+{"t_ms":1422,"conn":"m1","kind":"upstream","authorized":true,"tls_version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384","alpn":"http/1.1","peer_subject":"*.thas.cc","peer_issuer":"Let's Encrypt"}
+{"t_ms":1501,"conn":"m2","kind":"client_hello","servername":"wsnet.thas.cc","tls_version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384","alpn":"http/1.1","client_cert_present":false}
+{"t_ms":1564,"conn":"m2","kind":"upstream","authorized":true,"tls_version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384","alpn":"http/1.1","peer_subject":"*.thas.cc","peer_issuer":"Let's Encrypt"}
+{"t_ms":1708,"conn":"m3","kind":"client_hello","servername":"wsnet.thas.cc","tls_version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384","alpn":"http/1.1","client_cert_present":false}
+{"t_ms":1710,"conn":"m4","kind":"client_hello","servername":"wsnet.thas.cc","tls_version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384","alpn":"http/1.1","client_cert_present":false}
+{"t_ms":1791,"conn":"m4","kind":"upstream","authorized":true,"tls_version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384","alpn":"http/1.1","peer_subject":"*.thas.cc","peer_issuer":"Let's Encrypt"}
+{"t_ms":1793,"conn":"m3","kind":"upstream","authorized":true,"tls_version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384","alpn":"http/1.1","peer_subject":"*.thas.cc","peer_issuer":"Let's Encrypt"}
+{"t_ms":1904,"conn":"m5","kind":"client_hello","servername":"wsnet.thas.cc","tls_version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384","alpn":"http/1.1","client_cert_present":false}
+{"t_ms":1964,"conn":"m5","kind":"upstream","authorized":true,"tls_version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384","alpn":"http/1.1","peer_subject":"*.thas.cc","peer_issuer":"Let's Encrypt"}

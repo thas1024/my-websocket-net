@@ -1,0 +1,4 @@
+{"at":1794185030.3,"conn":"c3","label":"wreq-linux-local","alpn":"h2","version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384"}
+{"at":1794185030.541,"conn":"c4","label":"wreq-linux-local","alpn":"h2","version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384"}
+{"at":1794185030.592,"conn":"c5","label":"wreq-linux-local","alpn":"h2","version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384"}
+{"at":1794185030.644,"conn":"c6","label":"wreq-linux-local","alpn":"h2","version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384"}

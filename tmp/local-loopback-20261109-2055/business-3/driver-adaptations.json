@@ -1,0 +1,7 @@
+{
+  "127.0.0.1:11080": "127.0.0.1:21080",
+  "https://httpbingo.org/range/262144": "http://127.0.0.1:28081/range/262144",
+  "https://httpbingo.org/post": "http://127.0.0.1:28081/post",
+  "http://example.com/": "http://127.0.0.1:28081/",
+  "curl SOCKS5 hostname, system TLS verification": "curl SOCKS5 hostname, isolated loopback HTTP target"
+}

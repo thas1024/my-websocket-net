@@ -1,0 +1,24 @@
+   Compiling wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 32s
+     Running tests\carrier_grace.rs (target\debug\deps\carrier_grace-baeb0d9c29c88fd5.exe)
+
+running 1 test
+test a_real_node_automatically_exhausts_carrier_grace_and_closes_both_tcp_ends ... FAILED
+
+failures:
+
+---- a_real_node_automatically_exhausts_carrier_grace_and_closes_both_tcp_ends stdout ----
+
+thread 'a_real_node_automatically_exhausts_carrier_grace_and_closes_both_tcp_ends' (10064) panicked at crates\wsnet-node\tests\carrier_grace.rs:184:9:
+assertion `left == right` failed
+  left: (2, 1)
+ right: (1, 1)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_real_node_automatically_exhausts_carrier_grace_and_closes_both_tcp_ends
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.95s
+
+error: test failed, to rerun pass `-p wsnet-node --test carrier_grace`

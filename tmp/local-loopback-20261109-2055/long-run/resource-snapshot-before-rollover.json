@@ -1,0 +1,23 @@
+[
+  {
+    "Id": 19156,
+    "ProcessName": "node",
+    "HandleCount": 257,
+    "WorkingSet64": 59531264,
+    "CPU": 3.28125
+  },
+  {
+    "Id": 992,
+    "ProcessName": "wsnet",
+    "HandleCount": 134,
+    "WorkingSet64": 10166272,
+    "CPU": 1.859375
+  },
+  {
+    "Id": 19392,
+    "ProcessName": "wsnet-loopback-h2-probe",
+    "HandleCount": 172,
+    "WorkingSet64": 25255936,
+    "CPU": 18.4375
+  }
+]

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- CSP: the portal holds the PSK and (via the exit arm) can drive requests
+         to any origin, so an XSS here is high-impact. `script-src 'self'`
+         (no inline/eval) is mandatory once the exit arm is paired (§10.3);
+         `wasm-unsafe-eval` is the minimal, eval-free permission the browser
+         needs to COMPILE the wasm core (without it the module never loads).
+         `img-src data:` covers the inline empty favicon and nothing else. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self' ws: wss:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'"
+    />
+    <title>wsnet 门户</title>
+    <!-- Inline empty icon: without it every run logs a harmless
+         `/favicon.ico` 404 that shows up as a console error in the e2e. -->
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>wsnet 门户</h1>
+      <p class="muted">
+        <code>wsnet</code> 的浏览器客户端。协议核心以 wasm 运行；出口扩展臂（可选的浏览器扩展）
+        用来突破跨域限制。
+      </p>
+
+      <section id="connect">
+        <h2>连接 Hub</h2>
+        <label>Hub 地址 <input id="hub-url" placeholder="wss://hub.example/ws" /></label>
+        <label>key_id <input id="key-id" placeholder="browser-client-1" /></label>
+        <label>node_id <input id="node-id" placeholder="browser-portal" value="browser-portal" /></label>
+        <label>PSK（十六进制，32 字节） <input id="psk" type="password" placeholder="64 个十六进制字符" /></label>
+        <label>
+          闸门密钥 <input id="gate-key" type="password" placeholder="部署级密钥——由 /enter 自动填入" />
+        </label>
+        <div id="publish">
+          <p class="muted">
+            发布的服务——一次连接可以同时发布多个。<strong>出口</strong>由对端指定 URL，本浏览器代它请求；
+            <strong>映射</strong>由这里固定目标，对端只发普通 HTTP/WS 请求，本浏览器把它转发到目标。
+            两者都只能承载 HTTP 与 WebSocket（浏览器没有原始 TCP/UDP），并且都需要出口扩展臂。
+          </p>
+          <table id="svc-table">
+            <thead>
+              <tr><th>启用</th><th>名称</th><th>类型</th><th>目标（仅映射）</th><th></th></tr>
+            </thead>
+            <tbody id="svc-body"></tbody>
+          </table>
+          <button id="svc-add-exit" type="button">+ 出口</button>
+          <button id="svc-add-map" type="button">+ 映射</button>
+        </div>
+        <button id="connect-btn">连接</button>
+        <span id="conn-state" class="state" data-state="idle">空闲</span>
+      </section>
+
+      <section id="join">
+        <h2>加入这个 Hub</h2>
+        <p class="muted">
+          向运维方申请入网。管理员在管理页批准后，Hub 会把手里的密钥
+          <strong>只交一次</strong>——所以在拿到之前请保持本标签页打开。上面那栏的闸门密钥
+          就是你提出申请所凭的东西。
+        </p>
+        <label>节点 ID <input id="join-node" placeholder="node-…" /></label>
+        <button id="join-generate" type="button">生成一个</button>
+        <label>给运维方的备注 <input id="join-note" placeholder="这台机器是做什么的" /></label>
+        <button id="join-btn" type="button">申请加入</button>
+        <p id="join-state" class="state" data-state="idle">尚未申请</p>
+      </section>
+
+      <section id="arm">
+        <h2>出口扩展臂</h2>
+        <p id="arm-state" class="state" data-state="probing">正在检查扩展…</p>
+        <div id="pair-ui" hidden>
+          <p>
+            配对码：<code id="pair-code">—</code> —— 确认它与扩展里显示的一致，然后配对。
+          </p>
+          <button id="pair-btn">配对</button>
+        </div>
+      </section>
+
+      <section id="as-exit">
+        <h2>本浏览器发布的服务</h2>
+        <p id="exit-state" class="state" data-state="idle">未发布任何服务</p>
+        <p class="muted">
+          对端通过 Hub（<code>Open(Service)</code>）访问到本浏览器，每个请求都由扩展在这里实际执行——
+          浏览器是真正的终点，Hub 只转发密封帧。出口服务由对端决定目标 URL；映射服务的调用方发的是
+          普通 HTTP 请求，路径会拼在你配置的目标后面。
+        </p>
+      </section>
+
+      <section id="peers">
+        <h2>谁在线</h2>
+        <p id="peers-state" class="state" data-state="idle">尚未查询</p>
+        <p class="muted">
+          当前在这个 Hub 上持有租约的节点。没有发布任何服务的节点也算在线，只是它什么都没发布。
+          这份列表需要 Hub 打开 <code>server.gate.expose_peers</code>。
+        </p>
+        <table id="peers-table" hidden>
+          <thead>
+            <tr><th>节点</th><th>服务</th></tr>
+          </thead>
+          <tbody id="peers-body"></tbody>
+        </table>
+      </section>
+
+      <section id="background">
+        <h2>在后台运行</h2>
+        <p class="muted">
+          把会话（wasm 核心、Hub 的 WebSocket、出口服务）搬进扩展，这样关掉本标签页之后它仍在运行。
+          标签页从此只是一个启动器和状态视图——别的都不必开着。
+        </p>
+        <button id="bg-start">在后台运行</button>
+        <button id="bg-stop">停止后台会话</button>
+        <button id="bg-takeover">在本标签页接管</button>
+        <label>
+          <input id="bg-autostart" type="checkbox" style="display: inline; width: auto" />
+          浏览器启动时自动恢复
+        </label>
+        <p id="bg-state" class="state" data-state="idle">没有后台会话</p>
+        <pre id="bg-log"></pre>
+      </section>
+
+      <section id="proxy">
+        <h2>通过出口节点访问目标</h2>
+        <p class="muted">
+          经 Hub 向另一个浏览器客户端打开一条服务流，让它去请求某个 URL。
+          <code>http(s)://</code> 是一次性的（方法和请求体一并带过去）；
+          <code>ws(s)://</code> 会保持打开并双向转发。
+        </p>
+        <label>出口节点 <input id="exit-node" value="browser-1" /></label>
+        <label>服务 <input id="exit-service-name" value="web-exit" /></label>
+        <label>URL <input id="exit-url" value="https://www.google.com" /></label>
+        <label>方法
+          <select id="exit-method">
+            <option>GET</option>
+            <option>POST</option>
+            <option>PUT</option>
+            <option>PATCH</option>
+            <option>DELETE</option>
+            <option>HEAD</option>
+          </select>
+        </label>
+        <label>请求体
+          <textarea id="exit-body" rows="3" placeholder="请求体——原样发出；看起来像 JSON 就标成 application/json"></textarea>
+        </label>
+        <button id="fetch-btn">通过出口请求</button>
+        <div id="ws-panel" hidden>
+          <label>发一个文本帧 <input id="ws-send-text" value="hello" /></label>
+          <button id="ws-send-btn">发送</button>
+          <button id="ws-close-btn">关闭</button>
+        </div>
+        <pre id="result">尚未发送</pre>
+      </section>
+
+      <section id="log">
+        <h2>驱动日志</h2>
+        <pre id="driver-log"></pre>
+      </section>
+    </main>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,34 @@
+BACKUPS_STAMP=20261109-164229
+configuration is valid
+  hub id        : hub-a
+  listen        : 127.0.0.1:18443
+  nodes         : 3
+  acl rules     : 8
+  profile paths : 4
+  site          : ai-relay (7 resources)
+  portal        : served at /portal/
+  gate          : on — the site is public; every other path is a 404 without the key
+  enrollment    : POST /enroll accepts requests (approve them on the management page)
+  management    : http://0.0.0.0:18444/ (separate port, separate key)
+  download      : /download/wsnet-x86_64-pc-windows-gnu.exe <- /opt/wsnet/downloads/wsnet-x86_64-pc-windows-gnu.exe [21357153 bytes]
+  download      : /download/tab-helper.zip <- /opt/wsnet/downloads/tab-helper.zip [681503 bytes]
+OLD_STOPPED_CONFIG_CHECK_EXIT=0
+configuration is valid
+  hub id        : hub-a
+  listen        : 127.0.0.1:18443
+  nodes         : 3
+  acl rules     : 8
+  profile paths : 4
+  site          : ai-relay (7 resources)
+  portal        : served at /portal/
+  gate          : on — the site is public; every other path is a 404 without the key
+  enrollment    : POST /enroll accepts requests (approve them on the management page)
+  management    : http://0.0.0.0:18444/ (separate port, separate key)
+  download      : /download/wsnet-x86_64-pc-windows-gnu.exe <- /opt/wsnet/downloads/wsnet-x86_64-pc-windows-gnu.exe [21357153 bytes]
+  download      : /download/tab-helper.zip <- /opt/wsnet/downloads/tab-helper.zip [681503 bytes]
+NEW_STOPPED_CONFIG_CHECK_EXIT=0
+00931f843d4ffc13ec1c750850ef4f94d8b06f549a87c776bf5c7130fdae654d  /usr/local/bin/wsnet
+e788676b6843316f8b135dae235648b78d6951fe98a905ec60e3372598a1b9d2  /opt/wsnet/downloads/wsnet-x86_64-pc-windows-gnu.exe
+cf977655c87807610fa3fb2a2b3c1ff444d4c04b605b888600772e4a926c23da  /opt/wsnet/downloads/tab-helper.zip
+dc3e40bc4c5af924b83763978a23e970cee5e41d11fd19d2569f123f143558b3  /etc/wsnet/server.toml
+HUB_DEPLOY_EXIT=0 MAINPID=953977 BACKUPS_STAMP=20261109-164229

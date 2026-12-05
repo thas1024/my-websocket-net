@@ -1,0 +1,196 @@
+2026-11-11T00:35:20.086642Z  INFO wsnet: client admin management page listening addr=127.0.0.1:18446
+2026-11-11T00:35:20.543894Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T00:35:20.544023Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=179
+2026-11-11T00:35:20.607904Z  INFO wsnet_node::node: hub session ready hub=hub-a
+2026-11-11T00:35:20.608937Z  INFO wsnet_node::http_inbound: refreshed the HTTP-inbound CA certificate from the existing CA key cert=C:/Users/Administrator/Desktop/workspace/my-websocket-net/runtime-ca/http-inbound-ca.pem
+2026-11-11T00:35:20.609737Z  INFO wsnet_node::node: socks5 listener started listen=127.0.0.1:11080
+2026-11-11T00:35:20.609928Z  INFO wsnet_node::http_inbound: http entry point started listen=127.0.0.1:80
+2026-11-11T00:35:20.610018Z  INFO wsnet_node::http_inbound: https (mitm) entry point started listen=127.0.0.1:443
+2026-11-11T00:35:20.610039Z  INFO wsnet: SOCKS5 listening addr=127.0.0.1:11080
+2026-11-11T00:35:20.610047Z  INFO wsnet: hub session starting hub=hub-a
+2026-11-11T00:35:20.610054Z  INFO wsnet: control endpoint ready endpoint="wsnet-control-Administrator"
+2026-11-11T00:35:20.610139Z  INFO wsnet::client_admin: the client management page is listening; it is a separate port with a separate credential admin=Some(127.0.0.1:18446)
+2026-11-11T00:50:20.593083Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T00:50:22.023155Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T00:50:22.023248Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=171
+2026-11-11T00:50:22.093654Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T01:05:22.031611Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T01:05:24.415583Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T01:05:24.415786Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=128
+2026-11-11T01:05:24.459275Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T01:20:24.407683Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T01:20:25.824084Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T01:20:25.824155Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=136
+2026-11-11T01:20:25.866002Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T01:35:25.882216Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T01:35:28.291148Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T01:35:28.291213Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=156
+2026-11-11T01:35:28.334457Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T01:50:28.299173Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T01:50:30.673556Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T01:50:30.673669Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=180
+2026-11-11T01:50:30.737301Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T02:05:30.678471Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T02:05:33.067530Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T02:05:33.067883Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=141
+2026-11-11T02:05:33.110307Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T02:20:33.097966Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T02:20:34.400892Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T02:20:34.400967Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=136
+2026-11-11T02:20:34.444177Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T02:35:34.404886Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T02:35:35.759926Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T02:35:35.759993Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=157
+2026-11-11T02:35:35.802939Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T02:50:35.767193Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T02:50:38.131456Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T02:50:38.131524Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=181
+2026-11-11T02:50:38.195980Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T03:05:38.176124Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T03:05:39.545983Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T03:05:39.546079Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=132
+2026-11-11T03:05:39.598261Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T03:20:39.570686Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T03:20:41.869673Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T03:20:41.869740Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=120
+2026-11-11T03:20:41.912007Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T03:35:41.867892Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T03:35:43.260248Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T03:35:43.260324Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=181
+2026-11-11T03:35:43.323761Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T03:50:43.259225Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T03:50:44.692532Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T03:50:44.692612Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=182
+2026-11-11T03:50:44.763593Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T04:05:44.730745Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T04:05:46.063706Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T04:05:46.063859Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=135
+2026-11-11T04:05:46.106325Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T04:20:46.109491Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T04:20:48.398086Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T04:20:48.398164Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=118
+2026-11-11T04:20:48.440432Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T04:35:48.427282Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T04:35:50.731812Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T04:35:50.731907Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=147
+2026-11-11T04:35:50.783370Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T04:50:50.708876Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T04:50:52.123146Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T04:50:52.123225Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=124
+2026-11-11T04:50:52.166043Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T05:05:52.176424Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T05:05:54.583454Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T05:05:54.583528Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=152
+2026-11-11T05:05:54.629367Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T05:20:54.621821Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T05:20:56.051230Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T05:20:56.051308Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=148
+2026-11-11T05:20:56.094283Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T05:35:55.132179Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T05:35:56.401031Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T05:35:56.401112Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=109
+2026-11-11T05:35:56.447382Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T05:50:56.434926Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T05:50:57.777159Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T05:50:57.777225Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=180
+2026-11-11T05:50:57.835798Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T06:05:57.812360Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T06:06:00.176335Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T06:06:00.176402Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=162
+2026-11-11T06:06:00.223962Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T06:21:00.249479Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T06:21:01.652197Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T06:21:01.652265Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=128
+2026-11-11T06:21:01.699896Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T06:36:01.674584Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T06:36:03.040765Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T06:36:03.040850Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=110
+2026-11-11T06:36:03.086216Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T06:51:02.113782Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T06:51:03.489431Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T06:51:03.489504Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=136
+2026-11-11T06:51:03.531622Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T07:06:03.522486Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T07:06:04.859593Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T07:06:04.859676Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=139
+2026-11-11T07:06:04.902937Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T07:21:04.881846Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T07:21:06.170449Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T07:21:06.171004Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=115
+2026-11-11T07:21:06.216429Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T07:36:06.192885Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T07:36:07.547619Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T07:36:07.547708Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=166
+2026-11-11T07:36:07.590762Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T07:51:07.572581Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T07:51:08.873755Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T07:51:08.873843Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=126
+2026-11-11T07:51:08.938925Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T08:06:08.943893Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T08:06:11.387503Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T08:06:11.387588Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=173
+2026-11-11T08:06:11.434714Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T08:21:11.418997Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T08:21:12.808703Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T08:21:12.808803Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=125
+2026-11-11T08:21:12.857622Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T08:36:12.845394Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T08:36:15.235433Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T08:36:15.235531Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=186
+2026-11-11T08:36:15.299789Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T08:51:15.243444Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T08:51:17.566814Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T08:51:17.567203Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=139
+2026-11-11T08:51:17.612996Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T09:06:17.595445Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T09:06:19.858987Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T09:06:19.859056Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=119
+2026-11-11T09:06:19.901898Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T09:21:19.935976Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T09:21:22.314757Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T09:21:22.314825Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=135
+2026-11-11T09:21:22.363832Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T09:36:22.339278Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T09:36:24.671510Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T09:36:24.671576Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=166
+2026-11-11T09:36:24.715044Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T09:51:24.698066Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T09:51:27.078911Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T09:51:27.078989Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=173
+2026-11-11T09:51:27.125031Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T10:06:27.127230Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T10:06:28.429828Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T10:06:28.430013Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=120
+2026-11-11T10:06:28.473199Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T10:21:28.408632Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T10:21:29.710335Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T10:21:29.710446Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=117
+2026-11-11T10:21:29.754044Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T10:36:29.760209Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T10:36:32.120450Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T10:36:32.120790Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=176
+2026-11-11T10:36:32.205943Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T10:51:32.142636Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T10:51:33.418225Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T10:51:33.418449Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=110
+2026-11-11T10:51:33.464845Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T11:06:33.442406Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T11:06:35.787461Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T11:06:35.787571Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=180
+2026-11-11T11:06:35.851899Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T11:21:35.823633Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T11:21:38.140087Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T11:21:38.140163Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=126
+2026-11-11T11:21:38.182237Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T11:36:38.215500Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T11:36:39.568848Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T11:36:39.568980Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=171
+2026-11-11T11:36:39.632959Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T11:51:39.595968Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T11:51:41.862963Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T11:51:41.863069Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=103
+2026-11-11T11:51:41.927478Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-11T12:06:41.919312Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+2026-11-11T12:06:44.258575Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T12:06:44.258684Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=166
+2026-11-11T12:06:44.326338Z  INFO wsnet_node::node: hub session re-established hub=hub-a

@@ -1,0 +1,5 @@
+MainPID=995289
+Environment=
+ActiveState=active
+00931f843d4ffc13ec1c750850ef4f94d8b06f549a87c776bf5c7130fdae654d  /usr/local/bin/wsnet
+dc3e40bc4c5af924b83763978a23e970cee5e41d11fd19d2569f123f143558b3  /etc/wsnet/server.toml

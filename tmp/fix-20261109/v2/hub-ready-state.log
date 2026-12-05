@@ -1,0 +1,1 @@
+{"at_utc": "2026-11-09T08:48:46.732925+00:00", "kind": "read-only-no-config-service-or-identity-change", "http_status": 200, "source_in_existing_admin_acl": true, "online_count": 1, "online_nodes": [{"node_id": "local-1"}], "binary_md5": "73131488e7c260c791acdbf76980eaae"}

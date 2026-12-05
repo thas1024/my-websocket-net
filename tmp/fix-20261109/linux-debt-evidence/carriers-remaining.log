@@ -1,0 +1,29 @@
+   Compiling wsnet-node v0.2.0 (/root/wsnet-fix-20261109/source/crates/wsnet-node)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 20.43s
+     Running tests/supervisor.rs (/root/wsnet-f9e318a/target/debug/deps/supervisor-4dbd790d0240b14b)
+
+running 4 tests
+test a_closed_hub_session_is_re_established_by_the_supervisor ... ok
+test a_new_flow_fails_over_to_the_second_hub ... ok
+test hub_process_child ... ok
+test a_dead_hub_is_reconnected_by_the_supervisor ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.83s
+
+     Running tests/tls_front.rs (/root/wsnet-f9e318a/target/debug/deps/tls_front-f98f4b005d2d32db)
+
+running 2 tests
+test an_untrusted_tls_front_end_is_refused ... ok
+test the_carriers_work_through_a_tls_front_end ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/ws_carrier.rs (/root/wsnet-f9e318a/target/debug/deps/ws_carrier-856b23f4cad41a7f)
+
+running 3 tests
+test a_forward_is_carried_over_the_websocket_carrier ... ok
+test randomized_websocket_frame_fragments_reassemble_byte_for_byte ... ok
+test established_tcp_stream_survives_websocket_and_sse_loss_on_post_response_fallback ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.53s
+

@@ -1,0 +1,1906 @@
+{
+  "kind": "final-working-tree-input-identity-not-release",
+  "baseHead": "f9e318aac3a4a238ad2cb5d14f60199e97df9252",
+  "files": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "bytes": 10402,
+      "sha256": "c9050e5ab5429a929a125a974ca59f0dff3a612725080c09a4b0a95bc5809fca"
+    },
+    {
+      "path": ".github/workflows/release.yml",
+      "bytes": 10143,
+      "sha256": "e94109f059490b3db153a1ab0acb06846121e8e90f93e78c78bbd3e70cbacf14"
+    },
+    {
+      "path": ".gitignore",
+      "bytes": 817,
+      "sha256": "2a47968f146c6c2b55fe4af1124fffd4e6c5809388961204900e937050a186d6"
+    },
+    {
+      "path": "AGENTS.md",
+      "bytes": 19832,
+      "sha256": "75411ac4d9e2d84636c790adf580b8fa5d7da70b61788bf575ba762280d5edff"
+    },
+    {
+      "path": "Cargo.lock",
+      "bytes": 70493,
+      "sha256": "15fe832776c68d8ee50938b646a1b9cb7cc1bf93445ab99b42f2de55222d0338"
+    },
+    {
+      "path": "Cargo.toml",
+      "bytes": 5049,
+      "sha256": "cf6b8e3a62e85af32282e2377730387eeee24c40fb741fd9b4b8bbad8f936c52"
+    },
+    {
+      "path": "README.md",
+      "bytes": 5511,
+      "sha256": "2b751d3d786a957e945a1b0aeb38c4f1b800e81b9938ecd590507c9e0e0908e7"
+    },
+    {
+      "path": "_net/wsnet-release-20261030.md",
+      "bytes": 5924,
+      "sha256": "5180122d1e551846efc036f62ce21548580586fe6598105826d91670826f0f6e"
+    },
+    {
+      "path": "_net/wsnet-remediation-20261026/a1-cause-analysis.md",
+      "bytes": 7133,
+      "sha256": "333cc93e9238a6b791075a87815f3b8376fb2d4cd0f1be2a7c3231565e5db2a3"
+    },
+    {
+      "path": "bins/wsnet/Cargo.toml",
+      "bytes": 2149,
+      "sha256": "07c19e4333ec7fe2bdae564bc4401f1af555a7f24a9646b123dd4efdb4e4de4a"
+    },
+    {
+      "path": "bins/wsnet/src/client_admin.rs",
+      "bytes": 17472,
+      "sha256": "1cc441fea811fb930e31313fe87f45f56307968540a58b7d32a47af953ce0a41"
+    },
+    {
+      "path": "bins/wsnet/src/enroll.rs",
+      "bytes": 14040,
+      "sha256": "8a194004b72359865fc16ea7e1d4d85c4cbe34b82e026e28c00e9c590999bee0"
+    },
+    {
+      "path": "bins/wsnet/src/hub.rs",
+      "bytes": 17927,
+      "sha256": "c0a0559df0bb2a5964407db0eba43de22b227eea961ce87aea6c96455148ebe9"
+    },
+    {
+      "path": "bins/wsnet/src/init.rs",
+      "bytes": 16768,
+      "sha256": "a97979b457249c9cac98b14e809dd96091a834cd9f0cbbebec31b70f7cec16ef"
+    },
+    {
+      "path": "bins/wsnet/src/lib.rs",
+      "bytes": 5553,
+      "sha256": "93cc26b12b78fb713964fadf5f2e865fdedae88fe7d847eeb2b7281f9861a6aa"
+    },
+    {
+      "path": "bins/wsnet/src/main.rs",
+      "bytes": 65773,
+      "sha256": "4b56817ba347676e64392df3fbe07988c47ecbbf54a1d4e62dd391779a24e03c"
+    },
+    {
+      "path": "bins/wsnet/src/portal.rs",
+      "bytes": 15602,
+      "sha256": "b35543347d34c1b0841f7455716fc8e611cf3dd871379fcb4f6db1b41c86f4c2"
+    },
+    {
+      "path": "bins/wsnet/tests/forward_cli.rs",
+      "bytes": 6673,
+      "sha256": "8a8bcfb84c49b3bc55e299e34a1b6f2fa25607904e769a89dcacafb1aed224ba"
+    },
+    {
+      "path": "bins/wsnet/tests/status_json.rs",
+      "bytes": 11759,
+      "sha256": "7c980765765440accb599e8af46251add9f5038ba25261ce047d499abf3b1c48"
+    },
+    {
+      "path": "crates/wsnet-auth-store/Cargo.toml",
+      "bytes": 1466,
+      "sha256": "3e0fc57d87f8f273b2b75a70a68361034ed6e61b7feb4eb9829af9ee8422aa79"
+    },
+    {
+      "path": "crates/wsnet-auth-store/src/durable.rs",
+      "bytes": 61291,
+      "sha256": "1fdb80e9d9935d117bb053d5ecf9ebedb05046e2f7b823ff9b7495c9c440add8"
+    },
+    {
+      "path": "crates/wsnet-auth-store/src/lib.rs",
+      "bytes": 2256,
+      "sha256": "f526e9abf47a66a76152172d5de52c83343703e2f694ccfe529b1f248af1f17d"
+    },
+    {
+      "path": "crates/wsnet-auth-store/src/lock.rs",
+      "bytes": 12564,
+      "sha256": "c77c4804d1ca0c613898ae3cc2d91367bae718a947ded48879b95b988b6ff4ea"
+    },
+    {
+      "path": "crates/wsnet-auth-store/src/networked.rs",
+      "bytes": 39719,
+      "sha256": "fbf895b17d75218c89b7cb9e3c12b473db467b0db1ddbd02c0642a123254709f"
+    },
+    {
+      "path": "crates/wsnet-auth-store/src/nonce.rs",
+      "bytes": 30672,
+      "sha256": "0092fe6604db237e18d79ee28b87fd772ca29dd45c3e4542cc6f5922d9a964b3"
+    },
+    {
+      "path": "crates/wsnet-auth-store/src/shared.rs",
+      "bytes": 35875,
+      "sha256": "5f367eb6d8566dda8d722dcc7393078638ae66b77cf8e51607b7c0bb4ad0b7ee"
+    },
+    {
+      "path": "crates/wsnet-auth-store/src/state.rs",
+      "bytes": 16421,
+      "sha256": "c08bdf56cde662dede0065befd334f74e265f048cea2688e6d18dda335f735db"
+    },
+    {
+      "path": "crates/wsnet-auth-store/tests/networked_processes.rs",
+      "bytes": 26265,
+      "sha256": "16a529dd3a7c62f51cc50c1123bb840b9d759b38fa8cc65f8603367ba8239d63"
+    },
+    {
+      "path": "crates/wsnet-auth-store/tests/shared_processes.rs",
+      "bytes": 10142,
+      "sha256": "dbd5eba818d473a1c28ce9658fbc7799742c81dfaef53ba20cb3e75070ebb969"
+    },
+    {
+      "path": "crates/wsnet-config/Cargo.toml",
+      "bytes": 448,
+      "sha256": "b1006356012796095a499c6072c913fe811f0a0033fc303fc41e01cf794f6611"
+    },
+    {
+      "path": "crates/wsnet-config/src/lib.rs",
+      "bytes": 221641,
+      "sha256": "32a9ee9004e8fd6ddc6aaf3570d49af20c38fbdbe2fc4ef3217ef15d34f30af6"
+    },
+    {
+      "path": "crates/wsnet-control/Cargo.toml",
+      "bytes": 477,
+      "sha256": "c65d2b53a533d1d46334f557ad9a3ae46ce59ffc80685a342fdf4c087b77232a"
+    },
+    {
+      "path": "crates/wsnet-control/src/endpoint.rs",
+      "bytes": 10818,
+      "sha256": "d1718258738f0acde2f212e58fb647a406888148ec9dd03b1c90b8e3827745bd"
+    },
+    {
+      "path": "crates/wsnet-control/src/error.rs",
+      "bytes": 971,
+      "sha256": "89011f5d44662a8f51a71b9570676422e849bb476df2256669c3205893229385"
+    },
+    {
+      "path": "crates/wsnet-control/src/frame.rs",
+      "bytes": 16354,
+      "sha256": "e7861a5aaba953f3aba38cdae257fa93b8ab39ee6d73b4ae86ff69d09a71af26"
+    },
+    {
+      "path": "crates/wsnet-control/src/lib.rs",
+      "bytes": 3929,
+      "sha256": "f6a8f0de207b34324d3fe1b4790c5fe42c2e24efdccd637a5e27b9eb2c529422"
+    },
+    {
+      "path": "crates/wsnet-control/src/local.rs",
+      "bytes": 14017,
+      "sha256": "7424e5dc9ef1d05348cb45694cbcc2992769d9c4b069c010a635e99d0414dfcb"
+    },
+    {
+      "path": "crates/wsnet-control/src/wire.rs",
+      "bytes": 16331,
+      "sha256": "cee410954c17b0c9fbbd21f75942e1ba5f9c348f40e50902370960bd6b9d5683"
+    },
+    {
+      "path": "crates/wsnet-control/tests/ipc.rs",
+      "bytes": 18610,
+      "sha256": "7440e74f5f4611c571a57b98fa6b116321dfe18b63b78efd72831f515983664e"
+    },
+    {
+      "path": "crates/wsnet-crypto/Cargo.toml",
+      "bytes": 533,
+      "sha256": "dfa0c83a9400466e3beb6c8a7d96d31f84966821ee44d0dced9b44a5cc93eaa2"
+    },
+    {
+      "path": "crates/wsnet-crypto/src/envelope.rs",
+      "bytes": 16520,
+      "sha256": "091981752358d0b078594d2d90e6ff3828c9e2e17ea9c5a1e708c9d6fbfa2b40"
+    },
+    {
+      "path": "crates/wsnet-crypto/src/gate_token.rs",
+      "bytes": 11725,
+      "sha256": "960cbbd62d958642e73f53bb9df62c56cb108a643b6dfaeec3c214675d1ce779"
+    },
+    {
+      "path": "crates/wsnet-crypto/src/keys.rs",
+      "bytes": 9819,
+      "sha256": "579a3f4d24c17c0c14a41f82644a8b0306c43361bca13806c0c1c8a58587b86a"
+    },
+    {
+      "path": "crates/wsnet-crypto/src/lib.rs",
+      "bytes": 1889,
+      "sha256": "1dfb79c97b01afd90bde7a07a3411f575e27090919e0312976ef5709f1aebbf8"
+    },
+    {
+      "path": "crates/wsnet-crypto/src/mac.rs",
+      "bytes": 7945,
+      "sha256": "a038630f0fea349ad5bfe219869235998d95b69e0765e131d3d63d72e9ffd601"
+    },
+    {
+      "path": "crates/wsnet-crypto/src/packet_no.rs",
+      "bytes": 10238,
+      "sha256": "caa67afaf1d09236d92abf59253af34621cb8694d8a7cd5e86b88c6fe4ba2773"
+    },
+    {
+      "path": "crates/wsnet-forward/Cargo.toml",
+      "bytes": 437,
+      "sha256": "d3f149d4eeb47ea4a15108212c36b880a8b29df34b4df6739d4b90a5f2e60ae9"
+    },
+    {
+      "path": "crates/wsnet-forward/src/lib.rs",
+      "bytes": 60584,
+      "sha256": "05dd7963e192b2f004710b801de5834ee64a874f2d48a0ce9c835b16bb8ac077"
+    },
+    {
+      "path": "crates/wsnet-forward/src/udp.rs",
+      "bytes": 48604,
+      "sha256": "ac22e8f5db705f09404a44969db679c3881aefc1fbd59855b236eabb8df496bf"
+    },
+    {
+      "path": "crates/wsnet-forward/tests/lifecycle.rs",
+      "bytes": 34156,
+      "sha256": "85860670222e097d016211870f7096e7bad661d837175a6fa0ae8042113f1e5b"
+    },
+    {
+      "path": "crates/wsnet-forward/tests/udp_generation.rs",
+      "bytes": 20588,
+      "sha256": "e761595f3a43753631b23b639dc09874ab755f7f0c6b491c0c847fa43aae01df"
+    },
+    {
+      "path": "crates/wsnet-hub/Cargo.toml",
+      "bytes": 2866,
+      "sha256": "118edbc6caf2729b1ff17bcf72f4b89e3d200fae2e77dd5c20eb82119f813719"
+    },
+    {
+      "path": "crates/wsnet-hub/build.rs",
+      "bytes": 11782,
+      "sha256": "c63fbbd675dab88ce26cc5c4001097c11b22ddb701756063db867b841afd5b74"
+    },
+    {
+      "path": "crates/wsnet-hub/src/admin.rs",
+      "bytes": 32976,
+      "sha256": "e466c7f34532f0ee1d100a58098c56f900cf07e1e7a6b6417de5737bd3ee9603"
+    },
+    {
+      "path": "crates/wsnet-hub/src/assets.rs",
+      "bytes": 12079,
+      "sha256": "0fc2cdc35c53ae5ed4b9dcfdd08dc1cc12873efa0e15ce3e1409fea6bb543d95"
+    },
+    {
+      "path": "crates/wsnet-hub/src/bind.rs",
+      "bytes": 17893,
+      "sha256": "4a7412ab8bb41c8360b4b79bb688b1edda43384509e93ad974811948ba629517"
+    },
+    {
+      "path": "crates/wsnet-hub/src/business.rs",
+      "bytes": 99769,
+      "sha256": "67c3f9c205801e260fbe8e119b0fdb1c7a4573ea3ba770e47a5d8e474f3506a4"
+    },
+    {
+      "path": "crates/wsnet-hub/src/dataplane.rs",
+      "bytes": 127200,
+      "sha256": "dd412fe9e0b46ab1a2cc2af398ad8acd6ebb207529b0b277509de6f79154ae9b"
+    },
+    {
+      "path": "crates/wsnet-hub/src/egress.rs",
+      "bytes": 18675,
+      "sha256": "f39ca1d2cc4c01ac9bb08738afc199ece3b52a1627387853f99d65ac1d2d6009"
+    },
+    {
+      "path": "crates/wsnet-hub/src/enroll.rs",
+      "bytes": 29604,
+      "sha256": "05be4404621476a8da3f061b5284fceb4a45dff35ff5b936df424446b5908bfa"
+    },
+    {
+      "path": "crates/wsnet-hub/src/error.rs",
+      "bytes": 2748,
+      "sha256": "9ef8d78b2458e06d60b0d64bcb6f14336b167e995056456049d362e162027cf8"
+    },
+    {
+      "path": "crates/wsnet-hub/src/gate.rs",
+      "bytes": 36668,
+      "sha256": "4df0d942c8ae711cb5dfd461e6818f07db59401c35e4785bd5ef84ab109b1e8e"
+    },
+    {
+      "path": "crates/wsnet-hub/src/guard.rs",
+      "bytes": 53435,
+      "sha256": "6e09c6be86b3bfee9d496fcf2147a91b501ac38d84c270e0f355e2f4320cd74d"
+    },
+    {
+      "path": "crates/wsnet-hub/src/hub.rs",
+      "bytes": 236751,
+      "sha256": "416daa3d6739503f29eb4e3e99eeac09a16a70667dc6a294985063da566a82f9"
+    },
+    {
+      "path": "crates/wsnet-hub/src/lib.rs",
+      "bytes": 4641,
+      "sha256": "7c22e33801483432eb6aa08dcb4dab4150c852b282afbfc151c9e784089d1fba"
+    },
+    {
+      "path": "crates/wsnet-hub/src/relay.rs",
+      "bytes": 63412,
+      "sha256": "57af9693fbea3764536124f0f05c52eacf8ee23073e4dadde0ec8bab8cb01dce"
+    },
+    {
+      "path": "crates/wsnet-hub/src/server.rs",
+      "bytes": 110402,
+      "sha256": "f39542c8f2ac9499e334af285d91a7dc9a4cf65e67a99e52c368ac1ba9a13fa1"
+    },
+    {
+      "path": "crates/wsnet-hub/src/session.rs",
+      "bytes": 93049,
+      "sha256": "de819dc348f7de703807bf8c8855a435075430608e59af442083bd1e4b03f509"
+    },
+    {
+      "path": "crates/wsnet-hub/src/zip.rs",
+      "bytes": 7914,
+      "sha256": "669e4490fa3d5cd4787313fd508e055d42a99e05fe36439e621983bb8613c8da"
+    },
+    {
+      "path": "crates/wsnet-hub/tests/enroll.rs",
+      "bytes": 17934,
+      "sha256": "afac4512e2c45e22f8c12292767f72a64c03ce91b0f304127391fd98b59f7f30"
+    },
+    {
+      "path": "crates/wsnet-hub/tests/gate.rs",
+      "bytes": 33141,
+      "sha256": "ea33cd8c905696d6406f75891b754a5c64f4169d440743613b3e754467935288"
+    },
+    {
+      "path": "crates/wsnet-hub/tests/hub.rs",
+      "bytes": 356567,
+      "sha256": "28fd547e7489ef372f982ef03b9a967d5c486cb078bccbf5daf3d3d3d2156198"
+    },
+    {
+      "path": "crates/wsnet-hub/tests/portal_assets.rs",
+      "bytes": 4708,
+      "sha256": "d68f8afbb9bbbbea03850eccf4d33902f5c8dac48d16e75071e8a4f145cb892d"
+    },
+    {
+      "path": "crates/wsnet-hub/tests/r16_vertical.rs",
+      "bytes": 76183,
+      "sha256": "d81c18e855780534f75e1d9437fed3a05b9d9da992d972cb1082faa680020c58"
+    },
+    {
+      "path": "crates/wsnet-limits/Cargo.toml",
+      "bytes": 770,
+      "sha256": "3059784f044ec678deda5acb4f5b0823fa3ab58bd158fb61749fe479f9b95f5c"
+    },
+    {
+      "path": "crates/wsnet-limits/src/lib.rs",
+      "bytes": 19794,
+      "sha256": "ba5a4c55ec1a673812dfdf7e3e8b06b291fe501f53a9c6de1ae5c91497db0d48"
+    },
+    {
+      "path": "crates/wsnet-limits/src/replay.rs",
+      "bytes": 15423,
+      "sha256": "9b729bfb683f1ac2b2a14e6c93836887935ebd9565011fc107a9248d28bea019"
+    },
+    {
+      "path": "crates/wsnet-limits/tests/budgets.rs",
+      "bytes": 31108,
+      "sha256": "32d735ba0d2308df34be44ed5f590671c9ae330fc387f306458c07976ab8311a"
+    },
+    {
+      "path": "crates/wsnet-node/Cargo.toml",
+      "bytes": 3218,
+      "sha256": "8b19b8ade5ead32122a158a80a6061664d4ef68c4330dcf6a49eb8311f84b47a"
+    },
+    {
+      "path": "crates/wsnet-node/examples/dump-ca.rs",
+      "bytes": 1033,
+      "sha256": "2aca6b486bcb566dcbed0a9ae8ad686a1a2c41e19ab3a1e483f93d3dc1b005cc"
+    },
+    {
+      "path": "crates/wsnet-node/src/background.rs",
+      "bytes": 18526,
+      "sha256": "3429276ec1f80cb864b5f581fb35408200376cf80867f8b8b101558eb82f5c2f"
+    },
+    {
+      "path": "crates/wsnet-node/src/browser_exit.rs",
+      "bytes": 73294,
+      "sha256": "0afd44e8db54a4f017c06398cc0a5ac8f4232a16d0fb341ad79b0454ffc44872"
+    },
+    {
+      "path": "crates/wsnet-node/src/carrier.rs",
+      "bytes": 53005,
+      "sha256": "9269e4092b248e440ea95cb7997d7dda4b79b238cf3790a37f74e588e8bc47ad"
+    },
+    {
+      "path": "crates/wsnet-node/src/endpoint.rs",
+      "bytes": 16096,
+      "sha256": "834626e8ceca95d48628df7bf01562fdfa687642172b96f769151bb393f639af"
+    },
+    {
+      "path": "crates/wsnet-node/src/forward.rs",
+      "bytes": 32772,
+      "sha256": "f6c1c66eb6996bb4d3c2648cf7666f308fa9ed98a9964d44e6f3d8e8fd4bd87b"
+    },
+    {
+      "path": "crates/wsnet-node/src/gate.rs",
+      "bytes": 6457,
+      "sha256": "8fe5e4ec305937f5fb1c2a4f9e4e1b707d6ddbb267fd5d21fd3af9ec9fadc452"
+    },
+    {
+      "path": "crates/wsnet-node/src/health.rs",
+      "bytes": 5749,
+      "sha256": "58dd759feee79792278dd2cd66598939ca9ebf18666026fa8bd140b0a8d2acee"
+    },
+    {
+      "path": "crates/wsnet-node/src/http.rs",
+      "bytes": 212139,
+      "sha256": "85b0111a87130c56940eaf39fc81c4ee2ece2a885eb4e4d0cfd3f1a63592ce1d"
+    },
+    {
+      "path": "crates/wsnet-node/src/http_inbound.rs",
+      "bytes": 59746,
+      "sha256": "841ef62c0596c21cf84c15391651197ca244dd22be71a1dcafee4b428171d899"
+    },
+    {
+      "path": "crates/wsnet-node/src/hub.rs",
+      "bytes": 262432,
+      "sha256": "f1fdc49355e885ffa37aa578e2aab5fc0fa56717d5baef78845027957b14ed70"
+    },
+    {
+      "path": "crates/wsnet-node/src/identity.rs",
+      "bytes": 13514,
+      "sha256": "2fe020e73c0c5517253cadf1395c972eb44bb0d489c494f596a61e7f3effd305"
+    },
+    {
+      "path": "crates/wsnet-node/src/inbound.rs",
+      "bytes": 76265,
+      "sha256": "b279a4df60e48e7b7e95089279152bed403766e8e98f74e9797d49690dbd23cf"
+    },
+    {
+      "path": "crates/wsnet-node/src/lib.rs",
+      "bytes": 4754,
+      "sha256": "42dc404d6bd0f18814414150ae9b57bd776070ae3737974fa6300d8d99a58512"
+    },
+    {
+      "path": "crates/wsnet-node/src/node.rs",
+      "bytes": 94994,
+      "sha256": "09b559f96bcede190dac4e5ab44b000f575fe06f7d1ac4e3d8a99bbac5efddc7"
+    },
+    {
+      "path": "crates/wsnet-node/src/select.rs",
+      "bytes": 17302,
+      "sha256": "6612db578811240d21f836b31b3a395b6f9ca1c4f7cbe0ea417ac130bb67be52"
+    },
+    {
+      "path": "crates/wsnet-node/src/socks.rs",
+      "bytes": 24043,
+      "sha256": "ca2fa57e43c40d03bf6ec9e97650602ddd067d2ff76fbd1a5f27178bda5ababa"
+    },
+    {
+      "path": "crates/wsnet-node/src/stream.rs",
+      "bytes": 91832,
+      "sha256": "1e8a51331aecd925bd70b8d6fdf5c75d777a7e1917a5a3bc55ab725ecc06c99c"
+    },
+    {
+      "path": "crates/wsnet-node/src/tls.rs",
+      "bytes": 12343,
+      "sha256": "9d338d4500dc5524263ee622bdf50cb5f71d58f13bcb82760cc8fe530e5ab2cf"
+    },
+    {
+      "path": "crates/wsnet-node/src/transport_policy.rs",
+      "bytes": 16185,
+      "sha256": "72615ab633d4774dcc14d32060b71b4c690e339134a88d4beac36701931c4b53"
+    },
+    {
+      "path": "crates/wsnet-node/src/udp.rs",
+      "bytes": 44508,
+      "sha256": "4dc99179d3590738dcf20cdd2b9f612df30d7e8812d457084a49af252472fcc9"
+    },
+    {
+      "path": "crates/wsnet-node/src/ws.rs",
+      "bytes": 107063,
+      "sha256": "b38f52b7217d0646cf452ec68ab228c9261ce1f54683d0526eb58832432663fb"
+    },
+    {
+      "path": "crates/wsnet-node/tests/browser_exit.rs",
+      "bytes": 20932,
+      "sha256": "b1065ded0e91551742f0c3d5eeabf4199a9eecd7c0a167de8577eb3578b75f29"
+    },
+    {
+      "path": "crates/wsnet-node/tests/budget_real.rs",
+      "bytes": 38277,
+      "sha256": "d2af38c279a2f8bc6091f470a25f563520b2aee526a45a8dc89551744728f1f5"
+    },
+    {
+      "path": "crates/wsnet-node/tests/carrier_fault.rs",
+      "bytes": 204604,
+      "sha256": "bc77211f6a5043e1f62665bf5e1af532272467fee83b53cf1fa48c86dd5187f2"
+    },
+    {
+      "path": "crates/wsnet-node/tests/carrier_grace.rs",
+      "bytes": 20557,
+      "sha256": "f06ee162daded9eb7722d650542a57c94d544f1413a67ba73b822cf94baf53b0"
+    },
+    {
+      "path": "crates/wsnet-node/tests/chain_positive_control.rs",
+      "bytes": 19799,
+      "sha256": "87feb4bdf18e4e243cfe7a237b756240b1f095b374aab00e53d765ef62b2b132"
+    },
+    {
+      "path": "crates/wsnet-node/tests/chain_ready.rs",
+      "bytes": 100074,
+      "sha256": "e2bd1590f8620e10242dac8312982b8b4147ba6b6a04f455da5ceb0831e83619"
+    },
+    {
+      "path": "crates/wsnet-node/tests/end_to_end.rs",
+      "bytes": 13547,
+      "sha256": "dd90f63eb5fe82439a879ef5ab8fb708aa4e7ab0a8abc93f9b31f1b3683da80f"
+    },
+    {
+      "path": "crates/wsnet-node/tests/forward_recovery.rs",
+      "bytes": 14792,
+      "sha256": "5b0665db0b90d294283035f7c9944521071004e108fd20c52b97837c00430d16"
+    },
+    {
+      "path": "crates/wsnet-node/tests/http_inbound.rs",
+      "bytes": 26335,
+      "sha256": "3c26437eee1730894b894050da335401d4ca5c3207decbe2e892ad0cce4fcfbd"
+    },
+    {
+      "path": "crates/wsnet-node/tests/hub_failure_directory.rs",
+      "bytes": 34038,
+      "sha256": "56c776f52f16197f915dfe83d79683c204b52867763e219f8087d85778d6c671"
+    },
+    {
+      "path": "crates/wsnet-node/tests/long_run.rs",
+      "bytes": 19903,
+      "sha256": "d6032474a594ff177bba3b0db9f9d45cb9e3fd42737b69dfe4fcdc92c774410d"
+    },
+    {
+      "path": "crates/wsnet-node/tests/multi_hub_forward.rs",
+      "bytes": 17372,
+      "sha256": "7db47f1847cfffbeb956b8d9b34593d64d70f623deba1f236a7e02512efbbff7"
+    },
+    {
+      "path": "crates/wsnet-node/tests/multihop.rs",
+      "bytes": 37351,
+      "sha256": "00e383776ea9512766bac39f2335d2c8b70923550ed8f1740ff156cb65c2bec9"
+    },
+    {
+      "path": "crates/wsnet-node/tests/node.rs",
+      "bytes": 32240,
+      "sha256": "cbf4f35cffe2d8f66fd03901c3f42b06446addca1ae4baa262611a8b08789477"
+    },
+    {
+      "path": "crates/wsnet-node/tests/peer_directory.rs",
+      "bytes": 10574,
+      "sha256": "74435c7f101272494954b631114430fc9d27b27356b1a4376adb7ecff73db4cf"
+    },
+    {
+      "path": "crates/wsnet-node/tests/post_lanes.rs",
+      "bytes": 16298,
+      "sha256": "5e0dd9b9dd9568d2301eb31069dce5f0d8f4f5de15dfd039c47dafcf4ef161c3"
+    },
+    {
+      "path": "crates/wsnet-node/tests/r06_256_real.rs",
+      "bytes": 76183,
+      "sha256": "3728c38b7996cf104ce0f7eb957df2b1cbe45bee57e5fc60089222c6bda93b33"
+    },
+    {
+      "path": "crates/wsnet-node/tests/r06_snapshot_carrier.rs",
+      "bytes": 78522,
+      "sha256": "5e4ad40880d9282086316c53ecc1de4a40452891428b26b7a1fd10dd3bb913e3"
+    },
+    {
+      "path": "crates/wsnet-node/tests/r08_residency_fairness.rs",
+      "bytes": 244945,
+      "sha256": "5ac92d6a7d57264e7174d7663852c3e2b58f1d85bb930c7b26e4e0b931c6d4dd"
+    },
+    {
+      "path": "crates/wsnet-node/tests/r12_release_cli.rs",
+      "bytes": 44748,
+      "sha256": "222323d1dd901ef4444db5a2d7d55dea1c426254e610902f57e41bfcade95dcb"
+    },
+    {
+      "path": "crates/wsnet-node/tests/r14_front.rs",
+      "bytes": 96087,
+      "sha256": "858d590601d5519122ff2fc611e46d9d16987e6d0fea969ba3bf57f5c4b88303"
+    },
+    {
+      "path": "crates/wsnet-node/tests/r15_certs.rs",
+      "bytes": 8197,
+      "sha256": "78566d39c5307e29d1e1b3190d3ffdebeb2ad8e7d94a165af8c9cb04ca68cd50"
+    },
+    {
+      "path": "crates/wsnet-node/tests/r15_front.rs",
+      "bytes": 46070,
+      "sha256": "e675a1b74ac0ef30f85a77c611d183a6bda83d2b7c2b2bd82e7d8c81f8a01d63"
+    },
+    {
+      "path": "crates/wsnet-node/tests/r15_measure.rs",
+      "bytes": 23920,
+      "sha256": "56bcb1dc1f8c88ae2cf70b2b0e1739bca5c9f48d2b1dccb231617c87a718dfa4"
+    },
+    {
+      "path": "crates/wsnet-node/tests/r2_native_idle.rs",
+      "bytes": 5087,
+      "sha256": "2d048a1de708128dd5c11f8db35b8cdb8ddcbd19797c81443a42a29fd97bfec1"
+    },
+    {
+      "path": "crates/wsnet-node/tests/recovery.rs",
+      "bytes": 59507,
+      "sha256": "dc7c9ac12ccefb30709d0fb2f13b461c6848cb7b1d53d4d49ef9cbbe61d9772d"
+    },
+    {
+      "path": "crates/wsnet-node/tests/reverse_access.rs",
+      "bytes": 24594,
+      "sha256": "2170e09ada776f961c3d495090b0a45aa7cf3cdbd88e5b0c6f4098eea060d8bc"
+    },
+    {
+      "path": "crates/wsnet-node/tests/sse_primary_recovery.rs",
+      "bytes": 8915,
+      "sha256": "acd9e5a9d1621fd711775f0b1d5c0beac01d368836dc43a98931885495a05b7f"
+    },
+    {
+      "path": "crates/wsnet-node/tests/supervisor.rs",
+      "bytes": 26550,
+      "sha256": "fd00ccd404c924e543b2a2aa5c5ed64bf506464e78a4abe2c9d53deebcd1f713"
+    },
+    {
+      "path": "crates/wsnet-node/tests/support/a2_classifier.rs",
+      "bytes": 4690,
+      "sha256": "98f7f3b2288cc8e89024958138ab1866a077443c7202fe34e7f3a7a7634c7494"
+    },
+    {
+      "path": "crates/wsnet-node/tests/support/budget_probe.rs",
+      "bytes": 9226,
+      "sha256": "3e5843066666814207715bfdc191fedd12c38c796e7e22462b3d5299612296bc"
+    },
+    {
+      "path": "crates/wsnet-node/tests/support/carrier_fault_proxy.rs",
+      "bytes": 86737,
+      "sha256": "fca43723e0afb76de83e4ef4dedc694c22cac845e3dd13aa1fcee319f4a8e871"
+    },
+    {
+      "path": "crates/wsnet-node/tests/support/mod.rs",
+      "bytes": 26816,
+      "sha256": "f572def6feb80a08d577dc2783564e620800e853519ef0830f85e5435da22cd5"
+    },
+    {
+      "path": "crates/wsnet-node/tests/support/proxy.rs",
+      "bytes": 38359,
+      "sha256": "fa7f19c6aa9dd226f6007cfecfe27ab4fd95176da7b37d1d746cb12ffd825c1b"
+    },
+    {
+      "path": "crates/wsnet-node/tests/support/r12_process.rs",
+      "bytes": 31374,
+      "sha256": "61adad6a1e1fbac8b0bbb36f5ba8e0ae43aab114de5a3d91d9b59c21471eaee2"
+    },
+    {
+      "path": "crates/wsnet-node/tests/support/r14_front.rs",
+      "bytes": 2830,
+      "sha256": "0a2fb0cace3ccd56276579c204e406af7d42438e6b065917270daeda94f56e01"
+    },
+    {
+      "path": "crates/wsnet-node/tests/support/r15_front.rs",
+      "bytes": 23488,
+      "sha256": "3bfe1937e611cee4d72e0c58e0289dbaf84795ee13ac8a8809bf5a659b46d6a7"
+    },
+    {
+      "path": "crates/wsnet-node/tests/tls_front.rs",
+      "bytes": 13405,
+      "sha256": "208635d58242d2d0debdcd11810ef484647f0c42404e72ee6c4244e3cf350890"
+    },
+    {
+      "path": "crates/wsnet-node/tests/udp_associate.rs",
+      "bytes": 19638,
+      "sha256": "1d2a5f12a94ec45423f5e2e04cc85771804e1ff65b9c908235c99d017bb7e822"
+    },
+    {
+      "path": "crates/wsnet-node/tests/udp_hol.rs",
+      "bytes": 94728,
+      "sha256": "790080ed29d31e2dff846772c60d996a23d7026d2de78dd9b598cf4342000829"
+    },
+    {
+      "path": "crates/wsnet-node/tests/udp_lifecycle.rs",
+      "bytes": 56596,
+      "sha256": "abbf7b15eec43e1df7bf986d3e26b46314e1fa9a3a80435ff36a6141062559c7"
+    },
+    {
+      "path": "crates/wsnet-node/tests/ws_carrier.rs",
+      "bytes": 28337,
+      "sha256": "655237557bf03d8e1aa5785c555c10ec651b6b190bee1fd74dd684cb3864e9e9"
+    },
+    {
+      "path": "crates/wsnet-operation/Cargo.toml",
+      "bytes": 345,
+      "sha256": "7e3f7aba7af1dc43c7d843bfbda6d54ff2bbf49813d039aefc2889e3d89115a4"
+    },
+    {
+      "path": "crates/wsnet-operation/src/lib.rs",
+      "bytes": 17044,
+      "sha256": "930a0dc0b7c88159c64469cf93a82dbb3ab4fc4116e186b0df9a0c6caf3a6f41"
+    },
+    {
+      "path": "crates/wsnet-protocol/Cargo.toml",
+      "bytes": 337,
+      "sha256": "c801153f001267b3f1bc203297bb415988808b36ea7fb79fad84c7eefe445099"
+    },
+    {
+      "path": "crates/wsnet-protocol/src/canon.rs",
+      "bytes": 28060,
+      "sha256": "9dedd782f27523c18040ac44c7ad9a1267e2e2e289c545f24916fe8f136605c5"
+    },
+    {
+      "path": "crates/wsnet-protocol/src/kind.rs",
+      "bytes": 7318,
+      "sha256": "f4202e25e602d41f8b4d8b68712b610b80202059746511b93c3c332caa140148"
+    },
+    {
+      "path": "crates/wsnet-protocol/src/lib.rs",
+      "bytes": 947,
+      "sha256": "548e7879f7cee41f15a54edf0063984a3037c252f25c51b28e320da30bf8cd16"
+    },
+    {
+      "path": "crates/wsnet-protocol/src/record.rs",
+      "bytes": 17157,
+      "sha256": "2b0dc2b3a4c8af9a20aeb212e3e30d1a6ca64665a9203f9bfc210b7076a9d68a"
+    },
+    {
+      "path": "crates/wsnet-protocol/tests/r16_fuzz.rs",
+      "bytes": 58313,
+      "sha256": "ada4a109322051410da70ad2449ba69fdda84e971db27992cf4d178ff644dba3"
+    },
+    {
+      "path": "crates/wsnet-registry/Cargo.toml",
+      "bytes": 432,
+      "sha256": "dc67622981c0552c8214b3e4c06a04b809fc82aaf1e524eb8b659d6212b7870f"
+    },
+    {
+      "path": "crates/wsnet-registry/src/lib.rs",
+      "bytes": 33564,
+      "sha256": "895e6d8fa9e8c9105aad3c028abb5112e923851c6264bac09b621e50d6765321"
+    },
+    {
+      "path": "crates/wsnet-routing/Cargo.toml",
+      "bytes": 464,
+      "sha256": "54b0cff3da7849b975941722611ce6009424ff82732061aa3629524b1d2031bf"
+    },
+    {
+      "path": "crates/wsnet-routing/src/acl.rs",
+      "bytes": 14131,
+      "sha256": "dccac79cf05f22c6203d2e0cfc022b52d25aa4a55c0eb372b01ba695a2799001"
+    },
+    {
+      "path": "crates/wsnet-routing/src/dest.rs",
+      "bytes": 15570,
+      "sha256": "37d6f7c48e2687ee3b18217eeb56c047f3737189bbb1bbff195d8992df0ebaca"
+    },
+    {
+      "path": "crates/wsnet-routing/src/lib.rs",
+      "bytes": 962,
+      "sha256": "cac452c42179ae8f06c86a8654c8232c6df76d3d44cb38673d31d231c4c7612f"
+    },
+    {
+      "path": "crates/wsnet-routing/src/router.rs",
+      "bytes": 26632,
+      "sha256": "25982b14e41cf79a43fcade4121d8ee7b3beb0c18f569181393af39aa338522b"
+    },
+    {
+      "path": "crates/wsnet-session/Cargo.toml",
+      "bytes": 3285,
+      "sha256": "e08fe26427e4a2fe60d0c768bac442324355e4e2f3f3f3ab9388b40bd87b67a1"
+    },
+    {
+      "path": "crates/wsnet-session/src/bind.rs",
+      "bytes": 17893,
+      "sha256": "4a7412ab8bb41c8360b4b79bb688b1edda43384509e93ad974811948ba629517"
+    },
+    {
+      "path": "crates/wsnet-session/src/datagram.rs",
+      "bytes": 6484,
+      "sha256": "20c5b8e24d114b647c7843a8ea07865e6149624d37ee28be5f918c0bffe39f00"
+    },
+    {
+      "path": "crates/wsnet-session/src/engine.rs",
+      "bytes": 557323,
+      "sha256": "8403e01b5bc0340fb30f88c0fda2e6dcb1cb2025ea2bc8865eb4a8789baa66d8"
+    },
+    {
+      "path": "crates/wsnet-session/src/extra_budget.rs",
+      "bytes": 9710,
+      "sha256": "4ebc01d9aa27fdb544395e931b38a05f4725ae3806227db1a405f627a1b24d76"
+    },
+    {
+      "path": "crates/wsnet-session/src/handshake.rs",
+      "bytes": 12486,
+      "sha256": "2c6a8a008713506807ac315a4d5ffce0f7002f29777ed389ca043ce3b29bcc45"
+    },
+    {
+      "path": "crates/wsnet-session/src/instant.rs",
+      "bytes": 3978,
+      "sha256": "d15d827a6e83e4a417564d2729d6d3555a7b2b0eabc2582b8f4264f249a078fd"
+    },
+    {
+      "path": "crates/wsnet-session/src/liability.rs",
+      "bytes": 117705,
+      "sha256": "3184b8765f6ed554bbc019c913db551b4d132d7d11f92e8d5a807c72b826306c"
+    },
+    {
+      "path": "crates/wsnet-session/src/lib.rs",
+      "bytes": 5085,
+      "sha256": "7c0f49c8507e5dba1fe3e049d2344c469d23ffc5727b1ea387673ba2c2b8a0fc"
+    },
+    {
+      "path": "crates/wsnet-session/src/message.rs",
+      "bytes": 57240,
+      "sha256": "ae602528a6133be68a886c38045dc2ef1b85f0871b7f7317da24f685ce03ed96"
+    },
+    {
+      "path": "crates/wsnet-session/src/padding.rs",
+      "bytes": 14495,
+      "sha256": "38fa8f62cca3123ef863e26644d9fe662e2bb3f853e0c566a515329019297128"
+    },
+    {
+      "path": "crates/wsnet-session/src/recovery_budget.rs",
+      "bytes": 99290,
+      "sha256": "1f74fedc77c527c07416f17b2929a8f7eeb2683552cfd233225974e86cfdd8c9"
+    },
+    {
+      "path": "crates/wsnet-session/src/recovery_budget/body.rs",
+      "bytes": 50364,
+      "sha256": "0d7ed8f3b75943d005941dee9b3295be778496f262b8405ea87517293e2edb51"
+    },
+    {
+      "path": "crates/wsnet-session/src/recovery_budget/submission.rs",
+      "bytes": 124260,
+      "sha256": "65e342eb257e5200d8e57a2d337079120b4c63ba5bc7cb0e16276a5c1976621d"
+    },
+    {
+      "path": "crates/wsnet-session/src/recovery_budget/ws.rs",
+      "bytes": 7473,
+      "sha256": "a960ecee3be7b28986e2b83a5db701655bff040574f2755c8ad879f668e8f022"
+    },
+    {
+      "path": "crates/wsnet-session/tests/handshake_vector.rs",
+      "bytes": 10035,
+      "sha256": "ed2127c1962e1cbb55178fa59514fbe1e6c0239badbdfd3ef01379cccbd45ed2"
+    },
+    {
+      "path": "crates/wsnet-session/tests/liability.rs",
+      "bytes": 37047,
+      "sha256": "1e99607e79dbc133ad7d1c0922376bebfcbcb69e6f50b63092602615ea3a05f6"
+    },
+    {
+      "path": "crates/wsnet-session/tests/r2_dual_clocks.rs",
+      "bytes": 12526,
+      "sha256": "5d2b65d2f7cb0334768f46c6534fb225b9fe04485b4c25fb9b3a3bb5e0b30864"
+    },
+    {
+      "path": "crates/wsnet-site/Cargo.toml",
+      "bytes": 323,
+      "sha256": "9d636a37b747b696d3249c2c4e9e459447e72f81ec14cfc1e585fc07e1a373fe"
+    },
+    {
+      "path": "crates/wsnet-site/src/lib.rs",
+      "bytes": 41379,
+      "sha256": "4704e30cf9f798f7f8124bbfb622332a3f919c37e5b0099c507e986ce02c7991"
+    },
+    {
+      "path": "crates/wsnet-socks/Cargo.toml",
+      "bytes": 412,
+      "sha256": "cdf2d29a28f70689014332592f9da0cb02097493f15992090f29595736c9e146"
+    },
+    {
+      "path": "crates/wsnet-socks/src/config.rs",
+      "bytes": 18705,
+      "sha256": "0576961424023f9d92160cd53ec53951ea33edfb116d2f98aa6cca6f8ac326cd"
+    },
+    {
+      "path": "crates/wsnet-socks/src/error.rs",
+      "bytes": 5385,
+      "sha256": "fff23c8f4f1755a027f76a674a33b5792ab5751d84e050f5701ab9a0a6759fe3"
+    },
+    {
+      "path": "crates/wsnet-socks/src/lib.rs",
+      "bytes": 4732,
+      "sha256": "6f21d1dc702a8774ed447cb96f8d0f5958a0280a456bf6dee6ff17387eaf41cd"
+    },
+    {
+      "path": "crates/wsnet-socks/src/server.rs",
+      "bytes": 16798,
+      "sha256": "9c616d759a7e6de29d198cd603236f51664e29f9d72dfb97f3d301579c0426ae"
+    },
+    {
+      "path": "crates/wsnet-socks/src/stats.rs",
+      "bytes": 10785,
+      "sha256": "6f034bdd12e14864f5ce861203f9e3b7054e5e9c7c813306c884ba3000e27a43"
+    },
+    {
+      "path": "crates/wsnet-socks/src/udp.rs",
+      "bytes": 43529,
+      "sha256": "25d14849c4bc5ec24b38708e934a7e0aa4b8a9c6d6437cec9edadfb50889c592"
+    },
+    {
+      "path": "crates/wsnet-socks/src/wire.rs",
+      "bytes": 28448,
+      "sha256": "80b94e6407b21591bda5b6afbe7027c1874862114b8ab153deb95c83a3299831"
+    },
+    {
+      "path": "crates/wsnet-socks/tests/integration.rs",
+      "bytes": 37626,
+      "sha256": "f5c6b47c2f6ea58499ed8a90f00e193cb8e502f975e0c5c78a9daf8b3ebb034b"
+    },
+    {
+      "path": "crates/wsnet-stream/Cargo.toml",
+      "bytes": 338,
+      "sha256": "7d94fcfaf47fd53e64c13370b6c31bce6e7bcf50f9eeddea814ef0c42bad5b42"
+    },
+    {
+      "path": "crates/wsnet-stream/src/lib.rs",
+      "bytes": 31389,
+      "sha256": "59ee7cb6246b75c3f4b1a7c4d93e0015c3ef040dc0bf04491785ff4e1e035a89"
+    },
+    {
+      "path": "crates/wsnet-transport/Cargo.toml",
+      "bytes": 554,
+      "sha256": "c48dfa744d5484c3182a89182dfdc19781f969540601900ed4e92cefbd9ba2b1"
+    },
+    {
+      "path": "crates/wsnet-transport/src/error.rs",
+      "bytes": 3556,
+      "sha256": "5a18b9e540ad9af685b436f7afa224c2df143db0760b112cbe40637061a91ebe"
+    },
+    {
+      "path": "crates/wsnet-transport/src/lib.rs",
+      "bytes": 13858,
+      "sha256": "e62f82f83d5c55daf87c9e3ace8589602338601f91c356f92e6814da0d3bec01"
+    },
+    {
+      "path": "crates/wsnet-transport/src/post.rs",
+      "bytes": 9114,
+      "sha256": "89799d05b72a368d79e58c26ce776a83b659a060a33b7dee8a6aee8ad52e24ba"
+    },
+    {
+      "path": "crates/wsnet-transport/src/profile.rs",
+      "bytes": 22027,
+      "sha256": "2b951d1e52b50b775b498f0b357d3fc7f658810ac75475c8a43e27cdf33cc2ba"
+    },
+    {
+      "path": "crates/wsnet-transport/src/sse.rs",
+      "bytes": 13125,
+      "sha256": "d2bb3d8cc7e95c7a40e2152c7ffb0d7d5ebd7840b36499d1e6b7ff0e3b29b14f"
+    },
+    {
+      "path": "crates/wsnet-transport/src/ws.rs",
+      "bytes": 9695,
+      "sha256": "1ae3843dbeff79360d0e21307f21f07b8572d603fb779cb5a4facb492b2d598b"
+    },
+    {
+      "path": "crates/wsnet-transport/tests/acceptance.rs",
+      "bytes": 12353,
+      "sha256": "bfc2893c8e25253c9daa69b1c56eb44dbed7e9780d3b9fa3a275760ac2115949"
+    },
+    {
+      "path": "crates/wsnet-transport/tests/r16_fuzz.rs",
+      "bytes": 71395,
+      "sha256": "cd886954fc7cce74b4e2ce9c01633402ee263683b68f7316943236ed75104589"
+    },
+    {
+      "path": "crates/wsnet-web/Cargo.toml",
+      "bytes": 2602,
+      "sha256": "6abb40d5735c0f39e9895207293d8376e6ead7cd6c2bd91a7ee9904e468f87e9"
+    },
+    {
+      "path": "crates/wsnet-web/src/carrier.rs",
+      "bytes": 3548,
+      "sha256": "99ddfb9bf48abfe6535ac16912931500ef72f06e965e97a7359234e291a6498d"
+    },
+    {
+      "path": "crates/wsnet-web/src/client.rs",
+      "bytes": 7501,
+      "sha256": "cd588955f112228d466caeb5c03372dec669bf64d12148307e19ad061e6fd72c"
+    },
+    {
+      "path": "crates/wsnet-web/src/clock.rs",
+      "bytes": 1793,
+      "sha256": "7d9c9fa3668c68ec5aba5464670fdc12c58ce7902953febe94b7eeeff37d960f"
+    },
+    {
+      "path": "crates/wsnet-web/src/error.rs",
+      "bytes": 1515,
+      "sha256": "0dd5a24e16c2562d87a22a788120c7be63051c51101f347d7fae9ab5fdcba556"
+    },
+    {
+      "path": "crates/wsnet-web/src/lib.rs",
+      "bytes": 1273,
+      "sha256": "b00af75eb707acf1dddd534293e47f803f71d78039583b967ef6588bef1c679a"
+    },
+    {
+      "path": "crates/wsnet-web/src/session.rs",
+      "bytes": 12830,
+      "sha256": "157d4c39d14ec5924a085a4be3693c8d1846a590de765b7dbc4442bfcea7d000"
+    },
+    {
+      "path": "crates/wsnet-web/src/wasm_bindings.rs",
+      "bytes": 24389,
+      "sha256": "ee6a5b34db1020af7a4063ca2c6af87fb825db7e51bdafe0c85d0b7dda905888"
+    },
+    {
+      "path": "crates/wsnet-web/tests/handshake_roundtrip.rs",
+      "bytes": 5771,
+      "sha256": "dde5ff69960e5a8336f9cfa031a6cd3d9d8e4b873494ef7ddebd4b5410b420df"
+    },
+    {
+      "path": "crates/wsnet-web/tests/hub_handshake.rs",
+      "bytes": 9162,
+      "sha256": "7c04a46370c8a3c320b09b6cbde7eeadf17d699bf2be119228bdf19dc4c534b4"
+    },
+    {
+      "path": "crates/wsnet-web/tests/r2_wasm_idle_uplink.rs",
+      "bytes": 4279,
+      "sha256": "3ec5c3b43aad8bd6e0fb532caec6c64b899957efcfbe8ce8303335fd90b5d246"
+    },
+    {
+      "path": "docs/CAMO-HARDENING-PLAN.md",
+      "bytes": 15172,
+      "sha256": "c0661d65fc2b3bcbd324d1141c3bf3ef0b5e5819cdf9b1e9b6f47a228757fbe8"
+    },
+    {
+      "path": "docs/CAMO-REMEDIATION-PLAN.md",
+      "bytes": 23159,
+      "sha256": "2db523facfa3a9861af264bede78a3f933b8957fb1dc54135da7ba141b1561ff"
+    },
+    {
+      "path": "docs/DESIGN.md",
+      "bytes": 90208,
+      "sha256": "ebcc27f7fad8281c15aa2e2fc4d7dff8b9318f77aa972e428150314697eaf0c7"
+    },
+    {
+      "path": "docs/DEVELOPMENT-PLAN-HISTORY-2026-10-02.md",
+      "bytes": 115269,
+      "sha256": "3b6ebdefd69702afb1a773ca5142beaa5e8496d5499ce79817008fe5e65afe17"
+    },
+    {
+      "path": "docs/DEVELOPMENT-PLAN.md",
+      "bytes": 1242891,
+      "sha256": "d70ab962f1dc0e1eb5742ebfcf2e3647fa88967236afc4a45d76c9f08a174c5f"
+    },
+    {
+      "path": "docs/GFW-RESEARCH.md",
+      "bytes": 9225,
+      "sha256": "2d35b37d61e6797453df20d39ff06395d03f3fdd908eeb77a2acb2286ac3b6f9"
+    },
+    {
+      "path": "docs/NEXT-STEPS.md",
+      "bytes": 10738,
+      "sha256": "3aa8b1d7fa4c959a53947166bb72b0b81f5941f24a3c00da696e77229abed89d"
+    },
+    {
+      "path": "docs/README-HISTORY-2026-10-02.md",
+      "bytes": 74116,
+      "sha256": "357385ec2c074dc44c301d414da7cb8e17a6d336a2571d4ea5530e28c8c8e477"
+    },
+    {
+      "path": "docs/RELEASE.md",
+      "bytes": 34066,
+      "sha256": "e169f2338d489b2008d2441167d195cdd734cf6f0e176c177c21acdba2b6096f"
+    },
+    {
+      "path": "docs/RESEARCH-BROWSER-CLIENT.md",
+      "bytes": 54911,
+      "sha256": "e75206392680c07c36bf56479c23f917849fe84d8b1240cec527dd9e2ce3ad47"
+    },
+    {
+      "path": "docs/TRAFFIC.md",
+      "bytes": 18734,
+      "sha256": "e0a1864c934a5c024f592a986be473127d76589b7e9d0fe5c13bb258ba67be19"
+    },
+    {
+      "path": "docs/USAGE.md",
+      "bytes": 86058,
+      "sha256": "43e91be3ba02161c5c82081d4f7833ab492fbdb7772ca40cf11355aff8cf0766"
+    },
+    {
+      "path": "docs/USER-GUIDE.md",
+      "bytes": 30616,
+      "sha256": "c52ca63f27556a50c06ae26744600a3f27b9fbef2cad909e029bc6914a42a172"
+    },
+    {
+      "path": "r04-live-binary-restored.txt",
+      "bytes": 1345,
+      "sha256": "4bf1c614485bdf168f2214c32647c2ea070b277267bf900c38fd019812df6f0e"
+    },
+    {
+      "path": "r04-status-negative-control.txt",
+      "bytes": 863,
+      "sha256": "f3badd2d589cce4b33410057362265aee6c98811313b66b6a7495d3c90732d11"
+    },
+    {
+      "path": "scripts/build-wasm.sh",
+      "bytes": 2706,
+      "sha256": "39fad56c9459977856d384ae1746dc856b1ab0a7566f26772860dd551b9b2493"
+    },
+    {
+      "path": "scripts/extension-variant.mjs",
+      "bytes": 18769,
+      "sha256": "4ac3a94c1eb6df3aeeef9392f2b9bf45bfbc291e9337a1bade70b726f19649df"
+    },
+    {
+      "path": "scripts/extension-variants.json",
+      "bytes": 1236,
+      "sha256": "6fdde1dffca9e9dbc2c118a3b60c97f04f3b193a589aa3d168f09a3e2af4aa06"
+    },
+    {
+      "path": "scripts/make-site-favicons.py",
+      "bytes": 2853,
+      "sha256": "f1dcc1037d6e15386a3731759ec94a5684862b4f6924b57d39205a8b61ffadf5"
+    },
+    {
+      "path": "scripts/release.sh",
+      "bytes": 3470,
+      "sha256": "9c2c227da672c51c5b8da6dee036520fc8b995544fae667bae0137a65914a110"
+    },
+    {
+      "path": "tools/live_forward.ps1",
+      "bytes": 16309,
+      "sha256": "0ac47e9e39adc9df99780772e87a4f242e15ceaeb5a561a91a97f6b942f88b3c"
+    },
+    {
+      "path": "tools/live_udp.ps1",
+      "bytes": 6384,
+      "sha256": "571af7756a3d6a7b83ccf0cd7c56bbf5d535a91001b9ecba40817dfec896697e"
+    },
+    {
+      "path": "tools/live_ws.ps1",
+      "bytes": 10357,
+      "sha256": "b3ce2b9e35073e312053b009f00d1d5bdc54bb8a350305edbb4ce635d1dae9e3"
+    },
+    {
+      "path": "tools/r06_packaged_daemon_restart.ps1",
+      "bytes": 26163,
+      "sha256": "440abe029b5c229128adaafc0edf200495146cb406860c780e406224da9b13f2"
+    },
+    {
+      "path": "tools/r14/cleanup.sh",
+      "bytes": 2659,
+      "sha256": "cbb04d108ee17888a184194bb5a107c91e4203ab24d4745847c92064b5a08057"
+    },
+    {
+      "path": "tools/r14/deploy.sh",
+      "bytes": 7336,
+      "sha256": "068f025345692f9965772f27c9ba0652b5ce925ccdc8fd1d90dcf7e6c1c33a46"
+    },
+    {
+      "path": "tools/r14/gnupg-guard.sh",
+      "bytes": 5948,
+      "sha256": "012cc742751def6b4e773602e58b9740b9914a8a209094ab99915bc873754ea2"
+    },
+    {
+      "path": "tools/r14/nginx.conf.template",
+      "bytes": 6823,
+      "sha256": "d1899bf2af1759d24fb4610aff3bd32dba1e06c2e6aaeefbb42123df6f53412e"
+    },
+    {
+      "path": "tools/r14/pack.ps1",
+      "bytes": 4409,
+      "sha256": "d010711ff0c89795531356665374d5da08e793ddb95bca1c38eb317b6ae5e541"
+    },
+    {
+      "path": "tools/r14/run-self.sh",
+      "bytes": 5485,
+      "sha256": "214dbc7a2c269a8eacac0319c4e05a32d0ac8a19360b27270758a6e4750e4bbc"
+    },
+    {
+      "path": "tools/r15/build.sh",
+      "bytes": 4230,
+      "sha256": "c1b589f89f1760e8d430b4f8b6fe7dcc126eefbe2441dfc813eddd595f95b1eb"
+    },
+    {
+      "path": "tools/r15/cleanup.sh",
+      "bytes": 2157,
+      "sha256": "c5af95b30d840bba61e6dab78ee83a0ef83d51a628daabaa105aa113e13c18b0"
+    },
+    {
+      "path": "tools/r15/deploy.sh",
+      "bytes": 2967,
+      "sha256": "48b4368c73ce0d6b39a849a2068002d44b40556c910a4e86f50bb53723418790"
+    },
+    {
+      "path": "tools/r15/nginx.conf.template",
+      "bytes": 7426,
+      "sha256": "80490ccc86e0fdea3f9ec83899b05da8d3e3d540d2e6bbeba05bc3a59f5cd801"
+    },
+    {
+      "path": "tools/r15/public-probe.sh",
+      "bytes": 3279,
+      "sha256": "7e4ded78ba295dfc3795c77e73dc4a416e1998f87a06e57edc4ef18bf1dbff4f"
+    },
+    {
+      "path": "tools/r15/run-formal.sh",
+      "bytes": 4662,
+      "sha256": "e7811706f48b19384fd750c325a7f16a4b0b5518b718e6582e7f5046f20acab2"
+    },
+    {
+      "path": "tools/r15/run-self.sh",
+      "bytes": 6607,
+      "sha256": "f238476e4ad57640927f9be61651f0660112cf6893472a8338efe6ccbd7195c8"
+    },
+    {
+      "path": "tools/r15/start-front.sh",
+      "bytes": 10075,
+      "sha256": "7a189a39cd01395186f9c689ce18f078b0069ffb2486ef7077a51a30eafa0695"
+    },
+    {
+      "path": "tools/r15/unpack.sh",
+      "bytes": 3436,
+      "sha256": "90d53325237927be2f572ff1be23b888111f2d9606ca9b81031807a48c9ee32d"
+    },
+    {
+      "path": "tools/r16/harness.rs",
+      "bytes": 37675,
+      "sha256": "62e04f23c78bd2d0cd803220c3a9bebc8257f243a04e19771e9dbc7258c09be4"
+    },
+    {
+      "path": "tools/r16/run.ps1",
+      "bytes": 15291,
+      "sha256": "790194e15d61f8d12ef69d75b7cb3d052d1cb1905212b75b31f6c2e443fc6698"
+    },
+    {
+      "path": "tools/r16/runbook.md",
+      "bytes": 6079,
+      "sha256": "c5e0c7c10b794b3c3a43dd19d05a63e18d5b8c07e342f981336d4229bd300ee4"
+    },
+    {
+      "path": "tools/r17/run.ps1",
+      "bytes": 21621,
+      "sha256": "a11fdeb0a7d82b764f05763532326eca735cec987dab407dcc39435fc8046c6c"
+    },
+    {
+      "path": "web/README.md",
+      "bytes": 26520,
+      "sha256": "2661594c35b7be6870430fb4ce5b1bac6b9440551b0b779264180c1af9f74a36"
+    },
+    {
+      "path": "web/admin/app.js",
+      "bytes": 31522,
+      "sha256": "3c822811b6c134a061a399afba704df9896a8bb92160b38a06b1686320908ca9"
+    },
+    {
+      "path": "web/admin/index.html",
+      "bytes": 7977,
+      "sha256": "7b97c2c4ea0051a6df683f312bd32e6a32e03c606e6dffe78f96ba0ec42305ad"
+    },
+    {
+      "path": "web/admin/style.css",
+      "bytes": 7570,
+      "sha256": "b8c33d2b5b4df16dff0610f809eb3472a53c9c31df75ab86d74b0cac407320d5"
+    },
+    {
+      "path": "web/e2e/b-2.key",
+      "bytes": 66,
+      "sha256": "7393bab8302b2fbbbd31f20730e0430714d7095842b65280c3e3d41374c225eb"
+    },
+    {
+      "path": "web/e2e/browser-1.key",
+      "bytes": 66,
+      "sha256": "6ec61a60232a7749d8171a6f2a66f5bfbac29e9380c7c3fc449e5935d5e95be3"
+    },
+    {
+      "path": "web/e2e/browser-via-tunnel.cjs",
+      "bytes": 890,
+      "sha256": "149ae9b797b0cb754d8ebb132b2e36c28f5199a47bee8527a613643ae89e0278"
+    },
+    {
+      "path": "web/e2e/caller-1.key",
+      "bytes": 65,
+      "sha256": "a821da798ae3149c084838c49853b76b59a95d3dcd472e7f7c4fa935b64b55be"
+    },
+    {
+      "path": "web/e2e/camo-ca.key",
+      "bytes": 241,
+      "sha256": "939b6846107f2da7cc7fc19dde8689b8a5fc1788a5b5103298e05040eb6786fd"
+    },
+    {
+      "path": "web/e2e/camo-ca.pem",
+      "bytes": 599,
+      "sha256": "efec54e0d56f866e1f36f03e9bcc29017c919c91e998d3984dfbd69918f3e524"
+    },
+    {
+      "path": "web/e2e/camo-server.key",
+      "bytes": 241,
+      "sha256": "19b049a9a71151005ab779a7486889554328307584ecedcd4e74d5ad816fc4dc"
+    },
+    {
+      "path": "web/e2e/camo-server.pem",
+      "bytes": 631,
+      "sha256": "edf5ec4343a9428acf724360d3f40989c8db548d04222765486f089ea042dbc8"
+    },
+    {
+      "path": "web/e2e/check-modules.cjs",
+      "bytes": 2572,
+      "sha256": "ad7c5dae681863b05ab21498712ab8186c0b6d005f4d5eeec96552f51bea246c"
+    },
+    {
+      "path": "web/e2e/hub-bg.toml",
+      "bytes": 959,
+      "sha256": "85be6534c02f2aa0f49eb110a8abb4ab2f6dac8e0cf3115ecb39859e35137080"
+    },
+    {
+      "path": "web/e2e/hub-map.toml",
+      "bytes": 1005,
+      "sha256": "dd76ce547e6706c2ccb590865cd3555b25ad830384257d3f6ec8a18742c8a6f1"
+    },
+    {
+      "path": "web/e2e/hub.toml",
+      "bytes": 599,
+      "sha256": "4763e3bc38b10804d1eb8c060e4e6f03e942eaca6aad8064041b431f2fd91ce8"
+    },
+    {
+      "path": "web/e2e/lib/camo-export.cjs",
+      "bytes": 7470,
+      "sha256": "edca7801682c1eb835a79badae47b43cdf5640d3d41d5f33b9bfef1929095fb8"
+    },
+    {
+      "path": "web/e2e/lib/exit-target.cjs",
+      "bytes": 7908,
+      "sha256": "d4e3d91bb31718b7f2ff16ce6b31af4c5c07b8571c113947764b183461a9c242"
+    },
+    {
+      "path": "web/e2e/lib/map-wire.mjs",
+      "bytes": 6586,
+      "sha256": "cc0d98c82dc388b546fcdeadf479b205ce23a566dce53e9130212bec72655ede"
+    },
+    {
+      "path": "web/e2e/map-1.key",
+      "bytes": 65,
+      "sha256": "bc22f4fa90d59bb60fc4f8be72aa87e8c922da6b4c051dc0e5fc0825eb50303a"
+    },
+    {
+      "path": "web/e2e/probe-liability.mjs",
+      "bytes": 1443,
+      "sha256": "745c7ac3596f8784d687f75af9021129068ff61a108b1722e1633e9709bc189f"
+    },
+    {
+      "path": "web/e2e/run.sh",
+      "bytes": 1580,
+      "sha256": "44000a4b0dd5588788fdc5c8213c64a6f30a23afa429354c05060ff08fe26421"
+    },
+    {
+      "path": "web/e2e/test-arm-cancellation.mjs",
+      "bytes": 1768,
+      "sha256": "822efd7c9fe87a9e202e4618ff2af3c6b60317e15577b9977ac015018ccbf0a1"
+    },
+    {
+      "path": "web/e2e/test-arm-protocol.cjs",
+      "bytes": 5929,
+      "sha256": "97047dd573ab4dce2125209db89e54f84d464e52d063cc945cb52a1360707d5c"
+    },
+    {
+      "path": "web/e2e/test-background-intent.cjs",
+      "bytes": 6166,
+      "sha256": "43fb56d6aeddbdf20a4c7c021564908ba7116d7880d71eb06b73969c79410bfa"
+    },
+    {
+      "path": "web/e2e/test-bfcache-port.cjs",
+      "bytes": 5281,
+      "sha256": "da37c45066c2a38e3416e7ba2885aefa796024e2ef7c01d72f705da417f343e0"
+    },
+    {
+      "path": "web/e2e/test-bg-hub-restart.cjs",
+      "bytes": 11727,
+      "sha256": "c8e89bd4b5a856ec427f4ef8ef8da3924483684e2c4cbca25b5a89c43bf0d779"
+    },
+    {
+      "path": "web/e2e/test-bg-reconnect-unit.cjs",
+      "bytes": 13864,
+      "sha256": "3b786d1d98d543f0dac5fcb49f606c3985841768607026712474d75c16abad1c"
+    },
+    {
+      "path": "web/e2e/test-camo-regression.cjs",
+      "bytes": 34644,
+      "sha256": "6ccb9294d1f3f19af15adf2510cf89f932b16517da6d7a72fc2699b77287c549"
+    },
+    {
+      "path": "web/e2e/test-exit-background.cjs",
+      "bytes": 11637,
+      "sha256": "6810c26a902517f97d0543b0b9ab8274235a45bea295a320f5a7badcd007373e"
+    },
+    {
+      "path": "web/e2e/test-exit-node.cjs",
+      "bytes": 6115,
+      "sha256": "89f550bb8803ae2036c0a3a189c315c9786db6c3d179208489d8299d00970f15"
+    },
+    {
+      "path": "web/e2e/test-exit-service.cjs",
+      "bytes": 8917,
+      "sha256": "a3aea5f03adc2c263e6fd0d2873514e1e370ac078bf3b806f6372ff33b6e6b39"
+    },
+    {
+      "path": "web/e2e/test-exit-trust.cjs",
+      "bytes": 10150,
+      "sha256": "28b3ef0ee369507e27c438a8ad3532d046e34f0b4bdb5eef322ac65b24322789"
+    },
+    {
+      "path": "web/e2e/test-gate-flows.cjs",
+      "bytes": 12342,
+      "sha256": "8fdba3a8cdc1b306facbc0ff5b2e928b452af9bf3879bff4e11f86df65e8be2a"
+    },
+    {
+      "path": "web/e2e/test-gate-key-persist.cjs",
+      "bytes": 12451,
+      "sha256": "1af72398d7533212adae72b0a4aba6983ad4391587cbe52e0d0431d2d5b9a282"
+    },
+    {
+      "path": "web/e2e/test-hub-exit-http.mjs",
+      "bytes": 5115,
+      "sha256": "0e42d3a61cc4695ab519fdfe4a96ee7488c2d806f697f2b210291551c4bb0e2c"
+    },
+    {
+      "path": "web/e2e/test-hub-handshake.mjs",
+      "bytes": 4303,
+      "sha256": "aee2c053e595444dc5f583bcb8f3f672da811102034404c7fa29256541a41804"
+    },
+    {
+      "path": "web/e2e/test-hub-portal.cjs",
+      "bytes": 12294,
+      "sha256": "9d01e24478c72fc0c32f3dded88e1669ffc772a17f3445617f43e834153aee10"
+    },
+    {
+      "path": "web/e2e/test-map-background.mjs",
+      "bytes": 16844,
+      "sha256": "53ae304c72ef40086524981fdc6d572dd48a17d30ccd3afd177b56d158c6993a"
+    },
+    {
+      "path": "web/e2e/test-map-service.mjs",
+      "bytes": 10916,
+      "sha256": "dab1270822b1ae7c03337610d38b09c5a2548042b2eba91ac1c449d8ee3ea12d"
+    },
+    {
+      "path": "web/e2e/test-portal-bootstrap.cjs",
+      "bytes": 4472,
+      "sha256": "db4727a68ad58efb8369fa389688909504734ce58643c613b97324fe6427bfe9"
+    },
+    {
+      "path": "web/e2e/test-portal-idle.cjs",
+      "bytes": 13899,
+      "sha256": "6755c9a031f851bc1824cb8788f7b92fc8697d02f0956e18409538db05475e1a"
+    },
+    {
+      "path": "web/e2e/test-proxy-flow.mjs",
+      "bytes": 3422,
+      "sha256": "9ce32aeb0b4db79d0c0a82980a755d75ac25951dde1e9833758bccb5f83722fa"
+    },
+    {
+      "path": "web/e2e/test-session-link-lifecycle.mjs",
+      "bytes": 4130,
+      "sha256": "b0763279578b8177d1d489e1dada0000922e5b6280c3e6f87bbb0f3752a75500"
+    },
+    {
+      "path": "web/extension/arm-bridge.js",
+      "bytes": 1897,
+      "sha256": "14d131c7b94999def74637d86fabf2fdf36d86f407e44604f412998d30cff4c0"
+    },
+    {
+      "path": "web/extension/background.js",
+      "bytes": 32842,
+      "sha256": "5b6fff2c2518f0ca3e00431c1f9c0655b5c28874edd8feaf320fb02d7318780f"
+    },
+    {
+      "path": "web/extension/content.js",
+      "bytes": 6466,
+      "sha256": "0a091bf273d713bf56ed837a361b728e436adb611a168aa32e38a225b9b4e0ed"
+    },
+    {
+      "path": "web/extension/manifest.json",
+      "bytes": 929,
+      "sha256": "27a1551c1c5ebb7c4167e7d8494ef286ba1768bd9e671a8feb35d46e98c50cf2"
+    },
+    {
+      "path": "web/extension/offscreen.html",
+      "bytes": 434,
+      "sha256": "045aa3fd235f358dbe1eb4af8f8f11861e36de4f8262637a0f9103009edaaa60"
+    },
+    {
+      "path": "web/extension/offscreen.js",
+      "bytes": 13377,
+      "sha256": "f025f5ff2b0bdc62d969205252c04c38fd89335bae1ca32daae1a1b8d8ffd8ae"
+    },
+    {
+      "path": "web/extension/pkg/wsnet_web.d.ts",
+      "bytes": 11619,
+      "sha256": "f2473d52909446a1a07e1829b0215122de795505021ead1b6e5537b74d700d66"
+    },
+    {
+      "path": "web/extension/pkg/wsnet_web.js",
+      "bytes": 30438,
+      "sha256": "0979098f79e512fe9a51c3af407b6b3277ce73486ebd3ee214251d828fbd2a89"
+    },
+    {
+      "path": "web/extension/pkg/wsnet_web_bg.wasm",
+      "bytes": 604549,
+      "sha256": "8e2570f45a60dd40dceeecd501bd7d096b5c40b701849f38f3512ab8b291b1c9"
+    },
+    {
+      "path": "web/extension/pkg/wsnet_web_bg.wasm.d.ts",
+      "bytes": 3050,
+      "sha256": "6a4058285c6772792fe1c1f42d12088a3c0d0dddb6e63c8e292fa15342f035fd"
+    },
+    {
+      "path": "web/extension/popup.html",
+      "bytes": 4490,
+      "sha256": "eed5127e7ddde0a80cef9423f024f8be1a2436bfe8157836d08345d4c9bcc9c4"
+    },
+    {
+      "path": "web/extension/popup.js",
+      "bytes": 8649,
+      "sha256": "7792566a6ba7409120da66467439acc90258ce90946ad4e756d18d285188a1b7"
+    },
+    {
+      "path": "web/extension/shared/arm.js",
+      "bytes": 5287,
+      "sha256": "b5a18d57aed70b5389a96dc44aaf3ef5716cb1fd3421d647f0fa5048b218f418"
+    },
+    {
+      "path": "web/extension/shared/bytes.js",
+      "bytes": 977,
+      "sha256": "cac25ebb246f3398a38163feef5b0436bfc7dddfc27bfedbcc15be7fd3265a03"
+    },
+    {
+      "path": "web/extension/shared/exit-service.js",
+      "bytes": 6211,
+      "sha256": "ed1e6faece7a6027404d5fa6b1f3322f278b4f86ace5f0bb07286806f2928999"
+    },
+    {
+      "path": "web/extension/shared/map-service.js",
+      "bytes": 20978,
+      "sha256": "60d500835d51429803b28f066f87c5892db8aafd5d25bafd676aa683c89b4bb7"
+    },
+    {
+      "path": "web/extension/shared/services.js",
+      "bytes": 2875,
+      "sha256": "9b29d7381069d52ff6cd3fa0ec50170144a7aa8ce0969dbb10d2664c3812e4f7"
+    },
+    {
+      "path": "web/extension/shared/session-link.js",
+      "bytes": 22874,
+      "sha256": "759d552fdc32b8f34deb97e8ffe8e2e248776fbbd44225db540ae63d466ba002"
+    },
+    {
+      "path": "web/portal/arm.js",
+      "bytes": 5287,
+      "sha256": "b5a18d57aed70b5389a96dc44aaf3ef5716cb1fd3421d647f0fa5048b218f418"
+    },
+    {
+      "path": "web/portal/browser-via-tunnel.png",
+      "bytes": 27285,
+      "sha256": "0e8a5bf2f2711eaca4ef6e4738ffaccbff079c717dc66227a1b1a4493c0c27ee"
+    },
+    {
+      "path": "web/portal/bytes.js",
+      "bytes": 977,
+      "sha256": "cac25ebb246f3398a38163feef5b0436bfc7dddfc27bfedbcc15be7fd3265a03"
+    },
+    {
+      "path": "web/portal/exit-background-popup.png",
+      "bytes": 30316,
+      "sha256": "262883079e8aaac83edf24d768cf63d063023fe3b81c2eaa841016a18adb8c55"
+    },
+    {
+      "path": "web/portal/exit-background.png",
+      "bytes": 102382,
+      "sha256": "2dcc5d59c936c5690cb42a0e734b8da3806ba93af842725489376eff76d0563b"
+    },
+    {
+      "path": "web/portal/exit-node-A.png",
+      "bytes": 74196,
+      "sha256": "450be05b657a9a6caed97612cbdc2add370aa52f924e4a653f85ce9782c6564d"
+    },
+    {
+      "path": "web/portal/exit-node-B.png",
+      "bytes": 80465,
+      "sha256": "ed2a32553c2fab77e10798177c8152b9254320e658ead43c9f2507980c8978b8"
+    },
+    {
+      "path": "web/portal/exit-service-A.png",
+      "bytes": 110398,
+      "sha256": "2620fd9fef9c901b643615fb0d20ff70b0aa7d0ccbbca3d124e8955c02ecc542"
+    },
+    {
+      "path": "web/portal/exit-service-B.png",
+      "bytes": 101917,
+      "sha256": "0d862fa5f42716bebe22883c248bb0789fac0fd1f939f4febf137a9e99f7546a"
+    },
+    {
+      "path": "web/portal/exit-service.js",
+      "bytes": 6211,
+      "sha256": "ed1e6faece7a6027404d5fa6b1f3322f278b4f86ace5f0bb07286806f2928999"
+    },
+    {
+      "path": "web/portal/exit-trust-popup.png",
+      "bytes": 33849,
+      "sha256": "043cfd6a09d02fe123d827d1b66e60882df500b4160520632bd00f4ddca5d3b5"
+    },
+    {
+      "path": "web/portal/exit-trust.png",
+      "bytes": 169081,
+      "sha256": "720477100d8de4e4aca5b9c7e86cc27b6e8a47d23e8bd60a18706a86f9d52524"
+    },
+    {
+      "path": "web/portal/index.html",
+      "bytes": 7991,
+      "sha256": "8d692fa7d1ebe0525bcfd4b3acb8d97d8b62a20f6390fdca865d022e6d78f24c"
+    },
+    {
+      "path": "web/portal/main.js",
+      "bytes": 51978,
+      "sha256": "84184b9486b069ee0584200ec2802c9e242391564f42edb19e924d81c35bd3b4"
+    },
+    {
+      "path": "web/portal/map-service.js",
+      "bytes": 20978,
+      "sha256": "60d500835d51429803b28f066f87c5892db8aafd5d25bafd676aa683c89b4bb7"
+    },
+    {
+      "path": "web/portal/pkg-web/wsnet_web.d.ts",
+      "bytes": 11619,
+      "sha256": "f2473d52909446a1a07e1829b0215122de795505021ead1b6e5537b74d700d66"
+    },
+    {
+      "path": "web/portal/pkg-web/wsnet_web.js",
+      "bytes": 30438,
+      "sha256": "0979098f79e512fe9a51c3af407b6b3277ce73486ebd3ee214251d828fbd2a89"
+    },
+    {
+      "path": "web/portal/pkg-web/wsnet_web_bg.wasm",
+      "bytes": 604549,
+      "sha256": "8e2570f45a60dd40dceeecd501bd7d096b5c40b701849f38f3512ab8b291b1c9"
+    },
+    {
+      "path": "web/portal/pkg-web/wsnet_web_bg.wasm.d.ts",
+      "bytes": 3050,
+      "sha256": "6a4058285c6772792fe1c1f42d12088a3c0d0dddb6e63c8e292fa15342f035fd"
+    },
+    {
+      "path": "web/portal/pkg/wsnet_web.d.ts",
+      "bytes": 7626,
+      "sha256": "93b228115941785765df7c80789d4b92e831847ed34dfa8d00703eac314a78be"
+    },
+    {
+      "path": "web/portal/pkg/wsnet_web.js",
+      "bytes": 27121,
+      "sha256": "0aa83ef7a647ddd7a611659396eba3d6589f86452e10f5a9b1468f8deec1322c"
+    },
+    {
+      "path": "web/portal/pkg/wsnet_web_bg.wasm",
+      "bytes": 604549,
+      "sha256": "8e2570f45a60dd40dceeecd501bd7d096b5c40b701849f38f3512ab8b291b1c9"
+    },
+    {
+      "path": "web/portal/pkg/wsnet_web_bg.wasm.d.ts",
+      "bytes": 3050,
+      "sha256": "6a4058285c6772792fe1c1f42d12088a3c0d0dddb6e63c8e292fa15342f035fd"
+    },
+    {
+      "path": "web/portal/portal-bootstrap.png",
+      "bytes": 169721,
+      "sha256": "302dc2f7c729595f223afb1dbd9d74fd2f466ebc673a5402f182f48aeaaacded"
+    },
+    {
+      "path": "web/portal/portal-deployed-arm.png",
+      "bytes": 66886,
+      "sha256": "8f129d177d679b1f4e37aa39c1163cf2fcd383228e5902d198a211cb2609ef75"
+    },
+    {
+      "path": "web/portal/portal-from-hub.png",
+      "bytes": 173508,
+      "sha256": "b27496ef3bbad7561fda138365e29acebd63960c0ff8f67041ed72f114f02fcc"
+    },
+    {
+      "path": "web/portal/portal-live.png",
+      "bytes": 61313,
+      "sha256": "059e9fac55a53f54b601916774b7f5221669d30f616c8bb14bf6cc3728b02c68"
+    },
+    {
+      "path": "web/portal/portal-public-hub.png",
+      "bytes": 62005,
+      "sha256": "4afdf643d9a17ded46bceba95a0e4dce3deba4445a69a3f2fff3c838312b2d83"
+    },
+    {
+      "path": "web/portal/portal-remote.png",
+      "bytes": 30640,
+      "sha256": "7361131e4e90a9ba6820ec6ba1d7560d5d23fb1ee1b70164a4992e92e421e42b"
+    },
+    {
+      "path": "web/portal/serve.sh",
+      "bytes": 1079,
+      "sha256": "a47d1ab868f1b9dc13e886942b04f76c0fb8ed8a4d14defd3cae348a1782ba56"
+    },
+    {
+      "path": "web/portal/services.js",
+      "bytes": 2875,
+      "sha256": "9b29d7381069d52ff6cd3fa0ec50170144a7aa8ce0969dbb10d2664c3812e4f7"
+    },
+    {
+      "path": "web/portal/session-link.js",
+      "bytes": 22874,
+      "sha256": "759d552fdc32b8f34deb97e8ffe8e2e248776fbbd44225db540ae63d466ba002"
+    },
+    {
+      "path": "web/portal/style.css",
+      "bytes": 1660,
+      "sha256": "cd59fb86e4ec9fffc1bb7ead0e6da5d8cd7b1a47473d6547b7b4e9b30a3732e5"
+    },
+    {
+      "path": "web/portal/trust-popup-after.png",
+      "bytes": 25465,
+      "sha256": "06096c036cccc8168df81637e94b4b45761deca352715afb15f3390ae5f59280"
+    },
+    {
+      "path": "web/portal/trust-popup-before.png",
+      "bytes": 21737,
+      "sha256": "08b1edd855d172d4e64a953a266688459839924001676e21ff9d1ba41f6e9d21"
+    },
+    {
+      "path": "web/portal/zh-admin.png",
+      "bytes": 59303,
+      "sha256": "95acfc773156144cbe79b10cfc4513172b6375609df43e67477afd79aa52c229"
+    },
+    {
+      "path": "web/portal/zh-popup.png",
+      "bytes": 31668,
+      "sha256": "265f921258129c5c2a01cdd276bb929b98cc22439a532d6b54efa9bcfd6ea455"
+    },
+    {
+      "path": "web/portal/zh-portal.png",
+      "bytes": 138354,
+      "sha256": "c0993edce081b866653ef8b3096ac0c019e94f7abd9437d5c29649c2356eb171"
+    },
+    {
+      "path": "web/site/ai-relay/404.html",
+      "bytes": 947,
+      "sha256": "21a7f6cb7d36203cc7b8c40a1fd4acf332827faaeaa1c9c789954c0ccc01e12b"
+    },
+    {
+      "path": "web/site/ai-relay/app.js",
+      "bytes": 2544,
+      "sha256": "d0804c06bec4fa0a4db9fd69aac3ad7a3728868e2f8da11a1742e0ad52a088d8"
+    },
+    {
+      "path": "web/site/ai-relay/favicon.ico",
+      "bytes": 1150,
+      "sha256": "3002b1b60dd2f999430f59752b4536b81970de7b1e42820b28ca033f75e63f88"
+    },
+    {
+      "path": "web/site/ai-relay/index.html",
+      "bytes": 3909,
+      "sha256": "89bda8edb425129e417fe61dfd8f654cc7965e8e49d519fe7157a9387175d86c"
+    },
+    {
+      "path": "web/site/ai-relay/robots.txt",
+      "bytes": 215,
+      "sha256": "134f74f8d23db7c61e97928d36c10ce8b043f98c75bd93bab17fd5644a975034"
+    },
+    {
+      "path": "web/site/ai-relay/sitemap.xml",
+      "bytes": 656,
+      "sha256": "6ff248f5222c154ddb3c4f10ba9a20a5bdb10d9dfaae0d553d2a5f62de3a5bca"
+    },
+    {
+      "path": "web/site/ai-relay/style.css",
+      "bytes": 4790,
+      "sha256": "7d1e4186e9976f8d8ac2337c1d9f010b623d5394124551ed3d9f95176366cc8c"
+    },
+    {
+      "path": "web/site/cdn/404.html",
+      "bytes": 1056,
+      "sha256": "0764466bbbe53374a37369f408ae9be119f467207103531d227c09f904944c08"
+    },
+    {
+      "path": "web/site/cdn/app.js",
+      "bytes": 1296,
+      "sha256": "3899ca0d141af2857866738c73ce03d8fe1c16613963a05499ea919227af8657"
+    },
+    {
+      "path": "web/site/cdn/favicon.ico",
+      "bytes": 1150,
+      "sha256": "0f766badb1d138357939a0e4311d158c9aa98b083eb2d9ce4f185a1778c225f1"
+    },
+    {
+      "path": "web/site/cdn/index.html",
+      "bytes": 3820,
+      "sha256": "31a2ab405804a62b7b4c3704845238bad10e9c2adb8c08eee40debfd91d3d3a3"
+    },
+    {
+      "path": "web/site/cdn/robots.txt",
+      "bytes": 156,
+      "sha256": "c8baf2063a9bd8a3d769b423f17fa72cab949a19e01ce7e0b445db6777e2a502"
+    },
+    {
+      "path": "web/site/cdn/sitemap.xml",
+      "bytes": 657,
+      "sha256": "91d449bfae64e7c8b8482cd416d9ba53cbf479fc46f6f6daa9e672b65162e334"
+    },
+    {
+      "path": "web/site/cdn/style.css",
+      "bytes": 4156,
+      "sha256": "d2fec6fe8a17b32037e58c41d651a6927ad63b5faa4416386689139f428b20dc"
+    },
+    {
+      "path": "web/site/forum/404.html",
+      "bytes": 859,
+      "sha256": "85981a4e714272c53177972b5cfeb8f1b539f981a0ad72958e389e6786e0975a"
+    },
+    {
+      "path": "web/site/forum/app.js",
+      "bytes": 1537,
+      "sha256": "60c6aa386c981600ccbd9c44ffb2b6fc8f17f621e40ed8e217cb24528f0819cf"
+    },
+    {
+      "path": "web/site/forum/favicon.ico",
+      "bytes": 1150,
+      "sha256": "d967ebdee459f1ba506571f4f07fec1cadb34eb8e76f1425bc6233c679bb7497"
+    },
+    {
+      "path": "web/site/forum/index.html",
+      "bytes": 4055,
+      "sha256": "373ef7df92ce9b17f18717da0e199fab0cc3ccb0366361a9de5697f0982a4072"
+    },
+    {
+      "path": "web/site/forum/robots.txt",
+      "bytes": 218,
+      "sha256": "bc553bbcb4cba7e41ca77856af712dbd2c8f1b345cd55ed4b3985c1ddf7c98b3"
+    },
+    {
+      "path": "web/site/forum/sitemap.xml",
+      "bytes": 437,
+      "sha256": "581ce496d5b55b369cc3f02663749c9bd46fae16e53b68fd1b409dd48df2d443"
+    },
+    {
+      "path": "web/site/forum/style.css",
+      "bytes": 3900,
+      "sha256": "a58b98497598c7840ad766733fd5a938609bd8d602338c93acf7b504d1200103"
+    },
+    {
+      "path": "web/site/netdisk/404.html",
+      "bytes": 840,
+      "sha256": "050df1be6ad13368e35e8b14cd52bfee8e6e824968e522dd687c1c784dd2ff9a"
+    },
+    {
+      "path": "web/site/netdisk/app.js",
+      "bytes": 1834,
+      "sha256": "7772f23196638dae291e90a6aba8ddbcd34facce4ff7620707d982c12604a052"
+    },
+    {
+      "path": "web/site/netdisk/favicon.ico",
+      "bytes": 1150,
+      "sha256": "27cec24a4aa58b1d3fbaf6b04b1b164cfc6413e2e038ec8c3c8c86d9a4b3f16d"
+    },
+    {
+      "path": "web/site/netdisk/index.html",
+      "bytes": 4011,
+      "sha256": "f4887ea79ce230b55316321a6a60f38965ae742a2d5fce2daa64a8cc5372bf9e"
+    },
+    {
+      "path": "web/site/netdisk/robots.txt",
+      "bytes": 170,
+      "sha256": "95658e4f894cd6147c937683581235ee588e7c2295a705a05707e2655829afb7"
+    },
+    {
+      "path": "web/site/netdisk/sitemap.xml",
+      "bytes": 435,
+      "sha256": "0dd0d9b4c84e18d652e17d2cc3525a31d8d77d8f0b95dcc22b6d3cc59c5545d4"
+    },
+    {
+      "path": "web/site/netdisk/style.css",
+      "bytes": 4630,
+      "sha256": "35de063e01038007f1e3325a00d5aeeb7fa580266ec40a2bd4c1f6e6aef9e21f"
+    }
+  ]
+}

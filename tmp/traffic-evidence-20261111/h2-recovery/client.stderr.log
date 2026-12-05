@@ -1,0 +1,63 @@
+2026-11-11T00:16:29.925997Z  INFO wsnet: client admin management page listening addr=127.0.0.1:18446
+2026-11-11T00:16:30.080927Z DEBUG wsnet_node::http: page-load prefix: / -> 200 OK
+2026-11-11T00:16:30.120939Z DEBUG wsnet_node::http: page-load prefix: /style.css -> 200 OK
+2026-11-11T00:16:30.160876Z DEBUG wsnet_node::http: page-load prefix: /app.js -> 200 OK
+2026-11-11T00:16:30.201180Z DEBUG wsnet_node::http: page-load prefix: /favicon.ico -> 200 OK
+2026-11-11T00:16:30.421082Z DEBUG wsnet_node::hub: carrier bound carrier="post" generation=1
+2026-11-11T00:16:30.421220Z DEBUG wsnet_node::hub: carrier bound carrier="sse" generation=2
+2026-11-11T00:16:30.421357Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T00:16:30.421385Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=219
+2026-11-11T00:16:30.422738Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=Binding
+2026-11-11T00:16:30.422795Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=HelloPending
+2026-11-11T00:16:30.422831Z DEBUG wsnet_node::hub: hub peer list received hub=hub-a services=0
+2026-11-11T00:16:30.491098Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=Ready
+2026-11-11T00:16:30.491162Z DEBUG wsnet_node::hub: hub peer list received hub=hub-a services=0
+2026-11-11T00:16:30.491192Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1
+2026-11-11T00:16:30.491205Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2
+2026-11-11T00:16:30.511195Z  INFO wsnet_node::node: hub session ready hub=hub-a
+2026-11-11T00:16:30.512617Z  INFO wsnet_node::http_inbound: refreshed the HTTP-inbound CA certificate from the existing CA key cert=C:/Users/Administrator/Desktop/workspace/my-websocket-net/runtime-ca/http-inbound-ca.pem
+2026-11-11T00:16:30.512921Z  INFO wsnet_node::node: socks5 listener started listen=127.0.0.1:11080
+2026-11-11T00:16:30.513114Z  INFO wsnet_node::http_inbound: http entry point started listen=127.0.0.1:80
+2026-11-11T00:16:30.513208Z  INFO wsnet_node::http_inbound: https (mitm) entry point started listen=127.0.0.1:443
+2026-11-11T00:16:30.513227Z  INFO wsnet: SOCKS5 listening addr=127.0.0.1:11080
+2026-11-11T00:16:30.513233Z  INFO wsnet: hub session starting hub=hub-a
+2026-11-11T00:16:30.513239Z  INFO wsnet: control endpoint ready endpoint="wsnet-h2-recover-20261111"
+2026-11-11T00:16:30.513261Z  INFO wsnet::client_admin: the client management page is listening; it is a separate port with a separate credential admin=Some(127.0.0.1:18446)
+2026-11-11T00:16:30.664084Z DEBUG wsnet_node::hub: stream is ready stream=1
+2026-11-11T00:16:30.673921Z DEBUG wsnet_session::engine: issued a proof round round=1 cut=0 seen=0
+2026-11-11T00:16:30.748482Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=1 cut=1
+2026-11-11T00:16:30.748594Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=10
+2026-11-11T00:16:30.748613Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=11
+2026-11-11T00:16:31.345121Z DEBUG wsnet_node::http: sse carrier ended with a transport error
+2026-11-11T00:16:31.345175Z DEBUG wsnet_node::http: post carrier request failed; retaining batch error=error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:16:31.345176Z DEBUG wsnet_node::http: post carrier request failed; retaining batch error=error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:16:31.345269Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=false
+A1_TERMINAL event=stream_error node=local-1 side=Node sid=[151, 232, 134, 23, 42, 194, 151, 207, 143, 208, 198, 175, 32, 160, 187, 77] stream=1 error=Stream(ReorderOverflow { would_hold: 139264, limit: 131072 }) progress=Ok(ProgressFields { stream_id: 1, received_offset: 270336, consumed_offset: 270336, limit_offset: 532480 }) at=Instant { t: 4612259764.901980803s }
+WSNET_A1_CLOSE_DIAG event=reset_attempt side=session_engine callsite=SessionHandle::send_reset_impl reason=ProtocolError stream_id=1 monotonic=Instant { t: 4612259764.902599003s }
+WSNET_A1_CLOSE_DIAG event=reset_admission side=session_engine callsite=SessionHandle::send_reset_impl reason=ProtocolError stream_id=1 admitted=true error=None monotonic=Instant { t: 4612259764.902750903s }
+A1_TERMINAL event=deliver_reset node=local-1 sid=[151, 232, 134, 23, 42, 194, 151, 207, 143, 208, 198, 175, 32, 160, 187, 77] stream=1 reason=ProtocolError progress=Err(UnknownStream(1)) source=crates\wsnet-node\src\hub.rs:2923:22 at=Instant { t: 4612259764.902930703s }
+2026-11-11T00:16:31.779632Z  WARN wsnet_node::hub: discarded an envelope that did not authenticate hub=hub-a
+2026-11-11T00:16:31.779671Z  WARN wsnet_node::hub: discarded an envelope that did not authenticate hub=hub-a
+2026-11-11T00:16:31.779780Z DEBUG wsnet_session::engine: attestor waits for the carrier to release an earlier cut; no proof can be staged yet held=2
+2026-11-11T00:16:31.814102Z  WARN wsnet_node::hub: discarded an envelope that did not authenticate hub=hub-a
+A1_TERMINAL event=deliver_reset node=local-1 sid=[151, 232, 134, 23, 42, 194, 151, 207, 143, 208, 198, 175, 32, 160, 187, 77] stream=1 reason=ProtocolError progress=Err(UnknownStream(1)) source=crates\wsnet-node\src\hub.rs:2923:22 at=Instant { t: 4612259765.018942603s }
+A1_TERMINAL event=deliver_reset node=local-1 sid=[151, 232, 134, 23, 42, 194, 151, 207, 143, 208, 198, 175, 32, 160, 187, 77] stream=1 reason=ProtocolError progress=Err(UnknownStream(1)) source=crates\wsnet-node\src\hub.rs:2923:22 at=Instant { t: 4612259765.019512903s }
+A1_TERMINAL event=deliver_reset node=local-1 sid=[151, 232, 134, 23, 42, 194, 151, 207, 143, 208, 198, 175, 32, 160, 187, 77] stream=1 reason=ProtocolError progress=Err(UnknownStream(1)) source=crates\wsnet-node\src\hub.rs:2923:22 at=Instant { t: 4612259765.019827403s }
+A1_TERMINAL event=deliver_reset node=local-1 sid=[151, 232, 134, 23, 42, 194, 151, 207, 143, 208, 198, 175, 32, 160, 187, 77] stream=1 reason=ProtocolError progress=Err(UnknownStream(1)) source=crates\wsnet-node\src\hub.rs:2923:22 at=Instant { t: 4612259765.020023003s }
+A1_TERMINAL event=deliver_reset node=local-1 sid=[151, 232, 134, 23, 42, 194, 151, 207, 143, 208, 198, 175, 32, 160, 187, 77] stream=1 reason=ProtocolError progress=Err(UnknownStream(1)) source=crates\wsnet-node\src\hub.rs:2923:22 at=Instant { t: 4612259765.020303003s }
+A1_TERMINAL event=deliver_reset node=local-1 sid=[151, 232, 134, 23, 42, 194, 151, 207, 143, 208, 198, 175, 32, 160, 187, 77] stream=1 reason=ProtocolError progress=Err(UnknownStream(1)) source=crates\wsnet-node\src\hub.rs:2923:22 at=Instant { t: 4612259765.020724303s }
+A1_TERMINAL event=deliver_reset node=local-1 sid=[151, 232, 134, 23, 42, 194, 151, 207, 143, 208, 198, 175, 32, 160, 187, 77] stream=1 reason=ProtocolError progress=Err(UnknownStream(1)) source=crates\wsnet-node\src\hub.rs:2923:22 at=Instant { t: 4612259765.020908603s }
+A1_TERMINAL event=deliver_reset node=local-1 sid=[151, 232, 134, 23, 42, 194, 151, 207, 143, 208, 198, 175, 32, 160, 187, 77] stream=1 reason=ProtocolError progress=Err(UnknownStream(1)) source=crates\wsnet-node\src\hub.rs:2923:22 at=Instant { t: 4612259765.021166003s }
+A1_TERMINAL event=deliver_reset node=local-1 sid=[151, 232, 134, 23, 42, 194, 151, 207, 143, 208, 198, 175, 32, 160, 187, 77] stream=1 reason=ProtocolError progress=Err(UnknownStream(1)) source=crates\wsnet-node\src\hub.rs:2923:22 at=Instant { t: 4612259765.021595103s }
+A1_TERMINAL event=deliver_reset node=local-1 sid=[151, 232, 134, 23, 42, 194, 151, 207, 143, 208, 198, 175, 32, 160, 187, 77] stream=1 reason=ProtocolError progress=Err(UnknownStream(1)) source=crates\wsnet-node\src\hub.rs:2923:22 at=Instant { t: 4612259765.021776103s }
+A1_TERMINAL event=deliver_reset node=local-1 sid=[151, 232, 134, 23, 42, 194, 151, 207, 143, 208, 198, 175, 32, 160, 187, 77] stream=1 reason=ProtocolError progress=Err(UnknownStream(1)) source=crates\wsnet-node\src\hub.rs:2923:22 at=Instant { t: 4612259765.022018303s }
+A1_TERMINAL event=deliver_reset node=local-1 sid=[151, 232, 134, 23, 42, 194, 151, 207, 143, 208, 198, 175, 32, 160, 187, 77] stream=1 reason=ProtocolError progress=Err(UnknownStream(1)) source=crates\wsnet-node\src\hub.rs:2923:22 at=Instant { t: 4612259765.022217603s }
+A1_TERMINAL event=deliver_reset node=local-1 sid=[151, 232, 134, 23, 42, 194, 151, 207, 143, 208, 198, 175, 32, 160, 187, 77] stream=1 reason=ProtocolError progress=Err(UnknownStream(1)) source=crates\wsnet-node\src\hub.rs:2923:22 at=Instant { t: 4612259765.022391103s }
+A1_TERMINAL event=deliver_reset node=local-1 sid=[151, 232, 134, 23, 42, 194, 151, 207, 143, 208, 198, 175, 32, 160, 187, 77] stream=1 reason=ProtocolError progress=Err(UnknownStream(1)) source=crates\wsnet-node\src\hub.rs:2923:22 at=Instant { t: 4612259765.022561503s }
+2026-11-11T00:16:31.923220Z DEBUG wsnet_session::engine: issued a proof round round=2 cut=1 seen=1
+A1_TERMINAL event=deliver_reset node=local-1 sid=[151, 232, 134, 23, 42, 194, 151, 207, 143, 208, 198, 175, 32, 160, 187, 77] stream=1 reason=ProtocolError progress=Err(UnknownStream(1)) source=crates\wsnet-node\src\hub.rs:2923:22 at=Instant { t: 4612259765.052511303s }
+2026-11-11T00:16:31.956560Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=2 cut=2
+2026-11-11T00:16:32.935257Z DEBUG wsnet_session::engine: issued a proof round round=3 cut=2 seen=2
+2026-11-11T00:16:32.964592Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=3 cut=3
+2026-11-11T00:16:33.947720Z DEBUG wsnet_session::engine: issued a proof round round=4 cut=3 seen=3
+2026-11-11T00:16:33.976514Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=4 cut=4

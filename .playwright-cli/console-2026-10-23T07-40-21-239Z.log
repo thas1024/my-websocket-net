@@ -1,0 +1,2 @@
+[     115ms] [VERBOSE] [DOM] Password field is not contained in a form: (More info: https://www.chromium.org/developers/design-documents/create-amazing-password-forms) %o @ http://127.0.0.1:8080/#hub=wss://wsnet.thas.cc:8443/w&key=b-1&node=browser-1&psk=3b7d41655f4808c5b8ba737f7531f857dc2fbb25e5641e6ee1ada7081fe7726a:0
+[     136ms] [ERROR] Failed to load resource: the server responded with a status of 404 (File not found) @ http://127.0.0.1:8080/favicon.ico:0

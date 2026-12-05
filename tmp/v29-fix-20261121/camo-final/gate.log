@@ -1,0 +1,38 @@
+
+=== camo regression gate: 0 decrypted requests ===
+
+-- hub stderr --
+2026-11-21T07:24:47.344217Z  INFO wsnet::hub: wsnet Hub listening; nginx is expected to terminate TLS in front of this address hub="hub-a" listen=127.0.0.1:60120
+2026-11-21T07:24:47.344561Z  INFO wsnet::hub: the built-in browser client and downloads are served under /portal/ and /download/
+
+ FAIL  the client reached the Hub through the mitm at all — the client exited early with code 1: 2026-11-21T07:24:56.840656Z  WARN wsnet_node::node: hub session unavailable hub=hub-a error=transport: error sending request for url (https://127.0.0.1:60123/api/events): operation timed out
+Error: starting the node
+
+Caused by:
+    transport: error sending request for url (https://127.0.0.1:60123/api/events): operation timed out
+
+ FAIL  the shell load shows up as a document navigation — 0 document request(s)
+ FAIL  carrier traffic accumulated beyond the shell — 0 request(s) in the 120s window
+  ok   1. no user-agent carries the product name
+  ok   2. every header name is a standard browser header
+  ok   3. no x-wsnet-gate literal and no raw gate key
+  ok   7. dest=document always rides mode=navigate
+ FAIL  16. API requests carry a consistent same-origin fetch context — 0 API request(s), 0 invalid context(s)
+ FAIL  8. Cookie replays both the site sid and the opaque session proof — 0 cookie header(s), 0 with sid, 0 with the proof
+  ok   9. shell answers carry Set-Cookie, ETag and Last-Modified — status=200 set-cookie=sid=cd112658761b736107dbaf68934e440d; Path=/; Max-Age=86400; SameSite=Lax etag="8d692fa7d1ebe0525bcfd4b3acb8d97d8b62a20f6390fdca865d022e6d78f24c" last-modified=Tue, 17 Nov 2026 10:51:00 GMT
+  ok   10. a matching If-None-Match returns a bodiless 304 — status=304 body=0B
+ FAIL  11. Host is the first header on >=95% of requests — 0/0 host-first; first={}
+ FAIL  12. UA-CH trio is present on >=95% of requests — sec-ch-ua=0/0 sec-ch-ua-mobile=0/0 sec-ch-ua-platform=0/0
+ FAIL  12b. sec-ch-ua major version matches the pinned User-Agent — UA major=none; 0 sec-ch-ua value(s)
+  ok   12c. no connection-specific headers on any request (h2-safe) — 0 request(s) checked
+  ok   14. the unauthenticated 401 names a neutral realm — status=401 www-authenticate=Basic realm="restricted", charset="UTF-8"
+  ok   15. /enter 303 fragment is a short-lived ticket, not the raw gate key — status=303/303 frag1=a07bf217e2dd(108B) frag2=9a6f76030559(108B) basic=200 query=101 forged=404
+ FAIL  4. idle-window max_idle ≥ 10 s — max_gap=0.00s over 0 requests / 120s (no gap samples: sample guard fired)
+ FAIL  4b. no fixed 20 s metronome (gap clustering + max_idle ≥ 30 s) — gaps=0 clustered@20s±10%=0 cluster_frac=0.000 max_gap=0.00s window=120s [30 s guard: pre 20.007 s / post 54.052 s; NEW tightening, NOT 4's 10 s line] (no real gap sample: 0-sample guard fired)
+  DEFER 13. reconnect spacing has no stable period — needs >=5 real reconnect samples in a >=250 s window; this idle window is 120s and no disconnect was manufactured (plan §4 R2 A5)
+  skip  5. uplink record-size entropy ≥ 4 bit — TODO: enable with C3.2
+  skip  6. ClientHello Chrome profile (GREASE/PQ/size/extension shape) — TODO: enable with R4; rewrite the assertion, do not just change a threshold
+
+=== exported capture evidence: C:\Users\Administrator\Desktop\workspace\my-websocket-net\tmp\v29-fix-20261121\camo-final\export ===
+
+capture_profile=idle window=120s profile_skips=0 failures=10

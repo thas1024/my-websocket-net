@@ -1,0 +1,4 @@
+    Checking wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+    Checking wsnet-web v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-web)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 32.17s
+NATIVE_EXIT=0

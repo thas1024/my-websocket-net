@@ -1,0 +1,108 @@
+{
+  "phases": [
+    {
+      "name": "browser-baseline",
+      "start": 1794214027.579,
+      "end": 1794214074.826
+    },
+    {
+      "name": "client-startup",
+      "start": 1794214074.826,
+      "end": 1794214075.87
+    },
+    {
+      "name": "client-idle",
+      "start": 1794214075.87,
+      "end": 1794214196.631
+    },
+    {
+      "name": "client-active-success-v2",
+      "start": 1794214196.77661,
+      "end": 1794214317.0238473
+    }
+  ],
+  "kind": "same-executor-live-acceptance",
+  "browserExit": 0,
+  "clientPid": 7836,
+  "initialStatus": {
+    "counters": {
+      "bytes_received": null,
+      "bytes_sent": null,
+      "control_requests": 1,
+      "forwards_active": 0,
+      "services_published": 0,
+      "streams_open": 0
+    },
+    "daemon": "running",
+    "endpoint": "wsnet-control-Administrator",
+    "hubs": [
+      {
+        "hub_id": "hub-a",
+        "state": "ready"
+      }
+    ],
+    "node_id": "local-1",
+    "schema": "wsnet.status/v1",
+    "unavailable": [
+      "counters.bytes_sent",
+      "counters.bytes_received"
+    ],
+    "unavailable_reason": "no carrier byte accounting producer in this build",
+    "uptime_secs": 0
+  },
+  "afterIdle": {
+    "counters": {
+      "bytes_received": null,
+      "bytes_sent": null,
+      "control_requests": 2,
+      "forwards_active": 0,
+      "services_published": 0,
+      "streams_open": 0
+    },
+    "daemon": "running",
+    "endpoint": "wsnet-control-Administrator",
+    "hubs": [
+      {
+        "hub_id": "hub-a",
+        "state": "ready"
+      }
+    ],
+    "node_id": "local-1",
+    "schema": "wsnet.status/v1",
+    "unavailable": [
+      "counters.bytes_sent",
+      "counters.bytes_received"
+    ],
+    "unavailable_reason": "no carrier byte accounting producer in this build",
+    "uptime_secs": 121
+  },
+  "businessExit": 0,
+  "finalStatus": {
+    "counters": {
+      "bytes_received": null,
+      "bytes_sent": null,
+      "control_requests": 3,
+      "forwards_active": 0,
+      "services_published": 0,
+      "streams_open": 0
+    },
+    "daemon": "running",
+    "endpoint": "wsnet-control-Administrator",
+    "hubs": [
+      {
+        "hub_id": "hub-a",
+        "state": "ready"
+      }
+    ],
+    "node_id": "local-1",
+    "schema": "wsnet.status/v1",
+    "unavailable": [
+      "counters.bytes_sent",
+      "counters.bytes_received"
+    ],
+    "unavailable_reason": "no carrier byte accounting producer in this build",
+    "uptime_secs": 244
+  },
+  "passed": true,
+  "ended": 1794214320.078
+}

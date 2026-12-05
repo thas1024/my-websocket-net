@@ -1,0 +1,8 @@
+# Vault
+# File contents are private per account, so nothing under /b/ is indexable.
+User-agent: *
+Disallow: /b/
+Disallow: /share/
+Allow: /
+
+Sitemap: /sitemap.xml

@@ -1,0 +1,17 @@
+{"stage": "h1-parallel-and-h2-idle-started", "at": 1794232349.7880328}
+{"stage": "h1-parallel-completed", "at": 1794232470.429455, "requests": 82}
+{"stage": "h2-business-1-started", "at": 1794232470.4320931}
+{"stage": "h2-business-1-completed", "at": 1794232591.1011007, "native": 0, "requests": 41, "seconds": 120.03259491920471, "bad_samples": 0}
+{"stage": "h2-business-2-started", "at": 1794232591.103166}
+{"stage": "h2-business-2-completed", "at": 1794232711.7134569, "native": 0, "requests": 41, "seconds": 120.0362389087677, "bad_samples": 0}
+{"stage": "h2-business-3-started", "at": 1794232711.7165134}
+{"stage": "h2-business-3-completed", "at": 1794232832.196059, "native": 0, "requests": 41, "seconds": 120.0321683883667, "bad_samples": 0}
+{"stage": "h2-business-4-started", "at": 1794232832.200165}
+{"stage": "h2-business-4-completed", "at": 1794232952.520273, "native": 0, "requests": 41, "seconds": 120.03227853775024, "bad_samples": 0}
+{"stage": "h2-business-5-started", "at": 1794232952.5243597}
+{"stage": "h2-business-5-completed", "at": 1794233072.7831833, "native": 0, "requests": 41, "seconds": 120.03342986106873, "bad_samples": 0}
+{"stage": "waiting-h2-natural-900s-expiry", "at": 1794233072.7888055}
+{"stage": "h2-natural-rollover-completed", "at": 1794233251.2910903, "seconds": 902.3698091506958}
+{"stage": "h2-business-after-rollover-started", "at": 1794233251.3016212}
+{"stage": "h2-business-after-rollover-completed", "at": 1794233371.57568, "native": 0, "requests": 41, "seconds": 120.03196835517883, "bad_samples": 0}
+{"stage": "finished", "at": 1794233374.7659702, "passed": true, "error": null}

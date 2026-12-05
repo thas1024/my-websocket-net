@@ -1,0 +1,1 @@
+PowerShell CommandNotFound: ../.tools/git/bin/bash.exe. Native build did not execute; previous LASTEXITCODE=0 was stale and is invalid.

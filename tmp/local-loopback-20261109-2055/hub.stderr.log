@@ -1,0 +1,851 @@
+2026-11-09T12:59:57.201202Z  INFO wsnet::hub: wsnet Hub listening; nginx is expected to terminate TLS in front of this address hub="loopback-hub" listen=127.0.0.1:28443
+2026-11-09T12:59:57.206945Z  INFO wsnet::hub: the built-in browser client and downloads are served under /portal/ and /download/
+2026-11-09T12:59:57.209227Z  INFO wsnet::hub: the management page is served here; it is not reachable from the client port address=127.0.0.1:28446
+2026-11-09T12:59:57.210585Z  INFO wsnet_hub::admin: the management page is listening; it is a separate port with a separate credential admin=Some(127.0.0.1:28446)
+2026-11-09T12:59:57.215527Z DEBUG wsnet_hub::hub: session authenticated node=loopback-client session=9391bdd47f296081e0a15ac7824ff6b3
+2026-11-09T12:59:57.219936Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=loopback-client winner_attempt=9dbe96367c4e7730297b7368db6f95c2 group=a61f6af96f44942f17f5334acbcce554
+2026-11-09T12:59:57.461407Z DEBUG wsnet_session::engine: issued a proof round round=1 cut=0 seen=0
+2026-11-09T12:59:57.464999Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=1 cut=1
+2026-11-09T12:59:58.461042Z DEBUG wsnet_session::engine: issued a proof round round=2 cut=1 seen=1
+2026-11-09T12:59:58.465383Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=2 cut=2
+2026-11-09T12:59:59.710117Z DEBUG wsnet_session::engine: issued a proof round round=3 cut=2 seen=2
+2026-11-09T12:59:59.713433Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=3 cut=3
+2026-11-09T13:00:00.710063Z DEBUG wsnet_session::engine: issued a proof round round=4 cut=3 seen=3
+2026-11-09T13:00:00.713297Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=4 cut=4
+2026-11-09T13:00:01.710332Z DEBUG wsnet_session::engine: issued a proof round round=5 cut=4 seen=4
+2026-11-09T13:00:01.715083Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=5 cut=5
+2026-11-09T13:03:21.979146Z DEBUG wsnet_session::engine: issued a proof round round=6 cut=5 seen=5
+2026-11-09T13:03:21.982937Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=6 cut=6
+2026-11-09T13:03:22.979007Z DEBUG wsnet_session::engine: issued a proof round round=7 cut=6 seen=6
+2026-11-09T13:03:22.982583Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=7 cut=7
+2026-11-09T13:03:23.978933Z DEBUG wsnet_session::engine: issued a proof round round=8 cut=7 seen=7
+2026-11-09T13:03:23.982048Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=8 cut=8
+2026-11-09T13:03:25.228889Z DEBUG wsnet_session::engine: issued a proof round round=9 cut=8 seen=8
+2026-11-09T13:03:25.231784Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=9 cut=9
+2026-11-09T13:03:26.229554Z DEBUG wsnet_session::engine: issued a proof round round=10 cut=9 seen=9
+2026-11-09T13:03:26.232884Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=10 cut=10
+2026-11-09T13:03:27.978326Z DEBUG wsnet_session::engine: issued a proof round round=11 cut=10 seen=10
+2026-11-09T13:03:27.982942Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=11 cut=11
+2026-11-09T13:03:28.978980Z DEBUG wsnet_session::engine: issued a proof round round=12 cut=11 seen=11
+2026-11-09T13:03:28.985551Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=12 cut=12
+2026-11-09T13:03:29.979514Z DEBUG wsnet_session::engine: issued a proof round round=13 cut=12 seen=12
+2026-11-09T13:03:29.984537Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=13 cut=13
+2026-11-09T13:03:31.228860Z DEBUG wsnet_session::engine: issued a proof round round=14 cut=13 seen=13
+2026-11-09T13:03:31.233994Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=14 cut=14
+2026-11-09T13:03:32.229241Z DEBUG wsnet_session::engine: issued a proof round round=15 cut=14 seen=14
+2026-11-09T13:03:32.232571Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=15 cut=15
+2026-11-09T13:03:33.978442Z DEBUG wsnet_session::engine: issued a proof round round=16 cut=15 seen=15
+2026-11-09T13:03:33.981831Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=16 cut=16
+2026-11-09T13:03:34.978974Z DEBUG wsnet_session::engine: issued a proof round round=17 cut=16 seen=16
+2026-11-09T13:03:34.982040Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=17 cut=17
+2026-11-09T13:03:36.228746Z DEBUG wsnet_session::engine: issued a proof round round=18 cut=17 seen=17
+2026-11-09T13:03:36.233618Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=18 cut=18
+2026-11-09T13:03:37.228246Z DEBUG wsnet_session::engine: issued a proof round round=19 cut=18 seen=18
+2026-11-09T13:03:37.232416Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=19 cut=19
+2026-11-09T13:03:38.228670Z DEBUG wsnet_session::engine: issued a proof round round=20 cut=19 seen=19
+2026-11-09T13:03:38.232706Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=20 cut=20
+2026-11-09T13:03:39.979097Z DEBUG wsnet_session::engine: issued a proof round round=21 cut=20 seen=20
+2026-11-09T13:03:39.982796Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=21 cut=21
+2026-11-09T13:03:40.979009Z DEBUG wsnet_session::engine: issued a proof round round=22 cut=21 seen=21
+2026-11-09T13:03:40.982213Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=22 cut=22
+2026-11-09T13:03:41.978961Z DEBUG wsnet_session::engine: issued a proof round round=23 cut=22 seen=22
+2026-11-09T13:03:41.981932Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=23 cut=23
+2026-11-09T13:03:42.978909Z DEBUG wsnet_session::engine: issued a proof round round=24 cut=23 seen=23
+2026-11-09T13:03:42.981825Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=24 cut=24
+2026-11-09T13:03:43.979115Z DEBUG wsnet_session::engine: issued a proof round round=25 cut=24 seen=24
+2026-11-09T13:03:43.983056Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=25 cut=25
+2026-11-09T13:03:45.979377Z DEBUG wsnet_session::engine: issued a proof round round=26 cut=25 seen=25
+2026-11-09T13:03:45.982888Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=26 cut=26
+2026-11-09T13:03:47.229181Z DEBUG wsnet_session::engine: issued a proof round round=27 cut=26 seen=26
+2026-11-09T13:03:47.231923Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=27 cut=27
+2026-11-09T13:03:48.479231Z DEBUG wsnet_session::engine: issued a proof round round=28 cut=27 seen=27
+2026-11-09T13:03:48.482119Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=28 cut=28
+2026-11-09T13:03:49.478861Z DEBUG wsnet_session::engine: issued a proof round round=29 cut=28 seen=28
+2026-11-09T13:03:49.481973Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=29 cut=29
+2026-11-09T13:03:50.478811Z DEBUG wsnet_session::engine: issued a proof round round=30 cut=29 seen=29
+2026-11-09T13:03:50.481872Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=30 cut=30
+2026-11-09T13:03:51.979427Z DEBUG wsnet_session::engine: issued a proof round round=31 cut=30 seen=30
+2026-11-09T13:03:51.982618Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=31 cut=31
+2026-11-09T13:03:52.978814Z DEBUG wsnet_session::engine: issued a proof round round=32 cut=31 seen=31
+2026-11-09T13:03:53.027008Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=32 cut=32
+2026-11-09T13:03:53.979189Z DEBUG wsnet_session::engine: issued a proof round round=33 cut=32 seen=32
+2026-11-09T13:03:53.982794Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=33 cut=33
+2026-11-09T13:03:54.979176Z DEBUG wsnet_session::engine: issued a proof round round=34 cut=33 seen=33
+2026-11-09T13:03:54.983583Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=34 cut=34
+2026-11-09T13:03:55.978984Z DEBUG wsnet_session::engine: issued a proof round round=35 cut=34 seen=34
+2026-11-09T13:03:55.987814Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=35 cut=35
+2026-11-09T13:03:57.978886Z DEBUG wsnet_session::engine: issued a proof round round=36 cut=35 seen=35
+2026-11-09T13:03:57.984357Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=36 cut=36
+2026-11-09T13:03:58.979028Z DEBUG wsnet_session::engine: issued a proof round round=37 cut=36 seen=36
+2026-11-09T13:03:58.982174Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=37 cut=37
+2026-11-09T13:04:00.229648Z DEBUG wsnet_session::engine: issued a proof round round=38 cut=37 seen=37
+2026-11-09T13:04:00.233029Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=38 cut=38
+2026-11-09T13:04:01.478438Z DEBUG wsnet_session::engine: issued a proof round round=39 cut=38 seen=38
+2026-11-09T13:04:01.481510Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=39 cut=39
+2026-11-09T13:04:02.479354Z DEBUG wsnet_session::engine: issued a proof round round=40 cut=39 seen=39
+2026-11-09T13:04:02.482731Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=40 cut=40
+2026-11-09T13:04:03.978324Z DEBUG wsnet_session::engine: issued a proof round round=41 cut=40 seen=40
+2026-11-09T13:04:03.982618Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=41 cut=41
+2026-11-09T13:04:04.978761Z DEBUG wsnet_session::engine: issued a proof round round=42 cut=41 seen=41
+2026-11-09T13:04:04.981983Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=42 cut=42
+2026-11-09T13:04:05.979280Z DEBUG wsnet_session::engine: issued a proof round round=43 cut=42 seen=42
+2026-11-09T13:04:05.983248Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=43 cut=43
+2026-11-09T13:04:06.979223Z DEBUG wsnet_session::engine: issued a proof round round=44 cut=43 seen=43
+2026-11-09T13:04:06.982800Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=44 cut=44
+2026-11-09T13:04:08.229263Z DEBUG wsnet_session::engine: issued a proof round round=45 cut=44 seen=44
+2026-11-09T13:04:08.232495Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=45 cut=45
+2026-11-09T13:04:09.979583Z DEBUG wsnet_session::engine: issued a proof round round=46 cut=45 seen=45
+2026-11-09T13:04:09.982843Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=46 cut=46
+2026-11-09T13:04:10.979205Z DEBUG wsnet_session::engine: issued a proof round round=47 cut=46 seen=46
+2026-11-09T13:04:10.984050Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=47 cut=47
+2026-11-09T13:04:11.978813Z DEBUG wsnet_session::engine: issued a proof round round=48 cut=47 seen=47
+2026-11-09T13:04:11.981942Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=48 cut=48
+2026-11-09T13:04:12.979161Z DEBUG wsnet_session::engine: issued a proof round round=49 cut=48 seen=48
+2026-11-09T13:04:12.982201Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=49 cut=49
+2026-11-09T13:04:13.979135Z DEBUG wsnet_session::engine: issued a proof round round=50 cut=49 seen=49
+2026-11-09T13:04:13.982707Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=50 cut=50
+2026-11-09T13:04:15.978452Z DEBUG wsnet_session::engine: issued a proof round round=51 cut=50 seen=50
+2026-11-09T13:04:15.982858Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=51 cut=51
+2026-11-09T13:04:16.979096Z DEBUG wsnet_session::engine: issued a proof round round=52 cut=51 seen=51
+2026-11-09T13:04:16.982574Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=52 cut=52
+2026-11-09T13:04:17.978821Z DEBUG wsnet_session::engine: issued a proof round round=53 cut=52 seen=52
+2026-11-09T13:04:17.984092Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=53 cut=53
+2026-11-09T13:04:18.978998Z DEBUG wsnet_session::engine: issued a proof round round=54 cut=53 seen=53
+2026-11-09T13:04:18.982530Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=54 cut=54
+2026-11-09T13:04:19.979506Z DEBUG wsnet_session::engine: issued a proof round round=55 cut=54 seen=54
+2026-11-09T13:04:19.983175Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=55 cut=55
+2026-11-09T13:04:21.979299Z DEBUG wsnet_session::engine: issued a proof round round=56 cut=55 seen=55
+2026-11-09T13:04:21.982512Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=56 cut=56
+2026-11-09T13:04:22.979663Z DEBUG wsnet_session::engine: issued a proof round round=57 cut=56 seen=56
+2026-11-09T13:04:22.982549Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=57 cut=57
+2026-11-09T13:04:24.229016Z DEBUG wsnet_session::engine: issued a proof round round=58 cut=57 seen=57
+2026-11-09T13:04:24.232804Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=58 cut=58
+2026-11-09T13:04:25.229028Z DEBUG wsnet_session::engine: issued a proof round round=59 cut=58 seen=58
+2026-11-09T13:04:25.232523Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=59 cut=59
+2026-11-09T13:04:26.478996Z DEBUG wsnet_session::engine: issued a proof round round=60 cut=59 seen=59
+2026-11-09T13:04:26.482257Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=60 cut=60
+2026-11-09T13:04:27.979106Z DEBUG wsnet_session::engine: issued a proof round round=61 cut=60 seen=60
+2026-11-09T13:04:27.982819Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=61 cut=61
+2026-11-09T13:04:28.979069Z DEBUG wsnet_session::engine: issued a proof round round=62 cut=61 seen=61
+2026-11-09T13:04:28.982527Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=62 cut=62
+2026-11-09T13:04:29.979023Z DEBUG wsnet_session::engine: issued a proof round round=63 cut=62 seen=62
+2026-11-09T13:04:29.982363Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=63 cut=63
+2026-11-09T13:04:31.228345Z DEBUG wsnet_session::engine: issued a proof round round=64 cut=63 seen=63
+2026-11-09T13:04:31.232165Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=64 cut=64
+2026-11-09T13:04:32.229619Z DEBUG wsnet_session::engine: issued a proof round round=65 cut=64 seen=64
+2026-11-09T13:04:32.234784Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=65 cut=65
+2026-11-09T13:04:33.979474Z DEBUG wsnet_session::engine: issued a proof round round=66 cut=65 seen=65
+2026-11-09T13:04:33.982939Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=66 cut=66
+2026-11-09T13:04:34.978853Z DEBUG wsnet_session::engine: issued a proof round round=67 cut=66 seen=66
+2026-11-09T13:04:34.983199Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=67 cut=67
+2026-11-09T13:04:36.229145Z DEBUG wsnet_session::engine: issued a proof round round=68 cut=67 seen=67
+2026-11-09T13:04:36.232209Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=68 cut=68
+2026-11-09T13:04:37.229440Z DEBUG wsnet_session::engine: issued a proof round round=69 cut=68 seen=68
+2026-11-09T13:04:37.232628Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=69 cut=69
+2026-11-09T13:04:38.478424Z DEBUG wsnet_session::engine: issued a proof round round=70 cut=69 seen=69
+2026-11-09T13:04:38.488614Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=70 cut=70
+2026-11-09T13:04:39.979090Z DEBUG wsnet_session::engine: issued a proof round round=71 cut=70 seen=70
+2026-11-09T13:04:39.982553Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=71 cut=71
+2026-11-09T13:04:40.979782Z DEBUG wsnet_session::engine: issued a proof round round=72 cut=71 seen=71
+2026-11-09T13:04:40.983026Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=72 cut=72
+2026-11-09T13:04:41.979685Z DEBUG wsnet_session::engine: issued a proof round round=73 cut=72 seen=72
+2026-11-09T13:04:41.983139Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=73 cut=73
+2026-11-09T13:04:42.978978Z DEBUG wsnet_session::engine: issued a proof round round=74 cut=73 seen=73
+2026-11-09T13:04:42.982114Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=74 cut=74
+2026-11-09T13:04:43.979422Z DEBUG wsnet_session::engine: issued a proof round round=75 cut=74 seen=74
+2026-11-09T13:04:43.982969Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=75 cut=75
+2026-11-09T13:04:45.979306Z DEBUG wsnet_session::engine: issued a proof round round=76 cut=75 seen=75
+2026-11-09T13:04:45.983131Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=76 cut=76
+2026-11-09T13:04:46.979537Z DEBUG wsnet_session::engine: issued a proof round round=77 cut=76 seen=76
+2026-11-09T13:04:46.983043Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=77 cut=77
+2026-11-09T13:04:47.978904Z DEBUG wsnet_session::engine: issued a proof round round=78 cut=77 seen=77
+2026-11-09T13:04:47.982517Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=78 cut=78
+2026-11-09T13:04:48.979151Z DEBUG wsnet_session::engine: issued a proof round round=79 cut=78 seen=78
+2026-11-09T13:04:48.982352Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=79 cut=79
+2026-11-09T13:04:50.228964Z DEBUG wsnet_session::engine: issued a proof round round=80 cut=79 seen=79
+2026-11-09T13:04:50.232058Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=80 cut=80
+2026-11-09T13:04:51.978935Z DEBUG wsnet_session::engine: issued a proof round round=81 cut=80 seen=80
+2026-11-09T13:04:51.984369Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=81 cut=81
+2026-11-09T13:04:53.228730Z DEBUG wsnet_session::engine: issued a proof round round=82 cut=81 seen=81
+2026-11-09T13:04:53.235900Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=82 cut=82
+2026-11-09T13:04:54.228863Z DEBUG wsnet_session::engine: issued a proof round round=83 cut=82 seen=82
+2026-11-09T13:04:54.232270Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=83 cut=83
+2026-11-09T13:04:55.478912Z DEBUG wsnet_session::engine: issued a proof round round=84 cut=83 seen=83
+2026-11-09T13:04:55.481949Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=84 cut=84
+2026-11-09T13:04:56.729106Z DEBUG wsnet_session::engine: issued a proof round round=85 cut=84 seen=84
+2026-11-09T13:04:56.732512Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=85 cut=85
+2026-11-09T13:04:57.978645Z DEBUG wsnet_session::engine: issued a proof round round=86 cut=85 seen=85
+2026-11-09T13:04:57.982182Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=86 cut=86
+2026-11-09T13:04:58.978615Z DEBUG wsnet_session::engine: issued a proof round round=87 cut=86 seen=86
+2026-11-09T13:04:58.981523Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=87 cut=87
+2026-11-09T13:04:59.979745Z DEBUG wsnet_session::engine: issued a proof round round=88 cut=87 seen=87
+2026-11-09T13:04:59.984348Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=88 cut=88
+2026-11-09T13:05:01.228937Z DEBUG wsnet_session::engine: issued a proof round round=89 cut=88 seen=88
+2026-11-09T13:05:01.231773Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=89 cut=89
+2026-11-09T13:05:02.229753Z DEBUG wsnet_session::engine: issued a proof round round=90 cut=89 seen=89
+2026-11-09T13:05:02.232955Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=90 cut=90
+2026-11-09T13:05:03.979038Z DEBUG wsnet_session::engine: issued a proof round round=91 cut=90 seen=90
+2026-11-09T13:05:03.982630Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=91 cut=91
+2026-11-09T13:05:05.228659Z DEBUG wsnet_session::engine: issued a proof round round=92 cut=91 seen=91
+2026-11-09T13:05:05.231495Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=92 cut=92
+2026-11-09T13:05:06.229708Z DEBUG wsnet_session::engine: issued a proof round round=93 cut=92 seen=92
+2026-11-09T13:05:06.233201Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=93 cut=93
+2026-11-09T13:05:07.479428Z DEBUG wsnet_session::engine: issued a proof round round=94 cut=93 seen=93
+2026-11-09T13:05:07.482484Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=94 cut=94
+2026-11-09T13:05:08.479298Z DEBUG wsnet_session::engine: issued a proof round round=95 cut=94 seen=94
+2026-11-09T13:05:08.482402Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=95 cut=95
+2026-11-09T13:05:09.979289Z DEBUG wsnet_session::engine: issued a proof round round=96 cut=95 seen=95
+2026-11-09T13:05:09.983245Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=96 cut=96
+2026-11-09T13:05:10.979153Z DEBUG wsnet_session::engine: issued a proof round round=97 cut=96 seen=96
+2026-11-09T13:05:10.988637Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=97 cut=97
+2026-11-09T13:05:12.229183Z DEBUG wsnet_session::engine: issued a proof round round=98 cut=97 seen=97
+2026-11-09T13:05:12.232242Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=98 cut=98
+2026-11-09T13:05:13.228930Z DEBUG wsnet_session::engine: issued a proof round round=99 cut=98 seen=98
+2026-11-09T13:05:13.233062Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=99 cut=99
+2026-11-09T13:05:14.229208Z DEBUG wsnet_session::engine: issued a proof round round=100 cut=99 seen=99
+2026-11-09T13:05:14.232739Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=100 cut=100
+2026-11-09T13:05:15.978847Z DEBUG wsnet_session::engine: issued a proof round round=101 cut=100 seen=100
+2026-11-09T13:05:15.982671Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=101 cut=101
+2026-11-09T13:05:16.979287Z DEBUG wsnet_session::engine: issued a proof round round=102 cut=101 seen=101
+2026-11-09T13:05:16.982479Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=102 cut=102
+2026-11-09T13:05:18.228893Z DEBUG wsnet_session::engine: issued a proof round round=103 cut=102 seen=102
+2026-11-09T13:05:18.231795Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=103 cut=103
+2026-11-09T13:05:19.478664Z DEBUG wsnet_session::engine: issued a proof round round=104 cut=103 seen=103
+2026-11-09T13:05:19.481794Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=104 cut=104
+2026-11-09T13:05:20.479432Z DEBUG wsnet_session::engine: issued a proof round round=105 cut=104 seen=104
+2026-11-09T13:05:20.482667Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=105 cut=105
+2026-11-09T13:05:21.978618Z DEBUG wsnet_session::engine: issued a proof round round=106 cut=105 seen=105
+2026-11-09T13:05:21.984180Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=106 cut=106
+2026-11-09T13:05:22.979267Z DEBUG wsnet_session::engine: issued a proof round round=107 cut=106 seen=106
+2026-11-09T13:05:22.982292Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=107 cut=107
+2026-11-09T13:05:23.978862Z DEBUG wsnet_session::engine: issued a proof round round=108 cut=107 seen=107
+2026-11-09T13:05:23.982317Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=108 cut=108
+2026-11-09T13:05:25.228610Z DEBUG wsnet_session::engine: issued a proof round round=109 cut=108 seen=108
+2026-11-09T13:05:25.232554Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=109 cut=109
+2026-11-09T13:05:26.229640Z DEBUG wsnet_session::engine: issued a proof round round=110 cut=109 seen=109
+2026-11-09T13:05:26.234764Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=110 cut=110
+2026-11-09T13:05:27.229211Z DEBUG wsnet_session::engine: issued a proof round round=111 cut=110 seen=110
+2026-11-09T13:05:27.237968Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=111 cut=111
+2026-11-09T13:05:28.478974Z DEBUG wsnet_session::engine: issued a proof round round=112 cut=111 seen=111
+2026-11-09T13:05:28.482238Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=112 cut=112
+2026-11-09T13:05:29.479054Z DEBUG wsnet_session::engine: issued a proof round round=113 cut=112 seen=112
+2026-11-09T13:05:29.482525Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=113 cut=113
+2026-11-09T13:05:30.729342Z DEBUG wsnet_session::engine: issued a proof round round=114 cut=113 seen=113
+2026-11-09T13:05:30.732711Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=114 cut=114
+2026-11-09T13:05:31.729270Z DEBUG wsnet_session::engine: issued a proof round round=115 cut=114 seen=114
+2026-11-09T13:05:31.732774Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=115 cut=115
+2026-11-09T13:05:32.978866Z DEBUG wsnet_session::engine: issued a proof round round=116 cut=115 seen=115
+2026-11-09T13:05:32.982478Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=116 cut=116
+2026-11-09T13:05:34.479219Z DEBUG wsnet_session::engine: issued a proof round round=117 cut=116 seen=116
+2026-11-09T13:05:34.482983Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=117 cut=117
+2026-11-09T13:05:35.729103Z DEBUG wsnet_session::engine: issued a proof round round=118 cut=117 seen=117
+2026-11-09T13:05:35.732364Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=118 cut=118
+2026-11-09T13:05:36.729064Z DEBUG wsnet_session::engine: issued a proof round round=119 cut=118 seen=118
+2026-11-09T13:05:36.732347Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=119 cut=119
+2026-11-09T13:05:37.729122Z DEBUG wsnet_session::engine: issued a proof round round=120 cut=119 seen=119
+2026-11-09T13:05:37.732189Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=120 cut=120
+2026-11-09T13:05:38.979457Z DEBUG wsnet_session::engine: issued a proof round round=121 cut=120 seen=120
+2026-11-09T13:05:38.983069Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=121 cut=121
+2026-11-09T13:05:40.479639Z DEBUG wsnet_session::engine: issued a proof round round=122 cut=121 seen=121
+2026-11-09T13:05:40.483309Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=122 cut=122
+2026-11-09T13:05:41.478927Z DEBUG wsnet_session::engine: issued a proof round round=123 cut=122 seen=122
+2026-11-09T13:05:41.507938Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=123 cut=123
+2026-11-09T13:05:42.478952Z DEBUG wsnet_session::engine: issued a proof round round=124 cut=123 seen=123
+2026-11-09T13:05:42.482384Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=124 cut=124
+2026-11-09T13:05:43.728455Z DEBUG wsnet_session::engine: issued a proof round round=125 cut=124 seen=124
+2026-11-09T13:05:43.737945Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=125 cut=125
+2026-11-09T13:05:44.729148Z DEBUG wsnet_session::engine: issued a proof round round=126 cut=125 seen=125
+2026-11-09T13:05:44.732718Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=126 cut=126
+2026-11-09T13:05:46.478110Z DEBUG wsnet_session::engine: issued a proof round round=127 cut=126 seen=126
+2026-11-09T13:05:46.481587Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=127 cut=127
+2026-11-09T13:05:47.478666Z DEBUG wsnet_session::engine: issued a proof round round=128 cut=127 seen=127
+2026-11-09T13:05:47.483452Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=128 cut=128
+2026-11-09T13:05:48.479033Z DEBUG wsnet_session::engine: issued a proof round round=129 cut=128 seen=128
+2026-11-09T13:05:48.481765Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=129 cut=129
+2026-11-09T13:05:49.479009Z DEBUG wsnet_session::engine: issued a proof round round=130 cut=129 seen=129
+2026-11-09T13:05:49.482890Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=130 cut=130
+2026-11-09T13:05:50.484606Z DEBUG wsnet_session::engine: issued a proof round round=131 cut=130 seen=130
+2026-11-09T13:05:50.487891Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=131 cut=131
+2026-11-09T13:05:52.484802Z DEBUG wsnet_session::engine: issued a proof round round=132 cut=131 seen=131
+2026-11-09T13:05:52.488088Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=132 cut=132
+2026-11-09T13:05:53.484729Z DEBUG wsnet_session::engine: issued a proof round round=133 cut=132 seen=132
+2026-11-09T13:05:53.492207Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=133 cut=133
+2026-11-09T13:05:54.484808Z DEBUG wsnet_session::engine: issued a proof round round=134 cut=133 seen=133
+2026-11-09T13:05:54.488163Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=134 cut=134
+2026-11-09T13:05:55.484900Z DEBUG wsnet_session::engine: issued a proof round round=135 cut=134 seen=134
+2026-11-09T13:05:55.488178Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=135 cut=135
+2026-11-09T13:05:56.484391Z DEBUG wsnet_session::engine: issued a proof round round=136 cut=135 seen=135
+2026-11-09T13:05:56.487647Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=136 cut=136
+2026-11-09T13:05:58.485593Z DEBUG wsnet_session::engine: issued a proof round round=137 cut=136 seen=136
+2026-11-09T13:05:58.489431Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=137 cut=137
+2026-11-09T13:05:59.485294Z DEBUG wsnet_session::engine: issued a proof round round=138 cut=137 seen=137
+2026-11-09T13:05:59.489654Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=138 cut=138
+2026-11-09T13:06:00.735072Z DEBUG wsnet_session::engine: issued a proof round round=139 cut=138 seen=138
+2026-11-09T13:06:00.755762Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=139 cut=139
+2026-11-09T13:06:01.735688Z DEBUG wsnet_session::engine: issued a proof round round=140 cut=139 seen=139
+2026-11-09T13:06:01.739071Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=140 cut=140
+2026-11-09T13:06:02.984896Z DEBUG wsnet_session::engine: issued a proof round round=141 cut=140 seen=140
+2026-11-09T13:06:02.988374Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=141 cut=141
+2026-11-09T13:06:04.484459Z DEBUG wsnet_session::engine: issued a proof round round=142 cut=141 seen=141
+2026-11-09T13:06:04.488338Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=142 cut=142
+2026-11-09T13:06:05.485195Z DEBUG wsnet_session::engine: issued a proof round round=143 cut=142 seen=142
+2026-11-09T13:06:05.488470Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=143 cut=143
+2026-11-09T13:06:06.485021Z DEBUG wsnet_session::engine: issued a proof round round=144 cut=143 seen=143
+2026-11-09T13:06:06.493358Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=144 cut=144
+2026-11-09T13:06:07.485791Z DEBUG wsnet_session::engine: issued a proof round round=145 cut=144 seen=144
+2026-11-09T13:06:07.489570Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=145 cut=145
+2026-11-09T13:06:08.485366Z DEBUG wsnet_session::engine: issued a proof round round=146 cut=145 seen=145
+2026-11-09T13:06:08.489164Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=146 cut=146
+2026-11-09T13:06:10.484117Z DEBUG wsnet_session::engine: issued a proof round round=147 cut=146 seen=146
+2026-11-09T13:06:10.487629Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=147 cut=147
+2026-11-09T13:06:11.485312Z DEBUG wsnet_session::engine: issued a proof round round=148 cut=147 seen=147
+2026-11-09T13:06:11.488674Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=148 cut=148
+2026-11-09T13:06:12.485014Z DEBUG wsnet_session::engine: issued a proof round round=149 cut=148 seen=148
+2026-11-09T13:06:12.490188Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=149 cut=149
+2026-11-09T13:06:13.485678Z DEBUG wsnet_session::engine: issued a proof round round=150 cut=149 seen=149
+2026-11-09T13:06:13.489022Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=150 cut=150
+2026-11-09T13:06:14.734461Z DEBUG wsnet_session::engine: issued a proof round round=151 cut=150 seen=150
+2026-11-09T13:06:14.738573Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=151 cut=151
+2026-11-09T13:06:16.485163Z DEBUG wsnet_session::engine: issued a proof round round=152 cut=151 seen=151
+2026-11-09T13:06:16.488255Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=152 cut=152
+2026-11-09T13:06:17.485592Z DEBUG wsnet_session::engine: issued a proof round round=153 cut=152 seen=152
+2026-11-09T13:06:17.489134Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=153 cut=153
+2026-11-09T13:06:18.485204Z DEBUG wsnet_session::engine: issued a proof round round=154 cut=153 seen=153
+2026-11-09T13:06:18.488873Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=154 cut=154
+2026-11-09T13:06:19.734679Z DEBUG wsnet_session::engine: issued a proof round round=155 cut=154 seen=154
+2026-11-09T13:06:19.738104Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=155 cut=155
+2026-11-09T13:06:20.734754Z DEBUG wsnet_session::engine: issued a proof round round=156 cut=155 seen=155
+2026-11-09T13:06:20.737816Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=156 cut=156
+2026-11-09T13:06:22.485160Z DEBUG wsnet_session::engine: issued a proof round round=157 cut=156 seen=156
+2026-11-09T13:06:22.488533Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=157 cut=157
+2026-11-09T13:06:23.485534Z DEBUG wsnet_session::engine: issued a proof round round=158 cut=157 seen=157
+2026-11-09T13:06:23.490072Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=158 cut=158
+2026-11-09T13:06:24.485262Z DEBUG wsnet_session::engine: issued a proof round round=159 cut=158 seen=158
+2026-11-09T13:06:24.488688Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=159 cut=159
+2026-11-09T13:06:25.484956Z DEBUG wsnet_session::engine: issued a proof round round=160 cut=159 seen=159
+2026-11-09T13:06:25.488389Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=160 cut=160
+2026-11-09T13:06:26.485221Z DEBUG wsnet_session::engine: issued a proof round round=161 cut=160 seen=160
+2026-11-09T13:06:26.488698Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=161 cut=161
+2026-11-09T13:06:28.485589Z DEBUG wsnet_session::engine: issued a proof round round=162 cut=161 seen=161
+2026-11-09T13:06:28.488972Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=162 cut=162
+2026-11-09T13:06:29.485070Z DEBUG wsnet_session::engine: issued a proof round round=163 cut=162 seen=162
+2026-11-09T13:06:29.488689Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=163 cut=163
+2026-11-09T13:06:30.485149Z DEBUG wsnet_session::engine: issued a proof round round=164 cut=163 seen=163
+2026-11-09T13:06:30.492504Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=164 cut=164
+2026-11-09T13:06:31.485712Z DEBUG wsnet_session::engine: issued a proof round round=165 cut=164 seen=164
+2026-11-09T13:06:31.492281Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=165 cut=165
+2026-11-09T13:06:32.485323Z DEBUG wsnet_session::engine: issued a proof round round=166 cut=165 seen=165
+2026-11-09T13:06:32.489079Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=166 cut=166
+2026-11-09T13:06:34.485493Z DEBUG wsnet_session::engine: issued a proof round round=167 cut=166 seen=166
+2026-11-09T13:06:34.489138Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=167 cut=167
+2026-11-09T13:06:35.485422Z DEBUG wsnet_session::engine: issued a proof round round=168 cut=167 seen=167
+2026-11-09T13:06:35.488922Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=168 cut=168
+2026-11-09T13:06:36.735658Z DEBUG wsnet_session::engine: issued a proof round round=169 cut=168 seen=168
+2026-11-09T13:06:36.742705Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=169 cut=169
+2026-11-09T13:06:37.734988Z DEBUG wsnet_session::engine: issued a proof round round=170 cut=169 seen=169
+2026-11-09T13:06:37.738355Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=170 cut=170
+2026-11-09T13:06:38.985478Z DEBUG wsnet_session::engine: issued a proof round round=171 cut=170 seen=170
+2026-11-09T13:06:38.989645Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=171 cut=171
+2026-11-09T13:06:40.485508Z DEBUG wsnet_session::engine: issued a proof round round=172 cut=171 seen=171
+2026-11-09T13:06:40.488652Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=172 cut=172
+2026-11-09T13:06:41.735295Z DEBUG wsnet_session::engine: issued a proof round round=173 cut=172 seen=172
+2026-11-09T13:06:41.738677Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=173 cut=173
+2026-11-09T13:06:42.735129Z DEBUG wsnet_session::engine: issued a proof round round=174 cut=173 seen=173
+2026-11-09T13:06:42.738371Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=174 cut=174
+2026-11-09T13:06:43.735792Z DEBUG wsnet_session::engine: issued a proof round round=175 cut=174 seen=174
+2026-11-09T13:06:43.742681Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=175 cut=175
+2026-11-09T13:06:44.984925Z DEBUG wsnet_session::engine: issued a proof round round=176 cut=175 seen=175
+2026-11-09T13:06:44.988358Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=176 cut=176
+2026-11-09T13:06:46.484538Z DEBUG wsnet_session::engine: issued a proof round round=177 cut=176 seen=176
+2026-11-09T13:06:46.487743Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=177 cut=177
+2026-11-09T13:06:47.484395Z DEBUG wsnet_session::engine: issued a proof round round=178 cut=177 seen=177
+2026-11-09T13:06:47.487668Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=178 cut=178
+2026-11-09T13:06:48.485257Z DEBUG wsnet_session::engine: issued a proof round round=179 cut=178 seen=178
+2026-11-09T13:06:48.488418Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=179 cut=179
+2026-11-09T13:06:49.485224Z DEBUG wsnet_session::engine: issued a proof round round=180 cut=179 seen=179
+2026-11-09T13:06:49.497414Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=180 cut=180
+2026-11-09T13:06:50.485896Z DEBUG wsnet_session::engine: issued a proof round round=181 cut=180 seen=180
+2026-11-09T13:06:50.492150Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=181 cut=181
+2026-11-09T13:06:52.484604Z DEBUG wsnet_session::engine: issued a proof round round=182 cut=181 seen=181
+2026-11-09T13:06:52.488028Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=182 cut=182
+2026-11-09T13:06:53.485513Z DEBUG wsnet_session::engine: issued a proof round round=183 cut=182 seen=182
+2026-11-09T13:06:53.493009Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=183 cut=183
+2026-11-09T13:06:54.485163Z DEBUG wsnet_session::engine: issued a proof round round=184 cut=183 seen=183
+2026-11-09T13:06:54.490530Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=184 cut=184
+2026-11-09T13:06:55.485155Z DEBUG wsnet_session::engine: issued a proof round round=185 cut=184 seen=184
+2026-11-09T13:06:55.488720Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=185 cut=185
+2026-11-09T13:06:56.485792Z DEBUG wsnet_session::engine: issued a proof round round=186 cut=185 seen=185
+2026-11-09T13:06:56.489667Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=186 cut=186
+2026-11-09T13:06:58.484982Z DEBUG wsnet_session::engine: issued a proof round round=187 cut=186 seen=186
+2026-11-09T13:06:58.494084Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=187 cut=187
+2026-11-09T13:06:59.485559Z DEBUG wsnet_session::engine: issued a proof round round=188 cut=187 seen=187
+2026-11-09T13:06:59.489785Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=188 cut=188
+2026-11-09T13:07:00.485606Z DEBUG wsnet_session::engine: issued a proof round round=189 cut=188 seen=188
+2026-11-09T13:07:00.489483Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=189 cut=189
+2026-11-09T13:07:01.484992Z DEBUG wsnet_session::engine: issued a proof round round=190 cut=189 seen=189
+2026-11-09T13:07:01.488360Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=190 cut=190
+2026-11-09T13:07:02.735152Z DEBUG wsnet_session::engine: issued a proof round round=191 cut=190 seen=190
+2026-11-09T13:07:02.738220Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=191 cut=191
+2026-11-09T13:07:04.485212Z DEBUG wsnet_session::engine: issued a proof round round=192 cut=191 seen=191
+2026-11-09T13:07:04.488772Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=192 cut=192
+2026-11-09T13:07:05.734658Z DEBUG wsnet_session::engine: issued a proof round round=193 cut=192 seen=192
+2026-11-09T13:07:05.737658Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=193 cut=193
+2026-11-09T13:07:06.734814Z DEBUG wsnet_session::engine: issued a proof round round=194 cut=193 seen=193
+2026-11-09T13:07:06.738390Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=194 cut=194
+2026-11-09T13:07:07.734392Z DEBUG wsnet_session::engine: issued a proof round round=195 cut=194 seen=194
+2026-11-09T13:07:07.737826Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=195 cut=195
+2026-11-09T13:07:08.735071Z DEBUG wsnet_session::engine: issued a proof round round=196 cut=195 seen=195
+2026-11-09T13:07:08.743308Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=196 cut=196
+2026-11-09T13:07:10.485226Z DEBUG wsnet_session::engine: issued a proof round round=197 cut=196 seen=196
+2026-11-09T13:07:10.490659Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=197 cut=197
+2026-11-09T13:07:11.485620Z DEBUG wsnet_session::engine: issued a proof round round=198 cut=197 seen=197
+2026-11-09T13:07:11.488962Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=198 cut=198
+2026-11-09T13:07:12.485460Z DEBUG wsnet_session::engine: issued a proof round round=199 cut=198 seen=198
+2026-11-09T13:07:12.490022Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=199 cut=199
+2026-11-09T13:07:13.485358Z DEBUG wsnet_session::engine: issued a proof round round=200 cut=199 seen=199
+2026-11-09T13:07:13.488771Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=200 cut=200
+2026-11-09T13:07:14.485296Z DEBUG wsnet_session::engine: issued a proof round round=201 cut=200 seen=200
+2026-11-09T13:07:14.488683Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=201 cut=201
+2026-11-09T13:07:16.485181Z DEBUG wsnet_session::engine: issued a proof round round=202 cut=201 seen=201
+2026-11-09T13:07:16.488290Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=202 cut=202
+2026-11-09T13:07:17.735283Z DEBUG wsnet_session::engine: issued a proof round round=203 cut=202 seen=202
+2026-11-09T13:07:17.739642Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=203 cut=203
+2026-11-09T13:07:18.984543Z DEBUG wsnet_session::engine: issued a proof round round=204 cut=203 seen=203
+2026-11-09T13:07:18.987274Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=204 cut=204
+2026-11-09T13:07:19.984760Z DEBUG wsnet_session::engine: issued a proof round round=205 cut=204 seen=204
+2026-11-09T13:07:19.988781Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=205 cut=205
+2026-11-09T13:07:20.986199Z DEBUG wsnet_session::engine: issued a proof round round=206 cut=205 seen=205
+2026-11-09T13:07:20.989959Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=206 cut=206
+2026-11-09T13:07:22.484659Z DEBUG wsnet_session::engine: issued a proof round round=207 cut=206 seen=206
+2026-11-09T13:07:22.488042Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=207 cut=207
+2026-11-09T13:07:23.485309Z DEBUG wsnet_session::engine: issued a proof round round=208 cut=207 seen=207
+2026-11-09T13:07:23.489032Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=208 cut=208
+2026-11-09T13:07:24.493885Z DEBUG wsnet_session::engine: issued a proof round round=209 cut=208 seen=208
+2026-11-09T13:07:24.497753Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=209 cut=209
+2026-11-09T13:07:25.494772Z DEBUG wsnet_session::engine: issued a proof round round=210 cut=209 seen=209
+2026-11-09T13:07:25.500479Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=210 cut=210
+2026-11-09T13:07:26.494196Z DEBUG wsnet_session::engine: issued a proof round round=211 cut=210 seen=210
+2026-11-09T13:07:26.497655Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=211 cut=211
+2026-11-09T13:07:27.494088Z DEBUG wsnet_session::engine: issued a proof round round=212 cut=211 seen=211
+2026-11-09T13:07:27.500702Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=212 cut=212
+2026-11-09T13:07:29.244706Z DEBUG wsnet_session::engine: issued a proof round round=213 cut=212 seen=212
+2026-11-09T13:07:29.249579Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=213 cut=213
+2026-11-09T13:07:30.507860Z DEBUG wsnet_session::engine: issued a proof round round=214 cut=213 seen=213
+2026-11-09T13:07:30.523337Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=214 cut=214
+2026-11-09T13:07:31.513733Z DEBUG wsnet_session::engine: issued a proof round round=215 cut=214 seen=214
+2026-11-09T13:07:31.518289Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=215 cut=215
+2026-11-09T13:07:32.536301Z DEBUG wsnet_session::engine: issued a proof round round=216 cut=215 seen=215
+2026-11-09T13:07:32.539799Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=216 cut=216
+2026-11-09T13:07:33.536939Z DEBUG wsnet_session::engine: issued a proof round round=217 cut=216 seen=216
+2026-11-09T13:07:33.540507Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=217 cut=217
+2026-11-09T13:07:35.287687Z DEBUG wsnet_session::engine: issued a proof round round=218 cut=217 seen=217
+2026-11-09T13:07:35.304165Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=218 cut=218
+2026-11-09T13:07:36.293734Z DEBUG wsnet_session::engine: issued a proof round round=219 cut=218 seen=218
+2026-11-09T13:07:36.300281Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=219 cut=219
+2026-11-09T13:07:37.293366Z DEBUG wsnet_session::engine: issued a proof round round=220 cut=219 seen=219
+2026-11-09T13:07:37.298924Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=220 cut=220
+2026-11-09T13:07:38.294935Z DEBUG wsnet_session::engine: issued a proof round round=221 cut=220 seen=220
+2026-11-09T13:07:38.299789Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=221 cut=221
+2026-11-09T13:07:39.543667Z DEBUG wsnet_session::engine: issued a proof round round=222 cut=221 seen=221
+2026-11-09T13:07:39.552371Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=222 cut=222
+2026-11-09T13:07:41.293509Z DEBUG wsnet_session::engine: issued a proof round round=223 cut=222 seen=222
+2026-11-09T13:07:41.299822Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=223 cut=223
+2026-11-09T13:07:42.294965Z DEBUG wsnet_session::engine: issued a proof round round=224 cut=223 seen=223
+2026-11-09T13:07:42.302965Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=224 cut=224
+2026-11-09T13:07:43.544562Z DEBUG wsnet_session::engine: issued a proof round round=225 cut=224 seen=224
+2026-11-09T13:07:43.552555Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=225 cut=225
+2026-11-09T13:07:44.794278Z DEBUG wsnet_session::engine: issued a proof round round=226 cut=225 seen=225
+2026-11-09T13:07:44.797834Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=226 cut=226
+2026-11-09T13:07:45.794859Z DEBUG wsnet_session::engine: issued a proof round round=227 cut=226 seen=226
+2026-11-09T13:07:45.798220Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=227 cut=227
+2026-11-09T13:07:47.353240Z DEBUG wsnet_session::engine: issued a proof round round=228 cut=227 seen=227
+2026-11-09T13:07:47.357355Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=228 cut=228
+2026-11-09T13:07:48.602630Z DEBUG wsnet_session::engine: issued a proof round round=229 cut=228 seen=228
+2026-11-09T13:07:48.606290Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=229 cut=229
+2026-11-09T13:07:49.602921Z DEBUG wsnet_session::engine: issued a proof round round=230 cut=229 seen=229
+2026-11-09T13:07:49.606511Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=230 cut=230
+2026-11-09T13:07:50.603233Z DEBUG wsnet_session::engine: issued a proof round round=231 cut=230 seen=230
+2026-11-09T13:07:50.607082Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=231 cut=231
+2026-11-09T13:07:51.853518Z DEBUG wsnet_session::engine: issued a proof round round=232 cut=231 seen=231
+2026-11-09T13:07:51.856844Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=232 cut=232
+2026-11-09T13:07:53.353543Z DEBUG wsnet_session::engine: issued a proof round round=233 cut=232 seen=232
+2026-11-09T13:07:53.357492Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=233 cut=233
+2026-11-09T13:07:54.603479Z DEBUG wsnet_session::engine: issued a proof round round=234 cut=233 seen=233
+2026-11-09T13:07:54.614757Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=234 cut=234
+2026-11-09T13:07:55.603042Z DEBUG wsnet_session::engine: issued a proof round round=235 cut=234 seen=234
+2026-11-09T13:07:55.606988Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=235 cut=235
+2026-11-09T13:07:56.604518Z DEBUG wsnet_session::engine: issued a proof round round=236 cut=235 seen=235
+2026-11-09T13:07:56.610574Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=236 cut=236
+2026-11-09T13:07:57.853606Z DEBUG wsnet_session::engine: issued a proof round round=237 cut=236 seen=236
+2026-11-09T13:07:57.857347Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=237 cut=237
+2026-11-09T13:07:59.352925Z DEBUG wsnet_session::engine: issued a proof round round=238 cut=237 seen=237
+2026-11-09T13:07:59.356924Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=238 cut=238
+2026-11-09T13:08:00.353159Z DEBUG wsnet_session::engine: issued a proof round round=239 cut=238 seen=238
+2026-11-09T13:08:00.358090Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=239 cut=239
+2026-11-09T13:08:01.603738Z DEBUG wsnet_session::engine: issued a proof round round=240 cut=239 seen=239
+2026-11-09T13:08:01.607786Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=240 cut=240
+2026-11-09T13:08:02.852601Z DEBUG wsnet_session::engine: issued a proof round round=241 cut=240 seen=240
+2026-11-09T13:08:02.880867Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=241 cut=241
+2026-11-09T13:08:03.853327Z DEBUG wsnet_session::engine: issued a proof round round=242 cut=241 seen=241
+2026-11-09T13:08:03.858531Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=242 cut=242
+2026-11-09T13:08:05.352514Z DEBUG wsnet_session::engine: issued a proof round round=243 cut=242 seen=242
+2026-11-09T13:08:05.356817Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=243 cut=243
+2026-11-09T13:08:06.353739Z DEBUG wsnet_session::engine: issued a proof round round=244 cut=243 seen=243
+2026-11-09T13:08:06.357758Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=244 cut=244
+2026-11-09T13:08:07.602755Z DEBUG wsnet_session::engine: issued a proof round round=245 cut=244 seen=244
+2026-11-09T13:08:07.606143Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=245 cut=245
+2026-11-09T13:08:08.603054Z DEBUG wsnet_session::engine: issued a proof round round=246 cut=245 seen=245
+2026-11-09T13:08:08.608584Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=246 cut=246
+2026-11-09T13:08:09.603461Z DEBUG wsnet_session::engine: issued a proof round round=247 cut=246 seen=246
+2026-11-09T13:08:09.613179Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=247 cut=247
+2026-11-09T13:08:11.352822Z DEBUG wsnet_session::engine: issued a proof round round=248 cut=247 seen=247
+2026-11-09T13:08:11.356604Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=248 cut=248
+2026-11-09T13:08:12.352682Z DEBUG wsnet_session::engine: issued a proof round round=249 cut=248 seen=248
+2026-11-09T13:08:12.359490Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=249 cut=249
+2026-11-09T13:08:13.353419Z DEBUG wsnet_session::engine: issued a proof round round=250 cut=249 seen=249
+2026-11-09T13:08:13.357320Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=250 cut=250
+2026-11-09T13:08:14.353098Z DEBUG wsnet_session::engine: issued a proof round round=251 cut=250 seen=250
+2026-11-09T13:08:14.356599Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=251 cut=251
+2026-11-09T13:08:15.353262Z DEBUG wsnet_session::engine: issued a proof round round=252 cut=251 seen=251
+2026-11-09T13:08:15.357267Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=252 cut=252
+2026-11-09T13:08:17.353628Z DEBUG wsnet_session::engine: issued a proof round round=253 cut=252 seen=252
+2026-11-09T13:08:17.356724Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=253 cut=253
+2026-11-09T13:08:18.353610Z DEBUG wsnet_session::engine: issued a proof round round=254 cut=253 seen=253
+2026-11-09T13:08:18.357516Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=254 cut=254
+2026-11-09T13:08:19.353394Z DEBUG wsnet_session::engine: issued a proof round round=255 cut=254 seen=254
+2026-11-09T13:08:19.358302Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=255 cut=255
+2026-11-09T13:08:20.353588Z DEBUG wsnet_session::engine: issued a proof round round=256 cut=255 seen=255
+2026-11-09T13:08:20.358155Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=256 cut=256
+2026-11-09T13:08:21.353394Z DEBUG wsnet_session::engine: issued a proof round round=257 cut=256 seen=256
+2026-11-09T13:08:21.356642Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=257 cut=257
+2026-11-09T13:08:23.353728Z DEBUG wsnet_session::engine: issued a proof round round=258 cut=257 seen=257
+2026-11-09T13:08:23.357817Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=258 cut=258
+2026-11-09T13:08:24.353998Z DEBUG wsnet_session::engine: issued a proof round round=259 cut=258 seen=258
+2026-11-09T13:08:24.357449Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=259 cut=259
+2026-11-09T13:08:25.353924Z DEBUG wsnet_session::engine: issued a proof round round=260 cut=259 seen=259
+2026-11-09T13:08:25.357547Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=260 cut=260
+2026-11-09T13:08:26.603637Z DEBUG wsnet_session::engine: issued a proof round round=261 cut=260 seen=260
+2026-11-09T13:08:26.610116Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=261 cut=261
+2026-11-09T13:08:27.603428Z DEBUG wsnet_session::engine: issued a proof round round=262 cut=261 seen=261
+2026-11-09T13:08:27.610530Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=262 cut=262
+2026-11-09T13:08:29.353415Z DEBUG wsnet_session::engine: issued a proof round round=263 cut=262 seen=262
+2026-11-09T13:08:29.357941Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=263 cut=263
+2026-11-09T13:08:30.602962Z DEBUG wsnet_session::engine: issued a proof round round=264 cut=263 seen=263
+2026-11-09T13:08:30.607487Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=264 cut=264
+2026-11-09T13:08:31.603022Z DEBUG wsnet_session::engine: issued a proof round round=265 cut=264 seen=264
+2026-11-09T13:08:31.638066Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=265 cut=265
+2026-11-09T13:08:32.603298Z DEBUG wsnet_session::engine: issued a proof round round=266 cut=265 seen=265
+2026-11-09T13:08:32.610730Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=266 cut=266
+2026-11-09T13:08:33.603762Z DEBUG wsnet_session::engine: issued a proof round round=267 cut=266 seen=266
+2026-11-09T13:08:33.607763Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=267 cut=267
+2026-11-09T13:08:35.352981Z DEBUG wsnet_session::engine: issued a proof round round=268 cut=267 seen=267
+2026-11-09T13:08:35.356555Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=268 cut=268
+2026-11-09T13:08:36.354181Z DEBUG wsnet_session::engine: issued a proof round round=269 cut=268 seen=268
+2026-11-09T13:08:36.358483Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=269 cut=269
+2026-11-09T13:08:37.603544Z DEBUG wsnet_session::engine: issued a proof round round=270 cut=269 seen=269
+2026-11-09T13:08:37.606781Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=270 cut=270
+2026-11-09T13:08:38.603880Z DEBUG wsnet_session::engine: issued a proof round round=271 cut=270 seen=270
+2026-11-09T13:08:38.607561Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=271 cut=271
+2026-11-09T13:08:39.603215Z DEBUG wsnet_session::engine: issued a proof round round=272 cut=271 seen=271
+2026-11-09T13:08:39.607447Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=272 cut=272
+2026-11-09T13:08:41.352983Z DEBUG wsnet_session::engine: issued a proof round round=273 cut=272 seen=272
+2026-11-09T13:08:41.357173Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=273 cut=273
+2026-11-09T13:08:42.353669Z DEBUG wsnet_session::engine: issued a proof round round=274 cut=273 seen=273
+2026-11-09T13:08:42.361935Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=274 cut=274
+2026-11-09T13:08:43.603020Z DEBUG wsnet_session::engine: issued a proof round round=275 cut=274 seen=274
+2026-11-09T13:08:43.606754Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=275 cut=275
+2026-11-09T13:08:44.602495Z DEBUG wsnet_session::engine: issued a proof round round=276 cut=275 seen=275
+2026-11-09T13:08:44.607686Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=276 cut=276
+2026-11-09T13:08:45.603591Z DEBUG wsnet_session::engine: issued a proof round round=277 cut=276 seen=276
+2026-11-09T13:08:45.606556Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=277 cut=277
+2026-11-09T13:08:47.352918Z DEBUG wsnet_session::engine: issued a proof round round=278 cut=277 seen=277
+2026-11-09T13:08:47.356817Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=278 cut=278
+2026-11-09T13:08:48.353531Z DEBUG wsnet_session::engine: issued a proof round round=279 cut=278 seen=278
+2026-11-09T13:08:48.359521Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=279 cut=279
+2026-11-09T13:08:49.353572Z DEBUG wsnet_session::engine: issued a proof round round=280 cut=279 seen=279
+2026-11-09T13:08:49.359182Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=280 cut=280
+2026-11-09T13:08:50.353841Z DEBUG wsnet_session::engine: issued a proof round round=281 cut=280 seen=280
+2026-11-09T13:08:50.361905Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=281 cut=281
+2026-11-09T13:08:51.353610Z DEBUG wsnet_session::engine: issued a proof round round=282 cut=281 seen=281
+2026-11-09T13:08:51.357167Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=282 cut=282
+2026-11-09T13:08:53.353157Z DEBUG wsnet_session::engine: issued a proof round round=283 cut=282 seen=282
+2026-11-09T13:08:53.357609Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=283 cut=283
+2026-11-09T13:08:54.602685Z DEBUG wsnet_session::engine: issued a proof round round=284 cut=283 seen=283
+2026-11-09T13:08:54.606043Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=284 cut=284
+2026-11-09T13:08:55.602801Z DEBUG wsnet_session::engine: issued a proof round round=285 cut=284 seen=284
+2026-11-09T13:08:55.607191Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=285 cut=285
+2026-11-09T13:08:56.603850Z DEBUG wsnet_session::engine: issued a proof round round=286 cut=285 seen=285
+2026-11-09T13:08:56.607670Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=286 cut=286
+2026-11-09T13:08:57.603695Z DEBUG wsnet_session::engine: issued a proof round round=287 cut=286 seen=286
+2026-11-09T13:08:57.607543Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=287 cut=287
+2026-11-09T13:08:59.352707Z DEBUG wsnet_session::engine: issued a proof round round=288 cut=287 seen=287
+2026-11-09T13:08:59.359358Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=288 cut=288
+2026-11-09T13:09:00.353580Z DEBUG wsnet_session::engine: issued a proof round round=289 cut=288 seen=288
+2026-11-09T13:09:00.357302Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=289 cut=289
+2026-11-09T13:09:01.603216Z DEBUG wsnet_session::engine: issued a proof round round=290 cut=289 seen=289
+2026-11-09T13:09:01.607399Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=290 cut=290
+2026-11-09T13:09:02.603169Z DEBUG wsnet_session::engine: issued a proof round round=291 cut=290 seen=290
+2026-11-09T13:09:02.608582Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=291 cut=291
+2026-11-09T13:09:03.603291Z DEBUG wsnet_session::engine: issued a proof round round=292 cut=291 seen=291
+2026-11-09T13:09:03.606248Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=292 cut=292
+2026-11-09T13:09:05.353495Z DEBUG wsnet_session::engine: issued a proof round round=293 cut=292 seen=292
+2026-11-09T13:09:05.357404Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=293 cut=293
+2026-11-09T13:09:06.602868Z DEBUG wsnet_session::engine: issued a proof round round=294 cut=293 seen=293
+2026-11-09T13:09:06.606173Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=294 cut=294
+2026-11-09T13:09:07.603432Z DEBUG wsnet_session::engine: issued a proof round round=295 cut=294 seen=294
+2026-11-09T13:09:07.607095Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=295 cut=295
+2026-11-09T13:09:08.853267Z DEBUG wsnet_session::engine: issued a proof round round=296 cut=295 seen=295
+2026-11-09T13:09:08.856443Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=296 cut=296
+2026-11-09T13:09:09.853949Z DEBUG wsnet_session::engine: issued a proof round round=297 cut=296 seen=296
+2026-11-09T13:09:09.859219Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=297 cut=297
+2026-11-09T13:09:11.352381Z DEBUG wsnet_session::engine: issued a proof round round=298 cut=297 seen=297
+2026-11-09T13:09:11.356977Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=298 cut=298
+2026-11-09T13:09:12.353970Z DEBUG wsnet_session::engine: issued a proof round round=299 cut=298 seen=298
+2026-11-09T13:09:12.358412Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=299 cut=299
+2026-11-09T13:09:13.603216Z DEBUG wsnet_session::engine: issued a proof round round=300 cut=299 seen=299
+2026-11-09T13:09:13.606976Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=300 cut=300
+2026-11-09T13:09:14.853054Z DEBUG wsnet_session::engine: issued a proof round round=301 cut=300 seen=300
+2026-11-09T13:09:14.859155Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=301 cut=301
+2026-11-09T13:09:15.853055Z DEBUG wsnet_session::engine: issued a proof round round=302 cut=301 seen=301
+2026-11-09T13:09:15.856381Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=302 cut=302
+2026-11-09T13:09:17.352894Z DEBUG wsnet_session::engine: issued a proof round round=303 cut=302 seen=302
+2026-11-09T13:09:17.357577Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=303 cut=303
+2026-11-09T13:09:18.353093Z DEBUG wsnet_session::engine: issued a proof round round=304 cut=303 seen=303
+2026-11-09T13:09:18.357768Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=304 cut=304
+2026-11-09T13:09:19.353632Z DEBUG wsnet_session::engine: issued a proof round round=305 cut=304 seen=304
+2026-11-09T13:09:19.360599Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=305 cut=305
+2026-11-09T13:09:20.603792Z DEBUG wsnet_session::engine: issued a proof round round=306 cut=305 seen=305
+2026-11-09T13:09:20.606481Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=306 cut=306
+2026-11-09T13:09:21.603408Z DEBUG wsnet_session::engine: issued a proof round round=307 cut=306 seen=306
+2026-11-09T13:09:21.608065Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=307 cut=307
+2026-11-09T13:09:23.353435Z DEBUG wsnet_session::engine: issued a proof round round=308 cut=307 seen=307
+2026-11-09T13:09:23.359031Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=308 cut=308
+2026-11-09T13:09:24.603946Z DEBUG wsnet_session::engine: issued a proof round round=309 cut=308 seen=308
+2026-11-09T13:09:24.607610Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=309 cut=309
+2026-11-09T13:09:25.853422Z DEBUG wsnet_session::engine: issued a proof round round=310 cut=309 seen=309
+2026-11-09T13:09:25.857193Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=310 cut=310
+2026-11-09T13:09:26.854024Z DEBUG wsnet_session::engine: issued a proof round round=311 cut=310 seen=310
+2026-11-09T13:09:26.857306Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=311 cut=311
+2026-11-09T13:09:28.103746Z DEBUG wsnet_session::engine: issued a proof round round=312 cut=311 seen=311
+2026-11-09T13:09:28.106811Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=9391bdd47f296081e0a15ac7824ff6b3 round=312 cut=312
+2026-11-09T13:14:57.237578Z DEBUG wsnet_hub::hub: peer said Bye session=9391bdd47f296081e0a15ac7824ff6b3 reason=authenticated session expired
+2026-11-09T13:14:57.239782Z DEBUG wsnet_hub::hub: retaining the closed session's per-leg release record (bounded, numeric) node_id=loopback-client reason="bye" released_legs=0 close_stream_calls=123 ring_overflow=337
+2026-11-09T13:14:57.241538Z DEBUG wsnet_hub::hub: node lease released node_id=loopback-client reason="bye"
+2026-11-09T13:14:59.243958Z DEBUG wsnet_hub::hub: session authenticated node=loopback-client session=818b44d96a741b3eb35c834f9f2749a9
+2026-11-09T13:14:59.246715Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=loopback-client winner_attempt=5a981b7e647d3317fdea4f347290fff5 group=0fe16fd67b5279d94509832aeabb6b04
+2026-11-09T13:14:59.384021Z DEBUG wsnet_session::engine: issued a proof round round=1 cut=0 seen=0
+2026-11-09T13:14:59.387032Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=1 cut=1
+2026-11-09T13:15:00.384316Z DEBUG wsnet_session::engine: issued a proof round round=2 cut=1 seen=1
+2026-11-09T13:15:00.387767Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=2 cut=2
+2026-11-09T13:15:01.384601Z DEBUG wsnet_session::engine: issued a proof round round=3 cut=2 seen=2
+2026-11-09T13:15:01.387787Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=3 cut=3
+2026-11-09T13:15:02.384328Z DEBUG wsnet_session::engine: issued a proof round round=4 cut=3 seen=3
+2026-11-09T13:15:02.387262Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=4 cut=4
+2026-11-09T13:15:03.384116Z DEBUG wsnet_session::engine: issued a proof round round=5 cut=4 seen=4
+2026-11-09T13:15:03.388897Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=5 cut=5
+2026-11-09T13:15:04.384083Z DEBUG wsnet_session::engine: issued a proof round round=6 cut=5 seen=5
+2026-11-09T13:15:04.387547Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=6 cut=6
+2026-11-09T13:15:05.883487Z DEBUG wsnet_session::engine: issued a proof round round=7 cut=6 seen=6
+2026-11-09T13:15:05.886561Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=7 cut=7
+2026-11-09T13:15:06.884658Z DEBUG wsnet_session::engine: issued a proof round round=8 cut=7 seen=7
+2026-11-09T13:15:06.888114Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=8 cut=8
+2026-11-09T13:15:07.884189Z DEBUG wsnet_session::engine: issued a proof round round=9 cut=8 seen=8
+2026-11-09T13:15:07.887406Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=9 cut=9
+2026-11-09T13:15:08.884211Z DEBUG wsnet_session::engine: issued a proof round round=10 cut=9 seen=9
+2026-11-09T13:15:08.887362Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=10 cut=10
+2026-11-09T13:15:10.133999Z DEBUG wsnet_session::engine: issued a proof round round=11 cut=10 seen=10
+2026-11-09T13:15:10.137078Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=11 cut=11
+2026-11-09T13:15:11.884366Z DEBUG wsnet_session::engine: issued a proof round round=12 cut=11 seen=11
+2026-11-09T13:15:11.887464Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=12 cut=12
+2026-11-09T13:15:12.884888Z DEBUG wsnet_session::engine: issued a proof round round=13 cut=12 seen=12
+2026-11-09T13:15:12.888529Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=13 cut=13
+2026-11-09T13:15:14.134170Z DEBUG wsnet_session::engine: issued a proof round round=14 cut=13 seen=13
+2026-11-09T13:15:14.137174Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=14 cut=14
+2026-11-09T13:15:15.134702Z DEBUG wsnet_session::engine: issued a proof round round=15 cut=14 seen=14
+2026-11-09T13:15:15.138147Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=15 cut=15
+2026-11-09T13:15:16.383686Z DEBUG wsnet_session::engine: issued a proof round round=16 cut=15 seen=15
+2026-11-09T13:15:16.387305Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=16 cut=16
+2026-11-09T13:15:17.884600Z DEBUG wsnet_session::engine: issued a proof round round=17 cut=16 seen=16
+2026-11-09T13:15:17.887807Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=17 cut=17
+2026-11-09T13:15:18.884462Z DEBUG wsnet_session::engine: issued a proof round round=18 cut=17 seen=17
+2026-11-09T13:15:18.889433Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=18 cut=18
+2026-11-09T13:15:19.884133Z DEBUG wsnet_session::engine: issued a proof round round=19 cut=18 seen=18
+2026-11-09T13:15:19.887522Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=19 cut=19
+2026-11-09T13:15:20.884509Z DEBUG wsnet_session::engine: issued a proof round round=20 cut=19 seen=19
+2026-11-09T13:15:20.887325Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=20 cut=20
+2026-11-09T13:15:21.884255Z DEBUG wsnet_session::engine: issued a proof round round=21 cut=20 seen=20
+2026-11-09T13:15:21.887540Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=21 cut=21
+2026-11-09T13:15:23.633539Z DEBUG wsnet_session::engine: issued a proof round round=22 cut=21 seen=21
+2026-11-09T13:15:23.636481Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=22 cut=22
+2026-11-09T13:15:24.634523Z DEBUG wsnet_session::engine: issued a proof round round=23 cut=22 seen=22
+2026-11-09T13:15:24.637747Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=23 cut=23
+2026-11-09T13:15:25.634242Z DEBUG wsnet_session::engine: issued a proof round round=24 cut=23 seen=23
+2026-11-09T13:15:25.637720Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=24 cut=24
+2026-11-09T13:15:26.884130Z DEBUG wsnet_session::engine: issued a proof round round=25 cut=24 seen=24
+2026-11-09T13:15:26.887565Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=25 cut=25
+2026-11-09T13:15:28.133931Z DEBUG wsnet_session::engine: issued a proof round round=26 cut=25 seen=25
+2026-11-09T13:15:28.137227Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=26 cut=26
+2026-11-09T13:15:29.634535Z DEBUG wsnet_session::engine: issued a proof round round=27 cut=26 seen=26
+2026-11-09T13:15:29.637217Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=27 cut=27
+2026-11-09T13:15:30.889588Z DEBUG wsnet_session::engine: issued a proof round round=28 cut=27 seen=27
+2026-11-09T13:15:30.894596Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=28 cut=28
+2026-11-09T13:15:31.891101Z DEBUG wsnet_session::engine: issued a proof round round=29 cut=28 seen=28
+2026-11-09T13:15:31.895603Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=29 cut=29
+2026-11-09T13:15:33.144300Z DEBUG wsnet_session::engine: issued a proof round round=30 cut=29 seen=29
+2026-11-09T13:15:33.147575Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=30 cut=30
+2026-11-09T13:15:34.391380Z DEBUG wsnet_session::engine: issued a proof round round=31 cut=30 seen=30
+2026-11-09T13:15:34.394547Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=31 cut=31
+2026-11-09T13:15:35.640364Z DEBUG wsnet_session::engine: issued a proof round round=32 cut=31 seen=31
+2026-11-09T13:15:35.645467Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=32 cut=32
+2026-11-09T13:15:36.641933Z DEBUG wsnet_session::engine: issued a proof round round=33 cut=32 seen=32
+2026-11-09T13:15:36.645558Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=33 cut=33
+2026-11-09T13:15:37.890900Z DEBUG wsnet_session::engine: issued a proof round round=34 cut=33 seen=33
+2026-11-09T13:15:37.893960Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=34 cut=34
+2026-11-09T13:15:38.891675Z DEBUG wsnet_session::engine: issued a proof round round=35 cut=34 seen=34
+2026-11-09T13:15:38.894838Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=35 cut=35
+2026-11-09T13:15:39.892205Z DEBUG wsnet_session::engine: issued a proof round round=36 cut=35 seen=35
+2026-11-09T13:15:39.895432Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=36 cut=36
+2026-11-09T13:15:41.641242Z DEBUG wsnet_session::engine: issued a proof round round=37 cut=36 seen=36
+2026-11-09T13:15:41.646362Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=37 cut=37
+2026-11-09T13:15:42.641711Z DEBUG wsnet_session::engine: issued a proof round round=38 cut=37 seen=37
+2026-11-09T13:15:42.645395Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=38 cut=38
+2026-11-09T13:15:43.641103Z DEBUG wsnet_session::engine: issued a proof round round=39 cut=38 seen=38
+2026-11-09T13:15:43.646042Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=39 cut=39
+2026-11-09T13:15:44.641465Z DEBUG wsnet_session::engine: issued a proof round round=40 cut=39 seen=39
+2026-11-09T13:15:44.645148Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=40 cut=40
+2026-11-09T13:15:45.641050Z DEBUG wsnet_session::engine: issued a proof round round=41 cut=40 seen=40
+2026-11-09T13:15:45.644281Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=41 cut=41
+2026-11-09T13:15:46.641411Z DEBUG wsnet_session::engine: issued a proof round round=42 cut=41 seen=41
+2026-11-09T13:15:46.644580Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=42 cut=42
+2026-11-09T13:15:47.891562Z DEBUG wsnet_session::engine: issued a proof round round=43 cut=42 seen=42
+2026-11-09T13:15:47.894901Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=43 cut=43
+2026-11-09T13:15:48.891711Z DEBUG wsnet_session::engine: issued a proof round round=44 cut=43 seen=43
+2026-11-09T13:15:48.896028Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=44 cut=44
+2026-11-09T13:15:49.891964Z DEBUG wsnet_session::engine: issued a proof round round=45 cut=44 seen=44
+2026-11-09T13:15:49.895408Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=45 cut=45
+2026-11-09T13:15:50.891885Z DEBUG wsnet_session::engine: issued a proof round round=46 cut=45 seen=45
+2026-11-09T13:15:50.895767Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=46 cut=46
+2026-11-09T13:15:51.891226Z DEBUG wsnet_session::engine: issued a proof round round=47 cut=46 seen=46
+2026-11-09T13:15:51.894450Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=47 cut=47
+2026-11-09T13:15:53.640445Z DEBUG wsnet_session::engine: issued a proof round round=48 cut=47 seen=47
+2026-11-09T13:15:53.641982Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=48 cut=48
+2026-11-09T13:15:54.640868Z DEBUG wsnet_session::engine: issued a proof round round=49 cut=48 seen=48
+2026-11-09T13:15:54.644235Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=49 cut=49
+2026-11-09T13:15:55.640746Z DEBUG wsnet_session::engine: issued a proof round round=50 cut=49 seen=49
+2026-11-09T13:15:55.650798Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=50 cut=50
+2026-11-09T13:15:56.641280Z DEBUG wsnet_session::engine: issued a proof round round=51 cut=50 seen=50
+2026-11-09T13:15:56.646558Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=51 cut=51
+2026-11-09T13:15:57.891131Z DEBUG wsnet_session::engine: issued a proof round round=52 cut=51 seen=51
+2026-11-09T13:15:57.894541Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=52 cut=52
+2026-11-09T13:15:59.640583Z DEBUG wsnet_session::engine: issued a proof round round=53 cut=52 seen=52
+2026-11-09T13:15:59.641452Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=53 cut=53
+2026-11-09T13:16:00.640586Z DEBUG wsnet_session::engine: issued a proof round round=54 cut=53 seen=52
+2026-11-09T13:16:00.643844Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=54 cut=54
+2026-11-09T13:16:01.641323Z DEBUG wsnet_session::engine: issued a proof round round=55 cut=54 seen=54
+2026-11-09T13:16:01.644958Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=55 cut=55
+2026-11-09T13:16:02.641066Z DEBUG wsnet_session::engine: issued a proof round round=56 cut=55 seen=55
+2026-11-09T13:16:02.645078Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=56 cut=56
+2026-11-09T13:16:03.641743Z DEBUG wsnet_session::engine: issued a proof round round=57 cut=56 seen=56
+2026-11-09T13:16:03.645480Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=57 cut=57
+2026-11-09T13:16:04.641125Z DEBUG wsnet_session::engine: issued a proof round round=58 cut=57 seen=57
+2026-11-09T13:16:04.644556Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=58 cut=58
+2026-11-09T13:16:05.891613Z DEBUG wsnet_session::engine: issued a proof round round=59 cut=58 seen=58
+2026-11-09T13:16:05.894776Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=59 cut=59
+2026-11-09T13:16:06.891104Z DEBUG wsnet_session::engine: issued a proof round round=60 cut=59 seen=59
+2026-11-09T13:16:06.894661Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=60 cut=60
+2026-11-09T13:16:07.891933Z DEBUG wsnet_session::engine: issued a proof round round=61 cut=60 seen=60
+2026-11-09T13:16:07.894884Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=61 cut=61
+2026-11-09T13:16:08.891179Z DEBUG wsnet_session::engine: issued a proof round round=62 cut=61 seen=61
+2026-11-09T13:16:08.894276Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=62 cut=62
+2026-11-09T13:16:09.891521Z DEBUG wsnet_session::engine: issued a proof round round=63 cut=62 seen=62
+2026-11-09T13:16:09.894546Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=63 cut=63
+2026-11-09T13:16:11.918230Z DEBUG wsnet_session::engine: issued a proof round round=64 cut=63 seen=63
+2026-11-09T13:16:11.921535Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=64 cut=64
+2026-11-09T13:16:13.168383Z DEBUG wsnet_session::engine: issued a proof round round=65 cut=64 seen=64
+2026-11-09T13:16:13.171646Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=65 cut=65
+2026-11-09T13:16:14.418815Z DEBUG wsnet_session::engine: issued a proof round round=66 cut=65 seen=65
+2026-11-09T13:16:14.422170Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=66 cut=66
+2026-11-09T13:16:15.444262Z DEBUG wsnet_session::engine: issued a proof round round=67 cut=66 seen=66
+2026-11-09T13:16:15.447976Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=67 cut=67
+2026-11-09T13:16:16.445122Z DEBUG wsnet_session::engine: issued a proof round round=68 cut=67 seen=67
+2026-11-09T13:16:16.448339Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=68 cut=68
+2026-11-09T13:16:17.695000Z DEBUG wsnet_session::engine: issued a proof round round=69 cut=68 seen=68
+2026-11-09T13:16:17.697973Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=69 cut=69
+2026-11-09T13:16:18.694606Z DEBUG wsnet_session::engine: issued a proof round round=70 cut=69 seen=69
+2026-11-09T13:16:18.697976Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=70 cut=70
+2026-11-09T13:16:19.944448Z DEBUG wsnet_session::engine: issued a proof round round=71 cut=70 seen=70
+2026-11-09T13:16:19.948327Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=71 cut=71
+2026-11-09T13:16:20.944188Z DEBUG wsnet_session::engine: issued a proof round round=72 cut=71 seen=71
+2026-11-09T13:16:20.948416Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=72 cut=72
+2026-11-09T13:16:21.944954Z DEBUG wsnet_session::engine: issued a proof round round=73 cut=72 seen=72
+2026-11-09T13:16:21.948535Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=73 cut=73
+2026-11-09T13:16:23.694179Z DEBUG wsnet_session::engine: issued a proof round round=74 cut=73 seen=73
+2026-11-09T13:16:23.699296Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=74 cut=74
+2026-11-09T13:16:24.694392Z DEBUG wsnet_session::engine: issued a proof round round=75 cut=74 seen=74
+2026-11-09T13:16:24.701779Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=75 cut=75
+2026-11-09T13:16:25.694940Z DEBUG wsnet_session::engine: issued a proof round round=76 cut=75 seen=75
+2026-11-09T13:16:25.701500Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=76 cut=76
+2026-11-09T13:16:26.943996Z DEBUG wsnet_session::engine: issued a proof round round=77 cut=76 seen=76
+2026-11-09T13:16:26.947283Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=77 cut=77
+2026-11-09T13:16:27.944590Z DEBUG wsnet_session::engine: issued a proof round round=78 cut=77 seen=77
+2026-11-09T13:16:27.947898Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=78 cut=78
+2026-11-09T13:16:29.693766Z DEBUG wsnet_session::engine: issued a proof round round=79 cut=78 seen=78
+2026-11-09T13:16:29.696930Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=79 cut=79
+2026-11-09T13:16:30.694593Z DEBUG wsnet_session::engine: issued a proof round round=80 cut=79 seen=79
+2026-11-09T13:16:30.697362Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=80 cut=80
+2026-11-09T13:16:31.944648Z DEBUG wsnet_session::engine: issued a proof round round=81 cut=80 seen=80
+2026-11-09T13:16:31.947928Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=81 cut=81
+2026-11-09T13:16:33.194858Z DEBUG wsnet_session::engine: issued a proof round round=82 cut=81 seen=81
+2026-11-09T13:16:33.198953Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=82 cut=82
+2026-11-09T13:16:34.194902Z DEBUG wsnet_session::engine: issued a proof round round=83 cut=82 seen=82
+2026-11-09T13:16:34.198529Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=83 cut=83
+2026-11-09T13:16:35.695046Z DEBUG wsnet_session::engine: issued a proof round round=84 cut=83 seen=83
+2026-11-09T13:16:35.698494Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=84 cut=84
+2026-11-09T13:16:36.944532Z DEBUG wsnet_session::engine: issued a proof round round=85 cut=84 seen=84
+2026-11-09T13:16:36.947794Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=85 cut=85
+2026-11-09T13:16:37.944634Z DEBUG wsnet_session::engine: issued a proof round round=86 cut=85 seen=85
+2026-11-09T13:16:37.947950Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=86 cut=86
+2026-11-09T13:16:38.944888Z DEBUG wsnet_session::engine: issued a proof round round=87 cut=86 seen=86
+2026-11-09T13:16:38.948557Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=87 cut=87
+2026-11-09T13:16:40.194026Z DEBUG wsnet_session::engine: issued a proof round round=88 cut=87 seen=87
+2026-11-09T13:16:40.197730Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=88 cut=88
+2026-11-09T13:16:41.694018Z DEBUG wsnet_session::engine: issued a proof round round=89 cut=88 seen=88
+2026-11-09T13:16:41.697479Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=89 cut=89
+2026-11-09T13:16:42.693822Z DEBUG wsnet_session::engine: issued a proof round round=90 cut=89 seen=89
+2026-11-09T13:16:42.697447Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=90 cut=90
+2026-11-09T13:16:43.694439Z DEBUG wsnet_session::engine: issued a proof round round=91 cut=90 seen=90
+2026-11-09T13:16:43.700285Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=91 cut=91
+2026-11-09T13:16:44.694609Z DEBUG wsnet_session::engine: issued a proof round round=92 cut=91 seen=91
+2026-11-09T13:16:44.697868Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=92 cut=92
+2026-11-09T13:16:45.694399Z DEBUG wsnet_session::engine: issued a proof round round=93 cut=92 seen=92
+2026-11-09T13:16:45.697619Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=93 cut=93
+2026-11-09T13:16:47.694552Z DEBUG wsnet_session::engine: issued a proof round round=94 cut=93 seen=93
+2026-11-09T13:16:47.697999Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=94 cut=94
+2026-11-09T13:16:48.694360Z DEBUG wsnet_session::engine: issued a proof round round=95 cut=94 seen=94
+2026-11-09T13:16:48.698003Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=95 cut=95
+2026-11-09T13:16:49.694543Z DEBUG wsnet_session::engine: issued a proof round round=96 cut=95 seen=95
+2026-11-09T13:16:49.697942Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=96 cut=96
+2026-11-09T13:16:50.694783Z DEBUG wsnet_session::engine: issued a proof round round=97 cut=96 seen=96
+2026-11-09T13:16:50.699968Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=97 cut=97
+2026-11-09T13:16:51.695009Z DEBUG wsnet_session::engine: issued a proof round round=98 cut=97 seen=97
+2026-11-09T13:16:51.697771Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=98 cut=98
+2026-11-09T13:16:53.693417Z DEBUG wsnet_session::engine: issued a proof round round=99 cut=98 seen=98
+2026-11-09T13:16:53.696430Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=99 cut=99
+2026-11-09T13:16:54.694596Z DEBUG wsnet_session::engine: issued a proof round round=100 cut=99 seen=98
+2026-11-09T13:16:54.698037Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=100 cut=100
+2026-11-09T13:16:55.694465Z DEBUG wsnet_session::engine: issued a proof round round=101 cut=100 seen=100
+2026-11-09T13:16:55.698048Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=101 cut=101
+2026-11-09T13:16:56.694174Z DEBUG wsnet_session::engine: issued a proof round round=102 cut=101 seen=101
+2026-11-09T13:16:56.697572Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=102 cut=102
+2026-11-09T13:16:57.694402Z DEBUG wsnet_session::engine: issued a proof round round=103 cut=102 seen=102
+2026-11-09T13:16:57.697752Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=103 cut=103
+2026-11-09T13:16:59.694572Z DEBUG wsnet_session::engine: issued a proof round round=104 cut=103 seen=103
+2026-11-09T13:16:59.698256Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=104 cut=104
+2026-11-09T13:17:00.694322Z DEBUG wsnet_session::engine: issued a proof round round=105 cut=104 seen=104
+2026-11-09T13:17:00.697420Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=105 cut=105
+2026-11-09T13:17:01.943543Z DEBUG wsnet_session::engine: issued a proof round round=106 cut=105 seen=105
+2026-11-09T13:17:01.947797Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=106 cut=106
+2026-11-09T13:17:02.944137Z DEBUG wsnet_session::engine: issued a proof round round=107 cut=106 seen=106
+2026-11-09T13:17:02.947505Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=107 cut=107
+2026-11-09T13:17:03.944594Z DEBUG wsnet_session::engine: issued a proof round round=108 cut=107 seen=107
+2026-11-09T13:17:03.975534Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=818b44d96a741b3eb35c834f9f2749a9 round=108 cut=108

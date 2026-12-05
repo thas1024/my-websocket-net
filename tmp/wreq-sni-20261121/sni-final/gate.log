@@ -1,0 +1,385 @@
+
+=== camo regression gate: 20 decrypted requests ===
+
+-- GET /
+   host: localhost:37200
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   upgrade-insecure-requests: 1
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+   sec-fetch-site: none
+   sec-fetch-mode: navigate
+   sec-fetch-user: ?1
+   sec-fetch-dest: document
+   accept-language: en-US,en;q=0.9
+
+-- GET /style.css
+   host: localhost:37200
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: text/css,*/*;q=0.1
+   sec-fetch-site: same-origin
+   sec-fetch-mode: no-cors
+   sec-fetch-dest: style
+   referer: https://localhost:37200/
+   accept-language: en-US,en;q=0.9
+   cookie: sid=361c6dd5eec8859177d16f99fe32aa5b
+
+-- GET /app.js
+   host: localhost:37200
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: */*
+   sec-fetch-site: same-origin
+   sec-fetch-mode: no-cors
+   sec-fetch-dest: script
+   referer: https://localhost:37200/
+   accept-language: en-US,en;q=0.9
+   cookie: sid=361c6dd5eec8859177d16f99fe32aa5b
+
+-- GET /favicon.ico
+   host: localhost:37200
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: image/avif,image/webp,image/apng,*/*;q=0.8
+   sec-fetch-site: same-origin
+   sec-fetch-mode: no-cors
+   sec-fetch-dest: image
+   referer: https://localhost:37200/
+   accept-language: en-US,en;q=0.9
+   cookie: sid=361c6dd5eec8859177d16f99fe32aa5b
+
+-- POST /api/events
+   host: localhost:37200
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   origin: https://localhost:37200
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://localhost:37200/
+   accept-language: en-US,en;q=0.9
+   cookie: sid=361c6dd5eec8859177d16f99fe32aa5b
+   authorization: Bearer 1795325596.b82685c19607a85f7a5e38663519b681.eb7e4484eebb277c46a1d0d23d977ab0f5519dd484278e5576b31bfa2dcdcd57
+   content-length: 716
+
+-- POST /api/events
+   host: localhost:37200
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   origin: https://localhost:37200
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://localhost:37200/
+   accept-language: en-US,en;q=0.9
+   cookie: sid=361c6dd5eec8859177d16f99fe32aa5b; session=ATPwnukbYMmkFeqp0W/Cd+zg8pa8rsiOB3fT0Gq8H46q8Y0FM42XohAFHcwCkyoC4gAAAABrAS06cWmuQdM29zs3+2/CBiNyyiSeDTW0FFO0zIC6hV7jJjk=
+   authorization: Bearer 1795325596.b82685c19607a85f7a5e38663519b681.eb7e4484eebb277c46a1d0d23d977ab0f5519dd484278e5576b31bfa2dcdcd57
+   content-length: 28
+
+-- GET /api/stream
+   host: localhost:37200
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: text/event-stream
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://localhost:37200/
+   accept-language: en-US,en;q=0.9
+   cookie: sid=361c6dd5eec8859177d16f99fe32aa5b; session=ATPwnukbYMmkFeqp0W/Cd+yHhagkDpbnt+/HIDPen3B/ppbWgVCefhneEqiT/KRgggAAAABrAS06hi3mnnjvUNSwmh76l4hhYSBqei8owpjQIAcpUqYJ53M=
+   authorization: Bearer 1795325596.b82685c19607a85f7a5e38663519b681.eb7e4484eebb277c46a1d0d23d977ab0f5519dd484278e5576b31bfa2dcdcd57
+
+-- POST /api/events
+   host: localhost:37200
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://localhost:37200
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://localhost:37200/
+   accept-language: en-US,en;q=0.9
+   cookie: sid=361c6dd5eec8859177d16f99fe32aa5b; session=ATPwnukbYMmkFeqp0W/Cd+yV9bUHVvtW7XEvy4hwbBzHrMPrwHX1TFN1qtXUqOBGQwAAAABrAS069SEihPthy1hOHT2SU4ueFnarEo8vFNII1Pzfn0ikloo=
+   authorization: Bearer 1795325596.b82685c19607a85f7a5e38663519b681.eb7e4484eebb277c46a1d0d23d977ab0f5519dd484278e5576b31bfa2dcdcd57
+   content-length: 1056
+
+-- POST /api/events
+   host: localhost:37200
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://localhost:37200
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://localhost:37200/
+   accept-language: en-US,en;q=0.9
+   cookie: sid=361c6dd5eec8859177d16f99fe32aa5b; session=ATPwnukbYMmkFeqp0W/Cd+yWtQZfWPKDURk0AxnPq29NveTLIhmcEAyuXKneUXWVrwAAAABrAS06Gz4nZugE+x9A38xbST6uqNEeVqU4W6D+eZsNnuTjpf4=
+   authorization: Bearer 1795325596.b82685c19607a85f7a5e38663519b681.eb7e4484eebb277c46a1d0d23d977ab0f5519dd484278e5576b31bfa2dcdcd57
+   content-length: 480
+
+-- POST /api/events
+   host: localhost:37200
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://localhost:37200
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://localhost:37200/
+   accept-language: en-US,en;q=0.9
+   cookie: sid=361c6dd5eec8859177d16f99fe32aa5b; session=ATPwnukbYMmkFeqp0W/Cd+zspPCa0qp9H9BsHP6DYnSgim2F9wqHp1VyNbOCepSWaAAAAABrAS06LbyXpwVpr2xpPT8vml9NdsZOwxPmdqBE0ZHjUokW5kg=
+   authorization: Bearer 1795325596.b82685c19607a85f7a5e38663519b681.eb7e4484eebb277c46a1d0d23d977ab0f5519dd484278e5576b31bfa2dcdcd57
+   content-length: 344
+
+-- POST /api/events
+   host: localhost:37200
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://localhost:37200
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://localhost:37200/
+   accept-language: en-US,en;q=0.9
+   cookie: sid=361c6dd5eec8859177d16f99fe32aa5b; session=ATPwnukbYMmkFeqp0W/Cd+x10MKiQ86mRuWtqdOwTOFaPXa4XK08TGqfi8y0f4dV1AAAAABrAS07JL0FRVOyLJOh222RS6SUaEXDtvyxwXJnSR3oVY+jGHs=
+   authorization: Bearer 1795325596.b82685c19607a85f7a5e38663519b681.eb7e4484eebb277c46a1d0d23d977ab0f5519dd484278e5576b31bfa2dcdcd57
+   content-length: 704
+
+-- POST /api/events
+   host: localhost:37200
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://localhost:37200
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://localhost:37200/
+   accept-language: en-US,en;q=0.9
+   cookie: sid=361c6dd5eec8859177d16f99fe32aa5b; session=ATPwnukbYMmkFeqp0W/Cd+xmt2BrNEOewHk0aR+MZBFkqvHuYua7rUJxLnoUWx4MfgAAAABrAS07G2N+8tl0oDWVbbOEVHEsxrdLsRIDWkfadWxfp3pVivo=
+   authorization: Bearer 1795325596.b82685c19607a85f7a5e38663519b681.eb7e4484eebb277c46a1d0d23d977ab0f5519dd484278e5576b31bfa2dcdcd57
+   content-length: 716
+
+-- POST /api/events
+   host: localhost:37200
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://localhost:37200
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://localhost:37200/
+   accept-language: en-US,en;q=0.9
+   cookie: sid=361c6dd5eec8859177d16f99fe32aa5b; session=ATPwnukbYMmkFeqp0W/Cd+yAuuOf+Uqn50UOQNIzHNAL7vjFngrSwZt7fP87SCUqtwAAAABrAS08g5g6EU+h99Lb2PiQ/5B1IF6dTMErJ8r2Ke2oMr/qE6k=
+   authorization: Bearer 1795325596.b82685c19607a85f7a5e38663519b681.eb7e4484eebb277c46a1d0d23d977ab0f5519dd484278e5576b31bfa2dcdcd57
+   content-length: 336
+
+-- POST /api/events
+   host: localhost:37200
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://localhost:37200
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://localhost:37200/
+   accept-language: en-US,en;q=0.9
+   cookie: sid=361c6dd5eec8859177d16f99fe32aa5b; session=ATPwnukbYMmkFeqp0W/Cd+yY2OOmErGh0kLa9iuSffq+Ad8qYZW0UiTdRobHXRS/9QAAAABrAS08h/WqV5nJoDRAy+fOTwv20DDIxfS/0UgEIYWeNVY32zc=
+   authorization: Bearer 1795325596.b82685c19607a85f7a5e38663519b681.eb7e4484eebb277c46a1d0d23d977ab0f5519dd484278e5576b31bfa2dcdcd57
+   content-length: 656
+
+-- POST /api/events
+   host: localhost:37200
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://localhost:37200
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://localhost:37200/
+   accept-language: en-US,en;q=0.9
+   cookie: sid=361c6dd5eec8859177d16f99fe32aa5b; session=ATPwnukbYMmkFeqp0W/Cd+x00XqFrSzV3Gv7Geh3V7ikaaKJJETi9Xs/9dgVHglAkQAAAABrAS09cR9uTZNEDiHSrexzOpi1hcZ7JBMhRRIlMfXMWJkTfzY=
+   authorization: Bearer 1795325596.b82685c19607a85f7a5e38663519b681.eb7e4484eebb277c46a1d0d23d977ab0f5519dd484278e5576b31bfa2dcdcd57
+   content-length: 784
+
+-- POST /api/events
+   host: localhost:37200
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://localhost:37200
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://localhost:37200/
+   accept-language: en-US,en;q=0.9
+   cookie: sid=361c6dd5eec8859177d16f99fe32aa5b; session=ATPwnukbYMmkFeqp0W/Cd+yvp6dmKTIEhnkoUyBsxAi/7lKkRvsB0ZB4h+BLngbmIAAAAABrAS09+2llFnZ6YgdEf1Q7rtBE1iAlgLCD3/Sm6Rd1eIrsER0=
+   authorization: Bearer 1795325596.b82685c19607a85f7a5e38663519b681.eb7e4484eebb277c46a1d0d23d977ab0f5519dd484278e5576b31bfa2dcdcd57
+   content-length: 612
+
+-- POST /api/events
+   host: localhost:37200
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://localhost:37200
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://localhost:37200/
+   accept-language: en-US,en;q=0.9
+   cookie: sid=361c6dd5eec8859177d16f99fe32aa5b; session=ATPwnukbYMmkFeqp0W/Cd+yKgBbfuvIk3lsC+H4ip4jQymZ2VKKrOARjMF5gtYedAwAAAABrAS0+EU3UOQdcVaP962AwohFB2rg1CqKTRhbzcRLceFbK90o=
+   authorization: Bearer 1795325596.b82685c19607a85f7a5e38663519b681.eb7e4484eebb277c46a1d0d23d977ab0f5519dd484278e5576b31bfa2dcdcd57
+   content-length: 680
+
+-- POST /api/events
+   host: localhost:37200
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://localhost:37200
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://localhost:37200/
+   accept-language: en-US,en;q=0.9
+   cookie: sid=361c6dd5eec8859177d16f99fe32aa5b; session=ATPwnukbYMmkFeqp0W/Cd+yuTUHzL7QMV/MnstLVAg3dbU301YATWzYt+dYQVlFBsAAAAABrAS0+blfkUFNb9Q9jNf1YEU3NOl1d2r5/24z6DmhQeLJZRIw=
+   authorization: Bearer 1795325596.b82685c19607a85f7a5e38663519b681.eb7e4484eebb277c46a1d0d23d977ab0f5519dd484278e5576b31bfa2dcdcd57
+   content-length: 736
+
+-- POST /api/events
+   host: localhost:37200
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://localhost:37200
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://localhost:37200/
+   accept-language: en-US,en;q=0.9
+   cookie: sid=361c6dd5eec8859177d16f99fe32aa5b; session=ATPwnukbYMmkFeqp0W/Cd+wBW0y3PewHtlYp+126RzFitgcJB+S50AodorgG2NQp/gAAAABrAS1xMl89/9c6Gl7NJDzyOh425N4IsaFymhJfHN7xQ00XEA8=
+   authorization: Bearer 1795325596.b82685c19607a85f7a5e38663519b681.eb7e4484eebb277c46a1d0d23d977ab0f5519dd484278e5576b31bfa2dcdcd57
+   content-length: 612
+
+-- POST /api/events
+   host: localhost:37200
+   sec-ch-ua: "Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+   sec-ch-ua-mobile: ?0
+   sec-ch-ua-platform: "Windows"
+   user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36
+   accept: application/json
+   origin: https://localhost:37200
+   content-type: application/json
+   sec-fetch-site: same-origin
+   sec-fetch-mode: cors
+   sec-fetch-dest: 
+   referer: https://localhost:37200/
+   accept-language: en-US,en;q=0.9
+   cookie: sid=361c6dd5eec8859177d16f99fe32aa5b; session=ATPwnukbYMmkFeqp0W/Cd+wbamP7wIofjX6+lj7038WFVgchE+GMBP7m5jSGlDhLDQAAAABrAS2rEBkhdpgIv+692wJZOw8mZC0xGYNk1eBtjB+YefpIlQA=
+   authorization: Bearer 1795325596.b82685c19607a85f7a5e38663519b681.eb7e4484eebb277c46a1d0d23d977ab0f5519dd484278e5576b31bfa2dcdcd57
+   content-length: 664
+
+-- hub stderr --
+2026-11-21T05:33:14.873355Z  INFO wsnet::hub: wsnet Hub listening; nginx is expected to terminate TLS in front of this address hub="hub-a" listen=127.0.0.1:37197
+2026-11-21T05:33:14.873521Z  INFO wsnet::hub: the built-in browser client and downloads are served under /portal/ and /download/
+2026-11-21T05:33:16.129685Z DEBUG wsnet_hub::server: refusing a request without the gate key path="/app.js"
+2026-11-21T05:33:16.157473Z DEBUG wsnet_hub::hub: session authenticated node=camo-1 session=33f09ee91b60c9a415eaa9d16fc277ec
+2026-11-21T05:33:16.162403Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=camo-1 winner_attempt=15e85784c05f4f72c9a5b77c978e719f group=26b9151abae77a372efed6d21af043fe
+2026-11-21T05:33:16.376168Z DEBUG wsnet_session::engine: issued a proof round round=1 cut=0 seen=0
+2026-11-21T05:33:16.380431Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=33f09ee91b60c9a415eaa9d16fc277ec round=1 cut=1
+2026-11-21T05:33:17.376410Z DEBUG wsnet_session::engine: issued a proof round round=2 cut=1 seen=1
+2026-11-21T05:33:17.380413Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=33f09ee91b60c9a415eaa9d16fc277ec round=2 cut=2
+2026-11-21T05:33:18.376763Z DEBUG wsnet_session::engine: issued a proof round round=3 cut=2 seen=2
+2026-11-21T05:33:18.381567Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=33f09ee91b60c9a415eaa9d16fc277ec round=3 cut=3
+2026-11-21T05:33:19.626197Z DEBUG wsnet_session::engine: issued a proof round round=4 cut=3 seen=3
+2026-11-21T05:33:19.629914Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=33f09ee91b60c9a415eaa9d16fc277ec round=4 cut=4
+2026-11-21T05:33:20.626228Z DEBUG wsnet_session::engine: issued a proof round round=5 cut=4 seen=4
+2026-11-21T05:33:20.631307Z DEBUG wsnet_hub::hub: a complete node proof was applied atomically session=33f09ee91b60c9a415eaa9d16fc277ec round=5 cut=5
+
+  ok   the client reached the Hub through the mitm at all — 20 decrypted request(s)
+  ok   the shell load shows up as a document navigation — 1 document request(s)
+  ok   carrier traffic accumulated beyond the shell — 20 request(s) in the 120s window
+  ok   1. no user-agent carries the product name
+  ok   2. every header name is a standard browser header
+  ok   3. no x-wsnet-gate literal and no raw gate key
+  ok   7. dest=document always rides mode=navigate
+  ok   16. API requests carry a consistent same-origin fetch context — 16 API request(s), 0 invalid context(s)
+  ok   8. Cookie replays both the site sid and the opaque session proof — 19 cookie header(s), 19 with sid, 15 with the proof
+  ok   9. shell answers carry Set-Cookie, ETag and Last-Modified — status=200 set-cookie=sid=b7dd59c1ceb12088a7dbec8a7355df66; Path=/; Max-Age=86400; SameSite=Lax etag="8d692fa7d1ebe0525bcfd4b3acb8d97d8b62a20f6390fdca865d022e6d78f24c" last-modified=Tue, 17 Nov 2026 10:51:00 GMT
+  ok   10. a matching If-None-Match returns a bodiless 304 — status=304 body=0B
+  ok   11. Host is the first header on >=95% of requests — 20/20 host-first; first={"host":20}
+  ok   12. UA-CH trio is present on >=95% of requests — sec-ch-ua=20/20 sec-ch-ua-mobile=20/20 sec-ch-ua-platform=20/20
+  ok   12b. sec-ch-ua major version matches the pinned User-Agent — UA major=156; 20 sec-ch-ua value(s); first="Not:A-Brand";v="8", "Chromium";v="156", "Google Chrome";v="156"
+  ok   12c. no connection-specific headers on any request (h2-safe) — 20 request(s) checked
+  ok   14. the unauthenticated 401 names a neutral realm — status=401 www-authenticate=Basic realm="restricted", charset="UTF-8"
+  ok   15. /enter 303 fragment is a short-lived ticket, not the raw gate key — status=303/303 frag1=58ee6d444a4a(108B) frag2=ebdc5253d15a(108B) basic=200 query=101 forged=404
+  ok   4. idle-window max_idle ≥ 10 s — max_gap=58.02s over 20 requests / 120s
+  ok   4b. no fixed 20 s metronome (gap clustering + max_idle ≥ 30 s) — gaps=19 clustered@20s±10%=0 cluster_frac=0.000 max_gap=58.02s window=120s [30 s guard: pre 20.007 s / post 54.052 s; NEW tightening, NOT 4's 10 s line]
+  DEFER 13. reconnect spacing has no stable period — needs >=5 real reconnect samples in a >=250 s window; this idle window is 120s and no disconnect was manufactured (plan §4 R2 A5)
+  skip  5. uplink record-size entropy ≥ 4 bit — TODO: enable with C3.2
+  skip  6. ClientHello Chrome profile (GREASE/PQ/size/extension shape) — TODO: enable with R4; rewrite the assertion, do not just change a threshold
+
+=== exported capture evidence: C:\Users\Administrator\Desktop\workspace\my-websocket-net\tmp\wreq-sni-20261121\sni-final\export ===
+
+capture_profile=idle window=120s profile_skips=0 failures=0

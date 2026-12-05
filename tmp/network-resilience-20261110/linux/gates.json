@@ -1,0 +1,87 @@
+[
+  {
+    "name": "node-lib",
+    "command": [
+      "cargo",
+      "test",
+      "--locked",
+      "--offline",
+      "-p",
+      "wsnet-node",
+      "--lib"
+    ],
+    "native": 0,
+    "seconds": 27.46200966835022
+  },
+  {
+    "name": "real-carriers",
+    "command": [
+      "cargo",
+      "test",
+      "--locked",
+      "--offline",
+      "-p",
+      "wsnet-node",
+      "--test",
+      "recovery",
+      "--test",
+      "carrier_grace",
+      "--test",
+      "ws_carrier",
+      "--test",
+      "tls_front",
+      "--test",
+      "post_lanes",
+      "--test",
+      "supervisor"
+    ],
+    "native": 0,
+    "seconds": 124.9778950214386
+  },
+  {
+    "name": "strict-lint",
+    "command": [
+      "cargo",
+      "clippy",
+      "--locked",
+      "--offline",
+      "-p",
+      "wsnet-node",
+      "--all-targets",
+      "--",
+      "-D",
+      "warnings"
+    ],
+    "native": 0,
+    "seconds": 17.32123374938965
+  },
+  {
+    "name": "msrv",
+    "command": [
+      "cargo",
+      "+1.88.0",
+      "check",
+      "--locked",
+      "--offline",
+      "-p",
+      "wsnet-node",
+      "--all-targets"
+    ],
+    "native": 0,
+    "seconds": 82.61299514770508
+  },
+  {
+    "name": "release",
+    "command": [
+      "cargo",
+      "build",
+      "--locked",
+      "--offline",
+      "--release",
+      "-p",
+      "wsnet"
+    ],
+    "native": 0,
+    "seconds": 142.36632871627808
+  }
+]

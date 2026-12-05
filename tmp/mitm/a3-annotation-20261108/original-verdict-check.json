@@ -1,0 +1,16 @@
+[
+  {
+    "sample": "idle-r4-a",
+    "originalVerdictSha": "206e1568d5cd366d932d6d86e74255eab481ecd4d091808bfc168a12b41db22f",
+    "originalMedianMs": 33002,
+    "recomputedMedianMs": 33002,
+    "exactlyEqual": true
+  },
+  {
+    "sample": "idle-r4-b",
+    "originalVerdictSha": "5660db0e63a62abe3ca71485d89c6fb30fe09eacfd69a7c99f6ef373efcee140",
+    "originalMedianMs": 35003,
+    "recomputedMedianMs": 35003,
+    "exactlyEqual": true
+  }
+]

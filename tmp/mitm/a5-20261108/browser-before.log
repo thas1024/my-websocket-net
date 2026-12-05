@@ -1,0 +1,14 @@
+AssertionError [ERR_ASSERTION]: no-session window must have zero duplicate/poll requests
+
+1 !== 0
+
+    at C:\Users\Administrator\Desktop\workspace\my-websocket-net\web\e2e\test-portal-idle.cjs:201:14
+    at async C:\Users\Administrator\Desktop\workspace\my-websocket-net\web\e2e\test-portal-idle.cjs:231:24 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 1,
+  expected: 0,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+NATIVE_EXIT=1

@@ -1,0 +1,2074 @@
+   Compiling wsnet-hub v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub)
+   Compiling wsnet-web v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-web)
+   Compiling wsnet-control v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-control)
+   Compiling wsnet-socks v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-socks)
+   Compiling wsnet-forward v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-forward)
+   Compiling wsnet v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\bins\wsnet)
+   Compiling wsnet-session v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+   Compiling wsnet-routing v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-routing)
+   Compiling wsnet-node v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+   Compiling wsnet-transport v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-transport)
+   Compiling wsnet-crypto v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-crypto)
+   Compiling wsnet-limits v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-limits)
+   Compiling wsnet-registry v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-registry)
+   Compiling wsnet-operation v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-operation)
+   Compiling wsnet-auth-store v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-auth-store)
+   Compiling wsnet-protocol v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-protocol)
+   Compiling wsnet-site v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-site)
+   Compiling wsnet-stream v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-stream)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6m 55s
+     Running unittests src\lib.rs (target\debug\deps\wsnet-fb7a9e8cd7a31afa.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\main.rs (target\debug\deps\wsnet-d059dd75b27763f3.exe)
+
+running 10 tests
+test init::tests::accepts_the_shapes_people_paste ... ok
+test init::tests::refuses_what_it_cannot_normalise ... ok
+test init::tests::a_gate_key_with_a_line_break_is_refused ... ok
+test status_json_tests::availability_is_not_inferred_from_a_zero_or_nonzero_sample ... ok
+test the_services_list_filter_is_applied ... ok
+test enroll::tests::a_gate_key_may_come_from_a_file ... ok
+test init::tests::a_gate_key_is_written_beside_the_configuration_not_inside_it ... ok
+test status_json_tests::json_flag_is_additive_and_does_not_change_default_endpoint_selection ... ok
+test init::tests::a_trailing_line_break_on_the_gate_key_is_only_whitespace ... ok
+test init::tests::generated_configuration_parses_and_validates ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests\forward_cli.rs (target\debug\deps\forward_cli-9865be7717ec377b.exe)
+
+running 8 tests
+test a_udp_forward_keeps_its_protocol ... ok
+test a_plain_address_forward_matches_the_configuration_form ... ok
+test a_service_forward_matches_the_configuration_form ... ok
+test a_node_address_forward_matches_the_configuration_form ... ok
+test two_destinations_at_once_are_refused ... ok
+test no_destination_is_refused ... ok
+test a_service_without_a_node_is_refused ... ok
+test malformed_flags_are_refused ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\status_json.rs (target\debug\deps\status_json-66ede551d7f847b6.exe)
+
+running 4 tests
+test refused_and_unexpected_replies_never_print_json_success ... ok
+test missing_daemon_and_invalid_endpoint_fail_on_stderr_only ... ok
+test json_and_text_share_real_ipc_without_fabricating_unavailable_counters ... ok
+test real_daemon_status_has_live_request_count_and_does_not_leak_secrets ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.47s
+
+     Running unittests src\lib.rs (target\debug\deps\wsnet_auth_store-e660346d8bf394e1.exe)
+
+running 56 tests
+test durable::tests::a_first_run_is_not_treated_as_storage_loss ... ok
+test durable::tests::a_damaged_log_is_quarantined_before_it_is_replaced ... ok
+test durable::tests::a_record_that_cannot_be_decoded_is_damage ... ok
+test durable::tests::a_missing_header_is_treated_as_damage ... ok
+test durable::tests::a_backwards_clock_keeps_the_hold ... ok
+test durable::tests::an_in_memory_store_has_no_log ... ok
+test durable::tests::an_oversized_line_is_refused_rather_than_buffered ... ok
+test durable::tests::a_checksum_valid_tail_without_a_newline_is_recovered ... ok
+test durable::tests::a_missing_log_after_use_is_storage_loss ... ok
+test durable::tests::an_unusable_path_is_a_startup_error ... ok
+test durable::tests::a_damaged_record_suspends_authentication_and_starts_a_fresh_log ... ok
+test durable::tests::crc32_matches_the_published_vectors ... ok
+test durable::tests::a_damaged_log_stays_on_hold_across_consecutive_restarts ... ok
+test durable::tests::a_record_survives_a_restart_and_is_still_a_replay ... ok
+test durable::tests::an_acknowledged_record_is_on_disk_before_register_returns ... ok
+test lock::tests::the_lock_does_not_reuse_the_log_path ... ok
+test networked::tests::a_dsn_loses_its_password_before_it_is_reported ... ok
+test networked::tests::the_remote_warning_only_fires_for_a_remote_host ... ok
+test nonce::tests::a_full_store_never_evicts_valid_records ... ok
+test nonce::tests::clock_rollback_pauses_authentication ... ok
+test nonce::tests::concurrent_duplicate_registration_has_exactly_one_winner ... ok
+test nonce::tests::configuration_window_is_validated ... ok
+test nonce::tests::different_keys_are_independent ... ok
+test nonce::tests::expired_records_are_reclaimed ... ok
+test nonce::tests::first_registration_succeeds ... ok
+test nonce::tests::future_timestamp_retention_covers_its_whole_window ... ok
+test nonce::tests::global_capacity_is_enforced ... ok
+test nonce::tests::per_node_counting_is_maintained ... ok
+test nonce::tests::purge_keeps_records_that_are_still_valid ... ok
+test nonce::tests::replay_is_rejected_for_the_entire_acceptable_interval ... ok
+test nonce::tests::replayed_nonce_is_rejected ... ok
+test nonce::tests::snapshot_and_restore_preserve_replay_rejection ... ok
+test nonce::tests::storage_loss_closes_authentication_for_two_windows ... ok
+test nonce::tests::timestamps_outside_the_window_are_rejected ... ok
+test lock::tests::a_second_claim_on_one_log_is_refused ... ok
+test durable::tests::a_suspended_store_resumes_after_two_windows ... ok
+test durable::tests::an_unreadable_state_file_closes_authentication ... ok
+test durable::tests::restart_after_the_window_drops_the_record ... ok
+test shared::tests::a_corrupt_registry_is_not_recreated_as_an_empty_one ... ok
+test durable::tests::an_unprovable_tail_drops_the_partial_line_and_holds_authentication ... ok
+test durable::tests::restarts_inside_the_hold_do_not_extend_it ... ok
+test shared::tests::an_unusable_registry_is_an_error_rather_than_an_empty_one ... ok
+test shared::tests::a_backwards_clock_is_refused_without_shortening_retention ... ok
+test shared::tests::the_shared_window_agrees_with_the_in_memory_one ... ok
+test state::tests::a_damaged_state_file_is_reported_rather_than_believed ... ok
+test state::tests::a_missing_state_file_is_absence_rather_than_damage ... ok
+test state::tests::a_reason_is_capped_at_a_character_boundary ... ok
+test state::tests::a_second_hold_keeps_the_earlier_start ... ok
+test shared::tests::a_missing_witness_for_an_existing_registry_is_quarantined ... ok
+test shared::tests::a_nonce_registered_by_one_instance_is_refused_by_another ... ok
+test shared::tests::a_registration_survives_reopening_the_registry ... ok
+test shared::tests::a_record_is_kept_for_its_whole_acceptable_interval ... ok
+test state::tests::a_state_file_round_trips_including_a_hold ... ok
+test shared::tests::the_shared_store_refuses_what_the_in_memory_one_refuses ... ok
+test shared::tests::a_rebuilt_registry_is_quarantined_across_restarts ... ok
+test durable::tests::compaction_keeps_the_log_close_to_the_live_set ... ok
+
+test result: ok. 56 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.92s
+
+     Running tests\networked_processes.rs (target\debug\deps\networked_processes-9634f79cb9f8958c.exe)
+
+running 7 tests
+test a_rebuilt_postgres_authority_quarantines_old_auth_across_restarts ... ok
+test a_dropped_connection_refuses_and_is_then_re_established ... ok
+test a_missing_local_witness_is_quarantined_across_restarts ... ok
+test two_connections_to_the_authority_share_one_registry ... ok
+test a_networked_registration_survives_its_process ... ok
+test two_processes_on_a_networked_registry_race_for_one_nonce ... ok
+test an_unreachable_authority_refuses_rather_than_accepting ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.01s
+
+     Running tests\shared_processes.rs (target\debug\deps\shared_processes-93934de49c9cfd2d.exe)
+
+running 2 tests
+test an_unreadable_registry_refuses_rather_than_accepting ... ok
+test a_nonce_registered_by_one_process_is_refused_by_another ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.77s
+
+     Running unittests src\lib.rs (target\debug\deps\wsnet_config-ac1ad47a8f4b60ab.exe)
+
+running 58 tests
+test browser_exit_tests::browser_exit_rejects_a_zero_port ... ok
+test browser_exit_tests::a_router_rule_can_name_a_browser_exit ... ok
+test browser_exit_tests::the_old_section_shape_is_refused ... ok
+test overlay_tests::a_client_overlay_leaves_the_identity_alone ... ok
+test browser_exit_tests::browser_exit_checks_limits_even_when_off ... ok
+test browser_exit_tests::browser_exit_is_tuning_only_by_default ... ok
+test browser_exit_tests::a_chain_may_not_name_the_exit_publisher ... ok
+test browser_exit_tests::a_browser_exit_reference_needs_both_halves ... ok
+test overlay_tests::a_key_from_the_other_overlay_is_refused ... ok
+test overlay_tests::an_overlay_changes_only_the_fields_it_names ... ok
+test overlay_tests::an_overlay_that_breaks_the_document_fails_validation ... ok
+test overlay_tests::a_missing_overlay_is_empty_rather_than_an_error ... ok
+test tests::an_empty_server_document_has_no_gate ... ok
+test tests::a_forward_listener_may_ask_the_os_for_its_port ... ok
+test tests::acl_rules_are_compiled_at_load ... ok
+test tests::a_client_entry_carries_its_hubs_gate_key ... ok
+test tests::allow_from_entries_must_be_cidrs ... ok
+test overlay_tests::a_saved_overlay_reads_back_identical ... ok
+test tests::design_server_sample_parses ... ok
+test tests::auth_window_bounds_are_enforced ... ok
+test tests::decoy_bounds_are_enforced ... ok
+test tests::destinations_are_validated ... ok
+test tests::design_client_sample_parses ... ok
+test tests::enrollment_requires_the_gate ... ok
+test tests::duplicate_names_and_listeners_are_rejected ... ok
+test tests::every_listed_personality_is_selectable ... ok
+test tests::forward_hubs_must_be_declared ... ok
+test tests::listeners_must_be_host_port_with_a_fixed_port ... ok
+test tests::forward_chains_are_validated ... ok
+test tests::loopback_forms_are_recognised ... ok
+test tests::inline_secrets_are_rejected ... ok
+test tests::minimal_documents_use_defaults ... ok
+test tests::namespace_suffix_is_validated ... ok
+test tests::nonce_cap_must_fit_the_design_bound ... ok
+test tests::http_inbound_is_off_by_default_and_rejects_bad_shapes ... ok
+test tests::non_loopback_listeners_need_an_allowlist ... ok
+test tests::documents_round_trip_through_toml ... ok
+test tests::router_rule_chains_are_validated ... ok
+test tests::published_downloads_must_be_plain_unique_names ... ok
+test tests::secret_files_must_be_named ... ok
+test tests::service_targets_must_be_usable ... ok
+test tests::socks_udp_advertise_is_optional_and_validated ... ok
+test tests::load_from_path_reads_and_validates ... ok
+test tests::server_urls_must_be_absolute_http ... ok
+test tests::the_admin_listener_needs_a_key_and_an_allowlist ... ok
+test tests::the_client_carrier_defaults_to_auto_and_parses_ws ... ok
+test tests::slug_validity_is_enforced ... ok
+test tests::the_default_profiles_are_the_four_http_shaped_carriers ... ok
+test tests::the_decoy_site_must_be_a_personality_this_build_carries ... ok
+test tests::the_failure_appearance_is_not_configurable ... ok
+test tests::the_gate_takes_one_key_source ... ok
+test tests::the_portal_can_be_turned_off ... ok
+test tests::the_retired_carrier_token_knob_is_refused_loudly ... ok
+test tests::the_three_nonce_authorities_are_alternatives ... ok
+test tests::usage_acl_sample_parses ... ok
+test tests::usage_forward_samples_parse ... ok
+test tests::transport_bounds_are_enforced ... ok
+test tests::udp_bounds_and_opt_in_are_enforced ... ok
+
+test result: ok. 58 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src\lib.rs (target\debug\deps\wsnet_control-3e886dec372699ac.exe)
+
+running 24 tests
+test endpoint::tests::the_slug_keeps_only_endpoint_safe_characters ... ok
+test endpoint::tests::the_slug_is_length_capped ... ok
+test endpoint::tests::empty_and_hostile_endpoint_values_are_refused ... ok
+test endpoint::tests::windows_endpoints_are_pipe_names ... ok
+test endpoint::tests::the_default_endpoint_is_stable_and_names_the_user ... ok
+test endpoint::tests::different_users_get_different_names ... ok
+test frame::tests::a_length_prefix_is_big_endian ... ok
+test frame::tests::an_empty_declared_body_is_refused ... ok
+test frame::tests::invalid_utf8_is_refused ... ok
+test frame::tests::oversized_declared_length_is_refused ... ok
+test frame::tests::garbage_bodies_are_refused_without_panicking ... ok
+test frame::tests::responses_round_trip_through_the_codec ... ok
+test frame::tests::the_frame_bound_comes_from_the_record_bound ... ok
+test frame::tests::trailing_bytes_are_refused ... ok
+test frame::tests::truncated_frames_are_refused ... ok
+test frame::tests::reading_a_stream_separates_eof_from_truncation ... ok
+test frame::tests::stream_write_and_read_agree_with_the_buffered_codec ... ok
+test wire::tests::every_request_variant_round_trips_through_json ... ok
+test frame::tests::a_hostile_prefix_costs_nothing ... ok
+test wire::tests::error_responses_report_themselves ... ok
+test wire::tests::unknown_forward_spec_fields_are_refused ... ok
+test frame::tests::writing_an_empty_body_is_refused ... ok
+test wire::tests::unset_services_filters_are_not_serialised ... ok
+test frame::tests::mutations_do_not_panic ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\ipc.rs (target\debug\deps\ipc-914aa721b39857f9.exe)
+
+running 17 tests
+test an_oversized_length_prefix_is_refused_before_allocating ... ok
+test a_truncated_frame_is_refused ... ok
+test a_second_server_cannot_share_the_endpoint ... ok
+test default_endpoint_is_stable_and_names_the_user ... ok
+test empty_input_is_refused_without_panicking ... ok
+test a_client_that_dies_mid_frame_does_not_stop_the_server ... ok
+test an_undecodable_request_is_answered_and_then_closed ... ok
+test a_handler_refusal_reaches_the_client ... ok
+test every_request_variant_round_trips_through_the_codec ... ok
+test a_client_that_declares_a_hostile_frame_does_not_stop_the_server ... ok
+test every_response_variant_round_trips_through_the_codec ... ok
+test invalid_utf8_is_refused ... ok
+test trailing_bytes_are_refused ... ok
+test a_status_request_round_trips_over_the_real_transport ... ok
+test garbage_bodies_are_refused_without_panicking ... ok
+test every_request_variant_round_trips_over_the_transport ... ok
+test two_clients_are_served_concurrently ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src\lib.rs (target\debug\deps\wsnet_crypto-4d65f8f6db7e800d.exe)
+
+running 40 tests
+test envelope::tests::aad_length_prefixing_is_unambiguous ... ok
+test envelope::tests::nonce_layout_is_four_zero_bytes_then_big_endian_counter ... ok
+test envelope::tests::header_layout_matches_the_documented_order ... ok
+test envelope::tests::opposite_direction_fails_authentication ... ok
+test envelope::tests::empty_plaintext_is_representable ... ok
+test envelope::tests::each_packet_no_produces_a_distinct_envelope ... ok
+test envelope::tests::packet_no_is_only_trusted_after_authentication ... ok
+test envelope::tests::seal_open_round_trip ... ok
+test envelope::tests::aad_binds_hub_session_and_epoch ... ok
+test envelope::tests::separate_direction_keys_cannot_cross_open ... ok
+test envelope::tests::short_and_empty_envelopes_are_rejected ... ok
+test envelope::tests::unsupported_version_is_rejected ... ok
+test envelope::tests::wrong_key_fails ... ok
+test keys::tests::debug_output_never_leaks_key_material ... ok
+test keys::tests::both_ends_agree_on_derived_keys ... ok
+test keys::tests::psk_length_is_enforced ... ok
+test keys::tests::directions_use_different_keys ... ok
+test keys::tests::derivation_is_deterministic ... ok
+test keys::tests::psk_changes_the_keys ... ok
+test keys::tests::transcript_is_order_sensitive ... ok
+test mac::tests::binding_and_psk_macs_differ ... ok
+test keys::tests::transcript_changes_the_keys ... ok
+test mac::tests::empty_signing_input_is_well_defined ... ok
+test mac::tests::binding_mac_uses_the_binding_key ... ok
+test mac::tests::field_boundaries_are_unambiguous ... ok
+test mac::tests::mac_is_deterministic_and_keyed ... ok
+test mac::tests::push_bytes_records_the_length_prefix ... ok
+test envelope::tests::tampering_is_detected ... ok
+test mac::tests::malformed_tag_lengths_are_rejected ... ok
+test mac::tests::variable_and_fixed_fields_do_not_collide ... ok
+test mac::tests::verification_accepts_the_correct_tag ... ok
+test packet_no::tests::allocation_starts_at_zero_and_increments ... ok
+test mac::tests::verification_rejects_a_modified_field ... ok
+test packet_no::tests::ceiling_is_enforced_and_never_wraps ... ok
+test packet_no::tests::reserve_exact_can_jump_forward_then_continues ... ok
+test packet_no::tests::reserve_exact_past_ceiling_is_refused_from_a_fresh_allocator ... ok
+test packet_no::tests::reserve_exact_refuses_to_reuse ... ok
+test packet_no::tests::wire_encoding_is_big_endian ... ok
+test mac::tests::verification_rejects_a_modified_tag ... ok
+test packet_no::tests::concurrent_allocation_never_duplicates ... ok
+
+test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src\lib.rs (target\debug\deps\wsnet_forward-677bd1cab66f6403.exe)
+
+running 16 tests
+test live_count_tests::a_rejected_add_leaves_no_entry_and_releases_the_socket ... ok
+test live_count_tests::failed_open_never_increments_the_live_flow_count ... ok
+test live_count_tests::established_flow_count_survives_listener_state_change_and_remove_then_returns_to_zero ... ok
+test udp::tests::a_single_datagram_is_forwarded_without_a_second_one ... ok
+test udp::tests::association_limit_is_enforced_and_idle_tuples_are_reclaimed ... ok
+test udp::tests::associations_are_isolated_by_source_tuple ... ok
+test udp::tests::oversized_datagrams_are_dropped ... ok
+test udp::tests::queue_byte_limit_drops_and_counts ... ok
+test udp::tests::queue_count_limit_drops_and_counts ... ok
+test udp::tests::queued_datagrams_expire_after_the_ttl ... ok
+test udp::tests::sweep_reports_expiry_and_reclamation ... ok
+test udp::tests::a_datagram_at_the_bound_is_still_forwarded ... ok
+test udp::tests::a_udp_source_inside_the_allowlist_reaches_the_opener ... ok
+test udp::tests::a_udp_source_outside_the_allowlist_is_refused_before_the_opener ... ok
+test udp::tests::an_oversized_datagram_is_dropped_rather_than_truncated ... ok
+test live_count_tests::the_existing_runtime_registration_failure_sets_error_and_recovers_after_remove_and_add ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.02s
+
+     Running tests\lifecycle.rs (target\debug\deps\lifecycle-d9b5a745bb71b98b.exe)
+
+running 17 tests
+test duplicate_name_and_listen_are_rejected_atomically ... ok
+test a_non_loopback_listener_requires_an_allowlist ... ok
+test a_refused_connection_never_enters_the_flow_count ... ok
+test a_peer_outside_the_allowlist_never_reaches_the_opener ... ok
+test a_failed_open_closes_the_local_connection ... ok
+test offline_and_denied_fast_fail_without_dialling ... ok
+test remove_stops_accepting_and_frees_the_name ... ok
+test port_zero_reports_a_usable_address ... ok
+test recovery_applies_to_new_connections_only ... ok
+test a_live_flow_survives_a_removal_and_a_state_cycle ... ok
+test nothing_is_forwarded_before_the_open_resolves ... ok
+test removing_a_forward_releases_its_socket ... ok
+test the_live_flow_count_returns_to_zero_when_a_connection_ends ... ok
+test the_opener_receives_the_configured_destination ... ok
+test the_opener_receives_the_whole_forward_spec ... ok
+test a_pending_open_is_not_counted_as_a_flow ... ok
+test a_forward_added_while_running_is_served ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.61s
+
+     Running tests\udp_generation.rs (target\debug\deps\udp_generation-e0424bea36552cc2.exe)
+
+running 5 tests
+test the_default_bounds_are_the_limits_crate_values ... ok
+test the_listener_queue_stays_bounded_and_stopping_returns_to_baseline ... ok
+test a_finished_association_is_replaced_by_a_strictly_newer_generation ... ok
+test a_datagram_that_waits_out_its_ttl_is_dropped_whole_by_a_real_listener ... ok
+test stopping_while_the_open_is_unconfirmed_does_not_deliver_the_queued_datagram ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.72s
+
+     Running unittests src\lib.rs (target\debug\deps\wsnet_hub-475363cb79f252c3.exe)
+
+running 165 tests
+test admin::tests::an_empty_allow_list_leaves_the_bind_address_as_the_boundary ... ok
+test admin::tests::a_v4_mapped_v6_peer_is_matched_against_v4_rules ... ok
+test admin::tests::a_named_list_admits_only_what_it_names ... ok
+test admin::tests::an_unparseable_entry_narrows_rather_than_widens ... ok
+test assets::tests::the_client_download_is_named_for_this_build ... ok
+test admin::tests::the_state_view_carries_no_keys ... ok
+test assets::tests::the_index_is_reachable_as_the_mount_root ... ok
+test assets::tests::traversal_and_oddities_are_refused ... ok
+test assets::tests::the_wasm_core_is_typed_as_wasm ... ok
+test assets::tests::unknown_files_are_not_invented ... ok
+test admin::tests::the_cookie_expires ... ok
+test admin::tests::a_missing_credential_is_refused ... ok
+test admin::tests::the_administrator_key_is_not_the_gate_cookie ... ok
+test bind::tests::a_nonce_is_single_use_and_expires ... ok
+test bind::tests::a_wrong_width_field_is_refused ... ok
+test bind::tests::a_header_round_trips ... ok
+test bind::tests::a_missing_or_unknown_field_is_refused ... ok
+test bind::tests::body_hash_is_stable_and_content_sensitive ... ok
+test bind::tests::every_bound_field_changes_the_mac ... ok
+test business::tests::a_blocked_transport_requeues_without_charging ... ok
+test business::tests::a_cancelled_generation_leaves_the_accounted_post_body_unstarted ... ok
+test business::tests::a_parallel_ordinary_post_does_not_revoke_an_existing_response_body ... ok
+test business::tests::a_native_flush_error_after_the_handoff_is_uncertain_and_charged ... ok
+test business::tests::a_dropped_post_body_counts_its_unstarted_hand_back ... ok
+test business::tests::a_free_route_is_reclaimed_by_a_ready_carrier ... ok
+test business::tests::a_pending_native_flush_stays_accepted_and_owed_without_a_second_start ... ok
+test business::tests::a_route_superseded_after_the_dequeue_starts_nothing ... ok
+test business::tests::a_real_websocket_sink_receives_the_exact_cached_envelope ... ok
+test business::tests::a_superseded_post_body_requeues_and_releases_its_route ... ok
+test business::tests::a_superseded_route_cancels_its_registered_post_batch ... ok
+test business::tests::a_superseded_route_starts_nothing_and_the_new_route_takes_the_item ... ok
+test business::tests::a_transport_refusals_own_budget_publish_cannot_hot_reenter_the_budget_wake ... ok
+test business::tests::a_superseding_route_refuses_a_frozen_post_batch_at_first_data ... ok
+test business::tests::accepted_websocket_frame_carries_exactly_the_authorized_bytes ... ok
+test business::tests::a_write_buffer_full_after_readiness_is_a_definite_refusal ... ok
+test business::tests::an_unclassifiable_error_after_the_handoff_is_uncertain_and_charged ... ok
+test business::tests::legacy_bytes_carry_no_accounted_identity ... ok
+test business::tests::all_five_ordered_kinds_are_business_and_control_kinds_are_not ... ok
+test business::tests::route_authority_nominates_one_ready_route_and_stale_routes_lose_it ... ok
+test business::tests::an_unpolled_accounted_post_body_requeues_with_zero_start_and_zero_charge ... ok
+test business::tests::session_flush_sends_accounted_business_to_the_backlog_not_the_broadcast ... ok
+test business::tests::stale_route_cannot_take_an_item_and_losing_ownership_requeues_it ... ok
+test business::tests::the_first_data_handoff_of_the_accounted_post_body_charges_exactly_once ... ok
+test business::tests::the_backlog_ledger_keeps_both_frozen_bounds ... ok
+test business::tests::ordinary_post_keeps_streaming_owner_and_explicit_recovery_can_take_over ... ok
+test business::tests::the_axum_error_downcast_classifies_the_locked_error_enum ... ok
+test business::tests::the_hub_observer_reports_a_finite_budget_deadline_without_granting_credit ... ok
+test business::tests::the_hub_backlog_ledger_is_finite_and_the_session_holds_no_cycle ... ok
+test business::tests::the_leased_accounted_body_is_send_and_static ... ok
+test business::tests::the_native_start_hands_the_task_waker_to_the_transport ... ok
+test business::tests::typed_control_keeps_its_independent_lane_out_of_the_business_backlog ... ok
+test business::tests::the_sse_route_starts_and_frames_one_owned_item ... ok
+test business::tests::the_typed_start_classification_is_read_from_the_real_outcome ... ok
+test business::tests::write_buffer_full_refusal_charges_nothing_and_keeps_the_ciphertext ... ok
+test dataplane::tests::a_request_id_reused_for_different_content_is_a_conflict ... ok
+test dataplane::tests::a_query_result_is_answered_from_the_operation_table ... ok
+test dataplane::tests::a_retried_open_is_answered_from_the_table_instead_of_dialling_again ... ok
+test dataplane::tests::a_target_banner_does_not_arrive_before_the_open_result ... ok
+test dataplane::tests::a_superseded_session_cannot_take_its_lease_back ... ok
+test dataplane::tests::a_udp_route_drops_another_association_and_an_expired_datagram ... ok
+test dataplane::tests::a_udp_route_connects_to_the_address_it_checked ... ok
+test dataplane::tests::a_udp_route_to_loopback_needs_the_explicit_egress_rule ... ok
+test dataplane::tests::a_udp_route_uses_the_checked_candidate_not_a_fresh_lookup ... ok
+test dataplane::tests::a_udp_route_whose_only_candidates_are_refused_is_refused ... ok
+test dataplane::tests::an_authorised_open_carries_bytes_both_ways_over_a_real_socket ... ok
+test dataplane::tests::an_authorised_udp_route_carries_datagrams_both_ways ... ok
+test dataplane::tests::a_short_send_keeps_exactly_the_unqueued_bytes ... ok
+test assets::tests::the_extension_archive_holds_every_extension_file ... ok
+test dataplane::tests::tcp_rebinding_uses_the_checked_candidate_from_one_resolution ... ok
+test bind::tests::a_full_registry_refuses_rather_than_evicting ... ok
+test dataplane::tests::two_streams_run_concurrently_and_a_reset_leaves_the_other_usable ... ok
+test egress::tests::a_deny_rule_that_names_a_range_applies_to_the_resolved_address ... ok
+test egress::tests::a_port_restriction_still_applies_to_the_concrete_address ... ok
+test egress::tests::a_refusal_detail_names_the_class_without_leaking_the_target ... ok
+test egress::tests::every_range_section_9_3_lists_is_special ... ok
+test egress::tests::only_a_rule_that_names_the_range_exempts_a_special_address ... ok
+test egress::tests::public_egress_is_decided_by_the_acl_alone ... ok
+test enroll::tests::a_denied_request_stays_denied ... ok
+test enroll::tests::a_node_id_must_be_a_slug ... ok
+test dataplane::tests::udp_rebinding_uses_the_checked_candidate_from_one_resolution ... ok
+test enroll::tests::a_request_is_answerable_only_by_its_own_id ... ok
+test enroll::tests::a_node_is_admitted_once_and_can_be_revoked ... ok
+test enroll::tests::a_retry_does_not_queue_twice ... ok
+test enroll::tests::an_auto_approved_table_admits_on_arrival ... ok
+test enroll::tests::an_expired_request_is_gone ... ok
+test enroll::tests::rules_added_on_the_page_are_kept_and_removable ... ok
+test enroll::tests::approval_hands_the_key_over_exactly_once ... ok
+test gate::tests::a_basic_authenticated_caller_is_admitted_and_handed_nothing ... ok
+test gate::tests::a_keyless_request_is_refused ... ok
+test gate::tests::a_malformed_query_value_is_not_a_key ... ok
+test gate::tests::an_unconfigured_gate_admits_everything ... ok
+test gate::tests::either_half_of_a_basic_pair_may_hold_the_key ... ok
+test gate::tests::the_carriers_are_gated_like_everything_else ... ok
+test gate::tests::the_comparison_is_length_independent ... ok
+test gate::tests::the_header_presentation_works_without_base64 ... ok
+test gate::tests::the_peer_directory_is_off_until_the_operator_asks_for_it ... ok
+test gate::tests::the_portal_can_be_left_public ... ok
+test gate::tests::the_query_presentation_is_the_same_key ... ok
+test guard::tests::accept_slots_are_reserved_before_the_socket_and_released_on_every_exit ... ok
+test guard::tests::body_bytes_are_a_separate_ceiling_from_body_slots ... ok
+test guard::tests::body_read_slots_are_charged_released_and_counted ... ok
+test guard::tests::budgets_are_per_source ... ok
+test guard::tests::site_and_failure_response_budgets_are_independent ... ok
+test guard::tests::the_authentication_rate_is_a_token_bucket ... ok
+test guard::tests::the_process_admission_is_one_shared_instance ... ok
+test guard::tests::the_source_table_is_hard_capped_and_never_resets_a_deficit ... ok
+test guard::tests::the_unauthenticated_connection_cap_is_charged_and_released ... ok
+test hub::tests::a_closed_or_superseded_winner_cannot_reclaim_active_ownership ... ok
+test hub::tests::a_configured_node_is_not_shadowed_by_an_enrollment ... ok
+test enroll::tests::the_state_survives_a_reopen ... ok
+test hub::tests::a_hub_without_credentials_starts_but_registers_nobody ... ok
+test hub::tests::a_management_rule_reaches_the_live_acl ... ok
+test hub::tests::a_non_loopback_listener_is_refused_at_construction ... ok
+test hub::tests::a_permitted_address_resolves_to_a_hub_exit ... ok
+test hub::tests::a_service_chain_must_not_name_the_publisher ... ok
+test hub::tests::a_service_rule_does_not_grant_raw_node_addresses ... ok
+test dataplane::tests::a_fin_that_arrives_before_its_data_does_not_truncate ... ok
+test hub::tests::a_stale_winner_epoch_cannot_bypass_candidate_arbitration ... ok
+test hub::tests::an_approval_and_a_revocation_are_both_live ... ok
+test hub::tests::a_valid_chain_still_needs_relay_permission ... ok
+test hub::tests::an_empty_acl_denies_every_kind_of_open ... ok
+test hub::tests::an_invalid_destination_is_refused ... ok
+test hub::tests::an_unavailable_personality_stops_startup ... ok
+test hub::tests::an_established_winner_binds_after_candidate_expiry_and_reaping ... ok
+test hub::tests::an_unpublished_service_is_offline_and_a_stale_revision_is_refused ... ok
+test hub::tests::bad_via_chains_are_refused_before_any_acl_question ... ok
+test hub::tests::an_unbound_candidate_is_refused_at_expiry_and_reclaimed ... ok
+test hub::tests::concurrent_auth_candidates_have_one_bound_winner_and_release_the_loser ... ok
+test hub::tests::hub_advances_delivered_frontier_only_after_owner_accepts_data ... ok
+test hub::tests::loopback_forms_are_accepted ... ok
+test hub::tests::node_secrets_refuse_a_key_that_belongs_to_another_node_or_hub ... ok
+test hub::tests::a_deferred_real_teardown_resumes_after_the_new_lease_is_ready_and_is_refused_stale ... ok
+test hub::tests::recovery_supervisor_interval_pins_the_hub_half_of_the_cross_endpoint_tolerance ... ok
+test hub::tests::only_fresh_resume_that_queues_retained_data_authorizes_response_takeover ... ok
+test hub::tests::the_configured_site_is_the_site_the_hub_serves ... ok
+test hub::tests::the_embedded_templates_and_the_configured_names_agree ... ok
+test hub::tests::the_peer_list_snapshot_is_canonical_and_acl_scoped ... ok
+test relay::tests::a_fin_from_the_publisher_half_closes_one_direction ... ok
+test dataplane::tests::credit_is_waited_for_rather_than_dropped_or_duplicated ... ok
+test dataplane::tests::a_query_result_for_an_unknown_operation_is_not_answered ... ok
+test dataplane::tests::an_unknown_stream_id_is_reset_and_never_dialled ... ok
+test relay::tests::a_node_address_open_reaches_the_named_node ... ok
+test dataplane::tests::loopback_is_refused_by_default_and_allowed_by_an_explicit_rule ... ok
+test relay::tests::a_reset_from_the_caller_frees_both_legs ... ok
+test relay::tests::a_reset_from_the_publisher_frees_both_legs ... ok
+test relay::tests::a_reset_leaves_a_second_bridge_usable ... ok
+test relay::tests::an_unregistered_publisher_is_offline ... ok
+test session::carrier_owner_tests::a_leg_its_owner_already_released_is_not_released_again ... ok
+test session::carrier_owner_tests::installed_legs_are_released_in_the_reverse_of_their_installation_order ... ok
+test session::carrier_owner_tests::stale_sse_and_websocket_releases_cannot_clear_replacement_owners ... ok
+test session::downlink_subscriber_tests::downlink_subscriber_admission_is_finite_classed_and_released ... ok
+test session::downlink_subscriber_tests::physical_start_and_requeue_counters_are_read_only_and_additive ... ok
+test session::route_readiness_tests::a_stale_carrier_cannot_consume_the_owners_route_readiness ... ok
+test session::route_readiness_tests::the_retired_shared_permit_let_a_stale_carrier_take_the_owners_only_wake ... ok
+test zip::tests::an_archive_starts_with_a_local_header_and_ends_with_a_directory ... ok
+test zip::tests::crc32_matches_the_reference_check_value ... ok
+test zip::tests::the_directory_points_back_at_each_local_header ... ok
+test zip::tests::the_same_entries_always_produce_the_same_bytes ... ok
+test relay::tests::bytes_travel_both_ways_byte_for_byte ... ok
+test hub::tests::recovery_supervisor_retires_after_the_hub_is_dropped ... ok
+test relay::tests::a_missing_service_rule_is_denied_and_reaches_no_publisher ... ok
+test relay::tests::a_publisher_refusal_is_relayed_and_never_retried ... ok
+test relay::tests::a_service_open_reaches_the_publisher_and_success_needs_both_halves ... ok
+test dataplane::tests::a_refused_connection_maps_to_refused_and_registers_no_stream ... ok
+test hub::tests::concurrent_session_pumps_keep_open_before_data_for_hub_exit_target ... ok
+
+test result: ok. 165 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.27s
+
+     Running tests\enroll.rs (target\debug\deps\enroll-37531ad9e0d19b26.exe)
+
+running 5 tests
+test the_management_port_is_not_the_gate ... ok
+test a_management_page_outside_allow_from_is_refused_before_the_credential ... ok
+test a_retried_request_returns_the_one_already_queued ... ok
+test a_client_enrolls_and_collects_its_key_exactly_once ... ok
+test revoking_removes_the_node_and_its_history ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests\gate.rs (target\debug\deps\gate-71e7fd0cce6a6b81.exe)
+
+running 14 tests
+test enter_prompts_then_hands_the_key_over_in_the_fragment ... ok
+test an_admitted_caller_is_handed_no_cookie ... ok
+test an_ungated_hub_has_no_front_door ... ok
+test an_ungated_hub_still_opens_the_carrier ... ok
+test enter_never_redirects_off_host ... ok
+test every_refusal_has_the_same_shape ... ok
+test an_ungated_hub_refuses_a_carrier_like_a_missing_path ... ok
+test a_keyless_request_looks_like_a_missing_path ... ok
+test the_peer_directory_does_not_exist_until_it_is_asked_for ... ok
+test the_peer_directory_answers_only_a_caller_with_the_key ... ok
+test the_key_admits_the_carrier ... ok
+test the_query_key_is_not_a_site_credential ... ok
+test the_gate_key_in_the_upgrade_url_admits_a_browser_handshake ... ok
+test the_site_is_public_and_the_carriers_are_not ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests\hub.rs (target\debug\deps\hub-d0e3b3f4449bcea6.exe)
+
+running 61 tests
+test a_bad_websocket_auth_is_closed_rather_than_answered_with_http ... ok
+test a_get_proof_is_not_an_uplink_proof ... ok
+test a_downlink_record_produced_with_no_carrier_is_retained_for_the_next_post ... ok
+test a_hub_refuses_to_start_when_its_shared_registry_is_unusable ... ok
+test a_chain_needs_relay_allow_and_a_relay_rule ... ok
+test a_durable_nonce_store_rejects_an_auth_replayed_across_a_restart ... ok
+test a_damaged_nonce_store_refuses_authentication_without_failing_the_hub ... ok
+test a_node_address_target_needs_its_own_rule ... ok
+test a_non_loopback_listen_is_refused_at_construction ... ok
+test a_closed_session_gate_never_nominates_a_bound_probe ... ok
+test a_name_resolving_into_special_space_needs_the_range_written_down ... ok
+test a_hub_exit_delivers_a_repeated_datagram_id_once ... ok
+test a_live_hub_exit_delivers_ready_then_exact_data_then_fin_over_a_bootstrap_websocket ... ok
+test a_live_accounted_websocket_owner_loop_retires_inside_a_bound ... ok
+test a_bound_probe_earns_the_route_only_with_an_authenticated_accepted_record ... ok
+test a_replay_an_unknown_node_and_a_bad_mac_are_byte_identical ... ok
+test a_resume_for_an_unknown_stream_is_ignored_rather_than_reset ... ok
+test a_resume_makes_the_hub_resend_the_missing_block_as_a_new_record ... ok
+test a_rebuilt_sqlite_authority_holds_old_and_new_auth ... ok
+test a_second_hub_cannot_share_a_nonce_log ... ok
+test a_service_with_a_rule_resolves_and_a_service_rule_grants_no_raw_access ... ok
+test a_service_without_an_acl_rule_is_denied_and_nothing_is_dialled ... ok
+test a_shared_registry_refuses_a_future_stamp_a_full_node_and_another_hub ... ok
+test a_real_downlink_resend_charges_the_hub_recovery_budget_as_the_same_original ... ok
+test a_udp_service_route_is_refused_to_an_end_without_the_route_bound_shape ... ok
+test an_open_before_hello_ok_is_refused_and_hello_ok_lifts_the_barrier ... ok
+test an_unauthenticated_batch_must_carry_exactly_one_auth ... ok
+test an_unbound_sse_subscription_is_refused_with_the_site_failure ... ok
+test a_retried_open_on_a_second_carrier_is_answered_from_the_session_table ... ok
+test bind_proofs_cannot_be_replayed_expired_or_moved_between_paths ... ok
+test idle_sse_ends_when_the_session_is_superseded ... ok
+test idle_websocket_ends_when_the_session_is_superseded ... ok
+test oversized_bodies_and_failures_stay_inside_their_limits ... ok
+test post_auth_returns_authok_and_the_derived_keys_verify_a_follow_up_record ... ok
+test profile_paths_accept_their_own_encoding ... ok
+test profile_paths_answer_a_get_with_their_own_encoding ... ok
+test r08_control_admission_is_enforced_and_released_on_the_real_http_path ... ok
+test r13_a_site_response_over_its_byte_ceiling_is_refused_stage_correctly ... ok
+test a_real_tcp_retained_tail_recovers_and_unblocks_the_exact_pending_suffix ... ok
+test r13_accepted_connection_bound_is_charged_before_any_header ... ok
+test r13_default_entry_policy_and_nonce_snapshot_are_numeric ... ok
+test a_real_tcp_oldest_unacknowledged_prefix_is_replayed_in_order_before_any_ack ... ok
+test r13_pre_auth_body_admission_precedes_the_body_read ... ok
+test r13_site_and_failure_response_budgets_are_observable_and_stage_correct ... ok
+test r13_serve_owns_connection_tasks_and_keeps_upgrades_and_site_working ... ok
+test r13_source_buckets_are_hard_capped_and_spoofed_headers_do_not_create_sources ... ok
+test sse_emits_a_well_formed_event_for_a_downlink_record ... ok
+test submission_snapshot_never_mixes_a_missing_or_replaced_session ... ok
+test the_date_exemption_hides_nothing_but_the_date ... ok
+test a_networked_authority_does_not_panic_inside_the_runtime ... ok
+test two_hubs_on_a_networked_authority_accept_the_same_auth_only_once ... ok
+test three_real_generations_keep_the_newest_lease_and_refuse_stale_hellos ... ok
+test unknown_paths_use_the_site_404_and_reserved_paths_are_not_served_by_it ... ok
+test via_chains_are_validated_and_never_silently_ignored ... ok
+test r13_a_slow_reader_holds_a_site_and_failure_response_charge_until_it_is_dropped ... ok
+test two_hubs_sharing_one_registry_accept_the_same_auth_only_once ... ok
+test r13_the_existing_handshake_deadline_returns_the_body_charge ... ok
+test a_real_tcp_block_is_resent_only_three_times_before_the_recovery_deadline ... ok
+test a_websocket_bootstrap_authenticates_on_a_text_frame_then_carries_binary_records ... ok
+test a_real_tcp_target_is_retired_when_the_last_carrier_grace_expires ... ok
+test an_unrecoverable_tcp_gap_times_out_and_retires_the_target_socket ... ok
+
+test result: ok. 61 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.43s
+
+     Running tests\portal_assets.rs (target\debug\deps\portal_assets-d79a32abe3468584.exe)
+
+running 3 tests
+test the_duplicate_id_check_actually_rejects_a_repeated_id ... ok
+test the_portal_page_gives_every_id_exactly_once ... ok
+test every_id_the_driver_looks_up_exists_in_the_page ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\r16_vertical.rs (target\debug\deps\r16_vertical-6a9f087e32ee2733.exe)
+
+running 2 tests
+test r16_g5_diagnose_damaged_bindproof_does_not_end_the_session ... ok
+test r16_g5_authenticated_vertical ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.20s
+
+     Running unittests src\lib.rs (target\debug\deps\wsnet_limits-a6587d5798f2fe91.exe)
+
+running 13 tests
+test replay::tests::a_refused_packet_leaves_no_trace ... ok
+test replay::tests::first_packet_is_accepted_and_sets_the_high_water_mark ... ok
+test replay::tests::full_window_turnover_clears_all_bits ... ok
+test replay::tests::huge_packet_numbers_do_not_wrap ... ok
+test replay::tests::immediate_duplicate_is_rejected ... ok
+test replay::tests::jumps_up_to_the_limit_are_accepted ... ok
+test replay::tests::numbers_below_the_window_are_too_old ... ok
+test replay::tests::out_of_order_inside_the_window_is_accepted_once ... ok
+test replay::tests::in_order_packets_are_accepted ... ok
+test replay::tests::randomised_stream_delivers_each_number_exactly_once ... ok
+test replay::tests::memory_footprint_is_fixed ... ok
+test replay::budget_slots::slot_count_never_exceeds_the_declared_capacity ... ok
+test replay::tests::sliding_the_window_never_revives_a_stale_number ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\budgets.rs (target\debug\deps\budgets-dc74aa3efe5745a3.exe)
+
+running 19 tests
+test nonce_store_default_capacities_are_the_declared_budgets ... ok
+test credit_never_exceeds_the_configured_window ... ok
+test credit_account_refuses_an_acknowledgement_past_the_granted_limit ... ok
+test canonical_json_refuses_hostile_values ... ok
+test post_decode_enforces_the_declared_count_and_record_bounds ... ok
+test post_decode_accepts_a_body_at_the_declared_byte_cap_and_rejects_one_past ... ok
+test reorder_buffer_buffered_total_never_exceeds_the_declared_cap ... ok
+test record_decoding_refuses_declared_lengths_past_the_declared_bounds ... ok
+test nonce_store_count_never_exceeds_its_declared_capacity ... ok
+test reorder_buffer_refuses_one_byte_past_the_declared_byte_cap ... ok
+test replay_window_refuses_one_past_the_declared_forward_jump ... ok
+test reorder_buffer_offset_look_ahead_and_block_bounds_are_enforced ... ok
+test canonical_metadata_at_the_declared_bound_is_accepted_and_one_past_refused ... ok
+test ws_decode_ref_enforces_the_declared_carrier_record_bound ... ok
+test sse_decoder_enforces_the_declared_event_bound ... ok
+test sse_encode_enforces_the_declared_carrier_record_bound ... ok
+test replay_window_rejects_a_replay_and_accepts_the_newest_after_the_window_slides ... ok
+test replay_window_never_tracks_more_than_the_declared_capacity ... ok
+test nonce_store_refuses_new_nonces_once_the_declared_cap_is_full ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+     Running unittests src\lib.rs (target\debug\deps\wsnet_node-aad98d6eb832fcf9.exe)
+
+running 232 tests
+test background::tests::a_degenerate_range_is_that_value ... ok
+test background::tests::terminal_states_end_the_producer_and_the_others_only_pause_it ... ok
+test background::tests::the_observation_keeps_a_bounded_recent_window ... ok
+test background::tests::jitter_stays_inside_the_configured_range ... ok
+test browser_exit::exit_tests::only_listed_ports_and_matching_patterns_are_claimed ... ok
+test browser_exit::tests::a_chunked_body_has_no_replayable_length ... ok
+test browser_exit::exit_tests::bytes_that_are_not_http_do_not_reach_the_exit ... ok
+test browser_exit::exit_tests::a_chunked_body_is_left_to_the_tunnel ... ok
+test browser_exit::exit_tests::an_oversized_body_is_refused_before_the_exit_is_called ... ok
+test browser_exit::tests::builds_urls_without_a_redundant_port ... ok
+test browser_exit::tests::detects_a_websocket_upgrade ... ok
+test browser_exit::tests::parses_an_origin_form_request ... ok
+test browser_exit::tests::encodes_the_request_line_exactly ... ok
+test browser_exit::tests::forwards_only_end_to_end_headers ... ok
+test browser_exit::tests::refuses_a_head_that_is_not_http ... ok
+test browser_exit::tests::refuses_a_reply_head_that_never_ends ... ok
+test browser_exit::tests::decodes_the_reply_head ... ok
+test browser_exit::tests::reads_a_line_and_keeps_what_followed ... ok
+test browser_exit::tests::response_head_drops_what_the_body_no_longer_matches ... ok
+test browser_exit::exit_tests::a_plain_request_becomes_one_exit_fetch ... ok
+test browser_exit::exit_tests::a_body_that_arrived_with_the_head_is_not_read_twice ... ok
+test carrier::tests::a_charge_reports_the_bytes_it_covers ... ok
+test browser_exit::tests::refuses_an_endless_reply_head ... ok
+test carrier::tests::sse_is_downlink_only ... ok
+test carrier::tests::names_are_distinct ... ok
+test carrier::tests::the_largest_legal_envelope_is_admitted_and_charged_inside_the_spendable_ledger ... ok
+test carrier::tests::an_envelope_past_the_whole_ledger_is_refused_not_waited_for ... ok
+test carrier::tests::the_ledger_bounds_bytes_and_records_and_returns_every_charge ... ok
+test carrier::tests::a_spent_ledger_parks_a_record_instead_of_dropping_it ... ok
+test carrier::tests::the_staging_bound_covers_one_whole_response_and_returns_on_drop ... ok
+test browser_exit::exit_tests::a_websocket_is_relayed_byte_for_byte ... ok
+test forward::tests::a_forward_config_becomes_the_documented_spec ... ok
+test forward::tests::a_hub_offline_is_an_offline_verdict_not_a_transient_open ... ok
+test forward::tests::a_hub_denial_is_a_denied_verdict_not_a_transient_open ... ok
+test forward::tests::an_unknown_hub_maps_to_remote_open ... ok
+test forward::tests::an_unpinned_forward_uses_automatic_selection ... ok
+test forward::tests::the_configured_udp_queue_ttl_reaches_both_halves_of_the_udp_path ... ok
+test forward::tests::every_other_open_status_stays_transient ... ok
+test forward::tests::the_pinned_hub_reaches_the_opener ... ok
+test forward::tests::the_udp_half_classifies_the_same_verdicts ... ok
+test forward::tests::two_forwards_on_one_destination_each_use_their_own_hub ... ok
+test carrier::tests::the_old_staging_shape_is_unbounded_where_the_producer_charge_is_not ... ok
+test gate::tests::an_ungated_client_carries_nothing ... ok
+test gate::tests::only_the_gated_hubs_get_a_header ... ok
+test health::tests::a_failure_restarts_the_stability_run ... ok
+test health::tests::a_success_resets_the_failure_run ... ok
+test health::tests::failback_waits_for_thirty_stable_seconds ... ok
+test health::tests::failover_needs_three_consecutive_failures ... ok
+test http::tests::a_full_retry_park_still_serves_an_eligible_fresh_entry_within_a_fixed_cap ... ok
+test forward::tests::a_udp_forward_can_be_added_and_reaches_the_tunnel ... ok
+test forward::tests::dynamically_added_udp_forward_uses_its_spec_hub ... ok
+test forward::tests::dynamically_added_tcp_forward_uses_its_spec_hub ... ok
+test http::tests::a_legacy_post_body_is_its_encoded_bytes_and_none_to_freeze ... ok
+test http::tests::a_parked_body_without_named_streams_is_never_released ... ok
+test http::tests::a_record_past_the_post_count_cap_is_preserved ... ok
+test http::tests::a_parked_body_with_a_live_stream_keeps_its_queue_permit ... ok
+test http::tests::a_parked_body_is_released_after_the_owner_resets_the_stream ... ok
+test http::tests::a_retained_record_leads_the_next_batch_without_waiting ... ok
+test http::tests::a_parked_entry_is_never_overtaken_and_its_records_stay_in_order ... ok
+test http::tests::a_record_that_crosses_the_post_byte_cap_is_preserved_for_the_next_batch ... ok
+test http::tests::a_spent_ledger_residues_response_records_in_wire_order_without_losing_any ... ok
+test http::tests::an_unfittable_lane_record_is_reported_rather_than_retried ... ok
+test http::tests::an_unfittable_retained_record_is_reported ... ok
+test browser_exit::exit_tests::a_tls_flow_through_socks_is_terminated_and_carried ... ok
+test http::tests::an_unpolled_accounted_post_body_charges_nothing_across_retries ... ok
+test http::tests::a_health_probe_with_an_empty_answer_returns_no_records ... ok
+test http::tests::a_declared_response_past_the_bound_is_refused_without_buffering_it ... ok
+test http::tests::e1_a_parked_uplink_body_survives_a_plain_local_close_without_reset ... ok
+test http::tests::e_c_a_refused_reset_leaves_the_stream_unproven_and_keeps_the_parked_body ... ok
+test http::tests::a_response_at_the_transport_batch_cap_is_read_in_full ... ok
+test http::tests::liability_http_request_owners_hold_actual_snapshot_resources_until_last_drop ... ok
+test http::tests::the_downlink_poll_reads_the_profile_path_while_every_write_lands_on_the_api_path ... ok
+test http::tests::a_streamed_response_past_the_bound_is_refused_mid_stream ... ok
+test http::tests::http_bind_preserves_every_record_consumed_by_acceptance ... ok
+test http::tests::the_lane_record_carry_is_bounded_and_refuses_past_its_cap ... ok
+test http::tests::the_health_probe_returns_the_records_its_answer_carried ... ok
+test http::tests::the_two_post_lanes_keep_separate_decision_counts ... ok
+test http::tests::liability_http_two_real_snapshot_pages_are_independent_request_owners ... ok
+test http_inbound::tests::a_bare_ipv6_host_header_is_not_split_into_labels ... ok
+test http_inbound::tests::a_bracketed_ipv6_host_header_with_a_port_parses ... ok
+test http_inbound::tests::a_dns_error_rcode_is_rejected ... ok
+test http_inbound::tests::a_foreign_dns_id_is_rejected ... ok
+test http::tests::without_the_prefix_the_bootstrap_is_the_first_request ... ok
+test http_inbound::tests::a_host_header_with_no_port_is_not_eaten_by_the_ipv6_rule ... ok
+test http_inbound::tests::a_request_without_a_host_header_is_refused ... ok
+test http::tests::a_retried_bootstrap_does_not_refetch_the_page ... ok
+test http_inbound::tests::an_absolute_form_request_names_its_own_authority ... ok
+test http_inbound::tests::an_https_absolute_form_request_is_refused_rather_than_downgraded ... ok
+test http_inbound::tests::an_origin_form_request_uses_the_host_header ... ok
+test http_inbound::tests::an_origin_form_request_with_an_explicit_port_keeps_it ... ok
+test http_inbound::tests::connect_carries_an_explicit_port ... ok
+test http_inbound::tests::dns_queries_are_well_formed_and_answers_parse ... ok
+test http_inbound::tests::non_http_bytes_are_refused ... ok
+test http_inbound::tests::a_half_ca_on_disk_is_refused_rather_than_reissued ... ok
+test http_inbound::tests::the_self_dial_guard_claims_wildcard_binds ... ok
+test http_inbound::tests::the_tls_entry_point_implies_its_own_upstream_port ... ok
+test http_inbound::tests::the_ca_issues_and_caches_leaves_that_chain_to_it ... ok
+test hub::tests::a_black_hole_degrades_the_session_once ... ok
+test hub::tests::a_carrier_ending_is_reported_without_ending_the_session ... ok
+test hub::tests::a_carrier_recovering_only_on_withheld_records_never_closes_its_episode ... ok
+test http::tests::the_page_load_prefix_runs_before_the_first_carrier_request ... ok
+test hub::tests::a_degraded_session_takes_no_new_stream ... ok
+test carrier::tests::the_waiting_form_queues_only_after_a_charge_is_returned ... ok
+test hub::tests::a_deliberate_close_prepares_its_bye_before_revoking_the_sender_gate ... ok
+test hub::tests::a_deliberate_close_flushes_its_bye_to_the_carrier_and_stops ... ok
+test hub::tests::a_deliberate_close_terminates_even_when_no_carrier_takes_the_bye ... ok
+test hub::tests::a_proof_past_its_due_point_is_degraded_and_a_complete_proof_restores_ready ... ok
+test hub::tests::a_recovery_pending_session_takes_no_new_stream ... ok
+test hub::tests::a_replacement_carrier_recovers_the_session_inside_the_grace ... ok
+test http_inbound::tests::the_reloaded_ca_still_earns_the_original_certificates_trust ... ok
+test hub::tests::a_stable_recovery_closes_the_episode_so_the_next_loss_gets_its_own_grace ... ok
+test hub::tests::a_black_holed_carrier_set_is_declared_degraded ... ok
+test hub::tests::a_terminal_driver_close_fires_the_session_carrier_termination ... ok
+test hub::tests::a_withheld_record_cannot_re_anchor_the_absolute_grace ... ok
+test hub::tests::a_withheld_record_cannot_keep_a_degraded_session_alive ... ok
+test hub::tests::a_session_terminal_close_ends_the_carrier_fan_in ... ok
+test hub::tests::liability_tick_interval_pins_the_node_half_of_the_cross_endpoint_tolerance ... ok
+test hub::tests::fin_receipt_does_not_advance_real_liability_frontier ... ok
+test hub::tests::only_a_fresh_authenticated_record_ends_the_grace ... ok
+test hub::tests::the_grace_expiry_declares_pending_operations_unknown ... ok
+test hub::tests::the_lifecycle_mirror_follows_the_proof_edge_both_ways ... ok
+test hub::tests::a_degraded_session_recovers_on_the_fallback_carrier_set ... ok
+test hub::tests::the_merged_inbound_path_bounds_records_and_not_only_bytes ... ok
+test identity::tests::a_derived_id_is_a_slug_the_hub_will_accept ... ok
+test hub::tests::the_merged_inbound_path_holds_no_more_than_its_byte_budget ... ok
+test identity::tests::an_identity_file_is_reused_and_its_source_is_honest ... ok
+test identity::tests::the_same_hardware_gives_the_same_id ... ok
+test inbound::tests::a_datagram_leg_is_handed_back_to_the_hub_when_this_node_is_a_hop ... ok
+test inbound::tests::a_datagram_leg_is_served_when_this_node_is_the_exit ... ok
+test inbound::tests::a_datagram_route_carries_a_payload_to_its_target_and_back ... ok
+test inbound::tests::a_destination_naming_another_node_is_forwarded ... ok
+test inbound::tests::a_hostname_cannot_satisfy_the_node_address_allowlist ... ok
+test inbound::tests::a_leg_with_hops_left_is_forwarded_not_dialled ... ok
+test inbound::tests::a_pinned_revision_that_does_not_match_is_refused ... ok
+test inbound::tests::a_plain_address_exit_needs_this_nodes_allowlist ... ok
+test inbound::tests::a_published_service_resolves_to_its_local_target ... ok
+test inbound::tests::a_service_naming_another_node_is_denied ... ok
+test inbound::tests::a_service_with_an_unusable_target_is_refused ... ok
+test inbound::tests::an_address_target_is_not_a_reverse_access_destination ... ok
+test inbound::tests::an_invalid_allowlist_entry_is_rejected ... ok
+test inbound::tests::an_unknown_service_is_offline ... ok
+test inbound::tests::inbound_tcp_pump_reads_reverse_bytes_while_target_write_is_blocked ... ok
+test inbound::tests::node_address_is_denied_by_default_and_allowed_only_explicitly ... ok
+test identity::tests::a_malformed_file_is_treated_as_absent ... ok
+test inbound::tests::target_parsing_handles_ipv6_and_rejects_junk ... ok
+test inbound::tests::the_local_target_wins_over_anything_the_caller_sent ... ok
+test node::tests::a_bare_non_loopback_socks_listener_is_refused ... ok
+test node::tests::a_loopback_socks_listener_needs_nothing_extra ... ok
+test node::tests::a_protected_non_loopback_socks_listener_is_accepted ... ok
+test node::tests::a_reserve_larger_than_the_window_is_clamped ... ok
+test node::tests::an_advertisement_is_usable_only_under_the_forward_s_protocol ... ok
+test node::tests::cached_outcomes_never_dial_again ... ok
+test node::tests::hubs_are_ordered_by_priority ... ok
+test node::tests::listen_addresses_are_parsed_without_a_resolver ... ok
+test node::tests::only_retryable_failures_are_retried ... ok
+test node::tests::reconnect_jitter_is_bounded_and_varies ... ok
+test node::tests::the_fallback_carrier_set_follows_section_6_3 ... ok
+test node::tests::the_listener_check_precedes_document_validation ... ok
+test node::tests::the_transport_budgets_reach_the_session ... ok
+test select::tests::a_publisher_missing_from_a_directory_is_skipped ... ok
+test select::tests::advertised_services_win_over_an_uninformed_hub ... ok
+test select::tests::advertisements_carry_the_reported_protocol ... ok
+test select::tests::an_address_uses_the_first_healthy_ready_hub ... ok
+test select::tests::an_older_peer_list_is_ignored ... ok
+test select::tests::an_unknown_directory_does_not_remove_a_hub ... ok
+test select::tests::entries_enumerate_every_advertised_service ... ok
+test select::tests::no_candidate_yields_no_hub ... ok
+test inbound::tests::publisher_pending_waits_for_its_real_carrier_budget_waker ... ok
+test select::tests::peer_lists_populate_the_directory ... ok
+test socks::tests::a_disabled_namespace_forwards_every_name ... ok
+test socks::tests::a_domain_target_stays_a_domain ... ok
+test socks::tests::a_matched_rule_tunnels_with_its_chain ... ok
+test socks::tests::an_ip_target_becomes_an_ip_destination ... ok
+test socks::tests::a_direct_final_route_dials_without_the_tunnel ... ok
+test socks::tests::failures_map_onto_reply_codes ... ok
+test socks::tests::the_namespace_only_maps_its_own_service_shape ... ok
+test socks::tests::the_virtual_domain_namespace_maps_a_service_name ... ok
+test stream::tests::a_duplicate_or_expired_datagram_is_not_delivered_twice ... ok
+test stream::tests::a_closed_driver_without_a_fin_is_an_error ... ok
+test stream::tests::a_fin_before_the_driver_closes_is_a_clean_end ... ok
+test http::tests::http_bind_refuses_unaccepted_post_before_spawning_any_carrier ... ok
+test stream::tests::a_half_close_with_room_still_sends_a_fin_and_no_reset ... ok
+test stream::tests::a_fin_beyond_the_received_bytes_does_not_end_the_stream ... ok
+test stream::tests::a_reset_is_reported_as_an_error ... ok
+test stream::tests::a_full_carrier_lane_is_backpressure_rather_than_a_broken_pipe ... ok
+test http::tests::the_http_client_does_not_follow_a_redirect ... ok
+test stream::tests::a_staging_slot_release_in_carrier_order_wakes_the_half_close ... ok
+test stream::tests::a_stolen_last_staging_slot_keeps_the_half_close_pending_then_recovers ... ok
+test stream::tests::consumption_grants_more_credit ... ok
+test stream::tests::datagrams_and_bytes_do_not_consume_each_other ... ok
+test stream::tests::fin_waits_for_the_declared_offsets ... ok
+test stream::tests::shutdown_sends_a_fin_with_the_final_offset ... ok
+test stream::tests::the_datagram_queue_honours_the_section_7_4_budgets ... ok
+test tls::tests::a_client_config_is_built_from_the_extra_root_and_keeps_verification_on ... ok
+test tls::tests::a_non_pem_file_is_refused_rather_than_silently_trusted ... ok
+test tls::tests::a_well_formed_pem_yields_exactly_one_der_certificate ... ok
+test tls::tests::an_unusable_extra_root_is_an_error_rather_than_a_dropped_anchor ... ok
+test tls::tests::the_compiled_public_root_set_is_the_trust_base ... ok
+test transport_policy::tests::a_single_entry_plan_ignores_the_hash ... ok
+test transport_policy::tests::an_empty_plan_is_the_binary_carrier ... ok
+test transport_policy::tests::every_configured_name_maps_to_a_distinct_path_and_carrier ... ok
+test transport_policy::tests::selection_is_stable_for_one_endpoint_and_within_the_configured_list ... ok
+test transport_policy::tests::the_configuration_default_selects_an_http_shaped_carrier ... ok
+test transport_policy::tests::the_template_profiles_write_to_the_api_path_and_keep_their_own_for_reads ... ok
+test transport_policy::tests::the_user_agent_is_one_stable_value_and_control_characters_are_refused ... ok
+test udp::tests::a_domain_and_an_address_are_different_routes ... ok
+test stream::tests::a_saturated_staging_cache_is_backpressure_rather_than_a_broken_pipe ... ok
+test ws::tests::a_cancelled_generation_writes_nothing ... ok
+test stream::tests::a_queued_datagram_leaves_with_less_budget_than_it_arrived_with ... ok
+test hub::tests::an_attached_replacement_without_an_authenticated_record_is_not_ready ... ok
+test ws::tests::a_closed_gate_writes_nothing ... ok
+test ws::tests::a_failed_readiness_is_a_free_refusal ... ok
+test udp::tests::a_staging_refusal_drops_one_datagram_counted_and_keeps_the_route ... ok
+test ws::tests::a_flush_error_after_the_handoff_is_uncertain_and_never_retried ... ok
+test ws::tests::a_pending_flush_leaves_the_frame_charged_and_owed ... ok
+test ws::tests::an_accepted_frame_is_written_once_with_its_exact_bytes ... ok
+test ws::tests::an_unwritable_transport_refuses_without_writing_or_charging ... ok
+test ws::tests::a_refused_start_keeps_its_cached_identity_and_picks_the_genuine_wait ... ok
+test ws::tests::every_bound_request_gets_its_own_nonce_and_channel ... ok
+test ws::tests::every_carrier_choice_opens_a_transport ... ok
+test ws::tests::every_upgrade_offers_the_carrier_subprotocol ... ok
+test ws::tests::the_carrier_url_keeps_the_configured_scheme_and_gains_the_path ... ok
+test ws::tests::the_bound_upgrade_proof_covers_get_slash_ws_and_an_empty_body ... ok
+test ws::tests::the_gate_key_rides_on_every_upgrade ... ok
+test http::tests::an_unfunded_post_batch_waits_instead_of_ending_the_carrier ... ok
+test ws::tests::the_pump_starts_each_business_record_once_in_fifo_order ... ok
+test ws::tests::a_charged_frame_is_flushed_before_the_next_business_start ... ok
+test ws::tests::releasing_one_carrier_binding_does_not_end_another ... ok
+test ws::tests::the_pump_ends_when_its_carrier_binding_is_released ... ok
+test hub::tests::the_driver_ends_the_session_when_the_grace_expires ... ok
+test hub::tests::a_parked_carrier_that_only_replays_an_admitted_record_still_black_holes ... ok
+test stream::tests::shutdown_waits_for_bytes_buffered_by_a_full_window ... ok
+
+test result: ok. 232 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.53s
+
+     Running tests\browser_exit.rs (target\debug\deps\browser_exit-e01448cd792c46cb.exe)
+
+running 4 tests
+test a_non_http_flow_falls_back_to_the_router ... ok
+test a_socks_http_request_is_carried_by_the_exit ... ok
+test an_http_inbound_request_is_carried_by_the_exit ... ok
+test two_exits_are_split_by_their_rules ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests\budget_real.rs (target\debug\deps\budget_real-5845592eea1858c9.exe)
+
+running 2 tests
+test real_carriers_share_one_uplink_budget_that_rebinds_without_refill ... ok
+test a_lost_uplink_batch_is_resent_under_the_same_original_and_spends_the_lifetime_supplement ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.82s
+
+     Running tests\carrier_fault.rs (target\debug\deps\carrier_fault-2c7c9fdcc339c695.exe)
+
+running 15 tests
+test a_tick_phase_inside_the_cross_endpoint_tolerance_is_accepted ... ok
+test a_hub_that_retires_the_target_ahead_of_the_node_close_is_rejected - should panic ... ok
+test fault_proxy::tests::sha256_known_answers ... ok
+test fault_proxy::tests::sse_http_chunks_are_decoded_before_event_filtering ... ok
+test fault_proxy::tests::withheld_reframer_finds_event_boundaries ... ok
+test fault_proxy::tests::authenticated_data_selector_preserves_maximum_padded_controls_on_every_profile ... ok
+test one_millisecond_past_the_cross_endpoint_tolerance_is_rejected - should panic ... ok
+test the_cross_endpoint_tolerance_is_exactly_two_endpoint_ticks ... ok
+test h2n_data_only_loss_fails_with_current_proofs ... ok
+test a_withheld_fresh_record_delivered_as_the_faked_200_body_is_the_level_2_residual ... ok
+test an_attached_carrier_answering_only_captured_duplicates_cannot_hide_the_black_hole ... ok
+test a_withheld_fresh_supply_chained_across_three_windows_is_sustainable_or_bounded ... ok
+test a_bodyless_http_200_without_an_authenticated_receipt_must_not_false_recover ... ok
+test a_silent_post_black_hole_cannot_hang_the_session_past_its_grace ... ok
+test a_captured_authenticated_record_replayed_during_the_grace_is_the_discriminator ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.64s
+
+     Running tests\carrier_grace.rs (target\debug\deps\carrier_grace-97183466f8ed1cce.exe)
+
+running 1 test
+test a_real_node_automatically_exhausts_carrier_grace_and_closes_both_tcp_ends ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.07s
+
+     Running tests\chain_positive_control.rs (target\debug\deps\chain_positive_control-4fb22f532b27a256.exe)
+
+running 3 tests
+test a_three_leg_chain_carries_application_bytes ... ok
+test self_loops_and_repeats_are_refused_without_poisoning_the_session ... ok
+test the_hop_budget_refuses_five_hops_and_still_carries_four ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests\chain_ready.rs (target\debug\deps\chain_ready-60609e2defde71d1.exe)
+
+running 4 tests
+test a_before_ready_middle_hop_failure_retires_every_leg_in_reverse ... ok
+test an_address_chain_carries_the_banner_only_after_ready ... ok
+test a_service_chain_carries_the_banner_only_after_ready ... ok
+test an_after_ready_middle_hop_carrier_failure_releases_the_scope ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.17s
+
+     Running tests\end_to_end.rs (target\debug\deps\end_to_end-ff67f8470b212443.exe)
+
+running 2 tests
+test a_socks5_request_traverses_the_node_and_the_hub_to_a_target ... ok
+test a_second_request_reuses_the_same_session ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests\forward_recovery.rs (target\debug\deps\forward_recovery-6548bdf31d1a221e.exe)
+
+running 2 tests
+test a_forward_recovers_when_its_service_is_published_again ... ok
+test a_service_advertised_under_another_protocol_leaves_the_forward_offline ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s
+
+     Running tests\http_inbound.rs (target\debug\deps\http_inbound-86b316164bf82f8d.exe)
+
+running 9 tests
+test a_request_without_a_host_header_is_refused ... ok
+test a_plain_request_stays_plain_when_both_listeners_are_on ... ok
+test a_connect_request_tunnels_to_the_target ... ok
+test a_direct_dial_back_to_the_proxy_itself_is_refused ... ok
+test a_direct_fallback_dials_an_ip_literal_host_locally ... ok
+test a_tls_client_without_sni_is_refused ... ok
+test the_direct_fallback_resolves_through_the_configured_dns_servers ... ok
+test a_plain_request_is_proxied_through_the_hub_by_its_host ... ok
+test a_tls_request_is_mitm_terminated_and_re_encrypted_upstream ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.16s
+
+     Running tests\hub_failure_directory.rs (target\debug\deps\hub_failure_directory-b8f95d04b8e44c1f.exe)
+
+running 3 tests
+test a_real_denial_and_a_real_offline_are_separate_verdicts_with_separate_recovery ... ok
+test the_same_service_re_published_to_a_new_target_only_moves_new_flows ... ok
+test a_main_hub_link_fault_ends_the_old_flow_and_only_a_ready_backup_serves_new_flows ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.16s
+
+     Running tests\long_run.rs (target\debug\deps\long_run-f80a750915d8e3fe.exe)
+
+running 1 test
+test a_caller_proxies_through_another_node_and_survives_a_long_run has been running for over 60 seconds
+test a_caller_proxies_through_another_node_and_survives_a_long_run ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 68.92s
+
+     Running tests\multi_hub_forward.rs (target\debug\deps\multi_hub_forward-11e8f143dc0f993f.exe)
+
+running 1 test
+test production_hubs_route_dynamic_local_forwards_by_directory_and_pin ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.53s
+
+     Running tests\multihop.rs (target\debug\deps\multihop-48f6c6552ac8865f.exe)
+
+running 6 tests
+test a_chain_whose_exit_has_not_authorised_the_address_is_refused ... ok
+test a_single_hop_chain_moves_the_exit_to_the_hop ... ok
+test a_hop_that_has_not_consented_refuses_to_carry_the_chain ... ok
+test a_two_hop_chain_relays_a_datagram_leg_through_the_first_hop ... ok
+test a_two_hop_chain_returns_through_the_hub_at_each_hop ... ok
+test a_udp_route_exits_at_a_node_over_udp_and_never_over_tcp ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.49s
+
+     Running tests\node.rs (target\debug\deps\node-05a4c0bd85818b6f.exe)
+
+running 13 tests
+test a_non_loopback_listener_without_credentials_is_refused ... ok
+test a_bad_authok_mac_is_refused ... ok
+test a_socks_connect_passes_the_domain_through_and_relays_bytes ... ok
+test a_retried_open_is_answered_from_the_cache ... ok
+test a_local_forward_reaches_its_service_and_fails_closed ... ok
+test auto_selection_skips_a_hub_without_the_publisher ... ok
+test the_node_registers_with_a_stub_hub_using_the_same_keys ... ok
+test dynamic_forwards_select_and_pin_across_two_hub_directories ... ok
+test hello_ok_gates_ready_and_refuses_an_early_open ... ok
+test node_hedges_auth_after_250ms_and_cancels_the_loser ... ok
+test a_lost_open_result_is_recovered_by_querying_for_it ... ok
+test unknown_open_local_forward_does_not_redial_on_another_hub ... ok
+test an_unknown_open_outcome_is_not_retried_on_another_hub ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.04s
+
+     Running tests\peer_directory.rs (target\debug\deps\peer_directory-8d91470b24d114e3.exe)
+
+running 1 test
+test the_hub_tells_a_permitted_caller_what_it_may_reach ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests\post_lanes.rs (target\debug\deps\post_lanes-9a042307e484a524.exe)
+
+running 1 test
+test a_stalled_data_post_does_not_block_a_new_stream ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.13s
+
+     Running tests\r06_256_real.rs (target\debug\deps\r06_256_real-f94147bbc4aa4b9c.exe)
+
+running 1 test
+test two_hundred_fifty_six_real_connections_retire_and_reclaim_naturally ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.51s
+
+     Running tests\r06_snapshot_carrier.rs (target\debug\deps\r06_snapshot_carrier-3d841362f4a4613a.exe)
+
+running 4 tests
+test two_actual_staged_snapshots_refuse_a_third_and_release_into_a_fresh_cut ... ok
+test over_budget_resubmission_is_refused_parked_and_still_delivers_every_byte ... ok
+test released_permit_fresh_cut_and_old_cut_cannot_retire_a_new_terminal ... ok
+test multi_carrier_shared_inbound_bytes_stay_bounded_and_lose_nothing ... FAILED
+
+failures:
+
+---- multi_carrier_shared_inbound_bytes_stay_bounded_and_lose_nothing stdout ----
+R06_SNAPCAR snap-bytes step=node_built
+R06_SNAPCAR snap-bytes step=node_started
+R06_SNAPCAR snap-bytes step=node_ready_wait_done
+
+thread 'multi_carrier_shared_inbound_bytes_stay_bounded_and_lose_nothing' (30940) panicked at crates\wsnet-node\tests\r06_snapshot_carrier.rs:1180:9:
+the SSE carrier never charged a byte to the shared ledger: InboundResidency { in_flight_bytes: 271902, in_flight_records: 18, capacity_bytes: 8388608, capacity_records: 256, reserved_bytes: 65536, spendable_bytes: 8323072, staged_bytes: 0, staged_records: 0, staging_capacity_bytes: 8388608, staging_capacity_records: 256 }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    multi_carrier_shared_inbound_bytes_stay_bounded_and_lose_nothing
+
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.43s
+
+error: test failed, to rerun pass `-p wsnet-node --test r06_snapshot_carrier`
+     Running tests\r08_residency_fairness.rs (target\debug\deps\r08_residency_fairness-4d1ef419d2892787.exe)
+
+running 14 tests
+test paced_writer_counts_committed_prefix_when_a_later_write_times_out ... ok
+test r08_client_drop_cancels_a_stalled_stream_and_returns_every_charge ... ok
+test r08_hub_fanout_residence_has_a_finite_numeric_byte_bound ... ok
+test r08_direct_owner_drop_cancels_a_stalled_flow_and_returns_every_charge ... ok
+test r08_real_http_largest_business_record_and_cap_maximal_batch_on_the_wire ... ok
+test r08_control_round_trip_inside_100ms_while_a_data_post_is_blocked ... ok
+test r08_real_ws_carrier_exit_installs_a_new_generation_on_the_same_session ... ok
+test r08_udp_datagram_flood_refuses_whole_packets_and_keeps_control_under_100ms ... ok
+test r08_udp_multiflow_mixed_payloads_are_fair_and_never_spliced ... ok
+test r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline ... ok
+test r08_real_http_short_write_fails_one_generation_and_every_charge_returns ... ok
+test r08_real_http_dropped_request_releases_every_charge_to_baseline ... ok
+test r08_peer_flood_with_paused_consumers_is_bounded_at_the_producer_and_loses_nothing ... ok
+test r08_peer_flood_is_bounded_at_the_websocket_producer_and_loses_nothing ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.84s
+
+     Running tests\r12_release_cli.rs (target\debug\deps\r12_release_cli-3572e9d88c98e3fb.exe)
+
+running 9 tests
+test e1_literal_empty_client_fails_closed_without_a_hub ... ok
+test e1_literal_empty_server_boots_on_the_default_loopback_port ... ok
+test e4_https_certificate_verification_is_real_and_not_bypassed ... ok
+test e3_virtual_service_domain_is_socks_domain_only ... ok
+test e1_removing_a_forward_keeps_the_live_tcp_flow ... ok
+test e1_udp_forward_removal_stops_the_association ... ok
+test e2_cli_and_static_forwards_reach_the_hub_they_name ... ok
+test e1_restart_drops_dynamic_forwards_and_keeps_static_ones ... ok
+test e1_release_node_adds_lists_status_and_removes_a_forward ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.86s
+
+     Running tests\r14_front.rs (target\debug\deps\r14_front-2ef947c6df9fa4e3.exe)
+
+running 3 tests
+test authenticated_h1_h2_reuse_and_cross_session_chain ... ignored, requires explicitly launched, isolated real nginx R14 frontend and pinned curl with HTTP/2
+test authenticated_post_through_real_nginx_reaches_tcp_target ... ignored, requires explicitly launched, isolated real nginx R14 frontend
+test rustls_private_ca_diagnostic_with_default_negative_control ... ignored, requires explicitly launched, isolated real nginx R14 frontend
+
+test result: ok. 0 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\r15_certs.rs (target\debug\deps\r15_certs-172a179260640a98.exe)
+
+running 1 test
+test generate_the_r15_fixture_pki ... ignored, generates the isolated R15 fixture PKI under the authorized root
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\r15_front.rs (target\debug\deps\r15_front-a7f0790c515e221d.exe)
+
+running 11 tests
+test a_wss_carrier_failure_recovers_on_the_configured_fallback ... ignored, requires the explicitly launched isolated R15 nginx frontend
+test configured_profiles_and_user_agent_reach_the_target ... ignored, requires the explicitly launched isolated R15 nginx frontend
+test default_roots_refuse_and_a_configured_extra_ca_admits ... ignored, requires the explicitly launched isolated R15 nginx frontend
+test fallback_recovery_diagnostic ... ignored, diagnostic; requires the explicitly launched isolated R15 nginx frontend
+test public_https_context_tls_only_handshake ... ignored, env-required, explicit public TLS-only attempt (reserved for the formal tester)
+test public_wss_context_tls_only_handshake ... ignored, env-required, explicit public TLS-only attempt (reserved for the formal tester)
+test tls_handshake_facts_from_the_production_trust_config ... ignored, requires the explicitly launched isolated R15 nginx frontend
+test untrusted_hostname_mismatch_and_expiry_are_refused ... ignored, requires the explicitly launched isolated R15 nginx frontend
+test wss_carrier_uses_the_same_configured_extra_ca ... ignored, requires the explicitly launched isolated R15 nginx frontend
+test the_pinned_frontend_identity_is_documented ... ok
+test both_carriers_share_one_production_trust_construction ... ok
+
+test result: ok. 2 passed; 0 failed; 9 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\r15_measure.rs (target\debug\deps\r15_measure-9c05f77a471cab6a.exe)
+
+running 1 test
+test one_configured_cell ... ignored, requires the explicitly launched isolated R15 nginx frontend
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\recovery.rs (target\debug\deps\recovery-6d251cd9fa48ecbf.exe)
+
+running 7 tests
+test zero_credit_sampler_waits_for_the_in_flight_tail_and_rejects_a_persistent_gap ... ok
+test a_lost_uplink_record_is_resent_by_the_node_when_the_hub_asks ... ok
+test a_lost_tail_block_is_recovered_after_the_fin_names_it ... ok
+test a_missing_n2h_data_prefix_is_failed_inside_the_liability_debt_window ... ok
+test a_withheld_h2n_proof_answer_closes_the_session_on_the_liability_bound ... ok
+test zero_credit_backpressure_is_not_missing_data ... ok
+test delayed_target_response_after_half_close_is_not_a_liability_reset ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.42s
+
+     Running tests\reverse_access.rs (target\debug\deps\reverse_access-5c7873bc4f61346c.exe)
+
+running 4 tests
+test a_publishers_allowlist_admits_an_explicit_node_address ... ok
+test a_caller_reaches_a_publishers_service_through_local_forward ... ok
+test a_caller_reaches_a_publishers_udp_service_through_local_forward ... ok
+test the_forward_keeps_working_for_later_connections ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests\sse_primary_recovery.rs (target\debug\deps\sse_primary_recovery-cbfe6f7f3eed96fa.exe)
+
+running 5 tests
+test fault_proxy::tests::withheld_reframer_finds_event_boundaries ... ok
+test fault_proxy::tests::sha256_known_answers ... ok
+test fault_proxy::tests::sse_http_chunks_are_decoded_before_event_filtering ... ok
+test fault_proxy::tests::authenticated_data_selector_preserves_maximum_padded_controls_on_every_profile ... ok
+test an_attached_sse_data_blackhole_recovers_a_finless_tail_over_post ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.10s
+
+     Running tests\supervisor.rs (target\debug\deps\supervisor-1e479f94b02cd0a5.exe)
+
+running 4 tests
+test hub_process_child ... ok
+test a_new_flow_fails_over_to_the_second_hub ... ok
+test a_closed_hub_session_is_re_established_by_the_supervisor ... ok
+test a_dead_hub_is_reconnected_by_the_supervisor ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.27s
+
+     Running tests\tls_front.rs (target\debug\deps\tls_front-6a80bb5f1189c44d.exe)
+
+running 2 tests
+test an_untrusted_tls_front_end_is_refused ... ok
+test the_carriers_work_through_a_tls_front_end ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s
+
+     Running tests\udp_associate.rs (target\debug\deps\udp_associate-f5c497769dd51412.exe)
+
+running 4 tests
+test udp_associate_is_refused_when_datagram_inbound_is_disabled ... ok
+test a_direct_route_resolves_a_name_itself ... ok
+test a_direct_route_leaves_from_this_host_without_touching_the_hub ... ok
+test a_client_datagram_reaches_a_udp_target_through_the_tunnel ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests\udp_hol.rs (target\debug\deps\udp_hol-ef404957821415ff.exe)
+
+running 7 tests
+test r17_c5a_count_cap_burst ... ok
+test r17_c6_target_pause ... ok
+test r17_c5b_byte_cap_burst ... ok
+test r17_c1_baseline_ttl1000 ... ok
+test r17_c4_hol_ttl5000 ... ok
+test r17_c3_hol_ttl100 ... ok
+test r17_c2_hol_ttl1000 ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.28s
+
+     Running tests\udp_lifecycle.rs (target\debug\deps\udp_lifecycle-ccdbfa8e869101b0.exe)
+
+running 10 tests
+test ipv6_loopback_is_exercised_for_real ... ok
+test socks_udp_advertise_is_a_single_optional_field_with_family_validation ... ok
+test two_associations_with_two_targets_each_do_not_cross ... ok
+test a_non_loopback_udp_forward_still_requires_an_allowlist ... ok
+test closing_the_control_connection_releases_routes_and_hub_streams ... ok
+test frag_oversized_and_truncated_datagrams_are_dropped_whole ... ok
+test an_unconfirmed_open_on_a_failed_hub_still_releases_its_queued_datagram ... ok
+test a_socks_association_keeps_its_hub_and_only_a_fresh_one_uses_the_backup ... ok
+test local_forward_first_packet_and_fresh_generation_after_a_real_failure ... ok
+test a_burst_is_bounded_by_the_route_queue_and_accounted_for ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 25.12s
+
+     Running tests\ws_carrier.rs (target\debug\deps\ws_carrier-116da827cb91cc63.exe)
+
+running 3 tests
+test randomized_websocket_frame_fragments_reassemble_byte_for_byte ... ok
+test a_forward_is_carried_over_the_websocket_carrier ... ok
+test established_tcp_stream_survives_websocket_and_sse_loss_on_post_response_fallback ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.06s
+
+     Running unittests src\lib.rs (target\debug\deps\wsnet_operation-adeda40d1e179b34.exe)
+
+running 11 tests
+test tests::operation_hash_is_content_sensitive ... ok
+test tests::a_pending_operation_inside_its_deadline_is_untouched ... ok
+test tests::distinct_ids_do_not_interfere ... ok
+test tests::a_lost_response_is_answerable_from_cache ... ok
+test tests::an_expired_id_is_retired_and_never_re_executed ... ok
+test tests::a_timed_out_open_becomes_a_failed_result ... ok
+test tests::a_full_tombstone_set_exhausts_the_session ... ok
+test tests::a_full_table_refuses_new_operations ... ok
+test tests::same_id_different_hash_is_a_conflict ... ok
+test tests::same_id_same_hash_never_executes_twice ... ok
+test tests::settling_an_unknown_or_settled_operation_is_an_error ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\lib.rs (target\debug\deps\wsnet_protocol-5ddd67d809b7c232.exe)
+
+running 39 tests
+test canon::tests::floats_are_rejected ... ok
+test canon::tests::depth_limit_is_enforced_without_stack_growth ... ok
+test canon::tests::leading_zeros_are_rejected ... ok
+test canon::tests::duplicate_keys_are_rejected ... ok
+test canon::tests::invalid_utf8_is_rejected ... ok
+test canon::tests::depth_helper_is_computed ... ok
+test canon::tests::i64_boundaries_are_exact ... ok
+test canon::tests::canonical_encoding_is_idempotent ... ok
+test canon::tests::length_is_checked_before_decoding ... ok
+test canon::tests::nested_duplicate_keys_are_rejected ... ok
+test canon::tests::object_keys_are_sorted_and_round_trip ... ok
+test canon::tests::oversized_integers_must_be_decimal_strings ... ok
+test canon::tests::raw_control_characters_are_rejected ... ok
+test canon::tests::metadata_bound_is_enforced_on_encode ... ok
+test canon::tests::string_escapes_round_trip_canonically ... ok
+test canon::tests::trailing_bytes_are_rejected ... ok
+test canon::tests::truncation_and_garbage_do_not_panic ... ok
+test canon::tests::try_object_rejects_duplicates ... ok
+test canon::tests::unicode_escapes_and_surrogates ... ok
+test kind::tests::bootstrap_kinds_are_exactly_auth_and_authok ... ok
+test kind::tests::only_data_and_datagram_carry_payload ... ok
+test kind::tests::discriminants_are_stable_and_unique ... ok
+test kind::tests::round_trip_through_u8 ... ok
+test record::tests::declared_length_beyond_input_is_truncation_not_allocation ... ok
+test record::tests::empty_input_is_truncated ... ok
+test record::tests::decode_prefix_reports_consumed_length ... ok
+test record::tests::empty_metadata_is_rejected ... ok
+test record::tests::byte_mutations_do_not_panic ... ok
+test record::tests::every_truncation_is_a_typed_error ... ok
+test record::tests::layout_matches_the_documented_wire_order ... ok
+test record::tests::metadata_errors_surface_as_record_errors ... ok
+test record::tests::oversized_declared_lengths_are_caught_before_slicing ... ok
+test record::tests::oversized_record_is_rejected_up_front ... ok
+test record::tests::oversized_tcp_payload_is_rejected ... ok
+test record::tests::payload_is_rejected_for_metadata_only_kinds ... ok
+test record::tests::round_trip_metadata_only ... ok
+test record::tests::round_trip_with_payload_and_padding ... ok
+test record::tests::trailing_bytes_are_rejected ... ok
+test record::tests::unknown_kind_is_rejected ... ok
+
+test result: ok. 39 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\r16_fuzz.rs (target\debug\deps\r16_fuzz-dfc5c432797062ca.exe)
+
+running 2 tests
+test r16_harness_self_test ... ok
+test r16_g1_protocol_decode ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.01s
+
+     Running unittests src\lib.rs (target\debug\deps\wsnet_registry-937b9cda8d492737.exe)
+
+running 20 tests
+test tests::publishing_requires_a_live_lease ... ok
+test tests::a_new_epoch_replaces_the_lease ... ok
+test tests::a_stale_session_cannot_publish_or_withdraw ... ok
+test tests::bad_service_names_and_targets_are_rejected ... ok
+test tests::a_stale_session_cannot_unregister_a_newer_lease ... ok
+test tests::re_registering_the_same_session_is_not_a_replacement ... ok
+test tests::listing_is_filtered_by_acl ... ok
+test tests::peer_list_is_scoped_to_the_caller ... ok
+test tests::re_registration_drops_services ... ok
+test tests::peer_list_serializes_with_the_documented_fields ... ok
+test tests::register_and_publish ... ok
+test tests::republication_to_a_new_target_bumps_the_revision ... ok
+test tests::republication_to_the_same_target_keeps_the_revision ... ok
+test tests::revisions_are_monotonic ... ok
+test tests::target_parsing_handles_ipv6_and_rejects_junk ... ok
+test tests::the_directory_is_not_filtered_by_the_acl ... ok
+test tests::the_directory_lists_a_node_that_publishes_nothing ... ok
+test tests::three_generations_isolate_stale_callbacks_and_keep_the_new_lease ... ok
+test tests::unregistering_an_unknown_node_is_an_error ... ok
+test tests::withdraw_removes_only_the_named_service ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\lib.rs (target\debug\deps\wsnet_routing-88b2020c868bd066.exe)
+
+running 37 tests
+test acl::tests::an_empty_table_denies_everything ... ok
+test acl::tests::actions_are_distinguished ... ok
+test acl::tests::relay_allow_defaults_to_closed ... ok
+test acl::tests::node_address_access_needs_its_own_rule ... ok
+test acl::tests::first_match_wins_so_a_deny_can_precede_an_allow ... ok
+test acl::tests::an_explicit_allow_grants_access ... ok
+test acl::tests::invalid_cidr_is_rejected_at_compile_time ... ok
+test acl::tests::cidr_and_port_constraints_are_enforced ... ok
+test dest::tests::address_destination_rejects_zero_port_and_empty_host ... ok
+test dest::tests::kind_matches_the_variant ... ok
+test dest::tests::named_node_and_host_port_helpers ... ok
+test dest::tests::canonical_bytes_are_sorted_and_distinct ... ok
+test dest::tests::service_destination_rejects_bad_slugs ... ok
+test dest::tests::revision_changes_the_canonical_encoding ... ok
+test dest::tests::slugs_are_restricted ... ok
+test router::tests::a_browser_exit_reference_must_name_a_node_and_a_service ... ok
+test router::tests::a_matched_rule_wins_over_a_direct_final_route ... ok
+test router::tests::a_router_knows_whether_any_rule_uses_an_exit ... ok
+test router::tests::a_rule_carries_its_browser_exit_into_the_decision ... ok
+test router::tests::a_valid_chain_passes ... ok
+test router::tests::any_pattern_matches_everything ... ok
+test router::tests::cidr_patterns_match_only_literal_ips ... ok
+test router::tests::domain_and_suffix_patterns ... ok
+test dest::tests::node_address_round_trips ... ok
+test dest::tests::the_union_is_strict_on_the_wire ... ok
+test router::tests::exactly_the_hop_limit_is_allowed ... ok
+test acl::tests::rules_parse_from_toml_shape_of_the_design ... ok
+test router::tests::final_route_can_be_direct ... ok
+test router::tests::first_matching_rule_wins ... ok
+test router::tests::invalid_chains_are_rejected ... ok
+test router::tests::invalid_patterns_are_rejected ... ok
+test router::tests::service_and_node_patterns ... ok
+test router::tests::the_final_fallback_never_carries_an_exit ... ok
+test router::tests::router_parses_the_design_config_shape ... ok
+test router::tests::the_first_matching_rule_chooses_the_exit ... ok
+test router::tests::the_service_publisher_must_not_appear_as_a_hop ... ok
+test router::tests::unmatched_destinations_use_final ... ok
+
+test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src\lib.rs (target\debug\deps\wsnet_session-10657fcebcbb3ab1.exe)
+
+running 222 tests
+test bind::tests::a_nonce_is_single_use_and_expires ... ok
+test datagram::tests::an_id_inside_the_window_is_admitted_once ... ok
+test bind::tests::a_wrong_width_field_is_refused ... ok
+test bind::tests::every_bound_field_changes_the_mac ... ok
+test bind::tests::body_hash_is_stable_and_content_sensitive ... ok
+test bind::tests::a_missing_or_unknown_field_is_refused ... ok
+test bind::tests::a_header_round_trips ... ok
+test datagram::tests::an_id_that_fell_out_of_the_window_is_admitted_again ... ok
+test datagram::tests::the_default_window_is_the_design_constant ... ok
+test engine::tests::a_fin_cannot_overtake_its_own_streams_data ... ok
+test engine::tests::a_datagram_burst_cannot_spend_control_reserve ... ok
+test engine::tests::a_full_signal_reserve_still_tears_the_stream_down ... ok
+test engine::tests::a_full_signal_reserve_defers_a_transition_instead_of_dropping_it ... ok
+test engine::tests::a_lost_tail_block_is_reported_for_recovery_rather_than_waited_on ... ok
+test engine::tests::a_receive_gap_that_outlives_its_window_is_reported ... ok
+test engine::tests::a_record_cannot_be_reflected ... ok
+test engine::tests::a_progress_beyond_the_sent_end_is_refused ... ok
+test engine::tests::a_refused_queue_budget_retry_consumes_no_packet_number ... ok
+test engine::tests::a_full_event_fifo_refuses_the_record_before_registering_its_packet ... ok
+test engine::tests::a_replayed_envelope_is_refused ... ok
+test engine::tests::a_resume_beyond_the_sent_end_is_refused ... ok
+test engine::tests::a_resume_for_an_ended_stream_neither_revives_it_nor_leaks_its_window ... ok
+test engine::tests::a_resume_resends_the_missing_blocks_with_a_new_packet_number ... ok
+test engine::tests::a_session_smaller_than_one_flow_window_still_opens_one_stream ... ok
+test engine::tests::a_refused_fin_is_retryable_and_queued_exactly_once ... ok
+test engine::tests::a_skipped_progress_still_releases_everything_it_covered ... ok
+test engine::tests::a_partial_send_reports_exactly_what_it_queued ... ok
+test engine::tests::a_streams_own_records_keep_their_order ... ok
+test engine::tests::a_stream_larger_than_one_quantum_is_served_in_bounded_passes ... ok
+test engine::tests::a_full_window_is_accepted_and_then_closed ... ok
+test engine::tests::a_waiting_consumer_is_woken_by_a_queued_event ... ok
+test engine::tests::a_refused_progress_is_deferred_and_the_tick_still_delivers_it ... ok
+test engine::tests::an_inconsistent_progress_does_not_grant_credit ... ok
+test engine::tests::an_unfunded_inbound_open_is_refused_without_a_core_stream_or_reset ... ok
+test engine::tests::an_unnamed_payload_record_takes_its_turn_and_keeps_its_place ... ok
+test engine::tests::authenticated_credit_violation_resets_the_stream ... ok
+test engine::tests::applied_terminal_consumption_survives_same_identity_complete_proof ... ok
+test engine::tests::closing_a_stream_returns_its_window_to_the_session ... ok
+test engine::tests::closing_a_stream_wakes_the_retirement_observer ... ok
+test engine::tests::a_short_send_keeps_exactly_the_unqueued_bytes ... ok
+test engine::tests::a_terminal_notice_is_admitted_and_ordered_while_ordinary_is_full ... ok
+test engine::tests::control_is_served_ahead_of_queued_bulk_data ... ok
+test engine::tests::control_prefers_the_data_lane_and_keeps_its_reserve ... ok
+test engine::tests::control_still_flows_when_the_data_lane_is_full ... ok
+test engine::tests::a_refused_send_leaves_the_stream_untouched ... ok
+test engine::tests::draining_the_queue_releases_the_budget ... ok
+test engine::tests::dropping_the_last_session_handle_closes_the_event_fifo ... ok
+test engine::tests::engine_generation_cancellation_is_shared_with_the_submission_gate ... ok
+test engine::tests::failed_open_releases_speculative_stream_and_flow_window ... ok
+test bind::tests::a_full_registry_refuses_rather_than_evicting ... ok
+test engine::tests::feed_outcome_separates_a_fresh_record_from_a_replay ... ok
+test engine::tests::hello_ok_lifts_the_business_barrier ... ok
+test engine::tests::fin_reports_the_final_offset ... ok
+test engine::tests::legacy_byte_path_reports_unaccounted_provenance ... ok
+test engine::tests::local_open_refuses_a_full_liability_pool_before_core_or_outbound ... ok
+test engine::tests::a_close_racing_an_inbound_record_announces_the_closure_exactly_once ... ok
+test engine::tests::concurrent_lifecycle_events_end_with_closed ... ok
+test engine::tests::ordinary_control_admission_is_shared_and_released_by_the_outbound_owner ... ok
+test engine::tests::opening_a_stream_installs_state_on_both_ends ... ok
+test engine::tests::owner_probe_is_scoped_to_its_own_session_and_epoch ... ok
+test engine::tests::packet_numbers_start_at_zero_and_increment ... ok
+test engine::tests::authenticated_data_conflict_reorder_and_overflow_reset_only_the_stream ... ok
+test engine::tests::owner_probe_reports_no_release_while_an_owner_is_alive ... ok
+test engine::tests::peer_open_refuses_a_full_liability_pool_without_core_or_open_event ... ok
+test engine::tests::data_arrives_in_order_with_the_right_offsets ... ok
+test engine::tests::progress_releases_the_retained_blocks ... ok
+test engine::tests::recv_drains_the_rotation_before_reporting_the_end ... ok
+test engine::tests::reset_control_failure_still_closes_the_local_stream ... ok
+test engine::tests::queue_residency_tracks_the_bounded_pools_and_returns_to_baseline ... ok
+test engine::tests::consumption_grants_new_credit ... ok
+test engine::tests::sending_past_the_credit_limit_is_refused ... ok
+test engine::tests::stream_ids_do_not_wrap_at_the_end_of_the_space ... ok
+test engine::tests::stream_ids_follow_parity ... ok
+test engine::tests::open_before_hello_ok_is_refused ... ok
+test engine::tests::stream_setup_and_teardown_ride_the_payload_lane ... ok
+test engine::tests::terminal_submission_core_is_shared_and_cannot_be_reopened ... ok
+test engine::tests::the_control_reserve_pays_when_the_data_lane_cannot_afford_a_record ... ok
+test engine::tests::the_data_lane_refuses_at_its_budget ... ok
+test engine::tests::the_payload_lane_reports_the_entry_it_served ... ok
+test engine::tests::the_payload_lane_serves_a_whole_quantum_before_the_next_streams_turn ... ok
+test engine::tests::the_payload_lane_serves_both_waiting_streams_within_one_quantum ... ok
+test engine::tests::the_protocol_version_is_the_shared_constant ... ok
+test engine::tests::stream_retirement_evidence_separates_peer_visible_terminals_from_plain_close ... ok
+test engine::tests::the_sealed_byte_bound_sums_owned_pools_and_excludes_granted_credit ... ok
+test engine::tests::one_slow_stream_cannot_starve_the_others ... ok
+test engine::tests::the_stream_cap_is_enforced ... ok
+test engine::tests::two_sided_fin_close_becomes_an_unacknowledged_terminal ... ok
+test engine::tests::the_session_window_bounds_the_sum_of_flow_windows ... ok
+test engine::tests::typed_and_legacy_data_producers_agree_on_offsets_and_differ_in_identity ... ok
+test engine::tests::typed_engine_business_envelope_carries_engine_created_identity ... ok
+test engine::tests::typed_lane_constructors_refuse_the_other_lane ... ok
+test engine::tests::typed_recovery_keeps_the_original_identity_and_spends_one_selection ... ok
+test engine::tests::typed_traffic_class_matches_the_engine_lane_split_for_every_kind ... ok
+test extra_budget::tests::a_charge_over_the_window_is_refused_and_spending_nothing_always_succeeds ... ok
+test extra_budget::tests::a_zero_rate_is_clamped_so_the_budget_is_never_silently_disabled ... ok
+test extra_budget::tests::one_session_gets_at_most_one_background_round ... ok
+test extra_budget::tests::the_background_allowance_shrinks_with_what_the_window_already_spent ... ok
+test extra_budget::tests::the_window_rolls_and_frees_the_allowance ... ok
+test handshake::tests::a_different_psk_changes_the_keys ... ok
+test handshake::tests::auth_mac_verifies_and_rejects_tampering ... ok
+test handshake::tests::authok_for_a_different_candidate_is_rejected ... ok
+test handshake::tests::authok_mac_binds_the_auth_mac ... ok
+test handshake::tests::both_ends_derive_the_same_keys ... ok
+test handshake::tests::fresh_values_have_the_right_widths_and_differ ... ok
+test handshake::tests::the_transcript_covers_both_halves ... ok
+test message::tests::a_route_bound_datagram_omits_its_address_and_never_half_of_it ... ok
+test message::tests::auth_signing_canonical_excludes_the_mac ... ok
+test message::tests::authok_round_trips ... ok
+test message::tests::bye_round_trips_and_tolerates_a_missing_reason ... ok
+test message::tests::capability_negotiation_refuses_unknown_required_capabilities ... ok
+test message::tests::datagram_metadata_rejects_an_unusable_address ... ok
+test message::tests::datagram_metadata_requires_its_stream_id ... ok
+test message::tests::datagram_metadata_round_trips_with_the_route_it_belongs_to ... ok
+test message::tests::hello_rejects_an_unknown_proto ... ok
+test message::tests::hello_round_trips_with_services ... ok
+test message::tests::hex_fields_reject_the_wrong_width ... ok
+test message::tests::large_offsets_survive_round_trip ... ok
+test message::tests::missing_fields_are_reported_with_their_name ... ok
+test message::tests::open_operation_bytes_are_stable_and_distinct ... ok
+test message::tests::open_result_rejects_an_unknown_status ... ok
+test message::tests::open_result_round_trips_every_status ... ok
+test message::tests::open_round_trips_every_destination_kind ... ok
+test message::tests::stream_messages_round_trip ... ok
+test padding::tests::a_bound_above_the_protocol_cap_is_clamped ... ok
+test padding::tests::a_nonzero_bound_can_draw_more_than_one_value ... ok
+test padding::tests::bounded_policy_stays_inside_its_range ... ok
+test padding::tests::disabled_policy_never_pads ... ok
+test padding::tests::the_observation_counts_only_real_production ... ok
+test padding::tests::the_uniform_shape_ignores_the_record_size ... ok
+test padding::tests::the_web_shape_aims_at_the_two_peaks ... ok
+test padding::tests::the_web_shape_does_not_promote_the_sparse_middle ... ok
+test padding::tests::the_web_shape_spends_nothing_on_an_unreachable_peak ... ok
+test recovery_budget::body::tests::a_committed_first_data_is_not_refunded_by_a_later_cancellation ... ok
+test recovery_budget::body::tests::a_handoff_short_of_lifetime_emits_no_data_and_charges_nothing ... ok
+test recovery_budget::body::tests::a_late_repeat_after_the_original_window_cannot_spend_the_retired_allowance ... ok
+test recovery_budget::body::tests::accounted_post_body_is_send_sync_and_static ... ok
+test recovery_budget::body::tests::cancelled_attempt_refuses_only_that_body ... ok
+test recovery_budget::body::tests::cancelled_generation_refuses_the_first_data_with_zero_charge ... ok
+test recovery_budget::body::tests::dropping_an_unpolled_body_charges_nothing ... ok
+test engine::tests::progress_is_coalesced_and_the_tick_flushes_it ... ok
+test recovery_budget::body::tests::first_data_crossing_the_window_is_attributed_to_the_final_instant ... ok
+test recovery_budget::body::tests::first_data_handoff_charges_the_whole_batch_exactly_once ... ok
+test recovery_budget::body::tests::freezing_refuses_over_bound_batches_without_touching_signed_bytes ... ok
+test recovery_budget::body::tests::frozen_batch_survives_the_outer_request_future_being_dropped ... ok
+test recovery_budget::body::tests::pending_original_cannot_fund_the_low_initial_repeat_first_data ... ok
+test recovery_budget::body::tests::pending_original_classification_follows_the_physical_commit_not_the_freeze ... ok
+test recovery_budget::body::tests::pending_original_expiry_and_drop_leave_no_phantom_credit_for_a_later_repeat ... ok
+test recovery_budget::body::tests::pending_original_dropped_before_the_repeat_first_data_leaves_no_phantom_credit ... ok
+test recovery_budget::body::tests::pending_original_other_reservation_is_excluded_but_committed_credit_still_funds_repeats ... ok
+test recovery_budget::body::tests::pending_original_never_polled_cannot_fund_a_late_repeat_first_data ... ok
+test recovery_budget::body::tests::pending_original_own_batch_new_original_funds_its_own_repeat_once ... ok
+test recovery_budget::body::tests::pending_original_same_identity_second_body_is_a_repeat_not_a_second_original ... ok
+test recovery_budget::body::tests::stale_batch_reports_typed_error_with_zero_start_and_zero_charge ... ok
+test recovery_budget::submission::tests::a_prepared_instance_from_another_authority_is_refused ... ok
+test recovery_budget::submission::tests::a_prepared_repeat_short_of_lifetime_is_refused_before_the_raw_start ... ok
+test recovery_budget::submission::tests::a_prepared_repeat_started_after_the_window_is_classified_at_its_start ... ok
+test recovery_budget::submission::tests::a_rebind_opens_a_generation_without_resetting_accounting ... ok
+test recovery_budget::submission::tests::an_unusable_business_configuration_is_observable_instead_of_silent ... ok
+test recovery_budget::submission::tests::budget_change_observer_and_finite_deadline_are_read_only_hints ... ok
+test recovery_budget::submission::tests::business_kinds_are_ordered_and_controls_stay_independent ... ok
+test recovery_budget::submission::tests::business_lane_classification_matches_the_frozen_ordering ... ok
+test recovery_budget::submission::tests::close_after_an_accepted_attempt_never_refunds_the_charge ... ok
+test recovery_budget::submission::tests::close_is_irreversible_and_refused_preparation_burns_no_nonce ... ok
+test recovery_budget::submission::tests::close_winning_the_gate_prohibits_every_later_start ... ok
+test recovery_budget::submission::tests::close_wins_gate_before_blocked_preparation ... ok
+test recovery_budget::submission::tests::completed_close_blocks_a_waiting_start ... ok
+test recovery_budget::submission::tests::concurrent_closer_completes_publication_while_first_is_paused ... ok
+test engine::tests::typed_business_send_is_unaffected_by_a_full_event_fifo ... ok
+test recovery_budget::submission::tests::definite_refusal_is_unbilled_and_retries_the_same_cached_bytes ... ok
+test recovery_budget::submission::tests::freeze_post_batch_rejects_over_bound_bytes_and_record_counts ... ok
+test recovery_budget::submission::tests::generation_and_attempt_cancellation_are_monotone_and_linearized_with_start ... ok
+test recovery_budget::submission::tests::control_staging_is_independent_of_a_full_business_cache ... ok
+test recovery_budget::submission::tests::history_full_backpressures_fresh_business_without_charging ... ok
+test recovery_budget::submission::tests::independent_close_observer_survives_other_receiver_drop ... ok
+test recovery_budget::submission::tests::preparation_winning_close_keeps_irreversible_nonce ... ok
+test recovery_budget::submission::tests::prepared_instances_are_bounded_and_foreign_records_are_refused ... ok
+test recovery_budget::submission::tests::a_budget_change_observer_wakes_a_real_waiter_on_a_real_change_only ... ok
+test recovery_budget::submission::tests::reentrant_sink_is_refused_instead_of_deadlocking ... ok
+test recovery_budget::submission::tests::single_allocator_and_context_preserve_authenticated_envelopes ... ok
+test recovery_budget::submission::tests::typed_business_path_refuses_when_history_cannot_hold_one_sample ... ok
+test recovery_budget::submission::tests::uncertain_outcome_is_charged_once_and_recovery_keeps_original_identity ... ok
+test recovery_budget::tests::a_multi_record_batch_crossing_the_window_is_refused_all_or_none ... ok
+test recovery_budget::tests::accepted_after_expiry_is_still_charged_at_its_final_instant ... ok
+test recovery_budget::tests::bounded_history_rejects_without_marking_or_discarding_live_samples ... ok
+test recovery_budget::tests::business_identity_is_stable_unique_and_commits_on_acceptance ... ok
+test recovery_budget::tests::checked_init_bounds_and_effective_resident_sizing ... ok
+test recovery_budget::tests::concurrent_physical_copies_credit_once_and_cannot_overdraw ... ok
+test recovery_budget::tests::credit_notification_is_subscribable_before_check_without_a_background_task ... ok
+test recovery_budget::tests::definite_not_started_reservation_restores_the_exact_ledger ... ok
+test recovery_budget::tests::exact_expiry_does_not_clear_later_regular_debits_or_refill_initial ... ok
+test recovery_budget::tests::expiry_between_preflight_and_final_stage_can_deny_without_new_flags ... ok
+test recovery_budget::tests::expiry_notifies_even_when_the_following_submission_is_denied ... ok
+test recovery_budget::tests::foreign_direction_oversized_batch_and_overflow_are_atomic_errors ... ok
+test recovery_budget::tests::full_history_can_coalesce_only_at_the_same_exact_timestamp ... ok
+test recovery_budget::tests::initialized_ring_wraps_without_reallocation_or_live_eviction ... ok
+test recovery_budget::tests::insufficient_lifetime_at_the_final_instant_refuses_before_any_start ... ok
+test recovery_budget::tests::lifetime_supplement_is_a_nonreplenishing_65536_cap ... ok
+test recovery_budget::tests::opposite_direction_originals_cannot_fund_repeats ... ok
+test recovery_budget::tests::original_handle_keeps_only_its_authority_alive_without_a_cycle ... ok
+test recovery_budget::tests::overflow_of_live_total_does_not_mark_a_later_original ... ok
+test recovery_budget::tests::private_stage_drop_is_not_a_submission_and_commit_is_whole_batch ... ok
+test recovery_budget::tests::recovery_selections_are_spend_only_and_close_never_resets_them ... ok
+test recovery_budget::tests::repeated_charge_crossing_the_window_is_attributed_to_the_final_instant ... ok
+test recovery_budget::tests::rollback_after_expiry_does_not_subtract_a_live_sample ... ok
+test recovery_budget::tests::rolling_credit_still_funds_a_repeat_when_the_supplement_is_exhausted ... ok
+test recovery_budget::tests::rolling_first_then_once_only_initial_and_no_clone_or_expiry_reset ... ok
+test recovery_budget::tests::same_record_aliases_inside_one_batch_are_extra ... ok
+test recovery_budget::tests::same_window_settlement_keeps_the_split_without_extra_debit ... ok
+test recovery_budget::tests::startup_funded_bytes_are_not_charged_again_against_new_regular_credit ... ok
+test recovery_budget::tests::unaffordable_mixed_batch_neither_credits_original_nor_spends_allowance ... ok
+test recovery_budget::tests::watch_publication_never_holds_the_accounting_mutex ... ok
+test recovery_budget::tests::zero_payload_and_empty_batch_create_no_credit_or_history ... ok
+test recovery_budget::ws::tests::a_cancelled_generation_is_not_revived_by_holding_the_sink ... ok
+test recovery_budget::ws::tests::a_refusing_target_keeps_the_instance_retryable_and_unbilled ... ok
+test recovery_budget::ws::tests::wrapping_before_split_handles_the_authorized_bytes_only ... ok
+test engine::tests::retention_is_a_floor_rather_than_a_cache ... ok
+test engine::tests::the_recovery_timeout_follows_the_measured_round_trip ... ok
+test engine::tests::acknowledged_terminals_reuse_one_authenticated_session_past_pool_capacity ... ok
+test recovery_budget::submission::tests::genesis_and_forward_gap_boundaries_are_enforced ... ok
+test recovery_budget::submission::tests::protected_required_instance_stops_further_allocation_at_the_window ... ok
+test engine::tests::retransmission_is_bounded_by_attempts_and_backoff ... ok
+test engine::tests::progress_opens_a_fresh_recovery_interval_for_a_later_loss ... ok
+
+test result: ok. 222 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.25s
+
+     Running tests\handshake_vector.rs (target\debug\deps\handshake_vector-939c13fcaa3e45aa.exe)
+
+running 4 tests
+test the_auth_mac_is_the_one_the_design_specifies ... ok
+test the_canonical_handshake_metadata_is_byte_for_byte_what_the_design_says ... ok
+test the_frozen_vector_matches ... ok
+test the_session_keys_are_the_hkdf_of_the_transcript_the_design_specifies ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\liability.rs (target\debug\deps\liability-0aa85dd316e98aa9.exe)
+
+running 17 tests
+test proof_other_progress_and_rebind_cannot_erase_the_round ... ok
+test proof_two_second_due_twelve_second_expiry_and_late_advance_first ... ok
+test dual_capability_gate_refuses_legacy_peers_before_ready ... ok
+test debt_first_full_window_and_only_contiguous_prefix_refreshes ... ok
+test pool_rows_only_claim_committed_responsibility ... ok
+test ping_round_trip_and_ack_watermark_bounds ... ok
+test schema_rejects_bad_identity_and_unknown_shapes ... ok
+test snapshot_staging_two_shared_instances_sixteen_total_and_no_free_unavailable ... ok
+test terminal_hold_is_bounded_by_pool_only_never_by_a_new_total_deadline ... ok
+test single_pool_slot_per_id_full_refuses_new_open_and_retires_only_on_ack ... ok
+test unavailable_records_but_discharges_nothing ... ok
+test typed_obligation_never_discharges_a_terminal_from_bytes_alone ... ok
+test receiver_retains_absent_obligations_and_rejects_regressions_atomically ... ok
+test tracked_terminal_takeover_is_bounded_and_persistent ... ok
+test receiver_requires_complete_matching_snapshot_then_applies_atomically ... ok
+test schema_round_trips_u64_extremes_and_bounds_the_whole_snapshot ... ok
+test sender_freezes_one_cut_and_unavailable_is_a_real_record ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
+
+     Running unittests src\lib.rs (target\debug\deps\wsnet_site-e3764b87299209ee.exe)
+
+running 26 tests
+test tests::caching_policy_differs_between_assets_and_failures ... ok
+test tests::a_template_may_not_ship_a_carrier_path ... ok
+test tests::builtin_routes_the_expected_resources ... ok
+test tests::a_template_without_a_home_page_is_refused ... ok
+test tests::a_template_becomes_a_site ... ok
+test tests::a_reserved_path_wins_over_an_asset ... ok
+test tests::content_types_cover_what_a_site_ships ... ok
+test tests::failure_body_is_bounded ... ok
+test tests::a_missing_directory_is_an_io_error ... ok
+test tests::head_omits_the_body_but_keeps_the_length ... ok
+test tests::favicon_is_a_gif ... ok
+test tests::home_content_can_be_injected ... ok
+test tests::json_appearance_is_selectable ... ok
+test tests::oversized_template_files_are_rejected ... ok
+test tests::oversized_injected_resources_are_rejected ... ok
+test tests::pre_auth_failures_are_identical_regardless_of_cause ... ok
+test tests::query_strings_do_not_change_routing ... ok
+test tests::reserved_paths_are_not_served_by_the_site ... ok
+test tests::robots_does_not_name_the_carrier_paths ... ok
+test tests::sse_stage_failures_use_events_not_status_codes ... ok
+test tests::serves_agrees_with_route_about_what_the_site_has ... ok
+test tests::template_paths_cannot_escape_their_namespace ... ok
+test tests::the_builtin_page_links_a_stylesheet_it_actually_serves ... ok
+test tests::unknown_paths_are_404_not_200 ... ok
+test tests::ws_stage_failures_use_close_not_html ... ok
+test tests::a_directory_becomes_the_same_site ... ok
+
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src\lib.rs (target\debug\deps\wsnet_socks-494d8c71f2ef3368.exe)
+
+running 37 tests
+test config::tests::empty_allowlist_allows_every_source ... ok
+test config::tests::credentials_reject_empty_and_oversized_fields ... ok
+test config::tests::numeric_bounds_come_from_the_limits_crate ... ok
+test config::tests::prefix_parsing_rejects_nonsense ... ok
+test config::tests::prefix_membership_respects_the_mask ... ok
+test config::tests::advertise_family_must_match_the_listener ... ok
+test config::tests::non_loopback_listen_requires_the_section_9_3_protections ... ok
+test config::tests::credentials_compare_without_length_shortcuts ... ok
+test server::tests::request_failures_are_counted_under_their_reason ... ok
+test stats::tests::counter_indices_are_dense_and_in_order ... ok
+test stats::tests::counters_are_independent ... ok
+test server::tests::a_released_slot_is_not_released_twice ... ok
+test server::tests::the_unauthenticated_budget_is_per_source_and_released ... ok
+test udp::tests::a_reply_without_any_client_endpoint_is_dropped ... ok
+test udp::tests::a_declared_source_port_is_required_of_every_datagram ... ok
+test udp::tests::a_domain_target_pins_its_first_answer ... ok
+test udp::tests::fragments_are_dropped_and_counted ... ok
+test udp::tests::malformed_oversized_and_truncated_datagrams_are_dropped ... ok
+test udp::tests::only_the_tcp_peer_or_an_allowlisted_address_may_send ... ok
+test udp::tests::queued_datagrams_expire_on_the_monotonic_ttl ... ok
+test udp::tests::replies_must_match_a_mapped_target_and_its_source ... ok
+test udp::tests::the_idle_deadline_is_the_earliest_of_ttl_and_idle ... ok
+test udp::tests::the_send_queue_is_bounded_by_count_and_bytes ... ok
+test udp::tests::the_source_endpoint_is_locked_by_the_first_datagram ... ok
+test udp::tests::userpass_configuration_does_not_change_udp_source_rules ... ok
+test wire::tests::frag_is_reported_rather_than_hidden ... ok
+test wire::tests::long_domain_is_not_silently_truncated ... ok
+test udp::tests::the_target_map_is_bounded_and_reclaimed ... ok
+test wire::tests::reply_codes_map_both_ways ... ok
+test wire::tests::udp_headers_reject_malformed_input ... ok
+test wire::tests::udp_headers_round_trip_for_every_address_type ... ok
+test wire::tests::requests_reject_bad_version_reserved_atyp_and_port ... ok
+test wire::tests::credentials_round_trip ... ok
+test wire::tests::replies_encode_ipv4_and_ipv6_bounds ... ok
+test wire::tests::requests_parse_every_address_type ... ok
+test wire::tests::method_choice_never_accepts_no_auth_with_credentials_configured ... ok
+test wire::tests::greeting_requires_version_five_and_at_least_one_method ... ok
+
+test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\integration.rs (target\debug\deps\integration-db1e046c0e4722d3.exe)
+
+running 18 tests
+test a_non_loopback_listener_requires_the_section_9_3_protections ... ok
+test a_handler_error_becomes_a_failure_reply ... ok
+test closing_the_control_connection_tears_the_association_down ... ok
+test credentials_refuse_no_auth_and_check_rfc1929 ... ok
+test a_udp_association_matches_the_ipv6_family ... ok
+test the_source_allowlist_is_enforced ... ok
+test udp_associate_is_refused_when_disabled ... ok
+test every_address_type_reaches_the_handler_unchanged ... ok
+test no_auth_is_accepted_and_connect_reaches_the_handler ... ok
+test udp_datagrams_are_relayed_and_replies_are_rewritten ... ok
+test udp_fragments_and_foreign_sources_are_dropped ... ok
+test udp_source_port_drift_is_refused ... ok
+test unsupported_atyp_command_and_port_get_rfc_replies ... ok
+test a_declared_source_port_is_honoured ... ok
+test concurrent_unauthenticated_connections_are_bounded_per_source ... ok
+test an_idle_association_is_torn_down ... ok
+test udp_queued_datagrams_expire_on_the_monotonic_ttl ... ok
+test udp_unmapped_and_unexpected_replies_are_dropped ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+     Running unittests src\lib.rs (target\debug\deps\wsnet_stream-d931e0c32e1de9d4.exe)
+
+running 23 tests
+test tests::consuming_more_than_received_is_rejected ... ok
+test tests::a_slow_consumer_never_opens_the_window ... ok
+test tests::credit_follows_consumed_not_received ... ok
+test tests::a_block_far_ahead_of_the_expected_offset_is_refused ... ok
+test tests::conflicting_overlaps_are_rejected ... ok
+test tests::duplicate_buffered_block_is_dropped ... ok
+test tests::duplicate_and_late_receipts_do_not_over_grant ... ok
+test tests::duplicates_are_dropped ... ok
+test tests::in_order_blocks_are_delivered_immediately ... ok
+test tests::in_order_receipt_is_recorded ... ok
+test tests::initial_credit_is_granted_up_front ... ok
+test tests::offset_overflow_is_rejected ... ok
+test tests::out_of_order_blocks_are_released_in_order ... ok
+test tests::reorder_buffer_is_bounded ... ok
+test tests::reorder_then_credit_composes ... ok
+test tests::sending_past_the_granted_credit_is_rejected ... ok
+test tests::the_block_budget_never_refuses_an_in_order_block ... ok
+test tests::the_default_out_of_order_budgets_are_the_designs ... ok
+test tests::the_window_is_capped ... ok
+test tests::zero_length_blocks_are_no_ops ... ok
+test tests::shuffled_blocks_reassemble_byte_for_byte ... ok
+test tests::zero_length_receipts_are_no_ops ... ok
+test tests::the_byte_budget_never_refuses_the_block_that_closes_the_gap ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\lib.rs (target\debug\deps\wsnet_transport-f311d3c498eadf81.exe)
+
+running 67 tests
+test post::tests::layout_is_length_prefixed_big_endian ... ok
+test post::tests::empty_batch_round_trips ... ok
+test post::tests::declared_length_beyond_the_body_is_truncation ... ok
+test post::tests::a_partial_length_prefix_is_truncation ... ok
+test post::tests::every_truncation_is_an_error_or_a_strict_prefix ... ok
+test post::tests::mutations_do_not_panic ... ok
+test post::tests::oversized_body_is_rejected_up_front ... ok
+test post::tests::byte_cap_binds_before_the_count_cap_for_large_records ... ok
+test post::tests::oversized_declared_length_is_caught_before_slicing ... ok
+test post::tests::oversized_envelope_is_rejected_on_encode ... ok
+test post::tests::round_trip ... ok
+test post::tests::too_many_records_are_rejected_on_decode ... ok
+test post::tests::too_many_records_are_rejected_on_encode ... ok
+test profile::tests::every_shell_looks_like_its_declared_type ... ok
+test profile::tests::base64_cannot_terminate_its_own_comment ... ok
+test profile::tests::hostile_script_text_is_never_executed ... ok
+test profile::tests::find_helper_handles_edges ... ok
+test profile::tests::json_document_shape_is_as_documented ... ok
+test profile::tests::json_duplicate_keys_are_rejected ... ok
+test profile::tests::json_empty_batch_round_trips ... ok
+test profile::tests::json_invalid_base64_is_rejected ... ok
+test profile::tests::json_non_string_items_are_rejected ... ok
+test profile::tests::json_version_is_checked ... ok
+test profile::tests::json_round_trip ... ok
+test profile::tests::no_encoded_body_names_this_software ... ok
+test profile::tests::template_embeds_inside_a_real_document ... ok
+test profile::tests::template_empty_batch_round_trips ... ok
+test profile::tests::template_invalid_base64_is_rejected ... ok
+test profile::tests::template_missing_delimiters_are_rejected ... ok
+test profile::tests::template_missing_marker_is_rejected ... ok
+test profile::tests::template_round_trips_for_every_profile ... ok
+test profile::tests::the_shell_holds_exactly_one_delimiter_pair ... ok
+test sse::tests::a_bad_event_yields_no_partial_batch ... ok
+test sse::tests::a_missing_space_after_the_colon_is_accepted ... ok
+test sse::tests::comments_and_other_fields_are_ignored ... ok
+test sse::tests::crlf_terminators_are_accepted ... ok
+test sse::tests::invalid_base64_is_rejected ... ok
+test sse::tests::layout_is_data_field_plus_blank_line ... ok
+test sse::tests::non_canonical_padding_is_rejected ... ok
+test sse::tests::ordering_is_preserved ... ok
+test sse::tests::oversized_envelope_is_rejected_on_encode ... ok
+test tests::a_carrier_declares_the_type_its_framing_earns ... ok
+test tests::all_carriers_round_trip ... ok
+test sse::tests::round_trip ... ok
+test sse::tests::unterminated_stream_is_an_error ... ok
+test tests::asset_shaped_carriers_are_cacheable_and_api_shaped_ones_are_not ... ok
+test tests::carrier_names_are_unique ... ok
+test tests::hostile_bodies_do_not_panic ... ok
+test tests::malformed_bodies_yield_no_partial_batch ... ok
+test tests::no_carrier_claims_an_immutable_body ... ok
+test tests::the_binary_carrier_keeps_the_type_it_always_sent ... ok
+test tests::sse_is_not_uplink_capable ... ok
+test tests::websocket_carrier_holds_exactly_one_envelope ... ok
+test sse::tests::oversized_unterminated_line_is_rejected ... ok
+test ws::tests::a_malformed_text_frame_is_refused_rather_than_guessed ... ok
+test ws::tests::a_text_frame_round_trips_and_is_parseable_json ... ok
+test ws::tests::decode_ref_borrows_without_copying ... ok
+test ws::tests::empty_envelope_is_allowed ... ok
+test ws::tests::maximum_size_message_is_accepted ... ok
+test ws::tests::the_auth_bootstrap_uses_the_same_shape_under_its_own_kind ... ok
+test ws::tests::round_trip_is_byte_identical ... ok
+test ws::tests::oversized_message_is_rejected ... ok
+test sse::tests::oversized_event_payload_is_rejected ... ok
+test ws::tests::the_published_text_bound_covers_every_legal_envelope ... ok
+test ws::tests::an_oversized_envelope_is_refused_in_text_form_too ... ok
+test sse::tests::every_chunk_split_produces_identical_results ... ok
+test sse::tests::randomised_chunking_is_stable ... ok
+
+test result: ok. 67 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests\acceptance.rs (target\debug\deps\acceptance-efa623540a79350c.exe)
+
+running 9 tests
+test replay_window_is_bounded_and_covers_its_span ... ok
+test t02_packet_no_never_wraps ... ok
+test t10_credit_follows_consumption ... ok
+test t05_open_is_executed_at_most_once ... ok
+test t08_out_of_order_stream_reassembles_byte_for_byte ... ok
+test t01_both_ends_agree_and_directions_are_isolated ... ok
+test t02_t03_replays_are_refused_without_advancing_state ... ok
+test t18_sse_parses_at_arbitrary_chunk_boundaries ... ok
+test t01_t18_record_round_trips_through_every_carrier ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\r16_fuzz.rs (target\debug\deps\r16_fuzz-894c171807da704e.exe)
+
+running 3 tests
+test r16_g2_post_framing ... ok
+test r16_g4_ws_profile ... ok
+test r16_g3_sse_stream ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.01s
+
+     Running unittests src\lib.rs (target\debug\deps\wsnet_web-3390ad1839db816b.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\handshake_roundtrip.rs (target\debug\deps\handshake_roundtrip-90c1a9f339e937c6.exe)
+
+running 4 tests
+test wrong_psk_is_rejected ... ok
+test mismatched_authok_is_rejected ... ok
+test wrong_direction_open_fails ... ok
+test handshake_and_bidirectional_records ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\hub_handshake.rs (target\debug\deps\hub_handshake-a356b969b344a2b3.exe)
+
+running 2 tests
+test a_real_hub_refuses_a_wrong_psk ... ok
+test browser_core_authenticates_against_a_real_hub ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+   Doc-tests wsnet
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests wsnet_auth_store
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests wsnet_config
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests wsnet_control
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests wsnet_crypto
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests wsnet_forward
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests wsnet_hub
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests wsnet_limits
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests wsnet_node
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests wsnet_operation
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests wsnet_protocol
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests wsnet_registry
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests wsnet_routing
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests wsnet_session
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests wsnet_site
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests wsnet_socks
+
+running 1 test
+test crates\wsnet-socks\src\lib.rs - (line 24) - compile ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.41s
+
+   Doc-tests wsnet_stream
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests wsnet_transport
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests wsnet_web
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: 1 target failed:
+    `-p wsnet-node --test r06_snapshot_carrier`

@@ -1,0 +1,4 @@
+    Checking wsnet-node v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+    Checking wsnet v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\bins\wsnet)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 40.72s
+EXIT_CODE=0

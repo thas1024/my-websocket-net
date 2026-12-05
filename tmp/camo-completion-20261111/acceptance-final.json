@@ -1,0 +1,195 @@
+{
+  "at": "2026-11-11T21:04:48.170035+08:00",
+  "scope": "HTTP fetch context and local verification deployment",
+  "result": "PASS",
+  "full_camouflage": "NO-GO",
+  "candidate_transport_integration": "PAUSED by user; product dependencies unchanged",
+  "role": "same-agent self-check; no independent TEST/fresh REVIEW",
+  "quality": {
+    "Windows_lib": 240,
+    "Linux_1_88_lib": 240,
+    "real_carriers_each_platform": 18,
+    "strict_lint_final": "PASS",
+    "MSRV": "1.88",
+    "saturated_control_max_ms": {
+      "Windows": 15.8179,
+      "Linux": 60.990401
+    }
+  },
+  "business": {
+    "controlled_windows": 3,
+    "requests": 123,
+    "byte_comparison": "PASS",
+    "target": "Hub-local source-restricted global-IPv6 HTTP fixture; not external HTTPS acceptance"
+  },
+  "release": {
+    "before": {
+      "ProcessId": 16828,
+      "ExecutablePath": "C:\\Users\\Administrator\\wsnet\\wsnet.exe",
+      "CommandLine": "C:\\Users\\Administrator\\wsnet\\wsnet.exe run --config C:\\Users\\Administrator\\wsnet\\client.toml",
+      "CreationDate": "/Date(1794400032789)/"
+    },
+    "before_status": {
+      "counters": {
+        "bytes_received": null,
+        "bytes_sent": null,
+        "control_requests": 1,
+        "forwards_active": 0,
+        "services_published": 0,
+        "streams_open": 0
+      },
+      "daemon": "running",
+      "endpoint": "wsnet-control-Administrator",
+      "hubs": [
+        {
+          "hub_id": "hub-a",
+          "state": "ready"
+        }
+      ],
+      "node_id": "local-1",
+      "schema": "wsnet.status/v1",
+      "unavailable": [
+        "counters.bytes_sent",
+        "counters.bytes_received"
+      ],
+      "unavailable_reason": "no carrier byte accounting producer in this build",
+      "uptime_secs": 1496
+    },
+    "backup": "C:\\Users\\Administrator\\wsnet\\wsnet.exe.bak-fetch-context-20261111-205209",
+    "old_sha256": "57f0c2460bc673509c3e6a2e49dc93bc89a93555187a45235bd22322bed38a5b",
+    "new_sha256": "c8fa055c2a6a140a752686cbf818477691320d2b979b85d449b3877cbf60acb5",
+    "config_sha256": "87111e206ba4b2fdf85101ec20090d3ba02bca5dba3ca7c82a05800b1c77cf0e",
+    "started": "2026-11-11T20:52:09.739756+08:00",
+    "new_pid": 20804,
+    "after": {
+      "ProcessId": 20804,
+      "ExecutablePath": "C:\\Users\\Administrator\\wsnet\\wsnet.exe",
+      "CommandLine": "C:\\Users\\Administrator\\wsnet\\wsnet.exe run --config C:\\Users\\Administrator\\wsnet\\client.toml",
+      "CreationDate": "/Date(1794401532384)/"
+    },
+    "after_status": {
+      "counters": {
+        "bytes_received": null,
+        "bytes_sent": null,
+        "control_requests": 1,
+        "forwards_active": 0,
+        "services_published": 0,
+        "streams_open": 0
+      },
+      "daemon": "running",
+      "endpoint": "wsnet-control-Administrator",
+      "hubs": [
+        {
+          "hub_id": "hub-a",
+          "state": "ready"
+        }
+      ],
+      "node_id": "local-1",
+      "schema": "wsnet.status/v1",
+      "unavailable": [
+        "counters.bytes_sent",
+        "counters.bytes_received"
+      ],
+      "unavailable_reason": "no carrier byte accounting producer in this build",
+      "uptime_secs": 0
+    },
+    "config_unchanged": true,
+    "passed": true
+  },
+  "normal_client": {
+    "counters": {
+      "bytes_received": null,
+      "bytes_sent": null,
+      "control_requests": 251,
+      "forwards_active": 0,
+      "services_published": 0,
+      "streams_open": 0
+    },
+    "daemon": "running",
+    "endpoint": "wsnet-control-Administrator",
+    "hubs": [
+      {
+        "hub_id": "hub-a",
+        "state": "ready"
+      }
+    ],
+    "node_id": "local-1",
+    "schema": "wsnet.status/v1",
+    "unavailable": [
+      "counters.bytes_sent",
+      "counters.bytes_received"
+    ],
+    "unavailable_reason": "no carrier byte accounting producer in this build",
+    "uptime_secs": 753
+  },
+  "R3": {
+    "capture_profile": "active",
+    "workload": "curl SOCKS5 to Hub-local source-restricted IPv6 HTTP fixture; outer production TLS/H2",
+    "window": [
+      1794399904.8909495,
+      1794400024.9608228
+    ],
+    "metrics": [
+      {
+        "id": "V3-1",
+        "status": "DEFERRED",
+        "observed_uplink_tls_entropy_bits": 6.063871127176903,
+        "N": 1031,
+        "reason": "P0-prime comparable browser calibration remains incomplete; no threshold changed"
+      },
+      {
+        "id": "V3-2",
+        "status": "PASS",
+        "value": 0.3229873908826382,
+        "threshold": "<=0.60",
+        "unit": "uplink TLS record lengths",
+        "N": 1031
+      },
+      {
+        "id": "V3-3",
+        "status": "PASS",
+        "value": 252,
+        "threshold": ">=20",
+        "unit": "distinct complete POST body lengths",
+        "N": 428
+      },
+      {
+        "id": "V3-4",
+        "status": "PASS",
+        "value": {
+          "records_over_5120": 587,
+          "bytes": 9325452,
+          "peak": 16401
+        },
+        "threshold": ">=6 records over5120, sum>=102400, peak>=8000",
+        "unit": "downlink TLS record lengths",
+        "N": 2391
+      }
+    ],
+    "post_body_entropy_bits_observed": 7.657873370175829,
+    "whole_R3": "NOT_CLOSED",
+    "limits": [
+      "POST body entropy is not TLS record entropy",
+      "no cross-window or cross-profile PASS aggregation",
+      "H2 concurrency is audited separately from original HEADERS; no natural reconnect samples manufactured"
+    ],
+    "inputs_sha256": {
+      "business-curl-v2.json": "fa253cbab51bedc605d1e8391f8ce754c8fcd633df9a455a5e61b75241540294",
+      "tls-metrics.json": "926804c0e917a47efccb7d1fd0b3065f9ddbb4cee93a3b512096544312ec04cf",
+      "request-audit.json": "11ad23e528db0a3968d21abc57b946865eda843d15af85f80e5bef702f4077b7"
+    },
+    "script_sha256": "912aab762c4d0e516900d29598808dd1e156cee8a208a4fdb00d354e8408ebf9"
+  },
+  "remaining": [
+    "TLS/H2 fingerprint candidate integration paused",
+    "P0-prime entropy calibration not closed",
+    "natural carrier-fault reconnect sample evidence not manufactured; non-repro issues observation only"
+  ],
+  "preserved_failures": [
+    "external first window code97/SOCKS5 code5 after10 successful requests; all58 states Ready, cause unconfirmed",
+    "initial Linux1.88 diagnostic-format lint failures and keep-going collection",
+    "initial format check and fixture/tool failures retained"
+  ],
+  "storage": "ignored tmp and _net; not in git archive; no automatic raw capture/credential publication",
+  "Hub_and_public_downloads": "unchanged"
+}

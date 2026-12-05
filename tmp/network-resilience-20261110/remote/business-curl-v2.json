@@ -1,0 +1,19 @@
+{
+  "started": 1794302272.339035,
+  "driver": "curl SOCKS5 hostname, system TLS verification",
+  "events": [
+    {
+      "index": 0,
+      "kind": "download",
+      "start": 1794302272.339035,
+      "end": 1794302273.9821835,
+      "http": 200,
+      "bytes": 262144,
+      "sha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683",
+      "expectedSha256": "d7c39e8f316f737690407835c3fb457b11cea1f47a5cee278adfefbec5e4e683"
+    }
+  ],
+  "passed": false,
+  "error": "AssertionError({'exit': 56, 'stderr': 'curl: (56) schannel: server closed abruptly (missing close_notify)\\n'})",
+  "ended": 1794302280.1370013
+}

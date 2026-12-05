@@ -1,0 +1,22 @@
+[
+  {
+    "path": "crates/wsnet-node/src/hub.rs",
+    "changedRegionFormatDifferences": [],
+    "baselineOnlyFormatDifferences": 1
+  },
+  {
+    "path": "crates/wsnet-hub/src/server.rs",
+    "changedRegionFormatDifferences": [],
+    "baselineOnlyFormatDifferences": 8
+  },
+  {
+    "path": "crates/wsnet-session/src/engine.rs",
+    "changedRegionFormatDifferences": [],
+    "baselineOnlyFormatDifferences": 4
+  },
+  {
+    "path": "crates/wsnet-session/tests/r2_dual_clocks.rs",
+    "changedRegionFormatDifferences": [],
+    "baselineOnlyFormatDifferences": 8
+  }
+]

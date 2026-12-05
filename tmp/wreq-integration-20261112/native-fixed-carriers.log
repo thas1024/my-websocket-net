@@ -1,0 +1,29 @@
+   Compiling wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 53.11s
+     Running tests\tls_front.rs (target\debug\deps\tls_front-e689307966073403.exe)
+
+running 6 tests
+2026-11-12T04:22:31.987438Z  WARN wsnet_node::node: hub session unavailable hub=hub-a error=transport: websocket upgrade refused: error sending request for url (https://127.0.0.1:35056/ws): client error (Connect)
+2026-11-12T04:22:31.988069Z  WARN wsnet_node::node: hub session unavailable hub=hub-a error=transport: error sending request for url (https://127.0.0.1:35058/m): client error (Connect)
+2026-11-12T04:22:31.988137Z  WARN wsnet_node::node: hub session unavailable hub=hub-a error=transport: error sending request for url (https://localhost:35054/api/events): client error (Connect)
+test https_rejects_a_trusted_ca_with_the_wrong_hostname ... ok
+test an_untrusted_tls_front_end_is_refused ... ok
+test wss_rejects_a_trusted_ca_with_the_wrong_hostname ... ok
+2026-11-12T04:22:31.991908Z  WARN wsnet_node::node: hub session unavailable hub=hub-a error=transport: websocket upgrade refused: error sending request for url (https://localhost:35055/ws): client error (Connect)
+test wss_rejects_an_untrusted_ca ... ok
+test the_carriers_work_through_a_tls_front_end ... ok
+test the_websocket_carrier_works_through_a_tls_front_end ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests\ws_carrier.rs (target\debug\deps\ws_carrier-d8e3402b22eef41e.exe)
+
+running 3 tests
+test randomized_websocket_frame_fragments_reassemble_byte_for_byte ... ok
+test a_forward_is_carried_over_the_websocket_carrier ... ok
+2026-11-12T04:22:33.162227Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-ws carrier="ws" generation=1 uplink_capable=true degraded=true
+2026-11-12T04:22:34.223541Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-ws carrier="sse" generation=3 uplink_capable=false degraded=false
+test established_tcp_stream_survives_websocket_and_sse_loss_on_post_response_fallback ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.60s
+

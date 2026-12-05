@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vault — your files, wherever they already are</title>
+<meta name="description" content="Vault is a file browser for one folder tree. Upload, share a link, and keep the folder you already have.">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.ico">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><span class="glyph">▤</span> Vault</a>
+  <div class="crumbs" id="crumbs">
+    <a href="/">Files</a>
+  </div>
+  <div class="actions">
+    <button id="upload" class="primary">Upload</button>
+    <a class="ghost" href="/settings">Settings</a>
+  </div>
+</header>
+
+<main class="shell">
+  <aside class="rail">
+    <nav>
+      <a href="/" class="active">All files</a>
+      <a href="/recent">Recent</a>
+      <a href="/shared">Shared with me</a>
+      <a href="/starred">Starred</a>
+      <a href="/trash">Trash</a>
+    </nav>
+    <div class="quota">
+      <div class="quota-label"><span>Storage</span><span id="quota-text">62.4 GB of 100 GB</span></div>
+      <div class="bar"><span style="width:62%"></span></div>
+      <p class="fine">Largest: <code>media/raw/</code> — 41 GB</p>
+    </div>
+  </aside>
+
+  <section class="content">
+    <div class="toolbar">
+      <h1>All files</h1>
+      <div class="tools">
+        <input id="filter" type="search" placeholder="filter by name" aria-label="filter by name">
+        <select id="sort" aria-label="sort by">
+          <option value="name">Name</option>
+          <option value="size">Size</option>
+          <option value="modified">Modified</option>
+        </select>
+      </div>
+    </div>
+
+    <table class="files">
+      <thead>
+        <tr>
+          <th scope="col">Name</th>
+          <th scope="col" class="num">Size</th>
+          <th scope="col">Modified</th>
+          <th scope="col">Owner</th>
+        </tr>
+      </thead>
+      <tbody id="rows">
+        <tr data-name="media" data-size="0" data-modified="1712">
+          <td><span class="ico dir">▸</span> <a href="/b/media">media</a></td>
+          <td class="num">—</td><td>2 days ago</td><td>you</td>
+        </tr>
+        <tr data-name="archive" data-size="0" data-modified="1704">
+          <td><span class="ico dir">▸</span> <a href="/b/archive">archive</a></td>
+          <td class="num">—</td><td>last week</td><td>you</td>
+        </tr>
+        <tr data-name="backup-2026-10.tar.zst" data-size="9.4" data-modified="1719">
+          <td><span class="ico">▤</span> backup-2026-10.tar.zst</td>
+          <td class="num">9.4 GB</td><td>3 hours ago</td><td>you</td>
+        </tr>
+        <tr data-name="index-notes.md" data-size="0.0001" data-modified="1720">
+          <td><span class="ico">▤</span> index-notes.md</td>
+          <td class="num">6.1 KB</td><td>22 minutes ago</td><td>you</td>
+        </tr>
+        <tr data-name="rack-photo.jpg" data-size="0.0042" data-modified="1718">
+          <td><span class="ico">▤</span> rack-photo.jpg</td>
+          <td class="num">4.2 MB</td><td>yesterday</td><td>m.okafor</td>
+        </tr>
+        <tr data-name="tunnel-config.toml" data-size="0.000003" data-modified="1716">
+          <td><span class="ico">▤</span> tunnel-config.toml</td>
+          <td class="num">3.1 KB</td><td>2 days ago</td><td>you</td>
+        </tr>
+        <tr data-name="vendor" data-size="0" data-modified="1650">
+          <td><span class="ico dir">▸</span> <a href="/b/vendor">vendor</a></td>
+          <td class="num">—</td><td>3 weeks ago</td><td>you</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p class="fine" id="summary">7 items</p>
+  </section>
+</main>
+
+<footer class="bottom">
+  <p>Vault · <a href="/help">help</a> · <a href="/about">about</a> · <a href="/robots.txt">robots</a></p>
+</footer>
+
+<script src="/app.js" defer></script>
+</body>
+</html>

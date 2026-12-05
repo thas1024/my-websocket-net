@@ -1,0 +1,8 @@
+{
+  "old_flow_eof_seconds": 12.977789640426636,
+  "blocked_new_socks_reply": "05050001000000000000",
+  "target_active_while_blocked": 0,
+  "blocked_seconds": 35.04707169532776,
+  "recovered_bytes": 262144,
+  "passed": true
+}

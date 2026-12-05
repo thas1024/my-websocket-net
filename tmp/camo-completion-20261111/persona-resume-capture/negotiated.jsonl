@@ -1,0 +1,16 @@
+{"at":1794364587.736,"conn":"c1","label":"edge-0","alpn":"h2","version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384"}
+{"at":1794364588.782,"conn":"c2","label":"edge-ws-0-0","alpn":"http/1.1","version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384"}
+{"at":1794364588.814,"conn":"c3","label":"edge-ws-0-1","alpn":"http/1.1","version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384"}
+{"at":1794364589.638,"conn":"c4","label":"edge-1","alpn":"h2","version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384"}
+{"at":1794364590.488,"conn":"c5","label":"edge-ws-1-0","alpn":"http/1.1","version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384"}
+{"at":1794364590.509,"conn":"c6","label":"edge-ws-1-1","alpn":"http/1.1","version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384"}
+{"at":1794364591.371,"conn":"c7","label":"edge-2","alpn":"h2","version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384"}
+{"at":1794364592.239,"conn":"c8","label":"edge-ws-2-0","alpn":"http/1.1","version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384"}
+{"at":1794364592.26,"conn":"c9","label":"edge-ws-2-1","alpn":"http/1.1","version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384"}
+{"at":1794364592.621,"conn":"c12","label":"wreq-local","alpn":"h2","version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384"}
+{"at":1794364592.682,"conn":"c13","label":"wreq-local","alpn":"h2","version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384"}
+{"at":1794364592.74,"conn":"c14","label":"wreq-local","alpn":"h2","version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384"}
+{"at":1794364592.798,"conn":"c15","label":"wreq-local","alpn":"h2","version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384"}
+{"at":1794364595.416,"conn":"c18","label":"wreq-local","alpn":"http/1.1","version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384"}
+{"at":1794364595.422,"conn":"c19","label":"wreq-local","alpn":"http/1.1","version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384"}
+{"at":1794364595.453,"conn":"c20","label":"wreq-local","alpn":"http/1.1","version":"TLSv1.3","cipher":"TLS_AES_256_GCM_SHA384"}

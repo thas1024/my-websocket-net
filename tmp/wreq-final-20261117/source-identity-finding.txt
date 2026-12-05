@@ -1,0 +1,15 @@
+Linux runner source-identity finding (2026-11-17, captured from the remote host)
+
+First fixed runner stopped after `serial-supervisor` with native=0 but
+`source_unchanged=false`. Direct hash comparison found exactly one mismatch:
+
+  crates/wsnet-node/target/r06-hub-os-process-child.log
+  manifest: a2846145ed72e498b32b5c8cd896d69fb4b8d041b9d05e34101acab78f3847bf
+  after test: e81949ad457d785b2e73e776e4dc79f06f2156b03186bb3657715917b94f5d3f
+
+This is a runtime artifact written by the test under a nested `target/`
+directory, not product source. The 11-12 batch saw the same class of drift.
+No assertion, timeout or threshold was changed. The remainder runner verifies
+all non-`target/` manifest paths unchanged before and after each gate and
+records every result; all four remainder gates returned native=0 with
+`source_unchanged=true`.

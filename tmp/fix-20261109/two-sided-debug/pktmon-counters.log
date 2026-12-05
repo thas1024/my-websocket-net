@@ -1,0 +1,12 @@
+
+Red Hat VirtIO Ethernet Adapter #2
+ ID 名称                         计数器      方向               数据包             字节 | 方向               数据包             字节 
+ -- --                         ---      --               ---             -- | --               ---             -- 
+ 11 Red Hat VirtIO Ethern...#2 Upper    Rx             1,183      1,145,809 | Tx               821        357,073 
+                                                                            |                                     
+ 24 Npcap Packet Driver (NP... Lower    Rx             1,183      1,145,809 | Tx               821        357,073 
+                               Upper    Rx             1,183      1,145,809 | Tx               821        357,073 
+                                                                            |                                     
+ 50 TCPIP                      丢弃       Rx                12          3,274 | Tx                 0              0 
+                               Lower    Rx             1,183      1,145,809 | Tx               821        357,073 
+

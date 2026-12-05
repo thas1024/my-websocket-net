@@ -1,0 +1,18 @@
+[
+  {
+    "Path": "C:\\Users\\Administrator\\wsnet\\wsnet.exe",
+    "Hash": "E788676B6843316F8B135DAE235648B78D6951FE98A905EC60E3372598A1B9D2"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\wsnet\\client.toml",
+    "Hash": "87111E206BA4B2FDF85101EC20090D3BA02BCA5DBA3CA7C82A05800B1C77CF0E"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\Cargo.lock",
+    "Hash": "15FE832776C68D8EE50938B646A1B9CB7CC1BF93445AB99B42F2DE55222D0338"
+  },
+  {
+    "Path": "C:\\Windows\\System32\\drivers\\etc\\hosts",
+    "Hash": "6EE96D8CB85EA6499B321D0B33D188C4F6DB4E5C37D20CDE15081178D7B08EAD"
+  }
+]

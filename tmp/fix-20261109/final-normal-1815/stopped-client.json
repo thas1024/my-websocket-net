@@ -1,0 +1,5 @@
+{
+  "ProcessId": 2240,
+  "ExecutablePath": "C:\\Users\\Administrator\\wsnet\\wsnet.exe",
+  "CommandLine": "\"C:\\Users\\Administrator\\wsnet\\wsnet.exe\" run --config C:/Users/Administrator/wsnet/client.toml"
+}

@@ -1,0 +1,10 @@
+{
+  "portal_document_status": 200,
+  "main_js_200": true,
+  "api_peers_get_count": 1,
+  "api_peers_last_status": null,
+  "gate_key_field_set": false,
+  "gate_key_field_matches": false,
+  "credential_mode": "context-level Authorization (rig-side; product unchanged)",
+  "note": "portal_document_status===200 is an additional STRICTER gate added after the two failed before runs (same-shape 404 would make main.js /api/peers structurally absent). gate_key_field_* and api_peers_get_count are a SNAPSHOT taken right after navigation, before the async loadCore() fills the field (main.js:248-292, whose own comment says the first refreshPeers runs at module load before the key is filled); a false/1/null there is timing, not a product defect, and is NOT the full-window count (see http.log / api-peers-all.jsonl)"
+}

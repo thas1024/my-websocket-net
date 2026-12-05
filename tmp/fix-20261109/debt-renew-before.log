@@ -1,0 +1,21 @@
+   Compiling wsnet-session v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 13.02s
+     Running tests\liability.rs (target\debug\deps\liability-32c0c51626a37f42.exe)
+
+running 1 test
+
+thread 'repeated_proofs_cannot_renew_a_due_or_expired_delivery_debt' (17460) panicked at crates\wsnet-session\tests\liability.rs:339:9:
+assertion `left == right` failed: a later proof must not start a fresh window before the due tick
+  left: 21000
+ right: 11000
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test repeated_proofs_cannot_renew_a_due_or_expired_delivery_debt ... FAILED
+
+failures:
+
+failures:
+    repeated_proofs_cannot_renew_a_due_or_expired_delivery_debt
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 17 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p wsnet-session --test liability`

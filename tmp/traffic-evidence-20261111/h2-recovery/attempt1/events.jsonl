@@ -1,0 +1,7 @@
+{"at":1794355863.118,"conn":"h1","event":"native-tls","alpn":"h2"}
+{"at":1794355863.2,"conn":"h1","event":"production-tls","authorized":true,"alpn":"h2"}
+{"at":1794355863.201,"conn":"h1","direction":"C>S","event":"h2-preface"}
+{"at":1794355863.34,"conn":"h2","event":"native-tls","alpn":"h2"}
+{"at":1794355863.419,"conn":"h2","event":"production-tls","authorized":true,"alpn":"h2"}
+{"at":1794355863.419,"conn":"h2","direction":"C>S","event":"h2-preface"}
+{"at":1794355863.677,"event":"socket-error","code":"ECONNRESET"}

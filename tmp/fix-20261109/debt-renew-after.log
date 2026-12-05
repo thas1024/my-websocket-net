@@ -1,0 +1,26 @@
+   Compiling wsnet-session v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.81s
+     Running tests\liability.rs (target\debug\deps\liability-32c0c51626a37f42.exe)
+
+running 18 tests
+test proof_other_progress_and_rebind_cannot_erase_the_round ... ok
+test pool_rows_only_claim_committed_responsibility ... ok
+test debt_first_full_window_and_only_contiguous_prefix_refreshes ... ok
+test dual_capability_gate_refuses_legacy_peers_before_ready ... ok
+test ping_round_trip_and_ack_watermark_bounds ... ok
+test proof_two_second_due_twelve_second_expiry_and_late_advance_first ... ok
+test schema_rejects_bad_identity_and_unknown_shapes ... ok
+test single_pool_slot_per_id_full_refuses_new_open_and_retires_only_on_ack ... ok
+test repeated_proofs_cannot_renew_a_due_or_expired_delivery_debt ... ok
+test snapshot_staging_two_shared_instances_sixteen_total_and_no_free_unavailable ... ok
+test terminal_hold_is_bounded_by_pool_only_never_by_a_new_total_deadline ... ok
+test typed_obligation_never_discharges_a_terminal_from_bytes_alone ... ok
+test unavailable_records_but_discharges_nothing ... ok
+test receiver_retains_absent_obligations_and_rejects_regressions_atomically ... ok
+test tracked_terminal_takeover_is_bounded_and_persistent ... ok
+test receiver_requires_complete_matching_snapshot_then_applies_atomically ... ok
+test schema_round_trips_u64_extremes_and_bounds_the_whole_snapshot ... ok
+test sender_freezes_one_cut_and_unavailable_is_a_real_record ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+

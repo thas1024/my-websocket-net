@@ -1,0 +1,8 @@
+   Compiling bindgen v0.72.1
+   Compiling boring-sys2 v4.15.15
+   Compiling boring2 v4.15.15
+   Compiling tokio-boring2 v4.15.15
+   Compiling wreq v0.15.3
+   Compiling wreq-util v0.1.0
+   Compiling wsnet-tls-lab v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\tools\tls-lab)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 57s

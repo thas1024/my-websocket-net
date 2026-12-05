@@ -1,0 +1,15 @@
+2026-11-07T07:23:21.810462Z  INFO wsnet: client admin management page listening addr=127.0.0.1:18445
+2026-11-07T07:23:22.350313Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-07T07:23:22.350669Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=537 winner_attempt=7ce9de7b56b886af174415c238efe7ca loser_cancelled=true
+2026-11-07T07:23:22.393648Z  INFO wsnet_node::node: hub session ready hub=hub-a
+2026-11-07T07:23:22.394145Z  INFO wsnet_node::node: socks5 listener started listen=127.0.0.1:11081
+2026-11-07T07:23:22.394589Z  INFO wsnet: SOCKS5 listening addr=127.0.0.1:11081
+2026-11-07T07:23:22.394610Z  INFO wsnet: hub session starting hub=hub-a
+2026-11-07T07:23:22.394615Z  INFO wsnet: control endpoint ready endpoint="wsnet-control-Administrator"
+2026-11-07T07:23:22.394756Z  INFO wsnet::client_admin: the client management page is listening; it is a separate port with a separate credential admin=Some(127.0.0.1:18445)
+2026-11-07T07:27:24.409560Z  WARN wsnet_node::hub: no control progress; treating the carriers as a black hole hub=hub-a carriers=2
+2026-11-07T07:27:31.600261Z  INFO wsnet_node::hub: a replacement carrier is bound; the grace waits for an authenticated receipt hub=hub-a
+2026-11-07T07:27:31.624818Z  INFO wsnet_node::hub: an authenticated record ended the grace; the session recovered hub=hub-a
+2026-11-07T07:27:31.624964Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="post" generation=1 uplink_capable=true degraded=true
+2026-11-07T07:27:31.624998Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-11-07T07:27:31.767823Z  INFO wsnet_node::hub: the session is proven whole again; back to Ready hub=hub-a

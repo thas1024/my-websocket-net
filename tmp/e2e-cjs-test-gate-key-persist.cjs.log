@@ -1,0 +1,7 @@
+  ok   the fragment connects the page — ready
+  ok   the fragment is cleared from the address bar — http://127.0.0.1:44459/portal/
+  ok   a successful connect keeps the gate key in storage — {"hubUrl":"ws://127.0.0.1:44458/ws","keyId":"b-1","nodeId":"browser-1","psk":"<set>","exitService":"web-exit","services":[{"name":"web-exit","kind":"exit","target":""}],"gateKey":"gate-ceb0d24d-a579-4dff-a7c7-7dbee7162c8a"}
+  ok   a reload refills the gate key — filled
+  ok   a reload reconnects with the stored key — ready
+  ok   no page errors
+GATE KEY PERSIST e2e PASS

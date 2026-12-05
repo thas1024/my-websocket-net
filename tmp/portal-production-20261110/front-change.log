@@ -1,0 +1,1 @@
+{"before_sha256": "70de43aba15523a34893c3b54734b6aa082d1cac93d4816c35e395ff544a935c", "backup": "/proc/2717411/root/www/sites/wsnet.thas.cc/proxy/root.conf.bak-20261110-180034", "setting": "proxy_read_timeout 960s;", "syntax": 0, "reload": 0, "after_sha256": "953cbcc9818330fe26d730a6834048c5444736b1a01a763350d0e84cd3ff1dc1"}

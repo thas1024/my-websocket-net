@@ -1,0 +1,10 @@
+   Compiling wsnet-session v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+   Compiling wsnet-hub v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 36.93s
+     Running unittests src\lib.rs (target\debug\deps\wsnet_hub-8f92ff89a3cc594f.exe)
+
+running 1 test
+test hub::tests::refused_pong_survives_until_real_staging_owners_release ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 173 filtered out; finished in 0.04s
+

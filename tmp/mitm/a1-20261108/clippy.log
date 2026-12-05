@@ -1,0 +1,20 @@
+    Checking wsnet-session v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+    Checking wsnet-hub v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub)
+    Checking wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+error: this assertion has a constant value
+   --> crates\wsnet-session\tests\r2_dual_clocks.rs:229:5
+    |
+229 | /     assert!(
+230 | |         IDLE_ENTER_MS >= PROOF_DUE_MS,
+231 | |         "the idle entry window must be longer than one proof due period, or a \
+232 | |          session could enter Idle with a round still outstanding"
+233 | |     );
+    | |_____^
+    |
+    = help: consider moving this into a const block: `const { assert!(..) }`
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#assertions_on_constants
+    = note: `-D clippy::assertions-on-constants` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::assertions_on_constants)]`
+
+error: could not compile `wsnet-session` (test "r2_dual_clocks") due to 1 previous error
+warning: build failed, waiting for other jobs to finish...

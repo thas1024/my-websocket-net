@@ -1,0 +1,49 @@
+   Compiling syn v3.0.6
+   Compiling smallvec v1.16.1
+   Compiling serde_core v1.0.229
+   Compiling parking_lot_core v0.9.12
+   Compiling slab v0.4.12
+   Compiling parking_lot v0.12.5
+   Compiling log v0.4.34
+   Compiling tracing-core v0.1.36
+   Compiling tokio-macros v2.7.2
+   Compiling tokio v1.53.1
+   Compiling futures-macro v0.3.34
+   Compiling futures-util v0.3.34
+   Compiling async-trait v0.1.92
+   Compiling tokio-util v0.7.19
+   Compiling tokio-postgres v0.7.18
+   Compiling serde_derive v1.0.229
+   Compiling rusqlite v0.32.1
+   Compiling serde v1.0.229
+   Compiling tracing v0.1.44
+   Compiling postgres v0.19.14
+   Compiling serde_json v1.0.151
+   Compiling wsnet-routing v0.2.0 (/root/wsnet-fix-20261109/source/crates/wsnet-routing)
+   Compiling wsnet-auth-store v0.2.0 (/root/wsnet-fix-20261109/source/crates/wsnet-auth-store)
+   Compiling wsnet-session v0.2.0 (/root/wsnet-fix-20261109/source/crates/wsnet-session)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 24.39s
+     Running tests/liability.rs (/root/wsnet-f9e318a/target/debug/deps/liability-647d8fe236be91f9)
+
+running 18 tests
+test debt_first_full_window_and_only_contiguous_prefix_refreshes ... ok
+test dual_capability_gate_refuses_legacy_peers_before_ready ... ok
+test ping_round_trip_and_ack_watermark_bounds ... ok
+test pool_rows_only_claim_committed_responsibility ... ok
+test proof_other_progress_and_rebind_cannot_erase_the_round ... ok
+test proof_two_second_due_twelve_second_expiry_and_late_advance_first ... ok
+test receiver_retains_absent_obligations_and_rejects_regressions_atomically ... ok
+test repeated_proofs_cannot_renew_a_due_or_expired_delivery_debt ... ok
+test schema_rejects_bad_identity_and_unknown_shapes ... ok
+test receiver_requires_complete_matching_snapshot_then_applies_atomically ... ok
+test schema_round_trips_u64_extremes_and_bounds_the_whole_snapshot ... ok
+test single_pool_slot_per_id_full_refuses_new_open_and_retires_only_on_ack ... ok
+test snapshot_staging_two_shared_instances_sixteen_total_and_no_free_unavailable ... ok
+test terminal_hold_is_bounded_by_pool_only_never_by_a_new_total_deadline ... ok
+test tracked_terminal_takeover_is_bounded_and_persistent ... ok
+test typed_obligation_never_discharges_a_terminal_from_bytes_alone ... ok
+test unavailable_records_but_discharges_nothing ... ok
+test sender_freezes_one_cut_and_unavailable_is_a_real_record ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.71s
+

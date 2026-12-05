@@ -1,0 +1,400 @@
+{
+  "browser_native": 0,
+  "http": {
+    "passed": true,
+    "requests": 41,
+    "seconds": 120.0,
+    "samples": [
+      {
+        "index": 0,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 1,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 2,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      },
+      {
+        "index": 3,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 4,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      },
+      {
+        "index": 5,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 6,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      },
+      {
+        "index": 7,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 8,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      },
+      {
+        "index": 9,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 10,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      },
+      {
+        "index": 11,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 12,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      },
+      {
+        "index": 13,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 14,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      },
+      {
+        "index": 15,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 16,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      },
+      {
+        "index": 17,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 18,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      },
+      {
+        "index": 19,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 20,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      },
+      {
+        "index": 21,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 22,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      },
+      {
+        "index": 23,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 24,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      },
+      {
+        "index": 25,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 26,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      },
+      {
+        "index": 27,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 28,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      },
+      {
+        "index": 29,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 30,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      },
+      {
+        "index": 31,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 32,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      },
+      {
+        "index": 33,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 34,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      },
+      {
+        "index": 35,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 36,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      },
+      {
+        "index": 37,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 38,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      },
+      {
+        "index": 39,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 40,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      }
+    ],
+    "initial": {
+      "counters": {
+        "bytes_received": null,
+        "bytes_sent": null,
+        "control_requests": 1,
+        "forwards_active": 0,
+        "services_published": 0,
+        "streams_open": 0
+      },
+      "daemon": "running",
+      "endpoint": "wsnet-wreq-http-20261112",
+      "hubs": [
+        {
+          "hub_id": "wreq-local-hub",
+          "state": "ready"
+        }
+      ],
+      "node_id": "wreq-local-client",
+      "schema": "wsnet.status/v1",
+      "unavailable": [
+        "counters.bytes_sent",
+        "counters.bytes_received"
+      ],
+      "unavailable_reason": "no carrier byte accounting producer in this build",
+      "uptime_secs": 0
+    },
+    "final": {
+      "counters": {
+        "bytes_received": null,
+        "bytes_sent": null,
+        "control_requests": 22,
+        "forwards_active": 0,
+        "services_published": 0,
+        "streams_open": 0
+      },
+      "daemon": "running",
+      "endpoint": "wsnet-wreq-http-20261112",
+      "hubs": [
+        {
+          "hub_id": "wreq-local-hub",
+          "state": "ready"
+        }
+      ],
+      "node_id": "wreq-local-client",
+      "schema": "wsnet.status/v1",
+      "unavailable": [
+        "counters.bytes_sent",
+        "counters.bytes_received"
+      ],
+      "unavailable_reason": "no carrier byte accounting producer in this build",
+      "uptime_secs": 120
+    }
+  },
+  "ws": {
+    "passed": true,
+    "requests": 5,
+    "seconds": 0.5940000000409782,
+    "samples": [
+      {
+        "index": 0,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 1,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 2,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      },
+      {
+        "index": 3,
+        "native": 0,
+        "status": "200",
+        "bytes": 262144
+      },
+      {
+        "index": 4,
+        "native": 0,
+        "status": "200",
+        "bytes": 65536
+      }
+    ],
+    "initial": {
+      "counters": {
+        "bytes_received": null,
+        "bytes_sent": null,
+        "control_requests": 1,
+        "forwards_active": 0,
+        "services_published": 0,
+        "streams_open": 0
+      },
+      "daemon": "running",
+      "endpoint": "wsnet-wreq-ws-20261112",
+      "hubs": [
+        {
+          "hub_id": "wreq-local-hub",
+          "state": "ready"
+        }
+      ],
+      "node_id": "wreq-local-client",
+      "schema": "wsnet.status/v1",
+      "unavailable": [
+        "counters.bytes_sent",
+        "counters.bytes_received"
+      ],
+      "unavailable_reason": "no carrier byte accounting producer in this build",
+      "uptime_secs": 0
+    },
+    "final": {
+      "counters": {
+        "bytes_received": null,
+        "bytes_sent": null,
+        "control_requests": 4,
+        "forwards_active": 0,
+        "services_published": 0,
+        "streams_open": 0
+      },
+      "daemon": "running",
+      "endpoint": "wsnet-wreq-ws-20261112",
+      "hubs": [
+        {
+          "hub_id": "wreq-local-hub",
+          "state": "ready"
+        }
+      ],
+      "node_id": "wreq-local-client",
+      "schema": "wsnet.status/v1",
+      "unavailable": [
+        "counters.bytes_sent",
+        "counters.bytes_received"
+      ],
+      "unavailable_reason": "no carrier byte accounting producer in this build",
+      "uptime_secs": 0
+    }
+  },
+  "passed": true,
+  "task_processes_stopped": true,
+  "binary_sha256": "632f859d184bacf9d4b3b026f2e4e73f13d34d91147ac2d0f559f6ce55f03f6d"
+}

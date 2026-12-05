@@ -1,0 +1,70 @@
+[
+  {
+    "started": "2026-11-12T12:36:32.8833872+08:00",
+    "name": "http-host-order",
+    "ended": "2026-11-12T12:37:21.9167990+08:00",
+    "native": 0,
+    "args": [
+      "test",
+      "--locked",
+      "--offline",
+      "-j2",
+      "-p",
+      "wsnet-node",
+      "--lib",
+      "http::tests"
+    ]
+  },
+  {
+    "started": "2026-11-12T12:37:21.9522678+08:00",
+    "name": "host-order-lint",
+    "ended": "2026-11-12T12:37:57.5736656+08:00",
+    "native": 0,
+    "args": [
+      "clippy",
+      "--locked",
+      "--offline",
+      "-j2",
+      "-p",
+      "wsnet-node",
+      "--all-targets",
+      "--",
+      "-D",
+      "warnings"
+    ]
+  },
+  {
+    "started": "2026-11-12T12:37:57.5786460+08:00",
+    "name": "host-order-binary",
+    "ended": "2026-11-12T12:38:46.5194883+08:00",
+    "native": 0,
+    "args": [
+      "build",
+      "--locked",
+      "--offline",
+      "-j2",
+      "-p",
+      "wsnet",
+      "--bin",
+      "wsnet"
+    ]
+  },
+  {
+    "started": "2026-11-12T12:38:46.5226299+08:00",
+    "name": "host-order-msrv",
+    "ended": "2026-11-12T12:39:19.7273228+08:00",
+    "native": 0,
+    "args": [
+      "+1.88.0",
+      "check",
+      "--locked",
+      "--offline",
+      "-j2",
+      "-p",
+      "wsnet-node",
+      "--all-targets",
+      "--target-dir",
+      "target/msrv-1.88-selfcheck-20261108"
+    ]
+  }
+]

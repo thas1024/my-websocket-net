@@ -1,0 +1,6 @@
+{"kind":"rig_mark","t_ms":34,"label":"hosts_appended","line":"127.0.0.1 wsnet.thas.cc"}
+{"kind":"rig_mark","t_ms":38,"label":"proxies_cleared","keys":["http_proxy","HTTP_PROXY","https_proxy","HTTPS_PROXY","all_proxy","ALL_PROXY"]}
+{"kind":"rig_mark","t_ms":258,"label":"proxy_ready","tee":8443,"mitm":8444,"out_rel":"..\\portal-idle-rig\\out-1794050809365-6388"}
+{"kind":"rig_mark","t_ms":1886,"label":"edge_started","version":"156.0.4314.58","headful":true}
+{"kind":"rig_mark","t_ms":2110,"label":"navigation_done","url":"https://wsnet.thas.cc:8443/portal/#gate=<redacted>"}
+{"kind":"rig_mark","t_ms":32220,"label":"load_proof","main_js_200":false,"api_peers_get_count":0,"gate_key_field_set":false,"gate_key_field_matches":false}

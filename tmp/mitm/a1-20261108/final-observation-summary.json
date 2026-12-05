@@ -1,0 +1,187 @@
+{
+  "runs": 10,
+  "passed": 10,
+  "failed": 0,
+  "saturatedSamples": 30,
+  "maxEnqueueMs": 55.8677,
+  "maxCommandMs": 64.1016,
+  "samples": [
+    {
+      "run": 1,
+      "enqueueMs": 2.6742,
+      "commandMs": 13.9919
+    },
+    {
+      "run": 1,
+      "enqueueMs": 8.1218,
+      "commandMs": 8.3438
+    },
+    {
+      "run": 1,
+      "enqueueMs": 38.2325,
+      "commandMs": 44.4413
+    },
+    {
+      "run": 2,
+      "enqueueMs": 2.3337,
+      "commandMs": 2.5585
+    },
+    {
+      "run": 2,
+      "enqueueMs": 8.4273,
+      "commandMs": 8.6755
+    },
+    {
+      "run": 2,
+      "enqueueMs": 27.0449,
+      "commandMs": 29.4235
+    },
+    {
+      "run": 3,
+      "enqueueMs": 2.4829,
+      "commandMs": 37.7783
+    },
+    {
+      "run": 3,
+      "enqueueMs": 2.7102,
+      "commandMs": 2.9666
+    },
+    {
+      "run": 3,
+      "enqueueMs": 55.8677,
+      "commandMs": 64.1016
+    },
+    {
+      "run": 4,
+      "enqueueMs": 41.8901,
+      "commandMs": 42.5598
+    },
+    {
+      "run": 4,
+      "enqueueMs": 4.1769,
+      "commandMs": 4.3833
+    },
+    {
+      "run": 4,
+      "enqueueMs": 23.799,
+      "commandMs": 28.4478
+    },
+    {
+      "run": 5,
+      "enqueueMs": 2.4939,
+      "commandMs": 15.9292
+    },
+    {
+      "run": 5,
+      "enqueueMs": 46.134,
+      "commandMs": 46.3521
+    },
+    {
+      "run": 5,
+      "enqueueMs": 2.579,
+      "commandMs": 2.9484
+    },
+    {
+      "run": 6,
+      "enqueueMs": 2.3795,
+      "commandMs": 2.524
+    },
+    {
+      "run": 6,
+      "enqueueMs": 4.8473,
+      "commandMs": 5.0382
+    },
+    {
+      "run": 6,
+      "enqueueMs": 18.2413,
+      "commandMs": 24.95
+    },
+    {
+      "run": 7,
+      "enqueueMs": 44.7062,
+      "commandMs": 46.0781
+    },
+    {
+      "run": 7,
+      "enqueueMs": 28.0963,
+      "commandMs": 30.065
+    },
+    {
+      "run": 7,
+      "enqueueMs": 6.9293,
+      "commandMs": 7.1124
+    },
+    {
+      "run": 8,
+      "enqueueMs": 37.7622,
+      "commandMs": 39.8124
+    },
+    {
+      "run": 8,
+      "enqueueMs": 2.6171,
+      "commandMs": 2.9289
+    },
+    {
+      "run": 8,
+      "enqueueMs": 28.5832,
+      "commandMs": 28.8491
+    },
+    {
+      "run": 9,
+      "enqueueMs": 19.7382,
+      "commandMs": 22.0316
+    },
+    {
+      "run": 9,
+      "enqueueMs": 25.2085,
+      "commandMs": 28.4901
+    },
+    {
+      "run": 9,
+      "enqueueMs": 2.2154,
+      "commandMs": 2.3294
+    },
+    {
+      "run": 10,
+      "enqueueMs": 2.2974,
+      "commandMs": 38.321
+    },
+    {
+      "run": 10,
+      "enqueueMs": 3.3986,
+      "commandMs": 3.6271
+    },
+    {
+      "run": 10,
+      "enqueueMs": 15.1623,
+      "commandMs": 17.6994
+    }
+  ],
+  "manifest": [
+    {
+      "path": "crates/wsnet-node/src/hub.rs",
+      "bytes": 261185,
+      "sha256": "24789d243da88a87ef412adcca65b403d9f20b66c99d28a47790f9a7f5784d87"
+    },
+    {
+      "path": "crates/wsnet-hub/src/server.rs",
+      "bytes": 110402,
+      "sha256": "f39542c8f2ac9499e334af285d91a7dc9a4cf65e67a99e52c368ac1ba9a13fa1"
+    },
+    {
+      "path": "crates/wsnet-session/src/engine.rs",
+      "bytes": 556477,
+      "sha256": "ba22936081dac9f8e3505d91c9807873fab99a540920802073d569f3a0e7ba19"
+    },
+    {
+      "path": "crates/wsnet-node/tests/r08_residency_fairness.rs",
+      "bytes": 244945,
+      "sha256": "5ac92d6a7d57264e7174d7663852c3e2b58f1d85bb930c7b26e4e0b931c6d4dd"
+    },
+    {
+      "path": "Cargo.lock",
+      "bytes": 70493,
+      "sha256": "15fe832776c68d8ee50938b646a1b9cb7cc1bf93445ab99b42f2de55222d0338"
+    }
+  ]
+}

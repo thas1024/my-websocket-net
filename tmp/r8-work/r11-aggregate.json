@@ -1,0 +1,316 @@
+{
+  "sample": "r11-cross-profile-aggregate",
+  "role": "subject",
+  "verdict_version": "r3-calibrated-20261107-rev2",
+  "ruler": "r11-20261128-aggregate",
+  "overall": "未闭环",
+  "views": {
+    "①": "正常",
+    "②": "正常",
+    "③": "未闭环"
+  },
+  "counts": {
+    "PASS": 21,
+    "N/A": 3,
+    "DEFERRED": 1
+  },
+  "metadata": {
+    "aggregate": "aggregate-r11",
+    "script_sha256": "840cf64b0d2d0fed762a4a7db419b857105d24cc42a4774afcd1813785a480ba",
+    "final_exe_sha256": "405a61145200b098bad859d9abb08d2ac35bc1682c40d0bfe9b75a7237a58092",
+    "ruler_r9_sha256": "ad8e32778be6493ced69bb52c8c6a95a94b83ca0675612390aa408f7a79df4f2",
+    "rule": "per-metric, matching-profile, subject-only; no cross-window PASS stitch; V3-1 DEFERRED by user ruling",
+    "inputs_sha256": {
+      "idle-final-r9": "1814e00884b3e4a649e095f3ac92b6c72e2e2d5178c02bb4d8f9fa2d5bc90c11",
+      "active-final": "1716996feadbbaf1ca1a4cc35d56896eda40c5f3bac687182bbea134f1606f63",
+      "p0prime-evidence": "487352a15be519f495328d4aa948ad07e99f6f0633edda7c85b5fb759c9d3c81",
+      "reconnect-r8": "21807f118f6ae39e8e668b73b54b2477f44b0471fa99db78cbe692adc6de599f"
+    },
+    "source_binary_gaps": []
+  },
+  "items": [
+    {
+      "id": "V2-1",
+      "view": "②",
+      "name": "越界头名数",
+      "value": 0,
+      "threshold": "== 0",
+      "status": "PASS",
+      "n": 20,
+      "source": "idle-final-r9-subject(最终二进制)",
+      "note": ""
+    },
+    {
+      "id": "V2-2",
+      "view": "②",
+      "name": "头名/头值产品名痕迹",
+      "value": 0,
+      "threshold": "== 0（域名类头除外）",
+      "status": "PASS",
+      "n": 20,
+      "source": "idle-final-r9-subject(最终二进制)",
+      "note": ""
+    },
+    {
+      "id": "V2-7",
+      "view": "②",
+      "name": "域名产品名（R5 部署侧）",
+      "value": "N/A",
+      "threshold": "—",
+      "status": "N/A",
+      "n": 20,
+      "source": "idle-final-r9-subject(最终二进制)",
+      "note": "实测差异：域名类头命中 0 次，产品名仍出现在 Host/证书/SNI；真实站点基线不含产品名。§4 R5 属 DNS/证书部署决策，本轮已裁决不在代码验收内修；计入 ② 风险台账，须与生产域名一起决策"
+    },
+    {
+      "id": "V2-3",
+      "view": "②",
+      "name": "旧 gate 头 / Bearer 形态",
+      "value": "old=0, bearer=16, unique=1",
+      "threshold": "old==0 且全部 Bearer 三段",
+      "status": "PASS",
+      "n": 20,
+      "source": "idle-final-r9-subject(最终二进制)",
+      "note": ""
+    },
+    {
+      "id": "V2-8",
+      "view": "②",
+      "name": "Bearer 令牌跨会话差异",
+      "value": "own=1, peer=1, overlap=0",
+      "threshold": "两会话令牌集合不相交",
+      "status": "PASS",
+      "n": 2,
+      "source": "idle-final-r9-subject(最终二进制)",
+      "note": "gate key 共享声明：same deployment wsnet.thas.cc:8443, single gate key_file=/etc/wsnet/gate.key shared"
+    },
+    {
+      "id": "V2-4",
+      "view": "②",
+      "name": "首行头为 host 的比例",
+      "value": 1.0,
+      "threshold": ">= 0.95（§3.2 基线 7/7）",
+      "status": "PASS",
+      "n": 20,
+      "source": "idle-final-r9-subject(最终二进制)",
+      "note": "top=[('host', 20)]"
+    },
+    {
+      "id": "V2-5a",
+      "view": "②",
+      "name": "UA-CH 三头最低齐备率",
+      "value": 1.0,
+      "threshold": ">= 0.95",
+      "status": "PASS",
+      "n": 20,
+      "source": "idle-final-r9-subject(最终二进制)",
+      "note": "{\"sec-ch-ua\": 1.0, \"sec-ch-ua-mobile\": 1.0, \"sec-ch-ua-platform\": 1.0}"
+    },
+    {
+      "id": "V2-5b",
+      "view": "②",
+      "name": "UA-CH 版本/品牌逐请求自洽",
+      "value": "不一致 0/20",
+      "threshold": "0 条不一致（版本取 UA Chrome 主版本，品牌按 Edg/ 判定）",
+      "status": "PASS",
+      "n": 20,
+      "source": "idle-final-r9-subject(最终二进制)",
+      "note": "逐请求检查 20 条带 sec-ch-ua 的请求，不一致 0 条；实测样例=[]"
+    },
+    {
+      "id": "V2-5c",
+      "view": "②",
+      "name": "accept-encoding 协商",
+      "value": "N/A",
+      "threshold": "—",
+      "status": "N/A",
+      "n": 20,
+      "source": "idle-final-r9-subject(最终二进制)",
+      "note": "实测差异：齐备率 0.00，真实 h1.1 基线 7/7；§9「h2/gzip 不重新立项」+ R1-b「不接受假声明」：当前 reqwest 无 gzip/br/zstd 解压 feature，声明却不能解码会破坏 carrier decode，故已裁决不补、不作验收项；计入 ② 风险台账"
+    },
+    {
+      "id": "V2-5d",
+      "view": "②",
+      "name": "Connection 头（h2 协议差异）",
+      "value": "N/A",
+      "threshold": "—",
+      "status": "N/A",
+      "n": 20,
+      "source": "idle-final-r9-subject(最终二进制)",
+      "note": "实测差异：齐备率 0.00，本地 h1.1 真实基线 7/7 齐备；但生产前置 nginx 实测 ALPN h2，RFC 9113 §8.2.2 禁 connection-specific 头，hyper h2 会剥离并打 warn，故已裁决按生产协议不发该头、不作验收项；计入 ② 风险台账（本地 h1.1 头形判据不外推到 HPACK，见 V2-9）"
+    },
+    {
+      "id": "V2-6",
+      "view": "②",
+      "name": "Cookie 形态（sid + session 证明）",
+      "value": "sid=19/19, session=15/15, bootstrap_exempt=1",
+      "threshold": "壳带 sid、载体带 session（豁免 Auth bootstrap）",
+      "status": "PASS",
+      "n": 19,
+      "source": "idle-final-r9-subject(最终二进制)",
+      "note": ""
+    },
+    {
+      "id": "V2-9",
+      "view": "②",
+      "name": "生产 h2 头形证据",
+      "value": "h2=18, authority=18, host=0, connection=0",
+      "threshold": "最终二进制 ALPN=h2；全部 HEADERS 伪头顺序与 Edge 一致、仅 :authority、无普通 host、无 connection",
+      "status": "PASS",
+      "n": 18,
+      "source": "idle-final-r9-subject(最终二进制)",
+      "note": "R5 取证源修正：生产前置 OpenSSL 3.5.7 无 ssl_keylog、无 tshark，TLS1.3 私钥不可解，故未取得生产前置侧解密；改用最终 wsnet 二进制连本地 h2 前置、生产域名语义，抓 ALPN=h2 后真实 Rust 客户端 HEADERS 帧。双头由客户端显式 Host 构造产生，不是前置转发造成；生产 OpenResty 对:authority + 同值 host 返 200，故这是非浏览器指纹而非功能 400。证据=C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\r11-work\\h2-front\\h2-headers.json; exe_sha=405a61145200b098bad859d9abb08d2ac35bc1682c40d0bfe9b75a7237a58092; alpn=h2; server_name=wsnet.thas.cc。h1.1 头序/Connection 判据仍不外推到 HPACK"
+    },
+    {
+      "id": "V1-1",
+      "view": "①",
+      "name": "ClientHello 尺寸中位数 (B)",
+      "value": 1814,
+      "threshold": "每条 1718–2125 B（§3.2 基线区间）",
+      "status": "PASS",
+      "n": 3,
+      "source": "idle-final-r9-subject(最终二进制)",
+      "note": "[sni-evidence] sizes=[1814, 1718, 2085]"
+    },
+    {
+      "id": "V1-2",
+      "view": "①",
+      "name": "ClientHello 扩展数",
+      "value": [
+        18,
+        18,
+        19
+      ],
+      "threshold": "每条 18–19（§3.2 基线）",
+      "status": "PASS",
+      "n": 3,
+      "source": "idle-final-r9-subject(最终二进制)",
+      "note": "[sni-evidence] "
+    },
+    {
+      "id": "V1-3",
+      "view": "①",
+      "name": "含 GREASE 的 ClientHello 数",
+      "value": "3/3",
+      "threshold": "全部含",
+      "status": "PASS",
+      "n": 3,
+      "source": "idle-final-r9-subject(最终二进制)",
+      "note": "[sni-evidence] "
+    },
+    {
+      "id": "V1-4",
+      "view": "①",
+      "name": "含 PQ (0x11ec) 的 ClientHello 数",
+      "value": "3/3",
+      "threshold": "全部含",
+      "status": "PASS",
+      "n": 3,
+      "source": "idle-final-r9-subject(最终二进制)",
+      "note": "[sni-evidence] "
+    },
+    {
+      "id": "V1-5",
+      "view": "①",
+      "name": "每连接最长静默中位数 (ms)",
+      "value": 32008,
+      "threshold": ">= 10000（§2；基线 59317 / 60002 ms (N=3, §3.2)）",
+      "status": "PASS",
+      "n": 3,
+      "source": "idle-final-r9-subject(最终二进制)",
+      "note": "idles=[55183, 32008, 54]；阈值按 §2 取下限，基线锚用于量级对照，不放宽"
+    },
+    {
+      "id": "V1-5b",
+      "view": "①",
+      "name": "静默量级贴近真实基线",
+      "value": "0.54× (med=32008 ms / baseline 59317 ms)",
+      "threshold": ">= 0.5（expert-review-round1 §2.4）",
+      "status": "PASS",
+      "n": 3,
+      "source": "idle-final-r9-subject(最终二进制)",
+      "note": "V1-5 只卡 10 s 硬线；本项堵「硬线过但量级差 6 倍」的假绿通道，两项都过才算 ① 的静默维度闭环"
+    },
+    {
+      "id": "V1-6",
+      "view": "①",
+      "name": "ClientHello ALPN 广告",
+      "value": "3/3 为 [h2, http/1.1]",
+      "threshold": "全部 == [h2, http/1.1]（生产前置 ALPN h2）",
+      "status": "PASS",
+      "n": 3,
+      "source": "idle-final-r9-subject(最终二进制)",
+      "note": "[sni-evidence] 仅证明客户端广告 h2，不等于生产 h2 头形已验（见 V2-9）；不得把本地 h1.1 门全绿当作生产证据"
+    },
+    {
+      "id": "V3-1",
+      "view": "③",
+      "name": "上行记录长度熵 (bit)",
+      "value": 4.387,
+      "threshold": "§2 标记「阈值待重定、先补证据」",
+      "status": "DEFERRED",
+      "n": 24,
+      "source": "idle-final-r9-subject(最终二进制) + P0′基线作证",
+      "note": "用户裁定：维持 DEFERRED、不放宽。P0′ 真实浏览器持续活跃浏览 300s 基线 C>S 熵仅 1.46–1.48 bit（43/56 同一 949B GET），远低于 §2 >=4 bit；补基线证伪「活跃浏览支撑 4 bit」假设，降阈值属放宽（禁）。"
+    },
+    {
+      "id": "V3-2",
+      "view": "③",
+      "name": "上行前 3 长度值占比",
+      "value": 0.304,
+      "threshold": "<=0.60",
+      "status": "PASS",
+      "n": 784,
+      "source": "active-final-single-window(最终二进制)",
+      "note": "来源=active-final 单窗口（120s，capture_profile=active，最终二进制 405a61145200…）；负载=客户端 carrier POST + SOCKS->hub-loopback /download/wsnet 大下载；同一窗口同时铺够 V3-2/3/4，无旧二进制身份缺口。阈值未改。p0prime baseline 大响应仅作证，不升级为 subject PASS。"
+    },
+    {
+      "id": "V3-3",
+      "view": "③",
+      "name": "POST 请求体去重尺寸数",
+      "value": 282,
+      "threshold": ">=20",
+      "status": "PASS",
+      "n": 766,
+      "source": "active-final-single-window(最终二进制)",
+      "note": "来源=active-final 单窗口（120s，capture_profile=active，最终二进制 405a61145200…）；负载=客户端 carrier POST + SOCKS->hub-loopback /download/wsnet 大下载；同一窗口同时铺够 V3-2/3/4，无旧二进制身份缺口。阈值未改。p0prime baseline 大响应仅作证，不升级为 subject PASS。"
+    },
+    {
+      "id": "V3-4",
+      "view": "③",
+      "name": "下行大响应证据",
+      "value": {
+        "records_over_5120": 5144,
+        "bytes": 81496384,
+        "peak": 16401
+      },
+      "threshold": ">=6 records >5120, sum>=102400, peak>=8000",
+      "status": "PASS",
+      "n": 6086,
+      "source": "active-final-single-window(最终二进制)",
+      "note": "来源=active-final 单窗口（120s，capture_profile=active，最终二进制 405a61145200…）；负载=客户端 carrier POST + SOCKS->hub-loopback /download/wsnet 大下载；同一窗口同时铺够 V3-2/3/4，无旧二进制身份缺口。阈值未改。p0prime baseline 大响应仅作证，不升级为 subject PASS。"
+    },
+    {
+      "id": "V3-5",
+      "view": "③",
+      "name": "每连接最大在途请求",
+      "value": 2,
+      "threshold": ">= 2（无逐条锁步）",
+      "status": "PASS",
+      "n": 1,
+      "source": "idle-final-r9-h2-inflight(最终二进制)",
+      "note": "R4 证据源修正：本地 camo 是 h1.1 MITM、逐条锁步，物理上无法产生 >=2 在途，不能代表产品 h2 载体。改用隔离 h2 台架的 per-connection 头在途峰值；阈值 >=2 未改。证据=C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\r11-work\\h2-inflight\\h2-inflight.json; script_sha=。此为 HTTP/2 头并发，不证明 body 完成或 TLS 等价。"
+    },
+    {
+      "id": "V3-6",
+      "view": "③",
+      "name": "重连间隔抖动（窄带外比例）",
+      "value": 0.583,
+      "threshold": ">= 0.40（N>=5，无稳定周期）",
+      "status": "PASS",
+      "n": 12,
+      "source": "reconnect-10800-jitter-r8-subject(最终二进制)",
+      "note": "10800s 纯自然重连长窗口（无制造断连），TTL ±50% 抖动修复后同源重建最终二进制 405a61145200…；gaps=[1070018, 1224147, 924125, 827221, 546150, 641176, 958026, 1009058]；相对中位数 ±20% 带只识别单一周期。capture_profile=reconnect。**PASS：N=12 次自然重连，间隔抖动 shown=0.583>=0.40、tight<0.60，无稳定周期；修复只注入 TTL 抖动，判据未放宽**。"
+    }
+  ]
+}

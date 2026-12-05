@@ -1,0 +1,87 @@
+[
+  {
+    "Run": 1,
+    "NativeExit": 0,
+    "Log": "tmp/mitm/a1-20261108/admission-diagnostic-1.log"
+  },
+  {
+    "Run": 2,
+    "NativeExit": 0,
+    "Log": "tmp/mitm/a1-20261108/admission-diagnostic-2.log"
+  },
+  {
+    "Run": 3,
+    "NativeExit": 0,
+    "Log": "tmp/mitm/a1-20261108/admission-diagnostic-3.log"
+  },
+  {
+    "Run": 4,
+    "NativeExit": 0,
+    "Log": "tmp/mitm/a1-20261108/admission-diagnostic-4.log"
+  },
+  {
+    "Run": 5,
+    "NativeExit": 0,
+    "Log": "tmp/mitm/a1-20261108/admission-diagnostic-5.log"
+  },
+  {
+    "Run": 6,
+    "NativeExit": 0,
+    "Log": "tmp/mitm/a1-20261108/admission-diagnostic-6.log"
+  },
+  {
+    "Run": 7,
+    "NativeExit": 0,
+    "Log": "tmp/mitm/a1-20261108/admission-diagnostic-7.log"
+  },
+  {
+    "Run": 8,
+    "NativeExit": 0,
+    "Log": "tmp/mitm/a1-20261108/admission-diagnostic-8.log"
+  },
+  {
+    "Run": 9,
+    "NativeExit": 0,
+    "Log": "tmp/mitm/a1-20261108/admission-diagnostic-9.log"
+  },
+  {
+    "Run": 10,
+    "NativeExit": 0,
+    "Log": "tmp/mitm/a1-20261108/admission-diagnostic-10.log"
+  },
+  {
+    "Run": 11,
+    "NativeExit": 0,
+    "Log": "tmp/mitm/a1-20261108/admission-diagnostic-11.log"
+  },
+  {
+    "Run": 12,
+    "NativeExit": 0,
+    "Log": "tmp/mitm/a1-20261108/admission-diagnostic-12.log"
+  },
+  {
+    "Run": 13,
+    "NativeExit": 0,
+    "Log": "tmp/mitm/a1-20261108/admission-diagnostic-13.log"
+  },
+  {
+    "Run": 14,
+    "NativeExit": 0,
+    "Log": "tmp/mitm/a1-20261108/admission-diagnostic-14.log"
+  },
+  {
+    "Run": 15,
+    "NativeExit": 0,
+    "Log": "tmp/mitm/a1-20261108/admission-diagnostic-15.log"
+  },
+  {
+    "Run": 16,
+    "NativeExit": 0,
+    "Log": "tmp/mitm/a1-20261108/admission-diagnostic-16.log"
+  },
+  {
+    "Run": 17,
+    "NativeExit": 101,
+    "Log": "tmp/mitm/a1-20261108/admission-diagnostic-17.log"
+  }
+]

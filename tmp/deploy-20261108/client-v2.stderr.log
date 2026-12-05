@@ -1,0 +1,4 @@
+2026-11-08T13:42:00.030907Z  WARN wsnet_node::hub: no control progress; treating the carriers as a black hole hub=hub-a carriers=2
+2026-11-08T13:42:05.061771Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-11-08T13:42:05.065380Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-11-08T13:57:36.418659Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=false

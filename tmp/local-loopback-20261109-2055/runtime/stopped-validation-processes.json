@@ -1,0 +1,27 @@
+[
+  {
+    "ProcessId": 13180,
+    "ExecutablePath": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\local-loopback-20261109-2055\\wsnet.exe",
+    "CommandLine": "\"C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\local-loopback-20261109-2055\\wsnet.exe\" run --config C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\local-loopback-20261109-2055/client.toml --endpoint wsnet-loopback-20261109"
+  },
+  {
+    "ProcessId": 15892,
+    "ExecutablePath": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\local-loopback-20261109-2055\\wsnet.exe",
+    "CommandLine": "\"C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\local-loopback-20261109-2055\\wsnet.exe\" hub serve --config C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\local-loopback-20261109-2055/hub.toml"
+  },
+  {
+    "ProcessId": 19044,
+    "ExecutablePath": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\target\\debug\\wsnet-loopback-h2-probe.exe",
+    "CommandLine": "\"C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\target\\debug\\wsnet-loopback-h2-probe.exe\" C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\local-loopback-20261109-2055/h2-client.toml C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\local-loopback-20261109-2055/h2-ca.pem"
+  },
+  {
+    "ProcessId": 14844,
+    "ExecutablePath": "C:\\Users\\Administrator\\.workbuddy\\runtimes\\node\\24.22.2\\node.exe",
+    "CommandLine": "\"C:\\Users\\Administrator\\.workbuddy\\runtimes\\node\\24.22.2\\node.exe\" C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\local-loopback-20261109-2055/h2-front.cjs"
+  },
+  {
+    "ProcessId": 9096,
+    "ExecutablePath": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\local-loopback-20261109-2055\\wsnet.exe",
+    "CommandLine": "\"C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\local-loopback-20261109-2055\\wsnet.exe\" hub serve --config C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\local-loopback-20261109-2055/h2-hub.toml"
+  }
+]

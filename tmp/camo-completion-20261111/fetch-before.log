@@ -1,0 +1,22 @@
+   Compiling wsnet-hub v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub)
+   Compiling wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 11s
+     Running unittests src\lib.rs (target\debug\deps\wsnet_node-4a73dbda1eee392b.exe)
+
+running 1 test
+
+thread 'http::tests::the_page_load_prefix_runs_before_the_first_carrier_request' (20632) panicked at crates\wsnet-node\src\http.rs:4987:9:
+assertion `left == right` failed
+  left: None
+ right: Some("")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test http::tests::the_page_load_prefix_runs_before_the_first_carrier_request ... FAILED
+
+failures:
+
+failures:
+    http::tests::the_page_load_prefix_runs_before_the_first_carrier_request
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 238 filtered out; finished in 0.03s
+
+error: test failed, to rerun pass `-p wsnet-node --lib`

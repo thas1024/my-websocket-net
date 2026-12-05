@@ -1,0 +1,11 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.46s
+     Running tests\r08_residency_fairness.rs (target\debug\deps\r08_residency_fairness-568a46d52e7f0d4c.exe)
+
+running 1 test
+R08 CONTROL saturated samples=[ControlSample { enqueue_to_peer: 2.5646ms, command_to_peer: 33.6576ms }, ControlSample { enqueue_to_peer: 5.928ms, command_to_peer: 6.2108ms }, ControlSample { enqueue_to_peer: 51.7979ms, command_to_peer: 54.4632ms }]
+R08 PACING A=PacedWriteStats { written: 1179648, partial_writes: 0, timeouts: 0, window_waits: 558, peak_in_flight: 131072 } B=PacedWriteStats { written: 1142784, partial_writes: 0, timeouts: 0, window_waits: 552, peak_in_flight: 131072 }
+test r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 1.84s
+
+NATIVE_EXIT=0

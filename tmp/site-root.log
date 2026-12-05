@@ -1,0 +1,5 @@
+status : 200 text/html; charset=utf-8
+title  : Relay — one endpoint for every model
+h1/h2  : One endpoint.Every model you already pay for. | Routing | Limits that hold | Nothing rewritten | Available now
+links  : / /docs /models /pricing /status /console /docs /status /legal
+console: relay. / Docs / Models / Pricing / Status / Get a key / INFERENCE GATEWAY / One endpoint. / Every model you already pay for. / Relay speaks the OpenAI wire format on the way in and routes to whichever upstream is ch

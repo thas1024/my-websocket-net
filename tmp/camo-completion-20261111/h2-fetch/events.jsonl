@@ -1,0 +1,11 @@
+{"at":1794398999.296,"conn":"h1","event":"native-tls","alpn":"h2"}
+{"at":1794398999.437,"conn":"h1","event":"production-tls","authorized":true,"alpn":"h2"}
+{"at":1794398999.44,"conn":"h1","direction":"C>S","event":"h2-preface"}
+{"at":1794398999.59,"conn":"h2","event":"native-tls","alpn":"h2"}
+{"at":1794398999.651,"conn":"h2","event":"production-tls","authorized":true,"alpn":"h2"}
+{"at":1794398999.651,"conn":"h2","direction":"C>S","event":"h2-preface"}
+{"at":1794399013.779,"conn":"h3","event":"native-tls","alpn":"h2"}
+{"at":1794399013.874,"conn":"h3","event":"production-tls","authorized":true,"alpn":"h2"}
+{"at":1794399013.874,"conn":"h3","direction":"C>S","event":"h2-preface"}
+{"at":1794399029.975,"event":"socket-error","code":"ECONNRESET"}
+{"at":1794399029.976,"event":"socket-error","code":"ECONNRESET"}

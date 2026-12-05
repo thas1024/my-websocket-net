@@ -1,0 +1,21 @@
+AST_DUMP_IDENTICAL = True (len 108303 vs 108303)
+BYTECODE_INSTR_IDENTICAL = True (count 5090 vs 5090)
+SOURCE_DIFF_LINES = 16 (all within docstrings)
+    -  * 适用性判定先于任何结论形成（view_status / overall 均在 gate 之后运行），
+    -    evaluate() 只提取数值、不产生结论；故等价于「计算指标之前先判适用性」。
+    +  * 实现是后置改写、非前置短路：先由 evaluate() / record() 按原逻辑形成初判
+    +    （PASS / FAIL / UNDETERMINED，如 V1-5 的 ok 已在 evaluate() 内算出），
+    +    再由 apply_profile_gate() 在 main() 中于 evaluate() 之后、结论用于
+    +    view_status() / overall 之前，把不匹配剖面的初判改写（原 FAIL ->
+    +    PROFILE_N/A、原 PASS -> DEFERRED）。结果与「计算指标之前先判适用性」
+    +    等价，但「先判适用性」是结果等价的描述，不是实现顺序，不构成前置短路。
+    -    一律「既不 PASS 也不 FAIL」。适用性先于结论形成——view_status() 与 overall
+    -    都在本函数之后运行，evaluate() 只提取数值不产生结论，故等价于
+    -    round4 §2(e) 要求的「在计算指标之前先判剖面适用性」。
+    +    一律「既不 PASS 也不 FAIL」。本函数在 main() 中于 evaluate() 之后运行：
+    +    evaluate() / record() 已先形成初判（PASS / FAIL / UNDETERMINED），本函数在
+    +    结论用于 view_status() / overall 之前，把不匹配剖面的初判改写（原 FAIL ->
+    +    PROFILE_N/A、原 PASS -> DEFERRED）。结果与 round4 §2(e)「先判剖面适用性」
+    +    等价，但实现是后置改写，非前置短路。
+VERDICT_VERSION_PRE  = r3-calibrated-20261107-rev2
+VERDICT_VERSION_POST = r3-calibrated-20261107-rev2

@@ -1,0 +1,23 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.72s
+     Running tests\long_run.rs (target\debug\deps\long_run-58cba2b7281dd00e.exe)
+
+running 1 test
+test a_caller_proxies_through_another_node_and_survives_a_long_run ... FAILED
+
+failures:
+
+---- a_caller_proxies_through_another_node_and_survives_a_long_run stdout ----
+
+thread 'a_caller_proxies_through_another_node_and_survives_a_long_run' (29836) panicked at crates\wsnet-node\tests\long_run.rs:405:5:
+assertion `left == right` failed: the bytes that came back are not the bytes that went out
+  left: [144, 175, 11, 50, 195, 112, 255, 151, 92, 146, 190, 56, 63, 251, 239, 33, 10, 54, 203, 9, 192, 236, 33, 163, 116, 128, 241, 147, 248, 225, 98, 214]
+ right: [82, 114, 9, 60, 85, 32, 196, 1, 163, 204, 174, 121, 13, 176, 139, 18, 21, 20, 162, 154, 147, 112, 99, 165, 11, 237, 82, 168, 248, 178, 223, 210]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_caller_proxies_through_another_node_and_survives_a_long_run
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 32.05s
+
+error: test failed, to rerun pass `-p wsnet-node --test long_run`

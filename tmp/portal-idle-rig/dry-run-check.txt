@@ -1,0 +1,60 @@
+====================================================================
+  portal-idle-rig  DRY-RUN（纯参数解析，零副作用）
+  本分支：不访问网络、不启动 Edge、不改 hosts/代理、不写 http.log、
+          不连生产、不产生任何证据文件。
+====================================================================
+
+[四要素配置]
+  (a) 真实 Edge
+  playwright-core          C:\Users\Administrator\Desktop\workspace\my-websocket-net\tmp\e2e-deps\node_modules\playwright-core
+  executablePath           C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe
+  HEADFUL                  0 (headless)  ← HEADFUL=1 可配
+  launch args              --ignore-certificate-errors --no-proxy-server --disable-quic ...
+  (b) /portal/ 加载与请求证据（不是只 goto）
+  goto URL                 https://wsnet.thas.cc:8443/portal/#gate=<unset>
+  gate 凭据                  <unset>  (置于 #gate= fragment)
+  凭据呈递                     context 级 Authorization: Basic <ticket>  (#gate= 不随请求发送；台架侧补偿，产品未改)
+  加载证据                     portal 文档 200 + main.js 200 响应 + #gate-key DOM 非空
+  请求证据                     page.on(request/response) 捕获 GET /api/peers → portal-idle-events.jsonl
+  (c) TLS MITM 解密 C>S
+  链路                       Edge --TLS--> tee 127.0.0.1:8443 --TCP--> mitm 127.0.0.1:8444 --TLS--> wsnet.thas.cc(125.121.183.196:8443)
+  复用(只读 spawn)             C:\Users\Administrator\Desktop\workspace\my-websocket-net\tmp\mitm\proxy.mjs
+  http.log                 C:\Users\Administrator\Desktop\workspace\my-websocket-net\tmp\portal-idle-rig\out-1794051752128-17284\http.log
+  (d) Idle 窗口与计数
+  IDLE_MS                  120000 ms  (≥120000 ✓)
+  统计目标                     GET /api/peers 的 C>S 次数 / 逐次 t_ms / 相邻 gap
+
+[输出路径]
+  OUT_DIR                  C:\Users\Administrator\Desktop\workspace\my-websocket-net\tmp\portal-idle-rig\out-1794051752128-17284
+  events                   C:\Users\Administrator\Desktop\workspace\my-websocket-net\tmp\portal-idle-rig\out-1794051752128-17284\portal-idle-events.jsonl
+  load-proof               C:\Users\Administrator\Desktop\workspace\my-websocket-net\tmp\portal-idle-rig\out-1794051752128-17284\load-proof.json
+  requests(jsonl)          C:\Users\Administrator\Desktop\workspace\my-websocket-net\tmp\portal-idle-rig\out-1794051752128-17284\api-peers-requests.jsonl
+  all(jsonl)               C:\Users\Administrator\Desktop\workspace\my-websocket-net\tmp\portal-idle-rig\out-1794051752128-17284\api-peers-all.jsonl
+  summary(文本)              C:\Users\Administrator\Desktop\workspace\my-websocket-net\tmp\portal-idle-rig\out-1794051752128-17284\summary.txt
+  window / meta            window.json / run-meta.json
+  http.log/wire.log        (由 proxy.mjs 写出到 OUT_DIR)
+  hosts 备份                 hosts.before / hosts.after（逐字节复原校验）
+  proxy 日志                 C:\Users\Administrator\Desktop\workspace\my-websocket-net\tmp\portal-idle-rig\out-1794051752128-17284\proxy.log
+
+[计数规则]
+计数口径（只观测，不下结论）：
+  · 数据源 = proxy.mjs 写出的 http.log（解密后的 C>S 请求；t_ms 为 proxy 进程相对毫秒）。
+  · 过滤条件 = dir==="C>S" && kind==="request" && method==="GET" && path(去 query)==="/api/peers"。
+  · 窗口 = [win_start_ms, win_end_ms]，由 Idle 起止 wall 时刻按 proxy 启动时刻折算到 t_ms。
+  · 逐次时间戳 = 窗口内命中的 t_ms（升序）；相邻 gap = 本条 t_ms - 上一条 t_ms（首条 gap=null）。
+  · 输出 api-peers-requests.jsonl（窗口内逐条）+ summary.txt（次数 / gap 统计 / 配置）。
+  · 另写 api-peers-all.jsonl（全时段逐条）供下游同口径自行重划窗口。
+  · 不应用任何 idle 判定线 / 断言 / 聚类判据，不产生 PASS/FAIL，不下结论。
+
+[hosts / 六个 *_proxy / 收尾复原 计划]
+  hosts 文件                 C:/Windows/System32/drivers/etc/hosts
+  临时追加                     127.0.0.1 wsnet.thas.cc  (仅当不存在该条目时；否则拒跑)
+  清六个代理变量                  http_proxy, HTTP_PROXY, https_proxy, HTTPS_PROXY, all_proxy, ALL_PROXY
+  收尾复原                     hosts 由原始 Buffer 逐字节写回 + Buffer.equals(原文) 校验；
+                           六个 *_proxy 由启动前快照还原；校验 process.env 未被意外改动。
+
+[免责/立场] 台架产出需另经同口径判定与独立复核，不直接计入三视角
+本台架只做观测，不下结论；产出需另经同口径判定与独立复核，
+不直接计入三视角，不改动任何既有判定器 / 阈值 / 断言。
+====================================================================
+DRY-RUN OK (exit 0)

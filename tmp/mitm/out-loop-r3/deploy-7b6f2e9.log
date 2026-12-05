@@ -1,0 +1,77 @@
+=== VERIFICATION DEPLOYMENT (round-3 review NO-GO still open) ===
+stamp=20261107-152215 host=pve-ubuntu date=2026-11-07T15:22:15+08:00
+=== PRECHECK (no changes yet) ===
+live_before=2f016ceb2e7ec2c250c4c4ca7bb4d9b3 size=21275616
+live_active_before=active pid=2017127
+hub_new=2b3977c02a13a1a8e83471570469382b size=21305568
+exe_new=eb27b8bd6354cfa0b8a8da89aa605e06 size=21337909
+zip_new=643af51c3332240f9ca7e385d50a1a19 size=680990
+all three md5 checks OK
+=== STOP ===
+after_stop=inactive
+=== BACKUP (binary + both downloads) ===
+rollback_binary=/usr/local/bin/wsnet.bak-20261107-152215
+2f016ceb2e7ec2c250c4c4ca7bb4d9b3  /usr/local/bin/wsnet.bak-20261107-152215
+341716431643661a2ce64a85765726ca  /opt/wsnet/downloads/wsnet-x86_64-pc-windows-gnu.exe.bak-20261107-152215
+d425f6e44459e2105f01732b82b16498  /opt/wsnet/downloads/tab-helper.zip.bak-20261107-152215
+=== HUB CHECK while stopped (old binary, configuration baseline) ===
+configuration is valid
+  hub id        : hub-a
+  listen        : 127.0.0.1:18443
+  nodes         : 3
+  acl rules     : 8
+  profile paths : 4
+  site          : ai-relay (7 resources)
+  portal        : served at /portal/
+  gate          : on — the site is public; every other path is a 404 without the key
+  enrollment    : POST /enroll accepts requests (approve them on the management page)
+  management    : http://0.0.0.0:18444/ (separate port, separate key)
+  download      : /download/wsnet-x86_64-pc-windows-gnu.exe <- /opt/wsnet/downloads/wsnet-x86_64-pc-windows-gnu.exe [21311076 bytes]
+  download      : /download/tab-helper.zip <- /opt/wsnet/downloads/tab-helper.zip [761995 bytes]
+OLD_HUB_CHECK_EXIT=0
+=== INSTALL new Hub ===
+hub_after=2b3977c02a13a1a8e83471570469382b
+=== HUB CHECK while stopped (new binary) ===
+configuration is valid
+  hub id        : hub-a
+  listen        : 127.0.0.1:18443
+  nodes         : 3
+  acl rules     : 8
+  profile paths : 4
+  site          : ai-relay (7 resources)
+  portal        : served at /portal/
+  gate          : on — the site is public; every other path is a 404 without the key
+  enrollment    : POST /enroll accepts requests (approve them on the management page)
+  management    : http://0.0.0.0:18444/ (separate port, separate key)
+  download      : /download/wsnet-x86_64-pc-windows-gnu.exe <- /opt/wsnet/downloads/wsnet-x86_64-pc-windows-gnu.exe [21311076 bytes]
+  download      : /download/tab-helper.zip <- /opt/wsnet/downloads/tab-helper.zip [761995 bytes]
+NEW_HUB_CHECK_EXIT=0
+=== DOWNLOAD ARTIFACTS (atomic replace) ===
+eb27b8bd6354cfa0b8a8da89aa605e06  /opt/wsnet/downloads/wsnet-x86_64-pc-windows-gnu.exe
+643af51c3332240f9ca7e385d50a1a19  /opt/wsnet/downloads/tab-helper.zip
+=== START ===
+after_start=active pid=3803374
+=== recent journal ===
+Nov 04 21:31:01 pve-ubuntu wsnet[2017127]: 2026-11-04T13:31:01.913955Z  WARN wsnet_hub::hub: the independent liability proof scope expired session=8947157877bb66636a33b0224e9cc53d
+Nov 04 21:31:21 pve-ubuntu wsnet[2017127]: 2026-11-04T13:31:21.806843Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=local-1 winner_attempt=452c67ba4ee9daac36e7ef3c249a0f96 group=097a86e81f63ca1a1feb770b66181869
+Nov 04 21:46:04 pve-ubuntu wsnet[2017127]: 2026-11-04T13:46:04.962714Z  WARN wsnet_hub::hub: the independent liability proof scope expired session=3ea2001275fe3d61f7ff7a081c535d3d
+Nov 04 21:46:25 pve-ubuntu wsnet[2017127]: 2026-11-04T13:46:25.641788Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=local-1 winner_attempt=223f8d6bea12ec4894234b1672f25f3f group=4b59f2ba4cede6db9b4089339b18bee9
+Nov 04 22:01:08 pve-ubuntu wsnet[2017127]: 2026-11-04T14:01:08.768854Z  WARN wsnet_hub::hub: the independent liability proof scope expired session=29e4a7477d52c0d205dea7be966582fd
+Nov 04 22:01:29 pve-ubuntu wsnet[2017127]: 2026-11-04T14:01:29.624864Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=local-1 winner_attempt=aa24f2bb9cb63d1e4151857ff38bcbae group=a71631fd18f7148845ba23904b98772f
+Nov 07 11:56:51 pve-ubuntu wsnet[2017127]: 2026-11-07T03:56:51.808660Z  WARN wsnet_hub::admin: the management page refused a source address that allow_from does not name peer=Some(127.0.0.1)
+Nov 07 11:56:51 pve-ubuntu wsnet[2017127]: 2026-11-07T03:56:51.841712Z  WARN wsnet_hub::admin: the management page refused a source address that allow_from does not name peer=Some(127.0.0.1)
+Nov 07 13:08:00 pve-ubuntu wsnet[2017127]: 2026-11-07T05:08:00.865921Z  WARN wsnet_hub::admin: the management page refused a source address that allow_from does not name peer=Some(127.0.0.1)
+Nov 07 15:22:15 pve-ubuntu systemd[1]: Stopping wsnet Hub (one binary, two roles)...
+Nov 07 15:22:15 pve-ubuntu systemd[1]: wsnet.service: Deactivated successfully.
+Nov 07 15:22:15 pve-ubuntu systemd[1]: Stopped wsnet Hub (one binary, two roles).
+Nov 07 15:22:15 pve-ubuntu systemd[1]: wsnet.service: Consumed 1min 15.254s CPU time.
+Nov 07 15:22:16 pve-ubuntu systemd[1]: Started wsnet Hub (one binary, two roles).
+Nov 07 15:22:16 pve-ubuntu wsnet[3803374]: 2026-11-07T07:22:16.178889Z  INFO wsnet::hub: wsnet Hub listening; nginx is expected to terminate TLS in front of this address hub="hub-a" listen=127.0.0.1:18443
+Nov 07 15:22:16 pve-ubuntu wsnet[3803374]: 2026-11-07T07:22:16.179004Z  INFO wsnet::hub: the built-in browser client and downloads are served under /portal/ and /download/
+Nov 07 15:22:16 pve-ubuntu wsnet[3803374]: 2026-11-07T07:22:16.179023Z  INFO wsnet::hub: publishing a download from disk name=wsnet-x86_64-pc-windows-gnu.exe path=/opt/wsnet/downloads/wsnet-x86_64-pc-windows-gnu.exe bytes=21337909
+Nov 07 15:22:16 pve-ubuntu wsnet[3803374]: 2026-11-07T07:22:16.179033Z  INFO wsnet::hub: publishing a download from disk name=tab-helper.zip path=/opt/wsnet/downloads/tab-helper.zip bytes=680990
+Nov 07 15:22:16 pve-ubuntu wsnet[3803374]: 2026-11-07T07:22:16.179661Z  INFO wsnet::hub: the management page is served here; it is not reachable from the client port address=0.0.0.0:18444
+Nov 07 15:22:16 pve-ubuntu wsnet[3803374]: 2026-11-07T07:22:16.179678Z  INFO wsnet_hub::admin: the management page is listening; it is a separate port with a separate credential admin=Some(0.0.0.0:18444)
+=== live_hub_md5=2b3977c02a13a1a8e83471570469382b ===
+=== DEPLOY_DONE stamp=20261107-152215 (verification only; NO acceptance view closed) ===
+=== DEPLOY_OK rc=0 stamp=20261107-152215 ===

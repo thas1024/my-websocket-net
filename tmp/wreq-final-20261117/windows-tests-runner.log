@@ -1,0 +1,13 @@
+START final-node-lib 2026-11-17T18:59:02+08:00
+END final-node-lib native=0 2026-11-17T18:59:08+08:00
+START final-ws-carrier 2026-11-17T18:59:08+08:00
+END final-ws-carrier native=0 2026-11-17T18:59:13+08:00
+START final-recovery 2026-11-17T18:59:13+08:00
+END final-recovery native=0 2026-11-17T19:00:00+08:00
+START final-carrier-grace 2026-11-17T19:00:00+08:00
+END final-carrier-grace native=0 2026-11-17T19:00:30+08:00
+START final-post-lanes 2026-11-17T19:00:30+08:00
+END final-post-lanes native=0 2026-11-17T19:00:48+08:00
+START final-supervisor 2026-11-17T19:00:48+08:00
+END final-supervisor native=0 2026-11-17T19:01:21+08:00
+ALL_WINDOWS_AFFECTED_TESTS_OK

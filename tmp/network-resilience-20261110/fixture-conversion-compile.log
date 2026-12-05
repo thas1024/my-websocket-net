@@ -1,0 +1,91 @@
+   Compiling wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+error[E0308]: mismatched types
+    --> crates\wsnet-node\src\http.rs:2954:25
+     |
+2954 |                 client: Client::new(),
+     |                         ^^^^^^^^^^^^^ expected `HttpClientPool`, found `Client`
+     |
+help: call `Into::into` on this expression to convert `reqwest::Client` into `HttpClientPool`
+     |
+2954 |                 client: Client::new().into(),
+     |                                      +++++++
+
+error[E0308]: mismatched types
+    --> crates\wsnet-node\src\http.rs:2854:21
+     |
+2854 |             client: Client::new(),
+     |                     ^^^^^^^^^^^^^ expected `HttpClientPool`, found `Client`
+     |
+help: call `Into::into` on this expression to convert `reqwest::Client` into `HttpClientPool`
+     |
+2854 |             client: Client::new().into(),
+     |                                  +++++++
+
+error[E0308]: mismatched types
+    --> crates\wsnet-node\src\http.rs:4460:21
+     |
+4460 |             client: HttpTransportFactory::new().client().expect("a client"),
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `HttpClientPool`, found `Client`
+     |
+help: call `Into::into` on this expression to convert `reqwest::Client` into `HttpClientPool`
+     |
+4460 |             client: HttpTransportFactory::new().client().expect("a client").into(),
+     |                                                                            +++++++
+
+error[E0308]: mismatched types
+    --> crates\wsnet-node\src\http.rs:4515:21
+     |
+4515 |             client: HttpTransportFactory::new().client().expect("a client"),
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `HttpClientPool`, found `Client`
+     |
+help: call `Into::into` on this expression to convert `reqwest::Client` into `HttpClientPool`
+     |
+4515 |             client: HttpTransportFactory::new().client().expect("a client").into(),
+     |                                                                            +++++++
+
+error[E0308]: mismatched types
+    --> crates\wsnet-node\src\http.rs:4550:21
+     |
+4550 |             client: HttpTransportFactory::new().client().expect("a client"),
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `HttpClientPool`, found `Client`
+     |
+help: call `Into::into` on this expression to convert `reqwest::Client` into `HttpClientPool`
+     |
+4550 |             client: HttpTransportFactory::new().client().expect("a client").into(),
+     |                                                                            +++++++
+
+error[E0308]: mismatched types
+    --> crates\wsnet-node\src\http.rs:4590:21
+     |
+4590 |             client: HttpTransportFactory::new().client().expect("a client"),
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `HttpClientPool`, found `Client`
+     |
+help: call `Into::into` on this expression to convert `reqwest::Client` into `HttpClientPool`
+     |
+4590 |             client: HttpTransportFactory::new().client().expect("a client").into(),
+     |                                                                            +++++++
+
+error[E0308]: mismatched types
+    --> crates\wsnet-node\src\http.rs:4643:21
+     |
+4643 |             client: HttpTransportFactory::new().client().expect("a client"),
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `HttpClientPool`, found `Client`
+     |
+help: call `Into::into` on this expression to convert `reqwest::Client` into `HttpClientPool`
+     |
+4643 |             client: HttpTransportFactory::new().client().expect("a client").into(),
+     |                                                                            +++++++
+
+error[E0308]: mismatched types
+    --> crates\wsnet-node\src\http.rs:4709:21
+     |
+4709 |             client: HttpTransportFactory::new().client().expect("a client"),
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `HttpClientPool`, found `Client`
+     |
+help: call `Into::into` on this expression to convert `reqwest::Client` into `HttpClientPool`
+     |
+4709 |             client: HttpTransportFactory::new().client().expect("a client").into(),
+     |                                                                            +++++++
+
+For more information about this error, try `rustc --explain E0308`.
+error: could not compile `wsnet-node` (lib test) due to 8 previous errors

@@ -1,0 +1,20 @@
+{
+  "files": 380,
+  "archiveSha256": "8b503641fbd8c25b6ef7686a8e5936fb3c8249da1b86c33bda1ddca517282f13",
+  "changes_from_previous_deployment": [
+    "crates/wsnet-node/src/endpoint.rs",
+    "crates/wsnet-node/src/http.rs",
+    "crates/wsnet-node/src/hub.rs",
+    "crates/wsnet-node/src/node.rs",
+    "crates/wsnet-node/src/ws.rs",
+    "crates/wsnet-node/tests/node.rs",
+    "crates/wsnet-node/tests/recovery.rs",
+    "crates/wsnet-node/tests/support/mod.rs",
+    "crates/wsnet-session/src/engine.rs",
+    "docs/DESIGN.md",
+    "docs/DEVELOPMENT-PLAN.md",
+    "web/extension/pkg/wsnet_web_bg.wasm",
+    "web/portal/pkg-web/wsnet_web_bg.wasm",
+    "web/portal/pkg/wsnet_web_bg.wasm"
+  ]
+}

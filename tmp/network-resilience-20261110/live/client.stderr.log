@@ -1,0 +1,14 @@
+2026-11-10T07:54:48.286913Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=loopback-hub
+2026-11-10T07:54:48.290658Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=loopback-hub candidate_count=2 hedge_after_ms=250 elapsed_ms=415 winner_attempt=e738f01f922e9ad18f4c324b0edc35d3 loser_cancelled=true
+2026-11-10T07:54:48.314177Z  INFO wsnet_node::node: hub session ready hub=loopback-hub
+2026-11-10T07:54:48.316421Z  INFO wsnet_node::node: socks5 listener started listen=127.0.0.1:21081
+2026-11-10T07:54:48.318023Z  INFO wsnet: SOCKS5 listening addr=127.0.0.1:21081
+2026-11-10T07:54:48.319683Z  INFO wsnet: hub session starting hub=loopback-hub
+2026-11-10T07:54:48.323756Z  INFO wsnet: control endpoint ready endpoint="wsnet-network-resilience-20261110"
+2026-11-10T07:58:10.065003Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=loopback-hub round=None
+2026-11-10T07:58:10.067459Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=loopback-hub grace_ms=10000
+2026-11-10T07:58:12.881977Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=loopback-hub
+2026-11-10T07:58:12.884536Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=loopback-hub candidate_count=2 hedge_after_ms=250 elapsed_ms=1812 winner_attempt=9e1d16be085fcc8a8142053b255722ff loser_cancelled=true
+2026-11-10T07:58:12.910529Z  INFO wsnet_node::node: hub session re-established hub=loopback-hub
+2026-11-10T08:00:31.591151Z  INFO wsnet_node::hub: the session is proven whole again; back to Ready hub=loopback-hub
+2026-11-10T08:00:40.100816Z  INFO wsnet_node::hub: the session is proven whole again; back to Ready hub=loopback-hub

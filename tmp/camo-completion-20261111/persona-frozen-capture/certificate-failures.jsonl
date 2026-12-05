@@ -1,0 +1,4 @@
+{"at":1794365100.52,"label":"wreq-local","error":"Error: 4C330000:error:0A000418:SSL routines:ssl3_read_bytes:tlsv1 alert unknown ca:openssl\\ssl\\record\\rec_layer_s3.c:918:SSL alert number 48\n"}
+{"at":1794365100.527,"label":"wreq-local","error":"Error: 4C330000:error:0A000412:SSL routines:ssl3_read_bytes:ssl/tls alert bad certificate:openssl\\ssl\\record\\rec_layer_s3.c:918:SSL alert number 42\n"}
+{"at":1794365103.262,"label":"wreq-local","error":"Error: 4C330000:error:0A000418:SSL routines:ssl3_read_bytes:tlsv1 alert unknown ca:openssl\\ssl\\record\\rec_layer_s3.c:918:SSL alert number 48\n"}
+{"at":1794365103.269,"label":"wreq-local","error":"Error: 4C330000:error:0A000412:SSL routines:ssl3_read_bytes:ssl/tls alert bad certificate:openssl\\ssl\\record\\rec_layer_s3.c:918:SSL alert number 42\n"}

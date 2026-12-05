@@ -1,0 +1,16 @@
+/c/Users/Administrator/Desktop/workspace/my-websocket-net/tmp/v1-1-resample-20261121/resample.sh: line 8: export: `ProgramFiles(x86)=C:\Program Files (x86)': not a valid identifier
+CAPTURE_READY {"port":30634,"origin":"https://lab.wsnet.invalid:30634"}
+ROUND 1
+ROUND_1_EXIT 0
+ROUND 2
+ROUND_2_EXIT 0
+ROUND 3
+ROUND_3_EXIT 0
+ROUND 4
+ROUND_4_EXIT 0
+ROUND 5
+ROUND_5_EXIT 0
+ROUND 6
+ROUND_6_EXIT 0
+CH_COUNT 54
+RESAMPLE_DONE

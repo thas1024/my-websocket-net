@@ -1,0 +1,20 @@
+   Compiling wsnet-session v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 16.73s
+     Running unittests src\lib.rs (target\debug\deps\wsnet_session-0ef2afbca3aa615a.exe)
+
+running 12 tests
+test message::tests::bye_round_trips_and_tolerates_a_missing_reason ... ok
+test message::tests::datagram_metadata_round_trips_with_the_route_it_belongs_to ... ok
+test message::tests::hello_round_trips_with_services ... ok
+test message::tests::authok_round_trips ... ok
+test bind::tests::a_header_round_trips ... ok
+test message::tests::open_result_round_trips_every_status ... ok
+test message::tests::large_offsets_survive_round_trip ... ok
+test message::tests::open_round_trips_every_destination_kind ... ok
+test message::tests::stream_messages_round_trip ... ok
+test engine::tests::a_refused_ping_does_not_create_a_round_trip_sample ... ok
+test engine::tests::a_proof_commit_cannot_complete_an_unanswered_legacy_round_trip ... ok
+test engine::tests::the_recovery_timeout_follows_the_measured_round_trip ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 222 filtered out; finished in 0.31s
+

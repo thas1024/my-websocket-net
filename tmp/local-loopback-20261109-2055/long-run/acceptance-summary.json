@@ -1,0 +1,70 @@
+{
+  "passed": true,
+  "verifier_native": 0,
+  "h1_parallel": {
+    "requests": 82,
+    "native": [
+      0,
+      0
+    ],
+    "seconds": [
+      120.02444982528687,
+      120.0264892578125
+    ]
+  },
+  "h2": {
+    "business_windows": 6,
+    "requests": 246,
+    "native": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "window_seconds": [
+      120.03259491920471,
+      120.0362389087677,
+      120.0321683883667,
+      120.03227853775024,
+      120.03342986106873,
+      120.03196835517883
+    ],
+    "idle_s": 120.625,
+    "first_auth": 1794232348.086876,
+    "reauth": 1794233250.456685,
+    "auth_to_reauth_s": 902.3698091506958,
+    "samples": 1969,
+    "states_outside_rollover": {
+      "Ready": 1627
+    },
+    "states_rollover_observation": {
+      "Ready": 338,
+      "null": 4
+    },
+    "front_window_responses": 2545,
+    "protocols": {
+      "2.0": 2545
+    },
+    "statuses": {
+      "200": 2545
+    }
+  },
+  "bad_samples": 0,
+  "limits": "All targets loopback. H1 uses actual CLI; TLS/h2 uses unchanged same-source helper with per-process CA and a Node.js front, not production openresty. No product code/lock changes. Natural auth withdrawal is recorded separately.",
+  "h2-client.stdout.log": {
+    "warnings": 0,
+    "degraded_states": 0,
+    "expiry_lines": [
+      "2026-11-09T14:07:28.107639Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=loopback-hub"
+    ]
+  },
+  "h2-hub.stderr.log": {
+    "warnings": 0,
+    "degraded_states": 0,
+    "expiry_lines": [
+      "2026-11-09T14:07:28.114911Z DEBUG wsnet_hub::hub: peer said Bye session=8a8f39832a7075f3ec9ff36062aaae41 reason=authenticated session expired"
+    ]
+  }
+}

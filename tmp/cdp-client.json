@@ -1,0 +1,30 @@
+{
+  "report": {
+    "hidden": false,
+    "kind": "本机客户端 · client.toml",
+    "overlayPath": "client-e2e/client.overlay.json",
+    "rowCount": 52,
+    "editableCount": 22,
+    "tagCounts": {
+      "TOML": 24,
+      "TOML 固定": 26,
+      "overlay": 2
+    },
+    "dirty": "当前 overlay 有 2 项覆盖",
+    "saveDisabled": true,
+    "sample": [
+      "acl = [] [TOML]",
+      "browser_exit.http_ports = 80, 443, 8080, 8443 [TOML]",
+      "browser_exit.max_body_bytes = 8388608 [TOML]",
+      "browser_exit.ws = on [TOML]",
+      "client.allow_from =  [TOML]",
+      "client.allow_node_address =  [TOML]"
+    ]
+  },
+  "consoleErrors": []
+}
+{
+  "edit": {
+    "error": "the gate.protect_portal row is not on the page"
+  }
+}

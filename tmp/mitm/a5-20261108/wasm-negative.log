@@ -1,0 +1,31 @@
+   Compiling wsnet-web v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-web)
+warning: unused import: `wsnet_session::LiabilityPhase`
+  --> crates\wsnet-web\src\session.rs:26:5
+   |
+26 | use wsnet_session::LiabilityPhase;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `wsnet-web` (lib) generated 1 warning (run `cargo fix --lib -p wsnet-web` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.24s
+     Running tests\r2_wasm_idle_uplink.rs (target\debug\deps\r2_wasm_idle_uplink-5dc379d3bcb48a73.exe)
+
+running 1 test
+
+thread 'browser_driver_naturally_enters_idle_and_emits_no_proofs_for_ninety_seconds' (12696) panicked at crates\wsnet-web\tests\r2_wasm_idle_uplink.rs:87:9:
+assertion `left == right` failed: Idle browser tick emitted uplink
+  left: 1
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test browser_driver_naturally_enters_idle_and_emits_no_proofs_for_ninety_seconds ... FAILED
+
+failures:
+
+failures:
+    browser_driver_naturally_enters_idle_and_emits_no_proofs_for_ninety_seconds
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.03s
+
+error: test failed, to rerun pass `-p wsnet-web --test r2_wasm_idle_uplink`
+NATIVE_EXIT=101

@@ -1,0 +1,1 @@
+{"pid": 2077458, "port": 34653, "address": "240e:390:c8a:b400:be24:11ff:fe5f:ade5", "route": "local 240e:390:c8a:b400:be24:11ff:fe5f:ade5 from :: dev lo table local proto kernel src 240e:390:c8a:b400:be24:11ff:fe5f:ade5 metric 0 pref medium\n"}

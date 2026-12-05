@@ -1,0 +1,22 @@
+   Compiling wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 12.71s
+     Running tests\r2_native_idle.rs (target\debug\deps\r2_native_idle-4b1632a97cb73b38.exe)
+
+running 1 test
+
+thread 'real_node_and_hub_stay_idle_without_proofs_or_supervisor_probes' (19304) panicked at crates\wsnet-node\tests\r2_native_idle.rs:84:13:
+assertion `left == right` failed: supervisor opened an authenticated WS probe after entering Idle
+  left: 2
+ right: 1
+test real_node_and_hub_stay_idle_without_proofs_or_supervisor_probes ... FAILED
+
+failures:
+
+failures:
+    real_node_and_hub_stay_idle_without_proofs_or_supervisor_probes
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.14s
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+error: test failed, to rerun pass `-p wsnet-node --test r2_native_idle`
+NATIVE_EXIT=101

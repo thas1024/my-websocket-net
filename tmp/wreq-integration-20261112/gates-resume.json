@@ -1,0 +1,74 @@
+[
+  {
+    "native": 0,
+    "ended": "2026-11-12T12:29:51.1985279+08:00",
+    "started": "2026-11-12T12:29:09.3409186+08:00",
+    "name": "carriers-resume",
+    "args": [
+      "test",
+      "--locked",
+      "--offline",
+      "-j2",
+      "-p",
+      "wsnet-node",
+      "--test",
+      "recovery",
+      "--test",
+      "post_lanes",
+      "--test",
+      "supervisor"
+    ]
+  },
+  {
+    "native": 0,
+    "ended": "2026-11-12T12:30:37.7673931+08:00",
+    "started": "2026-11-12T12:29:51.2350718+08:00",
+    "name": "strict-lint",
+    "args": [
+      "clippy",
+      "--locked",
+      "--offline",
+      "-j2",
+      "-p",
+      "wsnet-node",
+      "--all-targets",
+      "--",
+      "-D",
+      "warnings"
+    ]
+  },
+  {
+    "native": 0,
+    "ended": "2026-11-12T12:31:02.6141542+08:00",
+    "started": "2026-11-12T12:30:37.7723219+08:00",
+    "name": "binary",
+    "args": [
+      "build",
+      "--locked",
+      "--offline",
+      "-j2",
+      "-p",
+      "wsnet",
+      "--bin",
+      "wsnet"
+    ]
+  },
+  {
+    "native": 0,
+    "ended": "2026-11-12T12:34:32.7934991+08:00",
+    "started": "2026-11-12T12:31:02.6174370+08:00",
+    "name": "msrv",
+    "args": [
+      "+1.88.0",
+      "check",
+      "--locked",
+      "--offline",
+      "-j2",
+      "-p",
+      "wsnet-node",
+      "--all-targets",
+      "--target-dir",
+      "target/msrv-1.88-selfcheck-20261108"
+    ]
+  }
+]

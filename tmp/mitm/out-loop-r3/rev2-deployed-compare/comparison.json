@@ -1,0 +1,93 @@
+{
+  "ruler_version": {
+    "before": "r3-calibrated-20261107-rev2",
+    "after": "r3-calibrated-20261107-rev2"
+  },
+  "samples": {
+    "before": "deployed-idle",
+    "after": "deployed-idle-f9e318a"
+  },
+  "overall": {
+    "before": "未达标",
+    "after": "未达标"
+  },
+  "views": {
+    "before": {
+      "①": "未达标",
+      "②": "未闭环",
+      "③": "未达标"
+    },
+    "after": {
+      "①": "未达标",
+      "②": "未闭环",
+      "③": "未达标"
+    }
+  },
+  "counts": {
+    "before": {
+      "PASS": 10,
+      "N/A": 3,
+      "DEFERRED": 6,
+      "FAIL": 5,
+      "UNDETERMINED": 1
+    },
+    "after": {
+      "PASS": 10,
+      "N/A": 3,
+      "DEFERRED": 6,
+      "FAIL": 5,
+      "UNDETERMINED": 1
+    }
+  },
+  "item_count": {
+    "before": 25,
+    "after": 25
+  },
+  "status_differences": [],
+  "threshold_differences": [],
+  "observed_value_differences": [
+    {
+      "id": "V1-5",
+      "before": 30731,
+      "after": 31002
+    },
+    {
+      "id": "V1-5b",
+      "before": "0.518× (med=30731 ms / baseline 59317 ms)",
+      "after": "0.523× (med=31002 ms / baseline 59317 ms)"
+    },
+    {
+      "id": "V2-3",
+      "before": "old=0, bearer=17, unique=1",
+      "after": "old=0, bearer=16, unique=1"
+    },
+    {
+      "id": "V2-5b",
+      "before": "不一致 0/21",
+      "after": "不一致 0/20"
+    },
+    {
+      "id": "V2-6",
+      "before": "sid=20/20, session=16/16, bootstrap_exempt=1",
+      "after": "sid=19/19, session=15/15, bootstrap_exempt=1"
+    },
+    {
+      "id": "V3-1",
+      "before": 4.294,
+      "after": 4.22
+    },
+    {
+      "id": "V3-2",
+      "before": 0.28,
+      "after": 0.292
+    },
+    {
+      "id": "V3-3",
+      "before": 14,
+      "after": 13
+    }
+  ],
+  "thresholds_relaxed": false,
+  "assertions_or_timeouts_changed": false,
+  "profiles_spliced": false
+}

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- CSP: the portal holds the PSK and (via the exit arm) can drive requests
+         to any origin, so an XSS here is high-impact. `script-src 'self'`
+         (no inline/eval) is mandatory once the exit arm is paired (§10.3);
+         `wasm-unsafe-eval` is the minimal, eval-free permission the browser
+         needs to COMPILE the wasm core (without it the module never loads).
+         `img-src data:` covers the inline empty favicon and nothing else. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self' ws: wss:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'"
+    />
+    <title>wsnet portal</title>
+    <!-- Inline empty icon: without it every run logs a harmless
+         `/favicon.ico` 404 that shows up as a console error in the e2e. -->
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>wsnet portal</h1>
+      <p class="muted">
+        Browser client for <code>wsnet</code>. The protocol core runs as wasm; the
+        exit arm (optional browser extension) lifts the cross-origin limit.
+      </p>
+
+      <section id="connect">
+        <h2>Hub connection</h2>
+        <label>Hub URL <input id="hub-url" placeholder="wss://hub.example/w" /></label>
+        <label>key_id <input id="key-id" placeholder="browser-client-1" /></label>
+        <label>node_id <input id="node-id" placeholder="browser-portal" value="browser-portal" /></label>
+        <label>PSK (hex, 32 bytes) <input id="psk" type="password" placeholder="64 hex chars" /></label>
+        <label>
+          gate key <input id="gate-key" type="password" placeholder="deployment key — /enter fills this in" />
+        </label>
+        <label>
+          <input id="exit-mode" type="checkbox" style="display: inline; width: auto" />
+          act as an exit node — publish service
+          <input id="exit-service" value="web-exit" style="display: inline-block; width: 10em" />
+        </label>
+        <button id="connect-btn">Connect</button>
+        <span id="conn-state" class="state">idle</span>
+      </section>
+
+      <section id="join">
+        <h2>Join this Hub</h2>
+        <p class="muted">
+          Ask to be admitted. An operator approves on the management page, and the
+          Hub hands the key over <strong>once</strong> — so keep this tab open
+          until it arrives. The gate key in the field above is what lets you ask.
+        </p>
+        <label>Node id <input id="join-node" placeholder="node-…" /></label>
+        <button id="join-generate" type="button">Generate one</button>
+        <label>Note for the operator <input id="join-note" placeholder="what this machine is" /></label>
+        <button id="join-btn" type="button">Ask to join</button>
+        <p id="join-state" class="state">not asked</p>
+      </section>
+
+      <section id="arm">
+        <h2>Exit arm</h2>
+        <p id="arm-state" class="state">checking for the extension…</p>
+        <div id="pair-ui" hidden>
+          <p>
+            Pairing code: <code id="pair-code">—</code> — confirm it matches the
+            extension, then pair.
+          </p>
+          <button id="pair-btn">Pair</button>
+        </div>
+      </section>
+
+      <section id="as-exit">
+        <h2>This browser as an exit</h2>
+        <p id="exit-state" class="state">not an exit node</p>
+        <p class="muted">
+          With “act as an exit node” ticked, peers reach this browser through the
+          Hub (<code>Open(Service)</code>) and every request is performed here by
+          the extension — the browser is the egress, the Hub only relays sealed
+          frames.
+        </p>
+      </section>
+
+      <section id="peers">
+        <h2>Who is online</h2>
+        <p id="peers-state" class="state">not asked</p>
+        <p class="muted">
+          The nodes currently holding a lease on this Hub. A node with no services
+          is still online — it just publishes nothing. This list needs
+          <code>server.gate.expose_peers</code> on the Hub.
+        </p>
+        <table id="peers-table" hidden>
+          <thead>
+            <tr><th>Node</th><th>Services</th></tr>
+          </thead>
+          <tbody id="peers-body"></tbody>
+        </table>
+      </section>
+
+      <section id="background">
+        <h2>Run in the background</h2>
+        <p class="muted">
+          Moves the session (wasm core, Hub WebSocket, exit service) into the
+          extension, where it keeps running after this tab is closed. The tab
+          becomes a launcher and a status view — nothing else needs to stay open.
+        </p>
+        <button id="bg-start">Run in the background</button>
+        <button id="bg-stop">Stop background session</button>
+        <button id="bg-takeover">Take over in this tab</button>
+        <label>
+          <input id="bg-autostart" type="checkbox" style="display: inline; width: auto" />
+          restart it when the browser starts
+        </label>
+        <p id="bg-state" class="state">no background session</p>
+        <pre id="bg-log"></pre>
+      </section>
+
+      <section id="proxy">
+        <h2>Reach a target through an exit node</h2>
+        <p class="muted">
+          Opens a service stream through the Hub to another browser client and
+          asks it for a URL. <code>http(s)://</code> is one-shot (method and body
+          are carried); <code>ws(s)://</code> stays open and relays both ways.
+        </p>
+        <label>Exit node <input id="exit-node" value="browser-1" /></label>
+        <label>Service <input id="exit-service-name" value="web-exit" /></label>
+        <label>URL <input id="exit-url" value="https://www.google.com" /></label>
+        <label>Method
+          <select id="exit-method">
+            <option>GET</option>
+            <option>POST</option>
+            <option>PUT</option>
+            <option>PATCH</option>
+            <option>DELETE</option>
+            <option>HEAD</option>
+          </select>
+        </label>
+        <label>Body
+          <textarea id="exit-body" rows="3" placeholder="request body — sent as-is; JSON is labelled application/json"></textarea>
+        </label>
+        <button id="fetch-btn">Fetch through the exit</button>
+        <div id="ws-panel" hidden>
+          <label>Send a text frame <input id="ws-send-text" value="hello" /></label>
+          <button id="ws-send-btn">Send</button>
+          <button id="ws-close-btn">Close</button>
+        </div>
+        <pre id="result">not sent yet</pre>
+      </section>
+
+      <section id="log">
+        <h2>Driver log</h2>
+        <pre id="driver-log"></pre>
+      </section>
+    </main>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

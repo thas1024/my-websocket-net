@@ -1,0 +1,33 @@
+=== META ===
+host=pve-ubuntu date=2026-11-07T15:21:58+08:00
+live_hub_md5=2f016ceb2e7ec2c250c4c4ca7bb4d9b3 size=21275616
+live_hub_active=active pid=2017127
+wsnet 0.2.0
+expect_exe_md5=eb27b8bd6354cfa0b8a8da89aa605e06 expect_zip_md5=643af51c3332240f9ca7e385d50a1a19
+
+=== 31-item deployment acceptance (server side 1-19) ===
+| #   | check                                                    | result | detail |
+| --- | --- | --- | --- |
+| 1   | GET /enter without credentials                           | PASS   | 401 |
+| 2   | R1-d: 303 fragment is a fresh minted ticket              | FAIL   | status=303 loc=/portal/#gate=59b3bb0af98f0ed271d00ca66ba3d5811549c3cc17374a0dfefd3af12ee030e3 len=64 shape_ok=no differ=no ticket_basic=200 raw_basic=200 |
+| 3   | GET /portal/ without credentials                         | PASS   | 404 |
+| 4   | GET /portal/ with gate credential                        | PASS   | 200 |
+| 5   | portal carries the service table                         | PASS   | svc-table hits=1 |
+| 6   | GET /portal/services.js                                  | PASS   | 200 |
+| 7   | /download/ lists all four artifacts                      | PASS   | hits=4/4 |
+| 8   | tab-helper.zip content md5 == local artifact             | FAIL   | remote=d425f6e44459e2105f01732b82b16498 expect=643af51c3332240f9ca7e385d50a1a19 |
+| 9   | wsnet.exe content md5 == local artifact                  | FAIL   | remote=341716431643661a2ce64a85765726ca expect=eb27b8bd6354cfa0b8a8da89aa605e06 size=21311076 |
+| 10  | GET /admin without credentials                           | PASS   | 401 |
+| 11  | GET /api/state with admin key                            | PASS   | 200 |
+| 12  | /api/state content (ACL / enrollment / nodes)            | PASS   | acl=3 enrollment=True nodes=2 online=0 |
+| 13  | /api/config has all four keys                            | PASS   | bootstrap,effective,overlay,overlay_path |
+| 14  | overlay_path points at the live file                     | PASS   | /etc/wsnet/server.overlay.json |
+| 15  | invalid overlay is refused                               | PASS   | 400 |
+| 16  | refusal text names the known templates                   | PASS   | {"error":"server.decoy_site: `no-such-template` is not a site this build carries (known: builtin, forum, ai-relay, netdisk, cdn)"} |
+| 17  | invalid overlay was not written                          | PASS   | before=no-file after=no-file |
+| 18  | GET / with admin key                                     | PASS   | 200 |
+| 19  | admin page has overlay editor + ACL form                 | PASS   | 4/4 structural landmarks |
+
+=== SERVER_SIDE_SUMMARY pass=16 fail=3 defer=0 ===
+=== CLIENT_SIDE_ITEMS_20_TO_31 run on the Windows workstation (separate log) ===
+=== ENVIRONMENT /api/state: acl=3 enrollment=True nodes=2 online=0 ===

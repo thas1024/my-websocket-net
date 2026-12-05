@@ -1,0 +1,14 @@
+   Compiling wsnet-session v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+   Compiling wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+   Compiling wsnet-hub v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 46.37s
+     Running tests\node.rs (target\debug\deps\node-d1d071743a033cd6.exe)
+
+running 4 tests
+test a_bad_authok_mac_is_refused ... ok
+test an_expired_authok_is_refused_before_hello ... ok
+test authenticated_expiry_closes_idle_session_and_supervisor_reauthenticates ... ok
+test node_hedges_auth_after_250ms_and_cancels_the_loser ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 9.68s
+

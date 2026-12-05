@@ -1,0 +1,95 @@
+##########################################################################
+# ����Ŀ¼: p0prime-20261111
+##########################################################################
+
+[0] ��ģ / ���� / ʱ��
+ wire ��=0  http ��=0  clienthello=0  tls=0
+ wire ����: []
+
+[1] ClientHello / TLS Э�� (������·�ɼ�)
+  Ψһ JA3-md5 ��: 0 / 0
+  ��չ˳������: 0   ��չ��������: 0   �����׼�����: 0
+  tls.jsonl Э��:
+
+[2] TLS ��¼�� (������·�ɼ�: �ߴ�/����/����)
+  ��¼���ͼ���: {}
+  �ϼƼ�¼�ֽ� up=0 dn=0 ��=0.00
+  ÿ�������Ĭ(���ڼ�¼���):
+
+[3] HTTP ���� (�ɽ����м�пɼ�)
+  ����=0 ��Ӧ=0
+  method+path: []
+  ״̬��: []
+  ������������: []
+
+[4] 'wsnet' ������ɨ�� (ͷ��/ͷֵ/������/��Ӧ��)
+  UA �� wsnet: 0 �� []
+  ͷ���� wsnet: 0 �� []
+  ����/��Ӧ�к� wsnet: 0 �� []
+  ͷֵ�� wsnet �ҷ� Host/Referer/Origin/Location: 0 �� []
+  ͷֵ�� wsnet ���� Host/Referer/Origin/Location(����,��վ��): 0 ��, ����=[]
+  server ��Ӧͷֵ: []
+  4xx/5xx ��Ӧ��=0 (��Ӧ���ı����� proxy.mjs ��¼, �ʴ���ҳ wsnet �����޷��ӱ���־�ж�)
+
+[5] ����ͷ������ / ˳�� / �������׼ͷ
+  ȫ������ͷ��(���ִ���/������=0):
+  �����������׼ͷ����֮���ͷ��: ��
+  ����ͷ�ֶηֲ�: []
+  ͷ˳������(ÿ·��ȡ��1��):
+
+[6] UA �� sec-fetch ���
+  UA ֵ: []
+  host ֵ: []
+  GET / ����=0  ʱ��/����=[]
+  ������Դ����(style/script/image) �� sec-fetch ���:
+
+[7] բ��ƾ�� (C2.1)
+  ���ƺ� 'gate' ������ͷ: ��
+  ͷֵ��ƥ�� 64-hex ��ȡֵ: []
+  Authorization ͷ: ����=0 Ψһֵ=0
+    scheme ǰ׺�ֲ�: []
+
+[8] BindProof / Cookie (C2.2/C2.3)
+  bindproof ����ͷ: 0 ��
+  Cookie ͷ: ����=0 Ψһֵ=0
+  Cookie ����(�ض�): []
+  Cookie �� 'sid=' ��: 0/0
+  Cookie �� 'session=' ��: 0/0
+  Cookie ֵ�Ƿ�Ϊ 'k=v;k=v' �����﷨(�ֺ�>1����session=): 0
+  session= ֵ: ����=0 Ψһ=0 ���ȷֲ�=[]
+    session ����(�ض�): []
+  ����ͷ�Ƿ�ȫΪ host: True
+
+[9] վ��״̬ (C2.3): Set-Cookie / ETag / Last-Modified / 304 / If-None-Match
+  ��Ӧͷ set-cookie             0/0
+  ��Ӧͷ etag                   0/0
+  ��Ӧͷ last-modified          0/0
+  ��Ӧͷ cache-control          0/0
+  ��Ӧͷ content-encoding       0/0
+  ��Ӧͷ server                 0/0
+  ��Ӧͷ date                   0/0
+  Set-Cookie ֵ����: []
+  ETag ֵ����: []
+  Last-Modified ֵ����: []
+  304 ��Ӧ��=0
+  �� If-None-Match ��������=0
+  If-None-Match ֵ����: []
+  �� If-Modified-Since ��������=0
+  304 ��Ӧ���С: []
+  200 ��Ӧ���С�ֲ�(body_bytes): []
+
+[10] ������ / ��Ӧ�� �ߴ��뱾
+  POST content-length: n=0 Ψһ=0 �ֲ�=[]
+  body_end ��¼��=0 ��С�ֲ�=[]
+  ��� POST body=0 ��� body_end=0
+
+[11] SSE / ����� (ע�������� proxy.mjs �в�����¼Ϊ�ı�)
+  path �� stream/events ��������=0, path����=[]
+  SSE ����ͷ����: []
+  SSE ��������(mitm��): set()
+  ע: proxy.mjs �� chunked/stream ��ֻ�ۼ� body_bytes ����¼�ı�, �� ': connected'/': keep-alive' ������ֱ��̽���С�ߴ����м�¼����
+
+[12] ����-��Ӧ�ӳ� / ������
+  ÿ���������;����:
+
+[���]

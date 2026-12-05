@@ -1,0 +1,6 @@
+[active-driver 17:09:19] attached: C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\bg-e2e\camo-cbe5818a-3162-43be-83ab-41ab274d2f8d\client.toml socks=127.0.0.1:54783 exit=127.0.0.1:54782 host_header=wsnet.thas.cc gate=yes
+[active-driver 17:09:20] seq=0 body=173 status=ERR RuntimeError: SOCKS connect refused: b'\x05\x01\x00\x01'
+[active-driver 17:09:28] seq=10 body=4230 status=ERR RuntimeError: SOCKS connect refused: b'\x05\x01\x00\x01'
+[active-driver 17:09:36] seq=20 body=2687 status=ERR RuntimeError: SOCKS connect refused: b'\x05\x01\x00\x01'
+[active-driver 17:09:44] seq=30 body=941 status=ERR RuntimeError: SOCKS connect refused: b'\x05\x01\x00\x01'
+[active-driver 17:09:51] done: 39 requests, 39 distinct body sizes, elapsed=32.5s

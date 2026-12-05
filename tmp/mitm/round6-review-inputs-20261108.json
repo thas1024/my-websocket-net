@@ -1,0 +1,61 @@
+{
+  "date": "2026-11-08",
+  "timezone": "Asia/Shanghai",
+  "purpose": "Read-only review handoff inputs; not an acceptance verdict",
+  "head": "f9e318aac3a4a238ad2cb5d14f60199e97df9252",
+  "tracked_changes": [
+    "AGENTS.md"
+  ],
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "bytes": 19388,
+      "sha256": "D8A62C8A9B4506082B90AB0D7464E92453DCB8F7AF59D9F4760CA75B283F996C"
+    },
+    {
+      "path": "docs/CAMO-REMEDIATION-PLAN.md",
+      "bytes": 23159,
+      "sha256": "2DB523FACFA3A9861AF264BEDE78A3F933B8957FB1DC54135DA7BA141B1561FF"
+    },
+    {
+      "path": "tmp/mitm/verdict.py",
+      "bytes": 46064,
+      "sha256": "D2A9AC5B0D4410EE5D9696AD1E1BC4F276C4772311257486CB8568C635206FED"
+    },
+    {
+      "path": "tmp/mitm/expert-review-round5.md",
+      "bytes": 34016,
+      "sha256": "DC0DF254DE26E15E630DDBD31F80D8BB39CFE33787CD0767129C22E9034C7D4F"
+    },
+    {
+      "path": "tmp/mitm/loop-round3.md",
+      "bytes": 77973,
+      "sha256": "462749EEB0CDE5B3898B990418B9512C0D9F864902101284FF5B8A5E98B4FFFD"
+    },
+    {
+      "path": "_net/wsnet-release-f9e318a.md",
+      "bytes": 13674,
+      "sha256": "03B942BD12B6E7E84A61F425B17B16FA037DA9B170EDA86208F54331441D696B"
+    },
+    {
+      "path": "tmp/mitm/uplink-source-audit.md",
+      "bytes": 19517,
+      "sha256": "DEB42544FF2742C40E2AEFB204B9A510C2E544B6ADFCAE542438479308BAF514"
+    },
+    {
+      "path": "tmp/mitm/idle-uplink-test-feasibility-20261107.md",
+      "bytes": 11893,
+      "sha256": "1C74E108E949025A876F7AFE376BB18B9F3CDD08BF73175E96B4F6BF5084619F"
+    },
+    {
+      "path": "tmp/mitm/out-loop-r3/rev2-deployed-f9e318a/verdict.json",
+      "bytes": 11666,
+      "sha256": "D5BE39C14A257816E4B8ED7DC3F79F7F17559BDBD4E5B84AE6C510D9C7AC6508"
+    },
+    {
+      "path": "tmp/mitm/out-loop-r3/a5-after/comparison.json",
+      "bytes": 9737,
+      "sha256": "D0562A61D7E85699CE10A9E1B4BEDC2110F1DD15E4BA4F3FB2A235C26E796CB7"
+    }
+  ]
+}

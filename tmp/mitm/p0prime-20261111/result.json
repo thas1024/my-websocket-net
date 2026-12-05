@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "elapsedMs": 302318,
+  "configurationUnchanged": true,
+  "error": null,
+  "events": 49,
+  "sourceSha": "fea3d8ed3c94820d785218997f9bb34aa6fa6d421e1650fc38bbb37ebdb158b2",
+  "scope": "capture usability only; not a product verdict or entropy threshold decision"
+}

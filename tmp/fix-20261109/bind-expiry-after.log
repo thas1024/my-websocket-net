@@ -1,0 +1,12 @@
+   Compiling wsnet-session v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+   Compiling wsnet-hub v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub)
+   Compiling wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 55.17s
+     Running unittests src\lib.rs (target\debug\deps\wsnet_node-4a73dbda1eee392b.exe)
+
+running 2 tests
+test ws::tests::bind_proof_cannot_outlive_authenticated_session ... ok
+test http::tests::bind_proof_cannot_outlive_authenticated_session ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 235 filtered out; finished in 0.00s
+

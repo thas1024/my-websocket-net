@@ -1,0 +1,7 @@
+{
+  "native": 1,
+  "stage": "evidence hash inventory",
+  "error": "PermissionError reading active auth-nonces.sqlite.lock",
+  "classification": "inventory boundary; no product or acceptance failure",
+  "resolution": "exclude entire active nonce file family and runtime logs, then rebuild inventory"
+}

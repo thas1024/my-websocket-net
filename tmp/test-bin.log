@@ -1,0 +1,18 @@
+   Compiling wsnet v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\bins\wsnet)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 29.72s
+     Running unittests src\main.rs (target\debug\deps\wsnet-da4b4607e95769c1.exe)
+
+running 10 tests
+test init::tests::accepts_the_shapes_people_paste ... ok
+test init::tests::refuses_what_it_cannot_normalise ... ok
+test status_json_tests::availability_is_not_inferred_from_a_zero_or_nonzero_sample ... ok
+test the_services_list_filter_is_applied ... ok
+test enroll::tests::a_gate_key_may_come_from_a_file ... ok
+test status_json_tests::json_flag_is_additive_and_does_not_change_default_endpoint_selection ... ok
+test init::tests::a_gate_key_with_a_line_break_is_refused ... ok
+test init::tests::a_gate_key_is_written_beside_the_configuration_not_inside_it ... ok
+test init::tests::a_trailing_line_break_on_the_gate_key_is_only_whitespace ... ok
+test init::tests::generated_configuration_parses_and_validates ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

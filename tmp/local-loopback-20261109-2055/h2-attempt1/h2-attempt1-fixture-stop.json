@@ -1,0 +1,4 @@
+{
+  "at": "2026-11-09T21:19:20.4022003+08:00",
+  "reason": "Fixture helper 300s lifetime left insufficient margin for delayed start plus full 120s idle and 120s business; stopped before product verdict. Repeat with longer fixture lifetime; all product/test limits unchanged."
+}

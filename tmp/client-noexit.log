@@ -1,0 +1,10 @@
+2026-10-31T14:30:03.800339Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T14:30:03.800754Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=704 winner_attempt=5289b13880615a2388e9faae5af9a405 loser_cancelled=true
+2026-10-31T14:30:03.886658Z  INFO wsnet_node::node: hub session ready hub=hub-a
+2026-10-31T14:30:03.891716Z  INFO wsnet_node::http_inbound: refreshed the HTTP-inbound CA certificate from the existing CA key cert=C:/Users/Administrator/Desktop/workspace/my-websocket-net/runtime-ca/http-inbound-ca.pem
+2026-10-31T14:30:03.892318Z  INFO wsnet_node::node: socks5 listener started listen=127.0.0.1:11080
+2026-10-31T14:30:03.892548Z  INFO wsnet_node::http_inbound: http entry point started listen=127.0.0.1:80
+2026-10-31T14:30:03.892642Z  INFO wsnet_node::http_inbound: https (mitm) entry point started listen=127.0.0.1:443
+2026-10-31T14:30:03.892673Z  INFO wsnet: SOCKS5 listening addr=127.0.0.1:11080
+2026-10-31T14:30:03.892686Z  INFO wsnet: hub session starting hub=hub-a
+2026-10-31T14:30:03.892692Z  INFO wsnet: control endpoint ready endpoint="wsnet-control-Administrator"

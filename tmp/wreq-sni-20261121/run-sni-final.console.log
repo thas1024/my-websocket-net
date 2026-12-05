@@ -1,0 +1,12 @@
+CAMO_SNI_GATE_EXIT=0
+  skip  5. uplink record-size entropy ≥ 4 bit — TODO: enable with C3.2
+  skip  6. ClientHello Chrome profile (GREASE/PQ/size/extension shape) — TODO: enable with R4; rewrite the assertion, do not just change a threshold
+
+=== exported capture evidence: C:\Users\Administrator\Desktop\workspace\my-websocket-net\tmp\wreq-sni-20261121\sni-final\export ===
+
+capture_profile=idle window=120s profile_skips=0 failures=0
+VERDICT_EXIT=1
+overall 未达标 counts {'PASS': 13, 'N/A': 3, 'DEFERRED': 6, 'FAIL': 2, 'UNDETERMINED': 1} views {'①': '未达标', '②': '未闭环', '③': '未达标'}
+V1-1 FAIL 1770 thr 每条 1790–2125 B（§3.2 基线区间）
+V1-2 PASS [18, 18, 19] thr 每条 18–19（§3.2 基线）
+V3-5 FAIL 1 thr >= 2（无逐条锁步）

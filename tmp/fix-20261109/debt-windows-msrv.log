@@ -1,0 +1,6 @@
+    Checking wsnet-session v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+    Checking wsnet-hub v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub)
+    Checking wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+    Checking wsnet-web v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-web)
+    Checking wsnet v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\bins\wsnet)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 53.02s

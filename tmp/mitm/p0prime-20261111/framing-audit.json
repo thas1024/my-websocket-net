@@ -1,0 +1,18 @@
+{
+  "kind": "usable-HTTP1-browser-baseline-not-product-verdict",
+  "capturePassed": true,
+  "requests": 51,
+  "responses": 51,
+  "responseBodiesComplete": 51,
+  "parseErrors": 0,
+  "maxInflightByConnection": {
+    "m2": 1,
+    "m1": 1
+  },
+  "POST": 0,
+  "thresholdsChanged": false,
+  "limits": [
+    "HTTP1-only private MITM with scoped leaf SPKI exception; not production H2 header evidence",
+    "zero browser POST observations do not calibrate or relax POST entropy thresholds"
+  ]
+}

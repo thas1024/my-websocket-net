@@ -1,0 +1,21 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.49s
+     Running tests\r08_residency_fairness.rs (target\debug\deps\r08_residency_fairness-568a46d52e7f0d4c.exe)
+
+running 1 test
+A1_HOP elapsed=2.507ms max_poll_gap=2.3411ms lanes_before=PostLaneCounts { control_requests: 6, data_requests: 1, control_send_errors: 0, data_send_errors: 0, control_retries: 0, data_retries: 0, control_responses_ok: 6, data_responses_ok: 1, control_budget_waits: 0, data_budget_waits: 0, control_fatal_stops: 0, data_fatal_stops: 0, control_fresh_probes: 0, data_fresh_probes: 0, control_retired_park_releases: 0, data_retired_park_releases: 0, control_parked_depth: 0, data_parked_depth: 0, control_parked_peak: 0, data_parked_peak: 0 } lanes_after=PostLaneCounts { control_requests: 7, data_requests: 2, control_send_errors: 0, data_send_errors: 0, control_retries: 0, data_retries: 0, control_responses_ok: 7, data_responses_ok: 1, control_budget_waits: 0, data_budget_waits: 0, control_fatal_stops: 0, data_fatal_stops: 0, control_fresh_probes: 0, data_fresh_probes: 0, control_retired_park_releases: 0, data_retired_park_releases: 0, control_parked_depth: 0, data_parked_depth: 0, control_parked_peak: 0, data_parked_peak: 0 } proof_before=LiabilityCounters { malformed_total: 0, completed_rounds: 1, expired_rounds: 0, late_rounds: 0, stale_proofs: 0, applied_total: 1, matched_incomplete: 0, unavailable_total: 0, active_debts: 0 } proof_after=LiabilityCounters { malformed_total: 0, completed_rounds: 1, expired_rounds: 0, late_rounds: 0, stale_proofs: 0, applied_total: 1, matched_incomplete: 0, unavailable_total: 0, active_debts: 0 }
+A1_HOP elapsed=5.744ms max_poll_gap=5.3014ms lanes_before=PostLaneCounts { control_requests: 7, data_requests: 3, control_send_errors: 0, data_send_errors: 0, control_retries: 0, data_retries: 0, control_responses_ok: 7, data_responses_ok: 2, control_budget_waits: 0, data_budget_waits: 0, control_fatal_stops: 0, data_fatal_stops: 0, control_fresh_probes: 0, data_fresh_probes: 0, control_retired_park_releases: 0, data_retired_park_releases: 0, control_parked_depth: 0, data_parked_depth: 0, control_parked_peak: 0, data_parked_peak: 0 } lanes_after=PostLaneCounts { control_requests: 8, data_requests: 3, control_send_errors: 0, data_send_errors: 0, control_retries: 0, data_retries: 0, control_responses_ok: 8, data_responses_ok: 2, control_budget_waits: 0, data_budget_waits: 0, control_fatal_stops: 0, data_fatal_stops: 0, control_fresh_probes: 0, data_fresh_probes: 0, control_retired_park_releases: 0, data_retired_park_releases: 0, control_parked_depth: 0, data_parked_depth: 0, control_parked_peak: 0, data_parked_peak: 0 } proof_before=LiabilityCounters { malformed_total: 0, completed_rounds: 1, expired_rounds: 0, late_rounds: 0, stale_proofs: 0, applied_total: 1, matched_incomplete: 0, unavailable_total: 0, active_debts: 0 } proof_after=LiabilityCounters { malformed_total: 0, completed_rounds: 1, expired_rounds: 0, late_rounds: 0, stale_proofs: 0, applied_total: 1, matched_incomplete: 0, unavailable_total: 0, active_debts: 0 }
+
+thread 'r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline' (7500) panicked at crates\wsnet-node\tests\r08_residency_fairness.rs:1436:13:
+the control Ping was never answered by the peer
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline ... FAILED
+
+failures:
+
+failures:
+    r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 13 filtered out; finished in 2.62s
+
+error: test failed, to rerun pass `-p wsnet-node --test r08_residency_fairness`
+NATIVE_EXIT=101

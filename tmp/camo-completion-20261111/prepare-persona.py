@@ -1,0 +1,6 @@
+import pathlib
+base=pathlib.Path.cwd(); old=base/'tools/tls-lab'; new=base/'tools/tls-persona-lab';(new/'src').mkdir(exist_ok=False)
+s=(old/'src/main.rs').read_text(encoding='utf-8').replace('use wreq_util::Emulation;','#[path = "../profile.rs"]\nmod profile;').replace('.emulation(Emulation::Chrome137)','.emulation(profile::observed_edge157())').replace('Chrome137 (not Edge157)','observed Edge157 TLS/H2, independently authored, not a product preset')
+(new/'src/main.rs').write_text(s,encoding='utf-8')
+s=(old/'Cargo.toml').read_text(encoding='utf-8').replace('wsnet-tls-lab','wsnet-tls-persona-lab');s='\n'.join(line for line in s.splitlines() if not line.startswith('wreq-util ='))+'\n';(new/'Cargo.toml').write_text(s,encoding='utf-8');(new/'Cargo.lock').write_bytes((old/'Cargo.lock').read_bytes())
+p=base/'docs/DEVELOPMENT-PLAN.md';s=p.read_text(encoding='utf-8');needle='### 2026-11-11 流量证据接续\n';s=s.replace(needle,needle+'\n完整伪装接续写域：用户要求“继续完整伪装”。先修正证据口径并补必要反例，原H2全连接头在途峰值4不能替代per-connection；新增tools/traffic-evidence/h2-inflight.py及四个反例/守卫，原始同窗口重算各连接峰值2–3、最大3，满足原>=2，不重跑业务或更改阈值。另允许tools/tls-persona-lab独立workspace实验：只依赖wreq0.15.3公开API，依据已存真实Edge157观察自行编写TLS/H2配置，不使用/复制wreq-util预设；沿用已有台架安全门、MSRV1.88和离线缓存，产物不接产品、不改根锁/部署。wreq-util产品接入仍暂缓，候选能否避免该依赖由实际树与原始握手判别；旧GPL预设实验保留不覆盖。原始H2并排仍有真实差异，不把单项PASS当完整专项关闭。\n',1);p.write_text(s,encoding='utf-8')

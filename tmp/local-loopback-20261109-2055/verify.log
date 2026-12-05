@@ -1,0 +1,13 @@
+{"stage": "idle-120-started", "at": 1794229281.5500815}
+{"stage": "idle-120-completed", "at": 1794229401.6644363}
+{"stage": "business-1-started", "at": 1794229401.6675487}
+{"stage": "business-1-completed", "at": 1794229522.2612274, "native": 0, "requests": 41, "bad_samples": 0, "seconds": 120.02162027359009}
+{"stage": "business-2-started", "at": 1794229522.2653203}
+{"stage": "business-2-completed", "at": 1794229642.9455523, "native": 0, "requests": 41, "bad_samples": 0, "seconds": 120.0255799293518}
+{"stage": "business-3-started", "at": 1794229642.9503355}
+{"stage": "business-3-completed", "at": 1794229763.2419431, "native": 0, "requests": 41, "bad_samples": 0, "seconds": 120.02180337905884}
+{"stage": "waiting-natural-900s-expiry", "at": 1794229763.2456071}
+{"stage": "natural-rollover-completed", "at": 1794230099.4850807, "seconds": 902.024806022644}
+{"stage": "business-after-rollover-started", "at": 1794230099.4908361}
+{"stage": "business-after-rollover-completed", "at": 1794230219.9820886, "native": 0, "requests": 41, "bad_samples": 0, "seconds": 120.02359747886658}
+{"stage": "finished", "at": 1794230223.2812538, "passed": true, "error": null}

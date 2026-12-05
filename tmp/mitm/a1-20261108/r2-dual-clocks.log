@@ -1,0 +1,12 @@
+   Compiling wsnet-session v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.14s
+     Running tests\r2_dual_clocks.rs (target\debug\deps\r2_dual_clocks-cf49931eb036c9de.exe)
+
+running 4 tests
+test c2_active_phase_keeps_the_two_second_due_and_twelve_second_expiry ... ok
+test c3_idle_to_active_resumes_rounds_without_residual_state ... ok
+test c1_both_idle_stops_every_liability_round_for_a_full_idle_window ... ok
+test c0_single_sided_idle_leaves_the_one_hertz_uplink_and_the_session_alive ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

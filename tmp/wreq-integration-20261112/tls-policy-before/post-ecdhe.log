@@ -1,0 +1,4 @@
+Error: loading C:\Users\Administrator\Desktop\workspace\my-websocket-net\tmp\wreq-integration-20261112\tls-policy-before\post-ecdhe.toml
+
+Caused by:
+    client.socks_listen: port 0 is not usable in `127.0.0.1:0`

@@ -1,0 +1,6 @@
+    Checking wsnet-config v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-config)
+   Compiling wsnet-hub v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub)
+    Checking wsnet-node v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+    Checking wsnet-control v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-control)
+    Checking wsnet v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\bins\wsnet)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 17.16s

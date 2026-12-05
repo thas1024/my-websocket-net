@@ -1,0 +1,24 @@
+[hub] 2026-11-01T07:35:33.145330Z  INFO wsnet::hub: wsnet Hub listening; nginx is expected to terminate TLS in front of this address hub="hub-a" listen=127.0.0.1:44589
+[hub] 2026-11-01T07:35:33.145547Z  INFO wsnet::hub: the built-in browser client and downloads are served under /portal/ and /download/
+[hub] 2026-11-01T07:35:35.588306Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=browser-1 winner_attempt=e517367f14286eaf16e1dde802217156 group=c1d817da86232943ce53eee6ac3125b6
+[hub] 2026-11-01T07:35:35.804103Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=browser-1 winner_attempt=2404feaf6b5d7ef8f1e796d4c4196b9b group=64317bfe137a0fece27aa96a9d088d22
+ok publisher tab closed after offscreen handover
+ok offscreen publisher ready
+[hub] 2026-11-01T07:35:36.152847Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=caller-1 winner_attempt=bb05767daa79e6c6b863d57d3aa35d1d group=ccf6b065d05861622df8d66f4d1b6ea2
+ok real Hub died from SIGKILL — {"code":null,"signal":"SIGKILL"}
+ok Hub port no longer listening
+ok old in-flight stream fails (not migrated) — Hub carrier closed (code=1006, reason=none)
+ok old exit fetch physically closed at target
+[hub] 2026-11-01T07:35:37.550604Z  INFO wsnet::hub: wsnet Hub listening; nginx is expected to terminate TLS in front of this address hub="hub-a" listen=127.0.0.1:44589
+[hub] 2026-11-01T07:35:37.550796Z  INFO wsnet::hub: the built-in browser client and downloads are served under /portal/ and /download/
+[hub] 2026-11-01T07:35:38.741099Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=browser-1 winner_attempt=44bb298066f190451d20213eb5e9314e group=a5ce83c7360bf7e407f9becec1799515
+ok new Hub authenticated same offscreen publisher without a tab — new binds=1, old binds=2
+[hub] 2026-11-01T07:35:38.761091Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=caller-1 winner_attempt=33a798f11a59ba5231ced06f88caec10 group=3adb76d91e5816162ea45fa699988389
+ok fresh service response is HTTP 200
+ok fresh nonce travels peer->Hub->offscreen arm->HTTP target and back — nonce-4fdc365e-7df2-4593-a69b-fb038a415dce
+ok fresh business exactly once; old business not replayed
+ok Stop accepted
+ok stopped status is not running or retrying
+ok status polling did not resurrect publisher
+ok no product probe RPC used
+B e2e PASS

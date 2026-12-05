@@ -1,0 +1,1799 @@
+{
+  "kind": "same-executor-read-only-connection-direction-annotation",
+  "tool": {
+    "path": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\mitm\\connection-gap-audit-20261108.cjs",
+    "sha256": "c3ad70f3d0d78de6632a768e439548936962070c84680b7ed3cd576ab8eb72d3"
+  },
+  "limitations": [
+    "Original verdict and thresholds are unchanged. Captures are evaluated separately.",
+    "Roles follow HTTP requests on the same connection id, not encrypted payload guesses.",
+    "No leading/trailing censored silence is counted as an observed gap.",
+    "Direction-specific gaps cannot replace the original bidirectional TLS median.",
+    "A connection with several HTTP roles is explicitly mixed.",
+    "Historical source identities are not promoted to current product evidence."
+  ],
+  "captures": [
+    {
+      "directory": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\mitm\\a1-20261108\\pong-camo-export",
+      "inputs": [
+        {
+          "file": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\mitm\\a1-20261108\\pong-camo-export\\wire.log",
+          "sha256": "bb922496990bc96654cf962e4d14ff59fcb53f3247916a075dfaacb8a0f30a9a"
+        },
+        {
+          "file": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\mitm\\a1-20261108\\pong-camo-export\\http.log",
+          "sha256": "78e27ff4eb1bcd90fcef7a26f778464a1b83b94c46efee31b0413549e72c6189"
+        }
+      ],
+      "originalBidirectionalMedianMs": 35003,
+      "verdictComparison": null,
+      "connections": [
+        {
+          "conn": "c1",
+          "roles": [
+            "site shell/assets"
+          ],
+          "mixed": false,
+          "roleEvidence": [
+            {
+              "httpLine": 1,
+              "method": "GET",
+              "path": "/",
+              "role": "site shell/assets"
+            },
+            {
+              "httpLine": 3,
+              "method": "GET",
+              "path": "/style.css",
+              "role": "site shell/assets"
+            },
+            {
+              "httpLine": 5,
+              "method": "GET",
+              "path": "/app.js",
+              "role": "site shell/assets"
+            },
+            {
+              "httpLine": 7,
+              "method": "GET",
+              "path": "/favicon.ico",
+              "role": "site shell/assets"
+            }
+          ],
+          "bothDirections": {
+            "records": 20,
+            "maxGapMs": 35,
+            "largestGaps": [
+              {
+                "gapMs": 35,
+                "from": {
+                  "t_ms": 1344,
+                  "dir": "C>S",
+                  "line": 2,
+                  "type": "handshake"
+                },
+                "to": {
+                  "t_ms": 1379,
+                  "dir": "S>C",
+                  "line": 3,
+                  "type": "handshake"
+                }
+              },
+              {
+                "gapMs": 11,
+                "from": {
+                  "t_ms": 1388,
+                  "dir": "S>C",
+                  "line": 13,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1399,
+                  "dir": "S>C",
+                  "line": 14,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 5,
+                "from": {
+                  "t_ms": 1379,
+                  "dir": "S>C",
+                  "line": 8,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1384,
+                  "dir": "C>S",
+                  "line": 9,
+                  "type": "change_cipher_spec"
+                }
+              },
+              {
+                "gapMs": 4,
+                "from": {
+                  "t_ms": 1384,
+                  "dir": "C>S",
+                  "line": 10,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1388,
+                  "dir": "C>S",
+                  "line": 11,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 3,
+                "from": {
+                  "t_ms": 1401,
+                  "dir": "C>S",
+                  "line": 15,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1404,
+                  "dir": "S>C",
+                  "line": 16,
+                  "type": "application_data"
+                }
+              }
+            ]
+          },
+          "clientToServer": {
+            "records": 8,
+            "maxGapMs": 40,
+            "largestGaps": [
+              {
+                "gapMs": 40,
+                "from": {
+                  "t_ms": 1344,
+                  "dir": "C>S",
+                  "line": 2,
+                  "type": "handshake"
+                },
+                "to": {
+                  "t_ms": 1384,
+                  "dir": "C>S",
+                  "line": 9,
+                  "type": "change_cipher_spec"
+                }
+              },
+              {
+                "gapMs": 13,
+                "from": {
+                  "t_ms": 1388,
+                  "dir": "C>S",
+                  "line": 11,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1401,
+                  "dir": "C>S",
+                  "line": 15,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 4,
+                "from": {
+                  "t_ms": 1384,
+                  "dir": "C>S",
+                  "line": 10,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1388,
+                  "dir": "C>S",
+                  "line": 11,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 3,
+                "from": {
+                  "t_ms": 1401,
+                  "dir": "C>S",
+                  "line": 15,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1404,
+                  "dir": "C>S",
+                  "line": 17,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 3,
+                "from": {
+                  "t_ms": 1404,
+                  "dir": "C>S",
+                  "line": 17,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1407,
+                  "dir": "C>S",
+                  "line": 19,
+                  "type": "application_data"
+                }
+              }
+            ]
+          },
+          "serverToClient": {
+            "records": 12,
+            "maxGapMs": 11,
+            "largestGaps": [
+              {
+                "gapMs": 11,
+                "from": {
+                  "t_ms": 1388,
+                  "dir": "S>C",
+                  "line": 13,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1399,
+                  "dir": "S>C",
+                  "line": 14,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 9,
+                "from": {
+                  "t_ms": 1379,
+                  "dir": "S>C",
+                  "line": 8,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1388,
+                  "dir": "S>C",
+                  "line": 12,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 5,
+                "from": {
+                  "t_ms": 1399,
+                  "dir": "S>C",
+                  "line": 14,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1404,
+                  "dir": "S>C",
+                  "line": 16,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 2,
+                "from": {
+                  "t_ms": 1404,
+                  "dir": "S>C",
+                  "line": 16,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1406,
+                  "dir": "S>C",
+                  "line": 18,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 2,
+                "from": {
+                  "t_ms": 1406,
+                  "dir": "S>C",
+                  "line": 18,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1408,
+                  "dir": "S>C",
+                  "line": 20,
+                  "type": "application_data"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "conn": "c2",
+          "roles": [
+            "uplink POST",
+            "downlink SSE"
+          ],
+          "mixed": true,
+          "roleEvidence": [
+            {
+              "httpLine": 9,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 11,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 13,
+              "method": "GET",
+              "path": "/api/stream",
+              "role": "downlink SSE"
+            }
+          ],
+          "bothDirections": {
+            "records": 31,
+            "maxGapMs": 35003,
+            "largestGaps": [
+              {
+                "gapMs": 35003,
+                "from": {
+                  "t_ms": 6191,
+                  "dir": "S>C",
+                  "line": 80,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 41194,
+                  "dir": "S>C",
+                  "line": 81,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 35002,
+                "from": {
+                  "t_ms": 62942,
+                  "dir": "S>C",
+                  "line": 84,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 97944,
+                  "dir": "S>C",
+                  "line": 85,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 21748,
+                "from": {
+                  "t_ms": 41194,
+                  "dir": "S>C",
+                  "line": 81,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 62942,
+                  "dir": "S>C",
+                  "line": 84,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 945,
+                "from": {
+                  "t_ms": 4941,
+                  "dir": "S>C",
+                  "line": 74,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 5886,
+                  "dir": "S>C",
+                  "line": 75,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 944,
+                "from": {
+                  "t_ms": 1691,
+                  "dir": "S>C",
+                  "line": 56,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 2635,
+                  "dir": "S>C",
+                  "line": 57,
+                  "type": "application_data"
+                }
+              }
+            ]
+          },
+          "clientToServer": {
+            "records": 6,
+            "maxGapMs": 8,
+            "largestGaps": [
+              {
+                "gapMs": 8,
+                "from": {
+                  "t_ms": 1422,
+                  "dir": "C>S",
+                  "line": 32,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1430,
+                  "dir": "C>S",
+                  "line": 36,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 6,
+                "from": {
+                  "t_ms": 1414,
+                  "dir": "C>S",
+                  "line": 23,
+                  "type": "handshake"
+                },
+                "to": {
+                  "t_ms": 1420,
+                  "dir": "C>S",
+                  "line": 30,
+                  "type": "change_cipher_spec"
+                }
+              },
+              {
+                "gapMs": 5,
+                "from": {
+                  "t_ms": 1430,
+                  "dir": "C>S",
+                  "line": 36,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1435,
+                  "dir": "C>S",
+                  "line": 38,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 2,
+                "from": {
+                  "t_ms": 1420,
+                  "dir": "C>S",
+                  "line": 31,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1422,
+                  "dir": "C>S",
+                  "line": 32,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 0,
+                "from": {
+                  "t_ms": 1420,
+                  "dir": "C>S",
+                  "line": 30,
+                  "type": "change_cipher_spec"
+                },
+                "to": {
+                  "t_ms": 1420,
+                  "dir": "C>S",
+                  "line": 31,
+                  "type": "application_data"
+                }
+              }
+            ]
+          },
+          "serverToClient": {
+            "records": 25,
+            "maxGapMs": 35003,
+            "largestGaps": [
+              {
+                "gapMs": 35003,
+                "from": {
+                  "t_ms": 6191,
+                  "dir": "S>C",
+                  "line": 80,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 41194,
+                  "dir": "S>C",
+                  "line": 81,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 35002,
+                "from": {
+                  "t_ms": 62942,
+                  "dir": "S>C",
+                  "line": 84,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 97944,
+                  "dir": "S>C",
+                  "line": 85,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 21748,
+                "from": {
+                  "t_ms": 41194,
+                  "dir": "S>C",
+                  "line": 81,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 62942,
+                  "dir": "S>C",
+                  "line": 84,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 945,
+                "from": {
+                  "t_ms": 4941,
+                  "dir": "S>C",
+                  "line": 74,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 5886,
+                  "dir": "S>C",
+                  "line": 75,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 944,
+                "from": {
+                  "t_ms": 1691,
+                  "dir": "S>C",
+                  "line": 56,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 2635,
+                  "dir": "S>C",
+                  "line": 57,
+                  "type": "application_data"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "conn": "c3",
+          "roles": [
+            "uplink POST"
+          ],
+          "mixed": false,
+          "roleEvidence": [
+            {
+              "httpLine": 15,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 17,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 19,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 21,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 23,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 25,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 27,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 29,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 31,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 33,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 35,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 37,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            }
+          ],
+          "bothDirections": {
+            "records": 31,
+            "maxGapMs": 56748,
+            "largestGaps": [
+              {
+                "gapMs": 56748,
+                "from": {
+                  "t_ms": 6191,
+                  "dir": "S>C",
+                  "line": 79,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 62939,
+                  "dir": "C>S",
+                  "line": 82,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 948,
+                "from": {
+                  "t_ms": 4941,
+                  "dir": "S>C",
+                  "line": 73,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 5889,
+                  "dir": "C>S",
+                  "line": 76,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 946,
+                "from": {
+                  "t_ms": 1691,
+                  "dir": "S>C",
+                  "line": 55,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 2637,
+                  "dir": "C>S",
+                  "line": 58,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 946,
+                "from": {
+                  "t_ms": 3941,
+                  "dir": "S>C",
+                  "line": 67,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 4887,
+                  "dir": "C>S",
+                  "line": 70,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 697,
+                "from": {
+                  "t_ms": 2941,
+                  "dir": "S>C",
+                  "line": 61,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 3638,
+                  "dir": "C>S",
+                  "line": 64,
+                  "type": "application_data"
+                }
+              }
+            ]
+          },
+          "clientToServer": {
+            "records": 15,
+            "maxGapMs": 56750,
+            "largestGaps": [
+              {
+                "gapMs": 56750,
+                "from": {
+                  "t_ms": 6189,
+                  "dir": "C>S",
+                  "line": 78,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 62939,
+                  "dir": "C>S",
+                  "line": 82,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 950,
+                "from": {
+                  "t_ms": 4939,
+                  "dir": "C>S",
+                  "line": 72,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 5889,
+                  "dir": "C>S",
+                  "line": 76,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 949,
+                "from": {
+                  "t_ms": 1688,
+                  "dir": "C>S",
+                  "line": 54,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 2637,
+                  "dir": "C>S",
+                  "line": 58,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 948,
+                "from": {
+                  "t_ms": 3939,
+                  "dir": "C>S",
+                  "line": 66,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 4887,
+                  "dir": "C>S",
+                  "line": 70,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 700,
+                "from": {
+                  "t_ms": 2938,
+                  "dir": "C>S",
+                  "line": 60,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 3638,
+                  "dir": "C>S",
+                  "line": 64,
+                  "type": "application_data"
+                }
+              }
+            ]
+          },
+          "serverToClient": {
+            "records": 16,
+            "maxGapMs": 56750,
+            "largestGaps": [
+              {
+                "gapMs": 56750,
+                "from": {
+                  "t_ms": 6191,
+                  "dir": "S>C",
+                  "line": 79,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 62941,
+                  "dir": "S>C",
+                  "line": 83,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 950,
+                "from": {
+                  "t_ms": 4941,
+                  "dir": "S>C",
+                  "line": 73,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 5891,
+                  "dir": "S>C",
+                  "line": 77,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 949,
+                "from": {
+                  "t_ms": 1691,
+                  "dir": "S>C",
+                  "line": 55,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 2640,
+                  "dir": "S>C",
+                  "line": 59,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 948,
+                "from": {
+                  "t_ms": 3941,
+                  "dir": "S>C",
+                  "line": 67,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 4889,
+                  "dir": "S>C",
+                  "line": 71,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 698,
+                "from": {
+                  "t_ms": 2941,
+                  "dir": "S>C",
+                  "line": 61,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 3639,
+                  "dir": "S>C",
+                  "line": 65,
+                  "type": "application_data"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "directory": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\mitm\\a3-current-second-20261108\\raw",
+      "inputs": [
+        {
+          "file": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\mitm\\a3-current-second-20261108\\raw\\wire.log",
+          "sha256": "545c0b2f9d2c4451031bc85015647ac8aea1d62b57a54fed11f0d024e29a7d19"
+        },
+        {
+          "file": "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\mitm\\a3-current-second-20261108\\raw\\http.log",
+          "sha256": "12879425698e14c8e30583651a828fc3f63c510313f565f6a24f57ebe69d3d0e"
+        }
+      ],
+      "originalBidirectionalMedianMs": 34001,
+      "verdictComparison": null,
+      "connections": [
+        {
+          "conn": "c1",
+          "roles": [
+            "site shell/assets"
+          ],
+          "mixed": false,
+          "roleEvidence": [
+            {
+              "httpLine": 1,
+              "method": "GET",
+              "path": "/",
+              "role": "site shell/assets"
+            },
+            {
+              "httpLine": 3,
+              "method": "GET",
+              "path": "/style.css",
+              "role": "site shell/assets"
+            },
+            {
+              "httpLine": 5,
+              "method": "GET",
+              "path": "/app.js",
+              "role": "site shell/assets"
+            },
+            {
+              "httpLine": 7,
+              "method": "GET",
+              "path": "/favicon.ico",
+              "role": "site shell/assets"
+            }
+          ],
+          "bothDirections": {
+            "records": 20,
+            "maxGapMs": 6,
+            "largestGaps": [
+              {
+                "gapMs": 6,
+                "from": {
+                  "t_ms": 1264,
+                  "dir": "C>S",
+                  "line": 2,
+                  "type": "handshake"
+                },
+                "to": {
+                  "t_ms": 1270,
+                  "dir": "S>C",
+                  "line": 3,
+                  "type": "handshake"
+                }
+              },
+              {
+                "gapMs": 3,
+                "from": {
+                  "t_ms": 1270,
+                  "dir": "S>C",
+                  "line": 8,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1273,
+                  "dir": "C>S",
+                  "line": 9,
+                  "type": "change_cipher_spec"
+                }
+              },
+              {
+                "gapMs": 3,
+                "from": {
+                  "t_ms": 1275,
+                  "dir": "S>C",
+                  "line": 13,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1278,
+                  "dir": "S>C",
+                  "line": 14,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 2,
+                "from": {
+                  "t_ms": 1273,
+                  "dir": "C>S",
+                  "line": 10,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1275,
+                  "dir": "C>S",
+                  "line": 11,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 2,
+                "from": {
+                  "t_ms": 1278,
+                  "dir": "S>C",
+                  "line": 14,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1280,
+                  "dir": "C>S",
+                  "line": 15,
+                  "type": "application_data"
+                }
+              }
+            ]
+          },
+          "clientToServer": {
+            "records": 8,
+            "maxGapMs": 9,
+            "largestGaps": [
+              {
+                "gapMs": 9,
+                "from": {
+                  "t_ms": 1264,
+                  "dir": "C>S",
+                  "line": 2,
+                  "type": "handshake"
+                },
+                "to": {
+                  "t_ms": 1273,
+                  "dir": "C>S",
+                  "line": 9,
+                  "type": "change_cipher_spec"
+                }
+              },
+              {
+                "gapMs": 5,
+                "from": {
+                  "t_ms": 1275,
+                  "dir": "C>S",
+                  "line": 11,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1280,
+                  "dir": "C>S",
+                  "line": 15,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 3,
+                "from": {
+                  "t_ms": 1283,
+                  "dir": "C>S",
+                  "line": 19,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1286,
+                  "dir": "C>S",
+                  "line": 21,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 2,
+                "from": {
+                  "t_ms": 1273,
+                  "dir": "C>S",
+                  "line": 10,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1275,
+                  "dir": "C>S",
+                  "line": 11,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 2,
+                "from": {
+                  "t_ms": 1280,
+                  "dir": "C>S",
+                  "line": 15,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1282,
+                  "dir": "C>S",
+                  "line": 17,
+                  "type": "application_data"
+                }
+              }
+            ]
+          },
+          "serverToClient": {
+            "records": 12,
+            "maxGapMs": 5,
+            "largestGaps": [
+              {
+                "gapMs": 5,
+                "from": {
+                  "t_ms": 1270,
+                  "dir": "S>C",
+                  "line": 8,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1275,
+                  "dir": "S>C",
+                  "line": 12,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 3,
+                "from": {
+                  "t_ms": 1275,
+                  "dir": "S>C",
+                  "line": 13,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1278,
+                  "dir": "S>C",
+                  "line": 14,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 3,
+                "from": {
+                  "t_ms": 1278,
+                  "dir": "S>C",
+                  "line": 14,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1281,
+                  "dir": "S>C",
+                  "line": 16,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 2,
+                "from": {
+                  "t_ms": 1281,
+                  "dir": "S>C",
+                  "line": 16,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1283,
+                  "dir": "S>C",
+                  "line": 18,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 2,
+                "from": {
+                  "t_ms": 1283,
+                  "dir": "S>C",
+                  "line": 18,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1285,
+                  "dir": "S>C",
+                  "line": 20,
+                  "type": "application_data"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "conn": "c2",
+          "roles": [
+            "uplink POST",
+            "downlink SSE"
+          ],
+          "mixed": true,
+          "roleEvidence": [
+            {
+              "httpLine": 9,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 11,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 13,
+              "method": "GET",
+              "path": "/api/stream",
+              "role": "downlink SSE"
+            }
+          ],
+          "bothDirections": {
+            "records": 32,
+            "maxGapMs": 34001,
+            "largestGaps": [
+              {
+                "gapMs": 34001,
+                "from": {
+                  "t_ms": 6056,
+                  "dir": "S>C",
+                  "line": 78,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 40057,
+                  "dir": "S>C",
+                  "line": 81,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 30003,
+                "from": {
+                  "t_ms": 58312,
+                  "dir": "S>C",
+                  "line": 84,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 88315,
+                  "dir": "S>C",
+                  "line": 85,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 18255,
+                "from": {
+                  "t_ms": 40057,
+                  "dir": "S>C",
+                  "line": 81,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 58312,
+                  "dir": "S>C",
+                  "line": 84,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 17497,
+                "from": {
+                  "t_ms": 88315,
+                  "dir": "S>C",
+                  "line": 85,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 105812,
+                  "dir": "S>C",
+                  "line": 88,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 1005,
+                "from": {
+                  "t_ms": 4806,
+                  "dir": "S>C",
+                  "line": 72,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 5811,
+                  "dir": "S>C",
+                  "line": 77,
+                  "type": "application_data"
+                }
+              }
+            ]
+          },
+          "clientToServer": {
+            "records": 6,
+            "maxGapMs": 8,
+            "largestGaps": [
+              {
+                "gapMs": 8,
+                "from": {
+                  "t_ms": 1293,
+                  "dir": "C>S",
+                  "line": 32,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1301,
+                  "dir": "C>S",
+                  "line": 36,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 4,
+                "from": {
+                  "t_ms": 1289,
+                  "dir": "C>S",
+                  "line": 23,
+                  "type": "handshake"
+                },
+                "to": {
+                  "t_ms": 1293,
+                  "dir": "C>S",
+                  "line": 30,
+                  "type": "change_cipher_spec"
+                }
+              },
+              {
+                "gapMs": 3,
+                "from": {
+                  "t_ms": 1301,
+                  "dir": "C>S",
+                  "line": 36,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1304,
+                  "dir": "C>S",
+                  "line": 38,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 0,
+                "from": {
+                  "t_ms": 1293,
+                  "dir": "C>S",
+                  "line": 30,
+                  "type": "change_cipher_spec"
+                },
+                "to": {
+                  "t_ms": 1293,
+                  "dir": "C>S",
+                  "line": 31,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 0,
+                "from": {
+                  "t_ms": 1293,
+                  "dir": "C>S",
+                  "line": 31,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 1293,
+                  "dir": "C>S",
+                  "line": 32,
+                  "type": "application_data"
+                }
+              }
+            ]
+          },
+          "serverToClient": {
+            "records": 26,
+            "maxGapMs": 34001,
+            "largestGaps": [
+              {
+                "gapMs": 34001,
+                "from": {
+                  "t_ms": 6056,
+                  "dir": "S>C",
+                  "line": 78,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 40057,
+                  "dir": "S>C",
+                  "line": 81,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 30003,
+                "from": {
+                  "t_ms": 58312,
+                  "dir": "S>C",
+                  "line": 84,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 88315,
+                  "dir": "S>C",
+                  "line": 85,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 18255,
+                "from": {
+                  "t_ms": 40057,
+                  "dir": "S>C",
+                  "line": 81,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 58312,
+                  "dir": "S>C",
+                  "line": 84,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 17497,
+                "from": {
+                  "t_ms": 88315,
+                  "dir": "S>C",
+                  "line": 85,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 105812,
+                  "dir": "S>C",
+                  "line": 88,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 1005,
+                "from": {
+                  "t_ms": 4806,
+                  "dir": "S>C",
+                  "line": 72,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 5811,
+                  "dir": "S>C",
+                  "line": 77,
+                  "type": "application_data"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "conn": "c3",
+          "roles": [
+            "uplink POST"
+          ],
+          "mixed": false,
+          "roleEvidence": [
+            {
+              "httpLine": 15,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 17,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 19,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 21,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 23,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 25,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 27,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 29,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 31,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 33,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 35,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 37,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            },
+            {
+              "httpLine": 39,
+              "method": "POST",
+              "path": "/api/events",
+              "role": "uplink POST"
+            }
+          ],
+          "bothDirections": {
+            "records": 33,
+            "maxGapMs": 52247,
+            "largestGaps": [
+              {
+                "gapMs": 52247,
+                "from": {
+                  "t_ms": 6061,
+                  "dir": "S>C",
+                  "line": 80,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 58308,
+                  "dir": "C>S",
+                  "line": 82,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 47497,
+                "from": {
+                  "t_ms": 58312,
+                  "dir": "S>C",
+                  "line": 83,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 105809,
+                  "dir": "C>S",
+                  "line": 86,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 996,
+                "from": {
+                  "t_ms": 3562,
+                  "dir": "S>C",
+                  "line": 68,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 4558,
+                  "dir": "C>S",
+                  "line": 69,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 996,
+                "from": {
+                  "t_ms": 4811,
+                  "dir": "S>C",
+                  "line": 74,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 5807,
+                  "dir": "C>S",
+                  "line": 75,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 994,
+                "from": {
+                  "t_ms": 2563,
+                  "dir": "S>C",
+                  "line": 62,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 3557,
+                  "dir": "C>S",
+                  "line": 64,
+                  "type": "application_data"
+                }
+              }
+            ]
+          },
+          "clientToServer": {
+            "records": 16,
+            "maxGapMs": 52250,
+            "largestGaps": [
+              {
+                "gapMs": 52250,
+                "from": {
+                  "t_ms": 6058,
+                  "dir": "C>S",
+                  "line": 79,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 58308,
+                  "dir": "C>S",
+                  "line": 82,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 47501,
+                "from": {
+                  "t_ms": 58308,
+                  "dir": "C>S",
+                  "line": 82,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 105809,
+                  "dir": "C>S",
+                  "line": 86,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 999,
+                "from": {
+                  "t_ms": 4808,
+                  "dir": "C>S",
+                  "line": 73,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 5807,
+                  "dir": "C>S",
+                  "line": 75,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 998,
+                "from": {
+                  "t_ms": 3560,
+                  "dir": "C>S",
+                  "line": 67,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 4558,
+                  "dir": "C>S",
+                  "line": 69,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 996,
+                "from": {
+                  "t_ms": 2561,
+                  "dir": "C>S",
+                  "line": 61,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 3557,
+                  "dir": "C>S",
+                  "line": 64,
+                  "type": "application_data"
+                }
+              }
+            ]
+          },
+          "serverToClient": {
+            "records": 17,
+            "maxGapMs": 52251,
+            "largestGaps": [
+              {
+                "gapMs": 52251,
+                "from": {
+                  "t_ms": 6061,
+                  "dir": "S>C",
+                  "line": 80,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 58312,
+                  "dir": "S>C",
+                  "line": 83,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 47500,
+                "from": {
+                  "t_ms": 58312,
+                  "dir": "S>C",
+                  "line": 83,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 105812,
+                  "dir": "S>C",
+                  "line": 87,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 1000,
+                "from": {
+                  "t_ms": 3562,
+                  "dir": "S>C",
+                  "line": 68,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 4562,
+                  "dir": "S>C",
+                  "line": 70,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 1000,
+                "from": {
+                  "t_ms": 4811,
+                  "dir": "S>C",
+                  "line": 74,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 5811,
+                  "dir": "S>C",
+                  "line": 76,
+                  "type": "application_data"
+                }
+              },
+              {
+                "gapMs": 996,
+                "from": {
+                  "t_ms": 2563,
+                  "dir": "S>C",
+                  "line": 62,
+                  "type": "application_data"
+                },
+                "to": {
+                  "t_ms": 3559,
+                  "dir": "S>C",
+                  "line": 65,
+                  "type": "application_data"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "client_pid": 12760,
+  "proxy": {
+    "pid": 12920,
+    "port": 29124
+  },
+  "initial": {
+    "counters": {
+      "bytes_received": null,
+      "bytes_sent": null,
+      "control_requests": 1,
+      "forwards_active": 0,
+      "services_published": 0,
+      "streams_open": 0
+    },
+    "daemon": "running",
+    "endpoint": "wsnet-h2-recover-policy-20261111",
+    "hubs": [
+      {
+        "hub_id": "hub-a",
+        "state": "ready"
+      }
+    ],
+    "node_id": "local-1",
+    "schema": "wsnet.status/v1",
+    "unavailable": [
+      "counters.bytes_sent",
+      "counters.bytes_received"
+    ],
+    "unavailable_reason": "no carrier byte accounting producer in this build",
+    "uptime_secs": 0
+  },
+  "socks_greeting": "0500",
+  "socks_reply": "050000017f0000012b48",
+  "injected_at": 1794357261.8587444,
+  "bytes_before_injection": 262144,
+  "received_before_eof": 2097152,
+  "eof_after_seconds": 64.36441898345947,
+  "upload_errors": [],
+  "download_bytes": 2097152,
+  "download_sha256": "6c9690b6b0b76e906553e8eeca585e377e8c9833c30347d05dfd536f94d6875f",
+  "upload_bytes": 524288,
+  "seconds": 64.65393209457397,
+  "final": {
+    "counters": {
+      "bytes_received": null,
+      "bytes_sent": null,
+      "control_requests": 988,
+      "forwards_active": 0,
+      "services_published": 0,
+      "streams_open": 0
+    },
+    "daemon": "running",
+    "endpoint": "wsnet-h2-recover-policy-20261111",
+    "hubs": [
+      {
+        "hub_id": "hub-a",
+        "state": "ready"
+      }
+    ],
+    "node_id": "local-1",
+    "schema": "wsnet.status/v1",
+    "unavailable": [
+      "counters.bytes_sent",
+      "counters.bytes_received"
+    ],
+    "unavailable_reason": "no carrier byte accounting producer in this build",
+    "uptime_secs": 64
+  },
+  "auth_times": [
+    1794357254.148461
+  ],
+  "sample_states": [
+    "ready"
+  ],
+  "passed": true,
+  "proxy_exit": 0,
+  "production_config_unchanged": true,
+  "restored_pid": 14104
+}

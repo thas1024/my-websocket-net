@@ -1,0 +1,111 @@
+{
+  "samples": 16,
+  "decoded_header_blocks": 20,
+  "candidates": [
+    {
+      "label": "edge-0",
+      "handshake_bytes": 1826,
+      "extension_count": 18,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "matches_edge_sample": {
+        "ciphers_without_grease": true,
+        "extension_set_without_grease": true,
+        "groups_without_grease": true,
+        "initial_h2_settings": true,
+        "initial_connection_window_increment": true,
+        "pseudo_header_order": true
+      }
+    },
+    {
+      "label": "edge-1",
+      "handshake_bytes": 1826,
+      "extension_count": 18,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "matches_edge_sample": {
+        "ciphers_without_grease": true,
+        "extension_set_without_grease": true,
+        "groups_without_grease": true,
+        "initial_h2_settings": true,
+        "initial_connection_window_increment": true,
+        "pseudo_header_order": true
+      }
+    },
+    {
+      "label": "edge-2",
+      "handshake_bytes": 1826,
+      "extension_count": 18,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "matches_edge_sample": {
+        "ciphers_without_grease": true,
+        "extension_set_without_grease": true,
+        "groups_without_grease": true,
+        "initial_h2_settings": true,
+        "initial_connection_window_increment": true,
+        "pseudo_header_order": true
+      }
+    },
+    {
+      "label": "wreq-local",
+      "handshake_bytes": 1722,
+      "extension_count": 18,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "matches_edge_sample": {
+        "ciphers_without_grease": true,
+        "extension_set_without_grease": true,
+        "groups_without_grease": true,
+        "initial_h2_settings": true,
+        "initial_connection_window_increment": true,
+        "pseudo_header_order": true
+      }
+    },
+    {
+      "label": "wreq-local",
+      "handshake_bytes": 1818,
+      "extension_count": 18,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "matches_edge_sample": {
+        "ciphers_without_grease": true,
+        "extension_set_without_grease": true,
+        "groups_without_grease": true,
+        "initial_h2_settings": true,
+        "initial_connection_window_increment": true,
+        "pseudo_header_order": true
+      }
+    },
+    {
+      "label": "wreq-local",
+      "handshake_bytes": 1754,
+      "extension_count": 18,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "matches_edge_sample": {
+        "ciphers_without_grease": true,
+        "extension_set_without_grease": true,
+        "groups_without_grease": true,
+        "initial_h2_settings": true,
+        "initial_connection_window_increment": true,
+        "pseudo_header_order": true
+      }
+    },
+    {
+      "label": "wreq-local",
+      "handshake_bytes": 1786,
+      "extension_count": 18,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "matches_edge_sample": {
+        "ciphers_without_grease": true,
+        "extension_set_without_grease": true,
+        "groups_without_grease": true,
+        "initial_h2_settings": true,
+        "initial_connection_window_increment": true,
+        "pseudo_header_order": true
+      }
+    }
+  ]
+}

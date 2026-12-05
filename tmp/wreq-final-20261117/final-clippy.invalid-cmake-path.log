@@ -1,0 +1,198 @@
+   Compiling boring-sys2 v4.15.15
+    Checking serde_spanned v0.6.9
+    Checking aead v0.5.2
+   Compiling foreign-types-macros v0.2.4
+    Checking fallible-iterator v0.3.0
+    Checking winnow v0.7.15
+warning: boring-sys2@4.15.15: applying 44b3df6f03d85c901767250329c571db405122d5 patch to boringssl
+warning: boring-sys2@4.15.15: applying loongarch patch to boringssl
+error: failed to run custom build command for `boring-sys2 v4.15.15`
+
+Caused by:
+  process didn't exit successfully: `C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-658e4e1b286c05f8\build-script-main` (exit code: 101)
+  --- stdout
+  cargo:rerun-if-env-changed=BORING_BSSL_PATH_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=BORING_BSSL_PATH_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_BORING_BSSL_PATH
+  cargo:rerun-if-env-changed=BORING_BSSL_PATH
+  cargo:rerun-if-env-changed=BORING_BSSL_INCLUDE_PATH_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=BORING_BSSL_INCLUDE_PATH_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_BORING_BSSL_INCLUDE_PATH
+  cargo:rerun-if-env-changed=BORING_BSSL_INCLUDE_PATH
+  cargo:rerun-if-env-changed=BORING_BSSL_SOURCE_PATH_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=BORING_BSSL_SOURCE_PATH_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_BORING_BSSL_SOURCE_PATH
+  cargo:rerun-if-env-changed=BORING_BSSL_SOURCE_PATH
+  cargo:rerun-if-env-changed=BORING_BSSL_PRECOMPILED_BCM_O_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=BORING_BSSL_PRECOMPILED_BCM_O_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_BORING_BSSL_PRECOMPILED_BCM_O
+  cargo:rerun-if-env-changed=BORING_BSSL_PRECOMPILED_BCM_O
+  cargo:rerun-if-env-changed=BORING_BSSL_ASSUME_PATCHED_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=BORING_BSSL_ASSUME_PATCHED_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_BORING_BSSL_ASSUME_PATCHED
+  cargo:rerun-if-env-changed=BORING_BSSL_ASSUME_PATCHED
+  cargo:rerun-if-env-changed=BORING_BSSL_SYSROOT_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=BORING_BSSL_SYSROOT_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_BORING_BSSL_SYSROOT
+  cargo:rerun-if-env-changed=BORING_BSSL_SYSROOT
+  cargo:rerun-if-env-changed=BORING_BSSL_COMPILER_EXTERNAL_TOOLCHAIN_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=BORING_BSSL_COMPILER_EXTERNAL_TOOLCHAIN_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_BORING_BSSL_COMPILER_EXTERNAL_TOOLCHAIN
+  cargo:rerun-if-env-changed=BORING_BSSL_COMPILER_EXTERNAL_TOOLCHAIN
+  cargo:rerun-if-env-changed=DEBUG_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=DEBUG_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_DEBUG
+  cargo:rerun-if-env-changed=DEBUG
+  cargo:rerun-if-env-changed=OPT_LEVEL_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=OPT_LEVEL_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_OPT_LEVEL
+  cargo:rerun-if-env-changed=OPT_LEVEL
+  cargo:rerun-if-env-changed=ANDROID_NDK_HOME_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=ANDROID_NDK_HOME_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_ANDROID_NDK_HOME
+  cargo:rerun-if-env-changed=ANDROID_NDK_HOME
+  cargo:rerun-if-env-changed=CMAKE_TOOLCHAIN_FILE_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=CMAKE_TOOLCHAIN_FILE_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_CMAKE_TOOLCHAIN_FILE
+  cargo:rerun-if-env-changed=CMAKE_TOOLCHAIN_FILE
+  cargo:rerun-if-env-changed=BORING_BSSL_RUST_CPPLIB_x86_64-pc-windows-gnu
+  cargo:rerun-if-env-changed=BORING_BSSL_RUST_CPPLIB_x86_64_pc_windows_gnu
+  cargo:rerun-if-env-changed=HOST_BORING_BSSL_RUST_CPPLIB
+  cargo:rerun-if-env-changed=BORING_BSSL_RUST_CPPLIB
+  Initialized empty Git repository in C:/Users/Administrator/Desktop/workspace/my-websocket-net/target/debug/build/boring-sys2-49c6a6ec6da6d31b/out/boringssl/.git/
+
+  cargo:warning=applying 44b3df6f03d85c901767250329c571db405122d5 patch to boringssl
+
+  cargo:warning=applying loongarch patch to boringssl
+
+  CMAKE_TOOLCHAIN_FILE_x86_64-pc-windows-gnu = None
+  CMAKE_TOOLCHAIN_FILE_x86_64_pc_windows_gnu = None
+  HOST_CMAKE_TOOLCHAIN_FILE = None
+  CMAKE_TOOLCHAIN_FILE = None
+  CMAKE_GENERATOR_x86_64-pc-windows-gnu = None
+  CMAKE_GENERATOR_x86_64_pc_windows_gnu = None
+  HOST_CMAKE_GENERATOR = None
+  CMAKE_GENERATOR = None
+  CMAKE_PREFIX_PATH_x86_64-pc-windows-gnu = None
+  CMAKE_PREFIX_PATH_x86_64_pc_windows_gnu = None
+  HOST_CMAKE_PREFIX_PATH = None
+  CMAKE_PREFIX_PATH = None
+  CMAKE_x86_64-pc-windows-gnu = None
+  CMAKE_x86_64_pc_windows_gnu = None
+  HOST_CMAKE = None
+  CMAKE = None
+
+  --- stderr
+  hint: Using 'master' as the name for the initial branch. This default branch name
+  hint: will change to "main" in Git 3.0. To configure the initial branch name
+  hint: to use in all of your new repositories, which will suppress this warning,
+  hint: call:
+  hint:
+  hint: 	git config --global init.defaultBranch <name>
+  hint:
+  hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+  hint: 'development'. The just-created branch can be renamed via this command:
+  hint:
+  hint: 	git branch -m <name>
+  hint:
+  hint: Disable this message with "git config set advice.defaultBranchName false"
+
+  C:/Users/Administrator/Desktop/workspace/.tools/cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/boring-sys2-4.15.15/patches/boringssl-44b3df6f03d85c901767250329c571db405122d5.patch:73: trailing whitespace.
+      "src/crypto/fipsmodule/fips_shared_support.c", 
+  C:/Users/Administrator/Desktop/workspace/.tools/cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/boring-sys2-4.15.15/patches/boringssl-44b3df6f03d85c901767250329c571db405122d5.patch:74: trailing whitespace.
+      "src/crypto/hpke/hpke.c", 
+  C:/Users/Administrator/Desktop/workspace/.tools/cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/boring-sys2-4.15.15/patches/boringssl-44b3df6f03d85c901767250329c571db405122d5.patch:75: trailing whitespace.
+      "src/crypto/hrss/hrss.c", 
+  C:/Users/Administrator/Desktop/workspace/.tools/cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/boring-sys2-4.15.15/patches/boringssl-44b3df6f03d85c901767250329c571db405122d5.patch:78: trailing whitespace.
+      "src/crypto/kyber/kyber512.c", 
+  C:/Users/Administrator/Desktop/workspace/.tools/cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/boring-sys2-4.15.15/patches/boringssl-44b3df6f03d85c901767250329c571db405122d5.patch:79: trailing whitespace.
+      "src/crypto/kyber/kyber768.c", 
+  Checking patch BUILD.generated.bzl...
+  Checking patch BUILD.generated_tests.bzl...
+  Checking patch CMakeLists.txt...
+  Checking patch sources.json...
+  Checking patch src/crypto/CMakeLists.txt...
+  Checking patch src/crypto/cipher_extra/e_tls.c...
+  Checking patch src/crypto/kyber/internal.h...
+  Checking patch src/crypto/kyber/keccak.c...
+  Checking patch src/crypto/kyber/kyber.c...
+  Checking patch src/crypto/kyber/kyber512.c...
+  Checking patch src/crypto/kyber/kyber768.c...
+  Checking patch src/crypto/kyber/kyber_test.cc...
+  Checking patch src/crypto/obj/obj_dat.h...
+  Checking patch src/crypto/obj/obj_mac.num...
+  Checking patch src/crypto/obj/objects.txt...
+  Checking patch src/include/openssl/aead.h...
+  Checking patch src/include/openssl/kyber.h...
+  Checking patch src/include/openssl/nid.h...
+  Checking patch src/include/openssl/ssl.h...
+  Checking patch src/include/openssl/tls1.h...
+  Checking patch src/sources.cmake...
+  Checking patch src/ssl/extensions.cc...
+  Checking patch src/ssl/handoff.cc...
+  Checking patch src/ssl/handshake_client.cc...
+  Checking patch src/ssl/internal.h...
+  Checking patch src/ssl/ssl_cipher.cc...
+  Checking patch src/ssl/ssl_key_share.cc...
+  Checking patch src/ssl/ssl_lib.cc...
+  Checking patch src/ssl/ssl_privkey.cc...
+  Checking patch src/ssl/ssl_test.cc...
+  Checking patch src/ssl/tls13_client.cc...
+  Checking patch src/ssl/tls13_server.cc...
+  Checking patch src/tool/speed.cc...
+  Applied patch BUILD.generated.bzl cleanly.
+  Applied patch BUILD.generated_tests.bzl cleanly.
+  Applied patch CMakeLists.txt cleanly.
+  Applied patch sources.json cleanly.
+  Applied patch src/crypto/CMakeLists.txt cleanly.
+  Applied patch src/crypto/cipher_extra/e_tls.c cleanly.
+  Applied patch src/crypto/kyber/internal.h cleanly.
+  Applied patch src/crypto/kyber/keccak.c cleanly.
+  Applied patch src/crypto/kyber/kyber.c cleanly.
+  Applied patch src/crypto/kyber/kyber512.c cleanly.
+  Applied patch src/crypto/kyber/kyber768.c cleanly.
+  Applied patch src/crypto/kyber/kyber_test.cc cleanly.
+  Applied patch src/crypto/obj/obj_dat.h cleanly.
+  Applied patch src/crypto/obj/obj_mac.num cleanly.
+  Applied patch src/crypto/obj/objects.txt cleanly.
+  Applied patch src/include/openssl/aead.h cleanly.
+  Applied patch src/include/openssl/kyber.h cleanly.
+  Applied patch src/include/openssl/nid.h cleanly.
+  Applied patch src/include/openssl/ssl.h cleanly.
+  Applied patch src/include/openssl/tls1.h cleanly.
+  Applied patch src/sources.cmake cleanly.
+  Applied patch src/ssl/extensions.cc cleanly.
+  Applied patch src/ssl/handoff.cc cleanly.
+  Applied patch src/ssl/handshake_client.cc cleanly.
+  Applied patch src/ssl/internal.h cleanly.
+  Applied patch src/ssl/ssl_cipher.cc cleanly.
+  Applied patch src/ssl/ssl_key_share.cc cleanly.
+  Applied patch src/ssl/ssl_lib.cc cleanly.
+  Applied patch src/ssl/ssl_privkey.cc cleanly.
+  Applied patch src/ssl/ssl_test.cc cleanly.
+  Applied patch src/ssl/tls13_client.cc cleanly.
+  Applied patch src/ssl/tls13_server.cc cleanly.
+  Applied patch src/tool/speed.cc cleanly.
+  warning: squelched 40 whitespace errors
+  warning: 25 lines applied after fixing whitespace errors.
+
+  Checking patch src/crypto/fipsmodule/rand/getrandom_fillin.h...
+  Checking patch src/include/openssl/base.h...
+  Applied patch src/crypto/fipsmodule/rand/getrandom_fillin.h cleanly.
+  Applied patch src/include/openssl/base.h cleanly.
+
+  running: "cmake" "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\target\\debug\\build\\boring-sys2-49c6a6ec6da6d31b\\out\\boringssl" "-B" "C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\target\\debug\\build\\boring-sys2-49c6a6ec6da6d31b\\out\\build" "-G" "MinGW Makefiles" "-DCMAKE_INSTALL_PREFIX=C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\target\\debug\\build\\boring-sys2-49c6a6ec6da6d31b\\out" "-DCMAKE_C_FLAGS= -ffunction-sections -fdata-sections -m64 -w" "-DCMAKE_CXX_FLAGS= -ffunction-sections -fdata-sections -m64 -w" "-DCMAKE_ASM_FLAGS= -ffunction-sections -fdata-sections -m64 -w" "-DCMAKE_BUILD_TYPE=Debug"
+  CMake Error: Could not find CMAKE_ROOT !!!
+  CMake has most likely not been installed correctly.
+  Modules directory not found in
+  C:/Users/Administrator/Desktop/workspace/.tools/mingw64/share/cmake-4.4
+  CMake Error: Error executing cmake::LoadCache(). Aborting.
+
+
+  thread 'main' (6312) panicked at C:/Users/Administrator/Desktop/workspace/.tools/cargo\registry\src\mirrors.ustc.edu.cn-38d0e5eb5da2abae\cmake-0.1.58\src\lib.rs:1132:5:
+
+  command did not execute successfully, got: exit code: 1
+
+  build script failed, must exit now
+  note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+warning: build failed, waiting for other jobs to finish...

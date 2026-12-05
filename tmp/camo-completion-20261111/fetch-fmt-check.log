@@ -1,0 +1,22 @@
+Diff in \\?\C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node\tests\r08_residency_fairness.rs:355:
+             Err(error) => panic!("the {label} flow must be openable: {error:?}"),
+         }
+     }
+-    panic!(
+-        "the {label} flow was still refused after {ATTEMPTS} bounded attempts: {last_refusal:?}"
+-    )
++    panic!("the {label} flow was still refused after {ATTEMPTS} bounded attempts: {last_refusal:?}")
+ }
+ 
+ /// A real TCP target that echoes every byte it reads and counts what it read.
+Diff in \\?\C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node\tests\r14_front.rs:20:
+ use tokio_tungstenite::tungstenite::Message as WsMessage;
+ use wsnet_config::{ClientConfig, ServerConfig};
+ use wsnet_crypto::{open, seal, Direction, EnvelopeContext, PacketNoAllocator, Psk, SessionKeys};
+-use wsnet_hub::{
+-    binding_mac, body_hash, BindProof, BindTarget, Hub, NodeSecrets, ProfilePaths,
+-};
++use wsnet_hub::{binding_mac, body_hash, BindProof, BindTarget, Hub, NodeSecrets, ProfilePaths};
+ use wsnet_limits::BIND_PROOF_TTL_SECS;
+ use wsnet_node::{HttpTransportFactory, Node, NodeOptions};
+ use wsnet_protocol::{Canonical, MessageKind, Record};

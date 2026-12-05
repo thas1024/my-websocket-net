@@ -1,0 +1,16 @@
+warning: in the working copy of 'crates/wsnet-hub/src/hub.rs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'crates/wsnet-hub/src/server.rs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'crates/wsnet-hub/src/session.rs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'crates/wsnet-node/src/endpoint.rs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'crates/wsnet-node/src/http.rs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'crates/wsnet-node/src/hub.rs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'crates/wsnet-node/src/node.rs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'crates/wsnet-node/src/ws.rs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'crates/wsnet-node/tests/node.rs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'crates/wsnet-node/tests/recovery.rs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'crates/wsnet-node/tests/support/mod.rs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'crates/wsnet-session/src/engine.rs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'crates/wsnet-session/src/liability.rs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'crates/wsnet-session/tests/liability.rs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'crates/wsnet-session/tests/r2_dual_clocks.rs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/DEVELOPMENT-PLAN.md', LF will be replaced by CRLF the next time Git touches it

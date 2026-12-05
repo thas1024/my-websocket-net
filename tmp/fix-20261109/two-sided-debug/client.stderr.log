@@ -1,0 +1,341 @@
+2026-11-09T09:52:02.815157Z  INFO wsnet: client admin management page listening addr=127.0.0.1:18446
+2026-11-09T09:52:02.934309Z DEBUG wsnet_node::http: page-load prefix: / -> 200 OK
+2026-11-09T09:52:02.966535Z DEBUG wsnet_node::http: page-load prefix: /style.css -> 200 OK
+2026-11-09T09:52:02.998828Z DEBUG wsnet_node::http: page-load prefix: /app.js -> 200 OK
+2026-11-09T09:52:03.032383Z DEBUG wsnet_node::http: page-load prefix: /favicon.ico -> 200 OK
+2026-11-09T09:52:03.170217Z DEBUG wsnet_node::hub: carrier bound carrier="post" generation=1
+2026-11-09T09:52:03.172522Z DEBUG wsnet_node::hub: carrier bound carrier="sse" generation=2
+2026-11-09T09:52:03.178254Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-09T09:52:03.179230Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=Binding
+2026-11-09T09:52:03.180570Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=145
+2026-11-09T09:52:03.182672Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=HelloPending
+2026-11-09T09:52:03.187584Z DEBUG wsnet_node::hub: hub peer list received hub=hub-a services=0
+2026-11-09T09:52:03.219661Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=Ready
+2026-11-09T09:52:03.222494Z DEBUG wsnet_node::hub: hub peer list received hub=hub-a services=0
+2026-11-09T09:52:03.224845Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1
+2026-11-09T09:52:03.227099Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2
+2026-11-09T09:52:03.227732Z  INFO wsnet_node::node: hub session ready hub=hub-a
+2026-11-09T09:52:03.232785Z  INFO wsnet_node::http_inbound: refreshed the HTTP-inbound CA certificate from the existing CA key cert=C:/Users/Administrator/Desktop/workspace/my-websocket-net/runtime-ca/http-inbound-ca.pem
+2026-11-09T09:52:03.235503Z  INFO wsnet_node::node: socks5 listener started listen=127.0.0.1:11080
+2026-11-09T09:52:03.238238Z  INFO wsnet_node::http_inbound: http entry point started listen=127.0.0.1:80
+2026-11-09T09:52:03.240640Z  INFO wsnet_node::http_inbound: https (mitm) entry point started listen=127.0.0.1:443
+2026-11-09T09:52:03.242738Z  INFO wsnet: SOCKS5 listening addr=127.0.0.1:11080
+2026-11-09T09:52:03.244928Z  INFO wsnet: hub session starting hub=hub-a
+2026-11-09T09:52:03.246983Z  INFO wsnet: control endpoint ready endpoint="wsnet-control-Administrator"
+2026-11-09T09:52:03.249169Z  INFO wsnet::client_admin: the client management page is listening; it is a separate port with a separate credential admin=Some(127.0.0.1:18446)
+2026-11-09T09:52:03.431569Z DEBUG wsnet_session::engine: issued a proof round round=1 cut=0 seen=0
+2026-11-09T09:52:03.452077Z DEBUG wsnet_node::hub: stream is ready stream=1
+2026-11-09T09:52:03.481524Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=1 cut=1
+2026-11-09T09:52:03.485162Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=6
+2026-11-09T09:52:03.989693Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:03.993750Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:03.996247Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:03.998630Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.000876Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.003256Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.007078Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.011350Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.014096Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.016641Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.018932Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.021305Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.023503Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.025899Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.028325Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.030467Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.032790Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.035495Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.037957Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.040221Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.042400Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.044546Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.046751Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.048857Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.051046Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.053324Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.055545Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.058990Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.061044Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.063320Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.065451Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.067566Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.069854Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.072119Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.074307Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.076675Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.085777Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.089068Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.092122Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.094323Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=1 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:04.148498Z DEBUG wsnet_node::hub: stream is ready stream=3
+2026-11-09T09:52:04.679917Z DEBUG wsnet_session::engine: issued a proof round round=2 cut=1 seen=1
+2026-11-09T09:52:04.722639Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=2 cut=2
+2026-11-09T09:52:04.755954Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=152
+2026-11-09T09:52:04.759142Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=153
+2026-11-09T09:52:05.679665Z DEBUG wsnet_session::engine: issued a proof round round=3 cut=2 seen=2
+2026-11-09T09:52:05.710665Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=3 cut=3
+2026-11-09T09:52:05.713158Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=156
+2026-11-09T09:52:05.715462Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=157
+2026-11-09T09:52:06.687097Z DEBUG wsnet_session::engine: issued a proof round round=4 cut=3 seen=3
+2026-11-09T09:52:06.719363Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=4 cut=4
+2026-11-09T09:52:06.722872Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=159
+2026-11-09T09:52:07.696539Z DEBUG wsnet_session::engine: issued a proof round round=5 cut=4 seen=4
+2026-11-09T09:52:07.727238Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=5 cut=5
+2026-11-09T09:52:07.731100Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=161
+2026-11-09T09:52:08.946181Z DEBUG wsnet_session::engine: issued a proof round round=6 cut=5 seen=5
+2026-11-09T09:52:08.977501Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=6 cut=6
+2026-11-09T09:52:08.979972Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=163
+2026-11-09T09:52:09.444960Z DEBUG wsnet_node::hub: stream is ready stream=5
+2026-11-09T09:52:09.946140Z DEBUG wsnet_session::engine: issued a proof round round=7 cut=6 seen=6
+2026-11-09T09:52:09.983144Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:09.985781Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:09.987940Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:09.988690Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=7 cut=7
+2026-11-09T09:52:09.990058Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:09.994381Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:09.996434Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:09.998710Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.000425Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=232
+2026-11-09T09:52:10.001165Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.007398Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.003203Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=233
+2026-11-09T09:52:10.009586Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.013417Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.015177Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.017032Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.018739Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.020819Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.022694Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.024681Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.026479Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.028230Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.031820Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.033748Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.035627Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.037438Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.039489Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.041256Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.042990Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.044680Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.046380Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.049001Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.050792Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.052655Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.054560Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.056364Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.058094Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.059788Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.061484Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.063527Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.065452Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.067604Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.069637Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.071567Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.073466Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.075301Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.076966Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.078860Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.080606Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.082393Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.084164Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.086325Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.088288Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.090240Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.092269Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.094186Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.095819Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.097511Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=5 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.149831Z DEBUG wsnet_node::hub: stream is ready stream=7
+2026-11-09T09:52:10.810211Z DEBUG wsnet_session::engine: a coalesced Progress was refused; its credit stays deferred for the tick stream_id=7 error=control staging refused: ordinary_instance_cap
+2026-11-09T09:52:10.946737Z DEBUG wsnet_session::engine: issued a proof round round=8 cut=7 seen=7
+2026-11-09T09:52:10.978007Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=8 cut=8
+2026-11-09T09:52:10.980850Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=321
+2026-11-09T09:52:10.983130Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=322
+2026-11-09T09:52:11.946301Z DEBUG wsnet_session::engine: issued a proof round round=9 cut=8 seen=8
+2026-11-09T09:52:11.977820Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=9 cut=9
+2026-11-09T09:52:11.980943Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=324
+2026-11-09T09:52:12.963008Z DEBUG wsnet_session::engine: issued a proof round round=10 cut=9 seen=9
+2026-11-09T09:52:12.994243Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=10 cut=10
+2026-11-09T09:52:12.996746Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=326
+2026-11-09T09:52:13.963305Z DEBUG wsnet_session::engine: issued a proof round round=11 cut=10 seen=10
+2026-11-09T09:52:13.995077Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=11 cut=11
+2026-11-09T09:52:13.998273Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=328
+2026-11-09T09:52:14.979467Z DEBUG wsnet_session::engine: issued a proof round round=12 cut=11 seen=11
+2026-11-09T09:52:15.012055Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=12 cut=12
+2026-11-09T09:52:15.015314Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=330
+2026-11-09T09:52:15.445555Z DEBUG wsnet_node::hub: stream is ready stream=9
+2026-11-09T09:52:16.228565Z DEBUG wsnet_session::engine: issued a proof round round=13 cut=12 seen=12
+2026-11-09T09:52:16.478247Z DEBUG wsnet_session::engine: re-sent the outstanding proof round round=13 cut=12 seen=12
+2026-11-09T09:52:17.478870Z DEBUG wsnet_session::engine: re-sent the outstanding proof round round=13 cut=12 seen=12
+2026-11-09T09:52:18.228268Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-09T09:52:18.231029Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=Degraded
+2026-11-09T09:52:18.478868Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-09T09:52:18.481676Z DEBUG wsnet_session::engine: re-sent the outstanding proof round round=13 cut=12 seen=12
+2026-11-09T09:52:18.728655Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-09T09:52:18.978166Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-09T09:52:19.228722Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-09T09:52:19.477969Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-09T09:52:19.480484Z DEBUG wsnet_session::engine: re-sent the outstanding proof round round=13 cut=12 seen=12
+2026-11-09T09:52:19.728472Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-09T09:52:19.978423Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-09T09:52:20.227983Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-09T09:52:20.480765Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-09T09:52:20.483750Z DEBUG wsnet_session::engine: re-sent the outstanding proof round round=13 cut=12 seen=12
+2026-11-09T09:52:20.728974Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-09T09:52:20.993408Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-09T09:52:20.997186Z DEBUG wsnet_session::engine: attestor waits for the carrier to release an earlier cut; no proof can be staged yet held=2
+2026-11-09T09:52:20.999288Z DEBUG wsnet_session::engine: attestor waits for the carrier to release an earlier cut; no proof can be staged yet held=2
+2026-11-09T09:52:21.001399Z DEBUG wsnet_session::engine: attestor waits for the carrier to release an earlier cut; no proof can be staged yet held=2
+2026-11-09T09:52:21.003469Z DEBUG wsnet_session::engine: attestor waits for the carrier to release an earlier cut; no proof can be staged yet held=2
+2026-11-09T09:52:21.005653Z DEBUG wsnet_session::engine: attestor waits for the carrier to release an earlier cut; no proof can be staged yet held=2
+2026-11-09T09:52:21.023330Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=13 cut=13
+2026-11-09T09:52:21.025862Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=341
+2026-11-09T09:52:21.079530Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=13 cut=14
+2026-11-09T09:52:21.082431Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=342
+2026-11-09T09:52:21.244440Z  INFO wsnet_node::hub: the session is proven whole again; back to Ready hub=hub-a
+2026-11-09T09:52:21.247325Z DEBUG wsnet_session::engine: issued a proof round round=14 cut=14 seen=14
+2026-11-09T09:52:21.249285Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=Ready
+2026-11-09T09:52:21.279481Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=14 cut=15
+2026-11-09T09:52:21.282002Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=344
+2026-11-09T09:52:22.244281Z DEBUG wsnet_session::engine: issued a proof round round=15 cut=15 seen=15
+2026-11-09T09:52:22.437804Z DEBUG wsnet_session::engine: attestor waits for the carrier to release an earlier cut; no proof can be staged yet held=2
+2026-11-09T09:52:22.494110Z DEBUG wsnet_session::engine: re-sent the outstanding proof round round=15 cut=15 seen=15
+2026-11-09T09:52:23.500747Z DEBUG wsnet_session::engine: re-sent the outstanding proof round round=15 cut=15 seen=15
+2026-11-09T09:52:24.250037Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-09T09:52:24.253364Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=Degraded
+2026-11-09T09:52:24.500486Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-09T09:52:24.503412Z DEBUG wsnet_session::engine: re-sent the outstanding proof round round=15 cut=15 seen=15
+2026-11-09T09:52:24.750582Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-09T09:52:25.000826Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-09T09:52:25.228385Z  WARN wsnet_node::hub: no control progress; treating the carriers as a black hole hub=hub-a carriers=2
+2026-11-09T09:52:25.250054Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-09T09:52:25.500785Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-09T09:52:25.503517Z DEBUG wsnet_session::engine: re-sent the outstanding proof round round=15 cut=15 seen=15
+2026-11-09T09:52:25.505660Z DEBUG wsnet_node::hub: no uplink-capable carrier; dropping an outbound envelope hub=hub-a
+2026-11-09T09:52:25.749956Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-09T09:52:25.999987Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-09T09:52:26.053799Z DEBUG wsnet_session::engine: attestor waits for the carrier to release an earlier cut; no proof can be staged yet held=2
+2026-11-09T09:52:26.056489Z DEBUG wsnet_session::engine: attestor waits for the carrier to release an earlier cut; no proof can be staged yet held=2
+2026-11-09T09:52:26.079959Z DEBUG wsnet_session::engine: attestor waits for the carrier to release an earlier cut; no proof can be staged yet held=2
+2026-11-09T09:52:26.084240Z DEBUG wsnet_node::hub: no uplink-capable carrier; dropping an outbound envelope hub=hub-a
+2026-11-09T09:52:26.087981Z DEBUG wsnet_node::hub: no uplink-capable carrier; dropping an outbound envelope hub=hub-a
+2026-11-09T09:52:26.234601Z DEBUG wsnet_node::hub: no uplink-capable carrier; dropping an outbound envelope hub=hub-a
+2026-11-09T09:52:26.250160Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-09T09:52:26.437605Z DEBUG wsnet_session::engine: attestor waits for the carrier to release an earlier cut; no proof can be staged yet held=2
+2026-11-09T09:52:26.500235Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-09T09:52:26.503093Z DEBUG wsnet_session::engine: re-sent the outstanding proof round round=15 cut=15 seen=15
+2026-11-09T09:52:26.505272Z DEBUG wsnet_node::hub: no uplink-capable carrier; dropping an outbound envelope hub=hub-a
+2026-11-09T09:52:26.758826Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-09T09:52:26.987998Z DEBUG wsnet_node::hub: carrier bound carrier="post" generation=3
+2026-11-09T09:52:26.990977Z DEBUG wsnet_node::hub: carrier bound carrier="sse" generation=4
+2026-11-09T09:52:26.993515Z  INFO wsnet_node::hub: a replacement carrier is bound; the grace waits for an authenticated receipt hub=hub-a
+2026-11-09T09:52:27.011090Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-09T09:52:27.017156Z DEBUG wsnet_node::http: sse carrier ended
+2026-11-09T09:52:27.017562Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="post" generation=1 uplink_capable=true degraded=true
+2026-11-09T09:52:27.026483Z  INFO wsnet_node::hub: an authenticated record ended the grace; the session recovered hub=hub-a
+2026-11-09T09:52:27.028722Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=15 cut=16
+2026-11-09T09:52:27.031436Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-11-09T09:52:27.040343Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=354
+2026-11-09T09:52:27.042995Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=355
+2026-11-09T09:52:27.045110Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=356
+2026-11-09T09:52:27.047378Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=357
+2026-11-09T09:52:27.260008Z  INFO wsnet_node::hub: the session is proven whole again; back to Ready hub=hub-a
+2026-11-09T09:52:27.263014Z DEBUG wsnet_session::engine: issued a proof round round=16 cut=16 seen=16
+2026-11-09T09:52:27.265240Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=Ready
+2026-11-09T09:52:27.295527Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=16 cut=17
+2026-11-09T09:52:27.298132Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=359
+2026-11-09T09:52:27.300171Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=360
+2026-11-09T09:52:28.261152Z DEBUG wsnet_session::engine: issued a proof round round=17 cut=17 seen=17
+2026-11-09T09:52:28.292024Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=17 cut=18
+2026-11-09T09:52:28.295128Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=361
+2026-11-09T09:52:28.297825Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=362
+2026-11-09T09:52:29.261832Z DEBUG wsnet_session::engine: issued a proof round round=18 cut=18 seen=18
+2026-11-09T09:52:29.293014Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=18 cut=19
+2026-11-09T09:52:29.295849Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=364
+2026-11-09T09:52:29.298062Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=365
+2026-11-09T09:52:30.275476Z DEBUG wsnet_session::engine: issued a proof round round=19 cut=19 seen=19
+2026-11-09T09:52:30.309532Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=19 cut=20
+2026-11-09T09:52:30.312204Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=367
+2026-11-09T09:52:30.314401Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=368
+2026-11-09T09:52:31.275926Z DEBUG wsnet_session::engine: issued a proof round round=20 cut=20 seen=20
+2026-11-09T09:52:31.308073Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=20 cut=21
+2026-11-09T09:52:31.311661Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=370
+2026-11-09T09:52:31.314195Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=371
+2026-11-09T09:52:32.292807Z DEBUG wsnet_session::engine: issued a proof round round=21 cut=21 seen=21
+2026-11-09T09:52:32.324165Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=21 cut=22
+2026-11-09T09:52:32.327976Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=373
+2026-11-09T09:52:32.330635Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=374
+2026-11-09T09:52:33.293992Z DEBUG wsnet_session::engine: issued a proof round round=22 cut=22 seen=22
+2026-11-09T09:52:33.325272Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=22 cut=23
+2026-11-09T09:52:33.328078Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=376
+2026-11-09T09:52:33.330273Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=377
+2026-11-09T09:52:34.187728Z DEBUG wsnet_node::hub: answered a resume hub=hub-a stream_id=9 received_offset=298 resent=2
+2026-11-09T09:52:34.304659Z DEBUG wsnet_session::engine: issued a proof round round=23 cut=23 seen=23
+2026-11-09T09:52:34.345544Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=23 cut=24
+2026-11-09T09:52:34.348362Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=381
+2026-11-09T09:52:34.350608Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=382
+2026-11-09T09:52:35.551684Z DEBUG wsnet_session::engine: issued a proof round round=24 cut=24 seen=24
+2026-11-09T09:52:35.589859Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=24 cut=25
+2026-11-09T09:52:35.593245Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=385
+2026-11-09T09:52:36.552636Z DEBUG wsnet_session::engine: issued a proof round round=25 cut=25 seen=25
+2026-11-09T09:52:36.586078Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=25 cut=26
+2026-11-09T09:52:36.589067Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=387
+2026-11-09T09:52:37.244366Z DEBUG wsnet_node::hub: the session stayed whole for a full grace; the next loss starts its own hub=hub-a
+2026-11-09T09:52:37.555647Z DEBUG wsnet_session::engine: issued a proof round round=26 cut=26 seen=26
+2026-11-09T09:52:37.589670Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=26 cut=27
+2026-11-09T09:52:37.592446Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=389
+2026-11-09T09:52:38.560414Z DEBUG wsnet_session::engine: issued a proof round round=27 cut=27 seen=27
+2026-11-09T09:52:38.594211Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=27 cut=28
+2026-11-09T09:52:38.597368Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=391
+2026-11-09T09:53:48.612272Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=392
+2026-11-09T09:54:45.603117Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=393
+2026-11-09T09:55:48.710611Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=394
+2026-11-09T09:56:33.864439Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=395
+2026-11-09T09:57:47.049112Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=396
+2026-11-09T09:58:50.454312Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=397
+2026-11-09T09:59:36.721400Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=398
+2026-11-09T10:00:38.238010Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=399
+2026-11-09T10:01:24.379875Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=400
+2026-11-09T10:02:19.518504Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=401
+2026-11-09T10:03:15.617574Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=402
+2026-11-09T10:04:13.699299Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=403
+2026-11-09T10:05:11.817103Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=404
+2026-11-09T10:06:17.048506Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=405
+2026-11-09T10:07:03.197051Z  INFO wsnet_node::hub: the authenticated session lifetime expired; reauthentication is required hub=hub-a
+A1_TERMINAL event=driver_end node=local-1 sid=[133, 204, 116, 234, 67, 116, 179, 40, 192, 74, 40, 190, 135, 184, 27, 162] streams=0 live=2 state=Closed at=Instant { t: 4612122396.652555603s }
+2026-11-09T10:07:03.349447Z DEBUG wsnet_node::http: sse carrier ended
+2026-11-09T10:07:04.415590Z DEBUG wsnet_node::http: page-load prefix: / -> 200 OK
+2026-11-09T10:07:04.451848Z DEBUG wsnet_node::http: page-load prefix: /style.css -> 200 OK
+2026-11-09T10:07:04.487234Z DEBUG wsnet_node::http: page-load prefix: /app.js -> 200 OK
+2026-11-09T10:07:04.522825Z DEBUG wsnet_node::http: page-load prefix: /favicon.ico -> 200 OK
+2026-11-09T10:07:04.645979Z DEBUG wsnet_node::hub: carrier bound carrier="post" generation=1
+2026-11-09T10:07:04.648989Z DEBUG wsnet_node::hub: carrier bound carrier="sse" generation=2
+2026-11-09T10:07:04.651496Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-09T10:07:04.654219Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=128
+2026-11-09T10:07:04.656785Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=Binding
+2026-11-09T10:07:04.658835Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=HelloPending
+2026-11-09T10:07:04.723019Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=Ready
+2026-11-09T10:07:04.725750Z DEBUG wsnet_node::hub: hub peer list received hub=hub-a services=0
+2026-11-09T10:07:04.757012Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-09T10:07:04.907653Z DEBUG wsnet_session::engine: issued a proof round round=1 cut=0 seen=0
+2026-11-09T10:07:04.939702Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=1 cut=1
+2026-11-09T10:07:04.942678Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=3
+2026-11-09T10:07:05.914144Z DEBUG wsnet_session::engine: issued a proof round round=2 cut=1 seen=1
+2026-11-09T10:07:05.952123Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=2 cut=2
+2026-11-09T10:07:05.955162Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=5
+2026-11-09T10:07:06.914074Z DEBUG wsnet_session::engine: issued a proof round round=3 cut=2 seen=2
+2026-11-09T10:07:06.949175Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=3 cut=3
+2026-11-09T10:07:06.952162Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=7
+2026-11-09T10:07:07.933728Z DEBUG wsnet_session::engine: issued a proof round round=4 cut=3 seen=3
+2026-11-09T10:07:07.966466Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=4 cut=4
+2026-11-09T10:07:07.969331Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=9
+2026-11-09T10:07:09.181472Z DEBUG wsnet_session::engine: issued a proof round round=5 cut=4 seen=4
+2026-11-09T10:07:09.213368Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=5 cut=5
+2026-11-09T10:07:09.216264Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=11
+2026-11-09T10:07:55.247263Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=12
+2026-11-09T10:08:53.417073Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=13
+2026-11-09T10:09:39.490198Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=14
+2026-11-09T10:10:24.704941Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=15
+2026-11-09T10:11:13.988704Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=16
+2026-11-09T10:12:25.176940Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=17
+2026-11-09T10:13:20.425788Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=18

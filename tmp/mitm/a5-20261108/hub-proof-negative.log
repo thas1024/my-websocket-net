@@ -1,0 +1,32 @@
+   Compiling wsnet-hub v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub)
+   Compiling wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+warning: unused import: `LiabilityPhase`
+  --> crates\wsnet-hub\src\hub.rs:58:44
+   |
+58 |     HelloFields, HelloOkFields, IssueKind, LiabilityPhase, OpenFields, OpenResultFields,
+   |                                            ^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `wsnet-hub` (lib) generated 1 warning (run `cargo fix --lib -p wsnet-hub` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 38.66s
+     Running tests\r2_native_idle.rs (target\debug\deps\r2_native_idle-4b1632a97cb73b38.exe)
+
+running 1 test
+
+thread 'real_node_and_hub_stay_idle_without_proofs_or_supervisor_probes' (8500) panicked at crates\wsnet-node\tests\r2_native_idle.rs:81:13:
+assertion `left == right` failed: Hub challenger ran in Idle
+  left: LiabilityCounters { malformed_total: 0, completed_rounds: 7, expired_rounds: 0, late_rounds: 0, stale_proofs: 0, applied_total: 7, matched_incomplete: 0, unavailable_total: 0, active_debts: 0 }
+ right: LiabilityCounters { malformed_total: 0, completed_rounds: 6, expired_rounds: 0, late_rounds: 0, stale_proofs: 0, applied_total: 6, matched_incomplete: 0, unavailable_total: 0, active_debts: 0 }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test real_node_and_hub_stay_idle_without_proofs_or_supervisor_probes ... FAILED
+
+failures:
+
+failures:
+    real_node_and_hub_stay_idle_without_proofs_or_supervisor_probes
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.57s
+
+error: test failed, to rerun pass `-p wsnet-node --test r2_native_idle`
+NATIVE_EXIT=101

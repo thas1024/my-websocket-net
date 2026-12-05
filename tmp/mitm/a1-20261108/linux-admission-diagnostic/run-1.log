@@ -1,0 +1,319 @@
+   Compiling wsnet-hub v0.2.0 (/root/wsnet-a1-selfcheck-20261108-Mme8hK/source/crates/wsnet-hub)
+   Compiling wsnet-node v0.2.0 (/root/wsnet-a1-selfcheck-20261108-Mme8hK/source/crates/wsnet-node)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 22.32s
+     Running tests/r08_residency_fairness.rs (/root/wsnet-a1-selfcheck-20261108-Mme8hK/target/debug/deps/r08_residency_fairness-2d89e367213723a4)
+
+running 1 test
+test r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline ... [2m2026-11-08T07:40:20.865734Z[0m [34mDEBUG[0m [2mwsnet_hub::hub[0m[2m:[0m session authenticated [3mnode[0m[2m=[0mclient-a [3msession[0m[2m=[0m42373618605c50f45d469c03a2b7e53d
+[2m2026-11-08T07:40:20.867480Z[0m [32m INFO[0m [2mwsnet_hub::hub[0m[2m:[0m Auth candidate won after carrier binding [3mnode[0m[2m=[0mclient-a [3mwinner_attempt[0m[2m=[0mdcd845f022e203fe3758a0e148116bfc [3mgroup[0m[2m=[0mbf18904e546597d88734121ac8363b5e
+[2m2026-11-08T07:40:20.868029Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m carrier bound [3mcarrier[0m[2m=[0m"post" [3mgeneration[0m[2m=[0m1
+[2m2026-11-08T07:40:20.868089Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m carrier bound [3mcarrier[0m[2m=[0m"sse" [3mgeneration[0m[2m=[0m2
+[2m2026-11-08T07:40:20.868449Z[0m [32m INFO[0m [2mwsnet_node::hub[0m[2m:[0m wsnet hub session authenticated [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:20.868817Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m session state changed [3mhub[0m[2m=[0mhub-a [3mstate[0m[2m=[0mBinding
+[2m2026-11-08T07:40:20.868870Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m session state changed [3mhub[0m[2m=[0mhub-a [3mstate[0m[2m=[0mHelloPending
+[2m2026-11-08T07:40:20.871350Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m session state changed [3mhub[0m[2m=[0mhub-a [3mstate[0m[2m=[0mReady
+[2m2026-11-08T07:40:20.871512Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m hub peer list received [3mhub[0m[2m=[0mhub-a [3mservices[0m[2m=[0m0
+[2m2026-11-08T07:40:20.909117Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m0
+[2m2026-11-08T07:40:20.909263Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m1
+[2m2026-11-08T07:40:20.909476Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m stream is ready [3mstream[0m[2m=[0m1
+[2m2026-11-08T07:40:20.912477Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m stream is ready [3mstream[0m[2m=[0m3
+[2m2026-11-08T07:40:20.914966Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m stream is ready [3mstream[0m[2m=[0m5
+[2m2026-11-08T07:40:21.235120Z[0m [34mDEBUG[0m [2mwsnet_hub::hub[0m[2m:[0m a complete node proof was applied atomically [3msession[0m[2m=[0m42373618605c50f45d469c03a2b7e53d [3mround[0m[2m=[0m1 [3mcut[0m[2m=[0m1
+[2m2026-11-08T07:40:21.279063Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m35
+[2m2026-11-08T07:40:21.279238Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m36
+[2m2026-11-08T07:40:21.279392Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m37
+[2m2026-11-08T07:40:21.279512Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m38
+[2m2026-11-08T07:40:21.279628Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m39
+[2m2026-11-08T07:40:21.279751Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m40
+[2m2026-11-08T07:40:21.279874Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m41
+[2m2026-11-08T07:40:21.279992Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m42
+[2m2026-11-08T07:40:21.280113Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m43
+[2m2026-11-08T07:40:21.280231Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m44
+[2m2026-11-08T07:40:21.280351Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m45
+[2m2026-11-08T07:40:21.280468Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m46
+[2m2026-11-08T07:40:21.280588Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m47
+[2m2026-11-08T07:40:21.280706Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m48
+[2m2026-11-08T07:40:21.284527Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m80
+[2m2026-11-08T07:40:21.284667Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m81
+[2m2026-11-08T07:40:21.284777Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m82
+[2m2026-11-08T07:40:21.284895Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m83
+[2m2026-11-08T07:40:21.285014Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m84
+[2m2026-11-08T07:40:21.285160Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m85
+[2m2026-11-08T07:40:21.285359Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m a complete peer proof was applied atomically [3mhub[0m[2m=[0mhub-a [3mround[0m[2m=[0m1 [3mcut[0m[2m=[0m1
+[2m2026-11-08T07:40:21.285511Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m86
+[2m2026-11-08T07:40:21.344671Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m87
+[2m2026-11-08T07:40:21.344845Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m88
+[2m2026-11-08T07:40:21.344964Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m89
+[2m2026-11-08T07:40:21.345075Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m90
+[2m2026-11-08T07:40:21.346083Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m91
+[2m2026-11-08T07:40:21.346190Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m92
+[2m2026-11-08T07:40:21.346287Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m93
+[2m2026-11-08T07:40:21.346384Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m94
+[2m2026-11-08T07:40:21.346487Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m95
+[2m2026-11-08T07:40:21.346599Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m96
+[2m2026-11-08T07:40:21.346709Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m97
+[2m2026-11-08T07:40:21.347461Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m98
+[2m2026-11-08T07:40:21.347603Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m99
+[2m2026-11-08T07:40:21.347728Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m100
+[2m2026-11-08T07:40:21.406371Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m131
+[2m2026-11-08T07:40:21.462206Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m131
+[2m2026-11-08T07:40:21.462373Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m132
+[2m2026-11-08T07:40:21.462490Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m133
+[2m2026-11-08T07:40:21.462619Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m134
+[2m2026-11-08T07:40:21.462748Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m135
+[2m2026-11-08T07:40:21.462874Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m136
+[2m2026-11-08T07:40:21.462994Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m137
+[2m2026-11-08T07:40:21.463117Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m138
+[2m2026-11-08T07:40:21.463232Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m139
+[2m2026-11-08T07:40:21.463346Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m140
+[2m2026-11-08T07:40:21.463464Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m141
+[2m2026-11-08T07:40:21.463584Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m142
+[2m2026-11-08T07:40:21.463699Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m143
+[2m2026-11-08T07:40:21.464106Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m144
+[2m2026-11-08T07:40:21.524120Z[0m [34mDEBUG[0m [2mwsnet_hub::hub[0m[2m:[0m cannot answer Ping [3msession[0m[2m=[0m42373618605c50f45d469c03a2b7e53d [3merror[0m[2m=[0mcontrol staging refused: ordinary_instance_cap [3mownership[0m[2m=[0mLiabilityOwnershipSnapshot { staged_snapshot_instances: 0, staged_ordinary_control_instances: 14, staged_total_instances: 14, queued_control_bytes: 2058, core_live_business_identities: 0, core_live_control_identities: 0, core_business_capacity: 64, core_control_capacity: 16 }
+[2m2026-11-08T07:40:21.545560Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m173
+[2m2026-11-08T07:40:21.545725Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m174
+[2m2026-11-08T07:40:21.545868Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m175
+[2m2026-11-08T07:40:21.545990Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m178
+[2m2026-11-08T07:40:21.546130Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m180
+[2m2026-11-08T07:40:21.546242Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m181
+[2m2026-11-08T07:40:21.546357Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m183
+[2m2026-11-08T07:40:21.546468Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m185
+[2m2026-11-08T07:40:21.546583Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m187
+[2m2026-11-08T07:40:21.546697Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m188
+[2m2026-11-08T07:40:21.546816Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m189
+[2m2026-11-08T07:40:21.546943Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m190
+[2m2026-11-08T07:40:21.547059Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m191
+[2m2026-11-08T07:40:21.547175Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m192
+[2m2026-11-08T07:40:21.602001Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m214
+[2m2026-11-08T07:40:21.602188Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m215
+[2m2026-11-08T07:40:21.602333Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m216
+[2m2026-11-08T07:40:21.602459Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m217
+[2m2026-11-08T07:40:21.602587Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m218
+[2m2026-11-08T07:40:21.602705Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m219
+[2m2026-11-08T07:40:21.603795Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m220
+[2m2026-11-08T07:40:21.604079Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m222
+[2m2026-11-08T07:40:21.729481Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m257
+[2m2026-11-08T07:40:21.729691Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m258
+[2m2026-11-08T07:40:21.733862Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m259
+[2m2026-11-08T07:40:21.734070Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m260
+[2m2026-11-08T07:40:21.734205Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m261
+[2m2026-11-08T07:40:21.734342Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m262
+[2m2026-11-08T07:40:21.734465Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m263
+[2m2026-11-08T07:40:21.734601Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m264
+[2m2026-11-08T07:40:21.734723Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m265
+[2m2026-11-08T07:40:21.734855Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m266
+[2m2026-11-08T07:40:21.734980Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m267
+[2m2026-11-08T07:40:21.735104Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m268
+[2m2026-11-08T07:40:21.735219Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m269
+[2m2026-11-08T07:40:21.735344Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m270
+[2m2026-11-08T07:40:21.810759Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m290
+[2m2026-11-08T07:40:21.810935Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m291
+[2m2026-11-08T07:40:21.811097Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m292
+[2m2026-11-08T07:40:21.811243Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m293
+[2m2026-11-08T07:40:21.811380Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m294
+[2m2026-11-08T07:40:21.811507Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m295
+[2m2026-11-08T07:40:21.811626Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m296
+[2m2026-11-08T07:40:21.811750Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m297
+[2m2026-11-08T07:40:21.813905Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m298
+[2m2026-11-08T07:40:21.814029Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m299
+[2m2026-11-08T07:40:21.814156Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m300
+[2m2026-11-08T07:40:21.814277Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m301
+[2m2026-11-08T07:40:21.814390Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m302
+[2m2026-11-08T07:40:21.916984Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m335
+[2m2026-11-08T07:40:21.917146Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m336
+[2m2026-11-08T07:40:21.917293Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m338
+[2m2026-11-08T07:40:21.917414Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m339
+[2m2026-11-08T07:40:21.917535Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m340
+[2m2026-11-08T07:40:21.917678Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m341
+[2m2026-11-08T07:40:21.917889Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m342
+[2m2026-11-08T07:40:21.918018Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m343
+[2m2026-11-08T07:40:21.918135Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m344
+[2m2026-11-08T07:40:21.918261Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m345
+[2m2026-11-08T07:40:21.918382Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m348
+[2m2026-11-08T07:40:21.918510Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m349
+[2m2026-11-08T07:40:21.918630Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m350
+[2m2026-11-08T07:40:21.918760Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m351
+[2m2026-11-08T07:40:21.918892Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m369
+[2m2026-11-08T07:40:22.010309Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m373
+[2m2026-11-08T07:40:22.012902Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m375
+[2m2026-11-08T07:40:22.013082Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m376
+[2m2026-11-08T07:40:22.013224Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m377
+[2m2026-11-08T07:40:22.154960Z[0m [34mDEBUG[0m [2mwsnet_hub::hub[0m[2m:[0m a complete node proof was applied atomically [3msession[0m[2m=[0m42373618605c50f45d469c03a2b7e53d [3mround[0m[2m=[0m2 [3mcut[0m[2m=[0m2
+[2m2026-11-08T07:40:22.184790Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m463
+[2m2026-11-08T07:40:22.184966Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m464
+[2m2026-11-08T07:40:22.185106Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m465
+[2m2026-11-08T07:40:22.185249Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m466
+[2m2026-11-08T07:40:22.185382Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m467
+[2m2026-11-08T07:40:22.186860Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m468
+[2m2026-11-08T07:40:22.189956Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m469
+[2m2026-11-08T07:40:22.190101Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m470
+[2m2026-11-08T07:40:22.190232Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m471
+[2m2026-11-08T07:40:22.190363Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m472
+[2m2026-11-08T07:40:22.190489Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m473
+[2m2026-11-08T07:40:22.190608Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m474
+[2m2026-11-08T07:40:22.190732Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m475
+[2m2026-11-08T07:40:22.190903Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m476
+[2m2026-11-08T07:40:22.262542Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m498
+[2m2026-11-08T07:40:22.262714Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m499
+[2m2026-11-08T07:40:22.262844Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m500
+[2m2026-11-08T07:40:22.262981Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m501
+[2m2026-11-08T07:40:22.263104Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m502
+[2m2026-11-08T07:40:22.263227Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m503
+[2m2026-11-08T07:40:22.263364Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m504
+[2m2026-11-08T07:40:22.265677Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m505
+[2m2026-11-08T07:40:22.265845Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m506
+[2m2026-11-08T07:40:22.265970Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m507
+[2m2026-11-08T07:40:22.266097Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m508
+[2m2026-11-08T07:40:22.266245Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m509
+[2m2026-11-08T07:40:22.266368Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m510
+[2m2026-11-08T07:40:22.266496Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m511
+[2m2026-11-08T07:40:22.266644Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m518
+[2m2026-11-08T07:40:22.267244Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m a complete peer proof was applied atomically [3mhub[0m[2m=[0mhub-a [3mround[0m[2m=[0m2 [3mcut[0m[2m=[0m2
+[2m2026-11-08T07:40:22.267683Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m520
+[2m2026-11-08T07:40:22.316591Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m522
+[2m2026-11-08T07:40:22.316850Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m523
+[2m2026-11-08T07:40:22.388996Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m536
+[2m2026-11-08T07:40:22.389166Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m537
+[2m2026-11-08T07:40:22.389364Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m538
+[2m2026-11-08T07:40:22.389495Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m539
+[2m2026-11-08T07:40:22.389613Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m540
+[2m2026-11-08T07:40:22.389732Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m541
+[2m2026-11-08T07:40:22.390592Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m542
+[2m2026-11-08T07:40:22.390737Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m543
+[2m2026-11-08T07:40:22.584565Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m609
+[2m2026-11-08T07:40:22.584748Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m610
+[2m2026-11-08T07:40:22.585921Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m611
+[2m2026-11-08T07:40:22.586069Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m612
+[2m2026-11-08T07:40:22.587319Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m613
+[2m2026-11-08T07:40:22.587507Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m614
+[2m2026-11-08T07:40:22.587634Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m615
+[2m2026-11-08T07:40:22.587750Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m616
+[2m2026-11-08T07:40:22.587888Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m617
+[2m2026-11-08T07:40:22.588009Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m618
+[2m2026-11-08T07:40:22.607521Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m619
+[2m2026-11-08T07:40:22.607701Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m620
+[2m2026-11-08T07:40:22.607852Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m621
+[2m2026-11-08T07:40:22.607972Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m622
+[2m2026-11-08T07:40:22.658057Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m650
+[2m2026-11-08T07:40:22.658229Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m651
+[2m2026-11-08T07:40:22.658383Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m652
+[2m2026-11-08T07:40:22.658515Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m653
+[2m2026-11-08T07:40:22.658650Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m654
+[2m2026-11-08T07:40:22.658789Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m655
+[2m2026-11-08T07:40:22.658911Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m656
+[2m2026-11-08T07:40:22.659030Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m657
+[2m2026-11-08T07:40:22.659156Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m658
+[2m2026-11-08T07:40:22.659287Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m659
+[2m2026-11-08T07:40:22.659416Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m660
+[2m2026-11-08T07:40:22.659533Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m661
+[2m2026-11-08T07:40:22.659664Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m662
+[2m2026-11-08T07:40:22.659795Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m663
+[2m2026-11-08T07:40:22.661729Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m669
+[2m2026-11-08T07:40:22.749493Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m677
+[2m2026-11-08T07:40:22.749659Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m678
+[2m2026-11-08T07:40:22.749782Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m679
+[2m2026-11-08T07:40:22.749900Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m680
+[2m2026-11-08T07:40:22.750024Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m681
+[2m2026-11-08T07:40:22.750142Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m682
+[2m2026-11-08T07:40:22.750261Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m683
+[2m2026-11-08T07:40:22.750385Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m684
+[2m2026-11-08T07:40:22.750519Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m685
+[2m2026-11-08T07:40:22.750633Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m686
+[2m2026-11-08T07:40:22.750757Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m687
+[2m2026-11-08T07:40:22.750882Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m688
+[2m2026-11-08T07:40:22.751007Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m689
+[2m2026-11-08T07:40:22.751125Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m690
+[2m2026-11-08T07:40:22.865064Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m717
+[2m2026-11-08T07:40:22.865277Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m718
+[2m2026-11-08T07:40:22.950933Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m757
+[2m2026-11-08T07:40:22.951089Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m758
+[2m2026-11-08T07:40:22.951194Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m759
+[2m2026-11-08T07:40:22.951314Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m760
+[2m2026-11-08T07:40:22.951416Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m761
+[2m2026-11-08T07:40:22.951517Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m762
+[2m2026-11-08T07:40:22.951622Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m763
+[2m2026-11-08T07:40:22.951727Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m764
+[2m2026-11-08T07:40:22.951861Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m765
+[2m2026-11-08T07:40:22.951969Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m766
+[2m2026-11-08T07:40:22.952088Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m767
+[2m2026-11-08T07:40:22.952210Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m768
+[2m2026-11-08T07:40:22.952329Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m769
+[2m2026-11-08T07:40:22.952439Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m770
+[2m2026-11-08T07:40:23.038206Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m797
+[2m2026-11-08T07:40:23.038366Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m798
+[2m2026-11-08T07:40:23.038482Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m799
+[2m2026-11-08T07:40:23.038618Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m800
+[2m2026-11-08T07:40:23.038749Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m801
+[2m2026-11-08T07:40:23.038878Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m802
+[2m2026-11-08T07:40:23.039136Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m803
+[2m2026-11-08T07:40:23.039305Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m808
+[2m2026-11-08T07:40:23.039419Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m809
+[2m2026-11-08T07:40:23.039531Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m810
+[2m2026-11-08T07:40:23.068376Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m817
+[2m2026-11-08T07:40:23.127353Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m823
+[2m2026-11-08T07:40:23.127524Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m825
+[2m2026-11-08T07:40:23.127647Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m826
+[2m2026-11-08T07:40:23.127795Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m827
+[2m2026-11-08T07:40:23.127919Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m828
+[2m2026-11-08T07:40:23.128042Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m830
+[2m2026-11-08T07:40:23.128169Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m831
+[2m2026-11-08T07:40:23.128311Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m834
+[2m2026-11-08T07:40:23.128474Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m835
+[2m2026-11-08T07:40:23.128604Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m836
+[2m2026-11-08T07:40:23.128753Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m837
+[2m2026-11-08T07:40:23.128892Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m838
+[2m2026-11-08T07:40:23.129023Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m839
+[2m2026-11-08T07:40:23.129156Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m840
+[2m2026-11-08T07:40:23.192149Z[0m [34mDEBUG[0m [2mwsnet_hub::hub[0m[2m:[0m a complete node proof was applied atomically [3msession[0m[2m=[0m42373618605c50f45d469c03a2b7e53d [3mround[0m[2m=[0m3 [3mcut[0m[2m=[0m3
+[2m2026-11-08T07:40:23.422595Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m898
+[2m2026-11-08T07:40:23.423850Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m dropped a replayed envelope [3mpacket_no[0m[2m=[0m899
+A1_LINUX_TIMEOUT command=Instant { tv_sec: 4695765, tv_nsec: 404339164 } enqueued_before=Some(Instant { tv_sec: 4695765, tv_nsec: 286264490 }) observed_before=Some(Instant { tv_sec: 4695765, tv_nsec: 300525176 }) enqueued=Some(Instant { tv_sec: 4695765, tv_nsec: 409471642 }) observed=Some(Instant { tv_sec: 4695765, tv_nsec: 300525176 }) ownership=LiabilityOwnershipSnapshot { staged_snapshot_instances: 0, staged_ordinary_control_instances: 0, staged_total_instances: 0, queued_control_bytes: 0, core_live_business_identities: 7, core_live_control_identities: 0, core_business_capacity: 64, core_control_capacity: 16 } lanes=PostLaneCounts { control_requests: 80, data_requests: 37, control_send_errors: 0, data_send_errors: 0, control_retries: 0, data_retries: 0, control_responses_ok: 80, data_responses_ok: 37, control_budget_waits: 0, data_budget_waits: 0, control_fatal_stops: 0, data_fatal_stops: 0, control_fresh_probes: 0, data_fresh_probes: 0, control_retired_park_releases: 0, data_retired_park_releases: 0, control_parked_depth: 0, data_parked_depth: 0, control_parked_peak: 0, data_parked_peak: 0 } state=Ready hub=HubResidency { engine: QueueResidency { data_queued_bytes: 0, control_queued_bytes: 0, flow_granted_bytes: 786432, retransmit_bytes: 231424, reorder_bytes: 0, event_slots_used: 0, event_slots_capacity: 540, streams: 3, max_streams: 256, retransmit_capacity_bytes: 67108864, reorder_capacity_bytes: 67108864 }, session: SessionResidency { post_pending_items: 0, post_pending_bytes: 0, backlog_items: 0, backlog_wire_bytes: 0, stream_slots: 3, downlink_records: 0, downlink_capacity: 256, sse_owner: true, ws_owner: false, downlink_receivers: 1, downlink_max_record_bytes: 98345, data_post_subscribers: 0, control_subscribers: 1, downlink_subscriber_capacity: 15, post_request_body_capacity_bytes: 7340032, preauth_request_body_per_source_bytes: 20971520, physical_starts_accepted: 230, physical_starts_uncertain: 0, physical_starts_not_started: 0, physical_starts_transport_pending: 0, unstarted_bodies_requeued: 0 }, tasks: HubTaskCounts { stream_tasks: 3, recovery_supervisors: 1, carrier_grace_timers: 1 }, websocket_owners: 0, sse_owners: 1 }
+
+thread 'r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline' (261308) panicked at crates/wsnet-node/tests/r08_residency_fairness.rs:1428:13:
+the control Ping was never answered by the peer
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+[2m2026-11-08T07:40:23.522011Z[0m [33m WARN[0m [2mwsnet_node::hub[0m[2m:[0m discarded an envelope that did not authenticate [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.525007Z[0m [33m WARN[0m [2mwsnet_node::hub[0m[2m:[0m discarded an envelope that did not authenticate [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.527816Z[0m [33m WARN[0m [2mwsnet_node::hub[0m[2m:[0m discarded an envelope that did not authenticate [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.529354Z[0m [33m WARN[0m [2mwsnet_node::hub[0m[2m:[0m discarded an envelope that did not authenticate [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.531850Z[0m [33m WARN[0m [2mwsnet_node::hub[0m[2m:[0m discarded an envelope that did not authenticate [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.531887Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m the uplink carrier is gone [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.533207Z[0m [33m WARN[0m [2mwsnet_node::hub[0m[2m:[0m discarded an envelope that did not authenticate [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.533241Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m the uplink carrier is gone [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.533599Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m the uplink carrier is gone [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.536109Z[0m [33m WARN[0m [2mwsnet_node::hub[0m[2m:[0m discarded an envelope that did not authenticate [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.538786Z[0m [33m WARN[0m [2mwsnet_node::hub[0m[2m:[0m discarded an envelope that did not authenticate [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.541676Z[0m [33m WARN[0m [2mwsnet_node::hub[0m[2m:[0m discarded an envelope that did not authenticate [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.543217Z[0m [33m WARN[0m [2mwsnet_node::hub[0m[2m:[0m discarded an envelope that did not authenticate [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.543801Z[0m [33m WARN[0m [2mwsnet_node::hub[0m[2m:[0m discarded an envelope that did not authenticate [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.543853Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m the uplink carrier is gone [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.543886Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m the uplink carrier is gone [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.543913Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m the uplink carrier is gone [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.543941Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m the uplink carrier is gone [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.543974Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m the uplink carrier is gone [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.544000Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m the uplink carrier is gone [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.544022Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m the uplink carrier is gone [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.544054Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m the uplink carrier is gone [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.544104Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m the uplink carrier is gone [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.544145Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m the uplink carrier is gone [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.544185Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m the uplink carrier is gone [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.544231Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m the uplink carrier is gone [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.544267Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m the uplink carrier is gone [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.544302Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m the uplink carrier is gone [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.544339Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m the uplink carrier is gone [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.544385Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m the uplink carrier is gone [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.544418Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m the uplink carrier is gone [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.544452Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m the uplink carrier is gone [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.544482Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m the uplink carrier is gone [3mhub[0m[2m=[0mhub-a
+[2m2026-11-08T07:40:23.544517Z[0m [34mDEBUG[0m [2mwsnet_node::hub[0m[2m:[0m the uplink carrier is gone [3mhub[0m[2m=[0mhub-a
+FAILED
+
+failures:
+
+failures:
+    r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 13 filtered out; finished in 2.69s
+
+error: test failed, to rerun pass `-p wsnet-node --test r08_residency_fairness`

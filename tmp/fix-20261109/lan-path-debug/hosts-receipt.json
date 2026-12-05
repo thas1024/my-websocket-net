@@ -1,0 +1,11 @@
+{
+  "clientPid": 3180,
+  "afterSha256": "6ee96d8cb85ea6499b321d0b33d188c4f6db4e5c37d20cde15081178d7b08ead",
+  "marker": "wsnet-lan-diag-20261109",
+  "beforeSha256": "6ee96d8cb85ea6499b321d0b33d188c4f6db4e5c37d20cde15081178d7b08ead",
+  "modifiedSha256": "7674a6bdf2fe4b9f6ca9576a2f0415fd7457684aec1f872d96cf8a5feb10bed6",
+  "resolvedAddresses": [
+    "192.168.100.71"
+  ],
+  "restored": true
+}

@@ -1,0 +1,7 @@
+2026-11-12T04:40:34.905976Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=wreq-local-hub
+2026-11-12T04:40:34.906475Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=wreq-local-hub candidate_count=2 hedge_after_ms=250 elapsed_ms=334 winner_attempt=87101cb06c632a0ab028263912ff42de loser_cancelled=true
+2026-11-12T04:40:34.929865Z  INFO wsnet_node::node: hub session ready hub=wreq-local-hub
+2026-11-12T04:40:34.930409Z  INFO wsnet_node::node: socks5 listener started listen=127.0.0.1:38834
+2026-11-12T04:40:34.930530Z  INFO wsnet: SOCKS5 listening addr=127.0.0.1:38834
+2026-11-12T04:40:34.930593Z  INFO wsnet: hub session starting hub=wreq-local-hub
+2026-11-12T04:40:34.930965Z  INFO wsnet: control endpoint ready endpoint="wsnet-wreq-http-20261112"

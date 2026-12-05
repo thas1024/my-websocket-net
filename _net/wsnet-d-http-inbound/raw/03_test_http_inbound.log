@@ -1,0 +1,15 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.15s
+     Running tests\http_inbound.rs (target\debug\deps\http_inbound-aeb4992088bfacf6.exe)
+
+running 7 tests
+test a_direct_dial_back_to_the_proxy_itself_is_refused ... ok
+test a_request_without_a_host_header_is_refused ... ok
+test the_direct_fallback_resolves_through_the_configured_dns_servers ... ok
+test a_direct_fallback_dials_an_ip_literal_host_locally ... ok
+test a_tls_client_without_sni_is_refused ... ok
+test a_plain_request_is_proxied_through_the_hub_by_its_host ... ok
+test a_tls_request_is_mitm_terminated_and_re_encrypted_upstream ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.15s
+
+EXIT_CODE=0

@@ -1,0 +1,1424 @@
+{
+  "kind": "original-ClientHello-and-HTTP2-frames-no-nginx-translation",
+  "samples": [
+    {
+      "label": "edge-0",
+      "conn": "c1",
+      "handshake_bytes": 1730,
+      "extension_count": 18,
+      "grease_ciphers": true,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "alpn": [
+        "h2",
+        "http/1.1"
+      ],
+      "ciphers_without_grease": [
+        4865,
+        4866,
+        4867,
+        49195,
+        49199,
+        49196,
+        49200,
+        52393,
+        52392,
+        49171,
+        49172,
+        156,
+        157,
+        47,
+        53
+      ],
+      "extension_set_without_grease": [
+        0,
+        5,
+        10,
+        11,
+        13,
+        16,
+        18,
+        23,
+        27,
+        35,
+        43,
+        45,
+        51,
+        17613,
+        65037,
+        65281
+      ],
+      "groups_without_grease": [
+        4588,
+        29,
+        23,
+        24
+      ],
+      "initial_h2_settings": [
+        [
+          1,
+          65536
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          4,
+          6291456
+        ],
+        [
+          6,
+          262144
+        ]
+      ],
+      "initial_connection_window_increment": 15663105,
+      "initial_header_names": [
+        ":method",
+        ":authority",
+        ":scheme",
+        ":path",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform",
+        "upgrade-insecure-requests",
+        "user-agent",
+        "accept",
+        "sec-fetch-site",
+        "sec-fetch-mode",
+        "sec-fetch-user",
+        "sec-fetch-dest",
+        "accept-encoding",
+        "accept-language",
+        "priority"
+      ],
+      "initial_hpack_bytes": 499,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+      "matches_edge_sample": {
+        "ciphers_without_grease": true,
+        "extension_set_without_grease": true,
+        "groups_without_grease": true,
+        "initial_h2_settings": true,
+        "initial_connection_window_increment": true,
+        "pseudo_header_order": true
+      }
+    },
+    {
+      "label": "edge-ws-0-0",
+      "conn": "c2",
+      "handshake_bytes": 1814,
+      "extension_count": 17,
+      "grease_ciphers": true,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "alpn": [
+        "http/1.1"
+      ],
+      "ciphers_without_grease": [
+        4865,
+        4866,
+        4867,
+        49195,
+        49199,
+        49196,
+        49200,
+        52393,
+        52392,
+        49171,
+        49172,
+        156,
+        157,
+        47,
+        53
+      ],
+      "extension_set_without_grease": [
+        0,
+        5,
+        10,
+        11,
+        13,
+        16,
+        18,
+        23,
+        27,
+        35,
+        43,
+        45,
+        51,
+        65037,
+        65281
+      ],
+      "groups_without_grease": [
+        4588,
+        29,
+        23,
+        24
+      ],
+      "initial_h2_settings": null,
+      "initial_connection_window_increment": null,
+      "initial_header_names": null,
+      "initial_hpack_bytes": null,
+      "user_agent": null
+    },
+    {
+      "label": "edge-ws-0-1",
+      "conn": "c3",
+      "handshake_bytes": 2085,
+      "extension_count": 18,
+      "grease_ciphers": true,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "alpn": [
+        "http/1.1"
+      ],
+      "ciphers_without_grease": [
+        4865,
+        4866,
+        4867,
+        49195,
+        49199,
+        49196,
+        49200,
+        52393,
+        52392,
+        49171,
+        49172,
+        156,
+        157,
+        47,
+        53
+      ],
+      "extension_set_without_grease": [
+        0,
+        5,
+        10,
+        11,
+        13,
+        16,
+        18,
+        23,
+        27,
+        35,
+        41,
+        43,
+        45,
+        51,
+        65037,
+        65281
+      ],
+      "groups_without_grease": [
+        4588,
+        29,
+        23,
+        24
+      ],
+      "initial_h2_settings": null,
+      "initial_connection_window_increment": null,
+      "initial_header_names": null,
+      "initial_hpack_bytes": null,
+      "user_agent": null
+    },
+    {
+      "label": "edge-1",
+      "conn": "c4",
+      "handshake_bytes": 1826,
+      "extension_count": 18,
+      "grease_ciphers": true,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "alpn": [
+        "h2",
+        "http/1.1"
+      ],
+      "ciphers_without_grease": [
+        4865,
+        4866,
+        4867,
+        49195,
+        49199,
+        49196,
+        49200,
+        52393,
+        52392,
+        49171,
+        49172,
+        156,
+        157,
+        47,
+        53
+      ],
+      "extension_set_without_grease": [
+        0,
+        5,
+        10,
+        11,
+        13,
+        16,
+        18,
+        23,
+        27,
+        35,
+        43,
+        45,
+        51,
+        17613,
+        65037,
+        65281
+      ],
+      "groups_without_grease": [
+        4588,
+        29,
+        23,
+        24
+      ],
+      "initial_h2_settings": [
+        [
+          1,
+          65536
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          4,
+          6291456
+        ],
+        [
+          6,
+          262144
+        ]
+      ],
+      "initial_connection_window_increment": 15663105,
+      "initial_header_names": [
+        ":method",
+        ":authority",
+        ":scheme",
+        ":path",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform",
+        "upgrade-insecure-requests",
+        "user-agent",
+        "accept",
+        "sec-fetch-site",
+        "sec-fetch-mode",
+        "sec-fetch-user",
+        "sec-fetch-dest",
+        "accept-encoding",
+        "accept-language",
+        "priority"
+      ],
+      "initial_hpack_bytes": 499,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+      "matches_edge_sample": {
+        "ciphers_without_grease": true,
+        "extension_set_without_grease": true,
+        "groups_without_grease": true,
+        "initial_h2_settings": true,
+        "initial_connection_window_increment": true,
+        "pseudo_header_order": true
+      }
+    },
+    {
+      "label": "edge-ws-1-0",
+      "conn": "c5",
+      "handshake_bytes": 1814,
+      "extension_count": 17,
+      "grease_ciphers": true,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "alpn": [
+        "http/1.1"
+      ],
+      "ciphers_without_grease": [
+        4865,
+        4866,
+        4867,
+        49195,
+        49199,
+        49196,
+        49200,
+        52393,
+        52392,
+        49171,
+        49172,
+        156,
+        157,
+        47,
+        53
+      ],
+      "extension_set_without_grease": [
+        0,
+        5,
+        10,
+        11,
+        13,
+        16,
+        18,
+        23,
+        27,
+        35,
+        43,
+        45,
+        51,
+        65037,
+        65281
+      ],
+      "groups_without_grease": [
+        4588,
+        29,
+        23,
+        24
+      ],
+      "initial_h2_settings": null,
+      "initial_connection_window_increment": null,
+      "initial_header_names": null,
+      "initial_hpack_bytes": null,
+      "user_agent": null
+    },
+    {
+      "label": "edge-ws-1-1",
+      "conn": "c6",
+      "handshake_bytes": 2117,
+      "extension_count": 18,
+      "grease_ciphers": true,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "alpn": [
+        "http/1.1"
+      ],
+      "ciphers_without_grease": [
+        4865,
+        4866,
+        4867,
+        49195,
+        49199,
+        49196,
+        49200,
+        52393,
+        52392,
+        49171,
+        49172,
+        156,
+        157,
+        47,
+        53
+      ],
+      "extension_set_without_grease": [
+        0,
+        5,
+        10,
+        11,
+        13,
+        16,
+        18,
+        23,
+        27,
+        35,
+        41,
+        43,
+        45,
+        51,
+        65037,
+        65281
+      ],
+      "groups_without_grease": [
+        4588,
+        29,
+        23,
+        24
+      ],
+      "initial_h2_settings": null,
+      "initial_connection_window_increment": null,
+      "initial_header_names": null,
+      "initial_hpack_bytes": null,
+      "user_agent": null
+    },
+    {
+      "label": "edge-2",
+      "conn": "c7",
+      "handshake_bytes": 1826,
+      "extension_count": 18,
+      "grease_ciphers": true,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "alpn": [
+        "h2",
+        "http/1.1"
+      ],
+      "ciphers_without_grease": [
+        4865,
+        4866,
+        4867,
+        49195,
+        49199,
+        49196,
+        49200,
+        52393,
+        52392,
+        49171,
+        49172,
+        156,
+        157,
+        47,
+        53
+      ],
+      "extension_set_without_grease": [
+        0,
+        5,
+        10,
+        11,
+        13,
+        16,
+        18,
+        23,
+        27,
+        35,
+        43,
+        45,
+        51,
+        17613,
+        65037,
+        65281
+      ],
+      "groups_without_grease": [
+        4588,
+        29,
+        23,
+        24
+      ],
+      "initial_h2_settings": [
+        [
+          1,
+          65536
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          4,
+          6291456
+        ],
+        [
+          6,
+          262144
+        ]
+      ],
+      "initial_connection_window_increment": 15663105,
+      "initial_header_names": [
+        ":method",
+        ":authority",
+        ":scheme",
+        ":path",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform",
+        "upgrade-insecure-requests",
+        "user-agent",
+        "accept",
+        "sec-fetch-site",
+        "sec-fetch-mode",
+        "sec-fetch-user",
+        "sec-fetch-dest",
+        "accept-encoding",
+        "accept-language",
+        "priority"
+      ],
+      "initial_hpack_bytes": 499,
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+      "matches_edge_sample": {
+        "ciphers_without_grease": true,
+        "extension_set_without_grease": true,
+        "groups_without_grease": true,
+        "initial_h2_settings": true,
+        "initial_connection_window_increment": true,
+        "pseudo_header_order": true
+      }
+    },
+    {
+      "label": "edge-ws-2-0",
+      "conn": "c8",
+      "handshake_bytes": 1782,
+      "extension_count": 17,
+      "grease_ciphers": true,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "alpn": [
+        "http/1.1"
+      ],
+      "ciphers_without_grease": [
+        4865,
+        4866,
+        4867,
+        49195,
+        49199,
+        49196,
+        49200,
+        52393,
+        52392,
+        49171,
+        49172,
+        156,
+        157,
+        47,
+        53
+      ],
+      "extension_set_without_grease": [
+        0,
+        5,
+        10,
+        11,
+        13,
+        16,
+        18,
+        23,
+        27,
+        35,
+        43,
+        45,
+        51,
+        65037,
+        65281
+      ],
+      "groups_without_grease": [
+        4588,
+        29,
+        23,
+        24
+      ],
+      "initial_h2_settings": null,
+      "initial_connection_window_increment": null,
+      "initial_header_names": null,
+      "initial_hpack_bytes": null,
+      "user_agent": null
+    },
+    {
+      "label": "edge-ws-2-1",
+      "conn": "c9",
+      "handshake_bytes": 2053,
+      "extension_count": 18,
+      "grease_ciphers": true,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "alpn": [
+        "http/1.1"
+      ],
+      "ciphers_without_grease": [
+        4865,
+        4866,
+        4867,
+        49195,
+        49199,
+        49196,
+        49200,
+        52393,
+        52392,
+        49171,
+        49172,
+        156,
+        157,
+        47,
+        53
+      ],
+      "extension_set_without_grease": [
+        0,
+        5,
+        10,
+        11,
+        13,
+        16,
+        18,
+        23,
+        27,
+        35,
+        41,
+        43,
+        45,
+        51,
+        65037,
+        65281
+      ],
+      "groups_without_grease": [
+        4588,
+        29,
+        23,
+        24
+      ],
+      "initial_h2_settings": null,
+      "initial_connection_window_increment": null,
+      "initial_header_names": null,
+      "initial_hpack_bytes": null,
+      "user_agent": null
+    },
+    {
+      "label": "wreq-local",
+      "conn": "c10",
+      "handshake_bytes": 1722,
+      "extension_count": 18,
+      "grease_ciphers": true,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "alpn": [
+        "h2",
+        "http/1.1"
+      ],
+      "ciphers_without_grease": [
+        4865,
+        4866,
+        4867,
+        49195,
+        49199,
+        49196,
+        49200,
+        52393,
+        52392,
+        49171,
+        49172,
+        156,
+        157,
+        47,
+        53
+      ],
+      "extension_set_without_grease": [
+        0,
+        5,
+        10,
+        11,
+        13,
+        16,
+        18,
+        23,
+        27,
+        35,
+        43,
+        45,
+        51,
+        17613,
+        65037,
+        65281
+      ],
+      "groups_without_grease": [
+        4588,
+        29,
+        23,
+        24
+      ],
+      "initial_h2_settings": null,
+      "initial_connection_window_increment": null,
+      "initial_header_names": null,
+      "initial_hpack_bytes": null,
+      "user_agent": null
+    },
+    {
+      "label": "wreq-local",
+      "conn": "c11",
+      "handshake_bytes": 1724,
+      "extension_count": 18,
+      "grease_ciphers": true,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "alpn": [
+        "h2",
+        "http/1.1"
+      ],
+      "ciphers_without_grease": [
+        4865,
+        4866,
+        4867,
+        49195,
+        49199,
+        49196,
+        49200,
+        52393,
+        52392,
+        49171,
+        49172,
+        156,
+        157,
+        47,
+        53
+      ],
+      "extension_set_without_grease": [
+        0,
+        5,
+        10,
+        11,
+        13,
+        16,
+        18,
+        23,
+        27,
+        35,
+        43,
+        45,
+        51,
+        17613,
+        65037,
+        65281
+      ],
+      "groups_without_grease": [
+        4588,
+        29,
+        23,
+        24
+      ],
+      "initial_h2_settings": null,
+      "initial_connection_window_increment": null,
+      "initial_header_names": null,
+      "initial_hpack_bytes": null,
+      "user_agent": null
+    },
+    {
+      "label": "wreq-local",
+      "conn": "c12",
+      "handshake_bytes": 1818,
+      "extension_count": 18,
+      "grease_ciphers": true,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "alpn": [
+        "h2",
+        "http/1.1"
+      ],
+      "ciphers_without_grease": [
+        4865,
+        4866,
+        4867,
+        49195,
+        49199,
+        49196,
+        49200,
+        52393,
+        52392,
+        49171,
+        49172,
+        156,
+        157,
+        47,
+        53
+      ],
+      "extension_set_without_grease": [
+        0,
+        5,
+        10,
+        11,
+        13,
+        16,
+        18,
+        23,
+        27,
+        35,
+        43,
+        45,
+        51,
+        17613,
+        65037,
+        65281
+      ],
+      "groups_without_grease": [
+        4588,
+        29,
+        23,
+        24
+      ],
+      "initial_h2_settings": [
+        [
+          1,
+          65536
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          4,
+          6291456
+        ],
+        [
+          6,
+          262144
+        ]
+      ],
+      "initial_connection_window_increment": 15663105,
+      "initial_header_names": [
+        ":method",
+        ":authority",
+        ":scheme",
+        ":path"
+      ],
+      "initial_hpack_bytes": 22,
+      "user_agent": null,
+      "matches_edge_sample": {
+        "ciphers_without_grease": true,
+        "extension_set_without_grease": true,
+        "groups_without_grease": true,
+        "initial_h2_settings": true,
+        "initial_connection_window_increment": true,
+        "pseudo_header_order": true
+      }
+    },
+    {
+      "label": "wreq-local",
+      "conn": "c13",
+      "handshake_bytes": 1786,
+      "extension_count": 18,
+      "grease_ciphers": true,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "alpn": [
+        "h2",
+        "http/1.1"
+      ],
+      "ciphers_without_grease": [
+        4865,
+        4866,
+        4867,
+        49195,
+        49199,
+        49196,
+        49200,
+        52393,
+        52392,
+        49171,
+        49172,
+        156,
+        157,
+        47,
+        53
+      ],
+      "extension_set_without_grease": [
+        0,
+        5,
+        10,
+        11,
+        13,
+        16,
+        18,
+        23,
+        27,
+        35,
+        43,
+        45,
+        51,
+        17613,
+        65037,
+        65281
+      ],
+      "groups_without_grease": [
+        4588,
+        29,
+        23,
+        24
+      ],
+      "initial_h2_settings": [
+        [
+          1,
+          65536
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          4,
+          6291456
+        ],
+        [
+          6,
+          262144
+        ]
+      ],
+      "initial_connection_window_increment": 15663105,
+      "initial_header_names": [
+        ":method",
+        ":authority",
+        ":scheme",
+        ":path"
+      ],
+      "initial_hpack_bytes": 22,
+      "user_agent": null,
+      "matches_edge_sample": {
+        "ciphers_without_grease": true,
+        "extension_set_without_grease": true,
+        "groups_without_grease": true,
+        "initial_h2_settings": true,
+        "initial_connection_window_increment": true,
+        "pseudo_header_order": true
+      }
+    },
+    {
+      "label": "wreq-local",
+      "conn": "c14",
+      "handshake_bytes": 1722,
+      "extension_count": 18,
+      "grease_ciphers": true,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "alpn": [
+        "h2",
+        "http/1.1"
+      ],
+      "ciphers_without_grease": [
+        4865,
+        4866,
+        4867,
+        49195,
+        49199,
+        49196,
+        49200,
+        52393,
+        52392,
+        49171,
+        49172,
+        156,
+        157,
+        47,
+        53
+      ],
+      "extension_set_without_grease": [
+        0,
+        5,
+        10,
+        11,
+        13,
+        16,
+        18,
+        23,
+        27,
+        35,
+        43,
+        45,
+        51,
+        17613,
+        65037,
+        65281
+      ],
+      "groups_without_grease": [
+        4588,
+        29,
+        23,
+        24
+      ],
+      "initial_h2_settings": [
+        [
+          1,
+          65536
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          4,
+          6291456
+        ],
+        [
+          6,
+          262144
+        ]
+      ],
+      "initial_connection_window_increment": 15663105,
+      "initial_header_names": [
+        ":method",
+        ":authority",
+        ":scheme",
+        ":path"
+      ],
+      "initial_hpack_bytes": 22,
+      "user_agent": null,
+      "matches_edge_sample": {
+        "ciphers_without_grease": true,
+        "extension_set_without_grease": true,
+        "groups_without_grease": true,
+        "initial_h2_settings": true,
+        "initial_connection_window_increment": true,
+        "pseudo_header_order": true
+      }
+    },
+    {
+      "label": "wreq-local",
+      "conn": "c15",
+      "handshake_bytes": 1722,
+      "extension_count": 18,
+      "grease_ciphers": true,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "alpn": [
+        "h2",
+        "http/1.1"
+      ],
+      "ciphers_without_grease": [
+        4865,
+        4866,
+        4867,
+        49195,
+        49199,
+        49196,
+        49200,
+        52393,
+        52392,
+        49171,
+        49172,
+        156,
+        157,
+        47,
+        53
+      ],
+      "extension_set_without_grease": [
+        0,
+        5,
+        10,
+        11,
+        13,
+        16,
+        18,
+        23,
+        27,
+        35,
+        43,
+        45,
+        51,
+        17613,
+        65037,
+        65281
+      ],
+      "groups_without_grease": [
+        4588,
+        29,
+        23,
+        24
+      ],
+      "initial_h2_settings": [
+        [
+          1,
+          65536
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          4,
+          6291456
+        ],
+        [
+          6,
+          262144
+        ]
+      ],
+      "initial_connection_window_increment": 15663105,
+      "initial_header_names": [
+        ":method",
+        ":authority",
+        ":scheme",
+        ":path"
+      ],
+      "initial_hpack_bytes": 27,
+      "user_agent": null,
+      "matches_edge_sample": {
+        "ciphers_without_grease": true,
+        "extension_set_without_grease": true,
+        "groups_without_grease": true,
+        "initial_h2_settings": true,
+        "initial_connection_window_increment": true,
+        "pseudo_header_order": true
+      }
+    },
+    {
+      "label": "wreq-local",
+      "conn": "c16",
+      "handshake_bytes": 1710,
+      "extension_count": 17,
+      "grease_ciphers": true,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "alpn": [
+        "http/1.1"
+      ],
+      "ciphers_without_grease": [
+        4865,
+        4866,
+        4867,
+        49195,
+        49199,
+        49196,
+        49200,
+        52393,
+        52392,
+        49171,
+        49172,
+        156,
+        157,
+        47,
+        53
+      ],
+      "extension_set_without_grease": [
+        0,
+        5,
+        10,
+        11,
+        13,
+        16,
+        18,
+        23,
+        27,
+        35,
+        43,
+        45,
+        51,
+        65037,
+        65281
+      ],
+      "groups_without_grease": [
+        4588,
+        29,
+        23,
+        24
+      ],
+      "initial_h2_settings": null,
+      "initial_connection_window_increment": null,
+      "initial_header_names": null,
+      "initial_hpack_bytes": null,
+      "user_agent": null
+    },
+    {
+      "label": "wreq-local",
+      "conn": "c17",
+      "handshake_bytes": 1776,
+      "extension_count": 17,
+      "grease_ciphers": true,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "alpn": [
+        "http/1.1"
+      ],
+      "ciphers_without_grease": [
+        4865,
+        4866,
+        4867,
+        49195,
+        49199,
+        49196,
+        49200,
+        52393,
+        52392,
+        49171,
+        49172,
+        156,
+        157,
+        47,
+        53
+      ],
+      "extension_set_without_grease": [
+        0,
+        5,
+        10,
+        11,
+        13,
+        16,
+        18,
+        23,
+        27,
+        35,
+        43,
+        45,
+        51,
+        65037,
+        65281
+      ],
+      "groups_without_grease": [
+        4588,
+        29,
+        23,
+        24
+      ],
+      "initial_h2_settings": null,
+      "initial_connection_window_increment": null,
+      "initial_header_names": null,
+      "initial_hpack_bytes": null,
+      "user_agent": null
+    },
+    {
+      "label": "wreq-local",
+      "conn": "c18",
+      "handshake_bytes": 1806,
+      "extension_count": 17,
+      "grease_ciphers": true,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "alpn": [
+        "http/1.1"
+      ],
+      "ciphers_without_grease": [
+        4865,
+        4866,
+        4867,
+        49195,
+        49199,
+        49196,
+        49200,
+        52393,
+        52392,
+        49171,
+        49172,
+        156,
+        157,
+        47,
+        53
+      ],
+      "extension_set_without_grease": [
+        0,
+        5,
+        10,
+        11,
+        13,
+        16,
+        18,
+        23,
+        27,
+        35,
+        43,
+        45,
+        51,
+        65037,
+        65281
+      ],
+      "groups_without_grease": [
+        4588,
+        29,
+        23,
+        24
+      ],
+      "initial_h2_settings": null,
+      "initial_connection_window_increment": null,
+      "initial_header_names": null,
+      "initial_hpack_bytes": null,
+      "user_agent": null
+    },
+    {
+      "label": "wreq-local",
+      "conn": "c19",
+      "handshake_bytes": 1742,
+      "extension_count": 17,
+      "grease_ciphers": true,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "alpn": [
+        "http/1.1"
+      ],
+      "ciphers_without_grease": [
+        4865,
+        4866,
+        4867,
+        49195,
+        49199,
+        49196,
+        49200,
+        52393,
+        52392,
+        49171,
+        49172,
+        156,
+        157,
+        47,
+        53
+      ],
+      "extension_set_without_grease": [
+        0,
+        5,
+        10,
+        11,
+        13,
+        16,
+        18,
+        23,
+        27,
+        35,
+        43,
+        45,
+        51,
+        65037,
+        65281
+      ],
+      "groups_without_grease": [
+        4588,
+        29,
+        23,
+        24
+      ],
+      "initial_h2_settings": null,
+      "initial_connection_window_increment": null,
+      "initial_header_names": null,
+      "initial_hpack_bytes": null,
+      "user_agent": null
+    },
+    {
+      "label": "wreq-local",
+      "conn": "c20",
+      "handshake_bytes": 2077,
+      "extension_count": 18,
+      "grease_ciphers": true,
+      "grease_extensions": true,
+      "pq_11ec": true,
+      "alpn": [
+        "http/1.1"
+      ],
+      "ciphers_without_grease": [
+        4865,
+        4866,
+        4867,
+        49195,
+        49199,
+        49196,
+        49200,
+        52393,
+        52392,
+        49171,
+        49172,
+        156,
+        157,
+        47,
+        53
+      ],
+      "extension_set_without_grease": [
+        0,
+        5,
+        10,
+        11,
+        13,
+        16,
+        18,
+        23,
+        27,
+        35,
+        41,
+        43,
+        45,
+        51,
+        65037,
+        65281
+      ],
+      "groups_without_grease": [
+        4588,
+        29,
+        23,
+        24
+      ],
+      "initial_h2_settings": null,
+      "initial_connection_window_increment": null,
+      "initial_header_names": null,
+      "initial_hpack_bytes": null,
+      "user_agent": null
+    }
+  ],
+  "decoded_header_blocks": 20,
+  "profile_gate": "NOT_FULL_R4_ACCEPTANCE",
+  "limitations": [
+    "Browser is actual Edge157; candidate is independently authored observed Edge157 TLS/H2, without wreq-util presets. No ordinary-header or product WS parity claimed.",
+    "Lab leaf is pinned only in throwaway browser; candidate trust and hostname negatives checked separately.",
+    "HTTP2 SETTINGS and ordered header blocks are direct bytes; no original production HPACK claim.",
+    "Length depends on SNI, ECH/GREASE randomness, tickets and profile; JA3 uniqueness is not a pass criterion."
+  ]
+}

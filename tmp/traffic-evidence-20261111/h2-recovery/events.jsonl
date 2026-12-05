@@ -1,0 +1,14 @@
+{"at":1794356189.941,"conn":"h1","event":"native-tls","alpn":"h2"}
+{"at":1794356190.04,"conn":"h1","event":"production-tls","authorized":true,"alpn":"h2"}
+{"at":1794356190.041,"conn":"h1","direction":"C>S","event":"h2-preface"}
+{"at":1794356190.206,"conn":"h2","event":"native-tls","alpn":"h2"}
+{"at":1794356190.299,"conn":"h2","event":"production-tls","authorized":true,"alpn":"h2"}
+{"at":1794356190.299,"conn":"h2","direction":"C>S","event":"h2-preface"}
+{"at":1794356191.345,"event":"injected-transport-close","sockets":3}
+{"at":1794356191.451,"conn":"h3","event":"native-tls","alpn":"h2"}
+{"at":1794356191.452,"conn":"h4","event":"native-tls","alpn":"h2"}
+{"at":1794356191.51,"conn":"h4","event":"production-tls","authorized":true,"alpn":"h2"}
+{"at":1794356191.511,"conn":"h4","direction":"C>S","event":"h2-preface"}
+{"at":1794356191.513,"conn":"h3","event":"production-tls","authorized":true,"alpn":"h2"}
+{"at":1794356191.513,"conn":"h3","direction":"C>S","event":"h2-preface"}
+{"at":1794356194.182,"event":"socket-error","code":"ECONNRESET"}

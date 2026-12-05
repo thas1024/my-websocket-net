@@ -1,0 +1,49 @@
+   Compiling syn v3.0.6
+   Compiling log v0.4.34
+   Compiling slab v0.4.12
+   Compiling tracing-core v0.1.36
+   Compiling tracing v0.1.44
+   Compiling rustls v0.23.45
+   Compiling rustls-webpki v0.103.15
+   Compiling tokio-macros v2.7.2
+   Compiling tokio v1.53.1
+   Compiling serde_derive v1.0.229
+   Compiling futures-macro v0.3.34
+   Compiling serde v1.0.229
+   Compiling futures-util v0.3.34
+   Compiling async-trait v0.1.92
+   Compiling tokio-util v0.7.19
+   Compiling wsnet-routing v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-routing)
+   Compiling tokio-postgres v0.7.18
+   Compiling toml_datetime v0.6.11
+   Compiling serde_spanned v0.6.9
+   Compiling sync_wrapper v1.0.2
+   Compiling hyper v1.11.1
+   Compiling toml_edit v0.22.27
+   Compiling postgres v0.19.14
+   Compiling wsnet-auth-store v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-auth-store)
+   Compiling tungstenite v0.24.0
+   Compiling tokio-rustls v0.26.5
+   Compiling serde_urlencoded v0.7.1
+   Compiling axum-core v0.4.5
+   Compiling wsnet-session v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+   Compiling tokio-tungstenite v0.24.0
+   Compiling toml v0.8.23
+   Compiling hyper-util v0.1.20
+   Compiling tower v0.5.3
+   Compiling axum v0.7.9
+   Compiling wsnet-config v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-config)
+   Compiling wsnet-registry v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-registry)
+   Compiling wsnet-hub v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub)
+   Compiling wsnet-web v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-web)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 31s
+     Running tests\r2_wasm_idle_uplink.rs (target\debug\deps\r2_wasm_idle_uplink-5dc379d3bcb48a73.exe)
+
+running 1 test
+test browser_driver_naturally_enters_idle_and_emits_no_proofs_for_ninety_seconds has been running for over 60 seconds
+BROWSER_IDLE ticks=359 elapsed=90.006497s frames=0
+test browser_driver_naturally_enters_idle_and_emits_no_proofs_for_ninety_seconds ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 95.04s
+
+NATIVE_EXIT=0

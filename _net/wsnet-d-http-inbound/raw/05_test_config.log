@@ -1,0 +1,58 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.30s
+     Running unittests src\lib.rs (target\debug\deps\wsnet_config-bec861fec896d782.exe)
+
+running 44 tests
+test tests::acl_rules_are_compiled_at_load ... ok
+test tests::a_forward_listener_may_ask_the_os_for_its_port ... ok
+test tests::auth_window_bounds_are_enforced ... ok
+test tests::an_empty_server_document_has_no_gate ... ok
+test tests::a_client_entry_carries_its_hubs_gate_key ... ok
+test tests::allow_from_entries_must_be_cidrs ... ok
+test tests::decoy_bounds_are_enforced ... ok
+test tests::design_client_sample_parses ... ok
+test tests::design_server_sample_parses ... ok
+test tests::enrollment_requires_the_gate ... ok
+test tests::every_listed_personality_is_selectable ... ok
+test tests::destinations_are_validated ... ok
+test tests::duplicate_names_and_listeners_are_rejected ... ok
+test tests::listeners_must_be_host_port_with_a_fixed_port ... ok
+test tests::forward_hubs_must_be_declared ... ok
+test tests::inline_secrets_are_rejected ... ok
+test tests::forward_chains_are_validated ... ok
+test tests::minimal_documents_use_defaults ... ok
+test tests::loopback_forms_are_recognised ... ok
+test tests::namespace_suffix_is_validated ... ok
+test tests::nonce_cap_must_fit_the_design_bound ... ok
+test tests::router_rule_chains_are_validated ... ok
+test tests::secret_files_must_be_named ... ok
+test tests::non_loopback_listeners_need_an_allowlist ... ok
+test tests::published_downloads_must_be_plain_unique_names ... ok
+test tests::server_urls_must_be_absolute_http ... ok
+test tests::the_admin_listener_needs_a_key_and_an_allowlist ... ok
+test tests::service_targets_must_be_usable ... ok
+test tests::socks_udp_advertise_is_optional_and_validated ... ok
+test tests::the_client_carrier_defaults_to_auto_and_parses_ws ... ok
+test tests::slug_validity_is_enforced ... ok
+test tests::the_default_profiles_are_the_four_http_shaped_carriers ... ok
+test tests::the_failure_appearance_is_not_configurable ... ok
+test tests::the_decoy_site_must_be_a_personality_this_build_carries ... ok
+test tests::the_portal_can_be_turned_off ... ok
+test tests::the_gate_takes_one_key_source ... ok
+test tests::the_retired_carrier_token_knob_is_refused_loudly ... ok
+test tests::transport_bounds_are_enforced ... ok
+test tests::documents_round_trip_through_toml ... ok
+test tests::the_three_nonce_authorities_are_alternatives ... ok
+test tests::usage_forward_samples_parse ... ok
+test tests::load_from_path_reads_and_validates ... ok
+test tests::usage_acl_sample_parses ... ok
+test tests::udp_bounds_and_opt_in_are_enforced ... ok
+
+test result: ok. 44 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+   Doc-tests wsnet_config
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+EXIT_CODE=0

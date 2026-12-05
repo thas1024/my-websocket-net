@@ -1,0 +1,20 @@
+{
+  "kind": "real-Edge-same-production-paths-H2-header-reference",
+  "requests": [
+    {
+      "path": "/api/events",
+      "method": "POST",
+      "status": 404
+    }
+  ],
+  "limits": [
+    "Edge Chromium reference, not Google Chrome distribution certification",
+    "GET / and /style.css plus browser fetch POST /api/events; POST uses no session authentication and its rejection is expected",
+    "temporary CONNECT TLS observer; not direct ClientHello or passive segmentation"
+  ],
+  "version": "157.0.4341.42",
+  "started": 1794357368.105,
+  "passed": false,
+  "error": "apiRequestContext.get: self-signed certificate; if the root CA is installed locally, try running Node.js with --use-system-ca\nCall log:\n\u001b[2m  - → GET https://wsnet.thas.cc:8443/style.css\u001b[22m\n\u001b[2m    - user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0\u001b[22m\n\u001b[2m    - accept: */*\u001b[22m\n\u001b[2m    - accept-encoding: gzip,deflate,br\u001b[22m\n\u001b[2m    - cookie: sid=4a6e0b4bc165249d48c2a84a6b4b73a1\u001b[22m\n\n    at C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\traffic-evidence-20261111\\browser-h2.cjs:3:1486",
+  "proxyExit": 0
+}

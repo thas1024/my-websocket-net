@@ -1,0 +1,26 @@
+   Compiling wsnet-limits v0.2.0 (/root/wsnet-a1-selfcheck-20261108-XFEHo5/source/crates/wsnet-limits)
+   Compiling wsnet-hub v0.2.0 (/root/wsnet-a1-selfcheck-20261108-XFEHo5/source/crates/wsnet-hub)
+   Compiling wsnet-protocol v0.2.0 (/root/wsnet-a1-selfcheck-20261108-XFEHo5/source/crates/wsnet-protocol)
+   Compiling wsnet-routing v0.2.0 (/root/wsnet-a1-selfcheck-20261108-XFEHo5/source/crates/wsnet-routing)
+   Compiling wsnet-transport v0.2.0 (/root/wsnet-a1-selfcheck-20261108-XFEHo5/source/crates/wsnet-transport)
+   Compiling wsnet-crypto v0.2.0 (/root/wsnet-a1-selfcheck-20261108-XFEHo5/source/crates/wsnet-crypto)
+   Compiling wsnet-auth-store v0.2.0 (/root/wsnet-a1-selfcheck-20261108-XFEHo5/source/crates/wsnet-auth-store)
+   Compiling wsnet-operation v0.2.0 (/root/wsnet-a1-selfcheck-20261108-XFEHo5/source/crates/wsnet-operation)
+   Compiling wsnet-stream v0.2.0 (/root/wsnet-a1-selfcheck-20261108-XFEHo5/source/crates/wsnet-stream)
+   Compiling wsnet-session v0.2.0 (/root/wsnet-a1-selfcheck-20261108-XFEHo5/source/crates/wsnet-session)
+   Compiling wsnet-config v0.2.0 (/root/wsnet-a1-selfcheck-20261108-XFEHo5/source/crates/wsnet-config)
+   Compiling wsnet-socks v0.2.0 (/root/wsnet-a1-selfcheck-20261108-XFEHo5/source/crates/wsnet-socks)
+   Compiling wsnet-registry v0.2.0 (/root/wsnet-a1-selfcheck-20261108-XFEHo5/source/crates/wsnet-registry)
+   Compiling wsnet-forward v0.2.0 (/root/wsnet-a1-selfcheck-20261108-XFEHo5/source/crates/wsnet-forward)
+   Compiling wsnet-site v0.2.0 (/root/wsnet-a1-selfcheck-20261108-XFEHo5/source/crates/wsnet-site)
+   Compiling wsnet-node v0.2.0 (/root/wsnet-a1-selfcheck-20261108-XFEHo5/source/crates/wsnet-node)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 39.95s
+     Running tests/r08_residency_fairness.rs (/root/wsnet-a1-selfcheck-20261108-XFEHo5/target/debug/deps/r08_residency_fairness-2d89e367213723a4)
+
+running 1 test
+test r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline ... R08 CONTROL saturated samples=[ControlSample { enqueue_to_peer: 61.468806ms, command_to_peer: 80.740698ms }, ControlSample { enqueue_to_peer: 3.927854ms, command_to_peer: 52.244487ms }, ControlSample { enqueue_to_peer: 46.194188ms, command_to_peer: 46.294967ms }]
+R08 PACING A=PacedWriteStats { written: 704512, partial_writes: 0, timeouts: 0, window_waits: 488, peak_in_flight: 131072 } B=PacedWriteStats { written: 665600, partial_writes: 0, timeouts: 0, window_waits: 488, peak_in_flight: 131072 }
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 2.21s
+

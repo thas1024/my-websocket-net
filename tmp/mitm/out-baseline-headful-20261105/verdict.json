@@ -1,0 +1,186 @@
+{
+  "sample": "out-baseline-headful-20261105",
+  "role": "baseline",
+  "overall": "证据不足",
+  "counts": {
+    "PASS": 12,
+    "N/A": 2,
+    "UNDETERMINED": 3
+  },
+  "items": [
+    {
+      "id": "V2-1",
+      "view": "②",
+      "name": "越界头名数",
+      "value": 0,
+      "threshold": "== 0",
+      "status": "PASS",
+      "n": 7,
+      "note": ""
+    },
+    {
+      "id": "V2-2",
+      "view": "②",
+      "name": "产品名/常量痕迹",
+      "value": 0,
+      "threshold": "== 0（域名类头除外）",
+      "status": "PASS",
+      "n": 7,
+      "note": ""
+    },
+    {
+      "id": "V2-3",
+      "view": "②",
+      "name": "旧 gate 头 / Bearer 形态",
+      "value": "N/A（仅对 wsnet 会话有意义）",
+      "threshold": "—",
+      "status": "N/A",
+      "n": 7,
+      "note": ""
+    },
+    {
+      "id": "V2-4",
+      "view": "②",
+      "name": "首行头为 host 的比例",
+      "value": 1.0,
+      "threshold": ">= 0.95",
+      "status": "PASS",
+      "n": 7,
+      "note": "top=[('host', 7)]"
+    },
+    {
+      "id": "V2-5",
+      "view": "②",
+      "name": "常见头最低齐备率",
+      "value": 1.0,
+      "threshold": ">= 0.95",
+      "status": "PASS",
+      "n": 7,
+      "note": "{\"sec-ch-ua\": 1.0, \"sec-ch-ua-mobile\": 1.0, \"sec-ch-ua-platform\": 1.0, \"accept-encoding\": 1.0, \"connection\": 1.0}"
+    },
+    {
+      "id": "V2-6",
+      "view": "②",
+      "name": "Cookie 形态（sid + session 证明）",
+      "value": "N/A（浏览器不产生 BindProof）",
+      "threshold": "—",
+      "status": "N/A",
+      "n": 7,
+      "note": ""
+    },
+    {
+      "id": "V1-1",
+      "view": "①",
+      "name": "ClientHello 尺寸中位数 (B)",
+      "value": 2125,
+      "threshold": "每条 1700–2200 B（基线 1790–2125）",
+      "status": "PASS",
+      "n": 3,
+      "note": "sizes=[1790, 2125, 2125]"
+    },
+    {
+      "id": "V1-2",
+      "view": "①",
+      "name": "ClientHello 扩展数",
+      "value": [
+        18,
+        19,
+        19
+      ],
+      "threshold": "每条 16–21（基线 18–19）",
+      "status": "PASS",
+      "n": 3,
+      "note": ""
+    },
+    {
+      "id": "V1-3",
+      "view": "①",
+      "name": "含 GREASE 的 ClientHello 数",
+      "value": "3/3",
+      "threshold": "全部含",
+      "status": "PASS",
+      "n": 3,
+      "note": ""
+    },
+    {
+      "id": "V1-4",
+      "view": "①",
+      "name": "含 PQ (0x11ec) 的 ClientHello 数",
+      "value": "3/3",
+      "threshold": "全部含",
+      "status": "PASS",
+      "n": 3,
+      "note": ""
+    },
+    {
+      "id": "V1-5",
+      "view": "①",
+      "name": "每连接最长静默中位数 (ms)",
+      "value": 59317,
+      "threshold": ">= 10000（基线 59–60 s）",
+      "status": "PASS",
+      "n": 3,
+      "note": "idles=[60002, 59317, 91]"
+    },
+    {
+      "id": "V3-1",
+      "view": "③",
+      "name": "上行记录长度熵 (bit)",
+      "value": 2.646,
+      "threshold": ">= 4.0（N>=100 才可判定）",
+      "status": "UNDETERMINED",
+      "n": 0,
+      "note": "实际 N=10；§3.2 要求先补同量级活跃浏览基线"
+    },
+    {
+      "id": "V3-2",
+      "view": "③",
+      "name": "上行前 3 长度值占比",
+      "value": 0.6,
+      "threshold": "<= 0.60",
+      "status": "PASS",
+      "n": 10,
+      "note": ""
+    },
+    {
+      "id": "V3-3",
+      "view": "③",
+      "name": "POST 请求体去重尺寸数",
+      "value": 0,
+      "threshold": ">= 20",
+      "status": "UNDETERMINED",
+      "n": 0,
+      "note": "C2 主样本为 10"
+    },
+    {
+      "id": "V3-4",
+      "view": "③",
+      "name": "下行 >8000 B 记录数",
+      "value": 1299,
+      "threshold": ">= 1（基线 1299）",
+      "status": "PASS",
+      "n": 1317,
+      "note": ""
+    },
+    {
+      "id": "V3-5",
+      "view": "③",
+      "name": "每连接最大在途请求",
+      "value": 2,
+      "threshold": ">= 2（无逐条锁步）",
+      "status": "PASS",
+      "n": 3,
+      "note": ""
+    },
+    {
+      "id": "V3-6",
+      "view": "③",
+      "name": "重连间隔抖动（窄带外比例）",
+      "value": 0.0,
+      "threshold": ">= 0.40（无稳定 48–50 s 周期，N>=5）",
+      "status": "UNDETERMINED",
+      "n": 0,
+      "note": "重连样本不足 5；gaps=[101346]"
+    }
+  ]
+}

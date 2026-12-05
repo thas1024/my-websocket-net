@@ -1,0 +1,8 @@
+  ok   arm call works before the navigation — {"status":200,"error":null}
+  info  pageshow.persisted = false (automation disables bfcache; scenario covered by design + code review)
+  ok   arm call works again after the restore — {"status":200,"error":null}
+  ok   no "back/forward cache" port error in the console — 1 other console error(s)
+all console errors: [
+ "Failed to load resource: the server responded with a status of 404 (Not Found)"
+]
+E2E OK: bfcache port lifecycle

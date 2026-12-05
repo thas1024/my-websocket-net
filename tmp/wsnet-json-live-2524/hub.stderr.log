@@ -1,0 +1,3 @@
+2026-10-30T03:47:18.995492Z  INFO wsnet::hub: wsnet Hub listening; nginx is expected to terminate TLS in front of this address hub="json-hub" listen=127.0.0.1:61439
+2026-10-30T03:47:18.996648Z  INFO wsnet::hub: the built-in browser client and downloads are served under /portal/ and /download/
+2026-10-30T03:47:23.538877Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=json-live winner_attempt=371a5714c9b45939ef0e0a94703da113 group=12595ea02d602d60e33c79c201864d72

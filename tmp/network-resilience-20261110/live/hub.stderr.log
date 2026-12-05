@@ -1,0 +1,9 @@
+2026-11-10T07:54:47.863450Z  INFO wsnet::hub: wsnet Hub listening; nginx is expected to terminate TLS in front of this address hub="loopback-hub" listen=127.0.0.1:28453
+2026-11-10T07:54:47.866051Z  INFO wsnet::hub: the built-in browser client and downloads are served under /portal/ and /download/
+2026-11-10T07:54:47.868287Z  INFO wsnet::hub: the management page is served here; it is not reachable from the client port address=127.0.0.1:28456
+2026-11-10T07:54:47.869813Z  INFO wsnet_hub::admin: the management page is listening; it is a separate port with a separate credential admin=Some(127.0.0.1:28456)
+2026-11-10T07:54:48.276198Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=loopback-client winner_attempt=e738f01f922e9ad18f4c324b0edc35d3 group=ea23c2ff047870fcea3d4c140f0fb493
+2026-11-10T07:54:48.302480Z  INFO wsnet_hub::hub: Auth loser cancellation processed node=loopback-client winner_attempt=e738f01f922e9ad18f4c324b0edc35d3 cancelled_attempt=cbd47fd5ec81361fec5799351cefaa19
+2026-11-10T07:58:10.063653Z  WARN wsnet_hub::hub: the independent liability proof scope expired session=837d67dfa6076282f057c4e1d2c786f9
+2026-11-10T07:58:12.871595Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=loopback-client winner_attempt=9e1d16be085fcc8a8142053b255722ff group=30169a2553fc324079644c511d618ac0
+2026-11-10T07:58:12.893972Z  INFO wsnet_hub::hub: Auth loser cancellation processed node=loopback-client winner_attempt=9e1d16be085fcc8a8142053b255722ff cancelled_attempt=04f9eb4b6b7d9d7109b2d1c0f53566e3

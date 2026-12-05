@@ -1,0 +1,6 @@
+2026-10-25T13:04:38.635626Z  INFO wsnet::hub: wsnet Hub listening; nginx is expected to terminate TLS in front of this address hub="hub-a" listen=127.0.0.1:18445
+2026-10-25T13:04:38.636618Z  INFO wsnet::hub: the built-in browser client and downloads are served under /portal/ and /download/
+2026-10-25T13:05:36.241890Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=browser-1 winner_attempt=f0d71598c54ee21e95ae075043d3e26e group=4fea5861e269e0ffde7e2941041c3702
+2026-10-25T13:05:48.158805Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=b-2 winner_attempt=844eaf01b26d67f47b4d97fc2e81c8ed group=43a040d7c438babde3101ac46a2a494e
+2026-10-25T13:08:43.428956Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=browser-1 winner_attempt=121f968d217d30aad9d848b2d8fd4122 group=4a95a402b5d38d14e1f534f707cb3517
+2026-10-25T13:08:56.488181Z  INFO wsnet_hub::hub: Auth candidate won after carrier binding node=b-2 winner_attempt=43d62e450355e2b279acbdcbc06b492b group=a11a01e0530c0c33eff8478e9aae5867

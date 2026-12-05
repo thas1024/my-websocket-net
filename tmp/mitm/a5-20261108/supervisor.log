@@ -1,0 +1,16 @@
+   Compiling wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 13.49s
+     Running tests\supervisor.rs (target\debug\deps\supervisor-739c8ecf3b2a87dd.exe)
+
+running 4 tests
+test hub_process_child ... ok
+2026-11-08T04:11:09.616412Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=false
+test a_new_flow_fails_over_to_the_second_hub ... ok
+2026-11-08T04:11:21.821475Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-11-08T04:11:21.822067Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+test a_closed_hub_session_is_re_established_by_the_supervisor ... ok
+test a_dead_hub_is_reconnected_by_the_supervisor ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.13s
+
+NATIVE_EXIT=0

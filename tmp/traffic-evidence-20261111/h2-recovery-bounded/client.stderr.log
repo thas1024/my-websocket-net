@@ -1,0 +1,257 @@
+2026-11-11T00:20:19.163289Z  INFO wsnet: client admin management page listening addr=127.0.0.1:18446
+2026-11-11T00:20:19.279574Z DEBUG wsnet_node::http: page-load prefix: / -> 200 OK
+2026-11-11T00:20:19.309845Z DEBUG wsnet_node::http: page-load prefix: /style.css -> 200 OK
+2026-11-11T00:20:19.340017Z DEBUG wsnet_node::http: page-load prefix: /app.js -> 200 OK
+2026-11-11T00:20:19.370177Z DEBUG wsnet_node::http: page-load prefix: /favicon.ico -> 200 OK
+2026-11-11T00:20:19.513468Z DEBUG wsnet_node::hub: carrier bound carrier="post" generation=1
+2026-11-11T00:20:19.513583Z DEBUG wsnet_node::hub: carrier bound carrier="sse" generation=2
+2026-11-11T00:20:19.514208Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T00:20:19.514250Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=143
+2026-11-11T00:20:19.516315Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=Binding
+2026-11-11T00:20:19.516445Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=HelloPending
+2026-11-11T00:20:19.516491Z DEBUG wsnet_node::hub: hub peer list received hub=hub-a services=0
+2026-11-11T00:20:19.546204Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=Ready
+2026-11-11T00:20:19.546271Z DEBUG wsnet_node::hub: hub peer list received hub=hub-a services=0
+2026-11-11T00:20:19.546295Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=1
+2026-11-11T00:20:19.546305Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=2
+2026-11-11T00:20:19.571474Z  INFO wsnet_node::node: hub session ready hub=hub-a
+2026-11-11T00:20:19.572976Z  INFO wsnet_node::http_inbound: refreshed the HTTP-inbound CA certificate from the existing CA key cert=C:/Users/Administrator/Desktop/workspace/my-websocket-net/runtime-ca/http-inbound-ca.pem
+2026-11-11T00:20:19.573321Z  INFO wsnet_node::node: socks5 listener started listen=127.0.0.1:11080
+2026-11-11T00:20:19.573638Z  INFO wsnet_node::http_inbound: http entry point started listen=127.0.0.1:80
+2026-11-11T00:20:19.573756Z  INFO wsnet_node::http_inbound: https (mitm) entry point started listen=127.0.0.1:443
+2026-11-11T00:20:19.573847Z  INFO wsnet: SOCKS5 listening addr=127.0.0.1:11080
+2026-11-11T00:20:19.573858Z  INFO wsnet: hub session starting hub=hub-a
+2026-11-11T00:20:19.573864Z  INFO wsnet: control endpoint ready endpoint="wsnet-h2-recover-bounded-20261111"
+2026-11-11T00:20:19.573908Z  INFO wsnet::client_admin: the client management page is listening; it is a separate port with a separate credential admin=Some(127.0.0.1:18446)
+2026-11-11T00:20:19.692393Z DEBUG wsnet_node::hub: stream is ready stream=1
+2026-11-11T00:20:19.764576Z DEBUG wsnet_session::engine: issued a proof round round=1 cut=0 seen=0
+2026-11-11T00:20:19.792445Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=1 cut=1
+2026-11-11T00:20:19.792486Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=7
+2026-11-11T00:20:19.792498Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=8
+2026-11-11T00:20:20.766238Z DEBUG wsnet_session::engine: issued a proof round round=2 cut=1 seen=1
+2026-11-11T00:20:20.798745Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=2 cut=2
+2026-11-11T00:20:20.798855Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=37
+2026-11-11T00:20:20.798893Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=38
+2026-11-11T00:20:21.772353Z DEBUG wsnet_session::engine: issued a proof round round=3 cut=2 seen=2
+2026-11-11T00:20:21.818617Z DEBUG wsnet_node::hub: a complete peer proof was applied atomically hub=hub-a round=3 cut=3
+2026-11-11T00:20:21.818659Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=72
+2026-11-11T00:20:21.818672Z DEBUG wsnet_node::hub: dropped a replayed envelope packet_no=73
+2026-11-11T00:20:22.783203Z DEBUG wsnet_session::engine: issued a proof round round=4 cut=3 seen=3
+2026-11-11T00:20:23.034581Z DEBUG wsnet_session::engine: re-sent the outstanding proof round round=4 cut=3 seen=3
+2026-11-11T00:20:23.040626Z DEBUG wsnet_node::http: post carrier was refused; retaining batch status=403 Forbidden
+2026-11-11T00:20:23.121027Z DEBUG wsnet_node::http: post carrier request failed; retaining batch error=error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:20:23.191742Z DEBUG wsnet_node::http: post carrier request failed; retaining batch error=error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:20:23.266774Z DEBUG wsnet_session::engine: attestor waits for the carrier to release an earlier cut; no proof can be staged yet held=2
+2026-11-11T00:20:23.271676Z DEBUG wsnet_node::http: post carrier request failed; retaining batch error=error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:20:23.442384Z DEBUG wsnet_node::http: post carrier request failed; retaining batch error=error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:20:23.522825Z DEBUG wsnet_node::http: post carrier request failed; retaining batch error=error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:20:23.635605Z DEBUG wsnet_node::http: sse carrier ended with a transport error
+2026-11-11T00:20:23.635697Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=false
+2026-11-11T00:20:23.924031Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:23.924423Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:23.959798Z DEBUG wsnet_node::http: post carrier request failed; retaining batch error=error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:20:23.963852Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.004745Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.040189Z DEBUG wsnet_session::engine: re-sent the outstanding proof round round=4 cut=3 seen=3
+2026-11-11T00:20:24.045798Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.087201Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.128020Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.169999Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.211691Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.253202Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.294725Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.336459Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.378030Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.419796Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.461187Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.502734Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.543924Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.585779Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.626764Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.668099Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.709598Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.751165Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.789818Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:24.789876Z DEBUG wsnet_node::hub: session state changed hub=hub-a state=Degraded
+2026-11-11T00:20:24.792116Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.792405Z DEBUG wsnet_node::http: post carrier request failed; retaining batch error=error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:20:24.833637Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.874698Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.915871Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.957828Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:24.998778Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:25.040341Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:25.040440Z DEBUG wsnet_session::engine: re-sent the outstanding proof round round=4 cut=3 seen=3
+2026-11-11T00:20:25.296010Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:25.548118Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:25.801353Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:26.052965Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:26.053088Z DEBUG wsnet_session::engine: re-sent the outstanding proof round round=4 cut=3 seen=3
+2026-11-11T00:20:26.302271Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:26.425841Z DEBUG wsnet_node::http: post carrier request failed; retaining batch error=error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:20:26.553136Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:26.803176Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:26.999740Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:27.053422Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:27.053565Z DEBUG wsnet_session::engine: re-sent the outstanding proof round round=4 cut=3 seen=3
+2026-11-11T00:20:27.302474Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:27.554111Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:27.803182Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:28.052770Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:28.302755Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:28.458761Z DEBUG wsnet_node::http: post carrier request failed; retaining batch error=error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:20:28.553662Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:28.802704Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:29.001265Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.817874503s }) }
+2026-11-11T00:20:29.053819Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:29.302388Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:29.555773Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:29.695796Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.859675503s }) }
+2026-11-11T00:20:29.737394Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.901190203s }) }
+2026-11-11T00:20:29.778876Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.942230903s }) }
+2026-11-11T00:20:29.802734Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:29.835798Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260002.983466103s }) }
+2026-11-11T00:20:29.861015Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260003.024459703s }) }
+2026-11-11T00:20:29.902752Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260003.065674903s }) }
+2026-11-11T00:20:29.943289Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260003.106977103s }) }
+2026-11-11T00:20:29.985224Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260003.148243403s }) }
+2026-11-11T00:20:30.026898Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260003.189471503s }) }
+2026-11-11T00:20:30.060074Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:30.068097Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260003.230762803s }) }
+2026-11-11T00:20:30.109533Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260003.272032803s }) }
+2026-11-11T00:20:30.149746Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260003.312850203s }) }
+2026-11-11T00:20:30.191542Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260003.353926903s }) }
+2026-11-11T00:20:30.231630Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260003.395857503s }) }
+2026-11-11T00:20:30.274508Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260003.437392903s }) }
+2026-11-11T00:20:30.311061Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:30.315654Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260003.478444303s }) }
+2026-11-11T00:20:30.356386Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260003.520160103s }) }
+2026-11-11T00:20:30.398246Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260003.561303003s }) }
+2026-11-11T00:20:30.439147Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260003.602586203s }) }
+2026-11-11T00:20:30.480116Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260003.643925903s }) }
+2026-11-11T00:20:30.493564Z DEBUG wsnet_node::http: post carrier request failed; retaining batch error=error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:20:30.522182Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260003.685607003s }) }
+2026-11-11T00:20:30.560811Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:30.563869Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260003.726465203s }) }
+2026-11-11T00:20:30.611522Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260003.767693503s }) }
+2026-11-11T00:20:30.648724Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260003.809062803s }) }
+2026-11-11T00:20:30.687821Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260003.850650203s }) }
+2026-11-11T00:20:30.727937Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260003.892671903s }) }
+2026-11-11T00:20:30.771446Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260003.934934603s }) }
+2026-11-11T00:20:30.810652Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:30.813251Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260003.976234503s }) }
+2026-11-11T00:20:30.854124Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260004.017517903s }) }
+2026-11-11T00:20:30.894972Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260004.058709403s }) }
+2026-11-11T00:20:30.936900Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260004.100453903s }) }
+2026-11-11T00:20:30.978076Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260004.142934603s }) }
+2026-11-11T00:20:31.021534Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260004.184977003s }) }
+2026-11-11T00:20:31.061388Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:31.062900Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260004.227139903s }) }
+2026-11-11T00:20:31.116687Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260004.269271603s }) }
+2026-11-11T00:20:31.148071Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260004.311061403s }) }
+2026-11-11T00:20:31.189733Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260004.352263203s }) }
+2026-11-11T00:20:31.230140Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260004.394099003s }) }
+2026-11-11T00:20:31.271972Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260004.435279403s }) }
+2026-11-11T00:20:31.311031Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:31.313426Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260004.476387903s }) }
+2026-11-11T00:20:31.354347Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260004.517681703s }) }
+2026-11-11T00:20:31.398625Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260004.559258603s }) }
+2026-11-11T00:20:31.436932Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260004.600071903s }) }
+2026-11-11T00:20:31.477850Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260004.642460903s }) }
+2026-11-11T00:20:31.520397Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260004.683224003s }) }
+2026-11-11T00:20:31.570820Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:31.571170Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260004.725680003s }) }
+2026-11-11T00:20:31.603978Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260004.767543303s }) }
+2026-11-11T00:20:31.650335Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260004.808744703s }) }
+2026-11-11T00:20:31.686527Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260004.850349403s }) }
+2026-11-11T00:20:31.727686Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260004.891640003s }) }
+2026-11-11T00:20:31.769981Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260004.933446103s }) }
+2026-11-11T00:20:31.810813Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260004.975189903s }) }
+2026-11-11T00:20:31.821937Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:31.852778Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260005.016259203s }) }
+2026-11-11T00:20:31.894697Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260005.058096503s }) }
+2026-11-11T00:20:31.936246Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260005.100324103s }) }
+2026-11-11T00:20:31.978461Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260005.141606503s }) }
+2026-11-11T00:20:32.018766Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260005.182839503s }) }
+2026-11-11T00:20:32.060702Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260005.225134203s }) }
+2026-11-11T00:20:32.072259Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:32.103627Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260005.265956003s }) }
+2026-11-11T00:20:32.143782Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260005.307029203s }) }
+2026-11-11T00:20:32.185535Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260005.349310003s }) }
+2026-11-11T00:20:32.232571Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260005.390624903s }) }
+2026-11-11T00:20:32.268249Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260005.432296903s }) }
+2026-11-11T00:20:32.309809Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260005.473725203s }) }
+2026-11-11T00:20:32.321836Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:32.351018Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260005.515348103s }) }
+2026-11-11T00:20:32.392939Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260005.556511903s }) }
+2026-11-11T00:20:32.434372Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260005.598700103s }) }
+2026-11-11T00:20:32.476658Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260005.653213703s }) }
+2026-11-11T00:20:32.526959Z DEBUG wsnet_node::http: post carrier request failed; retaining batch error=error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:20:32.531394Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260006.172414703s }) }
+2026-11-11T00:20:32.572715Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:32.822042Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:33.050212Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260006.176096703s }) }
+2026-11-11T00:20:33.053995Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260006.217093403s }) }
+2026-11-11T00:20:33.071380Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:33.095280Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260006.258800803s }) }
+2026-11-11T00:20:33.137262Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260006.300430103s }) }
+2026-11-11T00:20:33.178546Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260006.341681703s }) }
+2026-11-11T00:20:33.219367Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260006.345561203s }) }
+2026-11-11T00:20:33.223403Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260006.383053403s }) }
+2026-11-11T00:20:33.260691Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260006.424784303s }) }
+2026-11-11T00:20:33.305663Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260006.466375103s }) }
+2026-11-11T00:20:33.321254Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:33.344453Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260006.507158103s }) }
+2026-11-11T00:20:33.385938Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260006.548687003s }) }
+2026-11-11T00:20:33.425724Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260006.590665903s }) }
+2026-11-11T00:20:33.468894Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260006.596925703s }) }
+2026-11-11T00:20:33.475290Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260006.631928703s }) }
+2026-11-11T00:20:33.512749Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260006.673911903s }) }
+2026-11-11T00:20:33.553093Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260006.714920703s }) }
+2026-11-11T00:20:33.576845Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:33.594197Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260006.756411703s }) }
+2026-11-11T00:20:33.637727Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260006.798233303s }) }
+2026-11-11T00:20:33.685860Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260006.839610003s }) }
+2026-11-11T00:20:33.717060Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260006.880668703s }) }
+2026-11-11T00:20:33.758648Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260006.921686803s }) }
+2026-11-11T00:20:33.799549Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260006.963775303s }) }
+2026-11-11T00:20:33.828409Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:33.841856Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.004593403s }) }
+2026-11-11T00:20:33.882870Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.045809603s }) }
+2026-11-11T00:20:33.924572Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.086923603s }) }
+2026-11-11T00:20:33.971647Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.127887303s }) }
+2026-11-11T00:20:34.006394Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.168859303s }) }
+2026-11-11T00:20:34.047593Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.210307903s }) }
+2026-11-11T00:20:34.086929Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:34.088381Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.251164003s }) }
+2026-11-11T00:20:34.128640Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.293001803s }) }
+2026-11-11T00:20:34.172252Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.334772703s }) }
+2026-11-11T00:20:34.213627Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.376304703s }) }
+2026-11-11T00:20:34.254376Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.417791903s }) }
+2026-11-11T00:20:34.296989Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.459377303s }) }
+2026-11-11T00:20:34.337194Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.501153803s }) }
+2026-11-11T00:20:34.337339Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:34.379502Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.542927903s }) }
+2026-11-11T00:20:34.421272Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.584311603s }) }
+2026-11-11T00:20:34.468661Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.625818603s }) }
+2026-11-11T00:20:34.504354Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.666935603s }) }
+2026-11-11T00:20:34.545463Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.708871203s }) }
+2026-11-11T00:20:34.560629Z DEBUG wsnet_node::http: post carrier request failed; retaining batch error=error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:20:34.587126Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.749794903s }) }
+2026-11-11T00:20:34.587252Z DEBUG wsnet_node::hub: the liability proof is past due; refusing new Opens and preserving accepted work hub=hub-a
+2026-11-11T00:20:34.628130Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.791211803s }) }
+2026-11-11T00:20:34.669252Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.832739603s }) }
+2026-11-11T00:20:34.710679Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.874291903s }) }
+2026-11-11T00:20:34.752362Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.915220103s }) }
+2026-11-11T00:20:34.793588Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.956578303s }) }
+2026-11-11T00:20:34.834664Z DEBUG wsnet_node::http: the accounted post batch is not funded yet error=AllowanceExhausted { recheck_at: Some(Instant { t: 4612260007.997779403s }) }
+WSNET_A1_CLOSE_DIAG event=proof_expired side=caller_node callsite=Driver::liability_tick reason=proof_scope_expired round=None now_ms=15376 degraded=true monotonic=Instant { t: 4612260007.961453003s }
+2026-11-11T00:20:34.838019Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+A1_TERMINAL event=give_up node=local-1 sid=[43, 219, 236, 139, 247, 82, 42, 226, 6, 59, 176, 177, 126, 248, 137, 203] streams=1 live=1 carrier_degraded=false state=Degraded source=crates\wsnet-node\src\hub.rs:2427:18 at=Instant { t: 4612260007.961627203s }
+2026-11-11T00:20:34.838232Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+A1_TERMINAL event=driver_end node=local-1 sid=[43, 219, 236, 139, 247, 82, 42, 226, 6, 59, 176, 177, 126, 248, 137, 203] streams=0 live=1 state=Degraded at=Instant { t: 4612260007.961806103s }
+2026-11-11T00:20:35.946147Z DEBUG wsnet_node::http: page-load prefix: / failed: error sending request for url (https://wsnet.thas.cc:8443/)
+2026-11-11T00:20:35.977341Z DEBUG wsnet_node::http: page-load prefix: /style.css failed: error sending request for url (https://wsnet.thas.cc:8443/style.css)
+2026-11-11T00:20:36.009334Z DEBUG wsnet_node::http: page-load prefix: /app.js failed: error sending request for url (https://wsnet.thas.cc:8443/app.js)
+2026-11-11T00:20:36.040610Z DEBUG wsnet_node::http: page-load prefix: /favicon.ico failed: error sending request for url (https://wsnet.thas.cc:8443/favicon.ico)
+2026-11-11T00:20:36.254435Z  WARN wsnet_node::node: hub reconnect failed hub=hub-a error=transport: error sending request for url (https://wsnet.thas.cc:8443/api/events)

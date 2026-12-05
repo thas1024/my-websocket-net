@@ -1,0 +1,58 @@
+{
+  "capture_profile": "active",
+  "workload": "curl SOCKS5 hostname, system TLS verification",
+  "window": [
+    1794354626.538205,
+    1794354746.7943316
+  ],
+  "metrics": [
+    {
+      "id": "V3-1",
+      "status": "DEFERRED",
+      "observed_uplink_tls_entropy_bits": 6.196737208668743,
+      "N": 1758,
+      "reason": "P0-prime comparable browser calibration remains incomplete; no threshold changed"
+    },
+    {
+      "id": "V3-2",
+      "status": "PASS",
+      "value": 0.34015927189988626,
+      "threshold": "<=0.60",
+      "unit": "uplink TLS record lengths",
+      "N": 1758
+    },
+    {
+      "id": "V3-3",
+      "status": "PASS",
+      "value": 353,
+      "threshold": ">=20",
+      "unit": "distinct complete POST body lengths",
+      "N": 776
+    },
+    {
+      "id": "V3-4",
+      "status": "PASS",
+      "value": {
+        "records_over_5120": 770,
+        "bytes": 8977451,
+        "peak": 16401
+      },
+      "threshold": ">=6 records over5120, sum>=102400, peak>=8000",
+      "unit": "downlink TLS record lengths",
+      "N": 3274
+    }
+  ],
+  "post_body_entropy_bits_observed": 7.890144095421183,
+  "whole_R3": "NOT_CLOSED",
+  "limits": [
+    "POST body entropy is not TLS record entropy",
+    "no cross-window or cross-profile PASS aggregation",
+    "H2 concurrency is audited separately from original HEADERS; no natural reconnect samples manufactured"
+  ],
+  "inputs_sha256": {
+    "business-curl-v2.json": "f10f1493b8ae662fc9ec10935b17e3f93f7945545a3e636107120c6eb4e94c74",
+    "tls-metrics.json": "131a496d2a967809dc8d3e4cd379db52ffffef7fb1568aff26bd466675466401",
+    "request-audit.json": "55663d1a13f170c30f8ff01db0c7d56b322e6aff79efa8b3be614124cc04f14a"
+  },
+  "script_sha256": "912aab762c4d0e516900d29598808dd1e156cee8a208a4fdb00d354e8408ebf9"
+}

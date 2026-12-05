@@ -1,0 +1,7 @@
+{"name": "node-lib", "args": ["cargo", "test", "--locked", "--offline", "-j2", "-p", "wsnet-node", "--lib"], "native": 0, "seconds": 137.927, "source_unchanged": true}
+{"name": "serial-tls_front", "args": ["cargo", "test", "--locked", "--offline", "-j2", "-p", "wsnet-node", "--test", "tls_front"], "native": 0, "seconds": 24.138, "source_unchanged": true}
+{"name": "serial-ws_carrier", "args": ["cargo", "test", "--locked", "--offline", "-j2", "-p", "wsnet-node", "--test", "ws_carrier"], "native": 0, "seconds": 17.722, "source_unchanged": true}
+{"name": "serial-recovery", "args": ["cargo", "test", "--locked", "--offline", "-j2", "-p", "wsnet-node", "--test", "recovery"], "native": 0, "seconds": 51.972, "source_unchanged": true}
+{"name": "serial-carrier_grace", "args": ["cargo", "test", "--locked", "--offline", "-j2", "-p", "wsnet-node", "--test", "carrier_grace"], "native": 0, "seconds": 22.553, "source_unchanged": true}
+{"name": "serial-post_lanes", "args": ["cargo", "test", "--locked", "--offline", "-j2", "-p", "wsnet-node", "--test", "post_lanes"], "native": 0, "seconds": 11.088, "source_unchanged": true}
+{"name": "serial-supervisor", "args": ["cargo", "test", "--locked", "--offline", "-j2", "-p", "wsnet-node", "--test", "supervisor"], "native": 0, "seconds": 26.826, "source_unchanged": false}

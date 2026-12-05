@@ -1,0 +1,1 @@
+{"passed":false,"error":"AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n'closed' !== 'ready'\n\n    at C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\portal-production-20261110\\run.cjs:16:40"}

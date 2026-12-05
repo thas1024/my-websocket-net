@@ -1,0 +1,28 @@
+2026-11-11T00:20:37.222057Z  INFO wsnet: client admin management page listening addr=127.0.0.1:18446
+2026-11-11T00:20:37.567151Z  WARN wsnet_node::node: hub session unavailable hub=hub-a error=transport: error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:20:37.567286Z ERROR wsnet: the node did not start; serving the management page only so the configuration can be repaired error=transport: error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:20:37.567334Z  INFO wsnet::client_admin: the client management page is listening; it is a separate port with a separate credential admin=Some(127.0.0.1:18446)
+2026-11-11T00:20:38.906232Z  WARN wsnet_node::node: hub reconnect failed hub=hub-a error=transport: error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:20:42.356078Z  WARN wsnet_node::node: hub reconnect failed hub=hub-a error=transport: error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:20:47.741515Z  WARN wsnet_node::node: hub reconnect failed hub=hub-a error=transport: error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:20:57.135751Z  WARN wsnet_node::node: hub reconnect failed hub=hub-a error=transport: error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:21:13.500822Z  WARN wsnet_node::node: hub reconnect failed hub=hub-a error=transport: error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:21:47.980966Z  WARN wsnet_node::node: hub reconnect failed hub=hub-a error=transport: error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:22:19.389329Z  WARN wsnet_node::node: hub reconnect failed hub=hub-a error=transport: error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:22:51.728899Z  WARN wsnet_node::node: hub reconnect failed hub=hub-a error=transport: error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:23:28.154574Z  WARN wsnet_node::node: hub reconnect failed hub=hub-a error=transport: error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:24:04.667201Z  WARN wsnet_node::node: hub reconnect failed hub=hub-a error=transport: error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:24:37.122529Z  WARN wsnet_node::node: hub reconnect failed hub=hub-a error=transport: error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:25:07.513043Z  WARN wsnet_node::node: hub reconnect failed hub=hub-a error=transport: error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:25:39.997715Z  WARN wsnet_node::node: hub reconnect failed hub=hub-a error=transport: error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:26:13.447312Z  WARN wsnet_node::node: hub reconnect failed hub=hub-a error=transport: error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:26:45.148315Z  WARN wsnet_node::node: hub reconnect failed hub=hub-a error=transport: error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:27:21.721064Z  WARN wsnet_node::node: hub reconnect failed hub=hub-a error=transport: error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:27:52.145793Z  WARN wsnet_node::node: hub reconnect failed hub=hub-a error=transport: error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:28:26.756313Z  WARN wsnet_node::node: hub reconnect failed hub=hub-a error=transport: error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:28:57.097561Z  WARN wsnet_node::node: hub reconnect failed hub=hub-a error=transport: error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:29:31.443098Z  WARN wsnet_node::node: hub reconnect failed hub=hub-a error=transport: error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:30:09.016214Z  WARN wsnet_node::node: hub reconnect failed hub=hub-a error=transport: error sending request for url (https://wsnet.thas.cc:8443/api/events)
+2026-11-11T00:30:43.318185Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T00:30:43.318274Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=129
+2026-11-11T00:30:43.362274Z  INFO wsnet_node::node: hub session re-established hub=hub-a

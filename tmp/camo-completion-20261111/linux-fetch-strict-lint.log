@@ -1,0 +1,43 @@
+    Checking wsnet-limits v0.2.0 (/root/wsnet-fetch-headers-20261111/source/crates/wsnet-limits)
+   Compiling wsnet-hub v0.2.0 (/root/wsnet-fetch-headers-20261111/source/crates/wsnet-hub)
+    Checking wsnet-protocol v0.2.0 (/root/wsnet-fetch-headers-20261111/source/crates/wsnet-protocol)
+    Checking wsnet-routing v0.2.0 (/root/wsnet-fetch-headers-20261111/source/crates/wsnet-routing)
+    Checking wsnet-transport v0.2.0 (/root/wsnet-fetch-headers-20261111/source/crates/wsnet-transport)
+    Checking wsnet-stream v0.2.0 (/root/wsnet-fetch-headers-20261111/source/crates/wsnet-stream)
+    Checking wsnet-crypto v0.2.0 (/root/wsnet-fetch-headers-20261111/source/crates/wsnet-crypto)
+    Checking wsnet-auth-store v0.2.0 (/root/wsnet-fetch-headers-20261111/source/crates/wsnet-auth-store)
+    Checking wsnet-operation v0.2.0 (/root/wsnet-fetch-headers-20261111/source/crates/wsnet-operation)
+    Checking wsnet-config v0.2.0 (/root/wsnet-fetch-headers-20261111/source/crates/wsnet-config)
+    Checking wsnet-session v0.2.0 (/root/wsnet-fetch-headers-20261111/source/crates/wsnet-session)
+    Checking wsnet-registry v0.2.0 (/root/wsnet-fetch-headers-20261111/source/crates/wsnet-registry)
+    Checking wsnet-socks v0.2.0 (/root/wsnet-fetch-headers-20261111/source/crates/wsnet-socks)
+    Checking wsnet-forward v0.2.0 (/root/wsnet-fetch-headers-20261111/source/crates/wsnet-forward)
+    Checking wsnet-site v0.2.0 (/root/wsnet-fetch-headers-20261111/source/crates/wsnet-site)
+    Checking wsnet-node v0.2.0 (/root/wsnet-fetch-headers-20261111/source/crates/wsnet-node)
+error: variables can be used directly in the `format!` string
+   --> crates/wsnet-node/tests/r08_residency_fairness.rs:349:17
+    |
+349 | /                 assert!(
+350 | |                     tokio::time::Instant::now() < deadline,
+351 | |                     "the {label} flow was never admitted inside the bounded budget: {:?}",
+352 | |                     last_refusal
+353 | |                 );
+    | |_________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#uninlined_format_args
+    = note: `-D clippy::uninlined-format-args` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::uninlined_format_args)]`
+
+error: variables can be used directly in the `format!` string
+   --> crates/wsnet-node/tests/r08_residency_fairness.rs:359:5
+    |
+359 | /     panic!(
+360 | |         "the {label} flow was still refused after {ATTEMPTS} bounded attempts: {:?}",
+361 | |         last_refusal
+362 | |     )
+    | |_____^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#uninlined_format_args
+
+error: could not compile `wsnet-node` (test "r08_residency_fairness") due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...

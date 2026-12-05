@@ -1,0 +1,199 @@
+##########################################################################
+# 分析目录: p0prime-20261111/raw
+##########################################################################
+
+[0] 规模 / 连接 / 时间
+ wire 行=7747  http 行=204  clienthello=2  tls=4
+ wire 连接: ['c1', 'c2', 'c3']
+ t 范围 99.0 .. 302027.0 ms  (301.9 s)
+
+[1] ClientHello / TLS 协商 (被动旁路可见)
+  c2  sni=wsnet.thas.cc    alpn=h2,http/1.1      ext数=18 ext顺序=[14906, 35, 45, 65281, 13, 51, 16, 11, 18, 5, 0, 23, 10, 27, 43, 17613, 65037, 39578]
+  c3  sni=wsnet.thas.cc    alpn=h2,http/1.1      ext数=19 ext顺序=[19018, 16, 27, 65281, 35, 45, 13, 11, 17613, 65037, 43, 10, 0, 5, 18, 51, 23, 23130, 41]
+  唯一 JA3-md5 数: 2 / 2
+  扩展顺序种类: 2   扩展集合种类: 2   密码套件种类: 2
+  密码套件: ['0x2a2a', '0x1301', '0x1302', '0x1303', '0xc02b', '0xc02f', '0xc02c', '0xc030', '0xcca9', '0xcca8', '0xc013', '0xc014', '0x009c', '0x009d', '0x002f', '0x0035']
+  supported_groups: ['0x8a8a', '0x11ec', '0x001d', '0x0017', '0x0018']  sigalgs数=12  supported_versions=['0xcaca', '0x0304', '0x0303']  key_share_groups=['0x8a8a', '0x11ec', '0x001d']
+  含 GREASE(0x0a0a 类) 套件: True
+  含 PQ 组 (0x11ec X25519MLKEM768): True
+  hello-c2.bin  1822 bytes
+  hello-c3.bin  2061 bytes
+  tls.jsonl 协商:
+    m1 TLSv1.3 TLS_AES_256_GCM_SHA384 alpn=http/1.1 client_cert=False
+    m1 upstream authorized=True ver=TLSv1.3 cipher=TLS_AES_256_GCM_SHA384 subject=*.thas.cc issuer=Let's Encrypt
+    m2 TLSv1.3 TLS_AES_256_GCM_SHA384 alpn=http/1.1 client_cert=False
+    m2 upstream authorized=True ver=TLSv1.3 cipher=TLS_AES_256_GCM_SHA384 subject=*.thas.cc issuer=Let's Encrypt
+
+[2] TLS 记录层 (被动旁路可见: 尺寸/方向/节奏)
+  记录类型计数: {('C>S', 'handshake'): 2, ('S>C', 'handshake'): 2, ('S>C', 'change_cipher_spec'): 2, ('S>C', 'application_data'): 3966, ('C>S', 'change_cipher_spec'): 2, ('C>S', 'application_data'): 53}
+  c1  存活-1000000000000000.0s 记录字节 up=       0 dn=       0 比=0.00 | app记录 up=   0 dn=   0
+  c2  存活  60.2s 记录字节 up=    3306 dn=    6504 比=0.51 | app记录 up=   3 dn=   9
+  c3  存活 293.7s 记录字节 up=   47572 dn=64163384 比=0.00 | app记录 up=  50 dn=3957
+  合计记录字节 up=50878 dn=64169888 比=0.00
+  C>S app记录 n=53 min=69 max=949 mean=886.7 median=949.0 熵=1.07 bit 唯一=7
+    top10: [(949, 44), (770, 3), (69, 2), (742, 1), (672, 1), (655, 1), (720, 1)]
+    前3值占比=92%  >8000B记录=0
+  S>C app记录 n=3966 min=19 max=16401 mean=16179.4 median=16401.0 熵=0.14 bit 唯一=13
+    top10: [(16401, 3906), (2016, 44), (2683, 3), (38, 2), (69, 2), (282, 2), (367, 1), (96, 1), (2103, 1), (2037, 1)]
+    前3值占比=100%  >8000B记录=3906
+  C>S 相邻间隔: min=2 max=9686 median=5776  >2000ms个数=46
+  每秒 C>S app记录数(前294秒): [7, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1]
+  每连接最长静默(相邻记录间隔):
+    c2  max_idle=60003 ms  (>2000ms个数=1)
+    c3  max_idle=9644 ms  (>2000ms个数=43)
+
+[3] HTTP 概览 (可解密中间盒可见)
+  请求=51 响应=51
+  method+path: [(('GET', '/'), 45), (('GET', '/download/wsnet'), 3), (('GET', '/style.css'), 1), (('GET', '/app.js'), 1), (('GET', '/favicon.ico'), 1)]
+  状态码: [(200, 51)]
+  按连接请求数: [('m2', 49), ('m1', 2)]
+
+[4] 'wsnet' 字面量扫描 (头名/头值/请求行/响应行)
+  UA 含 wsnet: 0 条 []
+  头名含 wsnet: 0 条 []
+  请求/响应行含 wsnet: 3 条 [(17, 'GET /download/wsnet HTTP/1.1'), (81, 'GET /download/wsnet HTTP/1.1'), (145, 'GET /download/wsnet HTTP/1.1')]
+  头值含 wsnet 且非 Host/Referer/Origin/Location: 3 条 [(19, 'content-disposition', 'attachment; filename="wsnet-x86_64-unknown-linux-gnu"'), (83, 'content-disposition', 'attachment; filename="wsnet-x86_64-unknown-linux-gnu"'), (147, 'content-disposition', 'attachment; filename="wsnet-x86_64-unknown-linux-gnu"')]
+  头值含 wsnet 且属 Host/Referer/Origin/Location(域名,属站名): 57 条, 样例=[(1, 'host', 'wsnet.thas.cc:20432')]
+  server 响应头值: [('openresty', 51)]
+  4xx/5xx 响应数=0 (响应体文本不被 proxy.mjs 记录, 故错误页 wsnet 字样无法从本日志判定)
+
+[5] 请求头名集合 / 顺序 / 浏览器标准头
+  全部请求头名(出现次数/请求数=51):
+    host                         51/51
+    connection                   51/51
+    sec-ch-ua                    51/51
+    sec-ch-ua-mobile             51/51
+    sec-ch-ua-platform           51/51
+    user-agent                   51/51
+    accept                       51/51
+    sec-fetch-site               51/51
+    sec-fetch-mode               51/51
+    sec-fetch-dest               51/51
+    accept-encoding              51/51
+    accept-language              51/51
+    cookie                       50/51
+    upgrade-insecure-requests    45/51
+    sec-fetch-user               45/51
+    cache-control                44/51
+    if-none-match                44/51
+    if-modified-since            44/51
+    referer                      6/51
+    authorization                3/51
+  落在浏览器标准头集合之外的头名: 无
+  首行头字段分布: [('host', 51)]
+  头顺序样本(每路径取第1条):
+    /                ['host', 'connection', 'sec-ch-ua', 'sec-ch-ua-mobile', 'sec-ch-ua-platform', 'upgrade-insecure-requests', 'user-agent', 'accept', 'sec-fetch-site', 'sec-fetch-mode', 'sec-fetch-user', 'sec-fetch-dest', 'accept-encoding', 'accept-language']
+    /style.css       ['host', 'connection', 'sec-ch-ua-platform', 'user-agent', 'sec-ch-ua', 'sec-ch-ua-mobile', 'accept', 'sec-fetch-site', 'sec-fetch-mode', 'sec-fetch-dest', 'referer', 'accept-encoding', 'accept-language', 'cookie']
+    /app.js          ['host', 'connection', 'sec-ch-ua-platform', 'user-agent', 'sec-ch-ua', 'sec-ch-ua-mobile', 'accept', 'sec-fetch-site', 'sec-fetch-mode', 'sec-fetch-dest', 'referer', 'accept-encoding', 'accept-language', 'cookie']
+    /favicon.ico     ['host', 'connection', 'sec-ch-ua-platform', 'user-agent', 'sec-ch-ua', 'sec-ch-ua-mobile', 'accept', 'sec-fetch-site', 'sec-fetch-mode', 'sec-fetch-dest', 'referer', 'accept-encoding', 'accept-language', 'cookie']
+    /download/wsnet  ['host', 'connection', 'sec-ch-ua-platform', 'authorization', 'user-agent', 'sec-ch-ua', 'sec-ch-ua-mobile', 'accept', 'sec-fetch-site', 'sec-fetch-mode', 'sec-fetch-dest', 'referer', 'accept-encoding', 'accept-language', 'cookie']
+
+[6] UA 与 sec-fetch 组合
+  UA 值: [('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0', 51)]
+  host 值: [('wsnet.thas.cc:20432', 51)]
+  GET / 次数=45  时刻/连接=[(1190, 'm1'), (5682, 'm2'), (10567, 'm2'), (18246, 'm2'), (24041, 'm2'), (33720, 'm2'), (38128, 'm2'), (45310, 'm2'), (50203, 'm2'), (57894, 'm2'), (63669, 'm2'), (73355, 'm2'), (77737, 'm2'), (84913, 'm2'), (89791, 'm2'), (97470, 'm2'), (106881, 'm2'), (116562, 'm2'), (120936, 'm2'), (128109, 'm2'), (132989, 'm2'), (140666, 'm2'), (146442, 'm2'), (156119, 'm2'), (160497, 'm2'), (167693, 'm2'), (172576, 'm2'), (180257, 'm2'), (186046, 'm2'), (195725, 'm2'), (200104, 'm2'), (210920, 'm2'), (215795, 'm2'), (223494, 'm2'), (229276, 'm2'), (238958, 'm2'), (243342, 'm2'), (250519, 'm2'), (255404, 'm2'), (263080, 'm2'), (268862, 'm2'), (278534, 'm2'), (282915, 'm2'), (290096, 'm2'), (294973, 'm2')]
+    GET / t=1190 conn=m1 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=False
+    GET / t=5682 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=10567 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=18246 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=24041 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=33720 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=38128 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=45310 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=50203 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=57894 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=63669 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=73355 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=77737 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=84913 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=89791 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=97470 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=106881 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=116562 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=120936 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=128109 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=132989 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=140666 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=146442 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=156119 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=160497 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=167693 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=172576 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=180257 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=186046 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=195725 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=200104 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=210920 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=215795 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=223494 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=229276 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=238958 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=243342 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=250519 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=255404 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=263080 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=268862 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=278534 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=282915 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=290096 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+    GET / t=294973 conn=m2 dest=document mode=navigate site=none user=?1 uir=1 al=zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6 ae=gzip, deflate, br, zstd sec-ch-ua="Not-A.Brand";v="99", "Microsoft Edge";v="157", "Chromium";v="157" cookie=True
+  壳子资源请求(style/script/image) 的 sec-fetch 组合:
+    /style.css    dest=style   mode=no-cors site=same-origin
+    /app.js       dest=script  mode=no-cors site=same-origin
+    /favicon.ico  dest=image   mode=no-cors site=same-origin
+
+[7] 闸门凭据 (C2.1)
+  名称含 'gate' 的请求头: 无
+  头值中匹配 64-hex 的取值: [('if-none-match', '89bda8edb425129e...', 44)]
+  Authorization 头: 出现=3 唯一值=1
+    scheme 前缀分布: [('Basic', 3)]
+    样例(截断): ['Basic OjU5YjNiYjBhZjk4ZjBlZDI3MWQwMGNhNjZiYTNkNTgxMTU0OWMzY2MxNzM3NGEwZG']
+    是否全部为 'Bearer <a>.<b>.<c>' 形态: False
+
+[8] BindProof / Cookie (C2.2/C2.3)
+  bindproof 具名头: 0 条
+  Cookie 头: 出现=50 唯一值=1
+  Cookie 样例(截断): ['sid=a528984aa1333b2990759362e7366bc5']
+  Cookie 含 'sid=' 的: 50/50
+  Cookie 含 'session=' 的: 0/50
+  Cookie 值是否为 'k=v;k=v' 具名语法(分号>1且无session=): 0
+  session= 值: 出现=0 唯一=0 长度分布=[]
+    session 样例(截断): []
+  首行头是否全为 host: True
+
+[9] 站点状态 (C2.3): Set-Cookie / ETag / Last-Modified / 304 / If-None-Match
+  响应头 set-cookie             1/51
+  响应头 etag                   48/51
+  响应头 last-modified          48/51
+  响应头 cache-control          51/51
+  响应头 content-encoding       47/51
+  响应头 server                 51/51
+  响应头 date                   51/51
+  Set-Cookie 值样例: ['sid=a528984aa1333b2990759362e7366bc5; Path=/; Max-Age=86400; SameSite=Lax']
+  ETag 值样例: ['W/"89bda8edb425129e417fe61dfd8f654cc7965e8e49d519fe7157a9387175d86c"', 'W/"7d1e4186e9976f8d8ac2337c1d9f010b623d5394124551ed3d9f95176366cc8c"', 'W/"d0804c06bec4fa0a4db9fd69aac3ad7a3728868e2f8da11a1742e0ad52a088d8"', '"3002b1b60dd2f999430f59752b4536b81970de7b1e42820b28ca033f75e63f88"']
+  Last-Modified 值样例: ['Mon, 09 Nov 2026 08:37:59 GMT']
+  304 响应数=0
+  带 If-None-Match 的请求数=44
+  If-None-Match 值样例: ['W/"89bda8edb425129e417fe61dfd8f654cc7965e8e49d519fe7157a9387175d86c"', 'W/"89bda8edb425129e417fe61dfd8f654cc7965e8e49d519fe7157a9387175d86c"', 'W/"89bda8edb425129e417fe61dfd8f654cc7965e8e49d519fe7157a9387175d86c"', 'W/"89bda8edb425129e417fe61dfd8f654cc7965e8e49d519fe7157a9387175d86c"']
+  带 If-Modified-Since 的请求数=44
+  304 响应体大小: []
+  200 响应体大小分布(body_bytes): [(0, 51)]
+
+[10] 请求体 / 响应体 尺寸码本
+  POST content-length: n=0 唯一=0 分布=[]
+  body_end 记录数=102 大小分布=[(0, 51), (1626, 45), (21334368, 3), (1636, 1), (1119, 1), (1150, 1)]
+  最大 POST body=0 最大 body_end=21334368
+
+[11] SSE / 流相关 (注释心跳在 proxy.mjs 中不被记录为文本)
+  path 含 stream/events 的请求数=0, path集合=[]
+  SSE 请求头样例: []
+  SSE 所在连接(mitm侧): set()
+  注: proxy.mjs 对 chunked/stream 体只累计 body_bytes 不记录文本, 故 ': connected'/': keep-alive' 需另行直连探测或看小尺寸下行记录节奏
+
+[12] 请求-响应延迟 / 并发度
+  请求-响应延迟 n=51 min=29 max=121 median=40.0 mean=45.1 stdev=16.9
+  每连接最大在途请求:
+    m1 max_inflight=1
+    m2 max_inflight=1
+
+[完成]

@@ -1,0 +1,63 @@
+   Compiling wsnet-node v0.2.0 (/root/wsnet-fix-20261109/source/crates/wsnet-node)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 52.46s
+     Running tests/carrier_grace.rs (/root/wsnet-f9e318a/target/debug/deps/carrier_grace-4ec2b3d5afc5c247)
+
+running 1 test
+test a_real_node_automatically_exhausts_carrier_grace_and_closes_both_tcp_ends ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.09s
+
+     Running tests/node.rs (/root/wsnet-f9e318a/target/debug/deps/node-25ce4c94d6bc3f2c)
+
+running 15 tests
+test a_bad_authok_mac_is_refused ... ok
+test a_local_forward_reaches_its_service_and_fails_closed ... ok
+test a_non_loopback_listener_without_credentials_is_refused ... ok
+test a_retried_open_is_answered_from_the_cache ... ok
+test a_socks_connect_passes_the_domain_through_and_relays_bytes ... ok
+test an_expired_authok_is_refused_before_hello ... ok
+test a_lost_open_result_is_recovered_by_querying_for_it ... ok
+test an_unknown_open_outcome_is_not_retried_on_another_hub ... ok
+test auto_selection_skips_a_hub_without_the_publisher ... ok
+test dynamic_forwards_select_and_pin_across_two_hub_directories ... ok
+test hello_ok_gates_ready_and_refuses_an_early_open ... ok
+test node_hedges_auth_after_250ms_and_cancels_the_loser ... ok
+test the_node_registers_with_a_stub_hub_using_the_same_keys ... ok
+test authenticated_expiry_closes_idle_session_and_supervisor_reauthenticates ... ok
+test unknown_open_local_forward_does_not_redial_on_another_hub ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 28.61s
+
+     Running tests/post_lanes.rs (/root/wsnet-f9e318a/target/debug/deps/post_lanes-4f24c635edc33890)
+
+running 1 test
+test a_stalled_data_post_does_not_block_a_new_stream ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.13s
+
+     Running tests/recovery.rs (/root/wsnet-f9e318a/target/debug/deps/recovery-a20fb3499b2089f0)
+
+running 7 tests
+test a_lost_uplink_record_is_resent_by_the_node_when_the_hub_asks ... ok
+test a_lost_tail_block_is_recovered_after_the_fin_names_it ... ok
+test a_withheld_h2n_proof_answer_closes_the_session_on_the_liability_bound ... ok
+test a_missing_n2h_data_prefix_is_failed_inside_the_liability_debt_window ... FAILED
+test delayed_target_response_after_half_close_is_not_a_liability_reset ... ok
+test zero_credit_sampler_waits_for_the_in_flight_tail_and_rejects_a_persistent_gap ... ok
+test zero_credit_backpressure_is_not_missing_data ... ok
+
+failures:
+
+---- a_missing_n2h_data_prefix_is_failed_inside_the_liability_debt_window stdout ----
+
+thread 'a_missing_n2h_data_prefix_is_failed_inside_the_liability_debt_window' (781803) panicked at crates/wsnet-node/tests/recovery.rs:575:24:
+the debt window must produce a verdict, not a hang: Elapsed(())
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_missing_n2h_data_prefix_is_failed_inside_the_liability_debt_window
+
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 45.46s
+
+error: test failed, to rerun pass `-p wsnet-node --test recovery`

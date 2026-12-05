@@ -1,0 +1,12 @@
+   Compiling wsnet-web v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-web)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.78s
+     Running tests\r2_wasm_idle_uplink.rs (target\debug\deps\r2_wasm_idle_uplink-5dc379d3bcb48a73.exe)
+
+running 1 test
+test browser_driver_naturally_enters_idle_and_emits_no_proofs_for_ninety_seconds has been running for over 60 seconds
+BROWSER_IDLE ticks=360 elapsed=90.2334076s frames=0
+test browser_driver_naturally_enters_idle_and_emits_no_proofs_for_ninety_seconds ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 95.26s
+
+NATIVE_EXIT=0

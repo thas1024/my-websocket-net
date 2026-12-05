@@ -1,0 +1,6 @@
+R04 discriminating negative control: hardcode streams_open to 0 in bins/wsnet/src/main.rs, then build the release wsnet binary.
+NEGATIVE_CONTROL_BUILD_EXIT=0 (compiler reported expected unused-variable warning for streams_open).
+The same live real-binary test ran against that binary: static forward served; runtime add succeeded; runtime forward echoed bytes; status reported `streams open: 0` while an actual dynamic-forward TCP client was held open and still reported `forwards active: 2`.
+Expected assertion failure: `status did not report the held stream as open`.
+The harness rejected the mutation: LIVE FORWARD RESULT: FAIL (3/10); NEGATIVE_CONTROL_LIVE_EXIT=1.
+Restoration followed: restore computed session aggregation, rebuild release wsnet exit 0, run same live test against restored binary exit 0 with 10/10 checks (see r04-live-binary-restored.txt).

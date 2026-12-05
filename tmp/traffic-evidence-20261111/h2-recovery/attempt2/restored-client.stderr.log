@@ -1,0 +1,12 @@
+2026-11-11T00:13:49.380573Z  INFO wsnet: client admin management page listening addr=127.0.0.1:18446
+2026-11-11T00:13:49.998796Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-11T00:13:49.998861Z  INFO wsnet_node::node: Auth candidate bound before hedge hub=hub-a candidate_count=1 hedge_after_ms=250 elapsed_ms=178
+2026-11-11T00:13:50.061678Z  INFO wsnet_node::node: hub session ready hub=hub-a
+2026-11-11T00:13:50.062830Z  INFO wsnet_node::http_inbound: refreshed the HTTP-inbound CA certificate from the existing CA key cert=C:/Users/Administrator/Desktop/workspace/my-websocket-net/runtime-ca/http-inbound-ca.pem
+2026-11-11T00:13:50.063154Z  INFO wsnet_node::node: socks5 listener started listen=127.0.0.1:11080
+2026-11-11T00:13:50.063319Z  INFO wsnet_node::http_inbound: http entry point started listen=127.0.0.1:80
+2026-11-11T00:13:50.063411Z  INFO wsnet_node::http_inbound: https (mitm) entry point started listen=127.0.0.1:443
+2026-11-11T00:13:50.063439Z  INFO wsnet: SOCKS5 listening addr=127.0.0.1:11080
+2026-11-11T00:13:50.063446Z  INFO wsnet: hub session starting hub=hub-a
+2026-11-11T00:13:50.063451Z  INFO wsnet: control endpoint ready endpoint="wsnet-control-Administrator"
+2026-11-11T00:13:50.063479Z  INFO wsnet::client_admin: the client management page is listening; it is a separate port with a separate credential admin=Some(127.0.0.1:18446)

@@ -1,0 +1,318 @@
+2026-10-31T14:30:30.730865Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T14:30:30.731226Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=637 winner_attempt=e9ca16ebafeb67a7302b6ed55b339276 loser_cancelled=true
+2026-10-31T14:30:30.795439Z  INFO wsnet_node::node: hub session ready hub=hub-a
+2026-10-31T14:30:30.797240Z  INFO wsnet_node::http_inbound: refreshed the HTTP-inbound CA certificate from the existing CA key cert=C:/Users/Administrator/Desktop/workspace/my-websocket-net/runtime-ca/http-inbound-ca.pem
+2026-10-31T14:30:30.797356Z  INFO wsnet_node::node: browser exit route enabled (per [[router.rules]] exit) mitm=true
+2026-10-31T14:30:30.797780Z  INFO wsnet_node::node: socks5 listener started listen=127.0.0.1:11080
+2026-10-31T14:30:30.797973Z  INFO wsnet_node::http_inbound: http entry point started listen=127.0.0.1:80
+2026-10-31T14:30:30.798063Z  INFO wsnet_node::http_inbound: https (mitm) entry point started listen=127.0.0.1:443
+2026-10-31T14:30:30.798087Z  INFO wsnet: SOCKS5 listening addr=127.0.0.1:11080
+2026-10-31T14:30:30.798103Z  INFO wsnet: hub session starting hub=hub-a
+2026-10-31T14:30:30.798112Z  INFO wsnet: control endpoint ready endpoint="wsnet-control-Administrator"
+2026-10-31T14:45:13.563514Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T14:45:13.563810Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T14:45:25.523820Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T14:45:25.523905Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=562 winner_attempt=e8b607110fd195d559d289adeec02dda loser_cancelled=true
+2026-10-31T14:45:25.588413Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T15:00:08.726363Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-10-31T15:00:09.099368Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T15:00:09.099476Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T15:00:28.386720Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T15:00:28.386831Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=626 winner_attempt=ffa239ede82b94348663cb1628058fef loser_cancelled=true
+2026-10-31T15:00:28.474102Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T15:15:11.411192Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T15:15:11.411487Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T15:15:29.335219Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T15:15:29.335320Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=695 winner_attempt=557e406d3054b2fb943ff0aa3e110d8b loser_cancelled=true
+2026-10-31T15:15:29.399945Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T15:30:12.384485Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-10-31T15:30:13.111607Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T15:30:13.111724Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T15:30:31.234048Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T15:30:31.234266Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=622 winner_attempt=063a166343ad6608bc22a249a0dc91a3 loser_cancelled=true
+2026-10-31T15:30:31.339464Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T15:45:14.528116Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T15:45:14.528410Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T15:45:32.408602Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T15:45:32.408693Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=617 winner_attempt=57fda772cff95a28895eb61830001406 loser_cancelled=true
+2026-10-31T15:45:32.471483Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T16:00:15.520266Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-10-31T16:00:15.680773Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T16:00:15.680894Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T16:00:34.305514Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T16:00:34.305617Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=632 winner_attempt=47258ab6a1dcc93c5b33469a9f21afd0 loser_cancelled=true
+2026-10-31T16:00:34.390746Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T16:15:17.322514Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T16:15:17.322777Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T16:15:36.136783Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T16:15:36.136861Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=669 winner_attempt=f089b1bf76581b97784eb51f8223943a loser_cancelled=true
+2026-10-31T16:15:36.199245Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T16:30:19.359307Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-10-31T16:30:20.151802Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T16:30:20.151942Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T16:30:34.666278Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T16:30:34.666377Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=602 winner_attempt=9dfcb4e6240e72967b61803a16b99ed7 loser_cancelled=true
+2026-10-31T16:30:34.751991Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T16:45:17.433587Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T16:45:17.433844Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T16:45:35.574878Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T16:45:35.575027Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=633 winner_attempt=e9b04ea64ad907c2529e4187fd35b7d2 loser_cancelled=true
+2026-10-31T16:45:35.659063Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T17:00:18.106399Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T17:00:18.106654Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T17:00:38.234748Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T17:00:38.234879Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=533 winner_attempt=83e369f75d36dfd6d4fb8da63a93899a loser_cancelled=true
+2026-10-31T17:00:38.298185Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T17:15:21.252556Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T17:15:21.252932Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T17:15:41.210919Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T17:15:41.211041Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=560 winner_attempt=94fcdcd8461e80d2b8b0e0cac25272d1 loser_cancelled=true
+2026-10-31T17:15:41.274720Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T17:30:24.417081Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-10-31T17:30:24.500700Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T17:30:24.500805Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T17:30:43.523735Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T17:30:43.523886Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=554 winner_attempt=a98b1b385f05d2d993465f007436b276 loser_cancelled=true
+2026-10-31T17:30:43.586699Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T17:45:26.293979Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T17:45:26.294289Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T17:45:45.970753Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T17:45:45.970863Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=505 winner_attempt=66af7ed6e0cee6d6b10134b19a716713 loser_cancelled=true
+2026-10-31T17:45:46.035335Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T18:00:28.124778Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-10-31T18:00:28.504558Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T18:00:28.504662Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T18:00:43.866033Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T18:00:43.866184Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=556 winner_attempt=a9fcf74c67a5de2abc5224f7de7335ca loser_cancelled=true
+2026-10-31T18:00:43.930645Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T18:15:26.638904Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T18:15:26.639287Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T18:15:37.789219Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T18:15:37.789331Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=583 winner_attempt=9cc77fca2d0fb9675e7e0fc1b3fbaa0c loser_cancelled=true
+2026-10-31T18:15:37.853157Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T18:30:20.818836Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T18:30:20.819185Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T18:30:35.083086Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T18:30:35.083230Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=510 winner_attempt=5ad8f8f7d14daae9f0644b51db69f59f loser_cancelled=true
+2026-10-31T18:30:35.148040Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T18:45:17.269619Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-10-31T18:45:18.119396Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T18:45:18.119564Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T18:45:29.411582Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T18:45:29.411682Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=584 winner_attempt=bf20562a57c1cb6a6753be5fe8bf4ff1 loser_cancelled=true
+2026-10-31T18:45:29.476732Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T19:00:12.194254Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T19:00:12.194710Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T19:00:32.278089Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T19:00:32.278175Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=679 winner_attempt=5fc817cf1505e6200cdcfc491176fae9 loser_cancelled=true
+2026-10-31T19:00:32.385480Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T19:15:15.331299Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T19:15:15.331649Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T19:15:36.451318Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T19:15:36.451446Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=686 winner_attempt=d45a291c4b527e31069c9f45123ef7e6 loser_cancelled=true
+2026-10-31T19:15:36.516954Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T19:30:19.542036Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-10-31T19:30:19.762156Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T19:30:19.762273Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T19:30:37.563602Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T19:30:37.563707Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=717 winner_attempt=dd58c577419e5a236aacad77e45f590e loser_cancelled=true
+2026-10-31T19:30:37.648302Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T19:45:20.083690Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T19:45:20.083978Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T19:45:22.455687Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T19:45:22.455787Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=668 winner_attempt=62f0ebb77dca2859b9fa7f51f9db36d3 loser_cancelled=true
+2026-10-31T19:45:22.562244Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T20:00:05.494955Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-10-31T20:00:05.710512Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T20:00:05.710673Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T20:00:24.156641Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T20:00:24.156721Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=658 winner_attempt=6d7b054b582936b0a2958c464f49b033 loser_cancelled=true
+2026-10-31T20:00:24.240118Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T20:15:07.289920Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-10-31T20:15:08.181287Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T20:15:08.181459Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T20:15:27.577107Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T20:15:27.577221Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=539 winner_attempt=80e9bb4dc23610226d3637e397b7d186 loser_cancelled=true
+2026-10-31T20:15:27.642196Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T20:30:10.357209Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T20:30:10.357568Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T20:30:28.743082Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T20:30:28.743185Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=525 winner_attempt=d8a07b3c92ee6cb6eb11058208ec9f7a loser_cancelled=true
+2026-10-31T20:30:28.807814Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T20:45:11.754286Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T20:45:11.754625Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T20:45:30.598024Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T20:45:30.598141Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=568 winner_attempt=0dd75cff546cae4e30be63d6d7da4309 loser_cancelled=true
+2026-10-31T20:45:30.663464Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T21:00:13.372284Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T21:00:13.372637Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T21:00:28.759176Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T21:00:28.759263Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=583 winner_attempt=a9fa46724ccff6a649741c97f412cb4f loser_cancelled=true
+2026-10-31T21:00:28.845099Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T21:15:11.547834Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T21:15:11.548128Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T21:15:30.849672Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T21:15:30.849805Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=545 winner_attempt=07245f5773dc92e4be0e2b82a72d82c7 loser_cancelled=true
+2026-10-31T21:15:30.913300Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T21:30:13.081972Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-10-31T21:30:13.611063Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T21:30:13.611264Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T21:30:27.983149Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T21:30:27.983248Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=620 winner_attempt=fd56ab662d6c41f1a6e93ee5039dc0d0 loser_cancelled=true
+2026-10-31T21:30:28.088037Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T21:45:10.114726Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-10-31T21:45:10.509480Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T21:45:10.509602Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T21:45:29.249167Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T21:45:29.249268Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=627 winner_attempt=2e9b31893628d6c86457b6deb243754f loser_cancelled=true
+2026-10-31T21:45:29.312940Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T22:00:12.393264Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-10-31T22:00:12.564622Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T22:00:12.564744Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T22:00:31.911394Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T22:00:31.911486Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=662 winner_attempt=cdfb721fdbc376941024953780e05950 loser_cancelled=true
+2026-10-31T22:00:31.996704Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T22:15:14.153303Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-10-31T22:15:14.706485Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T22:15:14.706611Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T22:15:29.968206Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T22:15:29.968306Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=650 winner_attempt=cd74d4b4f99e34f8ca1711fbcb10672e loser_cancelled=true
+2026-10-31T22:15:30.033044Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T22:30:12.257245Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-10-31T22:30:13.043820Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T22:30:13.043963Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T22:30:26.743861Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T22:30:26.743975Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=609 winner_attempt=3fa24137fa976d11ecffb42f79dc2f12 loser_cancelled=true
+2026-10-31T22:30:26.829765Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T22:45:09.524664Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T22:45:09.524966Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T22:45:22.731383Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T22:45:22.731487Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=604 winner_attempt=91377d7d925cac730de2d4a596d8af97 loser_cancelled=true
+2026-10-31T22:45:22.797128Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T23:00:05.751274Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T23:00:05.751592Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T23:00:24.253154Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T23:00:24.253246Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=623 winner_attempt=9144263f8c40f3bff489f42850cc9ca9 loser_cancelled=true
+2026-10-31T23:00:24.338711Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T23:15:07.438176Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-10-31T23:15:07.536972Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T23:15:07.537086Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T23:15:26.179834Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T23:15:26.179918Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=687 winner_attempt=dce4236287a9a6aafaf35ceb36156e93 loser_cancelled=true
+2026-10-31T23:15:26.244178Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T23:30:09.235541Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T23:30:09.235859Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T23:30:24.015383Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T23:30:24.015518Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=543 winner_attempt=bad493ff783592fb03f96554397105dc loser_cancelled=true
+2026-10-31T23:30:24.079655Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-10-31T23:45:06.375456Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-10-31T23:45:06.784250Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-10-31T23:45:06.784373Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-10-31T23:45:27.738840Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-10-31T23:45:27.738939Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=581 winner_attempt=6cb770743f1b9a7d4e1d059fb42b727a loser_cancelled=true
+2026-10-31T23:45:27.803124Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-01T00:00:10.511808Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-11-01T00:00:10.512255Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-11-01T00:00:29.423395Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-01T00:00:29.423499Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=529 winner_attempt=a047cf81fd8e28738b44805508a242e3 loser_cancelled=true
+2026-11-01T00:00:29.486405Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-01T00:15:12.523696Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-11-01T00:15:12.949273Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-11-01T00:15:12.949407Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-11-01T00:15:30.494975Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-01T00:15:30.495256Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=649 winner_attempt=f6b61047e07c12549fa8b7081514c4ad loser_cancelled=true
+2026-11-01T00:15:30.580844Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-01T00:30:13.527198Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-11-01T00:30:13.783912Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-11-01T00:30:13.784047Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-11-01T00:30:33.606425Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-01T00:30:33.606510Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=781 winner_attempt=6d01b82681d0d478726db85b08f843e6 loser_cancelled=true
+2026-11-01T00:30:33.692418Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-01T00:45:16.602737Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-11-01T00:45:16.603144Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-11-01T00:45:35.456880Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-01T00:45:35.457001Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=595 winner_attempt=dd246892541bd5e63f6232f6681190a4 loser_cancelled=true
+2026-11-01T00:45:35.521583Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-01T00:54:33.410303Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=false
+2026-11-01T00:54:37.810241Z  WARN wsnet_node::hub: no control progress; treating the carriers as a black hole hub=hub-a carriers=1
+2026-11-01T00:54:45.599027Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-11-01T00:54:45.599232Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-11-01T00:55:01.739859Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-01T00:55:01.739996Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=626 winner_attempt=30f0085f328c28db5b04a28a52c48d82 loser_cancelled=true
+2026-11-01T00:55:01.845843Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-01T00:58:12.844156Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=false
+2026-11-01T00:58:23.780644Z  WARN wsnet_node::hub: no control progress; treating the carriers as a black hole hub=hub-a carriers=1
+2026-11-01T00:58:24.808005Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-11-01T00:58:24.808134Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-11-01T00:58:44.118092Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-01T00:58:44.118198Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=579 winner_attempt=bd0b6bccd75d81ddd4b08e26df356db8 loser_cancelled=true
+2026-11-01T00:58:44.182952Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-01T01:13:27.274661Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-11-01T01:13:27.834358Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-11-01T01:13:27.834462Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-11-01T01:13:37.854702Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-01T01:13:37.854797Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=722 winner_attempt=e278df6c83bcf88d84347c602964be85 loser_cancelled=true
+2026-11-01T01:13:37.940702Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-01T01:28:20.175030Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-11-01T01:28:20.175413Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-11-01T01:28:41.216634Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-01T01:28:41.216732Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=711 winner_attempt=f99297c6197be3b427413870c822decc loser_cancelled=true
+2026-11-01T01:28:41.302341Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-01T01:43:24.213707Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-11-01T01:43:24.328778Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-11-01T01:43:24.328922Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-11-01T01:43:42.075343Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-01T01:43:42.075435Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=705 winner_attempt=83e486aea11d83c5b2ee109280d62857 loser_cancelled=true
+2026-11-01T01:43:42.180936Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-01T01:58:24.225542Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-11-01T01:58:24.365905Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-11-01T01:58:24.366011Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-11-01T01:58:45.006226Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-01T01:58:45.006329Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=595 winner_attempt=0d110cff9ef2e7b8ea36daa88333194a loser_cancelled=true
+2026-11-01T01:58:45.092307Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-01T02:13:27.276401Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-11-01T02:13:27.859155Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-11-01T02:13:27.859279Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-11-01T02:13:46.442062Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-01T02:13:46.442162Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=669 winner_attempt=ff6465f6279eff7c0bd773a88fbd76ed loser_cancelled=true
+2026-11-01T02:13:46.526506Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-01T02:28:29.469763Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-11-01T02:28:29.470110Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-11-01T02:28:47.111355Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-01T02:28:47.111473Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=695 winner_attempt=bb0d7f05ae32ad53a1690dcc8788e173 loser_cancelled=true
+2026-11-01T02:28:47.217641Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-01T02:43:29.312467Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-11-01T02:43:30.133890Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-11-01T02:43:30.134019Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-11-01T02:43:48.605747Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-01T02:43:48.605861Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=669 winner_attempt=6cd4c6a7254bcc9d40d42d1b3b6f7c24 loser_cancelled=true
+2026-11-01T02:43:48.670329Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-01T02:58:31.836357Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-11-01T02:58:32.150215Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-11-01T02:58:32.150346Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-11-01T02:58:50.913022Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-01T02:58:50.913242Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=654 winner_attempt=436e405426d8123772a2009174145843 loser_cancelled=true
+2026-11-01T02:58:50.997769Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-01T03:13:33.167868Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-11-01T03:13:33.949670Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-11-01T03:13:33.949777Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-11-01T03:13:52.096774Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-01T03:13:52.096867Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=557 winner_attempt=c60ff0eb057383d0b5896eaa79fadb26 loser_cancelled=true
+2026-11-01T03:13:52.162971Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-01T03:28:34.189591Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-11-01T03:28:34.719103Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-11-01T03:28:34.719241Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-11-01T03:28:55.016666Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-01T03:28:55.016754Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=663 winner_attempt=c7efc7197cc83a16feccff9020785ae6 loser_cancelled=true
+2026-11-01T03:28:55.079574Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-01T03:43:37.190241Z  WARN wsnet_node::hub: a carrier ended; the session continues on the others hub=hub-a carrier="sse" generation=2 uplink_capable=false degraded=true
+2026-11-01T03:43:37.446808Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-11-01T03:43:37.446924Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-11-01T03:43:43.193971Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-01T03:43:43.194044Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=550 winner_attempt=62fc52158fe796ca2ce5f0b79b2176d3 loser_cancelled=true
+2026-11-01T03:43:43.259839Z  INFO wsnet_node::node: hub session re-established hub=hub-a
+2026-11-01T03:58:26.355211Z  WARN wsnet_node::hub: the independent proof scope expired (2 s due + the original 10 s grace) hub=hub-a round=None
+2026-11-01T03:58:26.355516Z  WARN wsnet_node::hub: the carrier grace expired; the session is closed and pending operations are unknown hub=hub-a grace_ms=10000
+2026-11-01T03:58:34.164452Z  INFO wsnet_node::hub: wsnet hub session authenticated hub=hub-a
+2026-11-01T03:58:34.164564Z  INFO wsnet_node::node: Auth candidate arbitration settled hub=hub-a candidate_count=2 hedge_after_ms=250 elapsed_ms=554 winner_attempt=abce9b7f88d4f6491e2f5994ad49883e loser_cancelled=true
+2026-11-01T03:58:34.228811Z  INFO wsnet_node::node: hub session re-established hub=hub-a

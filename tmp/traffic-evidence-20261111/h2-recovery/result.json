@@ -1,0 +1,47 @@
+{
+  "client_pid": 18320,
+  "proxy": {
+    "pid": 3932,
+    "port": 26451
+  },
+  "initial": {
+    "counters": {
+      "bytes_received": null,
+      "bytes_sent": null,
+      "control_requests": 1,
+      "forwards_active": 0,
+      "services_published": 0,
+      "streams_open": 0
+    },
+    "daemon": "running",
+    "endpoint": "wsnet-h2-recover-20261111",
+    "hubs": [
+      {
+        "hub_id": "hub-a",
+        "state": "ready"
+      }
+    ],
+    "node_id": "local-1",
+    "schema": "wsnet.status/v1",
+    "unavailable": [
+      "counters.bytes_sent",
+      "counters.bytes_received"
+    ],
+    "unavailable_reason": "no carrier byte accounting producer in this build",
+    "uptime_secs": 0
+  },
+  "socks_greeting": "0500",
+  "socks_reply": "050000017f0000012b48",
+  "injected_at": 1794356191.3304796,
+  "bytes_before_injection": 262144,
+  "received_before_eof": 270336,
+  "eof_after_seconds": 1.114501714706421,
+  "upload_errors": [
+    "ConnectionAbortedError(10053, '\u4f60\u7684\u4e3b\u673a\u4e2d\u7684\u8f6f\u4ef6\u4e2d\u6b62\u4e86\u4e00\u4e2a\u5df2\u5efa\u7acb\u7684\u8fde\u63a5\u3002', None, 10053, None)"
+  ],
+  "passed": false,
+  "error": "AssertionError('download loss/order/duplication: 270336/2097152')",
+  "proxy_exit": 0,
+  "production_config_unchanged": true,
+  "restored_pid": 18308
+}

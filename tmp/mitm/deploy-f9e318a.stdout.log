@@ -1,0 +1,20 @@
+[deploy-f9e318a 20261107-201229] source identity: git archive f9e318a (NO_GIT expand tree /root/wsnet-f9e318a)
+[deploy-f9e318a 20261107-201229] expected hub=1d0985c8b18a9c3ff62669461d3b7e5c exe=28834f78513512254e2794856f5ef2af zip=88e7cd4edec1275935bb8c9602f26eb1
+[deploy-f9e318a 20261107-201229] preflight md5 OK (3/3)
+[deploy-f9e318a 20261107-201229] backups: .bak-20261107-201229 (3/3)
+[deploy-f9e318a 20261107-201229] systemctl stop wsnet: done
+[deploy-f9e318a 20261107-201229] OLD hub check exit 0 (stopped)
+[deploy-f9e318a 20261107-201229] NEW hub check exit 0 (stopped)
+[deploy-f9e318a 20261107-201229] download artifacts atomically replaced (2/2)
+[deploy-f9e318a 20261107-201229] service active PID=3935784
+=== FINAL MD5 ===
+1d0985c8b18a9c3ff62669461d3b7e5c  /usr/local/bin/wsnet
+28834f78513512254e2794856f5ef2af  /opt/wsnet/downloads/wsnet-x86_64-pc-windows-gnu.exe
+88e7cd4edec1275935bb8c9602f26eb1  /opt/wsnet/downloads/tab-helper.zip
+=== ROLLBACK PARTS ===
+-rw-r--r-- 1 root root   680990 Nov  7 15:22 /opt/wsnet/downloads/tab-helper.zip.bak-20261107-201229
+-rw-r--r-- 1 root root 21337909 Nov  7 15:22 /opt/wsnet/downloads/wsnet-x86_64-pc-windows-gnu.exe.bak-20261107-201229
+-rwxr-xr-x 1 root root 21305568 Nov  7 15:22 /usr/local/bin/wsnet.bak-20261107-201229
+[deploy-f9e318a 20261107-201229] DEPLOY_F9E318A_OK stamp=20261107-201229
+[deploy-f9e318a 20261107-201229] REMINDER: verification-only deployment; NO-GO is NOT lifted
+DEPLOY_SSH_EXIT=0

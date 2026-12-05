@@ -1,0 +1,41 @@
+Diff in \\?\C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node\src\hub.rs:35:
+ use wsnet_session::engine::FeedOutcome;
+ use wsnet_session::{
+     auth_mac, fresh_attempt_id, fresh_nonce, fresh_session_id, session_keys, verify_authok,
+-    AuthFields, HelloFields, IDLE_PING_MAX_SECS, IDLE_PING_MIN_SECS, IssueKind, LiabilityPhase,
+-    OpenFields, OpenResultFields, OpenStatus, Outbound, ResetReason, ServiceRegistration, Session,
+-    SessionConfig, SessionEvent, SessionHandle, SessionState, Side,
++    AuthFields, HelloFields, IssueKind, LiabilityPhase, OpenFields, OpenResultFields, OpenStatus,
++    Outbound, ResetReason, ServiceRegistration, Session, SessionConfig, SessionEvent,
++    SessionHandle, SessionState, Side, IDLE_PING_MAX_SECS, IDLE_PING_MIN_SECS,
+ };
+ 
+ use crate::carrier::{
+Diff in \\?\C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node\src\hub.rs:2459:
+     fn send_pong(&mut self) {
+         self.pong_retry = match self.handle.send_pong() {
+             Ok(()) => None,
+-            Err(wsnet_session::SessionError::QueueFull { .. }
+-                | wsnet_session::SessionError::ControlStagingFull(_)) => {
+-                Some(tokio::time::Instant::now() + Duration::from_millis(5))
+-            }
++            Err(
++                wsnet_session::SessionError::QueueFull { .. }
++                | wsnet_session::SessionError::ControlStagingFull(_),
++            ) => Some(tokio::time::Instant::now() + Duration::from_millis(5)),
+             Err(error) => {
+                 debug!(%error, "cannot answer Ping");
+                 None
+Diff in \\?\C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node\src\hub.rs:3569:
+         .unwrap();
+         assert_eq!(
+             Record::decode(&opened.plaintext).unwrap().kind,
+-            if pong { MessageKind::Pong } else { MessageKind::Ping }
++            if pong {
++                MessageKind::Pong
++            } else {
++                MessageKind::Ping
++            }
+         );
+         drop(retried);
+         commands.send(Command::Close).unwrap();

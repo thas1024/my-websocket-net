@@ -1,0 +1,12 @@
+   Compiling wsnet-session v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+   Compiling wsnet-hub v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub)
+   Compiling wsnet-node v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 58.18s
+     Running unittests src\lib.rs (target\debug\deps\wsnet_node-4a73dbda1eee392b.exe)
+
+running 2 tests
+test hub::tests::a_keepalive_refused_by_staging_retries_after_the_real_owners_release ... ok
+test hub::tests::a_pong_refused_by_staging_retries_after_the_real_owners_release ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 233 filtered out; finished in 0.04s
+

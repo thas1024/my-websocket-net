@@ -1,0 +1,5 @@
+{"at":1794365261.217,"event":"upgrade","path":"/ws-bad-accept","headers":["connection","Upgrade","upgrade","websocket","sec-websocket-version","13","sec-websocket-key","h0pGBd8Z16ZlhAWbbuNZSg==","host","lab.wsnet.invalid:36869"]}
+{"at":1794365261.225,"event":"upgrade","path":"/ws-echo","headers":["connection","Upgrade","upgrade","websocket","sec-websocket-version","13","sec-websocket-key","Fa7gO6QtdKsxSt+UW3280w==","host","lab.wsnet.invalid:36869"]}
+{"at":1794365261.406,"event":"closed","bytes":65536}
+{"at":1794365261.45,"event":"upgrade","path":"/ws-echo","headers":["connection","Upgrade","upgrade","websocket","sec-websocket-version","13","sec-websocket-key","NDoxcKL3JecukQtkhcL1Cg==","host","lab.wsnet.invalid:36869"]}
+{"at":1794365261.453,"event":"closed","bytes":21}

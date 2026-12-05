@@ -1,0 +1,31 @@
+{
+  "candidate": "wreq=0.15.3 / wreq-util=0.1.0",
+  "checks": [
+    {
+      "bytes": 3909,
+      "name": "get",
+      "sample": 0,
+      "sha256": "89bda8edb425129e417fe61dfd8f654cc7965e8e49d519fe7157a9387175d86c",
+      "status": 200,
+      "version": "HTTP/2.0"
+    },
+    {
+      "bytes": 3909,
+      "name": "get",
+      "sample": 1,
+      "sha256": "89bda8edb425129e417fe61dfd8f654cc7965e8e49d519fe7157a9387175d86c",
+      "status": 200,
+      "version": "HTTP/2.0"
+    },
+    {
+      "bytes": 3909,
+      "name": "get",
+      "sample": 2,
+      "sha256": "89bda8edb425129e417fe61dfd8f654cc7965e8e49d519fe7157a9387175d86c",
+      "status": 200,
+      "version": "HTTP/2.0"
+    }
+  ],
+  "passed": true,
+  "profile": "observed Edge157 TLS/H2, independently authored, not a product preset"
+}

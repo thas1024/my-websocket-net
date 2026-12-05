@@ -1,0 +1,58 @@
+Python Exception <class 'ModuleNotFoundError'>: No module named 'gdb'
+C:\Users\Administrator\Desktop\workspace\.tools\mingw64\bin\gdb.exe: warning: 
+Could not load the Python gdb module from `C:/R/winlibs_staging_ucrt64/inst_gdb-17.2/share/gdb/share/gdb/python'.
+Limited Python support is available from the _gdb module.
+Suggest passing --data-directory=/path/to/gdb/data-directory.
+Breakpoint 1 at 0x1424be4dc: file C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\thread_pthread.c, line 67.
+[New Thread 17932.0x1c0c]
+[New Thread 17932.0x1934]
+
+running 6 tests
+[New Thread 17932.0x4eb0]
+[New Thread 17932.0x35c8]
+[New Thread 17932.0x2a30]
+[New Thread 17932.0x49c0]
+[New Thread 17932.0x1fd4]
+[New Thread 17932.0x5190]
+[New Thread 17932.0x4e78]
+[Switching to Thread 17932.0x5190]
+
+Thread 9 "wss_rejects_an_untrusted_ca" hit Breakpoint 1, CRYPTO_STATIC_MUTEX_lock_read (lock=0x7ff6eab5d460 <built_in_groups_lock>) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\thread_pthread.c:67
+67	    abort();
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+$1 = 22
+From                To                  Syms Read   Shared Object Library
+0x00007ffdce481000  0x00007ffdce682538  Yes (*)     C:\WINDOWS\SYSTEM32\ntdll.dll
+0x00007ffdcd1f1000  0x00007ffdcd2ab324  Yes (*)     C:\WINDOWS\System32\kernel32.dll
+0x00007ffdcc031000  0x00007ffdcc3a0430  Yes (*)     C:\WINDOWS\System32\KernelBase.dll
+0x00007ffdccce1000  0x00007ffdccd90a14  Yes (*)     C:\WINDOWS\System32\advapi32.dll
+0x00007ffdcc3b1000  0x00007ffdcc4524b4  Yes (*)     C:\WINDOWS\System32\msvcrt.dll
+0x00007ffdccdb1000  0x00007ffdcce515a0  Yes (*)     C:\WINDOWS\System32\sechost.dll
+0x00007ffdcc001000  0x00007ffdcc026120  Yes (*)     C:\WINDOWS\System32\bcrypt.dll
+0x00007ffdcd401000  0x00007ffdcd51e7e0  Yes (*)     C:\WINDOWS\System32\rpcrt4.dll
+0x00007ffdcd151000  0x00007ffdcd1c0158  Yes (*)     C:\WINDOWS\System32\ws2_32.dll
+0x00007ffdcbbc1000  0x00007ffdcbccfb1c  Yes (*)     C:\WINDOWS\System32\ucrtbase.dll
+0x00007ffdcbcd1000  0x00007ffdcbd4e4d8  Yes (*)     C:\WINDOWS\System32\bcryptprimitives.dll
+Python Exception <class 'ModuleNotFoundError'>: No module named 'gdb'
+0x00007ffdcd6a1000  0x00007ffdcda0f928  Yes (*)     C:\WINDOWS\System32\combase.dll
+0x00007ffdcdb01000  0x00007ffdcdbd69c0  Yes (*)     C:\WINDOWS\System32\oleaut32.dll
+0x00007ffdcbf61000  0x00007ffdcbfff7f8  Yes (*)     C:\WINDOWS\System32\msvcp_win.dll
+0x00007ffdbd261000  0x00007ffdbd26b040  Yes (*)     C:\WINDOWS\SYSTEM32\secur32.dll
+0x00007ffdcafe1000  0x00007ffdcb00d204  Yes (*)     C:\WINDOWS\SYSTEM32\userenv.dll
+0x00007ffdc4721000  0x00007ffdc472a024  Yes (*)     C:\WINDOWS\SYSTEM32\ktmw32.dll
+0x00007ffdcb151000  0x00007ffdcb15b044  Yes (*)     C:\WINDOWS\SYSTEM32\cryptbase.dll
+0x00007ffdcb3a1000  0x00007ffdcb3e932c  Yes (*)     C:\WINDOWS\SYSTEM32\sspicli.dll
+0x00007ffdcaee1000  0x00007ffdcaf47120  Yes (*)     C:\WINDOWS\system32\mswsock.dll
+(*): Shared library is missing debugging information.
+#0  CRYPTO_STATIC_MUTEX_lock_read (lock=0x7ff6eab5d460 <built_in_groups_lock>) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\thread_pthread.c:67
+#1  0x00007ff6ea71117a in EC_GROUP_new_by_curve_name (nid=415) at C:/Users/Administrator/Desktop/workspace/my-websocket-net/target/debug/build/boring-sys2-52575e998c3aa029/out/boringssl/src/crypto/fipsmodule/ec/ec.c:523
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#2  0x00007ff6ea71280e in EC_KEY_parse_curve_name (cbs=0x185a540) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\ec_extra\ec_asn1.c:338
+#3  0x00007ff6ea9b8b0b in eckey_pub_decode (out=0x1a60878, params=0x185a540, key=0x185a530) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\evp\p_ec_asn1.c:97
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#4  0x00007ff6ea721c5c in EVP_parse_public_key (cbs=0x185a5b0) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\crypto\evp\evp_asn1.c:134
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+Python Exception <class 'NameError'>: Installation error: gdb._execute_unwinders function is missing
+#5  0x00007ff6ea917680 in bssl::ssl_cert_parse_pubkey (in=0x185a690) at C:\Users\Administrator\Desktop\workspace\my-websocket-net\target\debug\build\boring-sys2-52575e998c3aa029\out\boringssl\src\ssl\ssl_cert.cc:487

@@ -1,0 +1,24 @@
+{
+  "files": 380,
+  "archiveSha256": "a2cac3af1669a7a54d131cd6f12173201dc9a98a6b9a00f5d72dbdb316e8e140",
+  "changes": [
+    "crates/wsnet-node/tests/recovery.rs",
+    "crates/wsnet-session/src/liability.rs",
+    "crates/wsnet-session/tests/liability.rs",
+    "docs/DESIGN.md",
+    "docs/DEVELOPMENT-PLAN.md",
+    "web/extension/pkg/wsnet_web_bg.wasm",
+    "web/portal/pkg-web/wsnet_web_bg.wasm",
+    "web/portal/pkg/wsnet_web_bg.wasm"
+  ],
+  "artifacts": {
+    "release/wsnet-0.2.0-x86_64-pc-windows-gnu.exe": "e788676b6843316f8b135dae235648b78d6951fe98a905ec60e3372598a1b9d2",
+    "release/extension-disguise.zip": "cf977655c87807610fa3fb2a2b3c1ff444d4c04b605b888600772e4a926c23da",
+    "web/portal/pkg-web/wsnet_web_bg.wasm": "29af65f96f21c9e407027485eb9571673e110deee0f6ecaf3ea054388d2c3574",
+    "web/portal/pkg/wsnet_web_bg.wasm": "29af65f96f21c9e407027485eb9571673e110deee0f6ecaf3ea054388d2c3574",
+    "web/extension/pkg/wsnet_web_bg.wasm": "29af65f96f21c9e407027485eb9571673e110deee0f6ecaf3ea054388d2c3574",
+    "web/portal/main.js": "84184b9486b069ee0584200ec2802c9e242391564f42edb19e924d81c35bd3b4",
+    "web/portal/pkg-web/wsnet_web.js": "0979098f79e512fe9a51c3af407b6b3277ce73486ebd3ee214251d828fbd2a89",
+    "Cargo.lock": "15fe832776c68d8ee50938b646a1b9cb7cc1bf93445ab99b42f2de55222d0338"
+  }
+}

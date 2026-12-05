@@ -1,0 +1,13 @@
+Diff in \\?\C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub\src\session.rs:1022:
+         }
+         match self.handle.send_pong() {
+             Ok(()) => *pending = false,
+-            Err(wsnet_session::SessionError::QueueFull { .. }
+-                | wsnet_session::SessionError::ControlStagingFull(_)) => {}
++            Err(
++                wsnet_session::SessionError::QueueFull { .. }
++                | wsnet_session::SessionError::ControlStagingFull(_),
++            ) => {}
+             Err(error) => {
+                 *pending = false;
+                 tracing::debug!(%error, "cannot answer Ping");

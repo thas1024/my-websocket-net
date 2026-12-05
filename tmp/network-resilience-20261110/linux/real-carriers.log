@@ -1,0 +1,56 @@
+   Compiling wsnet-node v0.2.0 (/root/wsnet-network-resilience-20261110/source/crates/wsnet-node)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 56.05s
+     Running tests/carrier_grace.rs (/root/wsnet-f9e318a/target/debug/deps/carrier_grace-4ec2b3d5afc5c247)
+
+running 1 test
+test a_real_node_automatically_exhausts_carrier_grace_and_closes_both_tcp_ends ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.06s
+
+     Running tests/post_lanes.rs (/root/wsnet-f9e318a/target/debug/deps/post_lanes-4f24c635edc33890)
+
+running 1 test
+test a_stalled_data_post_does_not_block_a_new_stream ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.14s
+
+     Running tests/recovery.rs (/root/wsnet-f9e318a/target/debug/deps/recovery-a20fb3499b2089f0)
+
+running 7 tests
+test a_lost_uplink_record_is_resent_by_the_node_when_the_hub_asks ... ok
+test a_lost_tail_block_is_recovered_after_the_fin_names_it ... ok
+test a_missing_n2h_data_prefix_is_failed_inside_the_liability_debt_window ... ok
+test a_withheld_h2n_proof_answer_closes_the_session_on_the_liability_bound ... ok
+test zero_credit_backpressure_is_not_missing_data ... ok
+test zero_credit_sampler_waits_for_the_in_flight_tail_and_rejects_a_persistent_gap ... ok
+test delayed_target_response_after_half_close_is_not_a_liability_reset ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 37.85s
+
+     Running tests/supervisor.rs (/root/wsnet-f9e318a/target/debug/deps/supervisor-4dbd790d0240b14b)
+
+running 4 tests
+test a_closed_hub_session_is_re_established_by_the_supervisor ... ok
+test a_new_flow_fails_over_to_the_second_hub ... ok
+test hub_process_child ... ok
+test a_dead_hub_is_reconnected_by_the_supervisor ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.87s
+
+     Running tests/tls_front.rs (/root/wsnet-f9e318a/target/debug/deps/tls_front-f98f4b005d2d32db)
+
+running 2 tests
+test an_untrusted_tls_front_end_is_refused ... ok
+test the_carriers_work_through_a_tls_front_end ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/ws_carrier.rs (/root/wsnet-f9e318a/target/debug/deps/ws_carrier-856b23f4cad41a7f)
+
+running 3 tests
+test a_forward_is_carried_over_the_websocket_carrier ... ok
+test randomized_websocket_frame_fragments_reassemble_byte_for_byte ... ok
+test established_tcp_stream_survives_websocket_and_sse_loss_on_post_response_fallback ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.60s
+

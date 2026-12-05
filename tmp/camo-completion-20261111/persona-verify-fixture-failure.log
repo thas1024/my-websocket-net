@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "C:\Users\Administrator\Desktop\workspace\my-websocket-net\tools\tls-persona-lab\verify.py", line 44, in <module>
+    assert local['passed'] and remote['passed'] and all(c['passed'] for c in local['checks'])
+                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Administrator\Desktop\workspace\my-websocket-net\tools\tls-persona-lab\verify.py", line 44, in <genexpr>
+    assert local['passed'] and remote['passed'] and all(c['passed'] for c in local['checks'])
+                                                        ~^^^^^^^^^^
+KeyError: 'passed'

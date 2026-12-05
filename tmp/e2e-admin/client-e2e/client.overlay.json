@@ -1,0 +1,5 @@
+{
+  "socks_listen": "127.0.0.1:18475",
+  "udp_enabled": true,
+  "browser_exit_ws": false
+}

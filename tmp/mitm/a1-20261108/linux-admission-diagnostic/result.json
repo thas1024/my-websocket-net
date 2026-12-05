@@ -1,0 +1,58 @@
+{
+  "kind": "temporary-read-only-diagnostic",
+  "before": [
+    {
+      "path": "crates/wsnet-hub/src/hub.rs",
+      "sha256": "0304bdce76713c7c45add3c5bcb83e9314f4a5772efeed279f107b2a41232ffc"
+    },
+    {
+      "path": "crates/wsnet-node/tests/r08_residency_fairness.rs",
+      "sha256": "5ac92d6a7d57264e7174d7663852c3e2b58f1d85bb930c7b26e4e0b931c6d4dd"
+    }
+  ],
+  "command": [
+    "cargo",
+    "test",
+    "--locked",
+    "--offline",
+    "-j",
+    "2",
+    "-p",
+    "wsnet-node",
+    "--test",
+    "r08_residency_fairness",
+    "r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline",
+    "--",
+    "--exact",
+    "--nocapture",
+    "--test-threads=1"
+  ],
+  "runs": [
+    {
+      "run": 1,
+      "native_exit": 101,
+      "elapsed_seconds": 25.068617820739746
+    }
+  ],
+  "variant": [
+    {
+      "path": "crates/wsnet-hub/src/hub.rs",
+      "sha256": "389f1786ec842fbe18ced906ca52c49c66ead9f2b1f7308049adbde84f542bc7"
+    },
+    {
+      "path": "crates/wsnet-node/tests/r08_residency_fairness.rs",
+      "sha256": "f546ec981520f0444ae1e9041fbff82ab3462785d0331b26f01cb4f2e0ac69e9"
+    }
+  ],
+  "restored": [
+    {
+      "path": "crates/wsnet-hub/src/hub.rs",
+      "sha256": "0304bdce76713c7c45add3c5bcb83e9314f4a5772efeed279f107b2a41232ffc"
+    },
+    {
+      "path": "crates/wsnet-node/tests/r08_residency_fairness.rs",
+      "sha256": "5ac92d6a7d57264e7174d7663852c3e2b58f1d85bb930c7b26e4e0b931c6d4dd"
+    }
+  ],
+  "restored_exactly": true
+}

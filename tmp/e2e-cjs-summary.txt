@@ -1,0 +1,13 @@
+test-background-intent.cjs       rc=0    # todo 0 # duration_ms 48.6268 
+test-bg-reconnect-unit.cjs       rc=1    # todo 0 # duration_ms 64.9332 
+test-portal-bootstrap.cjs        rc=2    WSNET_CONFIG is required (a client.toml registered on the Hub) 
+test-hub-portal.cjs              rc=0    ] E2E OK: the Hub served the portal, the wasm core, the client and the extension; the page connected from its 
+test-gate-key-persist.cjs        rc=0      ok   no page errors GATE KEY PERSIST e2e PASS 
+test-gate-flows.cjs              rc=0      ok   Stop forgets the stored gate key with the rest GATE e2e PASS 
+test-arm-protocol.cjs            rc=0      ok   a frame sent before the socket opens is queued, not dropped — ["first-frame"] E2E OK: arm protocol (m
+test-bfcache-port.cjs            rc=0    ] E2E OK: bfcache port lifecycle 
+test-bg-hub-restart.cjs          rc=0    ok no product probe RPC used B e2e PASS 
+test-exit-trust.cjs              rc=0      ok   every asset the portal asks for exists E2E OK: origin trust gate 
+test-exit-service.cjs            rc=2    need PSK_A (exit node browser-1) and PSK_B (caller b-2) 
+test-exit-node.cjs               rc=1    } Node.js v22.22.2 
+test-exit-background.cjs         rc=2    need PSK_A (exit node browser-1) and PSK_B (caller b-2) 

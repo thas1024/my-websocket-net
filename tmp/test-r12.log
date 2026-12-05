@@ -1,0 +1,18 @@
+   Compiling wsnet-hub v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-hub)
+   Compiling wsnet-node v0.1.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-node)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 28.01s
+     Running tests\r12_release_cli.rs (target\debug\deps\r12_release_cli-9067320bba39d707.exe)
+
+running 9 tests
+test e1_literal_empty_client_fails_closed_without_a_hub ... ok
+test e1_literal_empty_server_boots_on_the_default_loopback_port ... ok
+test e4_https_certificate_verification_is_real_and_not_bypassed ... ok
+test e1_udp_forward_removal_stops_the_association ... ok
+test e1_removing_a_forward_keeps_the_live_tcp_flow ... ok
+test e3_virtual_service_domain_is_socks_domain_only ... ok
+test e2_cli_and_static_forwards_reach_the_hub_they_name ... ok
+test e1_restart_drops_dynamic_forwards_and_keeps_static_ones ... ok
+test e1_release_node_adds_lists_status_and_removes_a_forward ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.67s
+

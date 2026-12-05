@@ -1,0 +1,23 @@
+ok    web\admin\app.js
+ok    web\extension\arm-bridge.js  (script)
+ok    web\extension\background.js  (script)
+ok    web\extension\content.js  (script)
+ok    web\extension\offscreen.js
+ok    web\extension\popup.js  (script)
+ok    web\extension\shared\arm.js
+ok    web\extension\shared\bytes.js
+ok    web\extension\shared\exit-service.js
+ok    web\extension\shared\map-service.js
+ok    web\extension\shared\services.js
+ok    web\extension\shared\session-link.js
+ok    web\portal\arm.js
+ok    web\portal\bytes.js
+ok    web\portal\exit-service.js
+ok    web\portal\main.js
+ok    web\portal\map-service.js
+ok    web\portal\services.js
+ok    web\portal\session-link.js
+ok    web\site\ai-relay\app.js  (script)
+ok    web\site\cdn\app.js  (script)
+ok    web\site\forum\app.js  (script)
+ok    web\site\netdisk\app.js  (script)

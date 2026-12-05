@@ -1,0 +1,282 @@
+{
+  "sample": "raw",
+  "role": "baseline",
+  "verdict_version": "r3-calibrated-20261107-rev2",
+  "overall": "未达标",
+  "views": {
+    "①": "未达标",
+    "②": "正常",
+    "③": "未达标"
+  },
+  "counts": {
+    "PASS": 10,
+    "N/A": 8,
+    "FAIL": 2,
+    "DEFERRED": 4,
+    "UNDETERMINED": 1
+  },
+  "metadata": {
+    "script_sha256": "d2a9ac5b0d4410ee5d9696ad1e1bc4f276c4772311257486cb8568c635206fed",
+    "command": "python.exe verdict.py tmp/mitm/p0prime-20261108/raw --role baseline --capture-profile active --json tmp/mitm/p0prime-20261108/verdict.json --md tmp/mitm/p0prime-20261108/verdict.md",
+    "inputs": "wire.log 776538 B / 7797 行; http.log 54822 B / 52 行; clienthello.jsonl 2053 B / 2 行",
+    "role": "baseline",
+    "peer": null,
+    "peer_note": "",
+    "capture_profile": "active"
+  },
+  "items": [
+    {
+      "id": "V2-1",
+      "view": "②",
+      "name": "越界头名数",
+      "value": 0,
+      "threshold": "== 0",
+      "status": "PASS",
+      "n": 50,
+      "note": ""
+    },
+    {
+      "id": "V2-2",
+      "view": "②",
+      "name": "头名/头值产品名痕迹",
+      "value": 0,
+      "threshold": "== 0（域名类头除外）",
+      "status": "PASS",
+      "n": 50,
+      "note": ""
+    },
+    {
+      "id": "V2-7",
+      "view": "②",
+      "name": "域名产品名（R5 部署侧）",
+      "value": "N/A",
+      "threshold": "—",
+      "status": "N/A",
+      "n": 50,
+      "note": "实测差异：域名类头命中 56 次，产品名仍出现在 Host/证书/SNI；真实站点基线不含产品名。§4 R5 属 DNS/证书部署决策，本轮已裁决不在代码验收内修；计入 ② 风险台账，须与生产域名一起决策"
+    },
+    {
+      "id": "V2-3",
+      "view": "②",
+      "name": "旧 gate 头 / Bearer 形态",
+      "value": "N/A",
+      "threshold": "—",
+      "status": "N/A",
+      "n": 50,
+      "note": "实测差异：真实浏览器不发 wsnet gate 凭据；协议特有项，已裁决对基线与风险台账均不适用"
+    },
+    {
+      "id": "V2-8",
+      "view": "②",
+      "name": "Bearer 令牌跨会话差异",
+      "value": "N/A",
+      "threshold": "—",
+      "status": "N/A",
+      "n": 50,
+      "note": "实测差异：真实浏览器无此凭据；协议特有项，已裁决对基线与风险台账均不适用"
+    },
+    {
+      "id": "V2-4",
+      "view": "②",
+      "name": "首行头为 host 的比例",
+      "value": 1.0,
+      "threshold": ">= 0.95（§3.2 基线 7/7）",
+      "status": "PASS",
+      "n": 50,
+      "note": "top=[('host', 50)]"
+    },
+    {
+      "id": "V2-5a",
+      "view": "②",
+      "name": "UA-CH 三头最低齐备率",
+      "value": 1.0,
+      "threshold": ">= 0.95",
+      "status": "PASS",
+      "n": 50,
+      "note": "{\"sec-ch-ua\": 1.0, \"sec-ch-ua-mobile\": 1.0, \"sec-ch-ua-platform\": 1.0}"
+    },
+    {
+      "id": "V2-5b",
+      "view": "②",
+      "name": "UA-CH 版本/品牌逐请求自洽",
+      "value": "不一致 0/50",
+      "threshold": "0 条不一致（版本取 UA Chrome 主版本，品牌按 Edg/ 判定）",
+      "status": "PASS",
+      "n": 50,
+      "note": "逐请求检查 50 条带 sec-ch-ua 的请求，不一致 0 条；实测样例=[]"
+    },
+    {
+      "id": "V2-5c",
+      "view": "②",
+      "name": "accept-encoding 协商",
+      "value": "N/A",
+      "threshold": "—",
+      "status": "N/A",
+      "n": 50,
+      "note": "实测差异：齐备率 1.00，真实 h1.1 基线 7/7；§9「h2/gzip 不重新立项」+ R1-b「不接受假声明」：当前 reqwest 无 gzip/br/zstd 解压 feature，声明却不能解码会破坏 carrier decode，故已裁决不补、不作验收项；计入 ② 风险台账"
+    },
+    {
+      "id": "V2-5d",
+      "view": "②",
+      "name": "Connection 头（h2 协议差异）",
+      "value": "N/A",
+      "threshold": "—",
+      "status": "N/A",
+      "n": 50,
+      "note": "实测差异：齐备率 1.00，本地 h1.1 真实基线 7/7 齐备；但生产前置 nginx 实测 ALPN h2，RFC 9113 §8.2.2 禁 connection-specific 头，hyper h2 会剥离并打 warn，故已裁决按生产协议不发该头、不作验收项；计入 ② 风险台账（本地 h1.1 头形判据不外推到 HPACK，见 V2-9）"
+    },
+    {
+      "id": "V2-6",
+      "view": "②",
+      "name": "Cookie 形态",
+      "value": "N/A",
+      "threshold": "—",
+      "status": "N/A",
+      "n": 50,
+      "note": "实测差异：真实浏览器不产生 BindProof；协议特有项，已裁决对基线与风险台账均不适用"
+    },
+    {
+      "id": "V2-9",
+      "view": "②",
+      "name": "生产 h2 头形证据",
+      "value": "N/A",
+      "threshold": "—",
+      "status": "N/A",
+      "n": 50,
+      "note": "实测差异：h1.1-only MITM 下基线本身即为 h1.1 明文头形；该判据用于约束 wsnet 客户端的生产 h2 链路，已裁决对基线不适用、计入 ② 风险台账"
+    },
+    {
+      "id": "V1-1",
+      "view": "①",
+      "name": "ClientHello 尺寸中位数 (B)",
+      "value": 1893.5,
+      "threshold": "每条 1790–2125 B（§3.2 基线区间）",
+      "status": "FAIL",
+      "n": 2,
+      "note": "sizes=[1726, 2061]"
+    },
+    {
+      "id": "V1-2",
+      "view": "①",
+      "name": "ClientHello 扩展数",
+      "value": [
+        18,
+        19
+      ],
+      "threshold": "每条 18–19（§3.2 基线）",
+      "status": "PASS",
+      "n": 2,
+      "note": ""
+    },
+    {
+      "id": "V1-3",
+      "view": "①",
+      "name": "含 GREASE 的 ClientHello 数",
+      "value": "2/2",
+      "threshold": "全部含",
+      "status": "PASS",
+      "n": 2,
+      "note": ""
+    },
+    {
+      "id": "V1-4",
+      "view": "①",
+      "name": "含 PQ (0x11ec) 的 ClientHello 数",
+      "value": "2/2",
+      "threshold": "全部含",
+      "status": "PASS",
+      "n": 2,
+      "note": ""
+    },
+    {
+      "id": "V1-5",
+      "view": "①",
+      "name": "每连接最长静默中位数 (ms)",
+      "value": 34827.5,
+      "threshold": ">= 10000（§2；基线 59317 / 60002 ms (N=3, §3.2)）",
+      "status": "DEFERRED",
+      "n": 2,
+      "note": "idles=[60001, 9654]；阈值按 §2 取下限，基线锚用于量级对照，不放宽 [profile-gate] V1-5 is idle-only; capture_profile=active; profile-inapplicable; PASS downgraded to DEFERRED (original value/threshold unchanged, rev1 behaviour)"
+    },
+    {
+      "id": "V1-5b",
+      "view": "①",
+      "name": "静默量级贴近真实基线",
+      "value": "0.587× (med=34827.5 ms / baseline 59317 ms)",
+      "threshold": ">= 0.5（expert-review-round1 §2.4）",
+      "status": "DEFERRED",
+      "n": 2,
+      "note": "V1-5 只卡 10 s 硬线；本项堵「硬线过但量级差 6 倍」的假绿通道，两项都过才算 ① 的静默维度闭环 [profile-gate] V1-5b is idle-only; capture_profile=active; profile-inapplicable; PASS downgraded to DEFERRED (original value/threshold unchanged, rev1 behaviour)"
+    },
+    {
+      "id": "V1-6",
+      "view": "①",
+      "name": "ClientHello ALPN 广告",
+      "value": "N/A",
+      "threshold": "—",
+      "status": "N/A",
+      "n": 2,
+      "note": "实测差异：h1.1-only MITM 下基线不广告 h2；该判据只对直连生产前置的 wsnet 客户端适用，已裁决对基线不适用、计入 ② 风险台账"
+    },
+    {
+      "id": "V3-1",
+      "view": "③",
+      "name": "上行记录长度熵 (bit)",
+      "value": 1.083,
+      "threshold": "§2 标记「阈值待重定、先补证据」",
+      "status": "DEFERRED",
+      "n": 52,
+      "note": "主判据暂由 V3-2 / V3-3 承担；§3.2 基线仅 N=10（2.646 bit）且场景不同量级，不得直接比较；待 P0′ 持续活跃浏览基线后重定"
+    },
+    {
+      "id": "V3-2",
+      "view": "③",
+      "name": "上行前 3 长度值占比",
+      "value": 0.923,
+      "threshold": "<= 0.60（§3.2 基线锚）",
+      "status": "FAIL",
+      "n": 52,
+      "note": ""
+    },
+    {
+      "id": "V3-3",
+      "view": "③",
+      "name": "POST 请求体去重尺寸数",
+      "value": 0,
+      "threshold": ">= 20（§2「显著下降」）",
+      "status": "UNDETERMINED",
+      "n": 0,
+      "note": "POST 样本仅 0 条，去重数上界即 N，阈值物理不可达；须在 active 剖面补足负载后重采，不判 FAIL 也不判 PASS。记账口径（复核 §7.4）：本项归 ③，但数据源是 http.log 解密 POST content-length，属 ② 可见量。R3-a 的 padding 在 sealed envelope 的 AEAD 密文内（engine.rs:4002 → submission.rs:1491 → envelope.rs:117-143 → http.rs:1637-1638），② 读不到 payload_len / padding_len、不能剥离填充，故 ①/②/③ 同时见到被随机化的长度；撤销「② 零长度隐藏 / R3-c 协议改造」误判。active 剖面同时采 padded / record_unfunded 与 available_in_window() 以区分「采样分布不佳 / ExtraBudget 预算拒绝 / 样本数不足」；固定 Uniform 512，不得切 padding_shape=web（512 上限下对小记录恒返 0）"
+    },
+    {
+      "id": "V3-4",
+      "view": "③",
+      "name": "下行大响应证据",
+      "value": "3903 条 / 合计 63996141 B / 峰值 16401 B",
+      "threshold": ">= 6 条 >5 KB 且合计 >= 102400 B 且峰值 >= 8000 B",
+      "status": "PASS",
+      "n": 3959,
+      "note": "三门槛同时满足才构成 §2「≥100 KiB 下载」的量级证据；其中 >=6 条是 adjudicated guard（防单条弱证据翻 PASS），并非从 §3.2 基线推导，记入风险台账（复核 §10）"
+    },
+    {
+      "id": "V3-5",
+      "view": "③",
+      "name": "每连接最大在途请求",
+      "value": 47,
+      "threshold": ">= 2（无逐条锁步）",
+      "status": "PASS",
+      "n": 2,
+      "note": ""
+    },
+    {
+      "id": "V3-6",
+      "view": "③",
+      "name": "重连间隔抖动（窄带外比例）",
+      "value": 0.0,
+      "threshold": "需 ≥5 次会话级重连 / 抓包窗口 ≥250 s",
+      "status": "DEFERRED",
+      "n": 0,
+      "note": "gaps=[]；P0-3 的 90 s 窗口按 48–50 s 周期只能给 1–2 个 gap，§6 断言 13 与窗口物理上不自洽，须单独长窗口取证。分类说明（复核 §3a）：DEFERRED 与「N=0 一律 UNDETERMINED」不冲突——0 样本守卫针对「本窗口内应产生样本却为空」的指标，本项是「计划明确要求另开 ≥250 s 窗口才能产生样本」的取证前提，按 deferred() 语义记 DEFERRED [profile-gate] V3-6 is reconnect-only; capture_profile=active; profile-inapplicable; status DEFERRED kept as-is (no green upgrade)"
+    }
+  ]
+}

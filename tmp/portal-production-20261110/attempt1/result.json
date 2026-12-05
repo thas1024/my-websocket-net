@@ -1,0 +1,173 @@
+{
+  "kind": "same-executor-production-portal-idle",
+  "windowMs": 120000,
+  "requests": [
+    {
+      "profile": "quiet",
+      "at": 1794304439170,
+      "path": "/portal/",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "quiet",
+      "at": 1794304439249,
+      "path": "/portal/style.css",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "quiet",
+      "at": 1794304439366,
+      "path": "/portal/main.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "quiet",
+      "at": 1794304439408,
+      "path": "/portal/arm.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "quiet",
+      "at": 1794304439408,
+      "path": "/portal/services.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "quiet",
+      "at": 1794304439409,
+      "path": "/portal/bytes.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "quiet",
+      "at": 1794304439409,
+      "path": "/portal/session-link.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "quiet",
+      "at": 1794304439443,
+      "path": "/portal/exit-service.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "quiet",
+      "at": 1794304439443,
+      "path": "/portal/map-service.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "quiet",
+      "at": 1794304439619,
+      "path": "/portal/pkg-web/wsnet_web.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "quiet",
+      "at": 1794304439633,
+      "path": "/api/peers",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "quiet",
+      "at": 1794304439664,
+      "path": "/portal/pkg-web/wsnet_web_bg.wasm",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "live",
+      "at": 1794304439887,
+      "path": "/portal/",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "live",
+      "at": 1794304439949,
+      "path": "/portal/style.css",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "live",
+      "at": 1794304440056,
+      "path": "/portal/main.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "live",
+      "at": 1794304440099,
+      "path": "/portal/session-link.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "live",
+      "at": 1794304440100,
+      "path": "/portal/bytes.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "live",
+      "at": 1794304440101,
+      "path": "/portal/services.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "live",
+      "at": 1794304440101,
+      "path": "/portal/arm.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "live",
+      "at": 1794304440137,
+      "path": "/portal/exit-service.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "live",
+      "at": 1794304440138,
+      "path": "/portal/map-service.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "live",
+      "at": 1794304440296,
+      "path": "/api/peers",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "live",
+      "at": 1794304440332,
+      "path": "/portal/pkg-web/wsnet_web.js",
+      "status": 404,
+      "protocol": "http/1.1"
+    }
+  ],
+  "errors": [],
+  "profiles": {},
+  "noCertificateBypass": true,
+  "version": "157.0.4341.42",
+  "passed": false,
+  "error": "page.waitForFunction: Timeout 30000ms exceeded.\n    at C:\\Users\\Administrator\\Desktop\\workspace\\my-websocket-net\\tmp\\portal-production-20261110\\run.cjs:15:18"
+}

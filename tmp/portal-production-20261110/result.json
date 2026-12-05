@@ -1,0 +1,314 @@
+{
+  "kind": "same-executor-production-portal-idle",
+  "windowMs": 120000,
+  "requests": [
+    {
+      "profile": "quiet",
+      "at": 1794304863064,
+      "path": "/portal/",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "quiet",
+      "at": 1794304863139,
+      "path": "/portal/style.css",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "quiet",
+      "at": 1794304863253,
+      "path": "/portal/main.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "quiet",
+      "at": 1794304863309,
+      "path": "/portal/bytes.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "quiet",
+      "at": 1794304863309,
+      "path": "/portal/session-link.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "quiet",
+      "at": 1794304863311,
+      "path": "/portal/services.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "quiet",
+      "at": 1794304863311,
+      "path": "/portal/arm.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "quiet",
+      "at": 1794304863358,
+      "path": "/portal/exit-service.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "quiet",
+      "at": 1794304863360,
+      "path": "/portal/map-service.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "quiet",
+      "at": 1794304863530,
+      "path": "/api/peers",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "quiet",
+      "at": 1794304863531,
+      "path": "/portal/pkg-web/wsnet_web.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "quiet",
+      "at": 1794304863578,
+      "path": "/portal/pkg-web/wsnet_web_bg.wasm",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "live",
+      "at": 1794304864009,
+      "path": "/portal/",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "live",
+      "at": 1794304864104,
+      "path": "/portal/style.css",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "live",
+      "at": 1794304864207,
+      "path": "/portal/main.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "live",
+      "at": 1794304864279,
+      "path": "/portal/session-link.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "live",
+      "at": 1794304864280,
+      "path": "/portal/arm.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "live",
+      "at": 1794304864281,
+      "path": "/portal/bytes.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "live",
+      "at": 1794304864282,
+      "path": "/portal/services.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "live",
+      "at": 1794304864353,
+      "path": "/portal/exit-service.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "live",
+      "at": 1794304864354,
+      "path": "/portal/map-service.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "live",
+      "at": 1794304864446,
+      "path": "/portal/pkg-web/wsnet_web.js",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "live",
+      "at": 1794304864531,
+      "path": "/portal/pkg-web/wsnet_web_bg.wasm",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "live",
+      "at": 1794304864605,
+      "path": "/api/peers",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "live",
+      "at": 1794304869397,
+      "path": "/api/peers",
+      "status": 200,
+      "protocol": "h2"
+    },
+    {
+      "profile": "quiet",
+      "at": 1794304983552,
+      "path": "/api/peers",
+      "status": 200,
+      "protocol": "h2"
+    }
+  ],
+  "errors": [],
+  "profiles": {
+    "quiet": {
+      "start": 1794304863379,
+      "end": 1794304983379,
+      "windowRequests": 0,
+      "totalRequests": 1
+    },
+    "live": {
+      "start": 1794304874373,
+      "end": 1794304994378,
+      "windowRequests": 0,
+      "sentFrames": [],
+      "samples": [
+        {
+          "at": 1794304869358,
+          "active": true
+        },
+        {
+          "at": 1794304874357,
+          "active": false
+        },
+        {
+          "at": 1794304879357,
+          "active": false
+        },
+        {
+          "at": 1794304884357,
+          "active": false
+        },
+        {
+          "at": 1794304889358,
+          "active": false
+        },
+        {
+          "at": 1794304894358,
+          "active": false
+        },
+        {
+          "at": 1794304899358,
+          "active": false
+        },
+        {
+          "at": 1794304904357,
+          "active": false
+        },
+        {
+          "at": 1794304909357,
+          "active": false
+        },
+        {
+          "at": 1794304914357,
+          "active": false
+        },
+        {
+          "at": 1794304919358,
+          "active": false
+        },
+        {
+          "at": 1794304924356,
+          "active": false
+        },
+        {
+          "at": 1794304929356,
+          "active": false
+        },
+        {
+          "at": 1794304934356,
+          "active": false
+        },
+        {
+          "at": 1794304939356,
+          "active": false
+        },
+        {
+          "at": 1794304944357,
+          "active": false
+        },
+        {
+          "at": 1794304949356,
+          "active": false
+        },
+        {
+          "at": 1794304954357,
+          "active": false
+        },
+        {
+          "at": 1794304959356,
+          "active": false
+        },
+        {
+          "at": 1794304964356,
+          "active": false
+        },
+        {
+          "at": 1794304969356,
+          "active": false
+        },
+        {
+          "at": 1794304974357,
+          "active": false
+        },
+        {
+          "at": 1794304979356,
+          "active": false
+        },
+        {
+          "at": 1794304984356,
+          "active": false
+        },
+        {
+          "at": 1794304989356,
+          "active": false
+        },
+        {
+          "at": 1794304994356,
+          "active": false
+        }
+      ]
+    }
+  },
+  "noCertificateBypass": true,
+  "version": "157.0.4341.42",
+  "manualRefresh": true,
+  "activeRestored": true,
+  "passed": true
+}

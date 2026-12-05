@@ -1,0 +1,55 @@
+{
+  "capture_profile": "active",
+  "source": "camo-export wire.log/http.log",
+  "exe_sha256": "",
+  "inputs_sha256": {
+    "wire.log": "5c58109c328f3cbe9b7851086a339062c75e1614460c366323fa6eabeeb927bc",
+    "http.log": "68aaa2ea6bed1fc7d60342fd7b335756f0a618ba327be30e5caebf363a472b83",
+    "clienthello.jsonl": "d6d1c989f3d1e9e958632a68cbf7607aa3333bf3947b01ac16efcb8fd7743a7e"
+  },
+  "script_sha256": "6e798b810b1bf456f6dc0b6ba76405f7f4f3e2875142baf115579a55b6b1e41c",
+  "items": [
+    {
+      "id": "V3-1",
+      "status": "DEFERRED",
+      "value": 4.468,
+      "threshold": "§2 >=4 bit 待重定；用户裁定维持 DEFERRED 不放宽",
+      "N": 28,
+      "note": "P0′ 基线 1.46–1.48 bit 证伪 4 bit 支撑；本项不判 PASS"
+    },
+    {
+      "id": "V3-2",
+      "status": "PASS",
+      "value": 0.25,
+      "threshold": "<=0.60",
+      "N": 28,
+      "note": "uplink TLS record 长度 top3 占比"
+    },
+    {
+      "id": "V3-3",
+      "status": "UNDETERMINED",
+      "value": 13,
+      "threshold": ">=20",
+      "N": 13,
+      "note": "camo http.log POST content-length 去重；N<20 判 UNDETERMINED"
+    },
+    {
+      "id": "V3-4",
+      "status": "DEFERRED",
+      "value": {
+        "records_over_5120": 0,
+        "bytes": 0,
+        "peak": 1216
+      },
+      "threshold": ">=6 records >5120, sum>=102400, peak>=8000",
+      "N": 49,
+      "note": "三门槛同时满足才 PASS；否则 DEFERRED（负载不足非产品缺陷）"
+    }
+  ],
+  "whole_R3": "NOT_CLOSED",
+  "limits": [
+    "V3-1 DEFERRED by user ruling; no threshold changed",
+    "single-window capture_profile=active; no cross-window stitching",
+    "TLS record payload lengths (no 5B header); POST body distinct via content-length"
+  ]
+}

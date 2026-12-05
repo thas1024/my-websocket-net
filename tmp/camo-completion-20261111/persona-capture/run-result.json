@@ -1,0 +1,7 @@
+{
+  "browser_exit": 0,
+  "rust_probe_available": true,
+  "wreq_local_exit": 0,
+  "wreq_real-hub_exit": 0,
+  "capture_stopped": true
+}

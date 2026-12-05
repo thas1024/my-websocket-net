@@ -1,0 +1,10 @@
+{
+  "release/wsnet-0.2.0-x86_64-pc-windows-gnu.exe": "f07bc81ae68bc571e11cf1e701fa5a5c58b8f6003f96715dc343038f45f3233d",
+  "release/extension-disguise.zip": "1dfa46c4f90e33dff146e0407bef7f5465d06f6a026a9125a99e647d767aaecd",
+  "web/portal/pkg-web/wsnet_web_bg.wasm": "4c1b1a12580de1eca5eb33451cbbe46621edc27492890630a7a1293b39c3d088",
+  "web/portal/pkg/wsnet_web_bg.wasm": "4c1b1a12580de1eca5eb33451cbbe46621edc27492890630a7a1293b39c3d088",
+  "web/extension/pkg/wsnet_web_bg.wasm": "4c1b1a12580de1eca5eb33451cbbe46621edc27492890630a7a1293b39c3d088",
+  "web/portal/main.js": "84184b9486b069ee0584200ec2802c9e242391564f42edb19e924d81c35bd3b4",
+  "web/portal/pkg-web/wsnet_web.js": "0979098f79e512fe9a51c3af407b6b3277ce73486ebd3ee214251d828fbd2a89",
+  "Cargo.lock": "15fe832776c68d8ee50938b646a1b9cb7cc1bf93445ab99b42f2de55222d0338"
+}

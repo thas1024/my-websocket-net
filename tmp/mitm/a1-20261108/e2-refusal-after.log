@@ -1,0 +1,9 @@
+   Compiling wsnet-session v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 16.33s
+     Running unittests src\lib.rs (target\debug\deps\wsnet_session-0ef2afbca3aa615a.exe)
+
+running 1 test
+test engine::tests::refused_legacy_control_preserves_packet_number ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 234 filtered out; finished in 0.01s
+

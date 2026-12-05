@@ -1,0 +1,8 @@
+# Relay
+# The docs are public and worth indexing. The console is behind a key, so a
+# crawler that follows it gets a login page, not content.
+User-agent: *
+Disallow: /console
+Allow: /
+
+Sitemap: /sitemap.xml

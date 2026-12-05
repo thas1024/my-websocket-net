@@ -1,0 +1,7 @@
+# Hollow
+# Nothing here is disallowed on purpose: the board wants to be indexed. The
+# endpoints that must not be crawled are not files, and they answer 404 anyway.
+User-agent: *
+Allow: /
+
+Sitemap: /sitemap.xml

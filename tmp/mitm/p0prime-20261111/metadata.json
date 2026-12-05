@@ -1,0 +1,38 @@
+{
+  "kind": "real-browser-active-baseline-not-tunnel-active-success",
+  "browser": "Microsoft Edge",
+  "mode": "headless without UA override",
+  "version": "157.0.4341.42",
+  "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+  "origin": "https://wsnet.thas.cc:20432",
+  "upstream": {
+    "host": "198.18.0.51",
+    "port": 8443,
+    "servername": "wsnet.thas.cc"
+  },
+  "durationMs": 300000,
+  "workload": "ordinary reloads; real download at 0/100/200 seconds",
+  "dwellMs": [
+    4300,
+    7100,
+    5200,
+    9100,
+    3800,
+    6600
+  ],
+  "configurationShaBefore": "87111e206ba4b2fdf85101ec20090d3ba02bca5dba3ca7c82a05800b1c77cf0e",
+  "limitations": [
+    "h1.1-only MITM; no production h2 header evidence",
+    "C>S TLS records and ClientHello are Edge; S>C segmentation is the Node MITM",
+    "Headless Edge UA is recorded, never replaced with a headful identity",
+    "Small production site and repeated page browsing do not represent all web workloads",
+    "Download alone carries existing gate Basic credentials in ignored raw evidence",
+    "No generated POST bodies, no entropy-driven parameter adjustment, thresholds unchanged"
+  ],
+  "inputSha": {
+    "../../tools/traffic-evidence/http1-tap.mjs": "8bf636764028e9efb4949ed5226f3ac226dcd0c90fd7159a9dd0f863ba45b904",
+    "proxy.mjs": "7ad5e114560bf2259cf0784bdd022b479e1b92dfcfc251d60a0c021bf126f35e",
+    "c2-analyze.py": "a18236e7ac361ec56ef83788e1abe5ca5aeec6c112170d4e9d47fcf70e09c94b",
+    "p0prime-capture-20261111.cjs": "fea3d8ed3c94820d785218997f9bb34aa6fa6d421e1650fc38bbb37ebdb158b2"
+  }
+}

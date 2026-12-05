@@ -1,0 +1,6 @@
+rustfmt-check crates/wsnet-node/src/http_inbound.rs exit=0
+rustfmt-check crates/wsnet-node/src/node.rs exit=0
+rustfmt-check crates/wsnet-node/src/lib.rs exit=0
+rustfmt-check crates/wsnet-node/tests/http_inbound.rs exit=0
+rustfmt-check crates/wsnet-config/src/lib.rs exit=0
+rustfmt-check bins/wsnet/src/main.rs exit=0

@@ -1,0 +1,76 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.26
+   Compiling quote v1.0.47
+   Compiling wasm-bindgen-shared v0.2.128
+   Compiling rustversion v1.0.23
+   Compiling bumpalo v3.20.3
+    Checking once_cell v1.21.4
+    Checking pin-project-lite v0.2.17
+    Checking cfg-if v1.0.5
+    Checking futures-core v0.3.34
+    Checking futures-task v0.3.34
+   Compiling syn v3.0.6
+   Compiling wasm-bindgen v0.2.128
+    Checking slab v0.4.12
+   Compiling version_check v0.9.5
+   Compiling syn v2.0.119
+    Checking typenum v1.20.1
+   Compiling generic-array v0.14.7
+    Checking subtle v2.6.1
+   Compiling thiserror v1.0.69
+   Compiling zerocopy v0.8.57
+    Checking block-buffer v0.10.4
+    Checking inout v0.1.4
+   Compiling serde_core v1.0.229
+   Compiling serde v1.0.229
+    Checking opaque-debug v0.3.1
+   Compiling wasm-bindgen-macro-support v0.2.128
+    Checking ppv-lite86 v0.2.21
+   Compiling getrandom v0.4.3
+    Checking itoa v1.0.18
+    Checking bytes v1.12.1
+    Checking http v1.5.0
+   Compiling futures-macro v0.3.34
+   Compiling thiserror-impl v1.0.69
+   Compiling zeroize_derive v1.5.0
+    Checking futures-util v0.3.34
+    Checking zeroize v1.9.0
+   Compiling serde_derive v1.0.229
+    Checking wsnet-limits v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-limits)
+    Checking wsnet-protocol v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-protocol)
+   Compiling tracing-attributes v0.1.31
+   Compiling tokio-macros v2.7.2
+    Checking tracing-core v0.1.36
+    Checking ipnet v2.12.2
+    Checking base64 v0.22.1
+    Checking hex v0.4.3
+    Checking wsnet-transport v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-transport)
+    Checking tracing v0.1.44
+    Checking tokio v1.53.1
+    Checking wsnet-stream v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-stream)
+    Checking http-body v1.1.0
+   Compiling wasm-bindgen-macro v0.2.128
+    Checking wsnet-routing v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-routing)
+    Checking js-sys v0.3.105
+    Checking getrandom v0.2.17
+    Checking web-sys v0.3.105
+    Checking wasm-bindgen-futures v0.4.78
+    Checking rand_core v0.6.4
+    Checking crypto-common v0.1.7
+    Checking rand_chacha v0.3.1
+    Checking digest v0.10.7
+    Checking universal-hash v0.5.1
+    Checking cipher v0.4.4
+    Checking poly1305 v0.8.0
+    Checking sha2 v0.10.9
+    Checking hmac v0.12.1
+    Checking chacha20 v0.9.1
+    Checking aead v0.5.2
+    Checking hkdf v0.12.4
+    Checking rand v0.8.8
+    Checking chacha20poly1305 v0.10.1
+    Checking wsnet-operation v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-operation)
+    Checking wsnet-crypto v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-crypto)
+    Checking wsnet-session v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-session)
+    Checking wsnet-web v0.2.0 (C:\Users\Administrator\Desktop\workspace\my-websocket-net\crates\wsnet-web)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 10s

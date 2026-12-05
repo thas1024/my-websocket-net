@@ -1,0 +1,115 @@
+{
+  "kind": "real-Edge-same-production-paths-H2-header-reference",
+  "requests": [
+    {
+      "path": "/api/events",
+      "method": "POST",
+      "status": 404
+    },
+    {
+      "path": "/api/events",
+      "method": "POST",
+      "status": 404
+    },
+    {
+      "path": "/api/events",
+      "method": "POST",
+      "status": 404
+    },
+    {
+      "path": "/api/events",
+      "method": "POST",
+      "status": 404
+    },
+    {
+      "path": "/api/events",
+      "method": "POST",
+      "status": 404
+    },
+    {
+      "path": "/api/events",
+      "method": "POST",
+      "status": 404
+    },
+    {
+      "path": "/api/events",
+      "method": "POST",
+      "status": 404
+    },
+    {
+      "path": "/api/events",
+      "method": "POST",
+      "status": 404
+    },
+    {
+      "path": "/api/events",
+      "method": "POST",
+      "status": 404
+    },
+    {
+      "path": "/api/events",
+      "method": "POST",
+      "status": 404
+    },
+    {
+      "path": "/api/events",
+      "method": "POST",
+      "status": 404
+    },
+    {
+      "path": "/api/events",
+      "method": "POST",
+      "status": 404
+    },
+    {
+      "path": "/api/events",
+      "method": "POST",
+      "status": 404
+    },
+    {
+      "path": "/api/events",
+      "method": "POST",
+      "status": 404
+    },
+    {
+      "path": "/api/events",
+      "method": "POST",
+      "status": 404
+    },
+    {
+      "path": "/api/events",
+      "method": "POST",
+      "status": 404
+    },
+    {
+      "path": "/api/events",
+      "method": "POST",
+      "status": 404
+    },
+    {
+      "path": "/api/events",
+      "method": "POST",
+      "status": 404
+    },
+    {
+      "path": "/api/events",
+      "method": "POST",
+      "status": 404
+    },
+    {
+      "path": "/api/events",
+      "method": "POST",
+      "status": 404
+    }
+  ],
+  "limits": [
+    "Edge Chromium reference, not Google Chrome distribution certification",
+    "GET / and /style.css plus browser fetch POST /api/events; POST uses no session authentication and its rejection is expected",
+    "temporary CONNECT TLS observer; not direct ClientHello or passive segmentation"
+  ],
+  "version": "157.0.4341.42",
+  "started": 1794357398.141,
+  "ended": 1794357419.965,
+  "passed": true,
+  "proxyExit": 0
+}

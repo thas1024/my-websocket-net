@@ -1,0 +1,77 @@
+{
+  "purpose": "evidence of shell backtick/command-substitution quoting corruption at 2026-11-07 20:19",
+  "action": "moved (not deleted) from repository root; content was 0 bytes in every case",
+  "source_identity_impact": "none: paths were untracked and therefore absent from git archive HEAD",
+  "ruler_impact": "none: verdict.py / camo gate / thresholds untouched",
+  "items": [
+    {
+      "original_name_unicode_escaped": "25",
+      "original_name_codepoints": [
+        "U+0032",
+        "U+0035"
+      ],
+      "size_bytes": 0,
+      "mtime": 1794053961.9953015,
+      "archived_as": "tmp/mitm/root-shell-quoting-debris-20261107/debris-01.empty"
+    },
+    {
+      "original_name_unicode_escaped": "A-5",
+      "original_name_codepoints": [
+        "U+0041",
+        "U+002D",
+        "U+0035"
+      ],
+      "size_bytes": 0,
+      "mtime": 1794053961.9363432,
+      "archived_as": "tmp/mitm/root-shell-quoting-debris-20261107/debris-02.empty"
+    },
+    {
+      "original_name_unicode_escaped": "\\u5224\\u5b9a\\u5668\\u7248\\u672c",
+      "original_name_codepoints": [
+        "U+5224",
+        "U+5B9A",
+        "U+5668",
+        "U+7248",
+        "U+672C"
+      ],
+      "size_bytes": 0,
+      "mtime": 1794053961.840874,
+      "archived_as": "tmp/mitm/root-shell-quoting-debris-20261107/debris-03.empty"
+    },
+    {
+      "original_name_unicode_escaped": "\\u672c\\u6536\\u636e\\u4e0d\\u4ea7\\u751f\\u4e09\\u89c6\\u89d2",
+      "original_name_codepoints": [
+        "U+672C",
+        "U+6536",
+        "U+636E",
+        "U+4E0D",
+        "U+4EA7",
+        "U+751F",
+        "U+4E09",
+        "U+89C6",
+        "U+89D2"
+      ],
+      "size_bytes": 0,
+      "mtime": 1794053962.0216238,
+      "archived_as": "tmp/mitm/root-shell-quoting-debris-20261107/debris-04.empty"
+    },
+    {
+      "original_name_unicode_escaped": "\\u672c\\u6536\\u636e\\uf02a\\uf02a\\u4e0d\\u5e76\\u5165\\uf02a\\uf02a",
+      "original_name_codepoints": [
+        "U+672C",
+        "U+6536",
+        "U+636E",
+        "U+F02A",
+        "U+F02A",
+        "U+4E0D",
+        "U+5E76",
+        "U+5165",
+        "U+F02A",
+        "U+F02A"
+      ],
+      "size_bytes": 0,
+      "mtime": 1794053961.7769296,
+      "archived_as": "tmp/mitm/root-shell-quoting-debris-20261107/debris-05.empty"
+    }
+  ]
+}

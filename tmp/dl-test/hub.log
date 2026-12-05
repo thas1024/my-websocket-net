@@ -1,0 +1,2 @@
+2026-10-25T12:50:58.243839Z  INFO wsnet::hub: wsnet Hub listening; nginx is expected to terminate TLS in front of this address hub="dl-test" listen=127.0.0.1:18446
+2026-10-25T12:50:58.244339Z  INFO wsnet::hub: the built-in browser client and downloads are served under /portal/ and /download/
