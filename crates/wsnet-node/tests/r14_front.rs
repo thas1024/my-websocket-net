@@ -20,9 +20,7 @@ use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::Message as WsMessage;
 use wsnet_config::{ClientConfig, ServerConfig};
 use wsnet_crypto::{open, seal, Direction, EnvelopeContext, PacketNoAllocator, Psk, SessionKeys};
-use wsnet_hub::{
-    binding_mac, body_hash, BindProof, BindTarget, Hub, NodeSecrets, ProfilePaths,
-};
+use wsnet_hub::{binding_mac, body_hash, BindProof, BindTarget, Hub, NodeSecrets, ProfilePaths};
 use wsnet_limits::BIND_PROOF_TTL_SECS;
 use wsnet_node::{HttpTransportFactory, Node, NodeOptions};
 use wsnet_protocol::{Canonical, MessageKind, Record};
@@ -1426,8 +1424,7 @@ async fn assert_access_log(
         if let Some(prior_connection) = connection.as_ref() {
             assert_eq!(
                 &fields[0], prior_connection,
-                "all {} requests reuse the same TCP connection",
-                label
+                "all {label} requests reuse the same TCP connection"
             );
             assert!(
                 request_count > previous_count,

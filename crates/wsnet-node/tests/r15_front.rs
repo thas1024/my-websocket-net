@@ -1,3 +1,7 @@
+//! Compatibility notice (2026-11-12): rustls-only configuration/handshake probes
+//! in this historical R15 suite do not establish production wreq carrier trust.
+//! Use tls_front's actual HTTP/WSS authentication and byte-chain cases instead.
+//!
 //! R15 G1–G3: the real frontend gates (DESIGN.md sections 6.4, 6.6, 6.8, 11).
 //!
 //! Every gate drives the **production** path: a validated
@@ -623,7 +627,7 @@ async fn untrusted_hostname_mismatch_and_expiry_are_refused() {
 /// root set, and both accept the same extra CA. The live proof that the two anchor
 /// sets behave identically is the pair of G1 gates below.
 #[test]
-fn both_carriers_share_one_production_trust_construction() {
+fn legacy_rustls_configurations_preserve_the_frozen_trust_construction() {
     assert!(
         wsnet_node::compiled_public_root_count() > 50,
         "the compiled public root set must be a real Mozilla snapshot"

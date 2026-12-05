@@ -47,6 +47,8 @@ pub struct BoundSession {
     pub session_id: [u8; 16],
     /// Session key epoch.
     pub session_epoch: [u8; 16],
+    /// Authenticated absolute expiry from AuthOk; carrier proofs cannot outlive it.
+    pub expires_at: i64,
     /// The binding key `K_bind` from section 4.2.
     ///
     /// Section 4.4 requires every authenticated carrier request to present a
@@ -63,6 +65,7 @@ impl core::fmt::Debug for BoundSession {
             .field("node_id", &self.node_id)
             .field("session_id", &hex::encode(self.session_id))
             .field("session_epoch", &hex::encode(self.session_epoch))
+            .field("expires_at", &self.expires_at)
             .field("bind_key", &"<redacted>")
             .finish()
     }
@@ -335,6 +338,18 @@ pub trait HubTransport: Send + Sync + 'static {
         session: BoundSession,
         accounting: CarrierAccounting,
     ) -> BoxFuture<'static, Result<Vec<crate::CarrierIo>, NodeError>>;
+
+    /// Replaces carriers within the same authenticated session and accounting domain.
+    ///
+    /// Transports with pooled connections may override this to avoid a restricted
+    /// old connection. The driver still owns the recovery trigger and deadline.
+    fn rebind(
+        &self,
+        session: BoundSession,
+        accounting: CarrierAccounting,
+    ) -> BoxFuture<'static, Result<Vec<crate::CarrierIo>, NodeError>> {
+        self.bind(session, accounting)
+    }
 
     /// Runs one bounded liveness round trip on an authenticated session.
     ///

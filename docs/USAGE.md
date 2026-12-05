@@ -65,6 +65,22 @@ wsnet hub serve --config /etc/wsnet/server.toml
 
 Hub 后端只监听 loopback / Unix socket，由 nginx 对外暴露标准 HTTPS、SSE、WebSocket。节点凭据和 ACL 必须显式配置，默认不允许任意节点互为中转。
 
+载体所在的反向代理 `location` 应显式设置 `proxy_read_timeout`，覆盖预期的自然 Idle 时段。本项目当前认证会话寿命为 900 秒，部署可使用 `proxy_read_timeout 960s;`，让认证寿命和协议期限负责关闭会话。过短的前端读取空闲超时会先行切断没有心跳流量的 WebSocket/SSE。这个设置不改变 proof 的 2 秒 due、12 秒 expiry 或 10 秒恢复期限；不要通过增加固定心跳来维持 Idle。变更后先执行前端配置语法检查，再平滑重载，并验证生产自然 Idle 至少 120 秒。
+
+SSE 的 `/api/stream` 还应核对代理的非缓存读取缓冲区。关闭响应缓存时，NGINX 仍用 `proxy_buffer_size` 限制每次从上游读取的量；4 KiB 的缓冲区可能把大业务事件切成持续的小 TLS 记录。生产验证中，保持即时转发并将该路径设为以下配置后，完整业务窗口通过，下行重新出现约 16 KiB 的 TLS 记录：
+
+```nginx
+# 放在保留原 proxy_pass、认证转发头和超时设置的 /api/stream location 内。
+proxy_buffering off;
+proxy_buffer_size 16k;
+proxy_buffers 8 16k;
+proxy_busy_buffers_size 32k;
+```
+
+这不是等待缓冲区填满再发，也不增加协议填充或改变恢复预算；非缓存 SSE 的单个读取缓冲区会从约 4 KiB 增加到 16 KiB。配置语义见 [NGINX proxy_buffering 文档](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_buffering)。修改后必须通过语法检查，并核对实际流量、字节完整性和控制进展，不仅检查 TLS 记录尺寸。
+
+部署有 WAF/CC 时，还要核对载体 POST 的请求频率。小块高频写入即使带宽很低，也可能超过同 URI 的速率限制。2026-11-11 的生产验证中，站点规则为同 URI 100 次/10 秒、来源封禁 600 秒；命中后前端返回 444，并在 H2 上表现为流重置。应先按时间关联前端访问日志与 WAF 拦截记录，再判断是否为载体故障。持续封禁超过协议期限时，旧业务流会终止，自动重认证不能迁移原 TCP 流或安全重放结果未知的应用请求。不要为取得测试通过关闭全局防护、放宽协议期限；应另测符合部署频率策略的负载，分别记录容量保护、策略拒绝和真正的恢复失败。
+
 ### 3.2 节点
 
 ```bash
@@ -823,7 +839,7 @@ cleanup 只对 marker 匹配、可证实属于该 prefix 的 nginx master 发 gr
 
 | 键 | 类型 | 默认 | 语义与边界 |
 | --- | --- | --- | --- |
-| `extra_ca_files` | 字符串数组（≤8） | `[]` | 每个元素是一个 PEM 文件绝对路径（≤4096 字节），**追加**到两载体共同的编译期公共信任根之上，绝不是替换。HTTP 侧是 `reqwest` 的 `rustls-tls-webpki-roots` 编译根集；WSS 侧由 `crates/wsnet-node/src/tls.rs` 以同一个 `webpki-roots` 快照（`=1.0.9`，`Cargo.lock` 中已存在的版本）为底，再逐条 `add` 配置的额外 CA（`Connector::Rustls`）。因此 `extra_ca_files = []` 与非空两种情况，`carrier = "post"` 与 `carrier = "ws"` 看到的锚集合完全一致；不再读取任何平台 bundle（`/etc/ssl/...`），也没有「读不到 bundle 就降级/仅告警」的分支。配置的 CA 文件读不到、不是 PEM、或解码不出证书，都是**构造期配置错误**（节点启动失败），绝不静默丢弃该锚。hostname、有效期与链校验始终开启，全 API 无「关闭校验」入口。 |
+| `extra_ca_files` | 字符串数组（≤8） | `[]` | 每个元素是 PEM 文件绝对路径（≤4096 字节），追加到两载体共同的编译期公共根。当前 HTTP/WSS 均由 wreq/BoringSSL 使用明确锁定的 `webpki-root-certs = 1.0.11` 完整 DER 集合，再添加全部配置 CA；恢复换池保留该集合。不读取系统 bundle、不回退默认信任。文件不可读、没有 PEM 证书或任一证书无效均为启动错误。链、hostname 和有效期校验保持开启。 |
 | `user_agent` | 字符串（≤128 字节，可打印 ASCII，无控制字符/前后空白） | 钉死的 Chrome 桌面 UA（见下） | 唯一稳定的标识值；未设置时取编译进二进制的钉死 Chrome 串（`Mozilla/5.0 … Chrome/156.0.0.0 Safari/537.36`，手工随 Chrome 大版本更新，**绝不**由本项目版本号派生）。它**不是**每请求轮换的浏览器头，也不由对端提供：整个进程、所有载体（POST/profile/SSE/WS 握手与升级探测）发送同一个值。钉默认值的原因：产品名 UA 会在明文可见的 HTTP 头里直接点名本工具（2026-11-03 劫持抓包中 187/187 条请求都带 `wsnet/<version>`）。 |
 | `padding_max_bytes` | 整数 0..=16384 | `512` | 默认开启、上限有界的填充上界（默认 `512`）。`0` 表示不产生填充（关闭）；非 0 时每条**新封装**的明文记录按 `padding_shape` 取样，样本不超过 `min(上界, 记录明文余量)`（离散、上限有界），复用既有线协议的 `padding_len` 字段，不改封包格式、不改 nonce。填充与后台请求共用同一个额外预算，预算不足时填充为 0 并照常发送业务，不影响 credit、FIFO 或产品 TTL 期限。默认值 512 B 低于历史的 1 KiB 兼容线，不改变线协议兼容性；上界从 1 KiB 放宽到 16 KiB 是**线协议兼容性变更**：老客户端会拒绝超限记录，所以两端必须同版本。 |
 | `padding_shape` | `"uniform"` / `"web"` | `"uniform"` | 取样方式。`uniform` 在 `0..=padding_max_bytes` 上均匀取值，不看记录本身；`web` 对准真实 Web 流量的两个峰（约一个 MSS ≈ 1400 B，和一个满 TLS 记录 ≈ 16 KiB），中间稀疏区不付钱，够不到峰值时也不付部分钱。`padding_max_bytes` 对两者都是上界，`0` 仍然完全关闭填充。 |
@@ -833,6 +849,8 @@ cleanup 只对 marker 匹配、可证实属于该 prefix 的 nginx master 发 gr
 这些键都经既有 CLI 配置装配路径（`ClientConfig` → `Node::build`）生效，未新增 CLI flag，也不存在「只有测试 API 能构造、产品路径不消费」的键。
 
 `carrier = "ws"` 且 `[transport] data_fallback = true` 时，降级回退的 POST 载体由**同一份**配置装配（同样的 `extra_ca_files`、`profiles`、`user_agent`），不再构造一个丢弃这些键的默认工厂；因此私有 CA 部署在 WSS 上认证成功后，回退的 POST 载体同样信任该 CA。`carrier = "post"`/`"auto"` 时回退集为空（POST 对本身没有可区分的回退族）。
+
+原生 HTTP 载体的 Auth、health、POST、下行轮询和 SSE 请求使用同源脚本 Fetch 上下文，与外壳导航区分：`Sec-Fetch-Dest` 为空、mode 为 `cors`、site 为 `same-origin`，不携带导航的 user/upgrade 提示。Fetch Metadata 仅发送到 HTTPS 或 HTTP loopback/localhost；POST 发送 `Origin`，GET 不发送。`Referer` 限于源站根路径，URL 用户名、口令、业务路径、query 和 fragment 不进入该头。语言与外壳一致；未启用相应解压能力时仍不声明 Accept-Encoding。这些头部不改变绑定证明、签名后的请求体、恢复预算或协议期限，也不代表 TLS/H2 画像已经匹配浏览器。
 
 ### 15.2 `[decoy]` 后台请求
 
@@ -859,6 +877,8 @@ R15 的 SELF 与正式采样只声明以下语义，任何报告都不得扩大�
 - 公共正例与采样只覆盖 C2S 方向的**明文记录填充**与 **HTTP 资源 body** 计量（`tls_wire_bytes` 恒 `null` + 原因）；不覆盖 S2C 方向，也不含「更快/相似/不可识别/抗封锁」等任何阈值或效果声明。
 - 采样只统计**真实原生生产者**流量；`sample 0` 如实报告，不预设效应、不伪造效果。
 - 不引入浏览器相似度、不可区分性、抗封锁或性能通过阈值；数据吞吐/延迟/资源多计数来源须各自说明，常量形状不当作真实计数器。
+
+**2026-11-12 wreq 接入边界**：以上 R15 的 rustls TLS-only 收据仅证明原冻结身份。保留的 `client_config` API 目前是兼容诊断，不能证明新 wreq 生产载体的公共信任或 TLS 指纹；新结果须从真实 HTTP/WSS 工厂、TLS/Upgrade/认证/业务链路取得。接入使用固定 wreq0.15.3 和自主配置，无 wreq-util；禁用 redirect 和 HTTP2 自动重试，不改变载体期限与计费。具体完成状态看开发账。
 
 ### 15.4 R15 隔离前端门复现
 

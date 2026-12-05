@@ -31,6 +31,7 @@
 use std::future::Future;
 use std::pin::Pin;
 
+pub(crate) mod browser_tls;
 pub mod background;
 pub(crate) mod browser_exit;
 pub mod carrier;

@@ -27,6 +27,8 @@ Rust 分层代理，包含消息保护、认证/replay、会话与载体、路�
 
 ## 构建与使用
 
+Node 外层载体使用固定 wreq 0.15.3（不依赖 wreq-util）。构建额外需要可用的 C/C++ 编译器、CMake 和 libclang；bindgen 必须能找到目标平台的完整头文件。Windows GNU 还会编译 [winpthreads 读锁兼容修正](crates/wsnet-node/native/winpthreads/README.md)，其他平台不链接该文件。接入验收状态见开发账。
+
 [工作区清单](<Cargo.toml>)声明 MSRV **1.88**；旧 R18 有最低工具链记录，但当前依赖/源码变化后仍需同版本复验，较新 stable 构建不能替代 MSRV 门。
 
 ```text

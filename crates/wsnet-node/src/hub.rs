@@ -35,9 +35,9 @@ use wsnet_routing::{Destination, Proto};
 use wsnet_session::engine::FeedOutcome;
 use wsnet_session::{
     auth_mac, fresh_attempt_id, fresh_nonce, fresh_session_id, session_keys, verify_authok,
-    AuthFields, HelloFields, IDLE_PING_MAX_SECS, IDLE_PING_MIN_SECS, IssueKind, LiabilityPhase,
-    OpenFields, OpenResultFields, OpenStatus, Outbound, ResetReason, ServiceRegistration, Session,
-    SessionConfig, SessionEvent, SessionHandle, SessionState, Side,
+    AuthFields, HelloFields, IssueKind, LiabilityPhase, OpenFields, OpenResultFields, OpenStatus,
+    Outbound, ResetReason, ServiceRegistration, Session, SessionConfig, SessionEvent,
+    SessionHandle, SessionState, Side, IDLE_PING_MAX_SECS, IDLE_PING_MIN_SECS,
 };
 
 use crate::carrier::{
@@ -415,12 +415,21 @@ impl HubSession {
         // Section 6.7: a response for a losing candidate must not become the
         // owner of this session.
         let authok = verify_authok(&psk, &auth.attempt_id, &offered_mac, &reply.metadata)?;
+        let remaining = authok.expires_at.saturating_sub(unix_seconds());
+        let auth_deadline = (remaining > 0)
+            .then(|| Instant::now().checked_add(Duration::from_secs(remaining as u64)))
+            .flatten()
+            .ok_or_else(|| NodeError::Hub {
+                hub_id: endpoint.hub_id.clone(),
+                detail: "AuthOk session lifetime is expired or unrepresentable".to_string(),
+            })?;
         let keys = session_keys(&psk, &auth, &authok);
         let bound = BoundSession {
             hub_id: endpoint.hub_id.clone(),
             node_id: node_id.clone(),
             session_id: authok.session_id,
             session_epoch: authok.session_epoch,
+            expires_at: authok.expires_at,
             bind_key: *keys.bind_key(),
         };
         let config = SessionConfig {
@@ -533,8 +542,11 @@ impl HubSession {
             rebind_attempt: 0,
             last_rebind: None,
             bound: bound.clone(),
+            auth_deadline,
             rebinding: false,
             ping_since: None,
+            keepalive_retry: None,
+            pong_retry: None,
             recovery_pending: false,
             uplink,
             streams: HashMap::new(),
@@ -882,6 +894,19 @@ impl HubSession {
         Arc::clone(&self.directory_changed)
     }
 
+    /// Observes driver termination without adding a network probe or polling timer.
+    pub(crate) async fn wait_closed(&self) {
+        loop {
+            let notified = self.gone.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
+            if self.closed.load(Ordering::SeqCst) {
+                return;
+            }
+            notified.await;
+        }
+    }
+
     /// The current section 5.5 health verdict for this Hub.
     pub fn health(&self) -> HealthTracker {
         lock(&self.health).clone()
@@ -1183,6 +1208,9 @@ struct Driver {
     /// When the last recovery attempt started, so attempts are spaced out.
     last_rebind: Option<Instant>,
     bound: BoundSession,
+    /// Converted once from the authenticated wall-clock expiry; rebinding and
+    /// phase changes never renew this monotonic session lifetime.
+    auth_deadline: Instant,
     /// Whether a re-bind is already in flight, so a burst of deaths starts one.
     rebinding: bool,
     /// When the last unanswered keepalive was sent, for §5.3's black-hole rule.
@@ -1192,6 +1220,10 @@ struct Driver {
     /// records is obviously not black-holing, and insisting on the `Pong` would declare
     /// a busy session dead.
     ping_since: Option<Instant>,
+    /// One accepted keepalive intent refused by temporary queue/staging pressure.
+    /// The deadline survives other driver wakes; retries never expand the reserve.
+    keepalive_retry: Option<tokio::time::Instant>,
+    pong_retry: Option<tokio::time::Instant>,
     /// Whether a replacement carrier is attached but has not yet produced the
     /// authenticated record §5.3's recovery needs.
     ///
@@ -1255,6 +1287,9 @@ enum Wake {
     StallCheck,
     /// The periodic keepalive, which is also the RTT probe.
     Keepalive,
+    /// The bounded keepalive intent's short admission backoff elapsed.
+    KeepaliveRetry,
+    PongRetry,
     /// The liability proof/debt clocks: advance, close on the 12 s bound, issue
     /// the next challenge and reset streams whose first full debt window expired.
     Liability,
@@ -1715,6 +1750,8 @@ impl Driver {
         // no new timer, protocol message or record kind is introduced.
         let mut idle_ping_at: Option<Instant> = None;
         loop {
+            let keepalive_retry = self.keepalive_retry;
+            let pong_retry = self.pong_retry;
             let wake = tokio::select! {
                 command = self.commands.recv() => Wake::Command(command),
                 envelope = self.inbound.recv() => Wake::Inbound(envelope),
@@ -1724,8 +1761,32 @@ impl Driver {
                 _ = stall_check.tick() => Wake::StallCheck,
                 _ = keepalive.tick() => Wake::Keepalive,
                 _ = liability.tick() => Wake::Liability,
+                _ = async move {
+                    match keepalive_retry {
+                        Some(at) => tokio::time::sleep_until(at).await,
+                        None => std::future::pending::<()>().await,
+                    }
+                } => Wake::KeepaliveRetry,
+                _ = async move {
+                    match pong_retry {
+                        Some(at) => tokio::time::sleep_until(at).await,
+                        None => std::future::pending::<()>().await,
+                    }
+                } => Wake::PongRetry,
             };
+            if Instant::now() >= self.auth_deadline {
+                info!(
+                    hub = %self.handle.config().hub_id,
+                    "the authenticated session lifetime expired; reauthentication is required"
+                );
+                let _ = self.handle.send_bye("authenticated session expired");
+                self.flush_uplink();
+                self.fail_pending_operations();
+                break;
+            }
             match wake {
+                Wake::KeepaliveRetry => self.send_keepalive(),
+                Wake::PongRetry => self.send_pong(),
                 Wake::CarrierGone(Some(gone)) => {
                     // §5.3 and §6.2: the session outlives any one carrier, so this is
                     // *reported* rather than treated as the session ending. It is also
@@ -2091,6 +2152,18 @@ impl Driver {
         if std::env::var_os("WSNET_A1_CLOSE_DIAG").is_some() {
             eprintln!("A1_TERMINAL event=give_up node={} sid={:?} streams={} live={} carrier_degraded={} state={:?} source={} at={:?}", self.handle.config().node_id, self.bound.session_id, self.streams.len(), self.health.live.len(), self.health.carrier_degraded(), self.handle.state(), std::panic::Location::caller(), Instant::now());
         }
+        self.fail_pending_operations();
+        // A `Bye` cannot be sent from here, and saying so is more useful than
+        // pretending: the session is degraded precisely because it has no uplink to
+        // send it on. The Hub releases the lease on its own deadline.
+        warn!(
+            hub = %self.handle.config().hub_id,
+            grace_ms = self.health.grace.as_millis() as u64,
+            "the carrier grace expired; the session is closed and pending operations are unknown"
+        );
+    }
+
+    fn fail_pending_operations(&mut self) {
         let stream_ids: Vec<u64> = self.streams.keys().copied().collect();
         for stream_id in stream_ids {
             let Some(mut slot) = self.streams.remove(&stream_id) else {
@@ -2105,14 +2178,6 @@ impl Driver {
             }
             self.settle(slot.request_id, Outcome::Failed(b"result unknown".to_vec()));
         }
-        // A `Bye` cannot be sent from here, and saying so is more useful than
-        // pretending: the session is degraded precisely because it has no uplink to
-        // send it on. The Hub releases the lease on its own deadline.
-        warn!(
-            hub = %self.handle.config().hub_id,
-            grace_ms = self.health.grace.as_millis() as u64,
-            "the carrier grace expired; the session is closed and pending operations are unknown"
-        );
     }
 
     /// Derives the observable lifecycle from health: one `Degraded ↔ Ready` gate for
@@ -2195,7 +2260,7 @@ impl Driver {
             .with_ingress(self.ingress.clone())
             .with_cancel(self.carrier_cancel_guard.signal());
         tokio::spawn(async move {
-            let result = transport.bind(bound, accounting).await;
+            let result = transport.rebind(bound, accounting).await;
             if let Err(error) = &result {
                 debug!(hub = %hub_id, %error, "a re-bind attempt failed");
             }
@@ -2424,23 +2489,47 @@ impl Driver {
         false
     }
 
-    /// Sends §7.5's keepalive and RTT probe, on the periodic tick or on demand.
-    ///
-    /// The periodic tick and [`Command::Ping`] share this body on purpose: an
-    /// on-demand probe then measures the shipped control path rather than a second
-    /// one, and the black-hole clock keeps exactly the meaning
-    /// [`Driver::run`]'s comment gives it — it starts when a keepalive is *sent* and
-    /// is not restarted by a later one.
+    /// Retains one Pong intent until ordinary control admission becomes available.
+    fn send_pong(&mut self) {
+        self.pong_retry = match self.handle.send_pong() {
+            Ok(()) => None,
+            Err(
+                wsnet_session::SessionError::QueueFull { .. }
+                | wsnet_session::SessionError::ControlStagingFull(_),
+            ) => Some(tokio::time::Instant::now() + Duration::from_millis(5)),
+            Err(error) => {
+                debug!(%error, "cannot answer Ping");
+                None
+            }
+        };
+        self.flush_uplink();
+    }
+
+    /// Sends the periodic or requested RTT probe; only admission starts its clock.
     fn send_keepalive(&mut self) {
-        if let Err(error) = self.handle.send_ping() {
-            debug!(
-                hub = %self.handle.config().hub_id,
-                %error,
-                "cannot send the keepalive"
-            );
-        }
-        if self.ping_since.is_none() {
-            self.ping_since = Some(Instant::now());
+        match self.handle.send_ping() {
+            Ok(()) => {
+                self.keepalive_retry = None;
+                if self.ping_since.is_none()
+                    && self.handle.liability_phase() != LiabilityPhase::Idle
+                {
+                    self.ping_since = Some(Instant::now());
+                }
+            }
+            Err(
+                error @ (wsnet_session::SessionError::QueueFull { .. }
+                | wsnet_session::SessionError::ControlStagingFull(_)),
+            ) => {
+                // Keep only the intent: no sealed envelope was admitted, and the
+                // real queue/staging owners retain their existing bounds. Use an
+                // absolute deadline so busy business wakes cannot postpone retry.
+                self.keepalive_retry = Some(tokio::time::Instant::now() + Duration::from_millis(5));
+                debug!(hub = %self.handle.config().hub_id, %error, "deferring the keepalive until control admission is available");
+            }
+            Err(error) => {
+                self.keepalive_retry = None;
+                debug!(hub = %self.handle.config().hub_id, %error, "cannot send the keepalive");
+            }
         }
         self.flush_uplink();
     }
@@ -2877,7 +2966,7 @@ impl Driver {
                 self.directory_changed.notify_waiters();
             }
             SessionEvent::Ping => {
-                let _ = self.handle.send_pong();
+                self.send_pong();
             }
             SessionEvent::LiabilityPing(fields) => {
                 // Attestor side of this direction: answer the peer's challenge with
@@ -3430,8 +3519,11 @@ mod tests {
             rebind_attempt: 0,
             last_rebind: None,
             bound: test_bound_session(),
+            auth_deadline: Instant::now() + Duration::from_secs(600),
             rebinding: false,
             ping_since: None,
+            keepalive_retry: None,
+            pong_retry: None,
             recovery_pending: false,
             uplink,
             streams: HashMap::new(),
@@ -3446,6 +3538,85 @@ mod tests {
             carrier_cancel_guard: CarrierAccounting::new(session.handle.clone()).cancel_guard(),
         };
         (driver, source, in_tx, queue)
+    }
+
+    #[tokio::test]
+    async fn a_keepalive_refused_by_staging_retries_after_the_real_owners_release() {
+        refused_control_retries_after_owners_release(false).await;
+    }
+
+    #[tokio::test]
+    async fn a_pong_refused_by_staging_retries_after_the_real_owners_release() {
+        refused_control_retries_after_owners_release(true).await;
+    }
+
+    async fn refused_control_retries_after_owners_release(pong: bool) {
+        let operations = Arc::new(Mutex::new(OperationTable::new(OperationConfig::default())));
+        let (mut driver, _source, _inbound, mut carrier) = test_driver_parts(
+            operations,
+            Arc::new(BarrenTransport),
+            None,
+            Duration::from_secs(10),
+        );
+        let handle = driver.handle.clone();
+        let commands = driver.commands_out.clone();
+        let mut owners = Vec::new();
+        for _ in 0..wsnet_session::liability::ORDINARY_CONTROL_RESERVE_SLOTS {
+            handle
+                .send_control(MessageKind::Ping, wsnet_session::empty_metadata())
+                .unwrap();
+            owners.push(driver.outbound.try_recv().unwrap().into_payload());
+        }
+        assert!(matches!(
+            handle.send_control(MessageKind::Ping, wsnet_session::empty_metadata()),
+            Err(wsnet_session::SessionError::ControlStagingFull(_))
+        ));
+        if pong {
+            driver.on_event(SessionEvent::Ping, None);
+        }
+        let task = tokio::spawn(driver.run());
+        if !pong {
+            commands.send(Command::Ping).unwrap();
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        assert!(
+            handle.ping_enqueued_at().is_none(),
+            "no slot was released yet"
+        );
+        drop(owners);
+        let retried = tokio::time::timeout(Duration::from_millis(200), carrier.recv())
+            .await
+            .expect("the accepted keepalive intent must survive a transient refusal")
+            .expect("the driver must hand the retried Ping to its real carrier queue");
+        assert_eq!(handle.ping_enqueued_at().is_some(), !pong);
+        let context = wsnet_crypto::EnvelopeContext::new(
+            handle.config().hub_id.clone(),
+            handle.config().session_id,
+            handle.config().session_epoch,
+        );
+        let keys = test_keys();
+        let direction = wsnet_crypto::Direction::ClientToServer;
+        let opened = wsnet_crypto::open(
+            keys.message_key(direction),
+            &context,
+            direction,
+            retried.as_bytes(),
+        )
+        .unwrap();
+        assert_eq!(
+            Record::decode(&opened.plaintext).unwrap().kind,
+            if pong {
+                MessageKind::Pong
+            } else {
+                MessageKind::Ping
+            }
+        );
+        drop(retried);
+        commands.send(Command::Close).unwrap();
+        tokio::time::timeout(Duration::from_secs(1), task)
+            .await
+            .unwrap()
+            .unwrap();
     }
 
     /// R10 E2-d: the driver's own terminal close fires the session's carrier
@@ -3575,6 +3746,7 @@ mod tests {
             node_id: "client-a".to_string(),
             session_id: [0x11; 16],
             session_epoch: [0x22; 16],
+            expires_at: unix_seconds() + 600,
             bind_key: [0x33; 32],
         }
     }

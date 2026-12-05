@@ -23,13 +23,13 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use futures_util::StreamExt;
-use reqwest::header::{
-    HeaderMap, HeaderValue, ACCEPT, CONTENT_TYPE, COOKIE, HOST, SET_COOKIE, USER_AGENT,
-};
-use reqwest::Client;
 use tokio::sync::mpsc;
 use tokio::time::{interval_at, Instant, MissedTickBehavior};
 use tracing::{debug, warn};
+use wreq::header::{
+    HeaderMap, HeaderValue, ACCEPT, CONTENT_TYPE, COOKIE, HOST, SET_COOKIE, USER_AGENT,
+};
+use wreq::Client;
 
 /// The site cookies this deployment's "browser" has been given, per Hub base
 /// URL (C2.3: a site sets a first-visit cookie; a client that never keeps one
@@ -63,7 +63,7 @@ use crate::BoxFuture;
 /// The largest HTTP response body this node will buffer, from the shipped cap on an
 /// encoded carrier body (`MAX_HTTP_BODY`).
 ///
-/// R08 repair-3: `reqwest::Response::bytes()` has **no local bound**, so a peer or a
+/// R08 repair-3: `wreq::Response::bytes()` has **no local bound**, so a peer or a
 /// misconfigured proxy could make the node buffer an arbitrary body. Every response
 /// read goes through [`read_bounded_response`] with this cap instead. The Hub frames
 /// at most one carrier batch per response (`MAX_POST_BATCH_BYTES` of decoded records)
@@ -111,7 +111,7 @@ impl core::fmt::Display for ResponseReadError {
 /// assertion) is read in full and decoded exactly as before, so signatures, body
 /// immutability and control-lane ordering are unaffected.
 async fn read_bounded_response(
-    response: reqwest::Response,
+    response: wreq::Response,
     cap: usize,
 ) -> Result<Bytes, ResponseReadError> {
     // A declared length past the cap is refused before reading a single body byte.
@@ -144,9 +144,9 @@ async fn read_bounded_response(
 pub struct HttpTransportFactory {
     /// Additional trusted roots, kept as the certificates themselves rather than as
     /// a finished client: `ClientBuilder::build` consumes the builder, so the roots
-    /// have to be collected before the client is made. One client is built per
-    /// session, which is the only place the settings are needed.
-    roots: Vec<reqwest::Certificate>,
+    /// have to be collected before the client is made. Recovery retains these
+    /// settings when it replaces a session's pooled connections.
+    roots: Vec<Vec<u8>>,
     request_timeout: Duration,
     /// The configured profile list (R15, DESIGN.md section 6.4).
     ///
@@ -233,9 +233,7 @@ impl HttpTransportFactory {
     /// roots. This widens the set of trusted *roots* and nothing else: the hostname
     /// is still verified, and verification is never turned off.
     pub fn with_root_certificate(mut self, pem: &[u8]) -> Result<Self, NodeError> {
-        let certificate = reqwest::Certificate::from_pem(pem)
-            .map_err(|error| NodeError::Transport(format!("unusable root certificate: {error}")))?;
-        self.roots.push(certificate);
+        self.roots.extend(crate::browser_tls::extra_roots(pem)?);
         Ok(self)
     }
 
@@ -249,9 +247,8 @@ impl HttpTransportFactory {
     /// contract requires it: a `BindProof` covers the method, the canonical path
     /// and the exact signed body, so a one-shot POST body must never be replayed
     /// by the HTTP stack onto another origin, and a 3xx has to be observed and
-    /// retried by this carrier like any other refusal. reqwest exposes no
-    /// request-retry knob, and this says nothing about hyper-util's separate
-    /// unstarted-connection retry.
+    /// retried by this carrier like any other refusal. wreq HTTP/2 retries are explicitly disabled; an unstarted-connection
+    /// retry still cannot clone the accounted one-shot body.
     /// The client with no gate key, kept for the carrier tests that build one
     /// directly instead of opening a transport.
     #[cfg(test)]
@@ -269,19 +266,57 @@ impl HttpTransportFactory {
     /// gate works except on the one path nobody remembered" a permanent possibility;
     /// the client cannot forget it.
     fn client_with_gate(&self, gate: Option<HeaderValue>) -> Result<Client, NodeError> {
-        let mut builder = Client::builder();
-        for root in &self.roots {
-            builder = builder.add_root_certificate(root.clone());
+        build_http_client(&self.roots, gate)
+    }
+}
+
+fn build_http_client(roots: &[Vec<u8>], gate: Option<HeaderValue>) -> Result<Client, NodeError> {
+    let mut builder = crate::browser_tls::client_builder(roots, false)?;
+    if let Some(gate) = gate {
+        let mut headers = HeaderMap::new();
+        headers.insert(wreq::header::AUTHORIZATION, gate);
+        builder = builder.default_headers(headers);
+    }
+    builder
+        .redirect(wreq::redirect::Policy::none())
+        .build()
+        .map_err(|error| NodeError::Transport(format!("cannot build the http client: {error}")))
+}
+
+/// The session's current pool and the security settings needed to replace it.
+/// Existing carrier tasks retain their own client until the driver retires them.
+struct HttpClientPool {
+    current: Mutex<Client>,
+    roots: Vec<Vec<u8>>,
+    gate: Option<HeaderValue>,
+}
+
+impl HttpClientPool {
+    fn current(&self) -> Client {
+        self.current
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .clone()
+    }
+
+    fn refresh(&self) -> Result<(), NodeError> {
+        let replacement = build_http_client(&self.roots, self.gate.clone())?;
+        *self
+            .current
+            .lock()
+            .unwrap_or_else(|error| error.into_inner()) = replacement;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+impl From<Client> for HttpClientPool {
+    fn from(client: Client) -> Self {
+        Self {
+            current: Mutex::new(client),
+            roots: Vec::new(),
+            gate: None,
         }
-        if let Some(gate) = gate {
-            let mut headers = HeaderMap::new();
-            headers.insert(reqwest::header::AUTHORIZATION, gate);
-            builder = builder.default_headers(headers);
-        }
-        builder
-            .redirect(reqwest::redirect::Policy::none())
-            .build()
-            .map_err(|error| NodeError::Transport(format!("cannot build the http client: {error}")))
     }
 }
 
@@ -295,8 +330,9 @@ impl TransportFactory for HttpTransportFactory {
         // transport will talk to; a factory-wide key would send hub-a's secret to
         // hub-b. One token per transport — and a transport is one session
         // establishment — so every session presents its own value.
-        let client = self
-            .client_with_gate(self.gates.for_hub(&endpoint.hub_id).and_then(gate_bearer));
+        let gate = self.gates.for_hub(&endpoint.hub_id).and_then(gate_bearer);
+        let client = self.client_with_gate(gate.clone());
+        let roots = self.roots.clone();
         let base = endpoint.url.trim_end_matches('/').to_string();
         let request_timeout = self.request_timeout;
         // R15: one profile per transport instance. A transport instance belongs to
@@ -308,7 +344,11 @@ impl TransportFactory for HttpTransportFactory {
         let cookies = Arc::clone(&self.cookies);
         Box::pin(async move {
             let transport = HttpTransport {
-                client: client?,
+                client: HttpClientPool {
+                    current: Mutex::new(client?),
+                    roots,
+                    gate,
+                },
                 base,
                 request_timeout,
                 carrier,
@@ -334,12 +374,9 @@ impl TransportFactory for HttpTransportFactory {
         }
         let site_client = self.client_with_gate(None);
         let base = endpoint.url.trim_end_matches('/').to_string();
-        let user_agent = self
-            .user_agent
-            .clone()
-            .unwrap_or_else(|| {
-                crate::transport_policy::user_agent_value(None).expect("a static value")
-            });
+        let user_agent = self.user_agent.clone().unwrap_or_else(|| {
+            crate::transport_policy::user_agent_value(None).expect("a static value")
+        });
         let jar = Arc::clone(&self.cookies);
         Box::pin(async move {
             if let Ok(site_client) = site_client {
@@ -354,7 +391,7 @@ impl TransportFactory for HttpTransportFactory {
 /// The value is created by [`HttpTransportFactory::open`] and holds the client
 /// and base URL of exactly one Hub session.
 pub struct HttpTransport {
-    client: Client,
+    client: HttpClientPool,
     base: String,
     request_timeout: Duration,
     /// The one profile this session uses (R15) — and, since TRAFFIC.md §6 item 7,
@@ -463,8 +500,8 @@ impl HttpTransport {
             channel_id: fresh_channel_id(),
             bind_nonce: fresh_bind_nonce(),
             // Section 4.4 caps the lifetime at 30 seconds and at the session
-            // expiry; the session TTL is far longer, so the cap is what binds.
-            expires_at: now + BIND_PROOF_TTL_SECS as i64,
+            // expiry, including the final 30 seconds of an existing session.
+            expires_at: (now + BIND_PROOF_TTL_SECS as i64).min(session.expires_at),
             mac: [0u8; 32],
         };
         let target = BindTarget {
@@ -532,22 +569,39 @@ fn url_authority(url: &str) -> Option<&str> {
     (!authority.is_empty()).then_some(authority)
 }
 
-/// The headers a Chromium request puts **first**, on every request shape.
+/// Host from a URL authority, without its optional port or userinfo.
+fn authority_host(authority: &str) -> &str {
+    let host_port = authority.rsplit_once('@').map_or(authority, |(_, host)| host);
+    if let Some(host) = host_port
+        .strip_prefix('[')
+        .and_then(|rest| rest.split(']').next())
+    {
+        host
+    } else {
+        host_port.split(':').next().unwrap_or(host_port)
+    }
+}
+
+/// Whether an explicit `Host` is needed to preserve the established H1 order.
 ///
-/// Two findings from the 2026-11-04/05 captures are fixed here:
-///
-/// * hyper appends `Host` at the *end* of the header block when a request does
-///   not carry one, so `cookie` was the first header on 671/675 carrier
-///   requests while real Chromium put `host` first on 7/7 (plan §3.2). Supplying
-///   it ourselves fixes the order; the value is byte-identical to what hyper
-///   would have derived, so no virtual-host or TLS-SNI mismatch is introduced.
-/// * the `sec-ch-ua*` trio was absent on 0/675 requests.
-///
-/// This must be the **first** `.headers()` on the builder: `Client`'s default
-/// headers are appended after the explicit ones, and putting these there would
-/// leave `Host` last again. One helper for all five request shapes is also what
-/// stops "the gate works except on the one path nobody remembered" from
-/// recurring with the leading headers.
+/// wreq appends its automatic `Host` after the header-order pass, so H1 test
+/// fronts addressed by IP/localhost still need the URL-derived value injected
+/// first. A DNS authority is the production h2 shape: hyper derives
+/// `:authority` from the URL, and an extra plain `host` would become a
+/// non-browser HPACK field (V2-9). We deliberately do not force the HTTP
+/// version here: an h1 fallback to a DNS name still works, only with the
+/// library's default `Host` position.
+fn needs_explicit_h1_host(url: &str) -> bool {
+    let Some(authority) = url_authority(url) else {
+        return false;
+    };
+    let host = authority_host(authority);
+    host.eq_ignore_ascii_case("localhost")
+        || host.ends_with(".localhost")
+        || host.parse::<std::net::IpAddr>().is_ok()
+}
+
+/// Browser leading headers shared by all five request shapes.
 ///
 /// `user_agent` is the session's stable value. Client hints derive their major
 /// version from it rather than from a hard-coded 156, so a deployment that
@@ -555,15 +609,23 @@ fn url_authority(url: &str) -> Option<&str> {
 /// (R1-b: no false declaration). A non-Chromium UA gets no hints at all.
 fn browser_lead(url: &str, user_agent: &HeaderValue) -> HeaderMap {
     let mut headers = HeaderMap::new();
-    if let Some(authority) = url_authority(url) {
-        if let Ok(value) = HeaderValue::from_str(authority) {
-            headers.insert(HOST, value);
+    // Only H1-shaped local/test authorities get the ordering fix. Production
+    // DNS carriers must carry :authority alone on h2 (no parallel plain host).
+    if needs_explicit_h1_host(url) {
+        if let Some(authority) = url_authority(url) {
+            if let Ok(value) = HeaderValue::from_str(authority) {
+                headers.insert(HOST, value);
+            }
         }
     }
     let ua = user_agent.to_str().unwrap_or_default();
     let major = ua
         .split_once("Chrome/")
-        .map(|(_, rest)| rest.chars().take_while(|c| c.is_ascii_digit()).collect::<String>())
+        .map(|(_, rest)| {
+            rest.chars()
+                .take_while(|c| c.is_ascii_digit())
+                .collect::<String>()
+        })
         .filter(|digits| !digits.is_empty());
     if let Some(major) = major {
         let brand = if ua.contains("Edg/") {
@@ -589,6 +651,49 @@ fn browser_lead(url: &str, user_agent: &HeaderValue) -> HeaderMap {
     }
     // No `Connection`: production nginx negotiates h2, where it is forbidden
     // (RFC 9113 §8.2.2); these headers are fixed before ALPN is even known.
+    headers
+}
+
+/// Context for a same-origin script fetch, distinct from the page-load prefix.
+/// The referrer is restricted to the origin: URL credentials, paths, query and
+/// fragments must never become observable headers. No compression is advertised.
+fn browser_fetch(url: &str, user_agent: &HeaderValue, post: bool) -> HeaderMap {
+    let mut headers = browser_lead(url, user_agent);
+    headers.insert(
+        "accept-language",
+        HeaderValue::from_static(SHELL_ACCEPT_LANGUAGE),
+    );
+    let Ok(url) = wreq::Url::parse(url) else {
+        return headers;
+    };
+    if !matches!(url.scheme(), "http" | "https") {
+        return headers;
+    }
+    let origin = url.origin().ascii_serialization();
+    if let Ok(value) = HeaderValue::from_str(&format!("{origin}/")) {
+        headers.insert("referer", value);
+    }
+    if post {
+        if let Ok(value) = HeaderValue::from_str(&origin) {
+            headers.insert("origin", value);
+        }
+    }
+    // Chromium sends Fetch Metadata to potentially trustworthy destinations.
+    // Loopback HTTP is useful for local deployments and the real-socket gates;
+    // ordinary cleartext remote HTTP must not claim secure-context metadata.
+    let loopback = url.host_str().is_some_and(|host| {
+        host == "localhost"
+            || host.ends_with(".localhost")
+            || host
+                .trim_matches(['[', ']'])
+                .parse::<std::net::IpAddr>()
+                .is_ok_and(|ip| ip.is_loopback())
+    });
+    if url.scheme() == "https" || loopback {
+        headers.insert("sec-fetch-dest", HeaderValue::from_static(""));
+        headers.insert("sec-fetch-mode", HeaderValue::from_static("cors"));
+        headers.insert("sec-fetch-site", HeaderValue::from_static("same-origin"));
+    }
     headers
 }
 
@@ -758,7 +863,10 @@ fn jar_value(jar: &CookieJar, base: &str) -> Option<String> {
 /// jar for a `Set-Cookie` the site never changes; a Hub only sets the pair when
 /// the request did not present one, so the first value is the sticky one.
 fn store_set_cookies(jar: &CookieJar, base: &str, headers: &HeaderMap) {
-    let Some(set_cookie) = headers.get(SET_COOKIE).and_then(|value| value.to_str().ok()) else {
+    let Some(set_cookie) = headers
+        .get(SET_COOKIE)
+        .and_then(|value| value.to_str().ok())
+    else {
         return;
     };
     let Some(pair) = set_cookie.split(';').next() else {
@@ -769,12 +877,13 @@ fn store_set_cookies(jar: &CookieJar, base: &str, headers: &HeaderMap) {
         return;
     }
     let mut jar = jar.lock().expect("cookie jar");
-    jar.entry(base.to_string()).or_insert_with(|| pair.to_string());
+    jar.entry(base.to_string())
+        .or_insert_with(|| pair.to_string());
 }
 
 impl HubTransport for HttpTransport {
     fn authenticate(&self, auth: Vec<u8>) -> BoxFuture<'static, Result<Vec<u8>, NodeError>> {
-        let client = self.client.clone();
+        let client = self.client.current();
         // The bootstrap is a write, so it lands on the uplink path — a `POST` to
         // `/static/app.css` would be the anomaly TRAFFIC.md §6 item 7 removes.
         let url = self.uplink_url();
@@ -802,7 +911,7 @@ impl HubTransport for HttpTransport {
                 .map_err(|error| NodeError::Transport(error.to_string()))?;
             // The bootstrap predates any session, but the browser jar does not:
             // a cookie the page load was handed rides this request too.
-            let lead = browser_lead(&url, &user_agent);
+            let lead = browser_fetch(&url, &user_agent, true);
             let request = client.post(url).headers(lead);
             let request = match site_cookie {
                 Some(cookie) => request.header(COOKIE, cookie),
@@ -847,7 +956,7 @@ impl HubTransport for HttpTransport {
         // asynchronous POST can otherwise keep its channel alive indefinitely
         // and falsely cancel the driver's original carrier-grace deadline.
         let acceptance = self.health(session.clone());
-        let client = self.client.clone();
+        let client = self.client.current();
         let uplink_url = self.uplink_url();
         let poll_url = self.poll_url();
         let events_url = self.events_url();
@@ -917,8 +1026,21 @@ impl HubTransport for HttpTransport {
         })
     }
 
+    fn rebind(
+        &self,
+        session: BoundSession,
+        accounting: CarrierAccounting,
+    ) -> BoxFuture<'static, Result<Vec<CarrierIo>, NodeError>> {
+        // A new HTTP request or h2 stream on a restricted TCP connection is not
+        // a replacement path. Rotate only when the driver explicitly recovers.
+        if let Err(error) = self.client.refresh() {
+            return Box::pin(async move { Err(error) });
+        }
+        self.bind(session, accounting)
+    }
+
     fn health(&self, session: BoundSession) -> BoxFuture<'static, Result<Vec<Vec<u8>>, NodeError>> {
-        let client = self.client.clone();
+        let client = self.client.current();
         // The probe is a write, so it goes to the uplink path — and the proof, the
         // body and the response codec all follow that path, not the downlink one.
         let url = self.uplink_url();
@@ -953,7 +1075,7 @@ impl HubTransport for HttpTransport {
             // Section 5.5 forbids treating a static page as proof of a working
             // proxy, so the check is an authenticated POST into the session
             // queue: only a Hub with a live session answers it successfully.
-            let lead = browser_lead(&url, &user_agent);
+            let lead = browser_fetch(&url, &user_agent, true);
             let response = client
                 .post(url)
                 .headers(lead)
@@ -1727,7 +1849,7 @@ async fn run_post_lane(lane: PostLane) {
     // Envelopes this lane has decoded but not yet charged to the session ledger.
     //
     // This is a refinement of an already-read response body, not a second buffer:
-    // `reqwest` read the whole body before `post::decode` saw it, so the residue
+    // `wreq` read the whole body before `post::decode` saw it, so the residue
     // only decides *when* each already-resident envelope is charged. It exists so a
     // lane that also carries control is never parked by ingress backpressure:
     // measured on this path, a control/response-only lane that awaited the ledger
@@ -2445,8 +2567,13 @@ async fn post_attempt(
         // authentication strength.
         let method = if poll { "GET" } else { "POST" };
         let signed_bytes: &[u8] = if poll { b"" } else { body.bytes() };
-        let headers =
-            HttpTransport::bind_headers(ctx.session, method, proof_path, signed_bytes, ctx.site_cookie);
+        let headers = HttpTransport::bind_headers(
+            ctx.session,
+            method,
+            proof_path,
+            signed_bytes,
+            ctx.site_cookie,
+        );
         // The owned body for THIS attempt: an accounted batch is frozen here, so
         // the charge happens at the first DATA handoff and an attempt whose body
         // is never polled (connection refused, cancelled, stale, closed gate)
@@ -2476,7 +2603,7 @@ async fn post_attempt(
             ctx.client.post(url)
         };
         let request = builder
-            .headers(browser_lead(url, ctx.user_agent))
+            .headers(browser_fetch(url, ctx.user_agent, !poll))
             .headers(headers)
             .header(USER_AGENT, ctx.user_agent.clone())
             .timeout(ctx.timeout);
@@ -2508,10 +2635,10 @@ async fn post_attempt(
             // surviving batch exactly once, and a body that is never polled
             // (connection refused, cancelled, stale, closed gate) costs zero start
             // and zero charge.
-            (false, Some(owned)) => request.body(reqwest::Body::wrap(owned)),
-            // Retain the exact owner-backed encoded bytes through reqwest's request
+            (false, Some(owned)) => request.body(wreq::Body::wrap(owned)),
+            // Retain the exact owner-backed encoded bytes through wreq's request
             // body rather than copying them into an unowned Vec.
-            (false, None) => request.body(reqwest::Body::from(body.owned_bytes())),
+            (false, None) => request.body(wreq::Body::from(body.owned_bytes())),
         };
         feed.note(PostLaneEvent::Request);
         let response = request.send().await;
@@ -2658,11 +2785,16 @@ fn spawn_sse_carrier(
     tokio::spawn(async move {
         // A `GET` carries no body, so the proof commits to the hash of an empty
         // body and to the `/api/stream` path, which is what stops it being reused on `/m`.
-        let headers =
-            HttpTransport::bind_headers(&session, "GET", "/api/stream", &[], site_cookie.as_deref());
+        let headers = HttpTransport::bind_headers(
+            &session,
+            "GET",
+            "/api/stream",
+            &[],
+            site_cookie.as_deref(),
+        );
         let request = client
             .get(&url)
-            .headers(browser_lead(&url, &user_agent))
+            .headers(browser_fetch(&url, &user_agent, false))
             .headers(headers)
             .header(ACCEPT, "text/event-stream")
             .header(USER_AGENT, user_agent)
@@ -2737,19 +2869,44 @@ fn spawn_sse_carrier(
 mod tests {
     use super::*;
 
+    #[test]
+    fn bind_proof_cannot_outlive_authenticated_session() {
+        let mut session = bind_session();
+        session.expires_at = unix_seconds() + 5;
+        for (method, path) in [("POST", "/m"), ("GET", "/api/stream")] {
+            let headers = HttpTransport::bind_headers(&session, method, path, &[], None);
+            let value = headers.get(COOKIE).unwrap().to_str().unwrap();
+            let proof = BindProof::parse(value).unwrap();
+            assert_eq!(proof.expires_at, session.expires_at);
+            let target = BindTarget {
+                method,
+                path,
+                hub_id: &session.hub_id,
+                session_id: session.session_id,
+                session_epoch: session.session_epoch,
+                channel_id: proof.channel_id,
+                bind_nonce: proof.bind_nonce,
+                body_hash: body_hash(b""),
+                expires_at: proof.expires_at,
+            };
+            assert_eq!(proof.mac, binding_mac(&session.bind_key, &target));
+        }
+    }
+
     fn bind_session() -> BoundSession {
         BoundSession {
             hub_id: "bind-acceptance".into(),
             node_id: "bind-node".into(),
             session_id: [0x11; 16],
             session_epoch: [0x22; 16],
+            expires_at: unix_seconds() + 600,
             bind_key: [0x33; 32],
         }
     }
 
     fn transport_with(carrier: Carrier) -> HttpTransport {
         HttpTransport {
-            client: Client::new(),
+            client: Client::new().into(),
             base: "https://hub.test".into(),
             request_timeout: Duration::from_secs(1),
             carrier,
@@ -2823,8 +2980,8 @@ mod tests {
                 .expect("the bind acceptance request must carry a cookie")
                 .1
                 .trim();
-            let encoded = wsnet_session::proof_from_cookie(cookie)
-                .expect("the cookie must carry the proof");
+            let encoded =
+                wsnet_session::proof_from_cookie(cookie).expect("the cookie must carry the proof");
             let proof = BindProof::parse(encoded).unwrap();
             let session = bind_session();
             let target = BindTarget {
@@ -2849,7 +3006,7 @@ mod tests {
         });
         (
             HttpTransport {
-                client: Client::new(),
+                client: Client::new().into(),
                 base: format!("http://{address}"),
                 request_timeout: Duration::from_secs(2),
                 carrier: Carrier::Post,
@@ -3022,15 +3179,15 @@ mod tests {
             .expect("accounted body");
         assert_eq!(&retry.bytes()[..], &encoded[..]);
 
-        // Production-compatible signed bytes are shared into reqwest Body/Request;
+        // Production-compatible signed bytes are shared into wreq Body/Request;
         // dropping the retry and PostBody must not release the other cloned owners.
         let bytes = body.owned_bytes();
-        let request_body = reqwest::Body::from(bytes.clone());
-        let request = reqwest::Client::new()
+        let request_body = wreq::Body::from(bytes.clone());
+        let request = wreq::Client::new()
             .post("http://127.0.0.1:9/m")
             .body(request_body)
             .build()
-            .expect("reqwest request body is built without a socket");
+            .expect("wreq request body is built without a socket");
         let retained_clone = bytes.clone();
         drop(bytes);
         drop(body);
@@ -3132,9 +3289,9 @@ mod tests {
             let encoded = post::encode(std::slice::from_ref(&envelope))
                 .expect("encode actual attestor record");
             let body = PostBody::for_batch(vec![envelope], encoded);
-            let request = reqwest::Client::new()
+            let request = wreq::Client::new()
                 .post("http://127.0.0.1:9/m")
-                .body(reqwest::Body::from(body.owned_bytes()))
+                .body(wreq::Body::from(body.owned_bytes()))
                 .build()
                 .expect("request body");
             bodies.push((body, request));
@@ -3690,6 +3847,186 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn recovery_escapes_a_restricted_keepalive_connection_and_keeps_credentials() {
+        restricted_pool_recovery(false).await;
+    }
+
+    #[tokio::test]
+    async fn recovery_preserves_private_tls_roots_when_replacing_pool() {
+        restricted_pool_recovery(true).await;
+    }
+
+    async fn restricted_pool_recovery(tls: bool) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        trait FixtureSocket: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send {}
+        impl<T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send> FixtureSocket for T {}
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let certificate =
+            tls.then(|| rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).unwrap());
+        let acceptor = certificate.as_ref().map(|certificate| {
+            let config = rustls::ServerConfig::builder()
+                .with_no_client_auth()
+                .with_single_cert(
+                    vec![certificate.cert.der().clone()],
+                    rustls::pki_types::PrivatePkcs8KeyDer::from(
+                        certificate.key_pair.serialize_der(),
+                    )
+                    .into(),
+                )
+                .unwrap();
+            tokio_rustls::TlsAcceptor::from(Arc::new(config))
+        });
+        let base = if tls {
+            format!("https://localhost:{port}")
+        } else {
+            format!("http://127.0.0.1:{port}")
+        };
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let observed = Arc::clone(&requests);
+        let envelope = vec![0x42; 24];
+        let response_body = post::encode(std::slice::from_ref(&envelope)).unwrap();
+        let serving = tokio::spawn(async move {
+            let mut connections = tokio::task::JoinSet::new();
+            let mut connection_id = 0;
+            loop {
+                let (socket, _) = listener.accept().await.unwrap();
+                let id = connection_id;
+                connection_id += 1;
+                let observed = Arc::clone(&observed);
+                let response_body = response_body.clone();
+                let acceptor = acceptor.clone();
+                connections.spawn(async move {
+                    let mut socket: Box<dyn FixtureSocket> = if let Some(acceptor) = acceptor {
+                        match acceptor.accept(socket).await {
+                            Ok(socket) => Box::new(socket),
+                            Err(_) => return,
+                        }
+                    } else {
+                        Box::new(socket)
+                    };
+                    let mut request_id = 0;
+                    loop {
+                        let mut head = Vec::new();
+                        while !head.ends_with(b"\r\n\r\n") {
+                            let mut byte = [0];
+                            if socket.read_exact(&mut byte).await.is_err() {
+                                return;
+                            }
+                            head.push(byte[0]);
+                        }
+                        let head = String::from_utf8(head).unwrap().to_ascii_lowercase();
+                        assert!(head.contains("\r\nsec-fetch-dest: \r\n"));
+                        assert!(head.contains("\r\nsec-fetch-mode: cors\r\n"));
+                        assert!(head.contains("\r\nsec-fetch-site: same-origin\r\n"));
+                        assert!(head.contains("\r\naccept-language: en-us,en;q=0.9\r\n"));
+                        assert!(head.contains("\r\nreferer: http"));
+                        assert_eq!(head.contains("\r\norigin: "), head.starts_with("post "));
+                        let length = head.lines().find_map(|line| {
+                            line.strip_prefix("content-length: ")
+                                .and_then(|value| value.parse::<usize>().ok())
+                        }).unwrap_or(0);
+                        let mut body = vec![0; length];
+                        socket.read_exact(&mut body).await.unwrap();
+                        observed.lock().unwrap().push((
+                            id,
+                            head.lines()
+                                .find_map(|line| line.strip_prefix("authorization: bearer "))
+                                .is_some_and(|token| wsnet_crypto::gate_token::verify(
+                                    "net-limit-fixture", token, unix_seconds(),
+                                )),
+                            head.contains("user-agent: wsnet-recovery-fixture"),
+                            head.contains("site=kept"),
+                        ));
+                        // This is a connection-specific restriction. It persists
+                        // on the established socket while other sockets work.
+                        let restricted = id == 0 && request_id > 0;
+                        let payload = if id == 0 || head.starts_with("get ") {
+                            &[][..]
+                        } else {
+                            &response_body[..]
+                        };
+                        let status = if restricted { "503 Service Unavailable" } else { "200 OK" };
+                        let reply = format!(
+                            "HTTP/1.1 {status}\r\ncontent-length: {}\r\ncontent-type: application/octet-stream\r\n\r\n",
+                            payload.len()
+                        );
+                        if socket.write_all(reply.as_bytes()).await.is_err()
+                            || socket.write_all(payload).await.is_err()
+                        {
+                            return;
+                        }
+                        request_id += 1;
+                    }
+                });
+            }
+        });
+        let mut factory = HttpTransportFactory::new()
+            .with_request_timeout(Duration::from_secs(2))
+            .with_user_agent(HeaderValue::from_static("wsnet-recovery-fixture"))
+            .with_gates(GateKeys::new().with("bind-acceptance", "net-limit-fixture"));
+        if let Some(certificate) = certificate {
+            factory = factory
+                .with_root_certificate(certificate.cert.pem().as_bytes())
+                .unwrap();
+        }
+        factory
+            .cookies
+            .lock()
+            .unwrap()
+            .insert(base.clone(), "site=kept".into());
+        let transport = factory
+            .open(&HubEndpoint {
+                hub_id: "bind-acceptance".into(),
+                url: base,
+                key_id: "fixture".into(),
+                priority: 1,
+            })
+            .await
+            .unwrap();
+        assert!(transport.health(bind_session()).await.unwrap().is_empty());
+        let recovered = transport.rebind(bind_session(), test_accounting()).await;
+        assert!(
+            recovered.is_ok(),
+            "recovery must escape the restricted pooled socket"
+        );
+        let mut carriers = recovered.unwrap();
+        let post = carriers
+            .iter_mut()
+            .find(|io| io.kind == CarrierKind::Post)
+            .unwrap();
+        let record = tokio::time::timeout(Duration::from_secs(1), post.inbound.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            record.envelope(),
+            envelope,
+            "acceptance data must not be lost"
+        );
+        drop(record);
+        // Later supervisor probes must use the replacement pool too.
+        assert_eq!(
+            transport.health(bind_session()).await.unwrap(),
+            vec![envelope]
+        );
+        {
+            let requests = requests.lock().unwrap();
+            assert_eq!(requests[0].0, 0);
+            assert!(requests.iter().skip(1).all(|row| row.0 != 0));
+            assert!(
+                requests.iter().all(|row| row.1 && row.2 && row.3),
+                "credential/UA/cookie checks: {requests:?}"
+            );
+        }
+        drop(carriers);
+        serving.abort();
+        let _ = serving.await;
+    }
+
+    #[tokio::test]
     async fn http_bind_refuses_unaccepted_post_before_spawning_any_carrier() {
         let (transport, server) = bind_response("503 Service Unavailable", vec![]).await;
         let result = transport.bind(bind_session(), test_accounting()).await;
@@ -4189,6 +4526,7 @@ mod tests {
             node_id: "node-a".to_string(),
             session_id: [1u8; 16],
             session_epoch: [2u8; 16],
+            expires_at: unix_seconds() + 600,
             bind_key: [3u8; 32],
         }
     }
@@ -4234,7 +4572,10 @@ mod tests {
         let serving = tokio::spawn(answer_one_request(listener, body));
 
         let transport = HttpTransport {
-            client: HttpTransportFactory::new().client().expect("a client"),
+            client: HttpTransportFactory::new()
+                .client()
+                .expect("a client")
+                .into(),
             base: format!("http://{addr}"),
             request_timeout: Duration::from_secs(5),
             carrier: Carrier::Post,
@@ -4289,7 +4630,10 @@ mod tests {
         });
 
         let transport = HttpTransport {
-            client: HttpTransportFactory::new().client().expect("a client"),
+            client: HttpTransportFactory::new()
+                .client()
+                .expect("a client")
+                .into(),
             base: format!("http://{redirect_addr}"),
             request_timeout: Duration::from_secs(5),
             carrier: Carrier::Post,
@@ -4324,7 +4668,10 @@ mod tests {
         let serving = tokio::spawn(answer_one_request(listener, Vec::new()));
 
         let transport = HttpTransport {
-            client: HttpTransportFactory::new().client().expect("a client"),
+            client: HttpTransportFactory::new()
+                .client()
+                .expect("a client")
+                .into(),
             base: format!("http://{addr}"),
             request_timeout: Duration::from_secs(5),
             carrier: Carrier::Post,
@@ -4364,7 +4711,10 @@ mod tests {
         let serving = tokio::spawn(answer_one_request(listener, body));
 
         let transport = HttpTransport {
-            client: HttpTransportFactory::new().client().expect("a client"),
+            client: HttpTransportFactory::new()
+                .client()
+                .expect("a client")
+                .into(),
             base: format!("http://{addr}"),
             request_timeout: Duration::from_secs(10),
             carrier: Carrier::Post,
@@ -4417,7 +4767,10 @@ mod tests {
         });
 
         let transport = HttpTransport {
-            client: HttpTransportFactory::new().client().expect("a client"),
+            client: HttpTransportFactory::new()
+                .client()
+                .expect("a client")
+                .into(),
             base: format!("http://{addr}"),
             request_timeout: Duration::from_secs(10),
             carrier: Carrier::Post,
@@ -4483,7 +4836,10 @@ mod tests {
         });
 
         let transport = HttpTransport {
-            client: HttpTransportFactory::new().client().expect("a client"),
+            client: HttpTransportFactory::new()
+                .client()
+                .expect("a client")
+                .into(),
             base: format!("http://{addr}"),
             request_timeout: Duration::from_secs(10),
             carrier: Carrier::Post,
@@ -4607,9 +4963,7 @@ mod tests {
     /// node builds it — plus the heads the fake Hub recorded. The shell, when
     /// enabled, is driven through `prime_session`, the path session
     /// establishment actually takes.
-    async fn prefix_rig(
-        enabled: bool,
-    ) -> (HttpTransportFactory, HubEndpoint, Seen, Vec<u8>) {
+    async fn prefix_rig(enabled: bool) -> (HttpTransportFactory, HubEndpoint, Seen, Vec<u8>) {
         let auth_reply = post::encode(std::slice::from_ref(&vec![0x7a_u8; 16]))
             .expect("a carrier batch carrying one record");
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
@@ -4648,6 +5002,51 @@ mod tests {
             let (key, value) = line.split_once(':')?;
             key.trim().eq_ignore_ascii_case(name).then(|| value.trim())
         })
+    }
+
+    #[test]
+    fn fetch_context_does_not_expose_url_credentials_or_query() {
+        let agent = HeaderValue::from_static("Mozilla/5.0 Chrome/156.0.0.0");
+        let headers = browser_fetch(
+            "https://user:secret@example.com:8443/private/api?token=hidden#fragment",
+            &agent,
+            true,
+        );
+        assert_eq!(headers["origin"], "https://example.com:8443");
+        assert_eq!(headers["referer"], "https://example.com:8443/");
+        for value in headers.values() {
+            let text = value.to_str().unwrap();
+            assert!(
+                !text.contains("secret") && !text.contains("hidden") && !text.contains("private")
+            );
+        }
+        let remote = browser_fetch("http://example.com/api", &agent, false);
+        assert!(!remote.contains_key("origin"));
+        assert!(!remote.contains_key("sec-fetch-mode"));
+        let loopback = browser_fetch("http://[::1]:8080/api", &agent, false);
+        assert_eq!(loopback["sec-fetch-site"], "same-origin");
+    }
+
+    #[test]
+    fn local_ip_authorities_keep_explicit_leading_host() {
+        let agent = HeaderValue::from_static("Mozilla/5.0 Chrome/156.0.0.0");
+        let ipv4 = browser_lead("https://127.0.0.1:8443/", &agent);
+        assert_eq!(ipv4["host"], "127.0.0.1:8443");
+        let ipv6 = browser_lead("https://[::1]:8443/", &agent);
+        assert_eq!(ipv6["host"], "[::1]:8443");
+        let localhost = browser_lead("https://localhost:8443/", &agent);
+        assert_eq!(localhost["host"], "localhost:8443");
+    }
+
+    #[test]
+    fn dns_authorities_omit_plain_host_for_h2() {
+        let agent = HeaderValue::from_static("Mozilla/5.0 Chrome/156.0.0.0");
+        let headers = browser_lead("https://wsnet.thas.cc:8443/", &agent);
+        assert!(
+            !headers.contains_key("host"),
+            "h2 must use :authority only, never a parallel plain host field"
+        );
+        assert!(headers.contains_key("sec-ch-ua"));
     }
 
     /// The prefix is a page load: document, stylesheet, script, icon, in that
@@ -4690,6 +5089,21 @@ mod tests {
             "the document does not refer to itself"
         );
         let base = endpoint.url.clone();
+        let auth = &heads[4];
+        assert_eq!(header_of(auth, "sec-fetch-dest"), Some(""));
+        assert_eq!(header_of(auth, "sec-fetch-mode"), Some("cors"));
+        assert_eq!(header_of(auth, "sec-fetch-site"), Some("same-origin"));
+        assert_eq!(header_of(auth, "origin"), Some(base.as_str()));
+        assert_eq!(
+            header_of(auth, "referer"),
+            Some(format!("{base}/").as_str())
+        );
+        assert_eq!(
+            header_of(auth, "accept-language"),
+            Some(SHELL_ACCEPT_LANGUAGE)
+        );
+        assert!(header_of(auth, "sec-fetch-user").is_none());
+        assert!(header_of(auth, "upgrade-insecure-requests").is_none());
         for head in &heads[1..4] {
             assert_eq!(
                 header_of(head, "referer"),
@@ -4710,10 +5124,7 @@ mod tests {
         assert_eq!(header_of(&heads[0], "sec-fetch-mode"), Some("navigate"));
         assert_eq!(header_of(&heads[0], "sec-fetch-site"), Some("none"));
         assert_eq!(header_of(&heads[0], "sec-fetch-user"), Some("?1"));
-        assert_eq!(
-            header_of(&heads[0], "upgrade-insecure-requests"),
-            Some("1")
-        );
+        assert_eq!(header_of(&heads[0], "upgrade-insecure-requests"), Some("1"));
         for head in &heads[1..4] {
             assert_eq!(header_of(head, "sec-fetch-mode"), Some("no-cors"));
             assert_eq!(header_of(head, "sec-fetch-site"), Some("same-origin"));

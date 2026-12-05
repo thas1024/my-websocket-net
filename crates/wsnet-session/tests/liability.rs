@@ -327,6 +327,41 @@ fn debt_first_full_window_and_only_contiguous_prefix_refreshes() {
 }
 
 #[test]
+fn repeated_proofs_cannot_renew_a_due_or_expired_delivery_debt() {
+    for lateness in [0, 1, 250] {
+        let mut book = DebtBook::new();
+        book.observe_debt(7, 1_000, 3);
+        let deadline = book.clock(7).expect("clock").deadline();
+
+        // The proof handler can run before the supervisor at the deadline.
+        // An unchanged missing prefix must leave that original verdict pending.
+        book.observe_debt(7, deadline + lateness, 4);
+        assert_eq!(
+            book.clock(7).expect("clock").deadline(),
+            deadline,
+            "a later proof must not start a fresh window before the due tick"
+        );
+        assert_eq!(book.tick(deadline + lateness), vec![7]);
+        assert_eq!(book.expired_total, 1);
+
+        // The reverse event order cannot resurrect the failed stream either.
+        book.observe_debt(7, deadline + lateness + 1, 5);
+        assert!(book.clock(7).expect("clock").expired);
+        assert!(book.active_ids().is_empty());
+        assert!(book.tick(deadline + DEBT_WINDOW_MS + 1_000).is_empty());
+        assert_eq!(book.created_total, 1);
+        assert_eq!(book.expired_total, 1);
+    }
+
+    let mut book = DebtBook::new();
+    book.observe_debt(8, 1_000, 1);
+    book.clear(8);
+    book.observe_debt(8, 20_000, 2);
+    assert_eq!(book.clock(8).expect("new debt").first_debt_at, 20_000);
+    assert_eq!(book.created_total, 2);
+}
+
+#[test]
 fn typed_obligation_never_discharges_a_terminal_from_bytes_alone() {
     let live = RecvOb {
         kind: RowKind::LiveOpen,

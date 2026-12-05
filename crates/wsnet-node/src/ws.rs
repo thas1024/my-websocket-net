@@ -35,18 +35,18 @@ use std::time::Duration;
 
 use futures_util::sink::Sink;
 use futures_util::{SinkExt, Stream, StreamExt};
-use reqwest::header::{HeaderMap, HeaderValue, SEC_WEBSOCKET_PROTOCOL, USER_AGENT};
-use tokio::net::TcpStream;
 use tokio::sync::{mpsc, oneshot};
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::error::ProtocolError;
 use tokio_tungstenite::tungstenite::handshake::client::Request;
+use tokio_tungstenite::tungstenite::handshake::derive_accept_key;
+use tokio_tungstenite::tungstenite::protocol::Role;
 use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 use tokio_tungstenite::tungstenite::Error as WsError;
 use tokio_tungstenite::tungstenite::Message;
-use tokio_tungstenite::Connector;
-use tokio_tungstenite::{connect_async_tls_with_config, MaybeTlsStream, WebSocketStream};
+use tokio_tungstenite::WebSocketStream;
 use tracing::{debug, warn};
+use wreq::header::{HeaderMap, HeaderValue, SEC_WEBSOCKET_PROTOCOL, USER_AGENT};
 
 use wsnet_config::ClientCarrier;
 use wsnet_limits::{
@@ -67,7 +67,7 @@ use crate::node::NodeError;
 use crate::{lock, BoxFuture};
 
 /// One upgraded WebSocket, however it was negotiated.
-type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
+type Socket = WebSocketStream<wreq::Upgraded>;
 
 /// Where a bound carrier accepts a liveness probe.
 type ProbeSender = mpsc::UnboundedSender<Probe>;
@@ -88,11 +88,9 @@ pub fn factory_for(carrier: ClientCarrier) -> Arc<dyn TransportFactory> {
 
 /// Builds the WebSocket carrier for every Hub.
 ///
-/// R15 gives this factory the trust input it never had: `roots` adds an explicitly
-/// configured CA on top of the compiled public root set, exactly as the HTTPS
-/// carrier's `with_root_certificate` adds it on top of `reqwest`'s compiled roots.
-/// The connector is therefore always the explicit production configuration built by
-/// [`crate::tls::client_config`], with and without extra CAs.
+/// HTTP and WSS share the explicit compiled DER roots plus configured extras,
+/// constructed by `browser_tls`; WSS uses an HTTP/1-only ALPN profile and hands
+/// the verified Upgrade to the existing tungstenite carrier codec.
 pub struct WsTransportFactory {
     request_timeout: Duration,
     /// Additional trusted roots, in PEM, in configuration order.
@@ -135,14 +133,12 @@ impl WsTransportFactory {
     /// reaches both carriers. DESIGN.md section 11 keeps the outer TLS in front of
     /// the deployment and requires verification and forward secrecy to stay on: this
     /// widens the trusted *roots* and nothing else. The hostname, the expiry and the
-    /// chain are still verified by rustls against the request URL's server name, and
+    /// chain are still verified by BoringSSL against the request URL's server name, and
     /// there is no argument anywhere in this API that disables a check.
     pub fn with_root_certificate(mut self, pem: &[u8]) -> Result<Self, NodeError> {
         // Parse now rather than at the first handshake: a CA file that cannot be
         // read is an error the operator must see, not a deferred handshake failure.
-        crate::tls::certificates_from_pem(pem).map_err(|detail| {
-            NodeError::Transport(format!("unusable root certificate: {detail}"))
-        })?;
+        crate::browser_tls::extra_roots(pem)?;
         self.roots.push(pem.to_vec());
         Ok(self)
     }
@@ -164,14 +160,11 @@ impl WsTransportFactory {
         self
     }
 
-    /// The exact rustls client configuration this factory's connector uses.
+    /// Legacy rustls TLS-only configuration retained for existing diagnostics.
     ///
-    /// Exposed for the env-required TLS-only trust gate, which must hand a real
-    /// handshake through the WebSocket carrier's **own** production configuration
-    /// rather than through a look-alike. It returns the trust configuration and
-    /// nothing else: there is no setter here and no way to relax a check through it.
-    /// Hostname, expiry and chain verification stay on, because they are rustls'
-    /// defaults and nothing in this crate can turn them off.
+    /// The production WSS carrier now uses wreq/BoringSSL. This compatibility
+    /// method cannot establish production WSS trust or fingerprint acceptance;
+    /// use the actual factory and a real TLS/Upgrade/authentication chain.
     pub fn client_config(&self) -> Result<Arc<rustls::ClientConfig>, NodeError> {
         crate::tls::client_config(extra_der(&self.roots)?)
     }
@@ -180,11 +173,8 @@ impl WsTransportFactory {
 impl TransportFactory for WsTransportFactory {
     /// Opens the transport for one Hub.
     ///
-    /// The connector is built from the configured roots when the future is polled
-    /// rather than when the factory is made, so an unusable CA is a
-    /// session-construction `NodeError` the caller sees — never a panic and never a
-    /// later unexplained TLS failure. With no configured root it is `None`, which
-    /// keeps the shipped behaviour verbatim: the library's own root set applies.
+    /// The wreq client is built from the explicit shared root set before a
+    /// transport is returned. Invalid roots fail construction, never fall back.
     fn open(
         &self,
         endpoint: &HubEndpoint,
@@ -197,10 +187,7 @@ impl TransportFactory for WsTransportFactory {
         // Resolved here because `open` is the one place that knows *which* Hub the
         // transport will talk to; a factory-wide key would send hub-a's secret to
         // hub-b. One token per transport — one session establishment.
-        let gate = self
-            .gates
-            .for_hub(&endpoint.hub_id)
-            .and_then(gate_bearer);
+        let gate = self.gates.for_hub(&endpoint.hub_id).and_then(gate_bearer);
         Box::pin(async move {
             let connector = connector_from_roots(&roots)?;
             let transport = WsTransport {
@@ -231,17 +218,11 @@ fn extra_der(roots: &[Vec<u8>]) -> Result<Vec<Vec<u8>>, NodeError> {
     Ok(extra)
 }
 
-/// Builds the explicit rustls connector both carriers' anchor sets agree on.
-///
-/// The store is exactly [`crate::tls::client_config`]: the compiled public root set
-/// plus the configured extras. There is deliberately no "no extra CA, so no
-/// connector" shortcut — that shortcut is what handed the WebSocket carrier a
-/// *different implementation's* default store from the HTTPS carrier's, and closing
-/// that asymmetry is the point of R15.
-fn connector_from_roots(roots: &[Vec<u8>]) -> Result<Connector, NodeError> {
-    Ok(Connector::Rustls(crate::tls::client_config(extra_der(
-        roots,
-    )?)?))
+/// Builds WSS from the same explicit BoringSSL trust construction as HTTPS.
+fn connector_from_roots(roots: &[Vec<u8>]) -> Result<wreq::Client, NodeError> {
+    crate::browser_tls::client_builder(&extra_der(roots)?, true)?
+        .build()
+        .map_err(|error| NodeError::Transport(format!("cannot build WSS client: {error}")))
 }
 
 /// One Hub's WebSocket carriers.
@@ -252,12 +233,12 @@ fn connector_from_roots(roots: &[Vec<u8>]) -> Result<Connector, NodeError> {
 pub struct WsTransport {
     base: String,
     request_timeout: Duration,
-    /// The explicit rustls connector every upgrade uses.
+    /// The explicit wreq client every upgrade uses.
     ///
     /// Built once by [`WsTransportFactory::open`] from the production trust
     /// configuration and cloned per upgrade because a transport may open more than
     /// one socket (the bootstrap, then a bound upgrade after a re-bind).
-    connector: Connector,
+    connector: wreq::Client,
     /// The stable application identifier sent on every upgrade.
     user_agent: Option<HeaderValue>,
     /// This Hub's gate key, if it has one (§9.3). Sent on the bootstrap and on every
@@ -339,7 +320,7 @@ impl WsTransport {
             HeaderValue::from_static(wsnet_transport::ws::CARRIER_SUBPROTOCOL),
         );
         if let Some(gate) = &self.gate {
-            headers.insert(reqwest::header::AUTHORIZATION, gate.clone());
+            headers.insert(wreq::header::AUTHORIZATION, gate.clone());
         }
     }
 
@@ -359,8 +340,8 @@ impl WsTransport {
             channel_id: fresh_channel_id(),
             bind_nonce: fresh_bind_nonce(),
             // Section 4.4 caps the lifetime at 30 seconds and at the session
-            // expiry; the session TTL is far longer, so the cap is what binds.
-            expires_at: now + BIND_PROOF_TTL_SECS as i64,
+            // expiry, including the final 30 seconds of an existing session.
+            expires_at: (now + BIND_PROOF_TTL_SECS as i64).min(session.expires_at),
             mac: [0u8; 32],
         };
         let target = BindTarget {
@@ -379,7 +360,7 @@ impl WsTransport {
         // The proof travels as the `Cookie: session=...` pair, not as a custom
         // header: see `wsnet_session::bind` for why.
         if let Ok(value) = HeaderValue::from_str(&proof.encode()) {
-            headers.insert(reqwest::header::COOKIE, value);
+            headers.insert(wreq::header::COOKIE, value);
         }
         headers
     }
@@ -392,7 +373,7 @@ impl WsTransport {
     async fn connect(
         request: Request,
         timeout: Duration,
-        connector: Connector,
+        connector: wreq::Client,
     ) -> Result<Socket, NodeError> {
         // R08 repair-3: state the frame/message admission explicitly rather than
         // inheriting tokio-tungstenite's 64 MiB message / 16 MiB frame defaults, which
@@ -406,26 +387,101 @@ impl WsTransport {
             max_frame_size: Some(MAX_POST_BATCH_BYTES),
             ..WebSocketConfig::default()
         };
-        // `disable_nagle = false`, exactly as the library's `connect_async` defaults to:
-        // only the frame/message admission changes here, never the socket policy. The
-        // connector is always the explicit production configuration — the compiled
-        // public roots plus the configured extra CAs — so this carrier trusts exactly
-        // what the HTTPS carrier trusts.
-        match tokio::time::timeout(
-            timeout,
-            connect_async_tls_with_config(request, Some(config), false, Some(connector)),
-        )
-        .await
-        {
-            Ok(Ok((socket, _response))) => Ok(socket),
-            Ok(Err(error)) => Err(NodeError::Transport(format!(
-                "the hub did not complete the websocket upgrade: {error}"
-            ))),
+        match tokio::time::timeout(timeout, upgrade_socket(request, connector, config)).await {
+            Ok(result) => result,
             Err(_) => Err(NodeError::Transport(
                 "the websocket upgrade did not complete inside the handshake deadline".to_string(),
             )),
         }
     }
+}
+
+/// Negotiate using the same fingerprint/trust implementation as HTTPS, then
+/// retain the existing tungstenite codec and bounded audited carrier pump.
+async fn upgrade_socket(
+    request: Request,
+    client: wreq::Client,
+    config: WebSocketConfig,
+) -> Result<Socket, NodeError> {
+    let refuse =
+        |message: &str| NodeError::Transport(format!("websocket upgrade refused: {message}"));
+    let (parts, _) = request.into_parts();
+    let key = parts
+        .headers
+        .get("sec-websocket-key")
+        .ok_or_else(|| refuse("missing request key"))?;
+    let expected = derive_accept_key(key.as_bytes());
+    let uri = parts.uri.to_string();
+    let url = if let Some(rest) = uri.strip_prefix("wss://") {
+        format!("https://{rest}")
+    } else if let Some(rest) = uri.strip_prefix("ws://") {
+        format!("http://{rest}")
+    } else {
+        return Err(refuse("invalid WebSocket URL"));
+    };
+    let response = client
+        .get(url)
+        .version(wreq::Version::HTTP_11)
+        .headers(parts.headers.clone())
+        .send()
+        .await
+        .map_err(|error| refuse(&error.to_string()))?;
+    if response.status() != wreq::StatusCode::SWITCHING_PROTOCOLS
+        || response.version() != wreq::Version::HTTP_11
+    {
+        return Err(refuse("expected HTTP/1.1 101"));
+    }
+    verify_upgrade_headers(response.headers(), &expected, &parts.headers)?;
+    let stream = response
+        .upgrade()
+        .await
+        .map_err(|error| refuse(&error.to_string()))?;
+    Ok(WebSocketStream::from_raw_socket(stream, Role::Client, Some(config)).await)
+}
+
+fn verify_upgrade_headers(
+    headers: &HeaderMap,
+    accept: &str,
+    offered: &HeaderMap,
+) -> Result<(), NodeError> {
+    let invalid = || NodeError::Transport("invalid WebSocket upgrade headers".into());
+    let one = |name: &'static str| -> Result<&str, NodeError> {
+        let mut values = headers.get_all(name).iter();
+        let value = values.next().ok_or_else(invalid)?;
+        if values.next().is_some() {
+            return Err(invalid());
+        }
+        value.to_str().map_err(|_| invalid())
+    };
+    if !one("upgrade")?.eq_ignore_ascii_case("websocket")
+        || !headers.get_all("connection").iter().any(|value| {
+            value.to_str().is_ok_and(|value| {
+                value
+                    .split(',')
+                    .any(|token| token.trim().eq_ignore_ascii_case("upgrade"))
+            })
+        })
+        || one("sec-websocket-accept")? != accept
+        || headers.contains_key("sec-websocket-extensions")
+    {
+        return Err(invalid());
+    }
+    match offered.get(SEC_WEBSOCKET_PROTOCOL) {
+        Some(protocols) => {
+            let selected = one("sec-websocket-protocol")?;
+            if !protocols
+                .to_str()
+                .map_err(|_| invalid())?
+                .split(',')
+                .any(|protocol| protocol.trim() == selected)
+            {
+                return Err(invalid());
+            }
+        }
+        None if headers.contains_key(SEC_WEBSOCKET_PROTOCOL) => return Err(invalid()),
+        None => {}
+    }
+    Ok(())
 }
 
 impl HubTransport for WsTransport {
@@ -1330,7 +1386,7 @@ async fn pump_socket<S>(
 async fn upgrade_probe(
     request: Request,
     timeout: Duration,
-    connector: Connector,
+    connector: wreq::Client,
 ) -> Result<(), NodeError> {
     let mut socket = WsTransport::connect(request, timeout, connector).await?;
     let payload = fresh_channel_id().to_vec();
@@ -1409,6 +1465,56 @@ fn unix_seconds() -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn upgrade_rejects_bad_accept_protocol_extensions_and_duplicate_proofs() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        for fault in ["accept", "protocol", "extension", "duplicate"] {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let peer = tokio::spawn(async move {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                let mut head = Vec::new();
+                while !head.ends_with(b"\r\n\r\n") {
+                    assert!(head.len() < 16384);
+                    head.push(socket.read_u8().await.unwrap());
+                }
+                let text = String::from_utf8(head).unwrap();
+                let key = text
+                    .lines()
+                    .filter_map(|line| line.split_once(':'))
+                    .find(|(name, _)| name.eq_ignore_ascii_case("sec-websocket-key"))
+                    .unwrap()
+                    .1
+                    .trim();
+                let accept = derive_accept_key(key.as_bytes());
+                let proof = if fault == "accept" { "wrong" } else { &accept };
+                let protocol = if fault == "protocol" {
+                    "unrequested"
+                } else {
+                    wsnet_transport::ws::CARRIER_SUBPROTOCOL
+                };
+                let extra = match fault {
+                    "extension" => "Sec-WebSocket-Extensions: permessage-deflate\r\n".to_string(),
+                    "duplicate" => format!("Sec-WebSocket-Accept: {accept}\r\n"),
+                    _ => String::new(),
+                };
+                socket.write_all(format!("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Accept: {proof}\r\nSec-WebSocket-Protocol: {protocol}\r\n{extra}\r\n").as_bytes()).await.unwrap();
+            });
+            let transport = WsTransport {
+                base: format!("http://{address}"),
+                ..transport()
+            };
+            let result = WsTransport::connect(
+                transport.bootstrap_request().unwrap(),
+                Duration::from_secs(3),
+                transport.connector,
+            )
+            .await;
+            assert!(result.is_err(), "accepted malformed upgrade: {fault}");
+            peer.await.unwrap();
+        }
+    }
     use wsnet_session::verify_binding_mac;
 
     fn session() -> BoundSession {
@@ -1417,6 +1523,7 @@ mod tests {
             node_id: "node-a".to_string(),
             session_id: [1u8; 16],
             session_epoch: [2u8; 16],
+            expires_at: unix_seconds() + 600,
             bind_key: [3u8; 32],
         }
     }
@@ -1448,14 +1555,36 @@ mod tests {
         assert_eq!(secure.carrier_url(), "wss://hub.example/ws");
     }
 
-    /// Section 4.4: a bound upgrade must present a proof over `GET /ws` with an
-    /// empty body, so a proof made for `POST /m` can never be replayed onto it.
+    /// Section 4.4: the WS proof is capped by the authenticated session lifetime.
+    #[test]
+    fn bind_proof_cannot_outlive_authenticated_session() {
+        let mut session = session();
+        session.expires_at = unix_seconds() + 5;
+        let headers = WsTransport::bind_headers(&session, "GET", "/ws", &[]);
+        let proof =
+            BindProof::parse(headers.get(wreq::header::COOKIE).unwrap().to_str().unwrap()).unwrap();
+        assert_eq!(proof.expires_at, session.expires_at);
+        let target = BindTarget {
+            method: "GET",
+            path: "/ws",
+            hub_id: &session.hub_id,
+            session_id: session.session_id,
+            session_epoch: session.session_epoch,
+            channel_id: proof.channel_id,
+            bind_nonce: proof.bind_nonce,
+            body_hash: body_hash(b""),
+            expires_at: proof.expires_at,
+        };
+        assert!(verify_binding_mac(&session.bind_key, &target, &proof.mac));
+    }
+
+    /// A proof over GET /ws with an empty body cannot authenticate POST /m.
     #[test]
     fn the_bound_upgrade_proof_covers_get_slash_ws_and_an_empty_body() {
         let session = session();
         let headers = WsTransport::bind_headers(&session, "GET", "/ws", &[]);
         let value = headers
-            .get(reqwest::header::COOKIE)
+            .get(wreq::header::COOKIE)
             .expect("the proof cookie must be present")
             .to_str()
             .expect("a header value is ASCII");
@@ -1491,7 +1620,7 @@ mod tests {
         let read = |headers: &HeaderMap| {
             BindProof::parse(
                 headers
-                    .get(reqwest::header::COOKIE)
+                    .get(wreq::header::COOKIE)
                     .expect("proof cookie")
                     .to_str()
                     .expect("ascii"),
@@ -1514,12 +1643,7 @@ mod tests {
         // The deployment key never rides the wire; what a transport carries is
         // the per-session derived token (`wsnet_crypto::gate_token`) that the
         // factory minted for this Hub.
-        let token = wsnet_crypto::gate_token_mint(
-            "0123456789abcdef",
-            1_000,
-            3_600,
-            [9u8; 16],
-        );
+        let token = wsnet_crypto::gate_token_mint("0123456789abcdef", 1_000, 3_600, [9u8; 16]);
         let gated = WsTransport {
             gate: Some(HeaderValue::from_str(&token).expect("a legal header value")),
             ..transport()
@@ -1528,7 +1652,7 @@ mod tests {
         assert_eq!(
             bootstrap
                 .headers()
-                .get(reqwest::header::AUTHORIZATION)
+                .get(wreq::header::AUTHORIZATION)
                 .and_then(|v| v.to_str().ok()),
             Some(token.as_str()),
             "the bootstrap must carry the gate token"
@@ -1537,7 +1661,7 @@ mod tests {
         assert_eq!(
             bound
                 .headers()
-                .get(reqwest::header::AUTHORIZATION)
+                .get(wreq::header::AUTHORIZATION)
                 .and_then(|v| v.to_str().ok()),
             Some(token.as_str()),
             "a bound upgrade must carry the gate token too"
@@ -1550,13 +1674,13 @@ mod tests {
             .bootstrap_request()
             .expect("a bootstrap request")
             .headers()
-            .get(reqwest::header::AUTHORIZATION)
+            .get(wreq::header::AUTHORIZATION)
             .is_none());
         assert!(open
             .bound_request(&session())
             .expect("a bound request")
             .headers()
-            .get(reqwest::header::AUTHORIZATION)
+            .get(wreq::header::AUTHORIZATION)
             .is_none());
     }
 

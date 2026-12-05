@@ -177,6 +177,71 @@ async fn a_bad_authok_mac_is_refused() {
     assert!(node.session("hub-a").is_none());
 }
 
+/// An authentic response cannot grant a session whose authenticated lease ended.
+#[tokio::test]
+async fn an_expired_authok_is_refused_before_hello() {
+    let hub = within(StubHub::start(StubConfig {
+        auth_ttl_secs: -1,
+        ..StubConfig::default()
+    }))
+    .await;
+    let config = client_config(&[("hub-a", &hub.url())], &socks_listen());
+    let node = Node::build(config, single_hub_options(&hub)).unwrap();
+    let result = within(node.start()).await;
+    node.shutdown();
+    assert!(result.is_err(), "an expired AuthOk reached Ready");
+    assert!(
+        hub.observed.hellos.lock().unwrap().is_empty(),
+        "expired authentication must not reach Hello"
+    );
+}
+
+/// Idle suppresses probes, not the authenticated session's absolute lifetime.
+#[tokio::test]
+async fn authenticated_expiry_closes_idle_session_and_supervisor_reauthenticates() {
+    let hub = within(StubHub::start(StubConfig {
+        auth_ttl_secs: 8,
+        ..StubConfig::default()
+    }))
+    .await;
+    let config = client_config(&[("hub-a", &hub.url())], &socks_listen());
+    let node = Node::build(config, single_hub_options(&hub)).unwrap();
+    within(node.start()).await.unwrap();
+    let original = node.session("hub-a").expect("initial session");
+    let original_id = original.engine_session_id();
+    let started = Instant::now();
+    let mut idle_seen = false;
+    while original.state() != SessionState::Closed && started.elapsed() < Duration::from_secs(10) {
+        idle_seen |= original.liability_phase() == wsnet_session::LiabilityPhase::Idle;
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    let old_state = original.state();
+    let deadline = Instant::now() + Duration::from_secs(8);
+    let mut replacement_ready = false;
+    while Instant::now() < deadline {
+        if node
+            .session("hub-a")
+            .is_some_and(|session| session.is_ready() && session.engine_session_id() != original_id)
+        {
+            replacement_ready = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    node.shutdown();
+    assert!(idle_seen, "the old session must exercise natural Idle");
+    assert_eq!(
+        old_state,
+        SessionState::Closed,
+        "expired session remained Ready"
+    );
+    assert!(
+        replacement_ready,
+        "supervisor did not replace the expired session"
+    );
+    assert!(hub.observed.auth_ok_sent.load(Ordering::SeqCst) >= 2);
+}
+
 /// Section 5.3: `HelloOk` is the business barrier, so an `Open` before it is
 /// refused and the Hub never sees it.
 #[tokio::test]

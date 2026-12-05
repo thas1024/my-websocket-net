@@ -28,3 +28,12 @@
 /http-inbound-ca*.pem
 # 测试证据目录（保留在盘上，不入库）
 /_net/
+
+# 真实域名 E2E 证书私钥/序列号（台架生成，绝不入库）
+/web/e2e/camo-wsnet-thas-cc.key
+/web/e2e/camo-wsnet-thas-cc.pem
+/web/e2e/camo-ca.srl
+
+# Python 字节码缓存
+__pycache__/
+*.pyc

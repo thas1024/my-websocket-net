@@ -4,6 +4,506 @@
 
 ## 0. 当前工作树状态校验（2026-10-26）
 
+### 2026-11-21 V1-1 1710 B 根因定性（"继续闭环"）
+
+只读分析落盘 `tmp/v29-fix-20261121/v1-1-1710-root-cause.md`，不改尺子/产品/阈值，
+R6 判定不变（16P/1F/3NA/4D/1U）。R6 的 V1-1 FAIL 来自真实域名 sni-evidence 三条 CH
+`[1806,1710,2013]` 中 c2=1710 < 下限 1718。真浏览器 31/20 样本尺寸下沿稳定在 1718
+（`camo-completion-20261111/{cross-platform,persona-frozen-capture}/comparison.json`），
+而该 1718 即样本最小值，下沿有统计不稳定性。**关键结构差异**：真浏览器 cipher 去 GREASE
+15 个套件，wsnet 仅 11 个，恰缺 4 个静态 RSA 套件（0x009c/009d/002f/0035），
+`4×2 B=8 B`、`1710+8=1718` 正好等于下限；成因是 `browser_tls.rs:53-55` T19 为保留 PFS
+有意不收静态 RSA（安全决策，非缺陷；expert-review-round1 已记为有意结果）。1710 的消除
+须用户裁决：A 补真浏览器样本重定下限（触"阈值只随基线收紧"）、B 补回 RSA 套件牺牲 PFS
+（推翻 T19）、C 维持 FAIL 记 NO-GO。三者均未擅自执行。另 ③ 的 DEFERRED 项全为 profile-bound，
+active/reconnect 证据均旧二进制/旧尺子（active-r4 / p0prime，后者 active 下 V3-2 反 FAIL
+0.923），无法用最终二进制同口径重判清零，需另立取证批次。未提交/部署/放行，NO-GO 不变。
+
+用户随后裁定 V1-1 走"补样本重定下限"，附条件"仅当实证下沿 ≤1710 才改，先证据后改"。
+复用 `tools/tls-persona-lab` 补采 54 条 Edge 158（跨版本新样本）独立 ClientHello
+（`tmp/v1-1-resample-20261121/`，显式 executablePath 指向 x86 Edge）。结果：54 条
+handshake_bytes min=1718/max=2117，≤1710=0、<1718=0，cipher 数 54/54=15 且最小样本全含
+4 个 RSA 套件，PQ 54/54 → **1718 是 15 套件 cipher 表决定的结构性下沿，补样路径走不通**。
+强行降下限到 1710 无真浏览器基线支撑（真浏览器自身最小 1718），违反"阈值只随基线收紧"，
+故不改下限、维持 1718、V1-1 保持 FAIL，不生成 R7、不重判，R6 表不变。结论与剩余裁决点
+（B 补回 RSA 牺牲 PFS / C 维持 FAIL 记 NO-GO / D 重审尺寸判据是否豁免 T19 有意偏离，须独立复核）
+见 `tmp/v1-1-resample-20261121/RESAMPLE-VERDICT.md`。未改产品/阈值/正式门/生产，NO-GO 不变。
+
+### 2026-11-24 裁决 B：补回静态 RSA 套件与 R7 重判（用户授权的产品安全属性变更）
+
+用户在三选项（B 补 RSA / C 维持 FAIL / D 独立复核）中明确选 **B**，知情代价为
+牺牲 TLS1.2 静态 RSA 握手的前向保密、推翻 T19 已裁决的 PFS 决策。主执行者不自裁。
+- 产品唯一改动：`crates/wsnet-node/src/browser_tls.rs::profile()` 的 `cipher_list` 补回
+  4 个静态 RSA 套件（0x009c/009d/002f/0035），前 11 个不变，末尾接 4 RSA 与真浏览器
+  15 套件逐项一致；注释改写为"决策 B 推翻 T19"。V1-1 下限仍 1718，未为变绿下调。
+  `test-native-tls-policy.cjs`（T19 策略脚本，static-rsa 断言=拒绝）未改断言、不在门链，
+  其 static-rsa 分支语义已被裁决 B 推翻，今后该分支 FAIL 属预期、非回归。
+- 最终二进制 SHA `d82433f29ba9edfc56019f81ea041ef163c807fa59cef6b69f1eda5cb98c51ef`；
+  Windows 全门 9/9 原生 0（临时关系统代理后，已恢复）；hosts 逐字节复原。
+- 真实二进制抓包（均新 exe）：真实域名 ClientHello `[1782,1782,2085]`（原 1710 消失、
+  cipher 实测含 4 RSA/去 GREASE 15 套件）→ V1-1 转 PASS；h2 头形 14 帧 host=0 → V2-9 仍
+  PASS；localhost SNI 主表 exit 0（V2-4 PASS 1.0）。
+- 尺子 `verdict-r7.py`（`7454a17d…c06ed`）从 R6 派生，逐行 diff 仅 docstring + V2-9 exe
+  SHA 绑定 + 版本标签；阈值/断言/剖面门/V1-1 下限逐字未动；原尺/R4/R5/R6 均保留。
+- **R7 判定 17 PASS / 3 N/A / 4 DEFERRED / 1 UNDETERMINED（0 FAIL）**，①正常/②正常/
+  ③证据不足，overall 证据不足。相对 R6 唯一状态变化 V1-1 FAIL→PASS、①转正常。
+- 仍未闭环：③ V3-1/2/4/6 DEFERRED + V3-3 UNDETERMINED、全批次独立复核缺失、h1.1 DNS
+  回退 host 首行缺口待立项；**未提交/部署/放行，NO-GO 不变**，不宣布任何视角正常。
+  收据 `_net/wsnet-decision-b-r7-20261124.md`。
+
+### 2026-11-27 R8：P0′ 作证 + 按指标合并汇总（用户两项裁定）
+
+用户裁定 ① V3-1 维持 DEFERRED、不放宽；② 跨剖面按指标合并汇总（同指标不跨窗口拼接、
+baseline 只作证、每指标只取匹配剖面 subject 证据）。主执行者不自裁阈值。
+- **P0′ 作证**：复用两份已 passed 的 300s 真实 Edge 持续活跃浏览基线
+  （`tmp/mitm/p0prime-20261108`/`-20261111`），离线重算 C>S 熵仅 **1.484/1.465 bit**
+  （N=56/57，43–44 条同一 949B GET）。结论：真实浏览器越活跃上行越集中，§2 的 ≥4 bit
+  无同量级基线支撑；降阈值到 ≈1.5 属放宽（禁）→ V3-1 维持 DEFERRED。落盘
+  `tmp/r8-work/p0prime-entropy-evidence.md`。**未改阈值。**
+- **R8 尺子** `verdict-r8.py`（`d57c29f6…14a014`）从 R7 派生，diff 仅 docstring + `ruler`
+  标签（r7-20261124→r8-20261127），阈值/断言/剖面门/V1-1 下限/V2-9 exe SHA 逐字未动；
+  R7 原尺未覆盖。R8 idle subject 重判 = R7 同口径 17P/3NA/4D/1U，①②正常③证据不足。
+- **汇总器** `tmp/r8-work/aggregate-r8.py`（`bc9000a2…940170`）落实按指标合并：③ 的
+  V3-2(0.335)/V3-3(372) 取 11-11 `active` r3_metrics、V3-4(770条/8.98MB/16401B) 取
+  `active-buffer` r3_metrics（均达标）、V3-5(3) 取 idle-r8 h2-inflight 最终二进制；
+  V3-1=DEFERRED（裁定）、V3-6=DEFERRED（当时无 reconnect subject 证据；**同日稍后长窗口
+  取证已补上并转 FAIL，见下条**）。
+- **R8 汇总判定**（`tmp/r8-work/r8-aggregate.json`/`.md`）：**①正常/②正常/③未闭环，
+  overall 未闭环，20 PASS/3 N/A/2 DEFERRED**，0 FAIL、0 UNDETERMINED。相对 R7：③ 由
+  "证据不足"收敛为"未闭环"，UNDETERMINED 清零，V3-2/3/4 由 DEFERRED/UNDETERMINED
+  变为有达标证据。
+- **自检复核** `tmp/r8-work/self-review-r8.md`（用户裁定沿用主 Agent 自检，非独立团）：
+  登记两项剩余缺口 —— (1) V3-2/3/4 达标证据为 11-11 **旧二进制**外部负载台架（等价性
+  论证：流级长度分布与裁决 B 的 cipher 改动无关，但严格循环协议仍需最终二进制重抓）；
+  (2) V3-2/3 与 V3-4 来自同剖面两个不同 120s 窗口（符合裁定字面、已标注来源，理想应单窗口）。
+- **仍未闭环**：V3-1（裁定 DEFERRED）、V3-6（无 reconnect 证据）、V3-2/3/4 最终二进制
+  身份缺口、独立第三方复核缺失、h1.1 DNS 回退 host 首行缺口待立项。**未提交/部署/放行，
+  NO-GO 不变**；不宣布任何视角"正常"作为放行依据。本轮未改产品/阈值/原始证据，hosts
+  干净、最终 exe 身份未变、未触碰后台客户端任务。
+
+### 2026-11-27 V3-6 reconnect 长窗口取证：真实 FAIL（按顺序推进第①项）
+
+用户裁定跑 75+ 分钟超长窗口、纯等待自然 TTL 到期（禁人为制造断连）。台架探查确认架构
+级障碍：`DEFAULT_SESSION_TTL_SECS=900`（`hub.rs:167`，无配置入口、固定绝对期限，backoff+
+jitter 只作用于失败重试不作用于 TTL 到期），250s 窗口物理上给不出 ≥5 次重连，R2 整改前
+"48–50s 周期"已被 900s TTL 取代。已落盘 `tmp/r8-work/v3-6-feasibility.md`。
+- **4700s 长窗口**（`tmp/r8-work/reconnect-4700/`，最终 exe `d82433f2…`、全程关系统代理、
+  无制造断连、不碰生产/SgyyPT）：gate exit 0，导出 wire.log（846 行/18 open）/http.log/
+  clienthello.jsonl，run-meta 记录 exe SHA + TTL + 预期重连时刻。系统代理已恢复 1。
+- **5 次会话级重连间隔** `[901005,902021,901020,902015,902009]` ms（只算 ≥5000ms gap），
+  恒定 901~902s、抖动 <0.2%。R8 尺子判据逐字未改（`verdict-r8.py:693-701`）：
+  `tight=5/5=1.0 ≥ 0.60`、`shown=0.0 < 0.40` → **V3-6 FAIL**（N=5 达标，非证据不足）。
+  `tmp/r8-work/reconnect-4700-r8.json`（capture_profile=reconnect）。
+- 汇总器 `aggregate-r8.py` 新增 `--reconnect-r8` 接入该权威判定（只改数据接入、不动阈值）：
+  **R8 汇总转 ①正常/②正常/③未达标，overall 未达标，20 PASS/3 N/A/1 DEFERRED/1 FAIL**
+  ——R7/R8 以来**首个真实 FAIL**。NO-GO 不变，且理由从"证据缺口"升级为"确认伪装缺陷"。
+- 这是循环协议中"只有真实二进制抓包才能抓到的真 bug"又一例（前例 gate_bearer）。发现报告
+  `tmp/r8-work/v3-6-reconnect-finding.md`。
+- **修复属产品变更、需用户授权**：候选给 TTL 到期注入 ±20%~30% 大幅抖动；不得改两个
+  250ms 周期/20s keepalive 相位门/V3-6 判据；修复后须同源重建→重跑 4700s→R9 重判→
+  独立复核。未授权前不动产品。
+
+### 2026-11-28 V3-6 抖动修复 + V3-2/3/4 重抓 + R9/R10 全链闭环（NO-GO 不变）
+
+用户裁定 **±50% 抖动 + N≥12** 修复 V3-6，并授权「先修 V3-6 再全链」。
+- **产品修复**：`crates/wsnet-hub/src/hub.rs:2442` AuthOk 签发 TTL 由固定 900s 改为
+  `rand::thread_rng().gen_range(nominal/2..=nominal*3/2)`（均匀 ±50%）。只改 TTL，不动两个
+  250ms 周期/20s keepalive 相位门/V3-6 判据。同源重建最终 exe
+  `405a61145200b098bad859d9abb08d2ac35bc1682c40d0bfe9b75a7237a58092`。
+- **V3-6 验证**：`tmp/r8-work/reconnect-10800-jitter/` 10800s 纯自然窗口（gate exit 0、
+  无制造断连、全程关代理后恢复 1），R8 尺子判据逐字未改 → V3-6 **PASS**：N=12、
+  shown=0.583≥0.40、tight=0.417<0.60、全 gaps 494035~1224147ms。产物
+  `reconnect-10800-jitter-r8.{json,md}`。
+- **V3-2/3/4 最终二进制重抓**：临时门副本 `tmp/r8-work/camo-active-gate.cjs`（仅 4 处工装
+  补丁：暴露 socks/hub 端口+gate key、加 loopback/public ACL；正式门 `web/e2e/test-camo-regression.cjs`
+  未改）。公网出口因沙箱 DNS=198.18.0.116（Reserved）被 §9.3 拒绝，改用 SOCKS→hub loopback
+  的 `/download/wsnet` 21MB 大下载。`tmp/r8-work/active-final/` 120s 单窗口 final exe，
+  `v3-camo-metrics.py`（阈值未改）判 V3-2=0.304≤0.60、V3-3=282≥20、V3-4=5144 条/81.5MB/
+  峰值 16401 全 PASS。消除 11-11 旧二进制证据身份缺口。
+- **汇总**：`aggregate-r9.py`（接入 V3-6 PASS）→ `aggregate-r10.py`（V3-2/3/4 换 final exe
+  单窗口、`source_binary_gaps=[]`）。**R10=①正常/②正常/③未闭环，overall 未闭环、
+  21 PASS/3 N/A/1 DEFERRED，0 FAIL/0 UNDETERMINED，唯一 DEFERRED=V3-1**（用户裁定维持，
+  P0′ 300s 真浏览器活跃基线熵仅 1.46–1.48 bit 证伪 ≥4 bit）。产物 `r9-aggregate.{json,md}`、
+  `r10-aggregate.{json,md}`。尺子 `verdict-r8.py` SHA `d57c29f6…a014` 全程未动。
+- **独立只读复核**：流量常态鉴定团派出未参与前轮的复核员，报告
+  `tmp/mitm/expert-review-round10-r10.md`：确认无阈值放宽/跨剖面拼接/证据伪造，两个新指标
+  产物均为诚实重算，NO-GO 正确仍有效。存疑：①②/V3-5 仍基于旧 exe，靠「hub 侧 TTL 改动
+  不影响客户端证据」等价性论证；TTL 实际在 `hub.rs:2442`；gaps 全样本下界 494035（verdict
+  note 仅显 gaps[:8] 故最小显示 546150）。
+- **状态**：全部伪装指标（V1–V3 除 V3-1 外）在最终二进制上有达标证据，V3-1 因裁定无法在
+  不放宽下闭环。**仍不宣布任何视角「正常」、NO-GO 不放行、未提交/未部署**。待裁决项：
+  V3-1（裁定 DEFERRED）、真实域名 h1.1 回退 host 首行 0/20、①②/V3-5 是否需 final exe 重抓。
+
+### 2026-11-28 ①②/V3-5 最终二进制重抓 + R11 全链（用户裁「接受 V3-1 DEFERRED、重抓消除存疑」）
+
+承接 round10 复核唯一实质存疑（①/②/V3-5 仍基于旧 exe d82433f2 等价性论证），用户裁定
+接受 V3-1 长期 DEFERRED 并授权重抓消除存疑。全部用最终二进制 405a6114 重抓、新证据另落盘。
+- **尺子派生**：`verdict-r9.py` 从 `verdict-r8.py`（SHA `d57c29f6…a014` 未动）派生，仅 3 处：
+  H2_EXE_SHA256 `d82433f2→405a6114`、ruler 标签、R9 注释块；阈值/断言/剖面门/V1-1 下限
+  1718/V3-6 判据逐字不变（R7 先例）。SHA `ad8e3277…f2`。
+- **① 重抓**：`tmp/r11-work/{sni-main,realdomain-final}/export`——V1-1..V1-4/V1-6 取新
+  realdomain 真实域名 CH `[1814,1718,2085]`（r9 判全 PASS；1718 恰为下界，未放宽）；V1-5/5b
+  取新 sni-main（idle 32008ms）。realdomain 门断言 11「host 首行 0/19」FAIL 与旧批逐字一致，
+  属长期待裁决项非回归。runner 仅改输出路径，hosts 逐字节复原（md5 before=after）。
+- **② 重抓**：`tmp/r11-work/h2-front/h2-headers.json` exe_sha=405a6114、count=18、伪头顺序
+  OK、仅 :authority 无 host/connection → V2-9 PASS（r9）。
+- **③ V3-5 重抓**：观测门副本 `tmp/r11-work/test-camo-h2-inflight.cjs`（相对官方门仅加
+  requestAt/responseAt、逐流吞错、独立 h2-inflight.json 输出，门自身 exit 判据逐字未改），
+  `tmp/r11-work/h2-inflight/h2-inflight.json` exe_sha=405a6114、per_connection_peak c1=2、
+  max=2≥2 → V3-5 PASS（产品 exe 直接证据）。
+- **汇总**：`aggregate-r11.py`（仅把 ①/②/V3-5 源从 idle-r8 换 idle-final-r9，view_status/
+  阈值/V3-1 DEFERRED 逻辑不动）。**R11=①正常/②正常/③未闭环，overall 未闭环、
+  21 PASS/3 N/A/1 DEFERRED，0 FAIL/0 UNDETERMINED，唯一 DEFERRED=V3-1，
+  source_binary_gaps=[]，25 项全部最终二进制直接证据**。产物 `r11-aggregate.{json,md}`。
+- **独立只读复核**：`tmp/mitm/expert-review-round11-r11.md`，未参与前轮的复核员确认无阈值
+  放宽/断言放宽/跨剖面拼接/证据伪造，两个新指标诚实重算，round10 存疑已实质闭合，NO-GO
+  正确仍有效。形式性存疑三项（① 无 exe 侧车、h2-inflight gate.log 空、单连接标签人工核验）
+  均不改变结论。
+- **状态**：所有 25 项现均为最终二进制直接证据，round10 唯一实质存疑已关闭。**V3-1 仍按
+  裁定 DEFERRED、③与总体未闭环、NO-GO 不放行、未提交/未部署**。
+
+### 2026-11-28 裁定：真实域名 h1.1 回退 Host 首行 0/20 —— 接受为已知差异（记入风险台账）
+
+- 用户裁定「接受为已知差异」，不改产品。只读诊断 `tmp/r11-work/h1-host-first-diagnosis.md`。
+- **现象**：真实域名 SNI 门（`test-camo-realdomain-evidence.cjs`，hosts→loopback，最终二进制）
+  每轮稳定 FAIL 断言 11 `Host is the first header`（0/19，首行均 `sec-ch-ua`）；新旧两批日志
+  逐字一致，长期挂账非 R11 回归。本地 camo 门 `V2-4`=1.0 host 首行 20/20 PASS（产品能产生首行 Host）。
+- **根因（设计权衡非 bug）**：`crates/wsnet-node/src/http.rs:594-602` `needs_explicit_h1_host()`
+  只对 localhost/IP 注入首行 Host，DNS 域名返回 false（`http.rs:610-620` `browser_lead()` 据此
+  不插 HOST）；注释 `http.rs:590-593` 明示为修 V2-9 h2 双头而放弃 DNS 域名 h1.1 的首行位置。
+  真实域名门协商 HTTP/1.1（`start_line=GET / HTTP/1.1`，TLS 前置无 ALPN，CH 广告 h2 后回退），
+  故 Host 落末位；生产 OpenResty `http2 on` 走 h2 用 `:authority`，V2-9 PASS。
+- **判定**：功能正常（200/304/Cookie/ETag 全过），不进尺子 25 项（V2-4 取本地 camo 首行 PASS，
+  ② 已正常）；仅头序画像与 Chrome h1.1 不一致。修复须"协议感知 Host 注入"（h1 首行、h2 仅
+  :authority），有回归 V2-9 双头的真实风险，故接受为已知差异、记入 ② 风险台账，不改产品、
+  不放宽任何断言。NO-GO 维持（原因仍为 V3-1 DEFERRED，与此项无关）。
+
+### 2026-11-23 选项 D 独立复核裁定（V1-1 尺寸判据方法论）
+
+用户在 B/C/D 中裁定 **D**：重审 V1-1「尺寸区间作像浏览器代理指标」是否应豁免 T19
+有意安全偏离；明确主执行者不自裁、须独立复核。已派生未参与前 6 轮实施的独立只读复核员
+`round7-d-v1-1`（traffic-verdict 团），唯一产物 `tmp/mitm/expert-review-round7-d-v1-1.md`
+（160 行）；全程只读，未改任何产品/尺子/阈值/证据/账目，未跑任何门。
+**裁定：维持 FAIL / NO-GO**（不豁免 1710、不改 1718、不另立口径吸收本次偏离）。核心论证：
+- 独立核定真浏览器 31+20+54 = **105 条样本全部 ≥1718、0 条 ≤1710**；1710 无一样本支撑。
+- T19 少 4 个静态 RSA = 11 vs 15 套件属实，但这是**真实指纹差异**（JA3 cipher-list 分量
+  3/3 可命中），8 B 只是其长度投影；长度特征假阳性 0/105、召回仅 1/3，豁免只藏弱信号、
+  留强信号，不使流量更像浏览器 → 以尺寸代理掩盖真实画像差异。
+- (a) 豁免 = "为变绿放宽判据"，触 `:6/:149/:185` 铁律并开"用'有意设计'辩解一切不达标"先例；
+  (c) 另立口径只能作未来**收紧**（加 cipher/JA3 直接断言），须用户授权+基线证据，不改本次结论。
+  产品安全权衡（PFS）与流量伪装验收（像浏览器）是两套独立目标，记账互不冲销。
+- 顺带按复核 §1.5 修正两处历史摘要**计数笔误**（决定性事实不变）：RESAMPLE-VERDICT.md 分布
+  `1750×7→×6 / 1762×9→×8 / 2117×6→×5`（原相加 57≠54），根因文件 31 样本 `1786×6→×5`（原 32≠31）。
+- 本裁定**不改** R6 counts（16P/1F/3NA/4D/1U）、三视角（①未达标/②正常/③证据不足）、
+  overall（未达标），不解除 NO-GO、不宣布任何视角正常、不替代全批次 W1/W3 独立复核。
+尺子 SHA（verdict-r6.py `ee126a37…7c77397`）、原尺子、正式门均未改；git 无本轮新增产品改动。
+
+### 2026-11-21 V2-9 产品修复与 R6 最终重判（单执行者）
+
+用户就 R5 的 h2 双头 FAIL 回复“授权”后，在 `wsnet-node` 实施最小修复：
+`http.rs` 仅对 IP / localhost authority 显式注入普通 `Host`，生产 DNS authority 交给 h2
+生成 `:authority`；`browser_tls.rs` 只改注释，头序集合与所有阈值/断言/超时均未改。
+最终二进制重建后 SHA `0a4fd50f95495809369e3f50b0eca0bb78c90820e57babc12f16b9a656db61c8`
+（与首轮 `f78a0119…` 的差异来自构建时刻注入，非源码差异；旧证据已归档）。
+完整 Windows 门 9/9 原生 0；正式 camo 门（未改，90 s）在系统代理关闭时 exit 0、
+19/19 host-first、`failures=0`。首次门失败系系统代理 `127.0.0.1:7897` 干扰回环节点启动，
+临时关闭后全绿并已恢复原值，未放宽任何门限。用最终二进制重抓三份证据：
+h2 前置 14 帧 `host=0`/`connection=0`、localhost camo 主表 `host` 首行 20/20、
+真实域名 SNI `[18,18,19]`（CH `[1710,1806,2013]`）。R6 尺子只更新期望 exe SHA 与
+分源证据入口，最终 `tmp/v29-fix-20261121/r6-final.json` =
+**16 PASS / 1 FAIL / 3 N/A / 4 DEFERRED / 1 UNDETERMINED**，①未达标 / ②正常 /
+③证据不足，总体未达标：V2-9 已转 PASS，但新样本 1710 B 低于 V1-1 校准下限 1718
+而如实 FAIL；真实域名 h1.1 回退 `host` 首行 0/20 记为残留画像缺口。
+未提交、未部署、未更新公开下载；独立复核仍缺失，NO-GO 不放行。交接见
+`_net/wsnet-v2-9-fix-r6-20261121.md`。
+
+### 2026-11-21 V2-9 h2 头形取证与 R5 重判（单执行者）
+
+用户指定推进 V1-1 / V3-5 / V2-9。V1-1 用 36 样本真实 Chromium 分布复核，R4 下限
+1790→1718（上限 2125 不变），真实域名 1742 B 判 PASS；V3-5 用隔离 h2 台架
+per-conn 峰值 3 接入 R4，阈值 `>=2` 不变，判 PASS。V2-9 因生产前置无 `ssl_keylog`
+无法前置侧解密，改由最终 `ace259df…ceddc9` 二进制连本地 h2 前置、生产域名语义，
+抓真实 Rust 客户端 18 个解密 HEADERS 帧：伪头顺序与 Edge 一致、无 `connection`，
+但 18/18 普通 `host` 与 `:authority` 并列 → **FAIL**（同值双头返 200，非功能 400，
+属非浏览器指纹）。新增独立 R5 尺子（SHA `c0c90848…c04a2`）只补 V2-9 证据入口，
+R4→R5 逐项差异仅 V2-9。最终 `tmp/wreq-sni-20261121/r5-final.json` =
+**16 PASS / 1 FAIL / 3 N/A / 4 DEFERRED / 1 UNDETERMINED**，①正常 / ②未达标 /
+③证据不足、总体未达标。未改产品、正式门、阈值/超时、生产配置；未提交部署放行。
+交接见 `_net/wsnet-v2-9-r5-20261121.md`；NO-GO 不变，独立复核仍缺失。
+
+### 2026-11-21 ClientHello SNI 取证与判定修正（单执行者）
+
+用户裁定：V1-1 走「修台架 + 如实记账」、生产取证授权（既有 SSH 访问方式）、独立复核沿用主 Agent
+自检（不冒称独立、闭环不解除）。根因查明：11-17 表 V1-2 = 17/17/18 是 camo 门连 `127.0.0.1`
+致 BoringSSL 不发 SNI 的台架假象；V3-5 = 1 是 h1.1 MITM 锁步，功能由 11-11 h2 台架 per-conn 峰值
+2–3（PASS、5 反例）证明正常。生成取证专用 runner（由正式门备份仅改 URL host→localhost 与 tee
+双栈，正式门/verdict.py 逐字节未改、359 源清单仅 target 运行时日志变化），120 s 真实二进制抓包
+exit 0。原尺子重判：V1-2 FAIL→**PASS**[18,18,19]，V1-1 FAIL 1688→FAIL 1770（仍低于 1790，如实记），
+V3-5 维持 FAIL 1。补同部署双会话 V2-8 证据（令牌不重叠 + 生产单一 gate key_file 声明，peer 为历史
+pre-wreq C2 会话、仅用于令牌集合）后，`tmp/wreq-sni-20261121/verdict-final.json` =
+**14 PASS / 2 FAIL / 5 DEFERRED / 3 N/A / 1 UNDETERMINED**，三视角仍全红、整体未达标。生产探查：
+SSH 通、Hub+OpenResty 在跑、wsnet.thas.cc `http2 on`；V2-9 h2 解密因前置 OpenSSL 3.5.7 无 keylog、
+TLS1.3 私钥不可解、不改生产配置前提下受阻，保持 DEFERRED。本批为同一执行者自检，交接见
+`_net/wsnet-sni-evidence-20261121.md`；未提交/部署/放行，NO-GO 不变，独立复核仍缺失。
+
+### 2026-11-17 wreq 批次收尾自检（单执行者）
+
+用户要求继续收尾。按 11-12 批次既定出口补齐最终源码上的双平台门：Windows 严格 clippy/1.88 MSRV/build 与 node-lib、ws_carrier、recovery、carrier_grace、post_lanes、supervisor 均原生 0；Linux node-lib、六个串行真实载体组、饱和控制门、严格 clippy/1.88 MSRV/build 均原生 0，非 `target/` 产品源逐门未漂移。runner 的 Cargo 参数顺序、git/cmake/clang 搜索路径、回环代理注入及测试写运行时日志导致的误判均留有原始日志，修正台架后重跑通过；未改产品、阈值、断言或超时。最终 Windows/Linux 调试二进制 SHA 分别为 `ace259df…ceddc9` / `d0ae5d54…54ecf`。
+
+最终二进制 120 s idle 真实抓包门 exit 0（19 请求、max_gap 52.00 s、20 s 簇 0），同一把未改的 `verdict.py`（`d2a9ac5b…206fed`）重判为 12 PASS / 3 FAIL / 6 DEFERRED / 3 N/A / 1 UNDETERMINED，整体未达标；V1-3/1-4 现为 PASS，V1-1（1688 B）、V1-2（17/17/18）与 V3-5（在途 1）仍 FAIL，其余延期项未动。隔离 TLS/H2 观察中 GREASE、PQ 与 H2 SETTINGS/窗口/伪头顺序均可见，静态 RSA 四套件差异是保留前向保密的有意结果，不冒称完整 R4 或生产 h2 证据。
+
+本批为同一执行者自检，交接见 `_net/wsnet-wreq-integration-20261117.md`；第 6 轮独立复核仍缺失，未提交、未替换本机常驻 Client/远端 Hub、未更新公开下载，NO-GO 不放行。`wreq-util` 仍暂停；R4-p 仍待用户裁决。
+
+### 2026-11-12 wreq 产品接入尝试
+
+T19接续：实际CLI对受信任的TLS1.2-only前端，ECDHE正例通过，但原Edge参考的静态RSA套件负控被接受2次（原生1），确认违反“保留前向保密”。产品画像移除四个TLS_RSA套件，保留TLS1.2 ECDHE/TLS1.3与证书校验，不复制该不安全能力；因此此前完整cipher列表相等仅属于旧候选，最终须明确四项差异，不冒称完整R4。新增真实CLI双载体TLS策略门，保留最初port0配置未进TLS的台架错误和有效负控。另纠正源清单误纳入Node/target运行时日志/历史测试key，原清单/归档及漂移记录保留；实际编译源未漂移，后续以git/rg的受控输入清单冻结，禁止把动态日志当源哈希。Linux已过库241/0与六组真实载体22/0；因动态日志触发停止而尚未跑的lint/build只在最终源码补齐，不重跑无关门。
+
+头序接续：实际新二进制HTTP H2原120s/41请求及WSS5请求全字节通过，浏览器Edge157同期参考有效；但实际Idle90s门原生1，H1自动Host追加最后导致0/19 Host-first。恢复原显式URL-derived Host（不改目标authority/签名路径/Body），保留原H2 host+:authority并列的既有画像缺口，不为此再引入第二个HTTP库fork。此前“无显式Host”仅为失败候选，不能当完成状态；WSS/TLS/H2配置与请求体会计不变。Windows Node241/0、余下真实载体/严格lint/1.88check/debugbuild在该修正前已过，接续只重跑HTTP受影响门、质量门和实际Idle头序，并补最终二进制H2观察。
+
+接续：修正后原默认并行TLS6/0及WS3/0，Node库241/0。首次grace门在注入前Auth/Open=2/1失败；仅补tracing订阅定位，未改断言/时限/产品后单次诊断为候选31ms、Auth/Open1/1，自动10s grace及双端EOF/任务清理通过。按用户“不复现跳过”保留首次失败为启动时序观察，不宣布因果已修，也不延长250ms候选门。后续复用该门的有效同源行为证据，继续尚未运行的recovery/post_lanes/supervisor及质量门。
+
+用户明确“尝试接入 wreq”，恢复 wreq 产品接入，覆盖此前候选传输库暂停中属于 wreq 的部分；wreq-util 仍不接入。沿用前述产品写域及不变量，固定已通过隔离双平台实验的 wreq 0.15.3、自行编写的 Edge157 TLS/H2 配置，MSRV 1.88 不变。Node HTTP/SSE/POST 和 WSS Upgrade 使用该传输；既有 tungstenite0.24 carrier pump、签名 body 的 owner/首次 poll 提交边界、共享预算、nonce/replay/FIFO 和期限不变。显式禁用 redirect/HTTP2 自动重试，恢复仍换新池。两载体显式共享锁定的 Mozilla 完整 DER 根集合并追加私有根，不回退系统信任；旧 rustls TLS-only API 仅保留兼容，不能冒称新生产信任证据。修改前文件与 SHA 保存在 `tmp/wreq-integration-20261112/before/`、`before.json`。
+
+出口为实际 HTTP/WSS/TLS/恢复链路、Node库/受影响真实载体、严格 lint/MSRV、真实二进制 >=90s 伪装与隔离 TLS/H2 观察；结果按门记录。单执行者自检，不冒称独立验收；不提交、不替换本机常驻 Client/远端 Hub、不更新公开下载或放行 NO-GO。当前处于实现阶段，尚无产品 PASS。
+
+接入发现 Windows GNU 并行 TLS 原生崩溃，串行6/0不能代替并行门；GDB确认 BoringSSL静态读锁 EINVAL→abort。独立无wsnet/wreq的C反例在Rust自带及本机MinGW pthread库均失败。写域因此包含Node build.rs/native中MIT许可的锁定winpthreads rwlock及内部头、cc构建依赖（已有版本），只在Windows GNU链接修正的rwlock实现，其他平台不编译此文件；不关线程/不串行化TLS。修正使首次初始化及有效性/引用检查共用rwl_global，不屏蔽无效锁错误。原始上游SHA、失败、两次无效候选和修正后C反例保留。
+
+### 2026-11-11 流量证据接续
+
+**本批收尾：HTTP Fetch上下文修复、本机验证性部署出口PASS；完整伪装NO-GO不变，候选传输库接入继续按用户决定暂停。** 本机安装release SHA `c8fa055c…f60acb5`/PID20804，原配置/info；旧exe已备份。Windows及Linux1.88 Node库各240/0、六组真实载体各18/0，严格质量门最终0；当前源原饱和控制门两平台均0，enqueue→peer最慢Windows15.8179ms/Linux60.990401ms，原100ms不变。R08/R14仅等价诊断格式/排版，未改断言或期限，前后源码及失败日志保留。实际release Idle90s门0，19请求/15 API上下文合规/maxgap53.62s；13DEFER及5/6skip不报PASS。
+
+实际debug H2观察窗、无任务观察代理窗、安装release窗各120s/41业务全字节一致，目标端共123请求，全部Ready/最终streams0；目标是Hub同机受限HTTP fixture，不能冒充外站HTTPS通过。H2原始API436头块上下文全合规、每连接头在途峰值2。原生被动窗V3-2前三长度占比0.322987、V3-3 POST252种/428条、V3-4下行587条>5120B/9325452B/峰16401B，原阈值满足；TLS熵6.06387与POST熵7.65787分别观察，熵校准仍DEFER，完整R3 NOT_CLOSED，不拼窗或制造自然故障周期。Root锁/WSS/TLS/协议/WASM不变；未重启Hub或更新公开下载，非正式发布。临时目标/抓包/代理均已退出。外站首轮新Open code5失败仍保留观察，未覆盖或主动无限复现。
+
+详见 [_net/wsnet-fetch-context-20261111.md](../_net/wsnet-fetch-context-20261111.md)；原件`tmp/camo-completion-20261111/`、最终汇总`acceptance-final.json`、身份`identities-final.json`，均须与源码单独安全归档，不随git archive交付。此为同一执行者自检，无独立TEST/fresh REVIEW、提交或NO-GO放行。
+
+Fetch验证性部署接续：新源码debug在真实生产H2观察代理与无任务观察代理两个独立Active窗各120s/41请求全字节一致、全Ready/末streams0；目标为Hub同机临时受限HTTP服务，两窗共82次目标请求。原始H2 API436头块上下文均合规（435POST/1GET），原伪头序/并列Host差异未改。无观察代理原生被动窗：TLS上行前三值0.32299、POST252种/428条、下行>5120B587条/9325452B/峰16401B，V3-2/3/4满足原阈值；TLS熵6.06387与POST熵7.65787分开记录，V3-1校准仍DEFER，完整R3不关闭。两端抓包均原生0/kernel drop0。Linux1.88严格lint经一次keep-going收集后仅另见旧R14测试一条同类诊断格式问题，连同R08两条等价修正后全target严格门0；未改任何观察/重试/断言，行为证据按依赖复用。接续仅生成本机Windows release并跑实际90s门，再在Ready/streams0且核PID/路径时备份替换已授权本机Client，保留原配置/info日志并验证受控原尺寸业务；不重启未受影响Hub、不更新公开下载或浏览器资产，不作正式发布/解除NO-GO。候选库接入继续暂停。
+
+Fetch接续中间门：真实page-prefix→Auth负控原生101（缺sec-fetch-dest），修后HTTP36/0、Node库240/0、六组真实载体18/0、Windows严格lint/1.88 all-target check/debug build均0；实际二进制idle90s18请求、14 API Fetch上下文全合规、maxgap72.94s、原生0，13DEFER及5/6skip保留。Linux同源1.88库240/0和真实载体18/0，1.88 all-target Clippy在原有R08测试两处uninlined_format_args报101；仅将两条诊断字符串等价内联变量，不改变重试、观察点、期限或断言。续接只重跑失败/受影响静态门；已绿的产品行为门不全部重置。新H2外站窗口前10次请求字节一致，第6轮新SOCKS Open返回5/原生1，58状态样本全Ready，未发生已证载体/认证到期；保留原因未知观察，不用恢复快照覆盖FAIL，不反复追跑外站。后续用Hub同机global-IPv6、本地路由/同源限制的临时HTTP目标，保持20轮/原业务字节/6s节奏/41请求/18s curl断言，隔离外部目标变量；不能把它冒充原外网窗口通过。产品TLS库和根锁不变；源/锁/账继续在Cargo期间冻结。
+
+**用户后续明确裁定：继续暂缓候选传输库接入，先完成其他伪装项。** 此裁定覆盖下方拟产品接入写域；接入尚未开始，Node产品源/manifest/根锁未因候选变更。独立实验、同源双平台build/lint/台架结果保留，不进入产品、不部署、不自动恢复。接续写域改为既有reqwest的HTTP Fetch上下文头（Auth/health/POST/poll/SSE）、相关真实socket/二进制门及R3证据汇总，不替换传输库或修改依赖。真实Edge同路径观测已有Origin/Referer/Sec-Fetch元数据，而原生API请求缺失；补标准Fetch语义，Origin限POST，Referrer仅源站且不泄漏URL凭据/query，不假声明压缩，不把API误标导航/用户点击，不改变BindProof/body/owner/会计。旧Host首部与h1/h2协议限制保持。先让既有真实page-prefix→Auth测试捕获缺失，再修五类请求并验证HTTP/TLS换池回归、Node质量门、实际二进制>=90s头形及真实TLS/h2业务。wreq/wreq-util、H2伪头序和完整TLS画像继续延期，NO-GO不变。
+
+完整伪装产品接入写域：依据本轮“继续完整伪装”，采用不依赖wreq-util的直接wreq方案；原wreq-util暂缓仍保留，不将暂缓工具库扩成禁止全部伪装开发。本轮前已通过同源Windows/Linux1.88 build/strict lint/HTTP+WSS独立台架和三种fresh/resumed结构比对，产品接入须另验，不能套用实验PASS。写域扩为Node的HTTP/WSS发送层、共用TLS画像/根证书构造、Node manifest/根锁、相关真实载体/信任/头形回归和契约说明。固定wreq0.15.3及实验已测依赖/MSRV，禁止wreq-util或旧GPL预设；只替换外层HTTP/TLS/Upgrade，不改变Session的签名后body/owner物理提交、认证/nonce/replay/FIFO、额外预算及2s/12s/10s。WSS继续既有tungstenite0.24处理已升级字节流；Upgrade须验证status/headers/随机accept/subprotocol/未请求扩展，再交给既有有界carrier pump。新公共根DER集合与私有根合并须明确身份，不能fallback到系统默认或丢弃额外CA。旧rustls-only配置探针不得冒称新WSS生产证据。出口：局部编译、Node库及真实HTTP/WS/TLS/recovery/grace/post_lanes、严格lint/MSRV1.88、实际二进制头形/Idle/Active/恢复与跨平台门，失败按既有严重性停相关下游。先保全本轮修改前快照；没有提交、生产替换或NO-GO放行授权增量。
+
+候选实验平台门接续：WS使用wreq公开HTTP Upgrade + 既有tungstenite0.24，不启用wreq的0.26 WS依赖；私有CA/hostname/accept proof负控、64KiB双向/顺序/Ping-Pong/Close/同Client第二TLS已通过台架。初次WSS参考继承导航ticket，补独立NetworkContext区分fresh17扩展和resumed18（含41）；候选开启正常session cache，不伪造票据。Windows Rust1.88 build/strict lint0；随后Rustfmt1.88组件缺失原生1，使用已安装stable formatter（不是MSRV门）格式化。为绑定格式化后的同源输入及双平台可编译性，补同一独立workspace的Windows/Linux1.88 build/lint和Linux相同socket/stream台架；远端仅新建`/root/wsnet-persona-lab-20261111`，复用既有隔离工具/target缓存，不碰运行Hub/Client/前端。原始失败保留，Cargo期间冻结源/锁/账；根产品锁、产品源与部署不变。该实验尚不能关闭产品R4或恢复wreq-util产品接入。
+
+完整伪装接续写域：用户要求“继续完整伪装”。先修正证据口径并补必要反例，原H2全连接头在途峰值4不能替代per-connection；新增tools/traffic-evidence/h2-inflight.py及四个反例/守卫，原始同窗口重算各连接峰值2–3、最大3，满足原>=2，不重跑业务或更改阈值。另允许tools/tls-persona-lab独立workspace实验：只依赖wreq0.15.3公开API，依据已存真实Edge157观察自行编写TLS/H2配置，不使用/复制wreq-util预设；沿用已有台架安全门、MSRV1.88和离线缓存，产物不接产品、不改根锁/部署。wreq-util产品接入仍暂缓，候选能否避免该依赖由实际树与原始握手判别；旧GPL预设实验保留不覆盖。原始H2并排仍有真实差异，不把单项PASS当完整专项关闭。
+
+**08:39接续收据：限定业务/受控恢复出口PASS，同一执行者自检；完整伪装NO-GO不变。** policy剖面原生0，2MiB下行/512KiB上行全字节一致、半关闭、目标connections1，256KiB后一次主动载体切断，认证次数1且没有切断后重认证；最终Ready/streams0。双端ALPN h2，实际POST最大滚动10s为64，WAF只读复核无新增封禁；普通Client恢复原EXE/config、info/PID14104，实际CLI Ready/streams0，Hub在线local-1及运行EXE SHA与已部署Linux产物一致。已结束的快负载ReorderOverflow与切断前CC封禁用例原FAIL保留，不扩大产品限额、防护或超时，不将它们改成通过。
+
+同路径H2并排补证：原生763请求头/1525头块、Active745 POST/348种长度/7.902bit、头在途峰值4；同值host+:authority并列763、冲突0、非法逐跳头0。真实Edge157通过相同字节直通观察代理得到24请求头/完整HPACK，含20次无认证POST /api/events（预期404）；原生伪头method/scheme/authority/path，浏览器method/authority/scheme/path，后者无host且普通头序/字段有差异。原件与脱敏并排表已到位，但它不是Google Chrome分布或完全浏览器画像PASS，不更改原形式判定器V2-9/专项裁定；候选TLS接入继续暂缓。未复现自然故障周期不主动无限补样，不将100请求配额的GOAWAY0算作会话故障。生产100ms控制延迟仍未单独测量。
+
+发布资产真实TLS下载核验5/5 SHA一致（门户JS/胶水/WASM/Windows EXE/扩展），Linux直接下载亦匹配。产品源/锁/依赖本轮未变，不重复既有双平台门；本轮新增工具tests9/0。收据 [_net/wsnet-traffic-acceptance-20261111.md](../_net/wsnet-traffic-acceptance-20261111.md)，总表与身份`tmp/traffic-evidence-20261111/acceptance-summary.json`、`identities-final.json`。原始pcap/keylog/HPACK与收据均ignored，不随git archive交付；失败与无效分析原件保留。后续不得用本轮限定PASS宣称完整专项通过、恢复wreq-util或解除NO-GO。
+
+受控恢复续证：较低带宽用例仍触发生产CC（同URI100次/10s，封禁600s），WAF只读日志证实封禁发生在eject前0.608s，后续444/RST_STREAM不能归为载体恢复源码故障。保留FAIL，规则不变，等自动解封；普通Client08:30:43已重认证。新增独立policy剖面：下行16KiB/500ms共2MiB、上行16KiB/500ms共512KiB，单连接/一次切断/256KiB注入点/全字节/半关闭/同认证断言不变，降低请求频率以隔离CC条件，不变更旧用例、产品限额或防护。
+
+恢复用例红点分类：受控切断后的快负载确实截断（270336/2097152B），既有A1诊断定位为ReorderOverflow would_hold139264>131072触发ProtocolError Reset，符合DESIGN §7.2/§7.3不可恢复上限的强制终止，不是已证AEAD密钥错误。原“无条件保流”试验断言超出该容量条件，保留FAIL原件而不冒称已修/改成通过；高负载转为容量保护/清理观察出口，不阻塞其他独立功能。另建独立较低负载恢复用例：下行8KiB/125ms、上行4KiB/40ms，字节总量、唯一目标socket、单次载体切断、旧认证会话、EOF/顺序断言不变，原有128KiB/256KiB/20%/64KiB/2s/12s/10s均不变；不通过更改旧用例或产品阈值制造绿。
+
+
+受控恢复台架修订：首试在SOCKS建流阶段失败、未产生eject事件，不能作恢复红点。后续补实际SOCKS返回码；为沿用生产出口策略，目标改绑定Hub已分配的global IPv6，先断言目标路由为local/dev lo，并仅接受源地址同为Hub自身的连接，仍为同机回环数据链路和临时随机端口，不扩生产ACL或改路由。保留首试原件及未注入事实，不延长SOCKS/协议期限。
+
+
+受控H2恢复出口：同一临时观察代理上一次主动断开载体连接，既有SOCKS业务流与Hub单一目标TCP连接继续，验证2MiB下行/512KiB上行的全字节、顺序、半关闭、原认证会话继续与最终Ready/资源退出；目标仅Hub loopback临时随机端口、90s硬寿命、任务PID文件。切断时保持监听，允许既有驱动重绑新池，不能延长期限或应用重放。此为controlled fault self-check，不计入自然重连周期样本；finally恢复普通Client并清理任务进程，不引入产品源码或依赖。
+
+
+H2观测写域接续：允许本机loopback临时CONNECT/TLS观察代理，保留原Hub URL/authority、H2明文字节直通真实生产Hub、不经HTTP1翻译；仅临时Client副本配置加任务证书信任和进程HTTPS_PROXY，停已核身份且streams0的原Client后运行，finally恢复原EXE/config普通Client。原始HEADERS/CONTINUATION/SETTINGS与独立HPACK解码仅存ignored证据，发布摘要不含认证/cookie值。沿用已锁定TLS实验解码依赖，不新装依赖/改系统信任或接入wreq；原生产配置和二进制SHA须不变。此观测不能当直连TLS画像或被动S>C分段证据。
+
+
+本批阶段收据：HTTP1 tap旧实现负控原生1（两响应只见一头），修后9/0，含单一真实TCP keepalive串行30请求/30响应/30完整体、peak1；新300s Edge基线44次刷新/3次21334368B下载，51请求/51响应/51完整响应体、无解析错误、每连接peak1。旧47并发假绿不覆盖；新基线POST0，不用于降低阈值。生产原Active120.324s/41业务0，完整重组786条TCP流/缺口0，774个POST、372去重、熵8.011bit；TLS下行峰值4122B且>5KB为0。直接Edge生产TLS/H2对照120s，实际下载SHA与Hub `a95d0ce5…ce80647`相同，有1400条>5KB/峰值16408B，确认差异不是MITM下行分段推断。
+
+仅wsnet `/api/stream`加入非缓存16k读取配置（含合法配套buffer参数），NGINX语法及平滑重载0，原站点其他location/全局keepalive_requests100未改。新Client在流数0时以同EXE/config重启取新worker配置，当前PID17560、info日志；受影响Active120.256s/41业务字节0、Degraded0，776个POST/353去重/熵7.890bit；TLS下行813条>5KB、合计9197227B、峰值16401B。无应用等待、协议字节、2s/12s/10s或Rust/WASM改动，作为验证性配置保留，生产100ms控制延迟并未单独测量，不冒称完整R3/专项关闭。Native原会话07:21:15.861480→07:36:15.880279到期（900.018799s），2.384824s后重认证，原Active取证在该新会话通过；这是自然寿命轮换，不当自然载体重连样本。
+
+工具失败按原件保留：分析器首次传入根目录而非raw/返回0样本（不能算有效结果），校正到实际51响应后才认可；按端口重组曾把3次端口复用误记TCP缺口，按SYN/ISN分连接重新解析同一原件后缺口0，未重跑/放松业务；直接Edge脚本首次依赖相对路径错误为启动失败。TLS记录尺寸与POST长度熵严格分量；8次TCP打开不直接当8次会话故障或重认证。原始证据`tmp/traffic-evidence-20261111/`、`tmp/mitm/p0prime-20261111/`均ignored；不复现历史故障继续观察项。后续补真实H2原始HEADERS/HPACK及资产收尾，TLS候选接入仍暂停。
+
+
+R3-b部署写域接续：相同生产前端直接Edge下载有1400条>5KB TLS记录、峰值16408B；当前隧道Active下行峰值4122B、>5KB为0，不能再用MITM下行分段当生产参照。按持续验收授权对wsnet站点仅`location = /api/stream`做有界部署判别：增加非缓存读取buffer到16k，显式保持proxy_buffering off，继承现有认证/转发/960s前端Idle设置；配套proxy_buffers/busy大小仅用于nginx合法配置，不引入聚合等待、协议填充/期限或业务FIFO变化，不改keepalive_requests或其他站点。备份、syntax check、graceful reload后重新捕获一个受影响Active窗口并校验字节/证明状态；无改善或出现回归即还原候选。不据此宣称生产100ms控制延迟或全部R3已通过。配置解释依据NGINX官方ngx_http_proxy_module的proxy_buffering/proxy_buffer_size语义。
+
+
+沿用用户“继续”与自动优先级授权，先修复已确认的HTTP/1抓包器chunked边界缺陷，再补Active流量。写域：独立`tools/traffic-evidence/`解析器及判别性测试、ignored `tmp/mitm/proxy.mjs`接线与新批证据、相关账和说明。维持旧判定器/阈值、原始捕获及既有裁定，不重算覆盖旧假并发原件；修复需以切片/连续响应/SSE/零长体/请求体的实际字节验证。工具修正不改变产品、依赖、MSRV或wreq-util暂停状态；不跑无关Cargo，不据HTTP1工具通过宣布生产H2/HPACK已通过。
+
+
+### 2026-11-10 远端断流处理方案
+
+**生产门户A-5功能出口补证通过（同一执行者）**：本轮修复的是wsnet生产站点前端的读取空闲超时，未改Rust/WASM/门户源码。真实Edge157首次正常直连生产TLS：未拦截胶水的live会话在Ready→自然Idle后约60s closed；前端配置没有显式proxy_read_timeout，/ws访问记录约65s结束。备份该站点proxy/root.conf、仅加入`proxy_read_timeout 960s;`，openresty syntax/reload原生均0；未改变协议2s/12s/10s、其他站点、ACL或信任。相同自然Idle120s修后通过：无会话门户初始1次、后续0次peers；真实会话保持Ready120.005s、peers0、CDP上行WS帧0。手工刷新及真实业务Open恢复Active轮询均通过。完整上游WS重组无缺口，Idle窗口上下行帧各0，与浏览器观测互证；门户资源/API均HTTP2。前端TLS原始pcap、TLS keylog、上游pcap和CDP原件存`tmp/portal-production-20261110/`。此处未将翻译后上游头当作原始H2头/HPACK证据，完整伪装仍NO-GO。
+
+台架失败单独保留：attempt1的Playwright route.fetch另发胶水请求404（浏览器原请求200），随后改为页面内只记录原getter返回值、不拦截网络响应；attempt2为上述真实Idle断开。首失败Node因未完成的quiet计时仍持有日志，已核PID/命令后终止，属于台架清理，不算自然退出。成功run3原生0。证据`acceptance-summary.json`、`result.json`、`upstream-check.json`、`front-change.log`，备份配置及syntax/reload日志齐备；部署操作说明已补USAGE §3.1。此结果补生产A-5功能缺口，不据此关闭完整专项或把未重测的其他平台/载体剖面报绿。后续优先处理Active/恢复/自然重连与R3必要证据，不重跑已绿的本功能窗，不重启wreq-util。
+
+
+生产A-5接续写域：本轮实测浏览器认证后Idle约60s关闭，前端wsnet站点proxy未显式设置读取空闲超时。按用户持续验收授权，将该站点反向代理的单项proxy_read_timeout及对应运维说明纳入本批部署修复写域；先备份、syntax check，再graceful reload，失败还原，不修改其他站点、ACL、信任或产品2s/12s/10s期限。以相同生产120s自然Idle重跑判别因果，之前Playwright请求拦截404台架失败及真实closed失败原件各自保留。不为此重编译未变Rust/WASM。
+
+
+**用户优先级修订（本轮最新授权）**：用户明确“不复现的问题要跳过，自动排布优先级”。17:18偶发上传失败及未能重新复现的历史远端停顿转为**观察项、非当前阻塞**，保留原FAIL原件与原因未知记录；不标已修复，不再要求查明它们才能推进无关任务，不追加无期限重跑/抓包。仅出现新的实际失败或可判别新证据时重新提升优先级。当前剩余工作按以下顺序串行推进：
+
+| 优先级 | 出口 | 执行边界 |
+| --- | --- | --- |
+| 1 | 尚未完成的生产Idle/门户A-5同口径验证 | 复用已有实现与构建结果，按专项原断言补生产证据；仅对当前实际失败定因修复 |
+| 2 | 成功Active、恢复/自然重连流量画像与R3等必需证据 | 先映射现有原件，补缺失且有判别力的窗口，不重跑未变源码的大套件；已通过的普通业务窗不反复追加 |
+| 3 | 发布资产身份/收据及剩余必要平台证据收尾 | 复用已通过双平台门；只补尚缺的交付映射，不将重复构建当进度 |
+| 观察 | 不复现的上传失败/历史网络停顿具体原因 | 非阻塞、无主动无限追踪；再次出现或有新证据再处理 |
+| 暂缓 | wreq-util/TLS候选产品接入 | 沿用用户暂缓决定；相关画像缺口明确保留，不自动恢复接入或冒称通过 |
+
+本修订覆盖本批此前“历史偶发原因未知也继续阻塞全部验收”的处理方式。当前实际发生的严重失败仍停止受影响下游；观察项不自动撤销其他独立的专项NO-GO。当前业务限定出口维持通过，尚缺的专项证据按上表继续推进。
+
+
+**17:41业务验收接续：本轮限定Hub/Client真实业务出口通过，完整专项NO-GO仍保留。** 用户要求“继续，直至验收通过”。本轮未改产品代码或阈值；增加双端抓包和Client debug后，预定3个原120s外站业务窗均原生0/各41请求字节一致、Degraded0；随后关闭捕获、清理任务PktMon过滤器，恢复正常info日志，再完成Idle120s+原120s/41请求，原生0、全程非Ready样本0、末Ready/streams0。共164次成功请求。本批结果不能覆盖17:18失败或证明其因果已修；该失败原因仍未确认，不靠重复绿宣布它不存在。
+
+本轮路径实查出现Clash Verge/Meta Tunnel虚拟地址，外层TCP由verge-mihomo.exe发起，不能称为直连Hub/物理LAN验收。物理网卡与Hub抓包按ISN匹配28个连接；Windows无事件丢失、Hub eth0抓包kernel dropped0；未把物理TCP直接等同wsnet进程端到端TCP。初始仅IPv4/虚拟组件的匹配0不当作网络异常，补实际物理组件及IPv6解析后保留两份结果。
+
+Hub管理端最终online包含local-1、实际运行EXE SHA与新Linux产物一致；Client正常info/PID7528保留运行。管理查询台架两次失败（Python3.10无tomllib、127.0.0.1不在既有admin ACL）各自保留，后按192.168.100.0/24既有ACL查询HTTP200，未放宽ACL/信任。Windows/Hub部署及产品输入未再更改。汇总`tmp/network-resilience-20261110/business-acceptance-final.json`，原件diagnostic/、normal/；源码改动、既有双平台门与持续阻断门继续有效。本轮是同一执行者限定业务自检，不是正式独立验收/全面发布，不重新声称新产物已跑自然900s全寿命。完整恢复流量画像、TLS浏览器画像及历史远端失败因果仍未关闭，wreq-util暂缓，NO-GO不解除。
+
+**17:20接续收据：本机持续阻断与双平台门完成，远端原业务仍FAIL，相关下游停止。** 持续阻断35.047s时旧流12.978s EOF、目标连接归零；阻断中新SOCKS明确返回5，解除后新流262144B逐字节通过。target-events给出实际开关连接时点；台架启动状态查询出现Python GBK解码错误，原件保留，未跳过业务断言。Linux同源Node库/真实载体/严格lint/MSRV1.88/release均原生0，Windows仓库release脚本0（WASM重建、minifier/扩展产物）；冻结380输入在发布后漂移0。Windows工具入口两次未进入Cargo的失败单独保留；首次旧LASTEXITCODE=0无效，明确不算通过，后改以实际GNU Bash的sh.exe/导出bash函数执行原脚本。
+
+本轮验证性部署：Hub备份`/usr/local/bin/wsnet.bak-20261110-171548`、新SHA `a95d0ce5…ce80647`，wsnet.service active/PID1654901；Client备份`C:/Users/Administrator/wsnet/wsnet.exe.bak-20261110-171548`、新SHA `57f0c246…ed38a5b`、PID14916；Windows下载文件同步同SHA并备份。120s Idle后原外站业务7.798s内仅首262144B下载成功，随后上传curl56/缺失close_notify，原生1、末Degraded；采样完整保留。业务失败约17:18:00，Hub stream3债务到期约17:18:17，后者不能当作前者已证因果。Hub直接对同一外站65536B上传对照HTTP200/回显字节一致；稍后Client Ready仅是恢复快照。没有覆盖失败重跑或据此放行；原网络具体丢点、本次失败因果与完整伪装仍未关闭，wreq-util暂停，NO-GO保留。证据`tmp/network-resilience-20261110/continuation-summary.json`、continuous/、linux/、remote/，均ignored；此为同一执行者自检，不是独立验收。
+
+接续授权：用户“继续完成剩余内容”授权补持续阻断/新Open拒绝/资源释放验证、同源Linux质量门与验证性部署及远端验收；仍单执行者，保持阈值、证据与NO-GO边界，wreq-util暂缓。遇严重红点停止相关下游，先定因修复。新增证据在本批 continuous/、linux/，未运行不计通过。
+
+用户随后要求按“网络层面限制会发生”的前提增强，覆盖上一段仅方案的实现暂停边界。本批首个纵向出口为HTTP恢复不复用被限制的旧连接池：新增 `HubTransport::rebind` 默认兼容委托，Node既有恢复驱动调用；HTTP恢复显式重建连接池，并保留根证书、gate、profile、UA/cookie、session/epoch与原会计/取消权威；后续health也使用当前池。写域为Node endpoint/hub/http、相关回归及本方案/账；不改依赖/MSRV、proof/grace/预算、Idle策略、自动应用重放或产品协议。先以真实keepalive旧连接被拒绝、新连接可用的回归取得旧红，再实现新池；测试必须确认真实TCP身份及旧响应记录不丢失、后续health未退回旧池。当前driver仍只在既有载体故障/黑洞恢复触发调用，不因proof-only due旋转。质量门为Node受影响库/真实恢复与TLS/严格all-target lint及真实二进制伪装门（恢复连接时序变化仍须记录）；同一执行者自检，不据此部署生产、解除NO-GO或恢复wreq-util。证据 `tmp/network-resilience-20261110/`。
+
+接续自检记录：真实旧池负控运行期101，恢复被同一旧TCP持续503拒绝；HTTP及私有TLS新池回归修后通过，后续health走新池、认证gate/UA/cookie有效、acceptance记录交付。中间一次UTF-8 fixture批量更新工具错误导致8处直接构造未转换的编译101，以及gate fixture误把部署key当Bearer导致断言101，原件分别保留；均修正为正确构造/真实gate_token校验，未改产品门或放松断言。此前本机收据“CLI不支持私有CA”的解释有误：当前`transport.extra_ca_files`已接到Node工厂，历史helper数据有效但原因说明更正；本批补正式二进制TLS/h2对照。Cargo单执行者期间源/锁/账冻结。
+
+**16:12本批限定出口收据：池替换已实现，Windows同一执行者自检通过。** Node库239/0、六组真实载体18/0、Node all-target严格Clippy、Rust1.88 all-target check、实际CLI debug构建及三文件格式检查均原生0；相对v2的产品输入变化仅Node endpoint/http/hub，根锁及WASM资产不变。实际EXE SHA `dad57cf5…ae267`。真实二进制idle90s门0、19请求/maxgap74.91s；item13 DEFER、item5/6 skip保留，该窗不证明恢复连接间隔、尺寸熵或浏览器TLS画像。
+
+正式Hub/Client二进制经`extra_ca_files`连接本机TLS/h2前端：原尺寸/原调度120s业务两窗各41请求全部字节相等/原生0，分别226状态/目录样本、坏样本0。两窗之间POST上行截留15s，已建立SOCKS流在12.228s收到EOF；两端proof到期日志对应，约15.545s采到新认证后的Ready，随后第二完整业务窗通过。追加5.25s/8s截留，原SOCKS socket分别约5.440s/8.173s交付完整262144B，期间采到Degraded，之后完整证明恢复Ready；日志无新增认证。台架整体响应HTTP2.0：892×200、11×404均保留，不能称全200；404出现在注入及迟到请求阶段，未据此另行推断具体拒绝原因。采样总体458 Ready/19 Degraded/6 Offline，不隐藏预期故障状态。此处仅延迟POST应用交付，本地TCP可正常ACK，不能冒称复现远端TCP ACK丢失；短断通过也不证明触发了本次换池，换池因果由旧红→新绿的专门真实TCP回归支持。
+
+收尾仅核身份停止本任务Hub14540/Client9492/前端14736；既有本机Hub/Client/目标及已安装Client保留。详细收据 [_net/wsnet-network-resilience-20261110.md](../_net/wsnet-network-resilience-20261110.md)，原始证据 `tmp/network-resilience-20261110/`（ignored）。本批没有新Linux门、独立TEST/fresh REVIEW、提交或生产部署；持续不可达/完整恢复流量画像及远端原业务仍未完成，不解除NO-GO，wreq-util继续暂停。不新增proof-only探测/池轮换，不延长任何期限或跨认证重放应用。
+
+用户要求确认远端断流时的解决方案。本轮核对已存在的失败原件与当前恢复实现，不据旧进程记录推断今日线上状态。决定按 [断流恢复方案](DISCONNECTION-RECOVERY-PLAN.md) 固定处理边界：同会话有界恢复优先；超过既有proof/grace/债务期限则终止旧流、释放资源并重认证；新连接仅交给Ready且健康的Hub，失败不伪报成功；不自动重放未知结果的应用请求，不承诺跨新认证会话迁移任意TCP流。proof-only due与载体丢失分开，不因2s proof due自动重绑或重置10s grace。
+
+优先补本机TLS/h2方向性截留判别，再决定是否需要代码修复。新TCP连接池隔离/刷新仅为候选：现有HTTP rebind复用同一reqwest Client的克隆，不能把“已重绑”当“已新建TCP”；必须先证明新连接对单连接故障有效，且不绕过共享预算、包身份、FIFO与认证收讫门。链路整体中断时新TCP不能保证恢复，不能以此宣称修复网络。此次写域仅方案与本账，不新增产品实现、重启/部署或恢复wreq-util，不改变2s/12s/10s、MSRV、依赖、NO-GO或独立验收边界。后续实现须按方案的判别结果映射写域，不直接叠加重试。
+
+### 2026-11-09 真实链路失败接续
+
+**21:46本机接续出口**：用户“继续”接续本机隔离验证。复用v2产物及已构建的同源h2 helper（SHA `cdde40d0…f716304`），不再构建或改产品。补足两个有区别的出口：实际CLI默认HTTP1载体上两个原尺寸/原调度业务窗口并发（各120s/41请求，字节/18s断言不变）；独立TLS/h2实例Idle120s后最多5个顺序120s窗口、原900s自然认证轮换及轮换后1个120s窗口，期间采样状态/目录并保存前端真实协议。不在认证边界强求旧流无缝迁移：DESIGN §5.3明确到期关闭旧流/待决操作，验证应区分预期寿命关闭与随机proof/载体故障。若出现首个严重红点，停止相关下游门并取因果证据，不挑绿或重跑未变源码。新证据为 `tmp/local-loopback-20261109-2055/long-run/`，不覆盖前批原件；仍单执行者、默认离线、wreq-util暂停、生产NO-GO保持。
+
+**22:10接续收据：上述本机出口通过。** 实际CLI两个并发窗口各120.024/120.026s、41请求/字节相等、原生0，共82次。TLS/h2在Idle120.625s后连续5×120s/205请求均0，21:52:28.086876认证→22:07:28.107639原900s寿命截止→22:07:30.456685重认证（截止后2.349046s），随后120.032s/41请求全通过；6个h2业务窗口原生均0，总计246次。本轮共328请求字节验证通过、包装验证器自然0。1969个h2采样中，认证边界以外1627个全Ready；观察到期等待段338个Ready/4个session空值，明确为正常撤出而非隐去非Ready，业务/普通Idle bad=0。两端WARN/Degraded日志0；对应窗口前端2545响应全HTTP2.0/200。
+
+前置启动检查曾因helper启动至验证器启动超过160s台架余量而自然1，未跑业务；原件 `long-run/preflight-late-start/`。同类余量问题再次出现后改为所有脚本准备完毕，在同一指令中启动实例并立即运行验证器，不放宽断言、不再延长helper或追加微轮。原绿/此次前置失败各自保留。收尾仅停止已核身份的临时h2 Hub/helper/前端，既有本机实际CLI仍Ready、streams0；业务目标Established连接0。`long-run/acceptance-summary.json`、`verification.json`、逐窗口 `.exit`、原始状态与日志绑定此结论；仍为同一执行者本机自检，不覆盖生产openresty/网络、完整伪装或正式独立验收。没有产品源码/锁/资产改动，无需重复未变源码Cargo门；源身份及收据最终核对另存本批证据。
+
+**20:55本机隔离部署授权**：用户明确要求本机同时部署Hub/Client，先避开传输链路问题。本批使用已部署v2二进制的逐字节副本、独立身份/随机密钥/nonce数据/IPC与loopback端口，不替换现有本机Client或远端Hub。业务目标也置于本机，消除外网出口干扰；保留每轮262144B下载、65536B上传回显、20轮/120s、末次HTTP及逐字节/18s超时要求，明确仅改变目标地址和独立SOCKS端口，不冒称原外站驱动未改。先验证真实POST/SSE HTTP1.1载体：自然Idle120s后业务，再保持原900s认证寿命观测重认证与轮换后业务，status/目录采样与两端原始日志保留；如现新严重红点停止后续门并定因。不改产品/根锁/阈值，不把本机HTTP1.1绿外推生产TLS/h2或撤销NO-GO；视首门结果再进行WS或h2相关判别。证据 `tmp/local-loopback-20261109-2055/`，仍同一执行者。
+
+本机首120s/41请求全字节通过、未采到Degraded后，追加同域TLS/h2判别：ignored独立helper仅以当前产品库公开的 `with_root_certificate` 注入进程内测试CA，NodeOptions保持默认；同源真实Hub二进制、Node.js标准http2 TLS前端转loopback HTTP1、同一本机目标。与部署二进制HTTP1结果分别记录，不冒称正式CLI支持私有CA或系统信任已更改。helper单独manifest/锁、不升级根依赖；单Cargo、默认离线，本机900s观测继续运行且不修改其源/配置。helper只作载体判别，不代替发布或完整伪装验收。
+
+**21:28本机验收收据：本次限定本机出口通过，未复现远端红点。** 部署EXE SHA `e788676b…1b9d2` 与v2相同。真实二进制Hub/Client、目标均127.0.0.1，独立nonce/PSK/管理端口/IPC；Idle120s、连续3×120s业务及自然认证轮换后120s业务全部0，共164个HTTP200/字节断言通过，1739个状态采样、业务/普通Idle bad样本0，两端WARN/Degraded日志0。首auth20:59:57.227851、自然寿命截止21:14:57.233419，21:14:59.252657重认证，auth→reauth902.024806s；轮换后41请求全部成功且最终streams0。另同源产品库进程内CA的TLS/h2对照：Idle120.089s+业务120.041s/41请求0，窗口476个helper状态全Ready，前端433响应全HTTP2.0/200。h2首台架固定300s寿命余量不足，操作中断后下一请求curl7；34成功请求及中断原因保留于 `h2-attempt1/`，不作产品FAIL/PASS，helper仅延长观测寿命后完整重跑，18s/字节/120s断言未变。原生build及重跑locked/offline0。
+
+收尾仅停止已核身份的本任务验证进程，h2临时Hub/前端/helper已停；本机实际二进制Hub/Client重启为info日志长期保留，Hub15204、Client8484、目标15760（21:28快照），SOCKS21080、Hub28443、管理28446，均loopback；现有远端Hub及原本机Client不改。本机绿说明本次隔离场景可工作，不能证明全部应用bug已排除或网络具体丢点已修，也不覆盖生产nginx/h2、外网目标、TLS画像/伪装专项或撤销原NO-GO。收据 [_net/wsnet-local-acceptance-20261109.md](../_net/wsnet-local-acceptance-20261109.md)，证据 `tmp/local-loopback-20261109-2055/acceptance-summary.json`；仍无独立TEST/REVIEW、提交、正式发布。
+
+**18:15后双端取证结论：验收仍红，阻塞已定位到两捕获点之间的上行传输。** 临时192.168.100.71路径第1个原业务窗口0/无Degraded，第2个原业务0但6个Degraded采样后停止；hosts原始字节已恢复，前后SHA `6ee96d8c…7b08ead` 相等。该网段实查走easy0 Tunnel，不能称为物理LAN对照。随后Windows PktMon网卡层与Hub eth0/lo同步取证，首个原业务30.016s内仅4次请求成功，下一请求curl28/18s无数据，11个Degraded采样，原生1；诊断包装器0不作验收通过。TCP49232以两端ISN匹配：09:52:15.671341Z Hub发227B并重复6次，本机均收到且发ACK1673479986；本机从15.727661Z发出的ACK及16.232091Z起的760B上行/重传，在Hub eth0直到20.980153Z才出现，差5.252492s。Windows无ETW丢事件，Hub两份抓包kernel dropped均0；本机12次TCP丢弃为重复段/关闭旧段，不能据此判驱动故障。这次停顿不能归因于应用未读SSE或Hub处理慢，也未定位VM虚拟网卡/隧道/路由中间的具体丢点，不据此指认TLS识别/GFW或旧64.530s唯一根因。原件 `tmp/fix-20261109/two-sided-debug/`，窄化序号报告 `loss-finding.json`，原始抓包仅ignored保存。
+
+本次没有继续猜测性改产品、放宽proof/超时或增加应用重试。EasyTier管理CLI默认本地RPC拒绝连接，保留原生1，不声称已检查其内部链路；没有修改网络适配器/路由/offload。已停止本任务捕获并移除本任务PktMon filter，恢复hosts；移除精确任务Hub debug override、重启同一v2 Hub，本机停止已核验debug Client并以相同EXE/config、info日志重启。恢复身份与只读状态见 `tmp/fix-20261109/final-normal-1815/`；Ready仅作恢复快照，不覆盖上述持续业务红。3项产品修复与已有同源自检仍有效，网络具体丢点待下一捕获位置/网络侧证据；完整稳定性、专项NO-GO、独立验收和正式发布边界不变，wreq-util继续暂停。
+
+Linux平台门停止于 recovery 丢N2H前缀的25s挂起，首组6/1；单例、原并发组诊断曾绿，预定最多5次原并发组复测在第3次再次6/1后停止，不挑绿覆盖红。失败快照显示Hub完成26轮/应用26份证明、active_debts=1、close/reset均0，Node Ready/发送16384B而Hub接收0；并非已证明Reset入队拒绝。发现 `DebtBook::observe_debt` 在截止点后收到完整证明时直接替换时钟，可能抢先于250ms supervisor消除应交付的到期裁决。本批将 `wsnet-session/src/liability.rs` 与 `tests/liability.rs` 的同一10s不变量修复纳入因果写域：确定性验证证明先于tick及tick先于证明两种顺序；旧实现红后仅阻止未清债务被重复证明续期，不改窗口/预算/线格式/正常同流连续前缀刷新。Hub新部署暂停，Windows先前产物只覆盖认证寿命及typed拒绝修复；不得用于新增债务修复身份。
+
+债务续期修复自检：确定性旧实现运行期101，截止11000ms被新证明改成21000ms；修后契约18/0，覆盖截止点、+1ms、+250ms，以及tick后不得复活、已清偿后可新建。Linux修后预定5次原并发recovery组均7/0，Windows同组7/0，未改8–25s、proof 2s/12s或字节断言；失败时快照及可选tracing仅增加诊断。双平台三库均647/0、Session/Node all-target严格lint0；Linux余下supervisor/WS/TLS及原饱和门均0，饱和三样本最慢45.706335ms。Windows新增债务修复后Rust1.88 workspace/all-target check0、发布脚本0（重建共享WASM与disguise/minifier）。之前Linux红、诊断绿及第3次复现红均保留于 `tmp/fix-20261109/`，不声称原64.530s唯一因果；接续冻结新源包、Linux同源release及双端验证性部署，仍无独立TEST/REVIEW或正式放行。
+
+**17:05部署接续裁定：仍未通过完整稳定性。** v2源包380文件/SHA `a2cac3af…6e8e140`，Windows发布0/Linux同源release0，构建输入漂移0；Hub16:42备份更新、Client16:47上线，线上资产5/5 HTTP200且SHA一致。新独占二进制idle90s0（19请求/maxgap54.33s）；第一次因已部署Client占用命名管道导致0样本/exit1的台架失败保留。首个双端Idle120.761s+业务120.247s/20轮/41请求全字节通过；最终v2自然900.028s到期、2.407s重认证通过，但轮换后原业务54.016s、18次成功后curl97/SOCKS5失败(5)，末态Degraded/0流，随后17:03:55证明恢复Ready。不能用首轮绿/恢复Ready覆盖此红；新红是新Open/瞬时proof due候选，尚未证明与旧black-hole同因，先停止下游并取debug进展，不放宽due/expiry或增加应用重试。收据 [_net/wsnet-fix-20261109.md](../_net/wsnet-fix-20261109.md)，原件 `tmp/fix-20261109/v2/`。被动TLS画像仍253/552B、11扩展、无GREASE/PQ；同站Edge157为1726B/18扩展/具备两者，生产POST真实h2。抓包完整覆盖Idle但active仅81.925/120.247s，未冒称完整专项通过；wreq-util暂停与NO-GO不变。
+
+后续限定诊断：第一组最多5个原业务窗口均0，但捕获约4.5s双向证明停顿/瞬时Degraded，不能按退出码宣布稳定。补HTTP日志+前端/上游同步抓包，以500ms本地只读status采样，首个Degraded窗口结束后停止；第1窗口0样本，第2窗口原业务0但14个Degraded采样，控制POST发送失败、保留批次后重试，后恢复。1283个可解析上游请求最慢6.724ms；外层同序号TCP段多次重传、约8秒无ACK，尚不据此断言运营商/指纹识别或唯一因果。域名实连公网地址，`curl --connect-to`直连192.168.100.71同时保留域名/SNI/证书校验成功（连接约2ms）。本轮追加**临时LAN路径对照**：仅本机hosts一条任务标记映射，先保存原始字节/哈希，最多3个原业务窗口，finally移除该精确任务段并恢复正常Client；不改产品/config/阈值或关闭公网失败。不得把LAN路径绿替代原公网路径验收，收尾须证明hosts恢复。
+
+**优先级修订**：用户明确“优先修复，允许暂缓wreq-util”。暂停 TLS 候选接入，先完成现有真实业务与生命周期故障。首个可判别出口为：有效 MAC 的已过期 AuthOk 不得进入绑定/Ready；健康载体即使自然 Idle，也必须在认证授予的会话寿命结束后关闭旧会话、释放载体并由现有 supervisor 重认证，不把认证绝对到期当成 Idle 主动探测。用短期 AuthOk 的协议载体回归先取旧实现红，再接线 Node 私有单调截止时间；不改变 Hub TTL、线格式、proof 2s/12s、Idle 探测策略或业务预算。随后对原 64.530s 红点做真实 h2 调试取证与因果修复，按既有 120s/20轮、Idle 后恢复及目录/Ready 一致性出口验证；同一执行者自检，wreq-util 不作为前置条件。
+
+生命周期接线映射补充：DESIGN §4.4 已要求 BindProof 不晚于认证会话到期，现有 HTTP/WS 却始终 now+30s，因此不仅会话绝对到期被遗漏，末30s的合法请求也会因超出 Hub expiry 被拒绝。本批允许为 `BoundSession` 增加来自已校验 AuthOk 的 `expires_at` 字段，更新有限构造点和两载体 proof 上界/正确 MAC 回归；无新线字段或依赖。Node supervisor 复用已有 `gone` 通知及时观察 driver 结束，不增加 Idle 探测或定时上行。首个旧实现认证回归2 FAIL/2 PASS、自然101已保存；Idle用例寿命调整为8s，以便在既有5s自然Idle阈值后观测到期，截止容差仍TTL+2s，不改变产品阈值。
+
+09:39 前接续自检：认证回归4/0；HTTP/WS proof expiry/MAC新门2/0。真实旧部署 debug 窗口原20轮下载/回显+plain HTTP共41次通过、122.553s，未重现原64.530s失败；不能用它证明修复因果。旧Client自然运行约900s后，Hub日志明确 `session expired` / `node lease released`，管理 online=[]、Client status仍ready，生命周期因果已补两端原件。定向日志同时有大量 `ordinary_instance_cap` 拒绝；新 typed 控制拒绝回归旧实现运行期101：持有14 owner，20次真实拒绝使packet_no14→34。先前测试缺命名空间的编译101单独保留，不作负控。已将同一 typed 路径 staging 预留前置到 seal，修后0；与既有 legacy 修复同一 E2 不变量，不扩大 reserve/replay/预算。其与原64.530s断链的直接因果尚未证明，保持区分。证据 `tmp/fix-20261109/`；debug日志按当前PID回收，首次since查询空结果保留，不冒充完整原件。
+
+组末回归分类：三库174+237+236=647/0；Node协议15/0、真实carrier_grace1/0、post_lanes1/0。recovery 首组6/1、自然101；失败为故障注入用例在关闭后反复 `node.session(...).expect`，新 supervisor 已及时撤出旧会话，导致丢失被观测身份。仅将该用例的观测 Arc 固定在注入前，保留Degraded、8–25s关闭、proof计数等全部原断言；不延长时限或改变载体。其余已过门不重跑；续跑失败门及尚未执行的WS/TLS/supervisor、严格lint。
+
+**TLS候选实验授权补充**：用户在开源方案建议后明确“按建议做”。允许隔离下载/锁定wreq、wreq-util及curl_cffi实验依赖，实测Rust1.88/Windows GNU与Linux可构建性；同Hub/同站Edge对照ClientHello、ALPN、原始HTTP2 SETTINGS/头序及HPACK，并验证SSE/流式POST/取消/证书失败。实验写域为独立实验工程与ignored证据/台架、本账及收据；通过必要门后再映射产品载体接口。不得因当前主分支需要Rust1.98就静默升级项目MSRV，不能用实验HTTP200宣称原业务proof故障已修复。保留现有线上身份供对照；本次仍同一执行者串行。
+
+**TLS 实验收据（同日 08:40 后）**：独立工程 [tools/tls-lab](../tools/tls-lab/README.md) 固定 wreq 0.15.3 / wreq-util 0.1.0；Windows GNU 与 Linux x86_64 在 Rust **1.88.0** 上 locked/offline build、all-target 严格 Clippy 均自然 0，源码/manifest/实验锁哈希一致。两端同一 64 KiB 分段上传服务端跨度 786/766ms，回显字节相等；SSE 首段 3/1ms、末段 1508/1503ms，取消计数分别 1→2 / 0→1、后续请求成功；不受信 CA / 错 hostname 均拒绝，直接真实 Hub 各三次 HTTP2 200。原始 TLS/h2 tap 与独立 HPACK 解码确认 wreq 的去 GREASE 密码套件顺序、扩展集合、group 顺序、初始 SETTINGS、连接窗口增量、伪头顺序六个已测维度与 Windows Edge157 样本相同；普通头序/UA/HPACK 块不同，不判完整画像一致。最终 Windows CH：Edge1794–1826B/18扩展、wreq1754–1818B/18扩展、curl1918–1982B/19扩展，三者均有 GREASE/PQ；curl 多扩展51764，POST 只证明缓冲回显。Linux 与 Windows 浏览器的组合结构对照不冒称同平台浏览器/同网络验收。
+
+**选型决定：保留 wreq 技术候选，暂不接入产品。** 下载元数据确认 wreq0.15.3=Apache-2.0 / Rust1.85，工具库 wreq-util0.1.0=GPL-3.0；实验不决定产品许可或分发。Chrome137 默认 Mac 身份与真实 Windows Edge157 仍有差距；wreq0.16.3 声明 Rust1.98，未升级产品 MSRV。HTTP reqwest 适配与独立 tokio-tungstenite WS TLS 路径需分别设计/回归；本次不改产品依赖/根锁，不用这次 HTTP200 替代认证、owner/预算、proof、背压/自然退出或完整专项判定。原业务严重红与 NO-GO 保留，无独立 TEST/REVIEW、提交或产品部署。
+
+证据本机 ignored `tmp/tls-lab-20261109/`：`capture-3/` 最终 Windows 原始记录与行为结果，`linux-evidence/` 已回收原生 build/lint 退出码与 Linux 原始记录；Linux 证据包 SHA `a7b58a5b…7323ce8`，输入包 `4aad5efa…0bfad05`。Windows 构建1–4与 Linux 首构建的工具环境失败均保留，未作候选实现失败或覆盖；最终通过依据原生退出码，不以两次远端完成后悬挂、随后仅终止本地 SSH 的 transport -1 推断 Cargo 结果。`capture-1` 缺 Rust / `capture-2` 无延迟上传不外推最终门；台架 helper 已结束，证据未随 Git 归档。详细哈希、局限及复现入口见实验收据。
+
+用户“继续”授权接续昨晚验收红点的定位、修复、自检及两端验证性部署，沿用本次单执行者要求。固定出口为原120秒/20轮真实Hub出口下载262144B及上传回显65536B、HTTP/字节/退出断言不变，另需覆盖Idle后业务恢复及Hub目录/Client生命周期对齐。既有64.530秒 proof/black-hole 红点和两次台架失败原件保留；不得放宽2秒due/12秒expiry、预算、认证/replay或以HTTP200代替完整证明。先定位哪个挑战/应答/物理载体/owner未前进，形成可判别回归，再修对应因果写域；相关Session、Node/Hub驱动、原生载体生命周期及测试为本批候选写域，不扩散到无关清理。质量门按实际改动与行为依赖执行；成功active前不跑整包无关回归，不宣布专项关闭。
+
+2026-11-09 07:01只读实查：Hub active且online=[]，本机仍报告Ready；时钟/进程身份与昨晚记录分别陈述，不能据旧uptime推断持续健康。用户另询问TLS开源方案，仅调研wreq/uTLS/curl-impersonate/curl_cffi，不据提问授权改provider/MSRV/依赖。TLS栈替换仍须独立评估Windows GNU、Rust1.88、证书验证与HTTP2指纹边界。
+
+### 2026-11-08 本机 Client / 192.168.100.71 Hub 验收部署授权
+
+用户新要求“先部署本机（Client）和192.168.100.71（Hub）做验收，并验证两者之间的流量像不像正常Web流量”。本批覆盖此前证据批次“不部署/不重启”的范围限制，沿用本次单执行者要求；不冒称独立 TEST/REVIEW，不自动撤销专项 NO-GO。
+
+本批出口：冻结当前工作树与共享 WASM，Windows 执行发布脚本、同源 Linux 构建；备份后部署本机 Client 与已核实地址的 Hub，验证实际运行产物/配置身份与回滚路径；保留原 Mac 路由配置，本次两端验收明确使用 Hub 出口，测试真实业务字节/退出；分别采集部署链路 idle 与成功 active，比较正常浏览器的 TLS/时序/尺寸/HTTP 可见特征并陈述采集层边界。必要写域为发布/部署/采集台架、本账与部署收据，不在本批引入 R4-p/provider/PQ 实现或放宽旧判据。旧 Mac 出口、自然重连和生产 h2 证据不能由 Hub 出口自检替代。
+
+**验收收据：部署成功，持续业务失败，NO-GO 保留。** 详见 [本机/Hub 收据](../_net/wsnet-acceptance-20261108.md)。380 文件工作树包 SHA `ae505399…824e429`，Windows 发布脚本0（含WASM/terser）、Linux同源 locked offline release0、前后源码漂移0；Hub于21:26:05替换，新PID418530，EXE/ZIP下载与门户JS/glue/WASM共5/5 HTTP200且SHA一致。Hub三件/配置保留 `.bak-20261108-212605`；本机EXE/config保留 `.bak-20261108-212541`，本次移除Mac all-match出口走既有Hub ACL，配置check0。
+
+Client Ready/idle120.052s通过，但真实active计划120s实际64.530s即失败：6轮各262144B下载与65536B上传回显共12次HTTP200/逐字节相等；随后curl56断链。Client 21:42:00控制black-hole、21:42:05 proof/grace到期关闭，Hub同秒proof scope expired，21:42:25重认证。末次Ready/streams0只证明恢复，不关闭严重红点。较早Python外站402与URL-safe Base64台架解码错误两次失败各自保留；后者仅改台架解码，未改产品或阈值。根因未定，归属真实TLS/h2载体上的控制/独立证明进展；停止下游放行，不继续堆叠未变源码回归或冒称成功active。
+
+真实前端被动抓包（四份pcap均kernel dropped0）对照Edge157：浏览器CH1726B/18扩展/有GREASE及PQ，Client完整253B或恢复552B/11扩展/均无，浏览器画像不满足。前端日志确认实际载体HTTP/2.0，仍无原始h2 HEADERS/HPACK证据；nginx翻译后的上游头不替代。idle同一已确认连接最大gap34.998s；失败active的TLS长度熵6.030bit不替代POST body/R3判据。两段采集不跨间断拼窗，补全CH的受控Client重启不算自然重连。原判定器/旧证据未改，本批未伪造完整25项通过。证据 `tmp/deploy-20261108/` 为ignored，本机/Hub保留验收版本运行、未提交或正式放行；本批无独立执行者。
+
+**最终状态勘误（22:00）**：21:47的Hub online local-1/Client Ready是历史恢复快照。22:00:02及22:00:33 Hub管理HTTP200但online=[]，服务active/PID418530/运行SHA不变；本机PID9220仍报告Ready/streams0，21:57:36另有SSE carrier ended。最终两端目录/Ready未对齐，需核对空闲租约与状态语义，不能报告稳定在线；不再重启覆盖现象。原始日志 `final-hub-state.log`、`late-hub-state.log`、`final-client-state.json` 与 `client-v2.stderr.log`。部署收据所在 `_net/` 也为ignored，不冒称已随Git归档。
+
+### 2026-11-08 剩余任务接续授权（覆盖本次执行者限制）
+
+用户要求“继续完整剩余任务”，随后明确“本次不使用独立执行者”。本次由主 Agent 串行复核、编码、自检和记账；不再等待第 6 轮独立执行者，也不将本次自检冒称独立 TEST/fresh REVIEW。历史报告与 NO-GO 保留，阈值、原始证据、严重故障底线和一次一个实现批次不变。
+
+接续身份：HEAD `f9e318a`，启动时已跟踪改动仅 `AGENTS.md`。最新证据入口为 `tmp/mitm/INDEX-20261108.md`；旧 §0.1–§0.6 的日期、dirty 和任务状态仅对应各自时点。此次不改写旧原件或代写 `expert-review-round6.md`。
+
+| 顺序/出口 | 必需契约与证据 | 现有缺口与本次写域 | 状态 |
+|---|---|---|---|
+| A-5 完整纵向批次 | 门户单次初始化请求，原观测窗口内 `/api/peers` 为 0；自然 Idle 下 WASM issuance、真实 Node/Hub proof 与 Node supervisor 探测被抑制；Active/手工刷新可恢复；真实浏览器、真实 Hub、TLS 解密 ≥120 s，保留阈值与负控 | `web/portal/main.js`、`crates/wsnet-node/src/node.rs`、三端相关测试与 `web/e2e/` 新门；同包 `gate.rs` 仅修一处 doc-comment lint。不改核心时钟钩子/协议/预算/判定器；不用移窗口换绿 | **本地实现与同一执行者自检通过**，见下方收据；历史生产 A-5 NOT_MET 与专项 NO-GO 不改写，生产同口径收尾未执行 |
+| A-1 控制时限稳定性接续 | 原 `r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline`，保持真实 TCP、饱和前提、100ms、8×公平性和字节完整性断言；预定 10 次独立进程观测，完整保留每次原生退出码，不挑绿覆盖红 | Hub SSE 调度及有界 Pong 意图重试、Session 控制分类/RTT 身份/拒绝前 staging、Node Ping/Pong 暂满重试；相关内联测试及一处等价常量 assert lint。原测试与临时诊断均逐字节恢复；日志 `tmp/mitm/a1-20261108/` | **双平台编码与同一执行者自检出口满足**：Windows/Linux 原门各10/10，最慢53.0502/93.859262ms；各三库644/0、Hub61/0、R08 14/0、严格lint与构建0；新Windows资产/二进制及自然Idle90s/伪装idle120s0。首组8/2、SSE单修9/1、Linux首组7/3及诊断红保留，不宣布生产专项关闭 |
+| 后续验证与加固 | P0-1/A-4成功active业务、P0′阈值与R3、生产h2、重连长窗口及发布余项 | A-3连接/方向注释已补，当前两个独立120s窗口各自判定；P0′300s真实浏览器样本已取但无POST、并发尺子缺陷已标；Windows MSRV1.88全workspace/all-target check0。R4-p/provider仍单独裁决 | **部分补证，整体未关闭**；2026-11-08 20:18生产online=[]，Mac出口仍阻塞成功active。新全表仍10P/5F/6D/3NA/1U，NO-GO不变 |
+
+本次报告用 `tmp/mitm/self-check-20261108.md`，明确同一执行者及证据适用范围。未满足的门继续记 FAIL/DEFERRED/UNDETERMINED，不把单个 e2e exit 0 当整个专项放行。
+
+#### A-1 因果修复写域（2026-11-08 接续）
+
+分段诊断红样本为 819.9377ms：期间 17 次控制 POST 成功、无重试/预算等待，最大 helper 轮询间隔 81.1399ms。Hub SSE 的循环先取 accounted business、仅业务暂空才取 fan-out，存在连续业务使下行控制饥饿的候选路径；尚待受控红→绿与原真实 TCP 门证明，不据静态判断关闭。
+
+本批追加 `crates/wsnet-hub/src/server.rs` 的 SSE 调度与内联顺序测试、`crates/wsnet-session/src/engine.rs` 的载荷只读控制分类及内联测试。允许添加 `OutboundPayload::is_control()` 查询，将现有 provenance 的 lane 信息保留到载荷；不新增线字段/依赖，不改预算、提交、所有权释放、100ms 或业务 FIFO。Data/Datagram/Fin/OpenResult/Ready 均保持业务分类，legacy business 不借控制车道越序；SSE 只持有至多一个待发 fan-out。先在旧调度上取得确定性失败，再修复；原测试按预定 10 次完整保留红绿，质量门与 Hub 路由/owner 回归按行为依赖执行。改动 Session 输入后资产须在发布前重建，当前旧二进制/旧 WASM 不作为新源码产物。诊断文件仍须逐字节恢复；本次仅同一执行者自检，专项 NO-GO 不变。
+
+SSE 候选受控红→绿后，原门 10 次为 9/1，红仍是 Ping 2s 未应答，未关闭。追加超时快照定位到入队时间未更新；开启现有驱动日志后，第 17 次诊断实测 `control staging refused: ordinary_instance_cap`，会话 Ready、控制请求持续成功。普通控制实例暂满时，Node `send_keepalive` 只记日志并丢弃已接受的命令，且错误启动 black-hole/RTT 观测。本批将 Node `hub.rs` 的单个有界待重试意图、内联真实 staging 持有/释放回归，以及 Session `send_ping` 的“只有成功入队才更新 RTT 标记”纳入同一因果写域；不扩大 14/16 实例或字节预算，不重封已提交密文，不移动原测试起止点。重试只针对暂时 QueueFull/ControlStagingFull，用固定短退避避免忙轮询，成功或终止后清除；Idle 不借重试启动 Active black-hole 时钟。新回归先验旧代码红，再执行原门预定 10 次与受影响质量门。临时原测试诊断已逐字节恢复。
+
+同一测量链另查到 typed proof COMMIT 调用 legacy `note_pong`，可能让不同挑战的答复代替本次 legacy Ping。先用真实加密 proof 与暂扣 legacy Ping 的回归判别；如证实，仅停止跨身份生成 RTT/`pong_observed_at`，保留 proof 应用/生命周期。原测试的时钟、入队起点、100ms 与饱和条件均不改，禁止用 proof 给 legacy 观测“补绿”。
+
+严格 all-target lint 首次 exit 101 定位到既有 `crates/wsnet-session/tests/r2_dual_clocks.rs:229` 的常量 assert。纳入本批等价清理：只把原断言移入 `const` 块，保持表达式/错误文本/所有运行时场景，重跑该 target 与严格 lint；不用 allow，不将旧 lint 失败记绿。
+
+#### A-1 Windows 本地自检收据与 Linux 接续（2026-11-08）
+
+受控回归分别证实三条因果：旧 SSE 在业务积压时先发 Data 而非真实 Pong；控制 staging 满时旧 Node 丢掉一次已接受的 keepalive 命令，真实 owner 释放后仍无 Ping；typed proof COMMIT 错误完成独立 legacy Ping 的 RTT。各受控门均运行期红→绿，未改原 100ms/饱和/公平性/字节/退出断言。最终原测试 10 次独立进程全 0，30 个饱和样本最大入队→对端 55.8677ms、命令→对端 64.1016ms。三库 173+234+234、Hub 集成 61、R08 全套 14、双时钟 4 均 0；三 changed crates all-target 严格 lint 修等价常量断言后 0。改动区域 fmt 与 diff check 0；原测试 SHA `5ac92d6a…931c6d4dd`、锁文件 SHA `15fe8327…222d0338` 不变。
+
+按 `scripts/build-wasm.sh` 的同样 Cargo/bindgen/共享副本步骤在 PowerShell 重建（未声称执行 bash 或发布脚本）；三份 WASM 同为 `29b94eb3c72c316c309a8e5a11f627df115766e8938914b65f2fd27ac27c4f31`。新 debug 二进制 SHA `13ff7254a69180692e66f827ba87a20630b0969231ce0b68175d3fbff50e149a`，真实 Hub 返回的 main/glue/WASM 与磁盘逐字节一致。当前源码原生 Idle 90.200s、driver Idle 90.244s/360 tick/0 frame 均 0。当前产物真实 Edge 无会话 120001ms、真实会话 Idle 120188ms 均 0 次追加 peers，同一 Ready 会话/业务恢复/手工刷新/WASM 缺失初始列表均过；真实二进制 idle 120s 门为 20 请求、max_gap 60.72s、20s cluster=0、failures=0、exit 0，13 DEFER 与 5/6 skip 不改写。证据、命令、原生码与身份见 `tmp/mitm/self-check-20261108.md` 及本地 ignored `tmp/mitm/a1-20261108/`。
+
+下一平台写域仅为冻结当前树的构建/验证快照与远端隔离 scratch，不修改产品源码、线上配置或产物，不重启服务、不提交。由主 Agent 在 Linux 上顺序运行原门预定 10 次及受影响平台门，明确属于同一执行者自检；Cargo 执行期间两端源/锁/账冻结，不与本机 Cargo 并行。原门和阈值不改，红点仍按严重程度停下游并定因；不把 Windows 通过外推 Linux/MSRV/正式发布。2026-11-08 15:14（Asia/Shanghai）只读生产复查：服务 active、PID 3935784、Hub md5 仍 `1d0985c8…`；从现有获准管理 CIDR 的真实本机地址请求 `/api/state` 为 200、`online=[]`。首个 loopback 管理请求因现有来源 ACL 返回 403，未改 ACL/凭据。P0-1/A-4 出口缺口仍在，R4-p 仍待单独决定，整体 NO-GO 保留。
+
+**Linux 首组退回（同日）**：逐字节工作树快照 380 文件、归档 SHA `c40205ca0bb08c3914bce8e381594c3f2d626352ea926838ff7a753b0f872b81`，前后源码漂移 0；原门预定 10 次为 **7/3**，run5/7 为 Ping 2s 未应答，run6 为 101.304916ms >100ms。原生均101；下游 R08 全套/Hub/库/lint/build 未执行，不当通过。证据已回收至 `tmp/mitm/a1-20261108/linux-first-evidence/`，远端 scratch 由 `remote-scratch.txt` 定位。A-1 整体仍未关闭。
+
+下一判别允许在原测试仅失败时输出既有入队/回应时间、Node staging 与 lane 快照，并在 Hub `hub.rs` 原“cannot answer Ping”日志追加原错误/staging 数字；不改测试时钟、断言或载体。遇首个有判别价值的红即停，随后逐字节恢复。原 proxy 未设置 TCP_NODELAY，仅作为 Linux 迟滞候选，不先改套接字选项或归因环境。另核 E2：legacy send 在普通 staging 拒绝前已 seal，会让新 keepalive 退避重复消耗 packet_no；若真实拒绝回归证实，允许将该同一 legacy 路径的既有 staging 预留前置到 seal 前，保持预算/所有权/失败清理，禁止放宽 replay 前跳界限。
+
+A-1 Linux 追加定因：临时诊断实测 Hub 的 `send_pong` 被 `ordinary_instance_cap` 拒绝，当时普通实例 14、控制字节 2058；原测试与临时日志源码均已逐字节恢复。追加写域为 Hub `hub.rs`/`session.rs` 的一个合并待答复标记、现有全局 supervisor 的通知与仅待答复时 5ms 重试，以及 Node `hub.rs` 对称 Pong 重试；不新增每会话任务，不改变原 250ms recovery/proof 时钟。用真实 staging owner 持有→拒绝→释放→解密 Pong 回归先取得旧实现红，再取得绿，检查关闭后不再发送。Session E2 用真实 legacy 拒绝验证 packet_no，证实后仅前置同一路径的既有 staging 预留。出口仍为原门双平台预定观测、受影响库/集成/严格 lint 与资产重建；100ms、公平性、预算及 NO-GO 不变。全部属于同一执行者自检。
+
+追加修复的 Windows 收据：Hub 新回归旧实现运行期超时101→修复0；Session 真实拒绝20次使 packet_no 14→34 的旧实现断言101→前置 staging 后0（更早新增测试类型错误另留日志，不作负控）。Hub 关闭后待答复意图被清除；Node Ping/Pong 实际 owner 释放后发出的密文均可解密，2/0。原饱和门再次预定10次全部0；三库174+235+235=644/0；严格 all-target Clippy0。证据为 `tmp/mitm/a1-20261108/{pong-*,e2-refusal-*,node-pong-after.log}`。Linux新快照与平台出口仍待执行；旧资产/二进制收据属于追加修复前身份。
+
+**A-1 追加修复平台收尾**：Linux 精确快照380文件、归档SHA `22753759407e2516cfbd1f60b4e0db603e2c2e3bdfe32fbfddffae006578bef0`，原门10/10、R08全套14/0、Hub集成61/0、三库644/0、严格lint/build均0，前后漂移0。SSH连接曾255，重连回收完整 `pong-linux-evidence/result.json` 证明实际命令均自然0、无Cargo残留，不把断连记作Cargo失败或凭空补通过。Windows同源原门10/10、Hub61/0、R08 14/0、库644/0、lint0。60个饱和样本最慢入队→对端Windows53.0502ms/Linux93.859262ms；命令→对端另记57.1723/165.566951ms，不混同100ms出口。旧101.304916ms及丢Pong红保留，不单独宣称其唯一因果。当前Windows WASM三份SHA `8e2570f45a60dd40dceeecd501bd7d096b5c40b701849f38f3512ab8b291b1c9`，debug EXE `1285835a7393a6148a5bdf6a73224177424cb0626f20efd905ee3e33b37e10af`；Linux debug二进制 `b962b098…` 内嵌的是快照中的更早资产，不作为新浏览器资产发布件。当前原生Idle90.053s/两端completed5/额外probe0/WS1；新Windows二进制idle120s门19请求/max_gap56.75s/20scluster0/failures0/exit0，13DEFER及5/6skip保留。两端stable1.98.1结果不冒称MSRV1.88。A-1本次编码/双平台自检出口满足；生产专项及正式发布仍NO-GO，未部署。
+
+**下一证据批次范围**：仅 A-3 连接/方向注释与 P0′ 持续活跃真实浏览器基线、生产节点在线状态复查，写域为 ignored `tmp/mitm/` 台架/新证据及本账/本次报告；不改产品、原判定器/旧证据/阈值/线上配置。不启动R3实现、R4-p/provider/PQ、发布或服务重启。A-3按每个窗口分别绑定原文件SHA与HTTP同连接角色，列双向/C>S/S>C最大间隔及原始时间对，标混合载体与首尾截断；不能用定向间隔替代原双向median。P0′用真实Edge正常导航/重载/资源下载形成持续活跃窗口，保持同站点/网络和原分析口径，证实成功响应与足够样本才可用；缺POST或基线自身不达旧4bit也如实留账，不据此降阈值。Mac出口无法触达时明确阻塞，不冒用其身份制造生产active通过。
+
+同批补足可独立完成的平台验证：本机实查已安装Rust1.88.0 GNU工具链，允许冻结当前产品/锁/账后执行离线locked workspace all-target check；单Cargo、项目tmp、独立target目录，保留原生退出码，不升级依赖、不安装工具、不把check冒称全部MSRV运行期验收。当前真实Edge实查为157.0.4341.42，P0′按实际版本与headless UA落盘，不冒称旧156基线同版本或人为替换UA。
+
+**本证据批次收据**：
+
+- A-3：`tmp/mitm/a3-annotation-20261108/` 为历史3窗口及追加修复后首窗口的逐连接/方向注释；旧rev2的33.002/35.003s median与重算逐值相等。`tmp/mitm/a3-current-two-20261108/` 为同一当前Windows二进制的两个独立120s窗口，原双向median35.003/34.001s，POST载体56.748/52.247s，SSE载体35.003/34.001s，站点短连接35/6ms；混合POST→SSE角色明确标出，首尾截断不算gap，每个最大时间对可回原行。原V1-5/V1-5b各自PASS，完整表各exit1、10P/5F/6D/3NA/1U，生产h2/reconnect继续DEFER。不以注释关闭全视角。
+- P0′：`tmp/mitm/p0prime-20261108/SCOPE.md`、`usability.json` 绑定300001ms、43次普通重载、3次真实21,309,664B下载、135浏览器响应全200/失败0、配置SHA未变；实际网络请求50，上行TLS应用记录52，熵1.083bit/前3值92.3%/POST0。capture0、原分析器0、baseline全表1；没有调整阈值。旧tap chunked后漏后续响应头，原V3-5=47/PASS作废为并发证据（只记2响应头），原输出保留；drain listener警告属台架。此样本的真实尺寸维度可用，POST校准/并发维度不足，R3不关闭。
+- MSRV：`cargo +1.88.0 check --locked --offline -j 2 --workspace --all-targets`，原生0/3m14s，独立 `target/msrv-1.88-selfcheck-20261108`、项目tmp、单Cargo/源锁账冻结；日志 `tmp/mitm/a1-20261108/msrv-1.88-workspace-check.log`。只补当前Windows GNU编译门，不冒称Linux MSRV、所有运行期门或正式发布。
+- 新Windows二进制真实服务的main/glue/WASM均200且SHA等于磁盘，`pong-embedded-check/result.json` 为0；未重跑未变门户JS全部历史矩阵。20:18:22生产复查HTTP200、online=[]、Hub md5仍 `1d0985c8…`，未改ACL、凭据、节点身份或服务。日志在 `remaining-preflight-20261108/`，脚本为 `tmp/mitm/production-state-readonly-20261108.py`；本轮无独立执行者、提交、部署或驻留采集任务。
+
+后续阻塞保持具体归属：P0-1/A-4须真实Mac端重新加载相容扩展、发布原服务并保持在线；本机/生产主机无法触达Mac，不冒用它。R3依赖成功active与可用尺寸/聚合测量，P0′不靠阈值放宽关闭；生产h2须Rust真实HEADERS证据，本地h1.1及Node探针不替代；重连须≥250s且≥5次自然样本，不人为杀连接凑数；R4-p/provider/PQ仍需原单独裁决。下一实现批次未启动，整体NO-GO不变。
+
+#### A-5 本地自检收据（2026-11-08）
+
+修复两项因果明确的问题：门户在 WASM 初始化前应用/保存 bootstrap 凭据，只发起一次初始 peers 请求（管理响应不阻塞会话加载）；Node supervisor 在等待后重新读取相位，阻止 Active→Idle 后遗留的 20s 认证探测。`gate.rs` 的同包严格 lint 空行单独修正，未改行为。
+
+| 门 | 原生结果与证据 |
+|---|---|
+| 旧代码判别 | 完善 WS 观测后原生测试在 20.14s 因认证 WS 数 1→2 失败，exit 101；旧门户同参数本地 TLS 120s 窗口仍 1 次追加请求，exit 1。首次只检查空 POST 的原生绿不作为 supervisor 判别证据 |
+| 三端自然 Idle | 真实 Node/Hub 的 90s proof 计数与认证探测均冻结；真实浏览器 driver 的 90s tick 无上行帧，且真实业务可恢复 Active；自然 Ready/Idle，无强制相位或测试时钟。原生与 driver 初次及变异还原后的测试均 exit 0 |
+| 三端负控 | 分别临时去除 WASM/Node/Hub 的发行门控，同一用例各在 5.03s/6.81s/6.57s 命中上行帧或证明计数断言，均 exit 101；逐字节恢复 SHA 一致，日志明确重新编译，恢复后的原生/driver 重验均 0 |
+| 真实 Edge + Hub + 本地 TLS | 最终 `browser-final/result.json`：无会话原启动条件后的 120001ms 为 0 次追加请求；真实会话自然 Idle 的 120196ms 为 0，保持同一 client 与 Ready；真实业务恢复轮询、手动 key change 刷新、WASM 缺失时初始列表均通过，exit 0。只观察原相位 getter；临时浏览器仅固定本地证书 SPKI，无系统信任变更；这是 h1.1 本地证据 |
+| 回归与严格质量 | gate-key persist e2e exit 0；原 supervisor 4/0，exit 0；`cargo clippy --offline -j 2 -p wsnet-node -p wsnet-web --all-targets -- -D warnings` 修注释后 exit 0（原 101 保留）；新增 Rust 测试 fmt、JS syntax、diff check 均 0 |
+| 新二进制与真实伪装门 | `cargo build --offline -j 2 -p wsnet` exit 0；内嵌 `/portal/main.js` 与磁盘 SHA-256 同为 `84184b9486b069ee0584200ec2802c9e242391564f42edb19e924d81c35bd3b4`。新二进制 `b1cf9b76c5746dcfd2e07a34ee7dd0a6a659850e14efc0782d95f9c84ea3c62e`；`CAMO_SECS=120` idle 真实门 19 条解密请求、max_gap 63.50s、20s cluster=0、failures=0、exit 0。13 仍 DEFER，5/6 仍 skip，不算通过 |
+
+原始日志、变异身份、浏览器 JSON、伪装导出均位于本地 ignored `tmp/mitm/a5-20261108/`；不是提交/发布归档。细节与实际命令见 `tmp/mitm/self-check-20261108.md`。只关闭本地编码与自检出口；未提交、未部署，不宣称生产 A-5、A-1、active 成功率、h2、R3/R4 或专项整体关闭。
+
 > **后续执行授权（2026-10-26 10:57 Asia/Shanghai）**：用户已明确要求先解决三项失败，再推进浏览器后台断线自动重连、CLI JSON 状态。下列 §0.1–§0.5 保留为此前只读文档校验时点；当前执行以 §0.6 为准，不再把本轮解释为“只改文档”。历史关闭不自动覆盖新源码，未完成门继续保留。
 
 ### 0.1 版本与证据口径

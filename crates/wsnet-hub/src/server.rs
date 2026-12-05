@@ -46,7 +46,7 @@ use http_body::Body as HttpBody;
 // import here would fail the strict all-target lint gate.
 use futures_util::sink::Sink;
 use futures_util::StreamExt;
-use tokio::sync::broadcast::error::RecvError;
+use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 use tokio::sync::broadcast::Receiver;
 use tokio_util::io::ReaderStream;
 use wsnet_limits::{
@@ -903,6 +903,150 @@ fn schedule_session_close_if_idle(hub: Weak<Hub>, entry: SharedSession) {
     });
 }
 
+#[cfg(test)]
+mod sse_scheduling_tests {
+    use super::*;
+    use crate::hub::NodeSecrets;
+    use crate::session::SessionEntry;
+    use wsnet_config::{ServerConfig, ServerSection};
+    use wsnet_crypto::{Psk, SessionKeys};
+    use wsnet_protocol::MessageKind;
+    use wsnet_session::{empty_metadata, Session, SessionConfig, Side};
+
+    fn fixture() -> (Arc<Hub>, SharedSession) {
+        let hub = Arc::new(
+            Hub::new(
+                ServerConfig {
+                    server: ServerSection {
+                        hub_id: "hub-a".into(),
+                        listen: "127.0.0.1:8443".into(),
+                        ..ServerSection::default()
+                    },
+                    nodes: Vec::new(),
+                    acl: Vec::new(),
+                },
+                NodeSecrets::new(),
+            )
+            .unwrap(),
+        );
+        let keys = SessionKeys::derive(&Psk::from_bytes([7; 32]), b"auth", b"authok");
+        let config = SessionConfig::new("hub-a", "node-a", [1; 16], [2; 16], Side::Hub);
+        let session = Session::new(
+            config,
+            SessionKeys::derive(&Psk::from_bytes([7; 32]), b"auth", b"authok"),
+        );
+        let entry = Arc::new(SessionEntry::new(
+            [1; 16],
+            [2; 16],
+            "node-a".into(),
+            "key-a".into(),
+            [3; 16],
+            [4; 16],
+            1_900_000_000,
+            Arc::new(keys),
+            session,
+        ));
+        (hub, entry)
+    }
+
+    fn enqueue_business(entry: &SharedSession, bytes: &[u8]) {
+        entry
+            .handle
+            .send_business(MessageKind::Data, empty_metadata(), bytes.to_vec(), Some(1))
+            .unwrap();
+        entry.flush_outbound();
+    }
+
+    fn decode_event(event: &[u8]) -> Record {
+        let envelopes = wsnet_transport::sse::decode(event).unwrap();
+        assert_eq!(envelopes.len(), 1);
+        let keys = SessionKeys::derive(&Psk::from_bytes([7; 32]), b"auth", b"authok");
+        let direction = wsnet_crypto::Direction::ServerToClient;
+        let opened = wsnet_crypto::open(
+            keys.message_key(direction),
+            &wsnet_crypto::EnvelopeContext::new("hub-a", [1; 16], [2; 16]),
+            direction,
+            &envelopes[0],
+        )
+        .unwrap();
+        Record::decode(&opened.plaintext).unwrap()
+    }
+
+    #[tokio::test]
+    async fn sse_control_precedes_a_nonempty_accounted_business_backlog() {
+        let (hub, entry) = fixture();
+        let generation = entry.claim_sse_owner().unwrap();
+        let subscriber = entry.admit_control_subscriber().unwrap();
+        let route = entry.nominate_route(RouteKind::Sse);
+        let mut body =
+            sse_body(hub, entry.clone(), subscriber, generation, Some(route)).into_data_stream();
+        assert_eq!(body.next().await.unwrap().unwrap(), ": connected\n\n");
+        let mut observer = entry.downlink.subscribe();
+        enqueue_business(&entry, b"first");
+        enqueue_business(&entry, b"second");
+        entry
+            .handle
+            .send_control_typed(MessageKind::Pong, empty_metadata(), Vec::new(), None)
+            .unwrap();
+        entry.flush_outbound();
+        let control = observer.try_recv().unwrap();
+        assert_eq!(entry.accounted_backlog_len(), 2);
+        let event = body.next().await.unwrap().unwrap();
+        assert_eq!(
+            wsnet_transport::sse::decode(&event).unwrap(),
+            vec![control.as_bytes().to_vec()],
+            "true control must be delivered while business remains queued",
+        );
+        assert_eq!(entry.accounted_backlog_len(), 2);
+        for (remaining, expected) in [(1, b"first".as_slice()), (0, b"second".as_slice())] {
+            let event = body.next().await.unwrap().unwrap();
+            let record = decode_event(&event);
+            assert_eq!(record.kind, MessageKind::Data);
+            assert_eq!(record.payload, expected);
+            assert_eq!(entry.accounted_backlog_len(), remaining);
+        }
+    }
+
+    #[tokio::test]
+    async fn sse_legacy_business_never_uses_control_priority_or_reorders_fanout() {
+        for kind in [
+            MessageKind::Data,
+            MessageKind::Datagram,
+            MessageKind::Fin,
+            MessageKind::OpenResult,
+            MessageKind::Ready,
+        ] {
+            let (hub, entry) = fixture();
+            let generation = entry.claim_sse_owner().unwrap();
+            let subscriber = entry.admit_control_subscriber().unwrap();
+            let route = entry.nominate_route(RouteKind::Sse);
+            let mut body = sse_body(hub, entry.clone(), subscriber, generation, Some(route))
+                .into_data_stream();
+            body.next().await.unwrap().unwrap();
+            enqueue_business(&entry, b"older");
+            entry
+                .handle
+                .send(kind, empty_metadata(), Vec::new())
+                .unwrap();
+            entry.flush_outbound();
+            entry
+                .handle
+                .send_control_typed(MessageKind::Pong, empty_metadata(), Vec::new(), None)
+                .unwrap();
+            entry.flush_outbound();
+            let event = body.next().await.unwrap().unwrap();
+            let first = decode_event(&event);
+            assert_eq!(first.kind, MessageKind::Data);
+            assert_eq!(first.payload, b"older");
+            let event = body.next().await.unwrap().unwrap();
+            assert_eq!(decode_event(&event).kind, kind);
+            let event = body.next().await.unwrap().unwrap();
+            assert_eq!(decode_event(&event).kind, MessageKind::Pong);
+            assert_eq!(entry.accounted_backlog_len(), 0);
+        }
+    }
+}
+
 /// The SSE body: bounded events from the session's downlink fan-out.
 fn sse_body(
     hub: Arc<Hub>,
@@ -924,7 +1068,15 @@ fn sse_body(
     // its own ownership check and its park.
     let readiness = entry.route_readiness();
     let state = (
-        entry, downlink, subscriber, generation, false, guard, closed, readiness,
+        entry,
+        downlink,
+        subscriber,
+        generation,
+        false,
+        guard,
+        closed,
+        readiness,
+        None::<OutboundPayload>,
     );
     Body::from_stream(futures_util::stream::unfold(
         state,
@@ -937,6 +1089,7 @@ fn sse_body(
             mut guard,
             mut closed,
             mut readiness,
+            mut pending,
         )| async move {
             // Idle terminal propagation only; a returned DATA frame is not quiesced.
             if *closed.borrow_and_update() || entry.is_closed() || !entry.owns_sse(generation) {
@@ -947,6 +1100,7 @@ fn sse_body(
                     Ok::<Bytes, Infallible>(Bytes::from_static(b": connected\n\n")),
                     (
                         entry, downlink, subscriber, generation, true, guard, closed, readiness,
+                        pending,
                     ),
                 ));
             }
@@ -958,22 +1112,46 @@ fn sse_body(
                 // publication that lands from here on is observed by `changed`, and
                 // one that landed earlier is already visible to this drain.
                 readiness.mark_seen();
+                // Only true control may precede the owned business queue. Keep a
+                // single legacy business head pending rather than promote it or
+                // scan past it, so fan-out FIFO and its bounded ownership survive.
+                if pending.is_none() {
+                    match downlink.try_recv() {
+                        Ok(envelope) => pending = Some(envelope),
+                        Err(TryRecvError::Empty) => {}
+                        Err(TryRecvError::Closed) => return None,
+                        Err(TryRecvError::Lagged(missed)) => {
+                            tracing::warn!(
+                                missed,
+                                "the SSE carrier fell behind the downlink; ending it"
+                            );
+                            return None;
+                        }
+                    }
+                }
                 // Reclaim delivery only if it is free: a superseded or exited route
                 // wakes this body, and this is where the subscription takes it back.
                 let held = guard.route;
                 if !matches!(held, Some(route) if entry.route_is_current(route)) {
                     guard.route = entry.acquire_route_if_free(RouteKind::Sse);
                 }
-                if let Some(route) = guard.route {
-                    if let Some(event) = drain_accounted_sse(&entry, route) {
-                        return Some((
-                            Ok(Bytes::from(event)),
-                            (
-                                entry, downlink, subscriber, generation, true, guard, closed,
-                                readiness,
-                            ),
-                        ));
-                    }
+                let event = if pending.as_ref().is_some_and(OutboundPayload::is_control) {
+                    pending.take().and_then(encode_sse_payload)
+                } else {
+                    guard
+                        .route
+                        .and_then(|route| drain_accounted_sse(&entry, route))
+                        .map(Bytes::from)
+                        .or_else(|| pending.take().and_then(encode_sse_payload))
+                };
+                if let Some(event) = event {
+                    return Some((
+                        Ok(event),
+                        (
+                            entry, downlink, subscriber, generation, true, guard, closed,
+                            readiness, pending,
+                        ),
+                    ));
                 }
                 tokio::select! {
                     biased;
@@ -983,15 +1161,9 @@ fn sse_body(
                         }
                     }
                     message = downlink.recv() => match message {
-                        Ok(envelope) => match wsnet_transport::sse::encode(&[envelope.as_bytes().to_vec()]) {
-                            Ok(bytes) => return Some((
-                                Ok(OutboundPayload::encoded(bytes, vec![envelope]).into_bytes()),
-                                (entry, downlink, subscriber, generation, true, guard, closed, readiness),
-                            )),
-                            Err(error) => {
-                                tracing::debug!(%error, "dropping an unencodable SSE event");
-                                continue;
-                            }
+                        Ok(envelope) => {
+                            pending = Some(envelope);
+                            continue;
                         },
                         Err(RecvError::Lagged(missed)) => {
                             tracing::warn!(
@@ -1014,13 +1186,23 @@ fn sse_body(
                     () = tokio::time::sleep(keepalive_delay()) => {
                         return Some((
                             Ok(Bytes::from_static(b": keep-alive\n\n")),
-                            (entry, downlink, subscriber, generation, true, guard, closed, readiness),
+                            (entry, downlink, subscriber, generation, true, guard, closed, readiness, pending),
                         ))
                     }
                 }
             }
         },
     ))
+}
+
+fn encode_sse_payload(envelope: OutboundPayload) -> Option<Bytes> {
+    match wsnet_transport::sse::encode(&[envelope.as_bytes().to_vec()]) {
+        Ok(bytes) => Some(OutboundPayload::encoded(bytes, vec![envelope]).into_bytes()),
+        Err(error) => {
+            tracing::debug!(%error, "dropping an unencodable SSE event");
+            None
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------

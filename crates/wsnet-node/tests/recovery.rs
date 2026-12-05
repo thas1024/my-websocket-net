@@ -522,6 +522,12 @@ async fn assert_bidirectional_typed_wire(rig: &LiabilityRig) {
 /// Hub's real delivery-debt clock, not by a hang.
 #[tokio::test]
 async fn a_missing_n2h_data_prefix_is_failed_inside_the_liability_debt_window() {
+    if std::env::var_os("WSNET_RECOVERY_DIAG").is_some() {
+        let _ = tracing_subscriber::fmt()
+            .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
+            .with_test_writer()
+            .try_init();
+    }
     let hub = LiabilityHub::start("liability-n2h").await;
     // Every body that can carry committed stream data is swallowed — including a
     // re-send — while control records still flow, so this is a real N2H data loss
@@ -572,6 +578,32 @@ async fn a_missing_n2h_data_prefix_is_failed_inside_the_liability_debt_window() 
     let mut echoed = vec![0u8; payload.len()];
     let read = timeout(Duration::from_secs(25), client.read(&mut echoed)).await;
     let elapsed = wrote_at.elapsed();
+    if read.is_err() {
+        let session = rig.node.session("hub-a");
+        eprintln!(
+            "R06_PREFIX_TIMEOUT elapsed={elapsed:?} swallowed={} node_state={:?} hub_proofs={:?} hub_lifecycle={:?}",
+            swallowed.load(Ordering::SeqCst),
+            session.as_ref().map(|session| session.state()),
+            rig.hub.hub.liability_counters("client-a"),
+            rig.hub.hub.stream_lifecycle_counts("client-a"),
+        );
+        if let Some(session) = session {
+            eprintln!(
+                "R06_PREFIX_TIMEOUT node_proofs={:?} node_owners={:?} rows={:?}",
+                session.liability_counters(),
+                session.liability_ownership_snapshot(),
+                session.liability_pool_rows(),
+            );
+            for stream_id in session.stream_ids() {
+                eprintln!(
+                    "R06_PREFIX_TIMEOUT stream={stream_id} node={:?} hub={:?} debt={:?}",
+                    session.stream_numbers(stream_id),
+                    rig.hub.hub.stream_numbers("client-a", stream_id),
+                    session.liability_debt_snapshot(stream_id),
+                );
+            }
+        }
+    }
     let outcome = read.expect("the debt window must produce a verdict, not a hang");
     if let Ok(read) = outcome {
         assert_eq!(
@@ -639,6 +671,9 @@ async fn a_withheld_h2n_proof_answer_closes_the_session_on_the_liability_bound()
         .expect("the healthy echo must arrive");
     assert_eq!(echoed, payload, "the healthy round trip must be byte-exact");
 
+    // Observe the challenged identity through closure. The supervisor can
+    // withdraw a closed session from selection as soon as the driver notifies it.
+    let challenged_session = rig.session();
     armed.store(true, Ordering::SeqCst);
     let armed_at = std::time::Instant::now();
     // The frozen contract has two observable points, and this case now checks both
@@ -649,7 +684,7 @@ async fn a_withheld_h2n_proof_answer_closes_the_session_on_the_liability_bound()
     wait_for(
         "the session to leave Ready at the 2 s proof due point",
         Duration::from_secs(10),
-        || !rig.session().is_ready(),
+        || !challenged_session.is_ready(),
     )
     .await;
     let left_ready = armed_at.elapsed();
@@ -659,14 +694,14 @@ async fn a_withheld_h2n_proof_answer_closes_the_session_on_the_liability_bound()
          proof that is merely late must be published as Degraded, not held silently"
     );
     assert_eq!(
-        rig.session().state(),
+        challenged_session.state(),
         wsnet_session::SessionState::Degraded,
         "the 2 s proof due point must be published as Degraded, not skipped"
     );
     wait_for(
         "the session to close on the frozen proof expiry",
         Duration::from_secs(30),
-        || rig.session().state() == wsnet_session::SessionState::Closed,
+        || challenged_session.state() == wsnet_session::SessionState::Closed,
     )
     .await;
     let elapsed = armed_at.elapsed();
@@ -678,7 +713,7 @@ async fn a_withheld_h2n_proof_answer_closes_the_session_on_the_liability_bound()
         elapsed <= Duration::from_secs(25),
         "the close must happen on the 2 s + 10 s proof bound, not a later grace (elapsed {elapsed:?})"
     );
-    let counters = rig.session().liability_counters();
+    let counters = challenged_session.liability_counters();
     assert!(
         counters.expired_rounds >= 1 || counters.late_rounds >= 1,
         "the close must be the liability clock's verdict, not an unrelated carrier error: {counters:?}"

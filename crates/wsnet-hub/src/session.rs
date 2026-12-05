@@ -271,6 +271,8 @@ pub(crate) struct SessionEntry {
     pub(crate) downlink: broadcast::Sender<OutboundPayload>,
     /// Set once the session has been torn down.
     pub(crate) closed: AtomicBool,
+    /// One coalesced legacy Pong intent; no envelope or staging owner until admitted.
+    pending_pong: Mutex<bool>,
     /// Section 5.2's at-most-once table for this session's business operations.
     ///
     /// It lives on the session rather than on the Hub because 搂5.2 scopes a
@@ -466,6 +468,7 @@ impl SessionEntry {
             handle: session.handle,
             downlink,
             closed: AtomicBool::new(false),
+            pending_pong: Mutex::new(false),
             operations: Mutex::new(OperationTable::new(OperationConfig::default())),
             clock: Clock::new(),
             capabilities: Mutex::new(Vec::new()),
@@ -1002,6 +1005,40 @@ impl RouteReadiness {
 }
 
 impl SessionEntry {
+    /// Answers a Ping, retaining only one intent if real control owners block admission.
+    /// Returns whether the existing Hub supervisor must retry it.
+    pub(crate) fn answer_ping(&self) -> bool {
+        *self.pending_pong.lock().expect("pending pong mutex") = true;
+        self.retry_pending_pong()
+    }
+
+    pub(crate) fn retry_pending_pong(&self) -> bool {
+        let mut pending = self.pending_pong.lock().expect("pending pong mutex");
+        if self.is_closed() {
+            *pending = false;
+        }
+        if !*pending {
+            return false;
+        }
+        match self.handle.send_pong() {
+            Ok(()) => *pending = false,
+            Err(
+                wsnet_session::SessionError::QueueFull { .. }
+                | wsnet_session::SessionError::ControlStagingFull(_),
+            ) => {}
+            Err(error) => {
+                *pending = false;
+                tracing::debug!(%error, "cannot answer Ping");
+            }
+        }
+        let retry = *pending;
+        drop(pending);
+        if !retry {
+            self.flush_outbound();
+        }
+        retry
+    }
+
     /// Moves everything the engine has produced so far to the downlink fan-out and
     /// returns the events that need arbitrating.
     pub(crate) fn drain(&self) -> PumpRound {

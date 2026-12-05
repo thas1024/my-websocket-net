@@ -25,7 +25,7 @@ use wsnet_config::{ConfigError, ServerEntry};
 
 /// The presented credential's shape lives in `wsnet_crypto::gate_token`, shared
 /// with the Hub — one home for the format, so the two ends cannot drift apart.
-
+///
 /// The gate key of every Hub this node may talk to.
 ///
 /// Empty for an ungated deployment, which is the case that must stay byte-identical

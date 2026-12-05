@@ -1,35 +1,10 @@
-//! R15: one trust configuration for both TLS carriers (DESIGN.md sections 6.4, 11).
+//! Legacy rustls trust/configuration helpers and PEM parsing.
 //!
-//! DESIGN.md section 11 keeps the outer TLS in front of the deployment and requires
-//! it to retain certificate verification and forward secrecy. A deployment that
-//! terminates with its own CA — the ordinary shape behind a private nginx — is
-//! unreachable while the node trusts only the public roots, and R14 left exactly
-//! that gap: the HTTPS carrier already accepted an extra root while the WebSocket
-//! carrier had no root input at all.
+//! Since the wreq integration the outer HTTP/WSS carriers use the shared
+//! `browser_tls` construction: explicit Mozilla full DER roots 1.0.11 plus
+//! configured extra CAs. The rustls APIs below remain for compatibility and
+//! existing TLS-only diagnostics; they are not the production carrier config.
 //!
-//! This module holds the single place that turns the configured PEM CA files into
-//! trust material, and the single place that builds the explicit rustls
-//! `ClientConfig` the WebSocket carrier's `Connector::Rustls` needs. Both carriers
-//! keep hostname, expiry and chain verification: nothing here can turn a check off,
-//! and there is no API that accepts an "insecure" flag.
-//!
-//! # Trust sets, stated exactly
-//!
-//! * HTTPS (`reqwest`): the compiled public roots (`rustls-tls-webpki-roots`) plus
-//!   every configured extra CA, added with `add_root_certificate`. This is the
-//!   R14-verified construction and is unchanged.
-//! * WSS (explicit `rustls::ClientConfig`): the **same compiled public roots** plus
-//!   the same configured extra CA files, so the two carriers' anchor sets are equal
-//!   for every configuration — with no extra CA and with one.
-//!
-//! The compiled base is [`webpki_roots::TLS_SERVER_ROOTS`]. `crates/wsnet-node/Cargo.toml`
-//! pins `webpki-roots = "=1.0.9"`, the version `Cargo.lock` already carried through
-//! `hyper-rustls`; the workspace's `webpki-roots = "0.26"` line is the same crate's
-//! semver-trick shim (`pub use parent::TLS_SERVER_ROOTS` over `parent = 1`), so the
-//! graph still holds exactly one Mozilla snapshot. Nothing is read from the host's
-//! `/etc/ssl` bundles any more, and there is no branch that can quietly shrink the
-//! store: an extra CA that cannot be added is a construction error.
-
 use std::sync::Arc;
 
 use base64::engine::general_purpose::STANDARD;
@@ -100,7 +75,7 @@ impl TrustConfig {
         Ok(out)
     }
 
-    /// Builds the rustls client configuration the WSS carrier's connector uses.
+    /// Builds the legacy rustls client configuration for diagnostics.
     ///
     /// The `ServerName` is still applied by the connector from the request URL, so
     /// hostname and expiry verification happen exactly as they do for HTTPS.
@@ -110,18 +85,9 @@ impl TrustConfig {
     }
 }
 
-/// Builds one rustls client configuration: the compiled public roots plus `extra_der`.
-///
-/// The base is [`webpki_roots::TLS_SERVER_ROOTS`] — the same Mozilla set `reqwest`'s
-/// `rustls-tls-webpki-roots` feature compiles into the HTTPS carrier — and every
-/// configured extra CA is *added* to it, never substituted for it. That is what makes
-/// the WebSocket and HTTPS carriers agree on their anchors in both the empty and the
-/// non-empty `transport.extra_ca_files` case.
-///
-/// Public and bounded on purpose: this is the *same* construction the WebSocket
-/// carrier uses, so the env-required public TLS probe can drive a TLS-only handshake
-/// through the production trust path instead of through a standalone command-line
-/// client that would not prove anything about the node's own config.
+/// Builds the legacy rustls diagnostic configuration from its original compiled
+/// public roots plus `extra_der`. Production outer HTTP/WSS use `browser_tls`'s
+/// full-DER store instead; this compatibility API cannot certify wreq TLS.
 pub fn client_config(extra_der: Vec<Vec<u8>>) -> Result<Arc<ClientConfig>, NodeError> {
     let mut roots = RootCertStore {
         roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
@@ -152,7 +118,7 @@ pub fn client_config(extra_der: Vec<Vec<u8>>) -> Result<Arc<ClientConfig>, NodeE
     Ok(Arc::new(config))
 }
 
-/// The number of compiled Mozilla roots every trust configuration starts from.
+/// The number of compiled Mozilla roots in the legacy rustls configuration.
 ///
 /// Exposed so a gate can assert that the base set is real rather than an empty
 /// placeholder, without reaching into rustls' internals from the test side.

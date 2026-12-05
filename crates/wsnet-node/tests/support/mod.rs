@@ -46,6 +46,8 @@ pub struct StubConfig {
     pub hello_ok: bool,
     /// Whether the `AuthOk` MAC is computed correctly.
     pub authok_ok: bool,
+    /// Authenticated lifetime offered to the Node, independently of carrier EOF.
+    pub auth_ttl_secs: i64,
     /// Whether the stub sends a `PeerList` at all.
     pub peer_list: bool,
     /// The `(node, service)` pairs the stub advertises in its `PeerList`.
@@ -83,6 +85,7 @@ impl Default for StubConfig {
             psk: Psk::from_bytes([0x42; 32]),
             hello_ok: true,
             authok_ok: true,
+            auth_ttl_secs: 600,
             peer_list: false,
             services: Vec::new(),
             echo: true,
@@ -330,7 +333,7 @@ async fn serve_connection(
         session_epoch: fresh_epoch(),
         attempt_id: auth.attempt_id,
         server_nonce: fresh_nonce(),
-        expires_at: auth.ts + 600,
+        expires_at: auth.ts + config.auth_ttl_secs,
         capabilities: auth.capabilities.clone(),
     };
     let mut ok_mac = authok_mac(&config.psk, &auth_mac, &authok);

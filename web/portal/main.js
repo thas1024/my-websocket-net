@@ -247,10 +247,6 @@ function serviceProblem(list) {
 let core = null; // the wasm module namespace
 async function loadCore() {
   try {
-    const mod = await import('./pkg-web/wsnet_web.js');
-    await mod.default();
-    core = mod;
-    log('wasm 核心已加载');
     // The sources are layered rather than tried in turn, because they answer
     // different questions: the origin says *where the Hub is*, the fragment says
     // *who this browser is*, `/bootstrap.json` says both (loopback `wsnet
@@ -285,11 +281,17 @@ async function loadCore() {
       cfg.source =
         cfg.source || (hash ? '引导链接' : served ? 'wsnet portal' : '本页面');
       fillForm(cfg);
-      // The first `refreshPeers()` runs at module load, before this function has
-      // filled the key in, so it reports the "no key" 404. Ask again now that the
-      // page actually holds one — otherwise a reload looks like the key did not
-      // take effect for five seconds.
-      if (cfg.gateKey) refreshPeers();
+    }
+    // Bootstrap credentials before the single initial request. Waiting for wasm
+    // first used to leave an unauthenticated request followed by a delayed
+    // duplicate inside the capture window. The list also works without wasm.
+    // A slow management response must not hold up the session handshake.
+    refreshPeers();
+    const mod = await import('./pkg-web/wsnet_web.js');
+    await mod.default();
+    core = mod;
+    log('wasm 核心已加载');
+    if (cfg.hubUrl || cfg.psk || cfg.gateKey) {
       if (cfg.hubUrl && cfg.psk) {
         rememberConfig(cfg);
         // Ask the extension before connecting: if it already holds a session for
@@ -1188,12 +1190,8 @@ $('join-generate').addEventListener('click', () => {
   $('join-state').textContent = '已生成——可以改，然后提交申请';
 });
 $('join-btn').addEventListener('click', askToJoin);
-// A page that already has a key stored is about to be handed it by `loadCore()`,
-// which asks again the moment the field is filled. Asking now, with the field
-// still empty, prints the "no key" 404 for a page that does have one — the exact
-// message that reads as "the reload did not take". Ungated Hubs store no key, so
-// they still get an immediate answer here.
-if (!rememberedConfig()?.gateKey) refreshPeers();
+// `loadCore()` fills bootstrap credentials and performs the initial refresh
+// before importing wasm, for gated and ungated Hubs alike.
 
 /// A-5 / R2: whether this poll tick may emit a C>S request.
 ///
@@ -1205,8 +1203,8 @@ if (!rememberedConfig()?.gateKey) refreshPeers();
 ///
 /// The timer itself is deliberately kept. Only the request is gated, so the
 /// table starts refreshing again as soon as the phase returns to Active. The
-/// one-shot refreshes at module load, in `loadCore()` and on a pasted key are
-/// unchanged, so opening the page still shows the node list once.
+/// single initialization refresh in `loadCore()` and explicit key changes
+/// still show the node list without starting periodic Idle traffic.
 ///
 /// Three cases:
 ///   - no live session (`link` / `client` absent): nothing is flowing, so the

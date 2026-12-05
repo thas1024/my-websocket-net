@@ -820,6 +820,8 @@ pub struct Hub {
     auth_attempts: AtomicUsize,
     opens_received: AtomicUsize,
     task_counters: Arc<HubTaskCounters>,
+    /// Wakes the existing supervisor for a bounded pending Pong, without a new task.
+    pong_retry: Arc<tokio::sync::Notify>,
     guards: Arc<DosGuards>,
     /// R13's entry-resource boundary: the process-wide one by default, so every
     /// Hub and listener in this process shares the same caps.
@@ -1145,6 +1147,7 @@ impl Hub {
             auth_attempts: AtomicUsize::new(0),
             opens_received: AtomicUsize::new(0),
             task_counters: Arc::new(HubTaskCounters::default()),
+            pong_retry: Arc::new(tokio::sync::Notify::new()),
             guards: Arc::new(DosGuards::with_source_cap(limits.max_source_buckets)),
             admission,
             failure_page,
@@ -1964,15 +1967,37 @@ impl Hub {
     /// deadline exists for.
     async fn supervise_recovery(hub: std::sync::Weak<Self>) {
         let period = Duration::from_millis(RECOVERY_SUPERVISOR_INTERVAL_MS);
+        let Some(notify) = hub.upgrade().map(|hub| Arc::clone(&hub.pong_retry)) else {
+            return;
+        };
+        let mut recovery = tokio::time::interval_at(tokio::time::Instant::now() + period, period);
+        recovery.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut retry_at = None;
         loop {
-            tokio::time::sleep(period).await;
+            let recovery_due = tokio::select! {
+                _ = recovery.tick() => true,
+                _ = notify.notified() => false,
+                _ = async {
+                    match retry_at {
+                        Some(at) => tokio::time::sleep_until(at).await,
+                        None => std::future::pending::<()>().await,
+                    }
+                } => false,
+            };
             let Some(hub) = hub.upgrade() else {
                 // The Hub is gone; so is everything this task could act on.
                 return;
             };
-            hub.reap_candidate_groups();
+            if recovery_due {
+                hub.reap_candidate_groups();
+            }
+            let mut pending = false;
             for entry in hub.sessions.snapshot() {
+                pending |= entry.retry_pending_pong();
                 if entry.is_closed() {
+                    continue;
+                }
+                if !recovery_due {
                     continue;
                 }
                 // §7.5's coalesced `Progress`, on the Hub's own tick: the Hub's
@@ -1991,6 +2016,7 @@ impl Hub {
                 entry.resume_stalled_streams();
                 hub.fail_unrecoverable_streams(&entry);
             }
+            retry_at = pending.then(|| tokio::time::Instant::now() + Duration::from_millis(5));
         }
     }
 
@@ -2395,12 +2421,32 @@ impl Hub {
             }
             group.candidates.insert(fields.attempt_id, session_id);
         }
+        // V3-6 fix (2026-11-27, user-authorized): the session lifetime must not
+        // form a stable, externally observable reconnection period. A fixed TTL
+        // made five successive session-level reconnects land 901–902 s apart
+        // (jitter < 0.2%), i.e. a passive observer could predict the cycle.
+        // Draw each session's absolute expiry deadline uniformly from
+        // [450, 1350] s (±50% around the 900 s nominal). This changes only the
+        // signed expires_at field of AuthOk — every downstream deadline,
+        // capability and MAC is derived from this one value, so authentication
+        // integrity is preserved. DEFAULT_SESSION_TTL_SECS stays the documented
+        // nominal; neither the two 250 ms driver periods nor the 20 s keepalive
+        // phase gate are touched. See tmp/r8-work/v3-6-reconnect-finding.md and
+        // v3-6-jitter-feasibility.md for the measurement and sizing study.
+        let ttl_secs = {
+            use rand::Rng as _;
+            // ±50% around the configured/nominal TTL (900 s by default →
+            // [450, 1350] s). Keeping the field as the centre preserves its
+            // meaning and any future configuration knob.
+            let nominal = self.session_ttl_secs;
+            rand::thread_rng().gen_range(nominal / 2..=nominal * 3 / 2)
+        };
         let authok = AuthOkFields {
             session_id,
             session_epoch,
             attempt_id: fields.attempt_id,
             server_nonce: fresh_nonce(),
-            expires_at: now.wall_secs + self.session_ttl_secs,
+            expires_at: now.wall_secs + ttl_secs,
             capabilities,
         };
         let mac = authok_mac(&psk, &auth_mac, &authok);
@@ -2857,8 +2903,8 @@ impl Hub {
                 }
             }
             Event::Ping => {
-                if entry.handle.send_pong().is_err() {
-                    tracing::debug!(session = %hex::encode(entry.session_id), "cannot answer Ping");
+                if entry.answer_ping() {
+                    self.pong_retry.notify_one();
                 }
             }
             Event::LiabilityPing(fields) => self.on_liability_ping(entry, fields),
@@ -4286,6 +4332,65 @@ mod tests {
             )
             .expect("the record must seal under the session keys")
         }
+    }
+
+    #[tokio::test]
+    async fn refused_pong_survives_until_real_staging_owners_release() {
+        let hub = Arc::new(hub_with(vec![], vec![]));
+        let segment = SessionSegment::establish(&hub, [0xa1; 16], [0xa2; 16], [0xa3; 32]);
+        segment.entry.handle.set_state(SessionState::Ready);
+        let mut downlink = segment.entry.downlink.subscribe();
+        let mut owners = Vec::new();
+        for _ in 0..wsnet_session::liability::ORDINARY_CONTROL_RESERVE_SLOTS {
+            segment.entry.handle.send_pong().unwrap();
+            segment.entry.flush_outbound();
+            owners.push(downlink.try_recv().unwrap());
+        }
+        let supervisor = tokio::spawn(Hub::supervise_recovery(Arc::downgrade(&hub)));
+        hub.on_session_event(&segment.entry, wsnet_session::SessionEvent::Ping);
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        assert!(downlink.try_recv().is_err(), "no owner has released a slot");
+        drop(owners);
+        let answer = tokio::time::timeout(Duration::from_millis(100), downlink.recv()).await;
+        supervisor.abort();
+        let _ = supervisor.await;
+        let answer = answer
+            .expect("the original Ping must survive staging refusal without another request")
+            .unwrap();
+        let direction = Direction::ServerToClient;
+        let opened = wsnet_crypto::open(
+            segment.keys.message_key(direction),
+            &segment.ctx,
+            direction,
+            answer.as_bytes(),
+        )
+        .unwrap();
+        assert_eq!(
+            Record::decode(&opened.plaintext).unwrap().kind,
+            MessageKind::Pong
+        );
+        drop(answer);
+        assert_eq!(
+            segment
+                .entry
+                .handle
+                .liability_ownership_snapshot()
+                .staged_ordinary_control_instances,
+            0
+        );
+
+        // Closing while admission is blocked must discard the retained intent.
+        let mut owners = Vec::new();
+        for _ in 0..wsnet_session::liability::ORDINARY_CONTROL_RESERVE_SLOTS {
+            segment.entry.handle.send_pong().unwrap();
+            segment.entry.flush_outbound();
+            owners.push(downlink.try_recv().unwrap());
+        }
+        hub.on_session_event(&segment.entry, wsnet_session::SessionEvent::Ping);
+        segment.entry.closed.store(true, Ordering::SeqCst);
+        drop(owners);
+        assert!(!segment.entry.retry_pending_pong());
+        assert!(downlink.try_recv().is_err());
     }
 
     #[test]

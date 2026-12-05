@@ -226,11 +226,13 @@ fn c1_both_idle_stops_every_liability_round_for_a_full_idle_window() {
         "the session layer must stay completely quiet while Idle"
     );
     assert!(!expired, "with no outstanding round there is no expiry to hit");
-    assert!(
-        IDLE_ENTER_MS >= PROOF_DUE_MS,
-        "the idle entry window must be longer than one proof due period, or a \
-         session could enter Idle with a round still outstanding"
-    );
+    const {
+        assert!(
+            IDLE_ENTER_MS >= PROOF_DUE_MS,
+            "the idle entry window must be longer than one proof due period, or a \
+             session could enter Idle with a round still outstanding"
+        );
+    }
 }
 
 /// C2 — Active phase keeps the frozen 2 s due / 12 s expiry, untouched by R2.

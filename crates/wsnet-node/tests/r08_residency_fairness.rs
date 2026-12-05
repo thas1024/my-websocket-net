@@ -348,18 +348,14 @@ async fn socks_connect_when_admitted(
                 last_refusal = Some(error);
                 assert!(
                     tokio::time::Instant::now() < deadline,
-                    "the {label} flow was never admitted inside the bounded budget: {:?}",
-                    last_refusal
+                    "the {label} flow was never admitted inside the bounded budget: {last_refusal:?}"
                 );
                 tokio::time::sleep(Duration::from_millis(200 * attempt as u64)).await;
             }
             Err(error) => panic!("the {label} flow must be openable: {error:?}"),
         }
     }
-    panic!(
-        "the {label} flow was still refused after {ATTEMPTS} bounded attempts: {:?}",
-        last_refusal
-    )
+    panic!("the {label} flow was still refused after {ATTEMPTS} bounded attempts: {last_refusal:?}")
 }
 
 /// A real TCP target that echoes every byte it reads and counts what it read.

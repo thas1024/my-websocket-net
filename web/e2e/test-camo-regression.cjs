@@ -20,6 +20,7 @@
 //  12. UA-CH trio present, version matches the UA                 (R1-b)
 //  12c. no connection-specific headers on any request              (h2)
 //  14. the 401 challenge names no product                         (R1-c)
+//  16. carrier fetch context is same-origin, distinct from navigation
 //  15. the /enter 303 fragment is a short-lived ticket, not the raw
 //      deployment gate key                                       (R1-d)
 //   4. idle-window max_idle ≥ 10 s                              (C3.1 / R2)
@@ -462,6 +463,24 @@ function start_mitm(hubPort) {
     );
     check('7. dest=document always rides mode=navigate', badFetch.length === 0,
       badFetch.length > 0 ? `${badFetch.length} document request(s) without mode=navigate` : '');
+
+    // API fetches have an empty destination and do not claim user navigation.
+    // Only POST sends Origin; an origin-only referrer carries no private URL.
+    const apiRequests = requests.filter(r => !r.headers.some(([n, v]) =>
+      n === 'sec-fetch-dest' && ['document', 'style', 'script', 'image'].includes(v)));
+    const badContext = apiRequests.filter(r => {
+      const headers = new Map(r.headers);
+      const origin = new URL('https://' + headers.get('host')).origin;
+      return headers.get('sec-fetch-dest') !== '' ||
+        headers.get('sec-fetch-mode') !== 'cors' ||
+        headers.get('sec-fetch-site') !== 'same-origin' ||
+        !headers.has('accept-language') || headers.get('referer') !== origin + '/' ||
+        (r.method === 'POST' ? headers.get('origin') !== origin : headers.has('origin')) ||
+        headers.has('sec-fetch-user') || headers.has('upgrade-insecure-requests');
+    });
+    check('16. API requests carry a consistent same-origin fetch context',
+      apiRequests.length > 0 && badContext.length === 0,
+      `${apiRequests.length} API request(s), ${badContext.length} invalid context(s)`);
 
     // Assertion 8 (C2.3, client side): the jar minted on the shell is replayed
     // on later requests, and the bindproof rides along as a second pair — no

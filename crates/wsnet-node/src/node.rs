@@ -32,8 +32,8 @@ use wsnet_operation::OperationError;
 use wsnet_protocol::CanonError;
 use wsnet_routing::{Destination, Proto};
 use wsnet_session::{
-    fresh_attempt_id, fresh_session_id, HandshakeError, IDLE_PING_MAX_SECS, IDLE_PING_MIN_SECS,
-    LiabilityPhase, MessageError, OpenStatus, ServiceRegistration, SessionError, SessionState,
+    fresh_attempt_id, fresh_session_id, HandshakeError, LiabilityPhase, MessageError, OpenStatus,
+    ServiceRegistration, SessionError, SessionState, IDLE_PING_MAX_SECS, IDLE_PING_MIN_SECS,
     SUPPORTED_CAPABILITIES,
 };
 use wsnet_socks::{
@@ -812,6 +812,7 @@ impl NodeRuntime {
                             Duration::from_secs(KEEPALIVE_INTERVAL_SECS)
                         };
                         tokio::select! {
+                            _ = session.wait_closed() => break,
                             _ = directory_changed.notified() => {
                                 runtime.reconcile_forwards(&hub_id);
                                 continue;
@@ -827,7 +828,9 @@ impl NodeRuntime {
                         if session.state() == SessionState::Closed {
                             break;
                         }
-                        if idle {
+                        // The phase can change during the wait. In particular,
+                        // the initial Active timer can wake after natural Idle.
+                        if session.liability_phase() == LiabilityPhase::Idle {
                             continue;
                         }
                         if let Err(error) = session.health_check().await {

@@ -35,8 +35,8 @@ use crate::instant::Instant;
 use bytes::Bytes;
 use tokio::sync::{mpsc, watch};
 
-use wsnet_limits::{ReplayError, ReplayWindow};
 use wsnet_crypto::{open, Direction, EnvelopeContext, EnvelopeError, PacketNoError, SessionKeys};
+use wsnet_limits::{ReplayError, ReplayWindow};
 use wsnet_limits::{
     AEAD_TAG_LEN, CONTROL_QUEUE_BYTES, ENVELOPE_HEADER_LEN, FLOW_WINDOW_BYTES, MAX_CARRIER_RECORD,
     MAX_IN_FLIGHT_RECORDS, MAX_RECORD_PLAINTEXT, MAX_STREAMS_PER_SESSION, MAX_TCP_PAYLOAD,
@@ -2116,6 +2116,7 @@ impl Outbound {
     pub fn into_payload(self) -> OutboundPayload {
         let Outbound {
             envelope,
+            provenance,
             prepared,
             _permit,
             _liability,
@@ -2126,6 +2127,7 @@ impl Outbound {
             None => Bytes::from(envelope),
         };
         OutboundPayload {
+            control: provenance.lane().is_none(),
             bytes: Bytes::from_owner(OwnedPayloadOwner {
                 bytes,
                 _permit,
@@ -2225,9 +2227,16 @@ pub struct PreparedOutbound {
 #[derive(Clone, Debug)]
 pub struct OutboundPayload {
     bytes: Bytes,
+    control: bool,
 }
 
 impl OutboundPayload {
+    /// Whether all source records belong to the engine's true control lane.
+    /// Ordered business remains business even when its wire payload is small.
+    pub fn is_control(&self) -> bool {
+        self.control
+    }
+
     /// Immutable wire bytes. Keep this payload alive for as long as any copied
     /// carrier buffer derived from it remains queued or in flight.
     pub fn as_bytes(&self) -> &[u8] {
@@ -2253,6 +2262,7 @@ impl OutboundPayload {
     /// owners until this encoded buffer's final clone is dropped.
     pub fn encoded(bytes: Vec<u8>, holds: Vec<Self>) -> Self {
         Self {
+            control: !holds.is_empty() && holds.iter().all(Self::is_control),
             bytes: Bytes::from_owner(EncodedPayloadOwner {
                 bytes,
                 _holds: holds,
@@ -2315,6 +2325,7 @@ impl PreparedOutbound {
     pub fn into_payload(self) -> OutboundPayload {
         let bytes = self.instance.bytes().clone();
         OutboundPayload {
+            control: self.provenance.lane().is_none(),
             bytes: Bytes::from_owner(OwnedPayloadOwner {
                 bytes,
                 _permit: self._permit,
@@ -4049,21 +4060,21 @@ impl SessionHandle {
         payload: Vec<u8>,
     ) -> Result<(), SessionError> {
         let plaintext = self.encode_record(kind, metadata, payload)?;
-        let permit = self.reserve(kind, sealed_envelope_len(plaintext.len()))?;
+        let predicted_len = sealed_envelope_len(plaintext.len());
+        let permit = self.reserve(kind, predicted_len)?;
+        // Refuse ordinary staging before allocating the irreversible nonce.
+        // Open retains its existing business admission and 32-stream window.
+        let liability = if is_bulk(kind) || kind == MessageKind::Open {
+            None
+        } else {
+            Some(self.stage_ordinary_control(predicted_len)?)
+        };
         let envelope = self.inner.submission.seal_legacy(&plaintext)?;
         debug_assert_eq!(
             envelope.len(),
             sealed_envelope_len(plaintext.len()),
             "the queue charge must predict the real envelope"
         );
-        // `Open` is business stream admission, not ordinary session control.
-        // Keep its existing queue/flow semantics and the 32-stream logical window;
-        // only non-bulk control records participate in ordinary liability staging.
-        let liability = if is_bulk(kind) || kind == MessageKind::Open {
-            None
-        } else {
-            Some(self.stage_ordinary_control(envelope.len())?)
-        };
         // No stream: this entry point is for records that are not part of a stream's
         // byte stream (a handshake, a `Ping`, an `Open`), so there is nothing for
         // §7.5's rotation to be fair about. Provenance is explicitly LEGACY: this
@@ -4263,13 +4274,15 @@ impl SessionHandle {
         // Same ordering rule as the business producers (E2): charge the queue first,
         // so a refusal does not burn the control instance's packet number.
         let permit = self.reserve(kind, sealed_envelope_len(plaintext.len()))?;
+        // Ordinary staging is also fallible: reserve it before sealing, just like
+        // the legacy control path. The RAII lease is returned on preparation error.
+        let liability = Some(self.stage_ordinary_control(sealed_envelope_len(plaintext.len()))?);
         let prepared = self.inner.submission.prepare_control(&plaintext)?;
         debug_assert_eq!(
             prepared.bytes().len(),
             sealed_envelope_len(plaintext.len()),
             "the queue charge must predict the real envelope"
         );
-        let liability = Some(self.stage_ordinary_control(prepared.bytes().len())?);
         self.enqueue_with(
             kind,
             Vec::new(),
@@ -5217,7 +5230,8 @@ impl SessionHandle {
         // Recorded before the send so the measurement includes the queueing time a
         // saturated carrier would add — that delay is part of this session's actual
         // round trip, and excluding it would understate the timeout.
-        *self.inner.ping_sent_at.lock().expect("ping mutex") = Some(Instant::now());
+        let mut sent = self.inner.ping_sent_at.lock().expect("ping mutex");
+        let sent_at = Instant::now();
         self.send_control(MessageKind::Ping, crate::message::empty_metadata())?;
         // §7.5's deadline is about a control record reaching the peer, so the
         // enqueue instant is taken only once the control lane really accepted it.
@@ -5226,6 +5240,10 @@ impl SessionHandle {
             .ping_enqueued_at
             .lock()
             .expect("ping enqueue mutex") = Some(Instant::now());
+        // Publish the sample only for an admitted Ping. Keeping the lock across
+        // admission also prevents a concurrent Pong from consuming a half-written
+        // measurement; a refusal preserves any earlier outstanding round trip.
+        *sent = Some(sent_at);
         Ok(())
     }
 
@@ -6253,18 +6271,13 @@ impl SessionHandle {
                 admission.push(SessionEvent::LiabilityProofUnavailable);
             }
             PongFields::Commit(commit) => {
-                // An unsolicited/batch Pong must not pollute the round-trip
-                // sample: only a COMMIT echoing the current challenge is this
-                // round's answer.
-                let (verdict, challenge_matched, now) = {
+                // This answers a typed proof challenge, never the independent
+                // legacy Ping measured by note_pong. Applying the proof must not
+                // claim that a different, possibly withheld Ping reached the peer.
+                let (verdict, now) = {
                     let mut rt = self.inner.liability.lock().expect("liability mutex");
                     let now = rt.now_ms();
                     let epoch = rt.epoch;
-                    let challenge_matched = rt
-                        .proof
-                        .current_meta()
-                        .map(|(_, challenge, _, _)| challenge == commit.challenge)
-                        .unwrap_or(false);
                     let verdict = rt.receiver.on_commit(now, epoch, &commit);
                     if matches!(verdict, CommitVerdict::Applied { .. }) {
                         // The receiver already applied atomically; the proof
@@ -6278,11 +6291,8 @@ impl SessionHandle {
                             commit.cut,
                         );
                     }
-                    (verdict, challenge_matched, now)
+                    (verdict, now)
                 };
-                if challenge_matched {
-                    self.note_pong();
-                }
                 admission.push(SessionEvent::LiabilityPong(PongFields::Commit(commit)));
                 match verdict {
                     CommitVerdict::Applied { round, cut } => {
@@ -6801,11 +6811,7 @@ impl SessionHandle {
     /// Reset". Without this the receiver simply waits, and because the design
     /// never retransmits on demand, a record lost by a carrier leaves the
     /// application hanging instead of failing.
-    pub fn stalled_streams(
-        &self,
-        now: Instant,
-        timeout: std::time::Duration,
-    ) -> Vec<u64> {
+    pub fn stalled_streams(&self, now: Instant, timeout: std::time::Duration) -> Vec<u64> {
         let streams = self.inner.streams.lock().expect("streams mutex");
         streams
             .iter()
@@ -7038,14 +7044,16 @@ impl SessionHandle {
                     // reader waiting on a stream whose peer clearly disagrees about the
                     // bytes, and logging it would hide the disagreement from the
                     // application.
-                    Err(error @ SessionError::Stream(
-                        StreamError::ConflictingOverlap { .. }
-                        | StreamError::ReorderOverflow { .. }
-                        | StreamError::TooManyBlocks { .. }
-                        | StreamError::TooFarAhead { .. }
-                        | StreamError::OffsetOverflow
-                        | StreamError::CreditExceeded { .. },
-                    )) => {
+                    Err(
+                        error @ SessionError::Stream(
+                            StreamError::ConflictingOverlap { .. }
+                            | StreamError::ReorderOverflow { .. }
+                            | StreamError::TooManyBlocks { .. }
+                            | StreamError::TooFarAhead { .. }
+                            | StreamError::OffsetOverflow
+                            | StreamError::CreditExceeded { .. },
+                        ),
+                    ) => {
                         if std::env::var_os("WSNET_A1_CLOSE_DIAG").is_some() {
                             eprintln!("A1_TERMINAL event=stream_error node={} side={:?} sid={:?} stream={stream_id} error={error:?} progress={:?} at={:?}", self.inner.config.node_id, self.inner.config.side, self.inner.config.session_id, self.progress_fields(stream_id), Instant::now());
                         }
@@ -7268,6 +7276,109 @@ mod tests {
     use super::*;
     use wsnet_crypto::Psk;
     use wsnet_protocol::PROTOCOL_VERSION;
+
+    #[test]
+    fn a_refused_ping_does_not_create_a_round_trip_sample() {
+        let mut node = Session::new(node_config(), keys());
+        let mut hub = Session::new(hub_config(), keys());
+        let mut owners = Vec::new();
+        for _ in 0..crate::liability::ORDINARY_CONTROL_RESERVE_SLOTS {
+            node.handle
+                .send_control(MessageKind::Ping, crate::message::empty_metadata())
+                .unwrap();
+            owners.push(node.outbound.try_recv().unwrap().into_payload());
+        }
+        assert!(matches!(
+            node.handle.send_ping(),
+            Err(SessionError::ControlStagingFull(_))
+        ));
+        assert!(node.handle.ping_enqueued_at().is_none());
+        hub.handle.send_pong().unwrap();
+        let pong = hub.outbound.try_recv().unwrap();
+        assert!(node.handle.feed_lossy(pong.as_bytes()));
+        assert_eq!(node.handle.rtt_samples(), 0);
+        assert!(node.handle.pong_observed_at().is_none());
+        drop(owners);
+        node.handle.send_ping().unwrap();
+        assert!(node.handle.ping_enqueued_at().is_some());
+    }
+
+    #[test]
+    fn a_proof_commit_cannot_complete_an_unanswered_legacy_round_trip() {
+        let mut node = Session::new(node_config(), keys());
+        let mut hub = Session::new(hub_config(), keys());
+        let caps = crate::liability::LIABILITY_REQUIRED_CAPABILITIES
+            .iter()
+            .map(|cap| (*cap).to_string())
+            .collect::<Vec<_>>();
+        assert!(node.handle.liability_activate(caps.clone(), caps.clone()));
+        assert!(hub.handle.liability_activate(caps.clone(), caps));
+        node.handle.send_ping().unwrap();
+        let unanswered = node.outbound.try_recv().unwrap();
+        let challenge = node
+            .handle
+            .liability_issue_round(0, IssueKind::Prompt)
+            .unwrap();
+        let typed_ping = node.outbound.try_recv().unwrap();
+        assert!(hub.handle.feed_lossy(typed_ping.as_bytes()));
+        let received = std::iter::from_fn(|| hub.events.try_recv().ok())
+            .find_map(|event| match event {
+                SessionEvent::LiabilityPing(fields) => Some(fields),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(received, challenge);
+        hub.handle.liability_service_attestor(0, &received).unwrap();
+        while let Ok(envelope) = hub.outbound.try_recv() {
+            assert!(node.handle.feed_lossy(envelope.as_bytes()));
+        }
+        assert_eq!(node.handle.liability_counters().completed_rounds, 1);
+        assert_eq!(
+            node.handle.rtt_samples(),
+            0,
+            "proof is a different Ping's answer"
+        );
+        assert!(node.handle.pong_observed_at().is_none());
+        assert!(hub.handle.feed_lossy(unanswered.as_bytes()));
+        hub.handle.send_pong().unwrap();
+        let pong = hub.outbound.try_recv().unwrap();
+        assert!(node.handle.feed_lossy(pong.as_bytes()));
+        assert_eq!(node.handle.rtt_samples(), 1);
+        assert!(node.handle.pong_observed_at().is_some());
+    }
+
+    #[test]
+    fn carrier_payload_preserves_control_and_all_ordered_business_lanes() {
+        let mut controls = Vec::new();
+        for kind in [MessageKind::Ping, MessageKind::Pong] {
+            let mut outbound = Outbound::tagged(1, false);
+            outbound.provenance = OutboundProvenance::legacy(kind);
+            let payload = outbound.into_payload();
+            assert!(payload.is_control());
+            controls.push(payload);
+        }
+        assert!(OutboundPayload::encoded(vec![1], controls.clone()).is_control());
+        assert!(!OutboundPayload::encoded(vec![1], Vec::new()).is_control());
+        for kind in [
+            MessageKind::Data,
+            MessageKind::Datagram,
+            MessageKind::Fin,
+            MessageKind::OpenResult,
+            MessageKind::Ready,
+        ] {
+            let mut outbound = Outbound::tagged(2, false);
+            outbound.provenance = OutboundProvenance::legacy(kind);
+            let payload = outbound.into_payload();
+            assert!(
+                !payload.is_control(),
+                "{kind:?} must keep business ordering"
+            );
+            assert!(!payload.clone().is_control());
+            let mut mixed = controls.clone();
+            mixed.push(payload);
+            assert!(!OutboundPayload::encoded(vec![1, 2], mixed).is_control());
+        }
+    }
 
     fn psk() -> Psk {
         Psk::from_bytes([0x21; 32])
@@ -9359,6 +9470,77 @@ mod tests {
             before_fin,
             "a refused Fin must not burn a packet_no either"
         );
+    }
+
+    #[test]
+    fn refused_typed_control_preserves_packet_number() {
+        let mut session = Session::new(node_config(), keys());
+        let handle = session.handle.clone();
+        let mut owners = Vec::new();
+        for _ in 0..crate::liability::ORDINARY_CONTROL_RESERVE_SLOTS {
+            handle
+                .send_control_typed(
+                    MessageKind::Ping,
+                    crate::message::empty_metadata(),
+                    Vec::new(),
+                    None,
+                )
+                .unwrap();
+            owners.push(session.outbound.try_recv().unwrap());
+        }
+        let before = handle.next_packet_no();
+        for _ in 0..20 {
+            assert!(matches!(
+                handle.send_control_typed(
+                    MessageKind::Ping,
+                    crate::message::empty_metadata(),
+                    Vec::new(),
+                    None,
+                ),
+                Err(SessionError::ControlStagingFull(_))
+            ));
+        }
+        assert_eq!(
+            handle.next_packet_no(),
+            before,
+            "refusal must precede sealing"
+        );
+        drop(owners);
+        handle
+            .send_control_typed(
+                MessageKind::Ping,
+                crate::message::empty_metadata(),
+                Vec::new(),
+                None,
+            )
+            .unwrap();
+        assert_eq!(handle.next_packet_no(), before.map(|number| number + 1));
+    }
+
+    #[test]
+    fn refused_legacy_control_preserves_packet_number() {
+        let mut session = Session::new(node_config(), keys());
+        let handle = session.handle.clone();
+        let mut owners = Vec::new();
+        for _ in 0..crate::liability::ORDINARY_CONTROL_RESERVE_SLOTS {
+            handle.send_pong().unwrap();
+            owners.push(session.outbound.try_recv().unwrap());
+        }
+        let before = handle.next_packet_no();
+        for _ in 0..20 {
+            assert!(matches!(
+                handle.send_pong(),
+                Err(SessionError::ControlStagingFull(_))
+            ));
+        }
+        assert_eq!(
+            handle.next_packet_no(),
+            before,
+            "refusal must precede sealing"
+        );
+        drop(owners);
+        handle.send_pong().unwrap();
+        assert_eq!(handle.next_packet_no(), before.map(|number| number + 1));
     }
 
     #[test]

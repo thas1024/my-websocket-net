@@ -1,0 +1,16 @@
+{
+  "project": "https://github.com/mingw-w64/mingw-w64",
+  "commit": "3e321bababb5ca5801ff733025739599d24dbb9e",
+  "path": "mingw-w64-libraries/winpthreads/src",
+  "original_sha256": {
+    "barrier.h": "8f703e5a0c8a3fd17756843a4eb528f6d6fd5e659f9c67262f9e7ce546e006a0",
+    "cond.h": "64a8ea302bf63cad196575ed3df949124d8f203560b313e8137b14499afe5266",
+    "misc.h": "ce60474e474433a9f1e0932c78d558a4ca45016be6717522dd17715ff64ff9d2",
+    "rwlock.c": "cab3da69bb8e2b3b1b568e60706096603fd73103ff0e18c13e72b150320fbe7c",
+    "rwlock.h": "4525da972d724fb1083c3e3606ed3eedbb588449ed6ce0e4fffd864778e88fb8",
+    "sem.h": "b76d537132675019d1da20cf379c81a143be446911153a3474a3192720085b61",
+    "thread.h": "749db3600700eea007a27b233afb496a0c14f9b279a724ca022666d42b92b68d",
+    "winpthreads-time.h": "1d8c2099ae42c208f8f5053b5b0fae5f31376446b9857e8e267bd358e7d441ec"
+  },
+  "patch": "rwl_ref holds rwl_global across lazy initialization and reference validation; removes separate rwlock_static_init, retains cond_locked for destroy. Unchanged invalid/destroyed-lock checks."
+}

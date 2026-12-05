@@ -301,23 +301,42 @@ destination = {{ type = "address", host = "127.0.0.1", port = {target_port} }}
 /// The whole carrier set works through a TLS front end when its CA is trusted.
 #[tokio::test]
 async fn the_carriers_work_through_a_tls_front_end() {
+    trusted_carrier(false).await;
+}
+
+/// Exercise the production wreq Upgrade, authentication and existing bounded
+/// tungstenite pump over TLS, rather than a rustls-only configuration probe.
+#[tokio::test]
+async fn the_websocket_carrier_works_through_a_tls_front_end() {
+    trusted_carrier(true).await;
+}
+
+async fn trusted_carrier(websocket: bool) {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     init_tracing();
-    let (_hub, front_port, target_port, key_path, scratch, certificate) = setup("trusted").await;
+    let label = if websocket { "trusted-wss" } else { "trusted" };
+    let (_hub, front_port, target_port, key_path, scratch, certificate) = setup(label).await;
     let key = toml_path(&key_path);
     let socks = free_port().await;
 
     let config = ClientConfig::from_toml(&client_toml(front_port, socks, target_port, &key))
         .expect("the client configuration must parse");
-    let factory = HttpTransportFactory::new()
-        .with_root_certificate(certificate.pem.as_bytes())
-        .expect("the front end's certificate must be usable as a root");
-    let node = Node::build(
-        config,
-        NodeOptions::default().with_transport(Arc::new(factory)),
-    )
-    .expect("the node must build");
+    let factory: Arc<dyn wsnet_node::TransportFactory> = if websocket {
+        Arc::new(
+            wsnet_node::WsTransportFactory::new()
+                .with_root_certificate(certificate.pem.as_bytes())
+                .expect("WSS root"),
+        )
+    } else {
+        Arc::new(
+            HttpTransportFactory::new()
+                .with_root_certificate(certificate.pem.as_bytes())
+                .expect("HTTPS root"),
+        )
+    };
+    let node = Node::build(config, NodeOptions::default().with_transport(factory))
+        .expect("the node must build");
     node.start().await.expect("the node must start through TLS");
     wait_until_ready(&node, "hub-a", "over https").await;
 
@@ -374,6 +393,70 @@ async fn an_untrusted_tls_front_end_is_refused() {
         "a refused handshake must not leave a session behind"
     );
 
+    node.shutdown();
+    let _ = std::fs::remove_file(&key_path);
+    let _ = std::fs::remove_dir(&scratch);
+}
+
+#[tokio::test]
+async fn wss_rejects_an_untrusted_ca() {
+    refused_identity(true, false).await;
+}
+
+#[tokio::test]
+async fn wss_rejects_a_trusted_ca_with_the_wrong_hostname() {
+    refused_identity(true, true).await;
+}
+
+#[tokio::test]
+async fn https_rejects_a_trusted_ca_with_the_wrong_hostname() {
+    refused_identity(false, true).await;
+}
+
+async fn refused_identity(websocket: bool, wrong_hostname: bool) {
+    let label = format!("refused-{websocket}-{wrong_hostname}");
+    let (_hub, front_port, target_port, key_path, scratch, certificate) = setup(&label).await;
+    let mut text = client_toml(
+        front_port,
+        free_port().await,
+        target_port,
+        &toml_path(&key_path),
+    );
+    if wrong_hostname {
+        text = text.replace("https://localhost:", "https://127.0.0.1:");
+    }
+    let factory: Arc<dyn wsnet_node::TransportFactory> = if websocket {
+        let factory = wsnet_node::WsTransportFactory::new();
+        Arc::new(if wrong_hostname {
+            factory
+                .with_root_certificate(certificate.pem.as_bytes())
+                .expect("valid CA")
+        } else {
+            factory
+        })
+    } else {
+        Arc::new(
+            HttpTransportFactory::new()
+                .with_root_certificate(certificate.pem.as_bytes())
+                .expect("valid CA"),
+        )
+    };
+    let node = Node::build(
+        ClientConfig::from_toml(&text).expect("config"),
+        NodeOptions::default().with_transport(factory),
+    )
+    .expect("node");
+    let started = timeout(Duration::from_secs(30), node.start())
+        .await
+        .expect("bounded refusal");
+    assert!(
+        started.is_err(),
+        "invalid TLS identity reached authenticated Ready"
+    );
+    assert!(
+        node.session("hub-a").is_none(),
+        "refusal retained a session"
+    );
     node.shutdown();
     let _ = std::fs::remove_file(&key_path);
     let _ = std::fs::remove_dir(&scratch);

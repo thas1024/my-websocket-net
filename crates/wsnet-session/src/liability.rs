@@ -1159,17 +1159,13 @@ impl DebtBook {
     }
 
     /// Observes an undelivered obligation: the **first** complete proof fixes a
-    /// full absolute window; later observations never move it. At/after the
-    /// deadline the old episode is expired first and a fresh observation is a new
-    /// episode, never a renewal.
+    /// full absolute window; later observations never move it. A due clock stays
+    /// pending for `tick` to report, and an expired clock stays failed. Only a
+    /// previously cleared obligation can start a new episode for the same stream.
     pub fn observe_debt(&mut self, stream_id: u64, now: u64, cut: u64) {
-        if let Some(clock) = self.clocks.get_mut(&stream_id) {
-            if !clock.expired && !clock.cleared {
-                if now < clock.deadline() {
-                    return;
-                }
-                clock.expired = true;
-                self.expired_total = self.expired_total.saturating_add(1);
+        if let Some(clock) = self.clocks.get(&stream_id) {
+            if !clock.cleared {
+                return;
             }
         }
         self.clocks.insert(

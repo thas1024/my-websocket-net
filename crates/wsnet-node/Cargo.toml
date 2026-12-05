@@ -22,18 +22,13 @@ wsnet-session.workspace = true
 tokio.workspace = true
 tokio-tungstenite.workspace = true
 reqwest.workspace = true
-# R15: the WebSocket carrier needs an explicit `Connector::Rustls` so it can trust
-# the same additional CA the HTTPS carrier does (DESIGN.md section 11). The same
-# workspace version and feature set was already a dev-dependency, so this moves an
-# existing edge rather than adding a crate, a version or a feature: `Cargo.lock` is
-# byte-identical.
+# Frozen, independently configured transport; no wreq-util presets.
+wreq = { version = "=0.15.3", default-features = false, features = ["stream"] }
+# Full certificates, explicitly shared by HTTP and WSS (no system fallback).
+webpki-root-certs = "=1.0.11"
+# Legacy rustls diagnostics and inbound TLS retain their original snapshot.
+# Outer HTTP/WSS carriers instead share the explicit full-DER store above.
 rustls.workspace = true
-# R15: the WebSocket carrier builds its own `rustls` root store, and that store must
-# start from the *same* compiled Mozilla set the HTTPS carrier's
-# `rustls-tls-webpki-roots` feature uses. `=1.0.9` is the version already in
-# `Cargo.lock` (through `hyper-rustls`), pinned exactly so no second snapshot can be
-# pulled in. The workspace's `webpki-roots = "0.26"` line is the same crate's
-# semver-trick shim, so both edges resolve to this one package.
 webpki-roots = "=1.0.9"
 futures-util.workspace = true
 bytes.workspace = true
@@ -70,3 +65,7 @@ sha2.workspace = true
 # test produce no output at all; this is what makes `RUST_LOG` work here.
 tracing-subscriber.workspace = true
 
+
+[build-dependencies]
+# Windows GNU: repair the isolated winpthreads lazy-rwlock initialization race.
+cc = "=1.4.7"
