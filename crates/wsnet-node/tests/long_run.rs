@@ -204,14 +204,11 @@ async fn socks_connect(proxy: std::net::SocketAddr, host: &str, port: u16) -> Tc
     stream
 }
 
-async fn wait_until_ready(node: &Arc<Node>, hub_id: &str) {
+async fn wait_until_ready(node: &Arc<Node>, hub_id: &str) -> [u8; 16] {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
     loop {
-        if node
-            .session(hub_id)
-            .is_some_and(|session| session.is_ready())
-        {
-            return;
+        if let Some(session) = node.session(hub_id).filter(|session| session.is_ready()) {
+            return session.engine_session_id();
         }
         assert!(
             tokio::time::Instant::now() < deadline,
@@ -415,7 +412,7 @@ target = "{target}"
     let exit_profiles = exit_config.transport.profiles.clone();
     let exit = Node::build(exit_config, NodeOptions::default()).expect("the exit node must build");
     exit.start().await.expect("the exit node must start");
-    wait_until_ready(&exit, HUB_ID).await;
+    let exit_id = wait_until_ready(&exit, HUB_ID).await;
 
     // --- the caller: a SOCKS5 proxy that reaches the exit's service ----------
     let caller_socks = free_port().await;
@@ -456,7 +453,22 @@ suffix = "wsnet"
     let caller =
         Node::build(caller_config, NodeOptions::default()).expect("the caller node must build");
     caller.start().await.expect("the caller must start");
-    wait_until_ready(&caller, HUB_ID).await;
+    let caller_id = wait_until_ready(&caller, HUB_ID).await;
+
+    // A newly authenticated replacement can also be Ready.
+    let check_sessions = |phase: &str| {
+        for (role, node, original) in [("caller", &caller, caller_id), ("exit", &exit, exit_id)] {
+            let current = node
+                .session(HUB_ID)
+                .unwrap_or_else(|| panic!("{role} lost its session {phase}"));
+            assert!(current.is_ready(), "{role} is not Ready {phase}");
+            assert_eq!(
+                current.engine_session_id(),
+                original,
+                "{role} replaced its session {phase}"
+            );
+        }
+    };
 
     let proxy = format!("127.0.0.1:{caller_socks}")
         .parse()
@@ -487,13 +499,7 @@ suffix = "wsnet"
         sent_hash, received_hash,
         "the bytes that came back are not the bytes that went out"
     );
-    assert!(
-        caller
-            .session(HUB_ID)
-            .is_some_and(|session| session.is_ready()),
-        "the caller's session must still be Ready after {} bytes",
-        bounds.total_bytes
-    );
+    check_sessions("after sustained transfer");
     println!(
         "sustained: {} MiB in {:.1}s ({:.2} MiB/s), sha256 {}",
         bounds.total_bytes / (1024 * 1024),
@@ -511,13 +517,7 @@ suffix = "wsnet"
     println!("idling for {:?} ...", bounds.idle);
     tokio::time::sleep(bounds.idle).await;
 
-    assert!(
-        caller
-            .session(HUB_ID)
-            .is_some_and(|session| session.is_ready()),
-        "the caller's session must survive {:?} of idleness",
-        bounds.idle
-    );
+    check_sessions("after idle");
 
     let resumed = socks_connect(proxy, service_host, 80).await;
     let probe = 512 * 1024u64;
@@ -540,6 +540,8 @@ suffix = "wsnet"
         sent_hash, received_hash,
         "the stream after the idle gap is not byte-exact"
     );
+
+    check_sessions("after the post-idle probe");
 
     caller.shutdown();
     exit.shutdown();

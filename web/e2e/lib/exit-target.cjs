@@ -208,7 +208,13 @@ function startTarget(port, host = '127.0.0.1') {
     res.writeHead(404).end();
   });
   server.on('upgrade', onUpgrade);
-  return new Promise((resolve) => server.listen(port, host, () => resolve(server)));
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, host, () => {
+      server.off('error', reject);
+      resolve(server);
+    });
+  });
 }
 
 module.exports = { startTarget, BLOB, PAGE };

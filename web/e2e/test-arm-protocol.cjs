@@ -14,6 +14,10 @@
 // Run:  NODE_PATH=<playwright-core> node web/e2e/test-arm-protocol.cjs
 const path = require('node:path');
 const { chromium } = require('playwright-core');
+// Opt in to an installed Chromium for headless Linux runs. Keep the Edge default.
+const browserOptions = process.env.WSNET_CHROMIUM
+  ? { executablePath: process.env.WSNET_CHROMIUM, headless: true, ignoreDefaultArgs: ['--disable-extensions'] }
+  : { channel: 'msedge', headless: false };
 const { startTarget } = require('./lib/exit-target.cjs');
 
 const EXT = process.env.EXT_DIR
@@ -32,8 +36,7 @@ function check(label, ok, detail) {
   const server = await startTarget(PORT);
 
   const ctx = await chromium.launchPersistentContext('', {
-    channel: 'msedge',
-    headless: false,
+    ...browserOptions,
     args: [
       `--disable-extensions-except=${EXT}`,
       `--load-extension=${EXT}`,

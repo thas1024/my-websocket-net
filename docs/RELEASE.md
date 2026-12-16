@@ -2,7 +2,7 @@
 
 本文回答一个问题：**这套东西如何打包和部署**；不保证拿到即已跨平台验收。
 
-> **状态快照（2026-10-26）**：本页描述源码实现与历史发布记录，不是当前版本验收报告。2026-10-26 只读审计未运行 Cargo、测试、构建、部署或浏览器；测试源码/历史记录不得称为本次复验。macOS 构建、Chrome 实机、在线升级演练仍未覆盖。自动重连须区分 Node 进程内 Hub supervisor 与进程重启；浏览器扩展后台会话不会在 Hub 重启后自行重连。详见 [核心审计](../../_net/wsnet-status-core-20261026.md) 与 [扩展审计](../../_net/wsnet-status-extension-20261026.md)。
+> **状态快照（2026-10-26）**：本页描述源码实现与历史发布记录，不是当前版本验收报告。2026-10-26 只读审计未运行 Cargo、测试、构建、部署或浏览器；测试源码/历史记录不得称为本次复验。macOS 构建、Chrome 实机、在线升级演练仍未覆盖。自动重连须区分 Node 进程内 Hub supervisor 与进程重启；此后已增加浏览器后台重连，见[开发账 B4](DEVELOPMENT-PLAN.md)。历史审计原件 `../../_net/wsnet-status-core-20261026.md`、`../../_net/wsnet-status-extension-20261026.md` 未随当前检出提供。
 
 结论先行：发布脚本产出一个 host-target 二进制。`wsnet` 既是客户端也是 Hub；Hub 可将门户、WASM、扩展等编译期资产与自身当前可执行文件通过 HTTP 提供。构建脚本只构建运行脚本的 host target，并非跨平台构建矩阵；编译期内嵌不等于端到端零拷贝。
 
@@ -14,6 +14,14 @@ ssh server 'wsnet hub serve --config /etc/wsnet/server.toml'
 ```
 
 启用 portal 时，`https://<hub>/portal/` 是入口，`/download/` 提供下载。Hub 发自身镜像不意味着外置平台构建或所有组件永远新鲜。
+
+### 发布前核对内嵌资源
+
+[普通 CI](../.github/workflows/ci.yml) 的 WASM 作业先移走仓库已有的生成物，再从源码重建，并单独传递浏览器核心的 SHA-256。Linux x86_64、Windows x86_64、macOS arm64 三个宿主编译作业各自启动本机程序，核对回环下载的程序、门户文件与标准扩展 ZIP。ZIP 必须符合预期文件清单，逐项通过 CRC 和内容比对。仅在比较 Windows 检出的门户源码与 Linux 生成的共享 JS 副本时统一换行符，下载物始终按原字节检查。
+
+本地复现见[浏览器测试说明](../web/README.md#local-checks-from-the-repository-root)。复验时保留生成端摘要，不从下载结果反推期望值。CI 的三台宿主机检查与标签发布工作流分开，未覆盖另外三个交叉编译目标、扩展安装授权或生产部署。各批次实际结论见[开发账 §0](DEVELOPMENT-PLAN.md)。
+
+普通 CI 还会传递整个 `wasm-bindings.tar.gz` 的 SHA-256。编译、单元测试和端到端作业解压前分别[检查归档](../web/e2e/check_bindings.py)，要求三个绑定目录各有四个生成文件，另有六个共享 JS 文件。缺件、重名、额外文件、空文件、链接或摘要不符都会阻止解压，避免检出目录里的旧副本掩盖缺件。此处的 18 个 CI 文件与 Hub 下载的 16 个标准扩展 ZIP 文件分开核验。
 
 ---
 
@@ -394,8 +402,8 @@ wsnet pair wsnet://pair?…                      # 换回 PSK，写配置
 ### P3 — 运维面
 
 - Hub 配置热重载（例如 `wsnet hub reload`）仍是运维增强候选；目前 Hub 重启会中断该 Hub 的会话。
-- 原生 Node 在进程仍运行时，对可重试的 Hub session 故障由 per-Hub supervisor 自动尝试重建：退避为 1–30 秒指数区间并加至多四分之一 jitter；Handshake、Secret、UnknownHub、UnsafeSocksListen 等终止类错误不重试。此路径只重建 Hub session，不迁移既有流，也不跨 Hub 补做结果未知的 Open。它不负责重启已崩溃或退出的 `wsnet` 进程，后者仍需外部进程管理器/操作者重启；浏览器扩展后台 Hub 会话在 Hub 重启/断线后当前不会自动重连，需 Stop/Start。
-- 结构化日志 + `wsnet status --json` 仍属候选；当前 `wsnet status` 为人类可读文本输出。
+- 原生 Node 在进程仍运行时，对可重试的 Hub session 故障由 per-Hub supervisor 自动尝试重建：退避为 1–30 秒指数区间并加至多四分之一 jitter；Handshake、Secret、UnknownHub、UnsafeSocksListen 等终止类错误不重试。此路径只重建 Hub session，不迁移既有流，也不跨 Hub 补做结果未知的 Open。它不负责重启已崩溃或退出的 `wsnet` 进程，后者仍需外部进程管理器/操作者重启；扩展 offscreen 会话在进程仍存活且错误可重试时会退避重连。原有业务流不会迁移。
+- `wsnet status` 默认输出可读文本。自动化可使用 [`wsnet status --json`](USAGE.md#21-机器可读状态)，不可用的计数不应当作零。
 
 ---
 

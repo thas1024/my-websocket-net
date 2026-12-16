@@ -133,10 +133,10 @@ jobs:
           # The macOS runners are Apple Silicon; the x86_64 slice is a cross
           # build against the same universal SDK, so one runner serves both.
           - target: x86_64-apple-darwin
-            os: macos-14
+            os: macos-15
             archive: tar.gz
           - target: aarch64-apple-darwin
-            os: macos-14
+            os: macos-15
             archive: tar.gz
 
     runs-on: ${{ matrix.os }}
@@ -169,6 +169,11 @@ jobs:
           echo 'CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc' >> "$GITHUB_ENV"
           echo 'CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc' >> "$GITHUB_ENV"
           echo 'CXX_aarch64_unknown_linux_gnu=aarch64-linux-gnu-g++' >> "$GITHUB_ENV"
+
+      - name: Set up NASM for the Windows x64 build
+        if: matrix.target == 'x86_64-pc-windows-msvc'
+        shell: bash
+        run: bash .github/scripts/setup-nasm.sh
 
       - name: Build the binary
         run: cargo build --release --target ${{ matrix.target }} -p wsnet

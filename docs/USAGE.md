@@ -58,6 +58,8 @@ wsnet keygen --node NODE
 
 ### 3.1 Hub
 
+**TLS 安全边界**。按[开发账中的裁决 B](DEVELOPMENT-PLAN.md)，当前原生客户端允许 TLS 1.2 静态 RSA 密钥交换。若服务端选择该方式，日后泄露证书私钥可能使已录制的外层会话被解密。需要前向保密时，应在 TLS 终止端禁用静态 RSA 密钥交换，使用 TLS 1.3 或采用 ECDHE 的 TLS 1.2，并核对实际协商结果。使用 RSA 证书签名的 ECDHE 与静态 RSA 密钥交换有区别。不得关闭证书链、有效期或主机名验证。
+
 ```bash
 wsnet hub check --config /etc/wsnet/server.toml
 wsnet hub serve --config /etc/wsnet/server.toml

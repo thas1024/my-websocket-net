@@ -7,7 +7,7 @@
 #             because crates/wsnet-hub/build.rs embeds web/portal/pkg-web/. A
 #             missing core is a warning there, not an error, so without this
 #             job a stale or absent portal would ship as a silent 404.
-#   build  -- every platform we release for must at least compile.
+#   build  -- check each host binary and its live downloads against the WASM job.
 #   unit   -- `cargo test --lib` on every platform we ship. Unit tests need no
 #             ports, no spawned binaries and no kernel buffer assumptions, so
 #             all three runners can run the whole set.
@@ -36,6 +36,9 @@ env:
 jobs:
   wasm:
     runs-on: ubuntu-latest
+    outputs:
+      core_sha256: ${{ steps.bindings.outputs.core_sha256 }}
+      bindings_sha256: ${{ steps.bindings.outputs.bindings_sha256 }}
     steps:
       - uses: actions/checkout@v4
 
@@ -64,13 +67,24 @@ jobs:
         shell: bash
         env:
           WSNET_OFFLINE: "0"
-        run: bash scripts/build-wasm.sh
+        run: |
+          # Tracked copies must not mask a missing generator output.
+          for dir in web/portal/pkg-web web/portal/pkg web/extension/pkg web/extension/shared; do
+            if [[ -d "$dir" ]]; then
+              mv "$dir" "$RUNNER_TEMP/${dir//\//-}"
+            fi
+          done
+          bash scripts/build-wasm.sh
+          git diff --exit-code -- Cargo.lock
 
       - name: Bundle the generated bindings
+        id: bindings
         shell: bash
         run: |
+          echo "core_sha256=$(sha256sum web/portal/pkg-web/wsnet_web_bg.wasm | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
           tar czf wasm-bindings.tar.gz \
             web/portal/pkg-web web/portal/pkg web/extension/pkg web/extension/shared
+          echo "bindings_sha256=$(sha256sum wasm-bindings.tar.gz | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -88,7 +102,7 @@ jobs:
             target: x86_64-unknown-linux-gnu
           - os: windows-2022
             target: x86_64-pc-windows-msvc
-          - os: macos-14
+          - os: macos-15
             target: aarch64-apple-darwin
     runs-on: ${{ matrix.os }}
     steps:
@@ -106,12 +120,40 @@ jobs:
         with:
           name: wasm-bindings
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up NASM for the Windows x64 build
+        if: runner.os == 'Windows'
+        shell: bash
+        run: bash .github/scripts/setup-nasm.sh
+
       - name: Restore the wasm bindings
         shell: bash
-        run: tar xzf wasm-bindings.tar.gz
+        env:
+          WSNET_BINDINGS_SHA256: ${{ needs.wasm.outputs.bindings_sha256 }}
+        run: |
+          python web/e2e/check_bindings.py
+          tar xzf wasm-bindings.tar.gz
 
       - name: Build the binary
-        run: cargo build --release -p wsnet
+        run: cargo build --locked --release -p wsnet
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Verify embedded browser assets and downloads
+        shell: bash
+        timeout-minutes: 3
+        env:
+          WSNET_WASM_SHA256: ${{ needs.wasm.outputs.core_sha256 }}
+          PYTHON: python
+        run: |
+          node --test web/e2e/test-fixture-process.cjs
+          python web/e2e/test_embedded_assets.py
+          node web/e2e/test-embedded-assets.mjs
 
   # ---- tier 1: unit tests, every platform ------------------------------
   # `--lib` only: the 1k+ `#[test]` inside src/. They bind no ports and spawn
@@ -125,7 +167,7 @@ jobs:
         include:
           - os: ubuntu-22.04
           - os: windows-2022
-          - os: macos-14
+          - os: macos-15
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -140,9 +182,22 @@ jobs:
         with:
           name: wasm-bindings
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up NASM for the Windows x64 build
+        if: runner.os == 'Windows'
+        shell: bash
+        run: bash .github/scripts/setup-nasm.sh
+
       - name: Restore the wasm bindings
         shell: bash
-        run: tar xzf wasm-bindings.tar.gz
+        env:
+          WSNET_BINDINGS_SHA256: ${{ needs.wasm.outputs.bindings_sha256 }}
+        run: |
+          python web/e2e/check_bindings.py
+          tar xzf wasm-bindings.tar.gz
 
       - name: Unit tests
         run: cargo test --workspace --lib --no-fail-fast
@@ -200,9 +255,22 @@ jobs:
         with:
           name: wasm-bindings
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up NASM for the Windows x64 build
+        if: runner.os == 'Windows'
+        shell: bash
+        run: bash .github/scripts/setup-nasm.sh
+
       - name: Restore the wasm bindings
         shell: bash
-        run: tar xzf wasm-bindings.tar.gz
+        env:
+          WSNET_BINDINGS_SHA256: ${{ needs.wasm.outputs.bindings_sha256 }}
+        run: |
+          python web/e2e/check_bindings.py
+          tar xzf wasm-bindings.tar.gz
 
       # The r12/e1..e4 gates spawn the *release* binary and fail closed with
       # "release binary … is missing" when it is absent. `cargo test` only
@@ -211,9 +279,26 @@ jobs:
       - name: Build the release binaries the e2e gates spawn
         run: cargo build --release --bins
 
+      - uses: actions/setup-node@v4
+        if: runner.os == 'Linux'
+        with:
+          node-version: '24'
+
+      # Local regression only. The capture reports skips and deferrals
+      # separately and does not establish a release verdict.
+      - name: Browser core and local Hub integration (Linux release binary)
+        if: runner.os == 'Linux'
+        shell: bash
+        timeout-minutes: 6
+        env:
+          HUB_EXE: ./target/release/wsnet
+        run: |
+          node --test web/e2e/test-arm-cancellation.mjs web/e2e/test-session-link-lifecycle.mjs web/e2e/test-bg-reconnect-unit.cjs
+          bash web/e2e/run.sh
+
       - name: Integration and e2e gates
         shell: bash
-        run: cargo test --workspace --tests --no-fail-fast --exclude wsnet-node ${{ matrix.test_args }}
+        run: python .github/scripts/cargo-test.py --workspace --tests --no-fail-fast --exclude wsnet-node ${{ matrix.test_args }}
 
       # The node's gates are the only ones that spawn a Hub, a node and real
       # targets, and four of them time a control round trip against the §7.5
@@ -222,7 +307,7 @@ jobs:
       # one test at a time.
       - name: Node e2e gates, one at a time
         shell: bash
-        run: cargo test -p wsnet-node --tests --no-fail-fast -- ${{ matrix.node_test_args }}
+        run: python .github/scripts/cargo-test.py -p wsnet-node --tests --no-fail-fast -- ${{ matrix.node_test_args }}
 
       # ---- the two gates a shared runner cannot host ----------------------
       # Both assert a real invariant, and both were qualified on dedicated
