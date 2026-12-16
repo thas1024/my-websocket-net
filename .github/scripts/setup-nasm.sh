@@ -9,6 +9,8 @@ cd "$work"
 curl --fail --silent --show-error --location --retry 3 --max-time 90 \
   "https://www.nasm.us/pub/nasm/releasebuilds/$version/win64/$archive" -o "$archive"
 echo "$sha256  $archive" | sha256sum --check -
-unzip -q "$archive" "nasm-$version/nasm.exe"
+python -c 'import sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as package:
+    package.extract(sys.argv[2])' "$archive" "nasm-$version/nasm.exe"
 "./nasm-$version/nasm.exe" -v
 cygpath -w "$work/nasm-$version" >> "$GITHUB_PATH"

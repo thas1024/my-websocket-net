@@ -224,6 +224,10 @@ jobs:
   # relaxed — they still run in full on Windows, where the premise holds.
   e2e:
     needs: wasm
+    # Each integration suite links a separate binary. Full debug data filled
+    # the hosted runner disk during linking. Keep test assertions enabled.
+    env:
+      CARGO_PROFILE_TEST_DEBUG: "0"
     strategy:
       fail-fast: false
       matrix:
