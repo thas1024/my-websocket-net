@@ -547,7 +547,7 @@ mod tests {
     #[test]
     fn base64_cannot_terminate_its_own_comment() {
         let all_bytes: Vec<u8> = (0..=255u8).collect();
-        let document = TemplateProfile::HTML.encode(&[all_bytes.clone()]).unwrap();
+        let document = TemplateProfile::HTML.encode(std::slice::from_ref(&all_bytes)).unwrap();
         assert_eq!(TemplateProfile::HTML.decode(&document).unwrap(), [all_bytes]);
     }
 
