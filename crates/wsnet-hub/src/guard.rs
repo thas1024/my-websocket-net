@@ -463,8 +463,7 @@ impl EntryAdmission {
             }
             ResponseKind::Asset => {
                 state.asset_responses += 1;
-                state.asset_responses_peak =
-                    state.asset_responses_peak.max(state.asset_responses);
+                state.asset_responses_peak = state.asset_responses_peak.max(state.asset_responses);
             }
         }
         drop(state);

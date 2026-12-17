@@ -133,12 +133,12 @@ pub mod json {
 
         let mut envelopes = Vec::with_capacity(items.len());
         for item in items {
-            let encoded = item.get_str(PAYLOAD_KEY).map_err(|_| {
-                CarrierError::MalformedProfile {
-                    profile: "json",
-                    reason: "every event must be an object with a string payload",
-                }
-            })?;
+            let encoded =
+                item.get_str(PAYLOAD_KEY)
+                    .map_err(|_| CarrierError::MalformedProfile {
+                        profile: "json",
+                        reason: "every event must be an object with a string payload",
+                    })?;
             let envelope =
                 STANDARD
                     .decode(encoded.as_bytes())
@@ -337,8 +337,14 @@ mod tests {
         let body = json::encode(&[envelope(0xAB, 1)]).unwrap();
         let text = String::from_utf8(body).unwrap();
         // Keys are sorted, so "events" precedes "meta".
-        assert!(text.starts_with(r#"{"events":[{"p":"#), "unexpected document: {text}");
-        assert!(text.ends_with(r#""}],"meta":{"v":1}}"#), "unexpected document: {text}");
+        assert!(
+            text.starts_with(r#"{"events":[{"p":"#),
+            "unexpected document: {text}"
+        );
+        assert!(
+            text.ends_with(r#""}],"meta":{"v":1}}"#),
+            "unexpected document: {text}"
+        );
     }
 
     /// T20: the JSON profile inherits the canonical parser's hardening.
@@ -547,8 +553,13 @@ mod tests {
     #[test]
     fn base64_cannot_terminate_its_own_comment() {
         let all_bytes: Vec<u8> = (0..=255u8).collect();
-        let document = TemplateProfile::HTML.encode(std::slice::from_ref(&all_bytes)).unwrap();
-        assert_eq!(TemplateProfile::HTML.decode(&document).unwrap(), [all_bytes]);
+        let document = TemplateProfile::HTML
+            .encode(std::slice::from_ref(&all_bytes))
+            .unwrap();
+        assert_eq!(
+            TemplateProfile::HTML.decode(&document).unwrap(),
+            [all_bytes]
+        );
     }
 
     fn count(haystack: &[u8], needle: &[u8]) -> usize {

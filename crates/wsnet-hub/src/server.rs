@@ -35,7 +35,9 @@ use axum::body::{Body, Bytes};
 use axum::extract::ws::rejection::WebSocketUpgradeRejection;
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{ConnectInfo, Path as AxumPath, Request, State};
-use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, ETAG, IF_NONE_MATCH, LAST_MODIFIED, SET_COOKIE};
+use axum::http::header::{
+    CACHE_CONTROL, CONTENT_TYPE, ETAG, IF_NONE_MATCH, LAST_MODIFIED, SET_COOKIE,
+};
 use axum::http::{HeaderMap, Method, Response as HttpResponse, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get, post};
@@ -1809,12 +1811,21 @@ async fn portal_file(
         Some(asset) => serve_asset(&hub, &headers, Some(asset), method.as_str()),
         // A miss inside the mount is a 404 page, not the failure appearance:
         // the browser asked for a file, and a file is what it does not get.
-        None => site_response(&hub, &headers, &hub.site().not_found_page(), method.as_str()),
+        None => site_response(
+            &hub,
+            &headers,
+            &hub.site().not_found_page(),
+            method.as_str(),
+        ),
     }
 }
 
 /// `GET /download/` — what this Hub hands out.
-async fn download_index(State(hub): State<Arc<Hub>>, method: Method, headers: HeaderMap) -> Response {
+async fn download_index(
+    State(hub): State<Arc<Hub>>,
+    method: Method,
+    headers: HeaderMap,
+) -> Response {
     let mut items = assets::downloads();
     // Builds for other platforms last: they are the same program, and a person
     // reading the page should meet the one that matches the Hub they reached
@@ -1859,7 +1870,12 @@ async fn download_index(State(hub): State<Arc<Hub>>, method: Method, headers: He
     // A generated page is owned bytes, so it is charged against the ordinary
     // site budget — the same budget, and the same 64 KiB ceiling, as any other
     // page this deployment serves.
-    site_response(&hub, &headers, &SiteResponse::html(200, page), method.as_str())
+    site_response(
+        &hub,
+        &headers,
+        &SiteResponse::html(200, page),
+        method.as_str(),
+    )
 }
 
 /// `GET /download/wsnet` — the client binary, which is this binary.
@@ -1916,7 +1932,12 @@ async fn download_published(
         .iter()
         .find(|entry| entry.name == name)
     else {
-        return site_response(&hub, &headers, &hub.site().not_found_page(), method.as_str());
+        return site_response(
+            &hub,
+            &headers,
+            &hub.site().not_found_page(),
+            method.as_str(),
+        );
     };
 
     let permit = match hub.begin_asset_response() {
@@ -2011,7 +2032,10 @@ fn static_etag(body: &[u8]) -> String {
 
 /// Whether the request's `If-None-Match` presents this validator.
 fn if_none_match_hits(headers: &HeaderMap, etag: &str) -> bool {
-    let Some(list) = headers.get(IF_NONE_MATCH).and_then(|value| value.to_str().ok()) else {
+    let Some(list) = headers
+        .get(IF_NONE_MATCH)
+        .and_then(|value| value.to_str().ok())
+    else {
         return false;
     };
     list.split(',')
@@ -2045,7 +2069,12 @@ fn mint_site_cookie() -> String {
     )
 }
 
-fn serve_asset(hub: &Hub, headers: &HeaderMap, asset: Option<&'static assets::Asset>, method: &str) -> Response {
+fn serve_asset(
+    hub: &Hub,
+    headers: &HeaderMap,
+    asset: Option<&'static assets::Asset>,
+    method: &str,
+) -> Response {
     let Some(asset) = asset else {
         // Nothing was bundled (a build without `web/portal`), or the path is not
         // in the table. Both are a 404 for the browser; the startup log already
@@ -2428,7 +2457,13 @@ fn site_response(
             permit,
         );
     }
-    build_permitted(status, response.content_type, response.cache_control, body, permit)
+    build_permitted(
+        status,
+        response.content_type,
+        response.cache_control,
+        body,
+        permit,
+    )
 }
 
 /// A bounded response body that keeps an entry-budget charge alive for exactly as

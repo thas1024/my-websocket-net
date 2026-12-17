@@ -158,13 +158,7 @@ pub mod enter_ticket {
     /// exists so expiry behaviour can be tested with a real numeric clock
     /// instead of a mock, and so a deployment can pick a different ceiling.
     pub fn mint_with_ttl(key: &str, now_secs: i64, ttl_secs: u64) -> String {
-        mint_for_domain(
-            ENTER_TICKET_DOMAIN,
-            key,
-            now_secs,
-            ttl_secs,
-            fresh_sid(),
-        )
+        mint_for_domain(ENTER_TICKET_DOMAIN, key, now_secs, ttl_secs, fresh_sid())
     }
 
     /// Whether `presented` is an unexpired ticket this deployment's key issued.
@@ -237,7 +231,10 @@ mod tests {
         assert_ne!(first, second, "each /enter mints a fresh sid");
         assert!(enter_ticket::verify_ticket(KEY, &first, NOW));
         assert!(enter_ticket::verify_ticket(KEY, &second, NOW));
-        assert!(!first.contains(KEY), "the deployment key is not in the value");
+        assert!(
+            !first.contains(KEY),
+            "the deployment key is not in the value"
+        );
     }
 
     #[test]
@@ -262,7 +259,10 @@ mod tests {
     fn an_expired_ticket_is_refused_on_a_real_numeric_clock() {
         let ticket = enter_ticket::mint_with_ttl(KEY, NOW, 60);
         assert!(enter_ticket::verify_ticket(KEY, &ticket, NOW + 59));
-        assert!(enter_ticket::verify_ticket(KEY, &ticket, NOW + 60), "exactly at expiry");
+        assert!(
+            enter_ticket::verify_ticket(KEY, &ticket, NOW + 60),
+            "exactly at expiry"
+        );
         assert!(
             !enter_ticket::verify_ticket(KEY, &ticket, NOW + 61),
             "one second past expiry is refused"

@@ -200,14 +200,16 @@ impl Enrollment {
         let mut state = State::default();
         if let Some(path) = &section.state_file {
             if path.exists() {
-                let text = std::fs::read_to_string(path).map_err(|error| HubStartError::SecretFile {
-                    path: path.display().to_string(),
-                    message: error.to_string(),
-                })?;
-                state = serde_json::from_str(&text).map_err(|error| HubStartError::EnrollState {
-                    path: path.display().to_string(),
-                    message: error.to_string(),
-                })?;
+                let text =
+                    std::fs::read_to_string(path).map_err(|error| HubStartError::SecretFile {
+                        path: path.display().to_string(),
+                        message: error.to_string(),
+                    })?;
+                state =
+                    serde_json::from_str(&text).map_err(|error| HubStartError::EnrollState {
+                        path: path.display().to_string(),
+                        message: error.to_string(),
+                    })?;
             }
         }
         Ok(Enrollment {
@@ -317,9 +319,7 @@ impl Enrollment {
         if let Some(existing) = state
             .requests
             .values()
-            .find(|request| {
-                request.node_id == node_id && request.status == RequestStatus::Pending
-            })
+            .find(|request| request.node_id == node_id && request.status == RequestStatus::Pending)
             .cloned()
         {
             return Ok(existing);
@@ -335,7 +335,9 @@ impl Enrollment {
             key_id: None,
             psk: None,
         };
-        state.requests.insert(request.request_id.clone(), request.clone());
+        state
+            .requests
+            .insert(request.request_id.clone(), request.clone());
         if self.auto_approve {
             // A lab convenience, and the schema's own warning is what keeps it out
             // of a real deployment: the gate key is shared, so auto-approval means
@@ -371,7 +373,8 @@ impl Enrollment {
             }
             RequestStatus::Denied => PollReply::Denied,
             RequestStatus::Approved => {
-                let (Some(key_id), Some(psk)) = (request.key_id.clone(), request.psk.clone()) else {
+                let (Some(key_id), Some(psk)) = (request.key_id.clone(), request.psk.clone())
+                else {
                     // Already collected. The node is admitted; the answer is spent.
                     return PollReply::Expired;
                 };
@@ -570,7 +573,10 @@ mod tests {
             .request("node-abc", "linux", "please", 1_000)
             .expect("a request");
         assert_eq!(request.status, RequestStatus::Pending);
-        assert_eq!(enrollment.poll(&request.request_id, 1_000), PollReply::Pending);
+        assert_eq!(
+            enrollment.poll(&request.request_id, 1_000),
+            PollReply::Pending
+        );
         assert_eq!(
             enrollment.poll("00000000000000000000000000000000", 1_000),
             PollReply::Expired,
@@ -619,7 +625,10 @@ mod tests {
         let enrollment = table();
         let request = enrollment.request("node-abc", "", "", 1_000).unwrap();
         enrollment.deny(&request.request_id).unwrap();
-        assert_eq!(enrollment.poll(&request.request_id, 1_010), PollReply::Denied);
+        assert_eq!(
+            enrollment.poll(&request.request_id, 1_010),
+            PollReply::Denied
+        );
         assert_eq!(
             enrollment.approve(&request.request_id, 1_020),
             Err(EnrollError::AlreadyDecided("denied"))
@@ -631,7 +640,10 @@ mod tests {
     fn an_expired_request_is_gone() {
         let enrollment = table();
         let request = enrollment.request("node-abc", "", "", 1_000).unwrap();
-        assert_eq!(enrollment.poll(&request.request_id, 4_601), PollReply::Expired);
+        assert_eq!(
+            enrollment.poll(&request.request_id, 4_601),
+            PollReply::Expired
+        );
         assert!(enrollment.list(4_601).is_empty());
     }
 
@@ -646,7 +658,10 @@ mod tests {
         );
         assert_eq!(enrollment.revoke("node-abc"), Ok(()));
         assert!(enrollment.secrets().is_empty());
-        assert_eq!(enrollment.revoke("node-abc"), Err(EnrollError::UnknownRequest));
+        assert_eq!(
+            enrollment.revoke("node-abc"),
+            Err(EnrollError::UnknownRequest)
+        );
     }
 
     #[test]

@@ -64,7 +64,10 @@ fn main() {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|since| since.as_secs())
         .unwrap_or(0);
-    println!("cargo:rustc-env=WSNET_BUILD_HTTP_DATE={}", http_date(build_epoch));
+    println!(
+        "cargo:rustc-env=WSNET_BUILD_HTTP_DATE={}",
+        http_date(build_epoch)
+    );
 
     let mut assets = Vec::new();
     collect(&portal, "portal", &mut assets);
@@ -113,7 +116,10 @@ fn main() {
     source.push_str("];\n");
 
     let templates: Vec<&str> = {
-        let mut names: Vec<&str> = site_files.iter().map(|(name, _, _)| name.as_str()).collect();
+        let mut names: Vec<&str> = site_files
+            .iter()
+            .map(|(name, _, _)| name.as_str())
+            .collect();
         names.dedup();
         names
     };

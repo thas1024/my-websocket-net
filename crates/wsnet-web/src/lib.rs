@@ -30,6 +30,6 @@ mod wasm_bindings;
 #[cfg(target_arch = "wasm32")]
 pub use wasm_bindings::BrowserClient;
 
-pub use client::{ClientHandshake, SessionCrypto, verify_wire_auth, wire_authok};
+pub use client::{verify_wire_auth, wire_authok, ClientHandshake, SessionCrypto};
 pub use clock::{Clock, StdClock};
 pub use error::WebError;

@@ -137,10 +137,16 @@ mod tests {
     fn the_directory_points_back_at_each_local_header() {
         let archive = store(&[("a.js", b"one"), ("b/c.js", b"two")]);
         let eocd = archive.len() - 22;
-        let directory_offset =
-            u32::from_le_bytes([archive[eocd + 16], archive[eocd + 17], archive[eocd + 18], archive[eocd + 19]])
-                as usize;
-        assert_eq!(&archive[directory_offset..directory_offset + 4], b"PK\x01\x02");
+        let directory_offset = u32::from_le_bytes([
+            archive[eocd + 16],
+            archive[eocd + 17],
+            archive[eocd + 18],
+            archive[eocd + 19],
+        ]) as usize;
+        assert_eq!(
+            &archive[directory_offset..directory_offset + 4],
+            b"PK\x01\x02"
+        );
 
         // Walk both central entries and check each recorded offset lands on a
         // local file header with the same name.

@@ -29,12 +29,12 @@ pub mod packet_no;
 pub use envelope::{
     build_aad, build_nonce, open, seal, EnvelopeContext, EnvelopeError, OpenedEnvelope, AAD_DOMAIN,
 };
-pub use gate_token::{
-    fresh_sid, mint as gate_token_mint, verify as gate_token_verify, GATE_TOKEN_DOMAIN,
-};
 /// The browser `/enter` handover ticket (R1-d). Kept next to `gate_token`
 /// because both share one HMAC wire format with different domains.
 pub use gate_token::enter_ticket;
+pub use gate_token::{
+    fresh_sid, mint as gate_token_mint, verify as gate_token_verify, GATE_TOKEN_DOMAIN,
+};
 pub use keys::{Direction, KeyError, Psk, SessionKeys};
 pub use mac::{bind_mac, psk_mac, verify_bind_mac, verify_psk_mac, SignedFields, MAC_LEN};
 pub use packet_no::{PacketNo, PacketNoAllocator, PacketNoError, PACKET_NO_CEILING};

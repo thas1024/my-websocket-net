@@ -14,13 +14,13 @@
 
 use wsnet_crypto::packet_no::PacketNoAllocator;
 use wsnet_crypto::{
-    seal, open, EnvelopeContext, SessionKeys,
     keys::{Direction, Psk},
+    open, seal, EnvelopeContext, SessionKeys,
 };
 use wsnet_protocol::Canonical;
 use wsnet_session::handshake::{
-    auth_mac, authok_mac, fresh_attempt_id, fresh_epoch, fresh_nonce, session_keys,
-    verify_auth, verify_authok, HandshakeError,
+    auth_mac, authok_mac, fresh_attempt_id, fresh_epoch, fresh_nonce, session_keys, verify_auth,
+    verify_authok, HandshakeError,
 };
 use wsnet_session::message::{AuthFields, AuthOkFields};
 use wsnet_transport::ws;
@@ -106,7 +106,8 @@ impl SessionCrypto {
         authok: &AuthOkFields,
     ) -> Result<Self, WebError> {
         let keys = session_keys(psk, auth, authok);
-        let ctx = EnvelopeContext::new(auth.hub_id.clone(), authok.session_id, authok.session_epoch);
+        let ctx =
+            EnvelopeContext::new(auth.hub_id.clone(), authok.session_id, authok.session_epoch);
         Ok(SessionCrypto {
             keys,
             ctx,

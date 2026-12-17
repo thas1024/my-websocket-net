@@ -2491,16 +2491,14 @@ async fn profile_paths_answer_a_get_with_their_own_encoding() {
             // method is inside the MAC, so this proof cannot be replayed as an
             // uplink proof — and the `POST` proof above cannot be replayed here.
             let proof = node.proof("GET", path, b"", 0x50 + tag as u8);
-            let response = http_request(
-                server.addr,
-                "GET",
-                path,
-                &[("Cookie", proof.as_str())],
-                b"",
-            )
-            .await;
+            let response =
+                http_request(server.addr, "GET", path, &[("Cookie", proof.as_str())], b"").await;
             assert_eq!(response.status, 200, "{path} refused a bound GET");
-            assert_eq!(response.header("content-type"), Some(content_type), "{path}");
+            assert_eq!(
+                response.header("content-type"),
+                Some(content_type),
+                "{path}"
+            );
             assert_eq!(response.header("cache-control"), Some(cache), "{path}");
             let text = String::from_utf8(response.body.clone()).expect("a text document");
             assert!(!text.is_empty(), "{path} answered a GET with no document");

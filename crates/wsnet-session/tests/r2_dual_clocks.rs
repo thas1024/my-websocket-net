@@ -22,9 +22,7 @@
 //! must never be called by production code; these tests are its only callers.
 
 use wsnet_crypto::{Psk, SessionKeys};
-use wsnet_session::liability::{
-    IDLE_ENTER_MS, PROMPT_MIN_MS, PROOF_DUE_MS, PROOF_EXPIRY_MS,
-};
+use wsnet_session::liability::{IDLE_ENTER_MS, PROMPT_MIN_MS, PROOF_DUE_MS, PROOF_EXPIRY_MS};
 use wsnet_session::{
     IssueKind, LiabilityPhase, LiabilityTick, Session, SessionConfig, SessionEvent, SessionHandle,
     SessionState, Side, LIABILITY_REQUIRED_CAPABILITIES,
@@ -33,19 +31,13 @@ use wsnet_session::{
 const STEP_MS: u64 = 250;
 
 fn keys() -> SessionKeys {
-    SessionKeys::derive(
-        &Psk::from_bytes([0x5a; 32]),
-        br#"{"a":1}"#,
-        br#"{"b":2}"#,
-    )
+    SessionKeys::derive(&Psk::from_bytes([0x5a; 32]), br#"{"a":1}"#, br#"{"b":2}"#)
 }
 
 /// Two engines sharing one identity triple and one key set, both past the dual
 /// capability gate and `Ready`, with startup records drained.
 fn pair() -> (Session, Session) {
-    let config = |side| {
-        SessionConfig::new("hub-r2", "node-r2", [0x11; 16], [0x22; 16], side)
-    };
+    let config = |side| SessionConfig::new("hub-r2", "node-r2", [0x11; 16], [0x22; 16], side);
     let mut node = Session::new(config(Side::Node), keys());
     let mut hub = Session::new(config(Side::Hub), keys());
     let caps: Vec<String> = LIABILITY_REQUIRED_CAPABILITIES
@@ -203,8 +195,7 @@ fn c1_both_idle_stops_every_liability_round_for_a_full_idle_window() {
     let (mut node, mut hub) = pair();
     node.handle
         .liability_force_phase(Some(LiabilityPhase::Idle));
-    hub.handle
-        .liability_force_phase(Some(LiabilityPhase::Idle));
+    hub.handle.liability_force_phase(Some(LiabilityPhase::Idle));
 
     let mut issued_rounds = 0usize;
     let mut uplink_envelopes = 0usize;
@@ -220,12 +211,18 @@ fn c1_both_idle_stops_every_liability_round_for_a_full_idle_window() {
         uplink_envelopes += down + up;
     }
 
-    assert_eq!(issued_rounds, 0, "no new proof round may be opened while Idle");
+    assert_eq!(
+        issued_rounds, 0,
+        "no new proof round may be opened while Idle"
+    );
     assert_eq!(
         uplink_envelopes, 0,
         "the session layer must stay completely quiet while Idle"
     );
-    assert!(!expired, "with no outstanding round there is no expiry to hit");
+    assert!(
+        !expired,
+        "with no outstanding round there is no expiry to hit"
+    );
     const {
         assert!(
             IDLE_ENTER_MS >= PROOF_DUE_MS,
@@ -254,7 +251,10 @@ fn c2_active_phase_keeps_the_two_second_due_and_twelve_second_expiry() {
     let due = node.handle.liability_tick(now + PROOF_DUE_MS + 1);
     assert!(due.degraded, "2 s due must still degrade the round");
     let expiry = node.handle.liability_tick(now + PROOF_EXPIRY_MS + 1);
-    assert!(expiry.proof_expired, "12 s expiry must still close the session");
+    assert!(
+        expiry.proof_expired,
+        "12 s expiry must still close the session"
+    );
     assert_eq!(now + PROOF_EXPIRY_MS + 1 - (now + PROOF_DUE_MS + 1), 10_000);
     // The Hub's independent supervisor must see the same boundary.
     let (hub_issued, _) = gate(&hub.handle, now);
@@ -285,7 +285,10 @@ fn c3_idle_to_active_resumes_rounds_without_residual_state() {
     let now = 1_000;
     assert!(gate(&hub.handle, now).0, "first Active round is issued");
     let (_down, up) = exchange(&mut hub, &mut node, now);
-    assert!(up >= 1, "the attestor must answer with a sealed control envelope (up={up})");
+    assert!(
+        up >= 1,
+        "the attestor must answer with a sealed control envelope (up={up})"
+    );
     assert_eq!(
         hub.handle.liability_current_round(),
         None,

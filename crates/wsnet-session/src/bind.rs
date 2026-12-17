@@ -198,7 +198,8 @@ impl BindProof {
         if bytes[0] != WIRE_VERSION {
             return Err(BindProofError::UnsupportedVersion(bytes[0].to_string()));
         }
-        let take = |at: usize| -> [u8; 16] { bytes[at..at + 16].try_into().expect("a 16-byte slice") };
+        let take =
+            |at: usize| -> [u8; 16] { bytes[at..at + 16].try_into().expect("a 16-byte slice") };
         Ok(BindProof {
             session_id: take(1),
             channel_id: take(17),

@@ -381,12 +381,12 @@ async fn serve(path: &Path) -> anyhow::Result<()> {
     // `load_overlay_or_quarantine`); `hub check` still reports it, so an
     // operator who asks first gets the honest answer.
     let overlay_path = path.with_extension("overlay.json");
-    let overlay = crate::load_overlay_or_quarantine(&overlay_path, wsnet_config::HubOverlay::load_from_path)?;
+    let overlay =
+        crate::load_overlay_or_quarantine(&overlay_path, wsnet_config::HubOverlay::load_from_path)?;
     let mut effective = config.clone();
     overlay.apply(&mut effective);
 
-    let secrets = NodeSecrets::from_server_config(&effective)
-        .context("loading node secrets")?;
+    let secrets = NodeSecrets::from_server_config(&effective).context("loading node secrets")?;
     let mut hub = Hub::new(effective, secrets).context("the Hub refused to start")?;
     hub.set_overlay_path(overlay_path);
     let hub = Arc::new(hub);
