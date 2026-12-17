@@ -6,6 +6,12 @@
 
 ### 2026-12-17 三平台草稿 PR 验证
 
+[第二轮运行 49896109107](https://github.com/thas1024/my-websocket-net/actions/runs/49896109107) 对应 `fc01e54`。三平台构建、内嵌资源下载和单测通过。两个端到端作业均完成编译，均在 chain_ready 的中间节点故障病例缺少两条本地 Retired 和 owner_cancel 记录。Node 在驱动关闭通知后可以立即移除会话，50 ms 采样无法保证看到最终边沿。失去可见性不能证明释放。
+
+本轮针对 PR 测试补证，写域限 wsnet-node 的 chain_ready、wsnet-session 的测试观测代码和这两个包的测试特性声明。只在开发依赖启用只读终态观测，核对实测的创建、释放顺序、取消、存活集合和溢出。不得持有会话延长寿命、用表项消失推断释放、修改产品处理路径或放宽验收期限。主执行者定向自检后由 PR 的远端 CI 复验。
+
+本机只读终态记录显示两条流按 2、1 创建，先后出现 Retired@6（流 1）、Retired@7 和 @8（均为流 2）。`close_stream_with` 对已移除的 ID 再调用仍记录一次，首版新增的逐次调用对比因此报错。保留原始调用记录和 Hub 逐项核对，Node 按原有的每条流首次 Retired 校验顺序，另核对关闭前存活 ID 集合、销毁前实际流表长度为 0、owner_cancels 为正。实测 1 次 owner_cancel，流表为 0。反例中未关闭的流仍计为 1 且不生成 Retired。chain_ready 4/4、观测用例 3/3、两包全目标严格 Clippy 通过，仍有 Cargo 清单警告。普通 wsnet 构建依赖树不含此测试特性。
+
 用户授权把已验收的测试、CI 和文档改动推到新分支并创建[草稿 PR #1](https://github.com/thas1024/my-websocket-net/pull/1)，仅触发普通 CI。基线 `baa230c`，首个提交 `a5db5d4` 的文件树与本地交付树一致。未合并、打标签、发布或部署。下方授权状态按各自记录时点理解。
 
 首轮[运行 49895668643](https://github.com/thas1024/my-websocket-net/actions/runs/49895668643) 的三个 Windows 作业通过 NASM 下载摘要检查，随后因执行机没有 unzip 退出 127。改用 Python 标准库仅解出 nasm.exe，保留摘要与版本检查。另查[历史 Linux 作业](https://github.com/thas1024/my-websocket-net/actions/runs/47518440087/job/145669273889)在链接 wsnet-node 测试程序时报磁盘已满，端到端作业改为不生成测试调试信息，保持测试选择、断言与编译优化级别。尚不能据此认定此前六小时超时的原因。远端验证以最新提交的各作业实际结果为准。整体 NO-GO 维持。

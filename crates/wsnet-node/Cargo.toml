@@ -54,6 +54,8 @@ rcgen.workspace = true
 tokio-rustls.workspace = true
 
 [dev-dependencies]
+# Inspect the last phase events even if the supervisor has removed the session.
+wsnet-session = { workspace = true, features = ["test-stream-receipt"] }
 # The end-to-end acceptance test runs a real Hub in-process against a real node,
 # so the two halves are exercised over actual HTTP/SSE rather than a stub.
 wsnet-hub.workspace = true

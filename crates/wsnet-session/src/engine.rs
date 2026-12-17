@@ -919,7 +919,7 @@ impl Drop for SignalReservation<'_> {
 /// The one release receipt a session's owners publish as they really go away
 /// (R10 E2-d, read-only).
 ///
-/// Every field is a scalar, an atomic or a fixed array of atomics: no
+/// Production fields are scalars, atomics or fixed arrays of atomics: no
 /// `Arc<Inner>`, no `SessionHandle`, no callback, no permit and no lock of its
 /// own. Each edge is written exactly once by the existing drop path that already
 /// exists for it (the event sender's `Drop`, the last field of `Inner`), and the
@@ -927,6 +927,9 @@ impl Drop for SignalReservation<'_> {
 /// cleared, drained or set to zero by hand. No engine decision reads this type.
 #[derive(Debug)]
 struct OwnerReleaseReceipt {
+    // Integration tests can retain the bounded phase history, never a session owner.
+    #[cfg(feature = "test-stream-receipt")]
+    final_streams: std::sync::OnceLock<(StreamPhaseTrace, u64, usize)>,
     /// The session this receipt belongs to, taken from its own configuration so a
     /// probe can never be attributed to another session or epoch.
     session_id: [u8; 16],
@@ -944,6 +947,8 @@ struct OwnerReleaseReceipt {
 impl OwnerReleaseReceipt {
     fn new(config: &SessionConfig) -> Self {
         Self {
+            #[cfg(feature = "test-stream-receipt")]
+            final_streams: std::sync::OnceLock::new(),
             session_id: config.session_id,
             session_epoch: config.session_epoch,
             fifo_slots_at_drop: AtomicUsize::new(0),
@@ -1047,6 +1052,20 @@ pub struct SessionOwnerProbe {
 }
 
 impl SessionOwnerProbe {
+    /// Test-only phase ring, owner cancellations and number of outstanding
+    /// streams before the session's fields were destroyed.
+    /// A missing receipt or a poisoned trace is never a successful retirement.
+    #[cfg(feature = "test-stream-receipt")]
+    pub fn final_stream_evidence(&self) -> Option<(&StreamPhaseTrace, u64, usize)> {
+        if !self.inner_fields_dropped() {
+            return None;
+        }
+        self.receipt
+            .final_streams
+            .get()
+            .map(|(trace, cancels, live)| (trace, *cancels, *live))
+    }
+
     /// The exact session id this probe was taken from.
     pub fn session_id(&self) -> [u8; 16] {
         self.receipt.session_id
@@ -3243,6 +3262,22 @@ struct Inner {
     /// reference, the stream table, the three budget allocations — has really
     /// been dropped. It publishes one atomic and holds nothing else.
     _owner_release: OwnerReleaseSentinel,
+}
+
+// The last strong reference has gone. Only copy evidence already recorded by
+// the owners. Do not run a close path or alter the after-fields sentinel.
+#[cfg(feature = "test-stream-receipt")]
+impl Drop for Inner {
+    fn drop(&mut self) {
+        if let (Ok(trace), Ok(streams)) = (self.phase_trace.get_mut(), self.streams.get_mut()) {
+            let cancels = self.owner_cancels.load(Ordering::Acquire);
+            let _ =
+                self._owner_release
+                    .0
+                    .final_streams
+                    .set((trace.snapshot(), cancels, streams.len()));
+        }
+    }
 }
 
 /// One block held for possible retransmission.
@@ -10162,6 +10197,25 @@ mod tests {
             .await
             .expect("close_stream must publish the retirement edge")
             .expect("the observer channel stays open");
+    }
+
+    #[cfg(feature = "test-stream-receipt")]
+    #[test]
+    fn final_stream_evidence_only_copies_real_edges_after_last_drop() {
+        let session = Session::new(node_config(), keys());
+        let node = session.handle.clone();
+        node.set_state(SessionState::Ready);
+        let probe = node.owner_probe();
+        let (id, _) = node
+            .open(Destination::address("a", 1), vec![], Proto::Tcp, [1u8; 16])
+            .expect("admit stream");
+        let live = node.stream_phase_trace();
+        assert!(live.entries.iter().any(|e| e.stream_id == id));
+        drop(session);
+        assert!(probe.final_stream_evidence().is_none());
+        drop(node);
+        // Dropping an unclosed stream must not manufacture a Retired edge.
+        assert_eq!(probe.final_stream_evidence(), Some((&live, 0, 1)));
     }
 
     /// The owner probe is non-owning: a deliberately held core owner keeps every
