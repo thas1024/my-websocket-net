@@ -203,25 +203,10 @@ jobs:
         run: cargo test --workspace --lib --no-fail-fast
 
   # ---- tier 2: integration and end-to-end gates ------------------------
-  # Three gates are skipped on Linux, and only there. Their premise does not
-  # hold on a 2-vCPU Linux runner; the reasoning and the measurements are in
-  # `.workbuddy-ai/memory/linux-test-findings.md`:
-  #
-  #   multi_carrier_shared_inbound_bytes_stay_bounded_and_lose_nothing
-  #     expects the blocked consumer to stop the downlink short of 2 MiB, but
-  #     a Linux loopback send buffer grows to ~2.5 MB and swallows it, so the
-  #     bytes are delivered, not queued (100% red, both failure directions
-  #     observed).
-  #   r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline
-  #     measures 49-72 ms on 4 cores and 101-868 ms under `taskset -c 0,1`
-  #     with the whole suite concurrent: the process misses CPU, not the
-  #     deadline (control_queued_bytes stays 0 in every sample).
-  #   r08_real_ws_carrier_exit_installs_a_new_generation_on_the_same_session
-  #     catches a control instance that clears itself 10.65 ms later; the
-  #     business count never leaks.
-  #
-  # None of the three is a product defect, and none of their assertions is
-  # relaxed — they still run in full on Windows, where the premise holds.
+  # R06 backpressure and R08 saturation run separately on both hosts below.
+  # Only Linux skips the additional R08 generation test: a control instance
+  # can outlive the business flow briefly on shared runners. See the historical
+  # measurements in .workbuddy-ai/memory/linux-test-findings.md.
   e2e:
     needs: wasm
     # Each integration suite links a separate binary. Full debug data filled
@@ -313,31 +298,16 @@ jobs:
         shell: bash
         run: python .github/scripts/cargo-test.py -p wsnet-node --tests --no-fail-fast -- ${{ matrix.node_test_args }}
 
-      # ---- the two gates a shared runner cannot host ----------------------
-      # Both assert a real invariant, and both were qualified on dedicated
-      # hardware (`.workbuddy-ai/memory/linux-test-findings.md`), but neither
-      # premise survives a shared 4-vCPU runner:
-      #
-      #   r06  the 2 MiB burst is supposed to block the carrier so the shared
-      #        inbound ledger charges. On a loaded runner the carrier finishes
-      #        instead (`post=388 post_empty=239`, ledger `in_flight_bytes: 0`).
-      #   r08  the control lane must answer inside 100 ms while two data lanes
-      #        saturate the session. Measured here: 199 ms once, 4 ms the next
-      #        sample, and sometimes no answer at all.
-      #
-      # Across four Windows runs of the same code this pair produced three
-      # different failures, including a fully green run in between, and the
-      # serialisation above changed the symptom rather than removing it. A gate
-      # that reddens half the time is worse than no gate: it teaches everyone to
-      # re-run until green, which spoils the signal of every other gate here.
-      # So they run *after* the blocking set, advisory like `lint`, and their
-      # numbers stay in the log without gating the branch.
+      # Keep the two existing advisory checks visible on both hosts. The R06
+      # fixture now bounds both loopback send buffers so that the kernel cannot
+      # absorb the entire burst. Log the actual occupancies on successful runs.
+      # R08 still measures a 100 ms deadline on shared CPUs.
       - name: r06 shared-inbound ledger (advisory)
         shell: bash
         continue-on-error: true
         run: >-
           cargo test -p wsnet-node --test r06_snapshot_carrier --
-          multi_carrier_shared_inbound_bytes_stay_bounded_and_lose_nothing
+          multi_carrier_shared_inbound_bytes_stay_bounded_and_lose_nothing --exact --nocapture
 
       - name: r08 control lane under saturation (advisory)
         shell: bash
