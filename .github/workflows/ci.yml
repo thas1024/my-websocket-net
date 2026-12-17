@@ -15,11 +15,8 @@
 #             end-to-end gates, which do spawn `target/release/wsnet`. macOS
 #             is left out on purpose — its runner is billed at 10x, and these
 #             gates are where that gets expensive.
-#   lint   -- rustfmt and clippy are both *advisory*. The tree has never been
-#             through `cargo fmt --all` (it reports diffs across the workspace),
-#             so gating on it would keep CI permanently red without telling
-#             anyone anything new. Make the job blocking only after a dedicated
-#             formatting pass lands.
+#   lint   -- workspace rustfmt and strict Clippy run on stable Rust.
+#             Both steps remain advisory. Check their individual results.
 
 name: CI
 
