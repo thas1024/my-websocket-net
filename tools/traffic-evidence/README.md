@@ -73,16 +73,22 @@ before allocating a candidate or scheduling any more tests.
 python3 tools/traffic-evidence/r3_metrics.py --check-rule
 ```
 
-`RULE_CONFLICT` means stop. Both [archived references](../../tmp/r8-work/p0prime-entropy-evidence.md)
-fell below the proposed minimum. They do not establish a valid cutoff or a
-replacement value. A high observation on a different executable cannot resolve
-that conflict. Keep the prior finding and the original minimum. A rule owner
-must review the applicability of the criterion separately from any product result.
+`RULE_CONFLICT` means no ruling has been recorded. The [current decision](v3-1-rule.json)
+is `UNSUPPORTED`. Both [archived references](../../tmp/r8-work/p0prime-entropy-evidence.md)
+fell below the proposed minimum. They establish neither the necessity of that
+minimum nor a replacement value. This concludes the review of that evidence.
+Keep the original minimum and V3-1 deferred. Reopen the rule only if the
+evidence or the authorized requirements change.
 
-| Check | Exit 0 | Exit 1 | Exit 2 |
-| --- | --- | --- | --- |
-| `--check-rule` | Reviewed basis for the unchanged rule | Invalid record or digest | Rule conflict |
-| `--check-v31 PROGRAM [REPORT_DIRECTORY]` | Reviewed V3-1 pass and no failed local criteria | Failed criterion or invalid evidence | Pending decision or missing prerequisites |
+| Check | Exit 0 | Exit 1 | Exit 2 | Exit 3 |
+| --- | --- | --- | --- | --- |
+| `--check-rule` | Supported rule | Invalid record or digest | Unresolved conflict | Reviewed and unsupported |
+| `--check-v31 PROGRAM [REPORT_DIRECTORY]` | Reviewed V3-1 pass and no failed local criteria | Failed criterion or invalid evidence | Pending decision or missing prerequisites | Stopped by the unsupported rule |
+
+Exit 3 is a stop condition. Do not retry the same decision. The strict candidate
+check returns `RULE_UNSUPPORTED` before opening the executable or reports,
+even if the ledger contains older candidate reviews. No candidate result is
+inferred. Standalone diagnostics still check unrelated criteria.
 
 Argument errors also exit 2. With no report directory the candidate check
 can only diagnose a blocker. `MISSING_EVIDENCE` calls for the frozen reports,
@@ -98,12 +104,13 @@ so recording an approval never requires rebuilding the reviewed candidate.
 Use SHA-256 over the exact file bytes, in lowercase hexadecimal. Only the
 historical reference permits CRLF to LF normalization.
 
-1. Once the rule owner has accepted a documented resolution, archive
-   `v3-1-rule.json` beside the ledger and pin its digest in `rule_sha256`.
+1. After review, archive `v3-1-rule.json` beside the ledger and pin its digest
+   in `rule_sha256`. Preserve the exact bytes with LF line endings.
    Its fields are `id` (`V3-1`), `prior_basis_sha256` from the audit,
-   `minimum_bits` (4), `decision` (`SUPPORTED`) and `rationale`. The rationale
-   must explain the conflicting reference results and cite the supporting
-   evidence. Leave the pin empty while the conflict is unresolved.
+   `minimum_bits` (4), `decision` (`SUPPORTED` or `UNSUPPORTED`) and `rationale`.
+   Explain how the evidence bears on the conflicting reference results.
+   Leave the pin empty while the conflict is unresolved. Proceed to candidate
+   review only for `SUPPORTED`. A changed rule record invalidates prior TESTs.
 2. The independent tester's `TEST.json` in the report directory records
    `id` (`V3-1`), `developer`, `tester`, `role` (`subject`), `status`,
    `candidate_sha256`, `rule_sha256` and the exact `inputs_sha256` map from

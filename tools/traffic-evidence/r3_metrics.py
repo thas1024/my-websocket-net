@@ -12,6 +12,7 @@ import unicodedata
 LEDGER = Path(__file__).resolve().with_name('v3-1-reviews.json')
 INPUTS = ('business-curl-v2.json', 'tls-metrics.json', 'request-audit.json')
 MINIMUM_BITS = 4
+UNSUPPORTED_EXIT = 3
 # The two reference results contradict the premise of the old minimum. A new
 # decision must explicitly address the existing finding, not discard it.
 PRIOR_BASIS = '487352a15be519f495328d4aa948ad07e99f6f0633edda7c85b5fb759c9d3c81'
@@ -77,20 +78,26 @@ def check_rule():
                            'Resolve the rule before repeating candidate checks.'), {}
     rule = record(LEDGER.parent, 'v3-1-rule.json', rule_hash)
     require(rule.get('prior_basis_sha256') == PRIOR_BASIS and
-            rule.get('minimum_bits') == MINIMUM_BITS and rule.get('decision') == 'SUPPORTED',
-            'rule does not resolve the prior finding at the original minimum')
-    required_text(rule, 'rationale')
+            rule.get('minimum_bits') == MINIMUM_BITS,
+            'rule does not address the prior finding at the original minimum')
+    rationale = required_text(rule, 'rationale')
+    if rule.get('decision') == 'UNSUPPORTED':
+        # This resolves the rule review only. No candidate approval applies.
+        return dict(result, rule_status='UNSUPPORTED', reason=rationale), {}
+    require(rule.get('decision') == 'SUPPORTED', 'unknown rule decision')
     return dict(result, rule_status='SUPPORTED'), ledger['reviews']
 
 
-def _assess_v31(metric, candidate=None, directory=None, inputs=None):
+def _assess_v31(metric, decision, candidate=None, directory=None, inputs=None):
     """Only the auditor's checkout can supply trust anchors."""
-    rule, reviews = check_rule()
+    rule, reviews = decision
     result = dict(metric, **rule)
 
     def pending(code, reason):
         return dict(result, status='DEFERRED', blocker=code, reason=reason)
 
+    if rule['rule_status'] == 'UNSUPPORTED':
+        return pending('RULE_UNSUPPORTED', rule['reason'])
     if candidate is not None:
         with candidate.open('rb') as program:
             result['candidate_sha256'] = hashlib.file_digest(program, 'sha256').hexdigest()
@@ -173,19 +180,23 @@ def _measure(business, tls, http):
 def evaluate(business, tls, http):
     """In-memory observations alone cannot authenticate any input hashes."""
     result = _measure(business, tls, http)
-    result['metrics'][0] = _assess_v31(result['metrics'][0])
+    result['metrics'][0] = _assess_v31(result['metrics'][0], check_rule())
     return result
 
 
 def audit(directory, candidate):
-    if directory is None:
-        return {'metrics': [_assess_v31({'id': 'V3-1'}, candidate)], 'whole_R3': 'NOT_CLOSED'}
+    decision = check_rule()
+    # A negative rule decision ends strict review before opening the program
+    # or its reports. Standalone diagnostics still report the other criteria.
+    if directory is None or (candidate is not None and decision[0]['rule_status'] == 'UNSUPPORTED'):
+        metric = _assess_v31({'id': 'V3-1'}, decision, candidate)
+        return {'metrics': [metric], 'whole_R3': 'NOT_CLOSED'}
     # Hash and parse the same bytes, even if a source path changes later.
     data = {name: (directory / name).read_bytes() for name in INPUTS}
     hashes = {name: digest(raw) for name, raw in data.items()}
     result = _measure(*(decode(data[name]) for name in INPUTS))
     result['inputs_sha256'] = hashes
-    result['metrics'][0] = _assess_v31(result['metrics'][0], candidate, directory, hashes)
+    result['metrics'][0] = _assess_v31(result['metrics'][0], decision, candidate, directory, hashes)
     return result
 
 
@@ -212,6 +223,10 @@ def main():
         with args.output.open('x', encoding='utf-8') as output:
             json.dump(result, output, indent=2)
     print(json.dumps(result))
+    if args.check_rule or args.check_v31:
+        status = result['rule_status'] if args.check_rule else result['metrics'][0]['rule_status']
+        if status == 'UNSUPPORTED':
+            return UNSUPPORTED_EXIT
     if args.check_rule:
         return 0 if result['rule_status'] == 'SUPPORTED' else 2
     if any(m['status']=='FAIL' for m in result['metrics']):

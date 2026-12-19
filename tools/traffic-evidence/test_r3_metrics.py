@@ -119,6 +119,52 @@ class Decisions(unittest.TestCase):
                 self.assertEqual(self.check()['status'], status)
             obj['status'] = 'PASS'
 
+    def test_unsupported_is_final_for_the_rule_only(self):
+        self.rule['decision'] = 'UNSUPPORTED'
+        self.approve()  # Even registered candidate records must not override the rule.
+        rule = self.cli(3, '--check-rule')
+        self.assertEqual(rule['rule_status'], 'UNSUPPORTED')
+        self.assertEqual(rule['reason'], self.rule['rationale'])
+        self.assertEqual(m.check_rule()[1], {})
+        self.assertEqual(self.check(5)['status'], 'DEFERRED')
+        self.candidate.unlink()
+        for directory in [[], [self.reports / 'missing']]:
+            result = self.cli(3, '--check-v31', self.candidate, *directory)
+            self.assertEqual(result['whole_R3'], 'NOT_CLOSED')
+            metric, = result['metrics']
+            self.assertEqual(metric['status'], 'DEFERRED')
+            self.assertEqual(metric['blocker'], 'RULE_UNSUPPORTED')
+            self.assertNotIn('candidate_sha256', metric)
+            self.assertNotIn('inputs_sha256', result)
+        # Diagnostics must still report unrelated failures.
+        self.assertEqual(self.cli(1, self.reports)['metrics'][1]['status'], 'FAIL')
+
+    def test_unsupported_needs_the_same_integrity_checks(self):
+        self.rule['decision'] = 'UNSUPPORTED'
+        for field, value in [('prior_basis_sha256', 'other'), ('minimum_bits', 1.5),
+                             ('id', 'other'), ('rationale', ' '), ('decision', 'SKIPPED')]:
+            with self.subTest(field=field), patch.dict(self.rule, {field: value}):
+                self.approve()
+                with self.assertRaises(ValueError):
+                    m.check_rule()
+        self.approve()
+        self.rule['decision'] = 'SUPPORTED'
+        self.write(self.root / 'v3-1-rule.json', self.rule)
+        self.cli(1, '--check-rule')
+
+    def test_new_rule_decision_does_not_reuse_previous_test(self):
+        self.rule['decision'] = 'UNSUPPORTED'
+        self.approve()
+        self.rule['decision'] = 'SUPPORTED'
+        ledger = json.loads(self.ledger.read_bytes())
+        ledger['rule_sha256'] = self.write(self.root / 'v3-1-rule.json', self.rule)
+        self.write(self.ledger, ledger)
+        self.assertEqual(self.cli(0, '--check-rule')['rule_status'], 'SUPPORTED')
+        with self.assertRaisesRegex(ValueError, 'TEST does not cover'):
+            self.check()
+        self.approve()
+        self.assertEqual(self.check()['status'], 'PASS')
+
     def test_audit_exit_requires_full_chain_and_never_grants_release(self):
         # Exercise the CLI decision independently of product measurements.
         def status():
