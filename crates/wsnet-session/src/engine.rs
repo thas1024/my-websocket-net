@@ -4935,9 +4935,12 @@ impl SessionHandle {
                         Ok(prepared) => prepared,
                         // Commit an already prepared prefix exactly once. Dropping
                         // and retrying it would burn packet numbers on each poll.
-                        Err(SubmissionError::Budget(BudgetAdmissionError::HistoryFull {
-                            recheck_at: Some(_),
-                        })) if !chunks.is_empty() => {
+                        Err(
+                            SubmissionError::StagingFull
+                            | SubmissionError::Budget(BudgetAdmissionError::HistoryFull {
+                                recheck_at: Some(_),
+                            }),
+                        ) if !chunks.is_empty() => {
                             take = (planned[chunks.len()].0 - offset) as usize;
                             planned.truncate(chunks.len());
                             permits.truncate(chunks.len());
@@ -9408,6 +9411,72 @@ mod tests {
             control_queue_bytes: control,
             ..SessionConfig::new("hub-a", "client-a", [2u8; 16], [1u8; 16], side)
         }
+    }
+
+    #[test]
+    fn last_staging_slot_commits_the_prepared_prefix_without_burning_retries() {
+        let mut session = Session::new(node_config(), keys());
+        let node = session.handle.clone();
+        let mut peer = Session::new(hub_config(), keys());
+        node.set_state(SessionState::Ready);
+        peer.handle.set_state(SessionState::Ready);
+        let (id, _) = node
+            .open(Destination::address("a", 1), vec![], Proto::Tcp, [9; 16])
+            .unwrap();
+        assert!(peer
+            .handle
+            .feed_lossy(session.outbound.try_recv().unwrap().as_bytes()));
+        let capacity = node.submission().staged_business_capacity();
+        for _ in 1..capacity {
+            assert_eq!(node.send_data_business(id, b"x").unwrap(), 1);
+        }
+        let first_packet = node.next_packet_no().unwrap();
+        let mut pending = vec![0x41; MAX_TCP_PAYLOAD];
+        pending.extend_from_slice(b"tail");
+        let mut expected = vec![b'x'; capacity - 1];
+        expected.extend_from_slice(&pending);
+        for _ in 0..2 {
+            assert_eq!(
+                push_pending_business(&node, id, &mut pending),
+                PushOutcome::Backpressure
+            );
+            assert_eq!(pending, b"tail");
+            assert_eq!(node.next_packet_no(), Some(first_packet + 1));
+            assert_eq!(node.offsets(id).unwrap().0, (expected.len() - 4) as u64);
+            assert_eq!(node.submission().live_business_instances(), capacity);
+        }
+        let mut sink = RecordingSink {
+            outcome: RawStart::Accepted,
+            seen: Vec::new(),
+        };
+        let mut forward = |item: Outbound| {
+            let data = item.as_bytes().to_vec();
+            let instance = item.into_prepared().unwrap().into_instance();
+            assert_eq!(
+                node.submission().start(instance, &mut sink).outcome,
+                StartOutcome::Accepted
+            );
+            assert!(peer.handle.feed_lossy(&data));
+        };
+        forward(session.outbound.try_recv().unwrap());
+        assert_eq!(
+            push_pending_business(&node, id, &mut pending),
+            PushOutcome::Drained
+        );
+        assert!(pending.is_empty());
+        assert_eq!(node.next_packet_no(), Some(first_packet + 2));
+        assert_eq!(node.offsets(id).unwrap().0, expected.len() as u64);
+        while let Ok(item) = session.outbound.try_recv() {
+            forward(item);
+        }
+        let mut received = Vec::new();
+        for event in drain_events(&mut peer) {
+            if let SessionEvent::Data { payload, .. } = event {
+                received.extend_from_slice(&payload);
+            }
+        }
+        assert_eq!(received, expected);
+        assert_eq!(node.submission().live_business_instances(), 0);
     }
 
     #[test]
