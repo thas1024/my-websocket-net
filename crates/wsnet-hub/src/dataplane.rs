@@ -1551,36 +1551,6 @@ pub(crate) mod tests {
         port
     }
 
-    /// A loopback target that counts how many times it was connected to.
-    ///
-    /// §5.2's guarantee is about *execution*, so the assertion that matters is
-    /// how many connections the target saw, not what the client was told.
-    async fn bind_counting_target() -> (u16, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
-        use std::sync::atomic::{AtomicUsize, Ordering};
-        use std::sync::Arc;
-
-        let listener = TcpListener::bind("127.0.0.1:0")
-            .await
-            .expect("a loopback listener");
-        let port = listener.local_addr().expect("a bound address").port();
-        let accepted = Arc::new(AtomicUsize::new(0));
-        let counter = Arc::clone(&accepted);
-        tokio::spawn(async move {
-            loop {
-                match listener.accept().await {
-                    Ok((socket, _)) => {
-                        counter.fetch_add(1, Ordering::SeqCst);
-                        // Dropping the socket ends the stream immediately, which
-                        // keeps the test's timing independent of the target.
-                        drop(socket);
-                    }
-                    Err(_) => return,
-                }
-            }
-        });
-        (port, accepted)
-    }
-
     impl Paired {
         /// Opens one UDP route on this session and returns its stream id.
         fn open_udp(&self, host: &str, port: u16, request_id: [u8; 16]) -> u64 {
@@ -2147,6 +2117,13 @@ pub(crate) mod tests {
             .await
             .expect("the listener must accept")
             .0
+    }
+
+    // An OpenResult can arrive before a background accept task gets a turn.
+    // Observe the listener itself, including connections already in its backlog.
+    async fn assert_no_dial(listener: &TcpListener) {
+        let idle = tokio::time::timeout(Duration::from_millis(200), listener.accept()).await;
+        assert!(idle.is_err(), "unexpected target connection: {idle:?}");
     }
 
     impl Paired {
@@ -2762,16 +2739,14 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn a_retried_open_is_answered_from_the_table_instead_of_dialling_again() {
         within(async {
-            use std::sync::atomic::Ordering;
-
-            let (port, accepted) = bind_counting_target().await;
+            let (target, port) = bind_listener().await;
             let mut pair = pair(vec![loopback_rule()]).await;
 
             let request_id = [0x61; 16];
             let first = pair.open("127.0.0.1", port, request_id);
             let result = pair.open_result(first).await;
             assert_eq!(result.status, OpenStatus::Ok, "{}", result.detail);
-            assert_eq!(accepted.load(Ordering::SeqCst), 1);
+            drop(accept(&target).await);
 
             // The retry: the same operation, a new stream id, the same id.
             let retry = pair.open("127.0.0.1", port, request_id);
@@ -2784,11 +2759,7 @@ pub(crate) mod tests {
                 "a completed operation must not be replayed as a success: {}",
                 answered.detail
             );
-            assert_eq!(
-                accepted.load(Ordering::SeqCst),
-                1,
-                "the target must be dialled exactly once for one operation"
-            );
+            assert_no_dial(&target).await;
         })
         .await;
     }
@@ -2798,25 +2769,22 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn a_request_id_reused_for_different_content_is_a_conflict() {
         within(async {
-            use std::sync::atomic::Ordering;
-
-            let (first_port, first_target) = bind_counting_target().await;
-            let (second_port, second_target) = bind_counting_target().await;
+            let (first_target, first_port) = bind_listener().await;
+            let (second_target, second_port) = bind_listener().await;
             let mut pair = pair(vec![loopback_rule()]).await;
 
             let request_id = [0x62; 16];
             let first = pair.open("127.0.0.1", first_port, request_id);
             assert_eq!(pair.open_result(first).await.status, OpenStatus::Ok);
+            drop(accept(&first_target).await);
 
             let second = pair.open("127.0.0.1", second_port, request_id);
             let refused = pair.open_result(second).await;
             assert_eq!(refused.status, OpenStatus::Conflict, "{}", refused.detail);
-            assert_eq!(
-                second_target.load(Ordering::SeqCst),
-                0,
-                "a conflicting operation must not be dialled"
+            tokio::join!(
+                assert_no_dial(&first_target),
+                assert_no_dial(&second_target)
             );
-            assert_eq!(first_target.load(Ordering::SeqCst), 1);
         })
         .await;
     }
@@ -2826,12 +2794,13 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn a_query_result_is_answered_from_the_operation_table() {
         within(async {
-            let (port, _accepted) = bind_counting_target().await;
+            let (target, port) = bind_listener().await;
             let mut pair = pair(vec![loopback_rule()]).await;
 
             let request_id = [0x63; 16];
             let stream = pair.open("127.0.0.1", port, request_id);
             assert_eq!(pair.open_result(stream).await.status, OpenStatus::Ok);
+            drop(accept(&target).await);
 
             // The answer was lost, so the client asks about the stream it opened.
             pair.node

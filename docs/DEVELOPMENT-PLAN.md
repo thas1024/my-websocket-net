@@ -37,6 +37,12 @@
 
 [第七轮 CI](https://github.com/thas1024/my-websocket-net/actions/runs/50457081219) 的六目标打包与三宿主实际下载通过，Linux ARM64 链接问题已修正。首审增量的 Linux 自检通过。两项新增的流边界回归、临时仓库的标签核验、Node 与 Session 共 483 项单元测试、调试及发布模式 R08、全工作区 fmt 和严格 Clippy、Rust 1.88 全目标 check、actionlint 与归档负控均通过。R08 两组峰值分别 35.07589、0.359523 ms，写入、实收和回显的计数逐流一致。以上不替代本轮最终源码的跨平台 CI 和独立续核。
 
+#### 许可证与跨平台复验
+
+`2384dd4` 补齐现有 MIT OR Apache-2.0 双许可证和说明，产品与工作流和 `cdd048c` 相同。账户可用后[重跑 CI](https://github.com/thas1024/my-websocket-net/actions/runs/50468769114/attempts/2)，[macOS 单测](https://github.com/thas1024/my-websocket-net/actions/runs/50468769114/job/155730516025)在首次 Open 成功后、重试前读到目标接受计数 0。TCP 连接成功不能保证独立 accept 任务已更新计数。
+
+本批续修限 wsnet-hub 的 dataplane 测试夹具和本条记录。主执行者沿用真实回环与原时限，先从目标实际接受一次，重试或冲突后直接观察监听器，保证没有重复连接、不同目标未被连接，保留 QueryResult 与状态断言。独立测试和只读复核仍按本批授权，跨平台同版检查另列。协议、产品行为、预算与 V3-1 判据不变，整体 NO-GO 保留。
+
 ### 2026-12-17 R06 测试环境与工作区质量检查
 
 [第三轮 CI](https://github.com/thas1024/my-websocket-net/actions/runs/49938730863) 对应 `ba12ba0`，10 项作业成功。三平台构建、下载核验与单元测试通过，两平台 chain_ready 各 4 项通过。Linux 与 Windows 的 Rust 集成作业必过部分各通过 1524 项，另各忽略 14 项。Linux R06 非阻断用例失败，Windows R06 及两平台 R08 非阻断用例通过。工作区格式检查涉及 37 个文件，Clippy 在 profile.rs 第 550 行发现测试里多余的克隆。非阻断失败单列，整体 NO-GO 维持。
