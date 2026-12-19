@@ -3345,6 +3345,26 @@ impl Hub {
             }
         };
 
+        entry.handle.set_state(SessionState::HelloPending);
+        // Strict liability gate, phase two: both accepted lists must carry both
+        // mandatory capabilities, or the Hub refuses the session instead of
+        // lifting the business barrier onto the legacy path.
+        if entry.handle.liability_gate_installed()
+            && !entry.handle.liability_confirm_hello(accepted.clone())
+        {
+            tracing::warn!(
+                node = %entry.node_id,
+                "refusing to lift the business barrier: the peer lacks the liability capabilities"
+            );
+            let _ = entry
+                .handle
+                .send_bye("liability capabilities are not available on this peer");
+            self.close_session(&entry.session_id, &entry.epoch, "liability capabilities");
+            return;
+        }
+
+        // Publish only after both capability lists pass. A lease visible even
+        // briefly can be discovered by another session before teardown.
         {
             let mut registry = self.registry.lock().expect("registry mutex");
             if registry.register_ready(&entry.node_id, entry.session_id, entry.epoch) {
@@ -3377,23 +3397,6 @@ impl Hub {
             }
         }
 
-        entry.handle.set_state(SessionState::HelloPending);
-        // Strict liability gate, phase two: both accepted lists must carry both
-        // mandatory capabilities, or the Hub refuses the session instead of
-        // lifting the business barrier onto the legacy path.
-        if entry.handle.liability_gate_installed()
-            && !entry.handle.liability_confirm_hello(accepted.clone())
-        {
-            tracing::warn!(
-                node = %entry.node_id,
-                "refusing to lift the business barrier: the peer lacks the liability capabilities"
-            );
-            let _ = entry
-                .handle
-                .send_bye("liability capabilities are not available on this peer");
-            self.close_session(&entry.session_id, &entry.epoch, "liability capabilities");
-            return;
-        }
         // The negotiated list is remembered so a later route can ask whether *this*
         // peer understands it (§7.4's route-bound datagrams, see `on_open`).
         entry.set_capabilities(accepted.clone());
@@ -4162,7 +4165,7 @@ mod tests {
     }
 
     fn candidate_auth(group: [u8; 16], attempt: [u8; 16], nonce: [u8; 32]) -> Record {
-        candidate_auth_fields(group, attempt, nonce).0
+        candidate_auth_fields(group, attempt, nonce, harness_capabilities()).0
     }
 
     /// The same real `Auth` together with the fields it signed.
@@ -4174,6 +4177,7 @@ mod tests {
         group: [u8; 16],
         attempt: [u8; 16],
         nonce: [u8; 32],
+        capabilities: Vec<String>,
     ) -> (Record, AuthFields) {
         let fields = AuthFields {
             version: 1,
@@ -4187,7 +4191,7 @@ mod tests {
                 .expect("system time")
                 .as_secs() as i64,
             nonce,
-            capabilities: harness_capabilities(),
+            capabilities,
         };
         let mac = wsnet_session::auth_mac(&psk(), &fields);
         (
@@ -4294,7 +4298,17 @@ mod tests {
         /// Authenticates one real generation and binds it through the production
         /// `verify_binding` → `claim_candidate` path (the teardown producer's own caller).
         fn establish(hub: &Hub, group: [u8; 16], attempt: [u8; 16], nonce: [u8; 32]) -> Self {
-            let (record, fields) = candidate_auth_fields(group, attempt, nonce);
+            Self::with_capabilities(hub, group, attempt, nonce, harness_capabilities())
+        }
+
+        fn with_capabilities(
+            hub: &Hub,
+            group: [u8; 16],
+            attempt: [u8; 16],
+            nonce: [u8; 32],
+            capabilities: Vec<String>,
+        ) -> Self {
+            let (record, fields) = candidate_auth_fields(group, attempt, nonce, capabilities);
             let success = hub
                 .authenticate(&record, IpAddr::from([127, 0, 0, 1]))
                 .expect("the real Auth must be accepted");
@@ -4331,6 +4345,48 @@ mod tests {
                 &record.encode().expect("an encodable record"),
             )
             .expect("the record must seal under the session keys")
+        }
+    }
+
+    #[tokio::test]
+    async fn a_peer_missing_a_required_capability_never_enters_the_directory() {
+        for missing in wsnet_session::LIABILITY_REQUIRED_CAPABILITIES {
+            for omit_in_auth in [true, false] {
+                let hub = hub_with(vec![], vec![]);
+                let mut auth = harness_capabilities();
+                let mut hello = harness_capabilities();
+                if omit_in_auth {
+                    auth.retain(|cap| cap != missing);
+                } else {
+                    hello.retain(|cap| cap != missing);
+                }
+                let segment = SessionSegment::with_capabilities(
+                    &hub, [0x31; 16], [0x41; 16], [0x51; 32], auth,
+                );
+                let fields = HelloFields {
+                    request_id: [0x61; 16],
+                    services: vec![wsnet_session::ServiceRegistration {
+                        name: "web".into(),
+                        proto: RouteProto::Tcp,
+                        target: "127.0.0.1:1".into(),
+                    }],
+                    capabilities: hello,
+                };
+                let before = hub.registry_snapshot();
+                hub.feed_records(
+                    &segment.entry,
+                    &[segment.seal(MessageKind::Hello, fields.to_canonical(), Vec::new())],
+                );
+                assert!(segment.entry.closed.load(Ordering::SeqCst));
+                assert!(!hub.is_node_registered("client-a"));
+                // Testing the final directory alone would miss a transient lease
+                // and publication immediately undone by session teardown.
+                assert_eq!(
+                    hub.registry_snapshot(),
+                    before,
+                    "missing {missing}, omit_in_auth={omit_in_auth}"
+                );
+            }
         }
     }
 
