@@ -362,6 +362,25 @@ struct HoldProxy {
     downlink_bytes: Arc<AtomicUsize>,
 }
 
+impl HoldProxy {
+    async fn wait_for_staged_pair(&self, session: &HubSession) {
+        // Staging happens on the sender before the proxy finishes reading the
+        // POST body. Require both observations within the same deadline.
+        wait_for(
+            "two staged snapshot instances and a parked POST body",
+            Duration::from_secs(15),
+            || {
+                let staged = session
+                    .liability_ownership_snapshot()
+                    .staged_snapshot_instances;
+                assert!(staged <= 2, "snapshot capacity exceeded: {staged}");
+                staged == 2 && self.hold.held() >= 1
+            },
+        )
+        .await;
+    }
+}
+
 /// Starts the proven `scripted_proxy` with the two additive actions:
 ///
 /// * SSE (`GET /api/stream`, no `Content-Length`) is forwarded while the downlink bytes the
@@ -557,17 +576,7 @@ async fn two_staged_snapshots_case() {
     // --- occupy the two actual staged instances through the real carrier ------
     proxy.hold.arm();
     eprintln!("R06_SNAPCAR case1 step=hold_armed");
-    wait_for(
-        "two real staged snapshot instances held by the carrier",
-        Duration::from_secs(15),
-        || {
-            session
-                .liability_ownership_snapshot()
-                .staged_snapshot_instances
-                == 2
-        },
-    )
-    .await;
+    proxy.wait_for_staged_pair(&session).await;
     eprintln!("R06_SNAPCAR case1 step=two_held");
     let held_snapshot = session.liability_ownership_snapshot();
     assert_eq!(
@@ -927,17 +936,7 @@ async fn released_permit_case() {
     // Freeze a cut and hold its records in the carrier, then release the last
     // reference. The permit return is the staged/byte ledger reading zero.
     proxy.hold.arm();
-    wait_for(
-        "two actual staged instances before release",
-        Duration::from_secs(15),
-        || {
-            session
-                .liability_ownership_snapshot()
-                .staged_snapshot_instances
-                == 2
-        },
-    )
-    .await;
+    proxy.wait_for_staged_pair(&session).await;
     assert!(
         proxy.hold.held() >= 1,
         "the withheld cut is really held by a parked carrier request"
