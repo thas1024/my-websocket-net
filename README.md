@@ -58,3 +58,9 @@ wsnet run --config client.toml
 - [流量包装与测量边界](<docs/TRAFFIC.md>)、[浏览器客户端研究](<docs/RESEARCH-BROWSER-CLIENT.md>)、[GFW 资料](<docs/GFW-RESEARCH.md>)：实现/研究/测量证据各有边界，不构成不可识别承诺。
 - [项目索引](<AGENTS.md>)：模块与测试导航。
 - [计划历史快照](<docs/DEVELOPMENT-PLAN-HISTORY-2026-10-02.md>)、[旧 README 快照](<docs/README-HISTORY-2026-10-02.md>)：仅供追溯，不作为当前未实现清单。
+
+## 开源许可证
+
+wsnet 的原创代码和文档采用双许可证（`MIT OR Apache-2.0`）。你可以选择遵循 [MIT 许可证](LICENSE-MIT) 或 [Apache 许可证 2.0](LICENSE-APACHE) 中的任意一种。
+
+第三方代码和材料保留各自的版权声明及许可条款。例如，[winpthreads 兼容代码](crates/wsnet-node/native/winpthreads/README.md) 沿用上游的 MIT 许可证。
