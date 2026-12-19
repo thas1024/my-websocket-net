@@ -1,4 +1,10 @@
 import importlib.util,pathlib,unittest
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from unittest.mock import patch
 spec=importlib.util.spec_from_file_location('r3',pathlib.Path(__file__).with_name('r3_metrics.py'));m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 
 class Guard(unittest.TestCase):
@@ -17,12 +23,171 @@ class Guard(unittest.TestCase):
         self.assertEqual(states['V3-2'],'FAIL');self.assertEqual(states['V3-3'],'PASS');self.assertEqual(states['V3-1'],'DEFERRED')
     def test_mismatched_window_and_truncated_TLS_are_rejected(self):
         b,t,h=self.fixture();t['window']=[1,120]
-        with self.assertRaises(AssertionError):m.evaluate(b,t,h)
+        with self.assertRaises(ValueError):m.evaluate(b,t,h)
         b,t,h=self.fixture();t['flows'][0]['trailing_bytes']=1
-        with self.assertRaises(AssertionError):m.evaluate(b,t,h)
+        with self.assertRaises(ValueError):m.evaluate(b,t,h)
     def test_empty_POST_and_duplicate_completion_are_rejected(self):
         b,t,h=self.fixture()
-        with self.assertRaises(AssertionError):m.evaluate(b,t,[])
+        with self.assertRaises(ValueError):m.evaluate(b,t,[])
         h.append(dict(h[1]))
-        with self.assertRaises(AssertionError):m.evaluate(b,t,h)
+        with self.assertRaises(ValueError):m.evaluate(b,t,h)
+
+    def test_failed_business_rejected_also_under_optimization(self):
+        b,t,h=self.fixture()
+        b['passed']=False
+        with self.assertRaisesRegex(ValueError, 'successful'):
+            m.evaluate(b,t,h)
+
+
+class Decisions(unittest.TestCase):
+    """Only test the approval chain. Synthetic scores are not product measurements."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = pathlib.Path(tmp.name)
+        self.root = base / 'tools/traffic-evidence'
+        self.root.mkdir(parents=True)
+        prior = base / 'tmp/r8-work' / m.PRIOR_PATH.name
+        prior.parent.mkdir(parents=True)
+        shutil.copyfile(m.PRIOR_PATH, prior)
+        self.enterContext(patch.object(m, 'PRIOR_PATH', prior))
+        self.reports = base / 'reports'
+        self.reports.mkdir()
+        self.candidate = self.root / 'program'
+        self.candidate.write_bytes(b'test-only placeholder')
+        self.image = m.digest(self.candidate.read_bytes())
+        self.script = self.root / 'r3_metrics.py'
+        shutil.copyfile(m.__file__, self.script)
+        self.ledger = self.root / m.LEDGER.name
+        self.enterContext(patch.object(m, 'LEDGER', self.ledger))
+        self.write(self.ledger, {'rule_sha256': None, 'reviews': {}})
+        self.rule = {'id': 'V3-1', 'decision': 'SUPPORTED', 'minimum_bits': 4,
+                     'prior_basis_sha256': m.PRIOR_BASIS, 'rationale': 'test-only'}
+        self.test = {'id': 'V3-1', 'role': 'subject', 'candidate_sha256': self.image,
+                     'developer': 'A', 'tester': 'B', 'status': 'PASS',
+                     'inputs_sha256': {name: self.write(self.reports / name, data)
+                                       for name, data in zip(m.INPUTS, Guard().fixture())}}
+        self.review = {'id': 'V3-1', 'reviewer': 'C', 'status': 'PASS'}
+
+    def write(self, path, obj):
+        data = json.dumps(obj).encode()
+        path.write_bytes(data)
+        return m.digest(data)
+
+    def approve(self, *, register=True):
+        rule = self.write(self.root / 'v3-1-rule.json', self.rule)
+        test = self.write(self.reports / 'TEST.json', dict(rule_sha256=rule, **self.test))
+        review = self.write(self.reports / 'REVIEW.json', dict(test_sha256=test, **self.review))
+        self.write(self.ledger, {'rule_sha256': rule,
+                                 'reviews': {self.image: review} if register else {}})
+
+    def check(self, score=4):
+        # Isolate policy from the existing measurement code.
+        report = {'metrics': [{'id': 'V3-1', 'observed_uplink_tls_entropy_bits': score}],
+                  'whole_R3': 'NOT_CLOSED'}
+        with patch.object(m, '_measure', return_value=report):
+            result = m.audit(self.reports, self.candidate)
+        self.assertEqual(result['whole_R3'], 'NOT_CLOSED')
+        return result['metrics'][0]
+
+    def cli(self, code, *args):
+        process = subprocess.run([sys.executable, '-BO', self.script, *args],
+                                 capture_output=True, text=True)
+        self.assertEqual(process.returncode, code, process.stderr)
+        return json.loads(process.stdout) if process.stdout else None
+
+    def test_conflict_precedes_candidate_and_cannot_be_cleared_by_a_report(self):
+        self.write(self.reports / self.ledger.name, {'rule_sha256': 'untrusted'})
+        self.assertEqual(self.cli(2, '--check-rule')['rule_status'], 'RULE_CONFLICT')
+        self.assertEqual(self.check(5)['blocker'], 'RULE_CONFLICT')
+        self.approve(register=False)
+        self.assertEqual(self.cli(0, '--check-rule')['rule_status'], 'SUPPORTED')
+        self.assertEqual(self.cli(2, '--check-v31', self.candidate)['metrics'][0]['blocker'],
+                         'MISSING_EVIDENCE')
+        self.assertEqual(self.check()['blocker'], 'MISSING_REVIEW')
+
+    def test_original_bound_and_independent_verdicts(self):
+        self.approve()
+        self.assertEqual(self.check(3.9999)['status'], 'FAIL')
+        self.assertEqual(self.check(4)['status'], 'PASS')
+        self.assertEqual(self.check(5)['status'], 'PASS')
+        for obj in [self.test, self.review]:
+            for status in ['FAIL', 'DEFERRED']:
+                obj['status'] = status
+                self.approve()
+                self.assertEqual(self.check()['status'], status)
+            obj['status'] = 'PASS'
+
+    def test_audit_exit_requires_full_chain_and_never_grants_release(self):
+        # Exercise the CLI decision independently of product measurements.
+        def status():
+            report = {'metrics': [{'id': 'V3-1', 'observed_uplink_tls_entropy_bits': 4}],
+                      'whole_R3': 'NOT_CLOSED'}
+            with patch.object(m, '_measure', return_value=report), \
+                    patch.object(sys, 'argv', ['audit', str(self.reports), '--check-v31',
+                                               str(self.candidate)]), patch('builtins.print') as out:
+                code = m.main()
+                self.assertEqual(json.loads(out.call_args.args[0])['whole_R3'], 'NOT_CLOSED')
+                return code
+
+        self.assertEqual(status(), 2)
+        self.approve()
+        self.assertEqual(status(), 0)
+        self.review['status'] = 'FAIL'
+        self.approve()
+        self.assertEqual(status(), 1)
+
+    def test_prior_evidence_is_pinned_across_line_endings(self):
+        prior = m.PRIOR_PATH.read_bytes().replace(b'\r\n', b'\n')
+        m.PRIOR_PATH.write_bytes(prior.replace(b'\n', b'\r\n'))
+        self.cli(2, '--check-rule')
+        m.PRIOR_PATH.write_bytes(prior + b'changed')
+        self.cli(1, '--check-rule')
+
+    def test_reject_bad_criteria_identity_scope_and_status(self):
+        for obj, field, value in [
+            (self.rule, 'minimum_bits', 1.5), (self.rule, 'prior_basis_sha256', 'other'),
+            (self.rule, 'rationale', ' '), (self.rule, 'decision', 'DEFERRED'),
+            (self.test, 'role', 'baseline'), (self.test, 'candidate_sha256', 'old'),
+            (self.test, 'tester', 'a'), (self.review, 'reviewer', ' B '),
+            (self.review, 'id', 'other'), (self.review, 'status', 'SKIPPED'),
+        ]:
+            with self.subTest(field=field), patch.dict(obj, {field:value}):
+                self.approve()
+                with self.assertRaises(ValueError):
+                    self.check()
+
+    def test_substitution_invalidates_approval(self):
+        self.approve()
+        reports = [self.reports / name for name in (*m.INPUTS, 'TEST.json', 'REVIEW.json')]
+        for path in [*reports, self.root / 'v3-1-rule.json']:
+            data = path.read_bytes()
+            path.write_bytes(data + b' ')
+            with self.subTest(name=path.name), self.assertRaises(ValueError):
+                self.check()
+            path.write_bytes(data)
+        self.candidate.write_bytes(b'different')
+        self.assertEqual(self.check()['blocker'], 'MISSING_REVIEW')
+
+    def test_identity_variants_and_invisible_characters(self):
+        for tester, reviewer in [('José', 'Jose\u0301'), ('b', 'Ｂ'), ('b', '\u200b'),
+                                 ('b', 'b\u200b'), ('b', 'b\x00')]:
+            with self.subTest(reviewer=reviewer):
+                self.test['tester'] = tester
+                self.review['reviewer'] = reviewer
+                self.approve()
+                with self.assertRaises(ValueError):
+                    self.check()
+
+    def test_exit_and_preservation(self):
+        self.approve()
+        before = self.candidate.read_bytes()
+        self.cli(1, '--check-rule', '--output', self.candidate)
+        self.assertEqual(before, self.candidate.read_bytes())
+        report = self.cli(1, self.reports, '--check-v31', self.candidate)
+        self.assertEqual(report['metrics'][0]['status'], 'FAIL')
+        self.ledger.write_text('{"rule_sha256":null,"rule_sha256":null,"reviews":{}}')
+        self.cli(1, '--check-rule')
+
 if __name__=='__main__':unittest.main()

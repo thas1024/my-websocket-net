@@ -60,7 +60,63 @@ business result, complete passive TLS observations and reassembled HTTP request
 body observations from the **same** window. It reports the existing top-three
 TLS-length fraction, distinct POST lengths and large downlink criteria. TLS
 record payload lengths and POST entity lengths are separate units; these TLS
-lengths exclude the five-byte record header. Entropy calibration remains
-DEFERRED and whole R3 remains NOT_CLOSED. Its native exit zero means only the
-enabled criteria passed, never complete camouflage acceptance. Run corruption,
-sample and unit-separation guards with `python tools/traffic-evidence/test_r3_metrics.py`.
+lengths exclude the five-byte record header. The original diagnostics mode
+can exit zero with a deferred item. Use a fresh output filename. The program
+refuses to replace an existing file. Always check the exit code of this run.
+
+## V3-1 decision review
+
+Use Python 3.11 or later in a trusted audit checkout. Start with the rule,
+before allocating a candidate or scheduling any more tests.
+
+```sh
+python3 tools/traffic-evidence/r3_metrics.py --check-rule
+```
+
+`RULE_CONFLICT` means stop. Both [archived references](../../tmp/r8-work/p0prime-entropy-evidence.md)
+fell below the proposed minimum. They do not establish a valid cutoff or a
+replacement value. A high observation on a different executable cannot resolve
+that conflict. Keep the prior finding and the original minimum. A rule owner
+must review the applicability of the criterion separately from any product result.
+
+| Check | Exit 0 | Exit 1 | Exit 2 |
+| --- | --- | --- | --- |
+| `--check-rule` | Reviewed basis for the unchanged rule | Invalid record or digest | Rule conflict |
+| `--check-v31 PROGRAM [REPORT_DIRECTORY]` | Reviewed V3-1 pass and no failed local criteria | Failed criterion or invalid evidence | Pending decision or missing prerequisites |
+
+Argument errors also exit 2. With no report directory the candidate check
+can only diagnose a blocker. `MISSING_EVIDENCE` calls for the frozen reports,
+`MISSING_REVIEW` calls for their approved review, and `REVIEW_PENDING` means a
+reviewed record still defers the decision. The tool covers only part of R3.
+`whole_R3` stays `NOT_CLOSED`. Neither command authorizes publication.
+
+### Trust and record format
+
+The authoritative [review ledger](v3-1-reviews.json) belongs to the auditor.
+Keep the executable and evidence frozen. Update the audit checkout separately,
+so recording an approval never requires rebuilding the reviewed candidate.
+Use SHA-256 over the exact file bytes, in lowercase hexadecimal. Only the
+historical reference permits CRLF to LF normalization.
+
+1. Once the rule owner has accepted a documented resolution, archive
+   `v3-1-rule.json` beside the ledger and pin its digest in `rule_sha256`.
+   Its fields are `id` (`V3-1`), `prior_basis_sha256` from the audit,
+   `minimum_bits` (4), `decision` (`SUPPORTED`) and `rationale`. The rationale
+   must explain the conflicting reference results and cite the supporting
+   evidence. Leave the pin empty while the conflict is unresolved.
+2. The independent tester's `TEST.json` in the report directory records
+   `id` (`V3-1`), `developer`, `tester`, `role` (`subject`), `status`,
+   `candidate_sha256`, `rule_sha256` and the exact `inputs_sha256` map from
+   the diagnostic report. Use the tested program bytes for the candidate digest.
+3. A different reviewer records `id`, `reviewer`, `test_sha256` and `status`
+   in `REVIEW.json` beside the test. Both records use `PASS`, `FAIL` or
+   `DEFERRED`. After independently verifying authorship and evidence, the
+   maintainer records the review digest under `reviews[candidate_sha256]`
+   in the trusted ledger. A rejected or deferred verdict cannot become a pass.
+
+The ledger is the trust boundary. Use stable account IDs for all three roles.
+The check normalizes Unicode and case, and accepts letters, numbers and
+`._/:@+-` only. Names alone cannot authenticate people.
+The candidate cannot supply its own ledger. Reviewers must verify the original
+records and identities before pinning any digest. Never commit private input data.
+Run `python3 -BO tools/traffic-evidence/test_r3_metrics.py` for the offline tests.

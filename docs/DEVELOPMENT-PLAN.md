@@ -10,7 +10,7 @@
 
 - **工程检查**已完成。[b325536](https://github.com/thas1024/my-websocket-net/actions/runs/50480692676) 与 [7132a8b](https://github.com/thas1024/my-websocket-net/actions/runs/50481305462) 各 13 项 CI 作业通过，独立测试和复核已完成。结果按提交和产物分别使用。
 - **首次安装修正**。`b325536` 在无效配置下提前写入闸门文件，节点名 `gate` 可导致两种密钥共用路径。`fada6cf` 修复后，独立复核又发现节点 `admin` 可误用管理密钥。本批限 CLI 初始化、添加节点和注册写入。按新提交核验密钥隔离、失败时文件保护、首次安装、收发、重启和撤销。
-- **发布仍为 NO-GO**。V3-1 保持 DEFERRED。仅复审已有材料，取得候选版合格证据并独立复核后才能重新裁定。未授权合并、打标签、发布或部署。
+- **发布仍为 NO-GO**。V3-1 保持 DEFERRED。先执行[规则复核](../tools/traffic-evidence/README.md#v3-1-decision-review) `python3 tools/traffic-evidence/r3_metrics.py --check-rule`。当前为 `RULE_CONFLICT`。两份历史参考均不支持原门槛，尚无依据确定替代值。维持原阈值，不通过重复构建、补跑普通 CI 或沿用旧程序结果消除冲突。规则依据经独立确认后，再按冻结程序与原始材料核对独立 TEST 和 REVIEW。单项通过不代表整体放行。未授权合并、打标签、发布或部署。
 - **协作**按 [AGENTS.md](../AGENTS.md) 执行。本批已获准由两名平台默认执行者依次进行独立测试和只读复核。
 
 ---

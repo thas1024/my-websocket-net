@@ -224,6 +224,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Test offline review rules with synthetic records
+        run: |
+          python3 -B tools/traffic-evidence/test_r3_metrics.py
+          python3 -BO tools/traffic-evidence/test_r3_metrics.py
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
