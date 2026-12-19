@@ -33,8 +33,7 @@ use wsnet_limits::{MAX_TCP_PAYLOAD, MAX_UDP_PAYLOAD, UDP_QUEUE_TTL_DEFAULT_MS};
 use wsnet_routing::{AclAction, AclQuery, Proto};
 use wsnet_session::{
     push_pending_business, DatagramFields, DatagramWindow, OpenFields, OpenResultFields,
-    OpenStatus, PushOutcome, ResetReason, SessionError, SessionEvent, SessionHandle,
-    SubmissionError,
+    OpenStatus, PushOutcome, ResetReason, SessionEvent, SessionHandle,
 };
 
 use crate::egress::EgressPolicy;
@@ -98,7 +97,7 @@ const READ_CHUNK: usize = MAX_TCP_PAYLOAD;
 /// the retry: no packet-number/`REPLAY_WINDOW` budget is spent by repeating a push
 /// that was refused for lack of queue room. Notification-driven retries are tied to
 /// real releases; this timeout retries at most four times a second per stuck stream.
-const PUSH_RETRY_INTERVAL: Duration = Duration::from_millis(250);
+pub(crate) const PUSH_RETRY_INTERVAL: Duration = Duration::from_millis(250);
 
 /// Detail used when a stream cannot be dialled because there is no runtime.
 const DETAIL_NO_RUNTIME: &str = "hub exit needs an async runtime to dial";
@@ -454,15 +453,9 @@ impl HubExit {
                         fin_sent = true;
                         self.session.flush_outbound();
                     }
-                    // R17 N1: a full business staging cache is a *zero-consumption*
-                    // refusal and the engine keeps the declaration retryable, so the
-                    // half-close is not lost — it is queued by the retry below. This
-                    // used to return: the target had ended, the peer never saw the
-                    // end of the stream, and its reader waited for an EOF that could
-                    // no longer be sent.
-                    Err(SessionError::Submission(SubmissionError::StagingFull)) => {}
-                    // Every other refusal is terminal for this half-close, exactly as
-                    // `send_fin_business` documents.
+                    // The retry timer also covers history expiry without any
+                    // queue or staging wake. Neither refusal declared the Fin.
+                    Err(error) if error.is_retryable_stream_submission() => {}
                     Err(_) => return,
                 }
             }

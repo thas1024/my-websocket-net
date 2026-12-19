@@ -30,7 +30,8 @@ use wsnet_limits::{
     MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION, MAX_QUEUED_DATAGRAM_BYTES, STREAM_MAX_CREDIT,
 };
 use wsnet_session::{
-    DatagramFields, DatagramWindow, ResetReason, SessionError, SessionHandle, SubmissionError,
+    BudgetAdmissionError, DatagramFields, DatagramWindow, ResetReason, SessionError, SessionHandle,
+    SubmissionError,
 };
 use wsnet_stream::StreamError;
 
@@ -150,6 +151,8 @@ pub struct SessionStream {
     /// Bytes accepted from the application but not yet inside a `Data` record,
     /// because the granted credit did not cover them.
     write_buf: Vec<u8>,
+    /// History expiry can be the only event that permits the next Data or Fin.
+    history_retry: Option<Pin<Box<tokio::time::Sleep>>>,
     fin_sent: bool,
     write_closed: bool,
     /// Datagrams that arrived for this stream's UDP route but have not been taken.
@@ -200,6 +203,7 @@ impl SessionStream {
             fin_at: None,
             reset: None,
             write_buf: Vec::new(),
+            history_retry: None,
             fin_sent: false,
             write_closed: false,
             datagrams: VecDeque::new(),
@@ -465,6 +469,21 @@ impl SessionStream {
         self.flush_writes(cx)
     }
 
+    // A recheck is a hint, never a grant. Keep a single timer per blocked
+    // writer and always submit through the same budget on the next poll.
+    fn wait_for_history(&mut self, cx: &mut Context<'_>, at: Instant) {
+        let deadline = tokio::time::Instant::from_std(at);
+        let timer = self
+            .history_retry
+            .get_or_insert_with(|| Box::pin(tokio::time::sleep_until(deadline)));
+        if timer.deadline() != deadline {
+            timer.as_mut().reset(deadline);
+        }
+        if std::future::Future::poll(timer.as_mut(), cx).is_ready() {
+            cx.waker().wake_by_ref();
+        }
+    }
+
     /// Sends as much buffered output as the granted credit covers.
     ///
     /// Sections 7.5's two limits stop this loop in different ways, and both are
@@ -500,6 +519,14 @@ impl SessionStream {
                     registered = false;
                 }
                 Err(SessionError::Stream(StreamError::CreditExceeded { .. })) => break,
+                Err(SessionError::Submission(SubmissionError::Budget(
+                    BudgetAdmissionError::HistoryFull {
+                        recheck_at: Some(at),
+                    },
+                ))) => {
+                    self.wait_for_history(cx, at);
+                    break;
+                }
                 Err(SessionError::QueueFull { .. })
                 | Err(SessionError::Submission(SubmissionError::StagingFull)) => {
                     if registered {
@@ -689,6 +716,14 @@ impl AsyncWrite for SessionStream {
                 }
                 Poll::Ready(Ok(buf.len()))
             }
+            Err(SessionError::Submission(SubmissionError::Budget(
+                BudgetAdmissionError::HistoryFull {
+                    recheck_at: Some(at),
+                },
+            ))) => {
+                this.wait_for_history(cx, at);
+                Poll::Pending
+            }
             Err(SessionError::UnknownStream(_)) => {
                 Poll::Ready(Err(broken_pipe("the session stream is gone")))
             }
@@ -744,6 +779,14 @@ impl AsyncWrite for SessionStream {
             Ok(_) => {
                 this.fin_sent = true;
                 Poll::Ready(Ok(()))
+            }
+            Err(SessionError::Submission(SubmissionError::Budget(
+                BudgetAdmissionError::HistoryFull {
+                    recheck_at: Some(at),
+                },
+            ))) => {
+                this.wait_for_history(cx, at);
+                Poll::Pending
             }
             Err(SessionError::UnknownStream(_)) => Poll::Ready(Ok(())),
             Err(SessionError::Submission(SubmissionError::StagingFull)) => {

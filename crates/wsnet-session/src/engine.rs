@@ -52,7 +52,7 @@ use crate::recovery_budget::submission::{
     business_lane, AttemptId, BusinessLane, PreparedInstance, SenderGeneration, SubmissionCore,
     SubmissionError, SubmissionLimits,
 };
-use crate::recovery_budget::{BudgetInitError, BusinessRecord};
+use crate::recovery_budget::{BudgetAdmissionError, BudgetInitError, BusinessRecord};
 
 use crate::liability::{
     data_responsibility_met, try_retire_terminals, Challenge, CommitVerdict, ControlByteBudget,
@@ -445,6 +445,23 @@ pub enum SessionError {
         /// Slots that class admits.
         capacity: usize,
     },
+}
+
+impl SessionError {
+    /// A transient submission refusal for fresh stream Data or Fin. The caller
+    /// must retain unsent bytes and arrange a timer as well as queue wakeups.
+    /// This does not classify replay, recovery, control, or other operations.
+    pub fn is_retryable_stream_submission(&self) -> bool {
+        matches!(
+            self,
+            Self::Submission(
+                SubmissionError::StagingFull
+                    | SubmissionError::Budget(BudgetAdmissionError::HistoryFull {
+                        recheck_at: Some(_)
+                    })
+            )
+        )
+    }
 }
 
 /// Something the caller must react to.
@@ -1342,18 +1359,16 @@ fn push_pending_with(
                         let _ = pending.drain(..accepted);
                     }
                     Err(SessionError::QueueFull { .. }) => return PushOutcome::Backpressure,
-                    Err(SessionError::Submission(SubmissionError::StagingFull)) if typed => {
+                    Err(error) if typed && error.is_retryable_stream_submission() => {
                         return PushOutcome::Backpressure
                     }
                     Err(_) => return PushOutcome::Failed,
                 }
             }
             Err(SessionError::QueueFull { .. }) => return PushOutcome::Backpressure,
-            // The typed path stages at most `MAX_STAGED_INSTANCES` unstarted
-            // identities. A saturated staging cache is backpressure rather than a
-            // failure: the bytes stay in the caller's buffer and the next Progress or
-            // queue wake retries them, so no block is lost and no route is torn down.
-            Err(SessionError::Submission(SubmissionError::StagingFull)) if typed => {
+            // The caller retains the unsent suffix and retries on a queue wake
+            // or timer. Live budget samples can expire without a queue event.
+            Err(error) if typed && error.is_retryable_stream_submission() => {
                 return PushOutcome::Backpressure
             }
             Err(_) => return PushOutcome::Failed,
@@ -4691,15 +4706,10 @@ impl SessionHandle {
     /// Only the first `Fin` for a stream is queued; a repeat reports the offset that
     /// was already declared without inventing a second business identity.
     ///
-    /// R17 N1: the declaration is latched **after** the record is really queued,
-    /// not before. The staging cache can refuse with
-    /// [`SubmissionError::StagingFull`]; that call is a zero-consumption refusal
-    /// (the counting check runs before `mint_attempt`/reserve/`packet_no`), so it
-    /// must leave the stream exactly as it was and the next call must be a fresh,
-    /// legal attempt rather than a silent `Ok` with no `Fin`. Every other error
-    /// keeps the pre-R17 terminal semantics: it is reported once and is not a
-    /// retryable refusal. `fin_attempt` serialises claim+send so a concurrent
-    /// second caller cannot observe a claim that this attempt may not deliver.
+    /// Latch only after enqueue. A full staging cache or a full history with
+    /// an expiry refuses this single record before packet allocation. Leave
+    /// those refusals retryable, with no Fin counted. Other errors remain
+    /// terminal. The lock serialises claim and send across concurrent callers.
     pub fn send_fin_business(&self, stream_id: u64) -> Result<u64, SessionError> {
         let _attempt = self.inner.fin_attempt.lock().expect("fin attempt mutex");
         let final_offset = {
@@ -4737,14 +4747,7 @@ impl SessionHandle {
                 Ok(final_offset)
             }
             Err(error) => {
-                if !matches!(
-                    &error,
-                    SessionError::Submission(SubmissionError::StagingFull)
-                ) {
-                    // Terminal for this half-close, exactly as before R17: a
-                    // caller that ignores the error must not get a fake `Ok` with
-                    // no `Fin` on a later retry. Only the transient staging
-                    // refusal above stays retryable.
+                if !error.is_retryable_stream_submission() {
                     let mut streams = self.inner.streams.lock().expect("streams mutex");
                     if let Some(entry) = streams.get_mut(&stream_id) {
                         entry.fin_sent = true;
@@ -4865,7 +4868,7 @@ impl SessionHandle {
                 budget: RETRANSMIT_BUFFER_BYTES,
             });
         }
-        let take = budget.min(payload.len());
+        let mut take = budget.min(payload.len());
 
         // Phase 1: encode every chunk and mint its retained identity, but allocate no
         // packet number yet. Encoding is pure (padding is budgeted separately), so a
@@ -4924,11 +4927,24 @@ impl SessionHandle {
         for chunk in planned_chunks {
             match chunk.record {
                 Some(record) => {
-                    let prepared = self.inner.submission.prepare(
+                    let prepared = match self.inner.submission.prepare(
                         &record,
                         BusinessLane::Data,
                         &chunk.plaintext,
-                    )?;
+                    ) {
+                        Ok(prepared) => prepared,
+                        // Commit an already prepared prefix exactly once. Dropping
+                        // and retrying it would burn packet numbers on each poll.
+                        Err(SubmissionError::Budget(BudgetAdmissionError::HistoryFull {
+                            recheck_at: Some(_),
+                        })) if !chunks.is_empty() => {
+                            take = (planned[chunks.len()].0 - offset) as usize;
+                            planned.truncate(chunks.len());
+                            permits.truncate(chunks.len());
+                            break;
+                        }
+                        Err(error) => return Err(error.into()),
+                    };
                     debug_assert_eq!(
                         prepared.bytes().len(),
                         sealed_envelope_len(chunk.plaintext.len()),
@@ -9392,6 +9408,84 @@ mod tests {
             control_queue_bytes: control,
             ..SessionConfig::new("hub-a", "client-a", [2u8; 16], [1u8; 16], side)
         }
+    }
+
+    #[test]
+    fn full_history_preserves_pending_bytes_and_retries_fin_once_after_expiry() {
+        let mut session = Session::new(budgeted_config(Side::Node, 4096, 1024), keys());
+        let node = session.handle.clone();
+        node.set_state(SessionState::Ready);
+        let (id, _) = node
+            .open(Destination::address("a", 1), vec![], Proto::Tcp, [9; 16])
+            .unwrap();
+        drop(session.outbound.try_recv().unwrap());
+        let core = node.submission();
+        let capacity = core.snapshot().history_capacity;
+        assert!(capacity > 0);
+        let start = Instant::now();
+        let mut sink = RecordingSink {
+            outcome: RawStart::Accepted,
+            seen: Vec::new(),
+        };
+        // Advance a distinct timestamp per real start. No staged item or
+        // carrier permit is held when we hit the bounded history.
+        for index in 0..capacity {
+            core.set_test_clock(Some(start + Duration::from_millis(index as u64)));
+            assert_eq!(node.send_data_business(id, b"x").unwrap(), 1);
+            let queued = session.outbound.try_recv().unwrap();
+            let instance = queued.into_prepared().unwrap().into_instance();
+            assert_eq!(
+                core.start(instance, &mut sink).outcome,
+                StartOutcome::Accepted
+            );
+        }
+        core.set_test_clock(Some(start + Duration::from_secs(1)));
+        let before = core.snapshot();
+        assert_eq!(before.history_len, capacity);
+        assert_eq!(core.live_business_instances(), 0);
+        let packet = node.next_packet_no();
+        let mut pending = b"tail".to_vec();
+        for _ in 0..2 {
+            assert_eq!(
+                push_pending_business(&node, id, &mut pending),
+                PushOutcome::Backpressure
+            );
+            assert_eq!(pending, b"tail");
+            assert!(matches!(
+                node.send_fin_business(id),
+                Err(SessionError::Submission(SubmissionError::Budget(
+                    BudgetAdmissionError::HistoryFull {
+                        recheck_at: Some(_)
+                    }
+                )))
+            ));
+            assert_eq!(node.next_packet_no(), packet);
+            assert_eq!(node.offsets(id).unwrap().0, capacity as u64);
+            assert_eq!(node.stream_lifecycle_counts().fins_sent, 0);
+            assert_eq!(core.snapshot(), before);
+            assert!(session.outbound.try_recv().is_err());
+        }
+        core.set_test_clock(before.next_change_at);
+        assert_eq!(
+            push_pending_business(&node, id, &mut pending),
+            PushOutcome::Drained
+        );
+        assert!(pending.is_empty());
+        let offset = capacity as u64 + 4;
+        assert_eq!(node.send_fin_business(id).unwrap(), offset);
+        assert_eq!(node.send_fin_business(id).unwrap(), offset);
+        assert_eq!(node.stream_lifecycle_counts().fins_sent, 1);
+        assert_eq!(node.next_packet_no(), Some(packet.unwrap() + 2));
+        assert!(!SessionError::Submission(SubmissionError::Budget(
+            BudgetAdmissionError::HistoryFull { recheck_at: None }
+        ))
+        .is_retryable_stream_submission());
+        assert!(!SessionError::Submission(SubmissionError::Budget(
+            BudgetAdmissionError::AllowanceExhausted {
+                recheck_at: before.next_change_at
+            }
+        ))
+        .is_retryable_stream_submission());
     }
 
     /// The data lane refuses at its budget instead of growing without bound.

@@ -1468,7 +1468,7 @@ impl SubmissionCore {
     /// clock; this exists so a slow synchronous start / first DATA can be crossed
     /// over the ten-second window deterministically.
     #[cfg(test)]
-    pub(super) fn set_test_clock(&self, at: Option<Instant>) {
+    pub(crate) fn set_test_clock(&self, at: Option<Instant>) {
         *self
             .state
             .now_override

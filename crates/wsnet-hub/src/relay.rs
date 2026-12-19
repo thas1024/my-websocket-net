@@ -530,27 +530,24 @@ impl Bridge {
             // Section 7.2: the half-close goes out only once every byte below it
             // was forwarded, so a `Fin` can never overtake its own payload.
             if caller_fin && !publisher_fin_sent && to_publisher.is_empty() {
-                if self
-                    .publisher
-                    .handle
-                    .send_fin_business(publisher_stream)
-                    .is_err()
-                {
-                    reason = ResetReason::Unreachable;
-                    break;
+                match self.publisher.handle.send_fin_business(publisher_stream) {
+                    Ok(_) => publisher_fin_sent = true,
+                    Err(error) if error.is_retryable_stream_submission() => {}
+                    Err(_) => {
+                        reason = ResetReason::Unreachable;
+                        break;
+                    }
                 }
-                publisher_fin_sent = true;
             }
             if publisher_fin && !caller_fin_sent && to_caller.is_empty() {
-                if self
-                    .caller_handle
-                    .send_fin_business(self.caller_stream)
-                    .is_err()
-                {
-                    reason = ResetReason::Unreachable;
-                    break;
+                match self.caller_handle.send_fin_business(self.caller_stream) {
+                    Ok(_) => caller_fin_sent = true,
+                    Err(error) if error.is_retryable_stream_submission() => {}
+                    Err(_) => {
+                        reason = ResetReason::Unreachable;
+                        break;
+                    }
                 }
-                caller_fin_sent = true;
             }
 
             // Flush unconditionally. `push` drains what it can, so gating this on
@@ -568,7 +565,13 @@ impl Bridge {
                 break;
             }
 
+            // An expired history sample need not produce an event on either leg.
+            let blocked = !to_publisher.is_empty()
+                || !to_caller.is_empty()
+                || (caller_fin && !publisher_fin_sent)
+                || (publisher_fin && !caller_fin_sent);
             tokio::select! {
+                _ = tokio::time::sleep(crate::dataplane::PUSH_RETRY_INTERVAL), if blocked => {}
                 event = caller_events.recv() => {
                     let Some(event) = event else {
                         // The caller's session or stream registry is gone, so its

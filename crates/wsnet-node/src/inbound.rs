@@ -483,13 +483,17 @@ async fn pump_inbound_tcp<R, W>(
     let mut written = 0u64;
     let mut write_shutdown = false;
     let mut peer_capacity_waiting = false;
+    let mut retry_at = None;
 
     loop {
-        if target_eof && pending.is_empty() && !fin_sent {
-            if handle.send_fin_business(stream_id).is_err() {
-                return;
+        if target_eof && pending.is_empty() && !fin_sent && retry_at.is_none() {
+            match handle.send_fin_business(stream_id) {
+                Ok(_) => fin_sent = true,
+                Err(error) if error.is_retryable_stream_submission() => {
+                    retry_at = Some(tokio::time::Instant::now() + Duration::from_millis(250));
+                }
+                Err(_) => return,
             }
-            fin_sent = true;
         }
         if let Some(offset) = final_offset {
             if !write_shutdown && written >= offset {
@@ -503,7 +507,12 @@ async fn pump_inbound_tcp<R, W>(
 
         let action = tokio::select! {
             publish = poll_fn(|cx| poll_publish_pending(handle, stream_id, &mut pending, cx)),
-                if !pending.is_empty() && !peer_capacity_waiting => InboundPumpAction::Publish(publish),
+                if !pending.is_empty() && !peer_capacity_waiting && retry_at.is_none() => InboundPumpAction::Publish(publish),
+            // Still service writes and control messages while waiting for history.
+            _ = async { if let Some(at) = retry_at { tokio::time::sleep_until(at).await; } }, if retry_at.is_some() => {
+                retry_at = None;
+                continue;
+            }
             // Keep reading while the write half is blocked. `poll_write` reports
             // each committed prefix; the offset below survives every select turn.
             result = poll_fn(|cx| {
@@ -522,6 +531,13 @@ async fn pump_inbound_tcp<R, W>(
             }
             InboundPumpAction::Publish(Ok(PublishPending::PeerCapacity)) => {
                 peer_capacity_waiting = true;
+            }
+            InboundPumpAction::Publish(Err(SessionError::Submission(SubmissionError::Budget(
+                wsnet_session::BudgetAdmissionError::HistoryFull {
+                    recheck_at: Some(at),
+                },
+            )))) => {
+                retry_at = Some(at.into());
             }
             InboundPumpAction::Publish(Err(error)) => {
                 if std::env::var_os("WSNET_A1_CLOSE_DIAG").is_some() {
