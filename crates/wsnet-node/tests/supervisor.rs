@@ -239,13 +239,12 @@ impl OsHubProcess {
     fn start(server_toml: &str, scratch: &std::path::Path) -> Self {
         let config_path = scratch.join("server.toml");
         std::fs::write(&config_path, server_toml).expect("write the child Hub config");
-        let log_path = std::env::current_dir()
-            .expect("workspace current directory")
-            .join("target/r06-hub-os-process-child.log");
-        if let Some(parent) = log_path.parent() {
-            std::fs::create_dir_all(parent).expect("create child Hub log directory");
-        }
-        std::fs::write(&log_path, "").expect("reset child Hub process log");
+        let log_dir = std::env::var_os("WSNET_ACCEPTANCE_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("target"));
+        std::fs::create_dir_all(&log_dir).expect("create child Hub log directory");
+        // Both child processes append to the same log. Preserve earlier runs.
+        let log_path = log_dir.join("r06-hub-os-process-child.log");
         let mut process = Self {
             config_path,
             log_path,
@@ -615,6 +614,28 @@ final = "server"
         1,
         "recovery may establish a session but must not redial the old target stream"
     );
+
+    // A healthy session must also carry a new request. Keep the old-stream
+    // assertion above separate so an automatic replay cannot satisfy this check.
+    let destination = Destination::address("127.0.0.1", target.port());
+    let mut fresh = tokio::time::timeout(
+        Duration::from_secs(20),
+        node.open_flow(destination, wsnet_routing::Proto::Tcp, Vec::new()),
+    )
+    .await
+    .expect("opening the post-restart TCP stream must finish")
+    .expect("the restarted Hub must establish a new stream");
+    let payload = b"new-stream-after-hub-restart";
+    let mut reply = vec![0; payload.len()];
+    tokio::time::timeout(Duration::from_secs(10), async {
+        fresh.write_all(payload).await.expect("write new request");
+        fresh.read_exact(&mut reply).await.expect("read new echo");
+    })
+    .await
+    .expect("the new stream must carry data after restart");
+    assert_eq!(reply, payload);
+    assert_eq!(target_accepts.load(Ordering::SeqCst), 2);
+    drop(fresh);
 
     node.shutdown();
     assert!(

@@ -1496,6 +1496,7 @@ async fn r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline()
     // credit model prescribes. The byte weights still differ by 16×.
     let echoed_big = Arc::new(AtomicUsize::new(0));
     let echoed_small = Arc::new(AtomicUsize::new(0));
+    let transfer_start = Instant::now();
     let big_writer = tokio::spawn(write_paced(
         big_writer,
         Arc::clone(&echoed_big),
@@ -1608,6 +1609,7 @@ async fn r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline()
         .await
         .expect("reader B timed out")
         .expect("reader B");
+    let transfer_elapsed = transfer_start.elapsed();
     stop_slow.store(true, Ordering::SeqCst);
     let _ = slow_task.await.expect("the slow writer task");
 
@@ -1709,6 +1711,18 @@ async fn r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline()
     );
 
     harness.shutdown().await;
+    // Keep raw units. The interval includes draining both echo readers, not
+    // setup or the separate resource-release wait. No throughput cutoff.
+    let report = serde_json::json!({
+        "enqueue_to_peer_ns": samples.iter().map(|s| s.enqueue_to_peer.as_nanos()).collect::<Vec<_>>(),
+        "transfer_ns": transfer_elapsed.as_nanos(),
+        "written_bytes": [big_stats.written, small_stats.written],
+        "target_bytes": [read_big, read_small],
+        "echoed_bytes": [echoed_big, echoed_small],
+        "remaining_streams": drained.streams,
+        "remaining_sealed_bytes": drained.sealed_bytes_upper_bound(),
+    });
+    eprintln!("WSNET_R08 {report}");
 }
 
 /// The control lane must still deliver while a data `POST` is physically held.

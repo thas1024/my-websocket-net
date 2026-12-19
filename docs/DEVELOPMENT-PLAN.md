@@ -8,9 +8,10 @@
 
 2026-12-19，用户确认尚未正式上线，`0.3.0` 按**首次部署**验收。旧测试实例可以停用。旧版兼容、在线升级、生产迁移及旧版回滚退出本次范围。原有失败记录保留，不记为通过。无需再为这些项目重测或索取生产版本清单。
 
-- **工程检查**已完成。[b325536](https://github.com/thas1024/my-websocket-net/actions/runs/50480692676) 与 [7132a8b](https://github.com/thas1024/my-websocket-net/actions/runs/50481305462) 各 13 项 CI 作业通过，独立测试和复核已完成。结果按提交和产物分别使用。
+- **工程验收**使用[本地检查](ACCEPTANCE.md)，分别报告协议、安全、隐私、网络恢复、性能与数据完整性。历史提交 [b325536](https://github.com/thas1024/my-websocket-net/actions/runs/50480692676) 与 [7132a8b](https://github.com/thas1024/my-websocket-net/actions/runs/50481305462) 各 13 项 CI 作业通过，已完成独立测试和复核。结果按提交和产物分别使用。
 - **首次安装修正**。`b325536` 在无效配置下提前写入闸门文件，节点名 `gate` 可导致两种密钥共用路径。`fada6cf` 修复后，独立复核又发现节点 `admin` 可误用管理密钥。本批限 CLI 初始化、添加节点和注册写入。按新提交核验密钥隔离、失败时文件保护、首次安装、收发、重启和撤销。
-- **发布仍为 NO-GO**。V3-1 保持 DEFERRED。[规则复核](../tools/traffic-evidence/README.md#v3-1-decision-review)已记录[本轮裁定](../tools/traffic-evidence/v3-1-rule.json) `UNSUPPORTED`。两份历史参考不足以证明 4 bit 是必要下限，也不足以确定替代值。保留原门槛。运行 `python3 tools/traffic-evidence/r3_metrics.py --check-rule` 退出 3 即停止，无需重建或重测候选程序。只有依据更新或授权范围变更才重新审查规则。规则获支持后仍须独立 TEST 和 REVIEW。未授权合并、打标签、发布或部署。
+- **V3-1 改为观察项**，不参与当前工程验收。两份历史参考不足以证明 4 bit 下限或替代值。[历史复核](../tools/traffic-evidence/README.md#v3-1-decision-review)保留原门槛、[规则裁定](../tools/traffic-evidence/v3-1-rule.json) `UNSUPPORTED` 及 R11 的 `DEFERRED`。无需为这条规则反复重测候选程序。
+- **发布仍为 NO-GO**。抗审查效果未验证，工程通过不自动放行。未授权合并、打标签、发布或部署。
 - **协作**按 [AGENTS.md](../AGENTS.md) 执行。本批已获准由两名平台默认执行者依次进行独立测试和只读复核。
 
 ---

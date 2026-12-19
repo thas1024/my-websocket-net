@@ -20,7 +20,11 @@ class Guard(unittest.TestCase):
         return business,tls,http
     def test_diverse_POST_does_not_hide_fixed_TLS_sizes(self):
         result=m.evaluate(*self.fixture());states={x['id']:x['status'] for x in result['metrics']}
-        self.assertEqual(states['V3-2'],'FAIL');self.assertEqual(states['V3-3'],'PASS');self.assertEqual(states['V3-1'],'DEFERRED')
+        self.assertEqual(states['V3-2'], 'FAIL')
+        self.assertEqual(states['V3-3'], 'PASS')
+        self.assertEqual(states['V3-1'], 'OBSERVED')
+        self.assertIs(result['metrics'][0]['blocking'], False)
+        self.assertEqual(result['whole_R3'], 'NOT_CLOSED')
     def test_mismatched_window_and_truncated_TLS_are_rejected(self):
         b,t,h=self.fixture();t['window']=[1,120]
         with self.assertRaises(ValueError):m.evaluate(b,t,h)
@@ -96,6 +100,17 @@ class Decisions(unittest.TestCase):
                                  capture_output=True, text=True)
         self.assertEqual(process.returncode, code, process.stderr)
         return json.loads(process.stdout) if process.stdout else None
+
+    def test_ordinary_diagnostics_are_independent_of_the_historical_ledger(self):
+        self.ledger.write_text('invalid')
+        result = self.cli(1, self.reports)
+        observation = result['metrics'][0]
+        self.assertEqual(observation['status'], 'OBSERVED')
+        self.assertIs(observation['blocking'], False)
+        self.assertNotIn('blocker', observation)
+        self.assertEqual(result['metrics'][1]['status'], 'FAIL')
+        self.assertEqual(result['whole_R3'], 'NOT_CLOSED')
+        self.cli(1, '--check-rule')
 
     def test_conflict_precedes_candidate_and_cannot_be_cleared_by_a_report(self):
         self.write(self.reports / self.ledger.name, {'rule_sha256': 'untrusted'})

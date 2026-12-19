@@ -178,25 +178,28 @@ def _measure(business, tls, http):
 
 
 def evaluate(business, tls, http):
-    """In-memory observations alone cannot authenticate any input hashes."""
+    """Ordinary diagnostics report V3-1 without judging a historical rule."""
     result = _measure(business, tls, http)
-    result['metrics'][0] = _assess_v31(result['metrics'][0], check_rule())
+    result['metrics'][0].update(status='OBSERVED', blocking=False)
     return result
 
 
 def audit(directory, candidate):
-    decision = check_rule()
-    # A negative rule decision ends strict review before opening the program
-    # or its reports. Standalone diagnostics still report the other criteria.
-    if directory is None or (candidate is not None and decision[0]['rule_status'] == 'UNSUPPORTED'):
-        metric = _assess_v31({'id': 'V3-1'}, decision, candidate)
-        return {'metrics': [metric], 'whole_R3': 'NOT_CLOSED'}
+    if candidate is not None:
+        # Only the explicit historical check consults the original decision.
+        decision = check_rule()
+        if directory is None or decision[0]['rule_status'] == 'UNSUPPORTED':
+            metric = _assess_v31({'id': 'V3-1'}, decision, candidate)
+            return {'metrics': [metric], 'whole_R3': 'NOT_CLOSED'}
+    require(directory is not None, 'missing report directory')
     # Hash and parse the same bytes, even if a source path changes later.
     data = {name: (directory / name).read_bytes() for name in INPUTS}
     hashes = {name: digest(raw) for name, raw in data.items()}
-    result = _measure(*(decode(data[name]) for name in INPUTS))
+    measure = evaluate if candidate is None else _measure
+    result = measure(*(decode(data[name]) for name in INPUTS))
     result['inputs_sha256'] = hashes
-    result['metrics'][0] = _assess_v31(result['metrics'][0], decision, candidate, directory, hashes)
+    if candidate is not None:
+        result['metrics'][0] = _assess_v31(result['metrics'][0], decision, candidate, directory, hashes)
     return result
 
 
@@ -205,9 +208,9 @@ def main():
     parser.add_argument('capture', type=Path, nargs='?')
     parser.add_argument('--output', type=Path)
     checks = parser.add_mutually_exclusive_group()
-    checks.add_argument('--check-rule', action='store_true', help='audit the rule without a candidate')
+    checks.add_argument('--check-rule', action='store_true', help='audit the historical rule only')
     checks.add_argument('--check-v31', type=Path, metavar='PROGRAM',
-                        help='check an exact binary, fail closed on missing decisions or evidence')
+                        help='audit an exact binary under the historical rule')
     args = parser.parse_args()
     if args.check_rule:
         if args.capture is not None:

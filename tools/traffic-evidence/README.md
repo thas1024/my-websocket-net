@@ -60,14 +60,17 @@ business result, complete passive TLS observations and reassembled HTTP request
 body observations from the **same** window. It reports the existing top-three
 TLS-length fraction, distinct POST lengths and large downlink criteria. TLS
 record payload lengths and POST entity lengths are separate units; these TLS
-lengths exclude the five-byte record header. The original diagnostics mode
-can exit zero with a deferred item. Use a fresh output filename. The program
+lengths exclude the five-byte record header. Ordinary diagnostics report V3-1
+as `OBSERVED` with `blocking=false`. They do not consult the historical ledger.
+Other failures still affect the exit code. Use a fresh output filename. The program
 refuses to replace an existing file. Always check the exit code of this run.
 
 ## V3-1 decision review
 
-Use Python 3.11 or later in a trusted audit checkout. Start with the rule,
-before allocating a candidate or scheduling any more tests.
+These commands reproduce the historical decision only. [Local engineering
+acceptance](../../docs/ACCEPTANCE.md) runs independently and leaves
+anti-censorship unverified. For historical audits, use Python 3.11 or later
+in a trusted checkout.
 
 ```sh
 python3 tools/traffic-evidence/r3_metrics.py --check-rule
@@ -77,8 +80,7 @@ python3 tools/traffic-evidence/r3_metrics.py --check-rule
 is `UNSUPPORTED`. Both [archived references](../../tmp/r8-work/p0prime-entropy-evidence.md)
 fell below the proposed minimum. They establish neither the necessity of that
 minimum nor a replacement value. This concludes the review of that evidence.
-Keep the original minimum and V3-1 deferred. Reopen the rule only if the
-evidence or the authorized requirements change.
+The archive retains the original minimum and the deferred V3-1 verdict.
 
 | Check | Exit 0 | Exit 1 | Exit 2 | Exit 3 |
 | --- | --- | --- | --- | --- |
