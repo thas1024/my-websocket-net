@@ -142,10 +142,17 @@ jobs:
           cp artifacts/extension-disguise/extension-disguise.zip dist/
           (cd dist && sha256sum wsnet-* extension-disguise.zip > SHA256SUMS)
 
+      - name: Bind the release tag to the build commit
+        id: identity
+        env:
+          RELEASE_TAG: ${{ steps.tag.outputs.name }}
+        run: bash .github/scripts/check-release-tag.sh "$RELEASE_TAG"
+
       - name: Create the release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.name }}
+          target_commitish: ${{ steps.identity.outputs.commit }}
           name: wsnet ${{ steps.tag.outputs.name }}
           generate_release_notes: true
           files: dist/*

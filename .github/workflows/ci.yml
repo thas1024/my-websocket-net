@@ -171,6 +171,10 @@ jobs:
           node --test web/e2e/test-arm-cancellation.mjs web/e2e/test-session-link-lifecycle.mjs web/e2e/test-bg-reconnect-unit.cjs
           bash web/e2e/run.sh
 
+      - name: Check release tag identity in temporary repositories
+        if: runner.os == 'Linux'
+        run: python .github/scripts/test-release-tag.py
+
       - name: Integration and e2e gates
         shell: bash
         run: python .github/scripts/cargo-test.py --workspace --tests --no-fail-fast --exclude wsnet-node ${{ matrix.test_args }}
