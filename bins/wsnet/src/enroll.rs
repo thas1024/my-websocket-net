@@ -47,7 +47,7 @@ pub struct Options {
     pub note: String,
     /// How long to wait for an operator, in seconds. `0` submits and returns.
     pub wait: u64,
-    /// Replace an existing `client.toml`.
+    /// Replace existing configuration and key files.
     pub force: bool,
 }
 
@@ -69,6 +69,23 @@ pub async fn run(options: &Options) -> anyhow::Result<()> {
         None => Identity::load_or_create(&options.out.join("identity.txt"))
             .context("reading or creating this machine's identity")?,
     };
+    // Resolve conflicts before requesting a one-time credential. In particular,
+    // do not rotate the key behind an existing client.toml without --force.
+    let key_path = init::node_key_path(&options.out, &identity.node_id)?;
+    if !options.force {
+        for path in [key_path, options.out.join("client.toml")] {
+            if path.try_exists()? {
+                bail!(
+                    "{} already exists; choose a new directory or pass --force",
+                    path.display()
+                );
+            }
+        }
+        let path = options.out.join("gate.key");
+        if path.try_exists()? && std::fs::read_to_string(&path)?.trim() != gate {
+            bail!("{} contains a different gate key", path.display());
+        }
+    }
     println!("node id:  {}", identity.node_id);
     match identity.source {
         wsnet_node::IdSource::Hardware | wsnet_node::IdSource::Persisted => {}
@@ -94,8 +111,7 @@ pub async fn run(options: &Options) -> anyhow::Result<()> {
 
     if options.wait == 0 {
         println!();
-        println!("not waiting (--wait 0). Collect it later with:");
-        println!("  curl -u ':{gate}' {hub}/enroll/{request_id}");
+        println!("not waiting (--wait 0). Keep the request id to collect the result later.");
         return Ok(());
     }
 
@@ -142,8 +158,19 @@ fn finish(
     psk: &str,
 ) -> anyhow::Result<()> {
     let key_path = init::node_key_path(&options.out, node_id)?;
-    // The approved PSK is delivered once. Save it even if client.toml cannot be replaced.
-    init::write_key(&key_path, psk, true)?;
+    // Another writer may have appeared during approval. Preserve both keys
+    // without replacing the first writer's config or discarding this response.
+    if let Err(error) = init::write_key(&key_path, psk, options.force) {
+        let recovery = options
+            .out
+            .join(format!("{node_id}.approved-{}.psk", std::process::id()));
+        init::write_key(&recovery, psk, false)
+            .with_context(|| format!("could not save the approved key after {error}"))?;
+        bail!(
+            "approved key saved to {} after {error}; configuration unchanged",
+            recovery.display()
+        );
+    }
     println!();
     println!("approved. key written to {}", key_path.display());
     println!("key id:   {key_id}");
@@ -318,6 +345,39 @@ pub(crate) fn resolve_gate(raw: &str) -> anyhow::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn enrollment_preserves_existing_and_already_approved_keys() {
+        let dir = std::env::temp_dir().join(format!("wsnet-approval-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let opts = Options {
+            hub: "http://127.0.0.1:1".into(),
+            hub_id: "hub-a".into(),
+            gate: "deployment-secret".into(),
+            out: dir.clone(),
+            node_id: Some("admin".into()),
+            socks: "127.0.0.1:1080".into(),
+            note: String::new(),
+            wait: 1,
+            force: false,
+        };
+        let existing = dir.join("admin.psk");
+        std::fs::write(&existing, "original").unwrap();
+        assert!(run(&opts)
+            .await
+            .unwrap_err()
+            .to_string()
+            .contains("already exists"));
+        // The same conflict arising after submission must not discard an approval.
+        let psk = "ab".repeat(32);
+        let err = finish(&opts, &opts.hub, &opts.gate, "admin", "k1", &psk).unwrap_err();
+        assert!(!err.to_string().contains(&psk));
+        let saved = dir.join(format!("admin.approved-{}.psk", std::process::id()));
+        assert_eq!(std::fs::read_to_string(saved).unwrap().trim(), psk);
+        assert_eq!(std::fs::read_to_string(existing).unwrap(), "original");
+        assert!(!dir.join("client.toml").exists());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn a_gate_key_may_come_from_a_file() {

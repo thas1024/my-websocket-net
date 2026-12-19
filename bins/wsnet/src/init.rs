@@ -117,13 +117,17 @@ pub fn run(options: &Options) -> anyhow::Result<Written> {
     })
 }
 
-/// Reserve gate.key for the deployment, including on case-insensitive volumes.
+/// Reserve the documented deployment and administrator filenames, including
+/// on case-insensitive volumes.
 /// A distinct extension cannot collide with a different node's <id>.key.
 pub(crate) fn node_key_path(out: &Path, id: &str) -> anyhow::Result<PathBuf> {
     if !wsnet_routing::is_slug(id) {
         bail!("invalid node id");
     }
-    let suffix = if id.eq_ignore_ascii_case("gate") {
+    let suffix = if ["gate", "admin", "client-admin"]
+        .iter()
+        .any(|reserved| id.eq_ignore_ascii_case(reserved))
+    {
         "psk"
     } else {
         "key"
@@ -218,7 +222,7 @@ fn resolve_key(options: &Options) -> anyhow::Result<String> {
 /// A wsnet key is exactly 32 bytes, written as 64 hex characters; checking here
 /// turns a truncated paste into a clear message instead of an authentication
 /// failure later.
-fn validate_key(hex: &str) -> anyhow::Result<()> {
+pub(crate) fn validate_key(hex: &str) -> anyhow::Result<()> {
     if hex.len() != 64 {
         bail!(
             "a wsnet key is 64 hex characters (32 bytes); this one is {}",

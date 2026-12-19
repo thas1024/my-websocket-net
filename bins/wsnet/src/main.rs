@@ -239,7 +239,7 @@ enum Command {
         /// request is answered as a 404, which looks like a wrong URL.
         #[arg(long, value_name = "KEY|@FILE")]
         gate: Option<String>,
-        /// Replace an existing configuration.
+        /// Replace existing client configuration and key files.
         #[arg(long)]
         force: bool,
     },
@@ -275,7 +275,7 @@ enum Command {
         /// Seconds to wait for an operator; 0 submits and returns.
         #[arg(long, value_name = "SECS", default_value_t = 300)]
         wait: u64,
-        /// Replace an existing `client.toml`.
+        /// Allow replacing existing client configuration and key files on approval.
         #[arg(long)]
         force: bool,
     },
