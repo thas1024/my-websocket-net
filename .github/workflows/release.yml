@@ -97,7 +97,7 @@ jobs:
 
   # ---- publish ----------------------------------------------------------
   release:
-    needs: [build-native, build-extension-disguise]
+    needs: [prepare-wasm, build-native, build-extension-disguise]
     runs-on: ubuntu-latest
     # Require every upstream job to succeed before granting write access.
     permissions:
@@ -126,13 +126,18 @@ jobs:
         with:
           path: artifacts
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Flatten the artifacts
         shell: bash
+        env:
+          WSNET_BINDINGS_SHA256: ${{ needs.prepare-wasm.outputs.bindings_sha256 }}
+          WSNET_WASM_SHA256: ${{ needs.prepare-wasm.outputs.core_sha256 }}
         run: |
           set -euo pipefail
-          mkdir dist
-          cp artifacts/wsnet-*/wsnet-*.{tar.gz,zip} dist/
-          python3 web/e2e/check_package.py --inventory dist
+          python3 web/e2e/check_package.py --collect artifacts dist
           test -s artifacts/extension-disguise/extension-disguise.zip
           cp artifacts/extension-disguise/extension-disguise.zip dist/
           (cd dist && sha256sum wsnet-* extension-disguise.zip > SHA256SUMS)

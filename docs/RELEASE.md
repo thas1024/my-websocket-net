@@ -23,7 +23,7 @@ ssh server 'wsnet hub serve --config /etc/wsnet/server.toml'
 
 普通 CI 与标签发布共用[绑定生成](../.github/workflows/browser-bindings.yml)和[六目标打包检查](../.github/workflows/native-packages.yml)。每份压缩包包含带版本和平台目录的程序。[打包工具](../web/e2e/check_package.py)校验目标格式及架构、同一 WASM 的实际字节、归档目录及解包后程序摘要。Linux arm64、Windows arm64 和 macOS x64 为交叉编译，只做静态检查。Linux x64 还在临时 Chromium 中加载本次 Hub 下载并核验过的标准扩展，检验来源拒绝、授权、撤销以及回环 HTTP 和 WebSocket。此处不涉及生产部署。
 
-普通 CI 不上传原生程序、不触发发布。标签或手工发布仍需单独授权。所有上游作业成功且六个原生归档齐全后才允许进入发布步骤，附带 SHA256SUMS。实际验收以同一提交的日志为准。R08 原调试模式与新增 release 模式的三次取样分别记录，均保留 100 ms 最大值判据。
+普通 CI 不上传原生程序、不触发发布。标签或手工发布仍需单独授权。上传时每份原生归档附上构建端生成的 SHA-256。收集时复核绑定包、核心摘要和六份原生归档的原始摘要，并再次检查归档成员、执行权限、架构和内嵌核心。全部成功后才生成 SHA256SUMS。摘要与归档一起传输，可检出损坏，不能替代独立签名。实际验收以同一提交的日志为准。R08 原调试模式与新增 release 模式的三次取样分别记录，均保留 100 ms 最大值判据。
 
 普通 CI 还会传递整个 `wasm-bindings.tar.gz` 的 SHA-256。编译、单元测试和端到端作业解压前分别[检查归档](../web/e2e/check_bindings.py)，要求三个绑定目录各有四个生成文件，另有六个共享 JS 文件。缺件、重名、额外文件、空文件、链接或摘要不符都会阻止解压，避免检出目录里的旧副本掩盖缺件。此处的 18 个 CI 文件与 Hub 下载的 16 个标准扩展 ZIP 文件分开核验。
 

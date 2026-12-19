@@ -10,7 +10,7 @@ import warnings
 from zipfile import ZipFile
 
 from check_bindings import FILES, check_bundle
-from check_package import MACHINES, check_inventory, filename, package, unpack
+from check_package import MACHINES, check_inventory, filename, package, receipt, unpack, verify_download
 from lib.check_assets import EXTENSION, EXT_FILES, check_zip
 
 
@@ -109,11 +109,57 @@ class PackageChecks(unittest.TestCase):
         self.binary.write_bytes(b"\x7fELF\x02\x01" + bytes(12) + b">\x00" + self.core)
         self.binary.chmod(0o755)
 
+    def windows_package(self):
+        target = "x86_64-pc-windows-msvc"
+        binary = self.root / "wsnet.exe"
+        binary.write_bytes(b"MZ" + bytes(58) + (64).to_bytes(4, "little") + b"PE\0\0d\x86" + self.core)
+        return package(binary, target, "1", self.core, self.out), target, binary.read_bytes()
+
     def test_roundtrip(self):
-        path = package(self.binary, self.linux, "1", self.core, self.out)
-        self.assertEqual(unpack(path, f"wsnet-1-{self.linux}/wsnet"), self.binary.read_bytes())
+        path, target, data = self.windows_package()
+        self.assertEqual(unpack(path, f"wsnet-1-{target}/wsnet.exe"), data)
+        self.assertEqual(verify_download(self.out, target, "1", self.core), path.read_bytes())
         with self.assertRaises(ValueError):
             unpack(path, "other")
+
+    def test_tar_permissions_and_target(self):
+        # Windows chmod only controls read-only status. Set the actual tar mode.
+        path = self.root / filename("1", self.linux)
+        def tar_image(mode, target):
+            entry = tarfile.TarInfo(f"wsnet-1-{self.linux}/wsnet")
+            data = bytearray(self.binary.read_bytes())
+            data[18:20] = MACHINES[target].to_bytes(2, "little")
+            entry.mode = mode
+            entry.size = len(data)
+            self.out.mkdir(exist_ok=True)
+            with tarfile.open(path, "w:gz") as archive:
+                archive.addfile(entry, BytesIO(data))
+            (self.out / path.name).write_bytes(path.read_bytes())
+            receipt(self.out / path.name).write_text(sha256(path.read_bytes()).hexdigest())
+            return verify_download(self.out, self.linux, "1", self.core)
+
+        self.assertEqual(tar_image(0o755, self.linux), path.read_bytes())
+        with self.assertRaisesRegex(ValueError, "non-executable"):
+            tar_image(0o644, self.linux)
+        with self.assertRaisesRegex(ValueError, "image does not match"):
+            tar_image(0o755, "aarch64-unknown-linux-gnu")
+
+    def test_corrupt_download(self):
+        path, target, _ = self.windows_package()
+        path.write_bytes(b"nonempty corrupt archive")
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            verify_download(self.out, target, "1", self.core)
+
+    def test_missing_receipt(self):
+        path, target, _ = self.windows_package()
+        receipt(path).unlink()
+        with self.assertRaisesRegex(ValueError, "inventory"):
+            verify_download(self.out, target, "1", self.core)
+
+    def test_download_wrong_core(self):
+        _, target, _ = self.windows_package()
+        with self.assertRaisesRegex(ValueError, "expected WASM"):
+            verify_download(self.out, target, "1", b"unexpected-core")
 
     def test_wrong_arch(self):
         with self.assertRaisesRegex(ValueError, "image does not match"):

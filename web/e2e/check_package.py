@@ -8,6 +8,7 @@ import tarfile
 import tomllib
 from zipfile import ZipFile, ZIP_DEFLATED
 
+from check_bindings import check_bundle
 from lib.check_assets import CORE, PORTAL, check_digest
 
 # Machine codes for 64-bit little-endian ELF, PE and Mach-O images.
@@ -41,6 +42,10 @@ def filename(version, target):
     return f"wsnet-{version}-{target}.{suffix}"
 
 
+def executable(target):
+    return "wsnet.exe" if target.endswith("-windows-msvc") else "wsnet"
+
+
 def unpack(path, member):
     if path.suffix == ".zip":
         with ZipFile(path) as archive:
@@ -71,24 +76,64 @@ def package(binary, target, version, core, out):
         with tarfile.open(path, "x:gz") as archive:
             archive.add(binary, arcname=member)
     check_digest(member, unpack(path, member), sha256(data).hexdigest())
+    receipt(path).write_text(sha256(path.read_bytes()).hexdigest() + "\n", encoding="ascii")
     return path
+
+
+def receipt(path):
+    return path.with_name(path.name + ".sha256")
 
 
 def check_inventory(directory, version):
     expected = {filename(version, target) for target in MACHINES}
-    actual = {p.name for p in directory.iterdir() if p.is_file() and p.stat().st_size}
+    actual = {p.name for p in directory.iterdir()}
+    for name in expected & actual:
+        path = directory / name
+        if not path.is_file() or not path.stat().st_size:
+            actual.remove(name)
     if expected != actual:
         raise ValueError(f"missing {sorted(expected - actual)}, extra {sorted(actual - expected)}")
+
+
+def verify_download(folder, target, version, core):
+    path = folder / filename(version, target)
+    expected = {path, receipt(path)}
+    if set(folder.iterdir()) != expected or any(p.is_symlink() or not p.is_file() for p in expected):
+        raise ValueError(f"unexpected package inventory in {folder}")
+    data = path.read_bytes()
+    check_digest(path.name, data, receipt(path).read_text(encoding="ascii").strip())
+    image = unpack(path, f"wsnet-{version}-{target}/{executable(target)}")
+    check_target(image, target)
+    if not core or core not in image:
+        raise ValueError(f"{target} does not contain the expected WASM")
+    return data
+
+
+def collect(artifacts, out, version, bindings_sha, core_sha):
+    bundle = artifacts / "wasm-bindings" / "wasm-bindings.tar.gz"
+    check_bundle(bundle, bindings_sha)
+    with tarfile.open(bundle, "r:gz") as archive:
+        core = archive.extractfile(f"web/portal/pkg-web/{CORE}").read()
+    check_digest(CORE, core, core_sha)
+
+    folders = {target: artifacts / f"wsnet-{target}" for target in MACHINES}
+    if set(artifacts.glob("wsnet-*")) != set(folders.values()):
+        raise ValueError("unexpected set of native artifacts")
+    out.mkdir()
+    for target, folder in folders.items():
+        data = verify_download(folder, target, version, core)
+        (out / filename(version, target)).write_bytes(data)
+    check_inventory(out, version)
 
 
 if __name__ == "__main__":
     version = tomllib.loads(Path("Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
     target = sys.argv[1]
-    if target == "--inventory":
-        check_inventory(Path(sys.argv[2]), version)
+    if target == "--collect":
+        collect(Path(sys.argv[2]), Path(sys.argv[3]), version,
+                os.environ["WSNET_BINDINGS_SHA256"], os.environ["WSNET_WASM_SHA256"])
     else:
-        exe = "wsnet.exe" if target.endswith("-windows-msvc") else "wsnet"
-        binary = Path("target") / target / "release" / exe
+        binary = Path("target") / target / "release" / executable(target)
         core = (PORTAL / "pkg-web" / CORE).read_bytes()
         check_digest(CORE, core, os.environ["WSNET_WASM_SHA256"])
         path = package(binary, target, version, core, Path("packages"))

@@ -87,6 +87,16 @@ jobs:
           echo 'CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc' >> "$GITHUB_ENV"
           echo 'CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc' >> "$GITHUB_ENV"
           echo 'CXX_aarch64_unknown_linux_gnu=aarch64-linux-gnu-g++' >> "$GITHUB_ENV"
+          # cmake-rs leaves compiler selection to the toolchain file when
+          # building BoringSSL. Cargo's target linker alone cannot select it.
+          cat > "$RUNNER_TEMP/linux-arm64.cmake" <<'CMAKE'
+          set(CMAKE_SYSTEM_NAME Linux)
+          set(CMAKE_SYSTEM_PROCESSOR aarch64)
+          set(CMAKE_C_COMPILER aarch64-linux-gnu-gcc)
+          set(CMAKE_CXX_COMPILER aarch64-linux-gnu-g++)
+          set(CMAKE_ASM_COMPILER aarch64-linux-gnu-gcc)
+          CMAKE
+          echo "CMAKE_TOOLCHAIN_FILE_aarch64_unknown_linux_gnu=$RUNNER_TEMP/linux-arm64.cmake" >> "$GITHUB_ENV"
 
       - name: Build the binary
         run: cargo build --locked --release --target ${{ matrix.target }} -p wsnet
@@ -136,6 +146,8 @@ jobs:
         if: inputs.upload
         with:
           name: wsnet-${{ matrix.target }}
-          path: ${{ steps.package.outputs.archive }}
+          path: |
+            ${{ steps.package.outputs.archive }}
+            ${{ steps.package.outputs.archive }}.sha256
           if-no-files-found: error
           retention-days: 30
