@@ -21,7 +21,7 @@ Rust 分层代理，包含消息保护、认证/replay、会话与载体、路�
 - WebSocket、HTTP POST、SSE；同会话载体 fallback/Resume 和有界恢复。载体恢复、运行中节点的 Hub 重建、进程重启及浏览器后台重连是不同层级，不能混同为“任何故障都无缝恢复”。
 - SOCKS5 TCP CONNECT / UDP ASSOCIATE、TCP/UDP Local Forward、命名服务、受控同 Hub chain；多 Hub 仅新连接转移，不迁移存量 socket/association。
 - 方向隔离的消息保护、认证 nonce 持久/共享登记、传输 replay、业务幂等、字节 credit 和恢复预算。
-- Hub 内嵌门户、WASM 和扩展。MV3 扩展支持受信任站点授权和 offscreen 后台会话。已验平台、浏览器和版本组合见[开发账 §0](docs/DEVELOPMENT-PLAN.md)。启用部署闸门的旧版需按[升级和回滚指引](docs/RELEASE.md#71-升级和回滚)安排维护窗口。
+- Hub 内嵌门户、WASM 和扩展。MV3 扩展支持受信任站点授权和 offscreen 后台会话。已验平台、浏览器和版本组合见[开发账 §0](docs/DEVELOPMENT-PLAN.md)。从正式版 `v0.1.0` 或 `v0.2.0` 升级需按[升级和回滚指引](docs/RELEASE.md#71-升级和回滚)安排维护窗口。
 - 可选部署闸门、自助注册、独立管理端审批/撤销；限定 HTTP 失败响应等价不是“不可识别”保证。
 - 应用层 JSON/HTML/JS/CSS profile 与可选 padding；`transport.padding_max_bytes` 默认 **512 B**（`0` 关闭），包装形态不等于真实浏览器行为或抗识别证明。
 
