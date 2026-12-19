@@ -19,7 +19,11 @@ ssh server 'wsnet hub serve --config /etc/wsnet/server.toml'
 
 [普通 CI](../.github/workflows/ci.yml) 的 WASM 作业先移走仓库已有的生成物，再从源码重建，并单独传递浏览器核心的 SHA-256。Linux x86_64、Windows x86_64、macOS arm64 三个宿主编译作业各自启动本机程序，核对回环下载的程序、门户文件与标准扩展 ZIP。ZIP 必须符合预期文件清单，逐项通过 CRC 和内容比对。仅在比较 Windows 检出的门户源码与 Linux 生成的共享 JS 副本时统一换行符，下载物始终按原字节检查。
 
-本地复现见[浏览器测试说明](../web/README.md#local-checks-from-the-repository-root)。复验时保留生成端摘要，不从下载结果反推期望值。CI 的三台宿主机检查与标签发布工作流分开，未覆盖另外三个交叉编译目标、扩展安装授权或生产部署。各批次实际结论见[开发账 §0](DEVELOPMENT-PLAN.md)。
+本地复现见[浏览器测试说明](../web/README.md#local-checks-from-the-repository-root)。复验时保留生成端摘要，不从下载结果反推期望值。各批次实际结论见[开发账 §0](DEVELOPMENT-PLAN.md)。
+
+普通 CI 与标签发布共用[绑定生成](../.github/workflows/browser-bindings.yml)和[六目标打包检查](../.github/workflows/native-packages.yml)。每份压缩包包含带版本和平台目录的程序。[打包工具](../web/e2e/check_package.py)校验目标格式及架构、同一 WASM 的实际字节、归档目录及解包后程序摘要。Linux arm64、Windows arm64 和 macOS x64 为交叉编译，只做静态检查。Linux x64 还在临时 Chromium 中加载本次 Hub 下载并核验过的标准扩展，检验来源拒绝、授权、撤销以及回环 HTTP 和 WebSocket。此处不涉及生产部署。
+
+普通 CI 不上传原生程序、不触发发布。标签或手工发布仍需单独授权。所有上游作业成功且六个原生归档齐全后才允许进入发布步骤，附带 SHA256SUMS。实际验收以同一提交的日志为准。R08 原调试模式与新增 release 模式的三次取样分别记录，均保留 100 ms 最大值判据。
 
 普通 CI 还会传递整个 `wasm-bindings.tar.gz` 的 SHA-256。编译、单元测试和端到端作业解压前分别[检查归档](../web/e2e/check_bindings.py)，要求三个绑定目录各有四个生成文件，另有六个共享 JS 文件。缺件、重名、额外文件、空文件、链接或摘要不符都会阻止解压，避免检出目录里的旧副本掩盖缺件。此处的 18 个 CI 文件与 Hub 下载的 16 个标准扩展 ZIP 文件分开核验。
 

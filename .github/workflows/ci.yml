@@ -32,125 +32,14 @@ env:
 
 jobs:
   wasm:
-    runs-on: ubuntu-latest
-    outputs:
-      core_sha256: ${{ steps.bindings.outputs.core_sha256 }}
-      bindings_sha256: ${{ steps.bindings.outputs.bindings_sha256 }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: wasm
-
-      - name: Install matching wasm-bindgen-cli
-        shell: bash
-        run: |
-          set -euo pipefail
-          VERSION=$(awk '/^name = "wasm-bindgen"$/{found=1; next}
-                         found && /^version = /{gsub(/[",]/, "", $3); print $3; exit}' Cargo.lock)
-          if [ -z "$VERSION" ]; then
-            echo "could not read the wasm-bindgen version from Cargo.lock" >&2
-            exit 1
-          fi
-          echo "wasm-bindgen $VERSION"
-          cargo install wasm-bindgen-cli --version "$VERSION" --locked
-
-      - name: Build wasm core and bindings
-        shell: bash
-        env:
-          WSNET_OFFLINE: "0"
-        run: |
-          # Tracked copies must not mask a missing generator output.
-          for dir in web/portal/pkg-web web/portal/pkg web/extension/pkg web/extension/shared; do
-            if [[ -d "$dir" ]]; then
-              mv "$dir" "$RUNNER_TEMP/${dir//\//-}"
-            fi
-          done
-          bash scripts/build-wasm.sh
-          git diff --exit-code -- Cargo.lock
-
-      - name: Bundle the generated bindings
-        id: bindings
-        shell: bash
-        run: |
-          echo "core_sha256=$(sha256sum web/portal/pkg-web/wsnet_web_bg.wasm | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
-          tar czf wasm-bindings.tar.gz \
-            web/portal/pkg-web web/portal/pkg web/extension/pkg web/extension/shared
-          echo "bindings_sha256=$(sha256sum wasm-bindings.tar.gz | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: wasm-bindings
-          path: wasm-bindings.tar.gz
-          retention-days: 3
+    uses: ./.github/workflows/browser-bindings.yml
 
   build:
     needs: wasm
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-22.04
-            target: x86_64-unknown-linux-gnu
-          - os: windows-2022
-            target: x86_64-pc-windows-msvc
-          - os: macos-15
-            target: aarch64-apple-darwin
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: ${{ matrix.target }}
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: wasm-bindings
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
-      - name: Set up NASM for the Windows x64 build
-        if: runner.os == 'Windows'
-        shell: bash
-        run: bash .github/scripts/setup-nasm.sh
-
-      - name: Restore the wasm bindings
-        shell: bash
-        env:
-          WSNET_BINDINGS_SHA256: ${{ needs.wasm.outputs.bindings_sha256 }}
-        run: |
-          python web/e2e/check_bindings.py
-          tar xzf wasm-bindings.tar.gz
-
-      - name: Build the binary
-        run: cargo build --locked --release -p wsnet
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-
-      - name: Verify embedded browser assets and downloads
-        shell: bash
-        timeout-minutes: 3
-        env:
-          WSNET_WASM_SHA256: ${{ needs.wasm.outputs.core_sha256 }}
-          PYTHON: python
-        run: |
-          node --test web/e2e/test-fixture-process.cjs
-          python web/e2e/test_embedded_assets.py
-          node web/e2e/test-embedded-assets.mjs
+    uses: ./.github/workflows/native-packages.yml
+    with:
+      bindings_sha256: ${{ needs.wasm.outputs.bindings_sha256 }}
+      core_sha256: ${{ needs.wasm.outputs.core_sha256 }}
 
   # ---- tier 1: unit tests, every platform ------------------------------
   # `--lib` only: the 1k+ `#[test]` inside src/. They bind no ports and spawn
@@ -311,7 +200,20 @@ jobs:
         continue-on-error: true
         run: >-
           cargo test -p wsnet-node --test r08_residency_fairness --
-          r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline
+          r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline --exact --nocapture
+
+      # Keep the original debug result and collect a separate release-profile
+      # measurement of the same three samples, deadline and cleanup assertions.
+      - name: R08 saturation and resource recovery (release profile)
+        env:
+          R08_TRACE: "1"
+        shell: bash
+        run: |
+          cargo test --locked --release -p wsnet-node --test r08_residency_fairness -- \
+            r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline --exact --nocapture \
+            2>&1 | tee r08-release.log
+          grep -F 'R08 CONTROL saturated samples=' r08-release.log
+          grep -F 'test result: ok. 1 passed; 0 failed' r08-release.log
 
   lint:
     runs-on: ubuntu-latest

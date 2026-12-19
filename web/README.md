@@ -74,9 +74,14 @@ checks separately. A successful process exit covers the executed checks only.
 With Playwright Core available, run the portal in headless Linux Chromium.
 The extension check also needs a test browser that allows unpacked extensions.
 Omitting WSNET_CHROMIUM keeps the default headed Edge configuration.
+To exercise the actual download, set WSNET_EXTENSION_OUTPUT to a new directory
+under an existing temporary folder when running test-embedded-assets.mjs.
+Use that same path as EXT_DIR for both browser tests. The trust test maps
+trust.test to loopback inside the test browser, so the server stays local.
 
 ```bash
 WSNET_CHROMIUM=/usr/bin/chromium WSNET_BIN=./target/release/wsnet node web/e2e/test-hub-portal.cjs
+WSNET_CHROMIUM=/usr/bin/chromium node web/e2e/test-exit-trust.cjs
 WSNET_CHROMIUM=/usr/bin/chromium node web/e2e/test-arm-protocol.cjs
 ```
 

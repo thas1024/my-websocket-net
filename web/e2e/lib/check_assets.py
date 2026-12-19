@@ -3,6 +3,7 @@
 from hashlib import sha256
 from http.client import HTTPConnection
 from io import BytesIO
+import os
 from pathlib import Path
 from sys import argv
 from zipfile import ZipFile
@@ -45,7 +46,7 @@ def check_file(label, data, source):
     check_digest(label, data, sha256(source.read_bytes()).hexdigest())
 
 
-def check_zip(data):
+def check_zip(data, destination=None):
     # Check the exact inventory independently of the files present on disk.
     # Read by ZipInfo so Python validates the local headers and CRC as well.
     with ZipFile(BytesIO(data)) as archive:
@@ -54,6 +55,10 @@ def check_zip(data):
         for entry in archive.infolist():
             name = entry.filename
             check_file(name, archive.read(entry), EXTENSION / name)
+        # Only the exact, validated inventory may reach the browser profile.
+        if destination is not None:
+            Path(destination).mkdir()
+            archive.extractall(destination)
 
 
 def verify(binary, digest):
@@ -74,7 +79,7 @@ def verify(binary, digest):
                 raise ValueError(f"stale extension copy of {name}")
     check_file("extension browser binding", (EXTENSION / "pkg/wsnet_web.js").read_bytes(),
                PORTAL / "pkg-web/wsnet_web.js")
-    check_zip(download("/download/extension.zip"))
+    check_zip(download("/download/extension.zip"), os.getenv("WSNET_EXTENSION_OUTPUT"))
     print(f"native_sha256={image} wasm_sha256={digest} extension_files={len(EXT_FILES)}")
 
 

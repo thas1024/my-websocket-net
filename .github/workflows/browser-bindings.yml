@@ -1,0 +1,71 @@
+name: Browser bindings
+
+on:
+  workflow_call:
+    outputs:
+      core_sha256:
+        value: ${{ jobs.wasm.outputs.core_sha256 }}
+      bindings_sha256:
+        value: ${{ jobs.wasm.outputs.bindings_sha256 }}
+
+permissions:
+  contents: read
+
+jobs:
+  wasm:
+    runs-on: ubuntu-latest
+    outputs:
+      core_sha256: ${{ steps.bindings.outputs.core_sha256 }}
+      bindings_sha256: ${{ steps.bindings.outputs.bindings_sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: wasm
+
+      - name: Install matching wasm-bindgen-cli
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(awk '/^name = "wasm-bindgen"$/{found=1; next}
+                         found && /^version = /{gsub(/[",]/, "", $3); print $3; exit}' Cargo.lock)
+          if [ -z "$VERSION" ]; then
+            echo "could not read the wasm-bindgen version from Cargo.lock" >&2
+            exit 1
+          fi
+          echo "wasm-bindgen $VERSION"
+          cargo install wasm-bindgen-cli --version "$VERSION" --locked
+
+      - name: Build wasm core and bindings
+        shell: bash
+        env:
+          WSNET_OFFLINE: "0"
+        run: |
+          # Tracked copies must not mask a missing generator output.
+          for dir in web/portal/pkg-web web/portal/pkg web/extension/pkg web/extension/shared; do
+            if [[ -d "$dir" ]]; then
+              mv "$dir" "$RUNNER_TEMP/${dir//\//-}"
+            fi
+          done
+          bash scripts/build-wasm.sh
+          git diff --exit-code -- Cargo.lock
+
+      - name: Bundle the generated bindings
+        id: bindings
+        shell: bash
+        run: |
+          echo "core_sha256=$(sha256sum web/portal/pkg-web/wsnet_web_bg.wasm | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+          tar czf wasm-bindings.tar.gz \
+            web/portal/pkg-web web/portal/pkg web/extension/pkg web/extension/shared
+          echo "bindings_sha256=$(sha256sum wasm-bindings.tar.gz | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wasm-bindings
+          path: wasm-bindings.tar.gz
+          retention-days: 3
