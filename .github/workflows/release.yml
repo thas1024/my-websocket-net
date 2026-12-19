@@ -34,7 +34,7 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: "Tag name for the release (e.g. v0.1.0)"
+        description: "Release tag (numeric versions must match Cargo.toml, leave blank for a dev build)"
         required: false
         default: ""
 
@@ -140,7 +140,8 @@ jobs:
           python3 web/e2e/check_package.py --collect artifacts dist
           test -s artifacts/extension-disguise/extension-disguise.zip
           cp artifacts/extension-disguise/extension-disguise.zip dist/
-          (cd dist && sha256sum wsnet-* extension-disguise.zip > SHA256SUMS)
+          cp LICENSE-MIT LICENSE-APACHE dist/
+          (cd dist && sha256sum wsnet-* extension-disguise.zip LICENSE-MIT LICENSE-APACHE > SHA256SUMS)
 
       - name: Bind the release tag to the build commit
         id: identity

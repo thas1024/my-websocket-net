@@ -23,10 +23,15 @@ class ReleaseTag(unittest.TestCase):
         git(self.repo, "init", "-q")
         git(self.repo, "config", "user.email", "test@example.invalid")
         git(self.repo, "config", "user.name", "Test")
+        self.manifest = self.repo / "Cargo.toml"
+        self.manifest.write_text('[workspace.package]\nversion = "1.2.3"\n')
+        git(self.repo, "add", "Cargo.toml")
         for name in ("old", "current"):
             git(self.repo, "commit", "-qm", name, "--allow-empty")
             git(self.repo, "tag", name)
             git(self.repo, "tag", "-a", f"{name}-annotated", "-m", name)
+        git(self.repo, "tag", "-a", "v1.2.3", "-m", "matching version")
+        git(self.repo, "tag", "v1.2.2")
         git(self.root, "clone", "-q", "--bare", "build", "origin.git")
         git(self.repo, "remote", "add", "origin", str(self.root / "origin.git"))
         self.commit = git(self.repo, "rev-parse", "HEAD")
@@ -58,6 +63,15 @@ class ReleaseTag(unittest.TestCase):
         self.check("new\\nbad", False)
         git(self.repo, "remote", "remove", "origin")
         self.check("new", False)
+
+    def test_version_labels_match_built_manifest(self):
+        self.manifest.write_text('[workspace.package]\nversion = "1.2.2"\n')
+        self.check("v1.2.3", True, event="push")
+        self.check("v1.2.2", False, event="push")
+        self.check("1.2.3", True)
+        self.check("1.2.4", False)
+        self.check("v1.2.3-rc.1", False)
+        self.check("v-dev-20261219000000", True)
 
 
 if __name__ == "__main__":

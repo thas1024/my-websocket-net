@@ -16,6 +16,17 @@ if [[ "$built" != "$(git rev-parse --verify "${GITHUB_SHA}^{commit}")" ]]; then
   exit 1
 fi
 
+# Version labels describe the native packages. Read the committed manifest
+# so local edits cannot make a mismatched label pass. Keep named dev builds.
+if [[ "$name" =~ ^v?[0-9] ]]; then
+  version=$(git show "$built:Cargo.toml" | python3 -c \
+    'import sys, tomllib; print(tomllib.load(sys.stdin.buffer)["workspace"]["package"]["version"])')
+  if [[ "${name#v}" != "$version" ]]; then
+    echo "Tag $name does not match workspace version $version" >&2
+    exit 1
+  fi
+fi
+
 # Checkout may be shallow. Ask the remote and peel annotated tags. Only
 # ls-remote status 2 means a new manual tag, never an access or fetch error.
 if git ls-remote --exit-code --refs --tags origin "$ref" >/dev/null; then

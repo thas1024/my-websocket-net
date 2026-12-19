@@ -2,7 +2,7 @@
 
 Rust 分层代理，包含消息保护、认证/replay、会话与载体、路由、SOCKS5、Local Forward、Hub/节点及管理 CLI。参考 [Xray-core](https://github.com/XTLS/Xray-core) 的分层思路，不声明线协议兼容或已经验证抗封锁。
 
-## 当前状态（2026-12-15 更新）
+## 当前状态（2026-12-19 更新）
 
 **原冻结计划已关闭，当前扩展版本尚未获准发布。** 最新工程验收、在线升级核验和专项裁定见[开发清单 §0](<docs/DEVELOPMENT-PLAN.md#0-当前工作树状态校验2026-10-26>)。各项结果仅适用于记录中的版本。
 
@@ -21,7 +21,7 @@ Rust 分层代理，包含消息保护、认证/replay、会话与载体、路�
 - WebSocket、HTTP POST、SSE；同会话载体 fallback/Resume 和有界恢复。载体恢复、运行中节点的 Hub 重建、进程重启及浏览器后台重连是不同层级，不能混同为“任何故障都无缝恢复”。
 - SOCKS5 TCP CONNECT / UDP ASSOCIATE、TCP/UDP Local Forward、命名服务、受控同 Hub chain；多 Hub 仅新连接转移，不迁移存量 socket/association。
 - 方向隔离的消息保护、认证 nonce 持久/共享登记、传输 replay、业务幂等、字节 credit 和恢复预算。
-- Hub 内嵌门户/WASM/扩展资产与下载分发；MV3 扩展支持受信任站点授权和 offscreen 后台会话。macOS 产物、Chrome 实测和有在线客户端的升级演练仍需补证；关标签页保持运行不等于 Hub 重启后自动重连。
+- Hub 内嵌门户、WASM 和扩展。MV3 扩展支持受信任站点授权和 offscreen 后台会话。已验平台、浏览器和版本组合见[开发账 §0](docs/DEVELOPMENT-PLAN.md)。启用部署闸门的旧版需按[升级和回滚指引](docs/RELEASE.md#71-升级和回滚)安排维护窗口。
 - 可选部署闸门、自助注册、独立管理端审批/撤销；限定 HTTP 失败响应等价不是“不可识别”保证。
 - 应用层 JSON/HTML/JS/CSS profile 与可选 padding；`transport.padding_max_bytes` 默认 **512 B**（`0` 关闭），包装形态不等于真实浏览器行为或抗识别证明。
 
@@ -54,6 +54,7 @@ wsnet run --config client.toml
 - [用户指南](<docs/USER-GUIDE.md>)：启动、配置、门户/扩展和常见问题。
 - [用法契约](<docs/USAGE.md>)：CLI、配置、ACL、命名服务、多 Hub、TCP/UDP 生命周期。
 - [发布说明](<docs/RELEASE.md>)：单程序、资产生成/分发、历史验收记录与尚未覆盖项。
+- [变更记录](CHANGELOG.md)列出候选版本、升级限制和待验事项。
 - [设计与 T01–T25](<docs/DESIGN.md>)：需求契约，不代替当前完成状态。
 - [流量包装与测量边界](<docs/TRAFFIC.md>)、[浏览器客户端研究](<docs/RESEARCH-BROWSER-CLIENT.md>)、[GFW 资料](<docs/GFW-RESEARCH.md>)：实现/研究/测量证据各有边界，不构成不可识别承诺。
 - [项目索引](<AGENTS.md>)：模块与测试导航。
