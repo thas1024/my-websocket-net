@@ -65,9 +65,9 @@ wsnet hub node add --config /etc/wsnet/server.toml \
                    --id laptop-1 --allow-connect-address --write
 ```
 
-做四件事，并且是**幂等**的（重复跑不会轮换密钥、不会重复加节点）：
+已注册的节点再次添加会返回错误，原配置和密钥保持不变。首次添加时执行以下操作。
 
-- 生成密钥文件（已存在则沿用，绝不覆盖——覆盖会让已经在用的对端失效）；`0600` 是 Unix 权限语义，不能据此推断 Windows ACL 等价
+- 生成节点密钥文件，已有非空密钥可沿用。节点名为 `gate` 时用 `gate.psk`，避免与部署闸门的 `gate.key` 冲突。此规则忽略大小写。新密钥在 Unix 上创建时权限为 `0600`，Windows 上继承目录 ACL。
 - 打印 `[[nodes]]` / `[[acl]]` 片段
 - `--write` 追加到配置后**立刻重新加载校验**，不通过就回滚
 - 打印对端可用的两种接入方式：`wsnet init` 命令，以及**一条门户链接**
@@ -84,8 +84,7 @@ wsnet init --hub https://your-hub:8443 --node laptop-1 --key-id laptop-1 \
 
 - **URL 归一化**：`https://h:p`、`wss://h:p/ws`、`ws://h:p` 都接受，统一成配置要的
   `https://h:p`（粘贴错形态是首次失败最常见的原因）
-- **写之前先校验**：用守护进程同一个 `ClientConfig::from_toml` 解析，写错当场报错，
-  不会留下半配置目录
+- 先用 `ClientConfig::from_toml` 校验，再写入密钥和配置。校验失败时即使传了 `--force` 也不会改写密钥。输出目录中的密钥与待写入的值不同时，默认拒绝覆盖。仅在明确需要替换时使用 `--force`。
 - 密钥三种来源：`--secret <文件>`（沿用 Hub 给的）、`--psk-hex <hex>`、都不给则本地生成
 
 ### 2.3 浏览器侧：什么都不装，打开 Hub 的 `/portal/`

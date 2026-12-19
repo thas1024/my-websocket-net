@@ -68,7 +68,7 @@ pub enum HubNodeCommand {
         /// Key identifier presented by this node (defaults to the node id).
         #[arg(long, value_name = "KEY-ID")]
         key_id: Option<String>,
-        /// Key file to create (defaults to `<config dir>/<node>.key`).
+        /// Key file to create (defaults to `<node>.key`, or `gate.psk` for node `gate`).
         #[arg(long, value_name = "FILE")]
         secret_file: Option<PathBuf>,
         /// Let this node reach any public address through the Hub.
@@ -137,30 +137,38 @@ fn node_add(options: NodeAdd) -> anyhow::Result<()> {
         );
     }
     let key_id = options.key_id.clone().unwrap_or_else(|| options.id.clone());
-    let requested = match options.secret_file.clone() {
-        Some(path) => path,
-        None => options
-            .config
-            .parent()
-            .unwrap_or_else(|| Path::new("."))
-            .join(format!("{}.key", options.id)),
-    };
+    let directory = options.config.parent().unwrap_or_else(|| Path::new("."));
+    let default_key = crate::init::node_key_path(directory, &options.id)?;
+    let requested = options.secret_file.unwrap_or(default_key);
+    // Resolve before creating a file. A missing or aliased deployment key
+    // must never be created or handed out as a node's credential.
+    let gate = config.server.gate.resolve_key()?;
 
     // Reuse an existing key rather than rotating it: re-running onboarding must
     // never invalidate a peer that already has the old one.
     let key = match std::fs::read_to_string(&requested) {
-        Ok(existing) if !existing.trim().is_empty() => existing.trim().to_string(),
-        _ => {
+        Ok(existing) if !existing.trim().is_empty() => {
+            if gate
+                .as_deref()
+                .is_some_and(|k| k.eq_ignore_ascii_case(existing.trim()))
+            {
+                anyhow::bail!("the deployment and node must use different keys");
+            }
+            existing.trim().to_string()
+        }
+        Ok(_) => anyhow::bail!("empty node key file: {}", requested.display()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             let psk = wsnet_crypto::Psk::generate();
             let hex: String = psk
                 .as_bytes()
                 .iter()
                 .map(|byte| format!("{byte:02x}"))
                 .collect();
-            std::fs::write(&requested, format!("{hex}\n"))
-                .with_context(|| format!("writing {}", requested.display()))?;
-            restrict(&requested)?;
+            crate::init::write_key(&requested, &hex, false)?;
             hex
+        }
+        Err(error) => {
+            return Err(error).with_context(|| format!("reading {}", requested.display()))
         }
     };
     // Absolute, because the Hub's working directory at `serve` time is not this
@@ -265,20 +273,6 @@ fn toml_path(path: &Path) -> String {
     }
     out.push('"');
     out
-}
-
-#[cfg(unix)]
-fn restrict(path: &Path) -> anyhow::Result<()> {
-    use std::os::unix::fs::PermissionsExt as _;
-    let mut permissions = std::fs::metadata(path)?.permissions();
-    permissions.set_mode(0o600);
-    std::fs::set_permissions(path, permissions)
-        .with_context(|| format!("restricting {}", path.display()))
-}
-
-#[cfg(not(unix))]
-fn restrict(_path: &Path) -> anyhow::Result<()> {
-    Ok(())
 }
 
 /// Validates the configuration and reports what would be served.
@@ -465,4 +459,48 @@ async fn serve(path: &Path) -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn adding_gate_node_keeps_deployment_key_private() {
+        let directory = std::env::temp_dir().join(format!("wsnet-hub-add-{}", std::process::id()));
+        std::fs::create_dir(&directory).unwrap();
+        let gate = directory.join("gate.key");
+        let config = directory.join("server.toml");
+        let original = format!(
+            "[server]\nhub_id=\"hub-a\"\nlisten=\"127.0.0.1:18443\"\n[server.gate]\nkey_file={}\n",
+            toml_path(&gate)
+        );
+        std::fs::write(&config, &original).unwrap();
+        let deployment_key = "ce".repeat(32);
+        std::fs::write(&gate, &deployment_key).unwrap();
+        let add = |secret_file| {
+            node_add(NodeAdd {
+                config: config.clone(),
+                id: "gate".into(),
+                key_id: None,
+                secret_file,
+                allow_connect_address: false,
+                allow_service: vec![],
+                write: true,
+            })
+        };
+        assert!(add(Some(gate.clone())).is_err());
+        assert_eq!(std::fs::read_to_string(&config).unwrap(), original);
+        add(None).unwrap();
+        let hub = ServerConfig::load_from_path(&config).unwrap();
+        assert!(hub.nodes[0].secret_file.ends_with("gate.psk"));
+        assert_ne!(
+            std::fs::read_to_string(&hub.nodes[0].secret_file)
+                .unwrap()
+                .trim(),
+            deployment_key
+        );
+        assert_eq!(std::fs::read_to_string(gate).unwrap(), deployment_key);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
 }

@@ -16,7 +16,7 @@
 //! any key to seal a record with, which is the same reason `Auth` is the first
 //! record on a carrier rather than the last.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use anyhow::{bail, Context};
@@ -141,10 +141,9 @@ fn finish(
     key_id: &str,
     psk: &str,
 ) -> anyhow::Result<()> {
-    let key_path = options.out.join(format!("{node_id}.key"));
-    std::fs::write(&key_path, format!("{psk}\n"))
-        .with_context(|| format!("writing {}", key_path.display()))?;
-    restrict(&key_path)?;
+    let key_path = init::node_key_path(&options.out, node_id)?;
+    // The approved PSK is delivered once. Save it even if client.toml cannot be replaced.
+    init::write_key(&key_path, psk, true)?;
     println!();
     println!("approved. key written to {}", key_path.display());
     println!("key id:   {key_id}");
@@ -314,21 +313,6 @@ pub(crate) fn resolve_gate(raw: &str) -> anyhow::Result<String> {
         bail!("the gate key contains a control character; it cannot be sent in a header");
     }
     Ok(key)
-}
-
-/// Restricts a key file to its owner, where the platform has such a notion.
-#[cfg(unix)]
-fn restrict(path: &Path) -> anyhow::Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
-        .with_context(|| format!("restricting {}", path.display()))
-}
-
-/// Windows inherits the directory's ACL, which is the closest equivalent available
-/// without a platform-specific call.
-#[cfg(not(unix))]
-fn restrict(_path: &Path) -> anyhow::Result<()> {
-    Ok(())
 }
 
 #[cfg(test)]

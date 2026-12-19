@@ -6,6 +6,7 @@
 //! same parser the daemon uses** before anything is written, so a typo in a node
 //! id or an unsupported URL fails here rather than at the first connection.
 
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context as _};
@@ -69,7 +70,7 @@ pub fn run(options: &Options) -> anyhow::Result<Written> {
     // before the path is written into the document.
     let out = strip_verbatim(out);
     let config_path = out.join("client.toml");
-    let key_path = out.join(format!("{}.key", options.node_id));
+    let key_path = node_key_path(&out, &options.node_id)?;
     if config_path.exists() && !options.force {
         bail!(
             "{} already exists; pass --force to replace it",
@@ -78,16 +79,34 @@ pub fn run(options: &Options) -> anyhow::Result<Written> {
     }
 
     let hex = resolve_key(options)?;
-    let gate_path = write_gate_key(&out, options)?;
+    let gate = validated_gate(options)?;
+    if gate.is_some_and(|value| value.eq_ignore_ascii_case(&hex)) {
+        bail!("the deployment and node must use different keys");
+    }
+    let gate_path = gate.map(|_| out.join("gate.key"));
 
     let document = render(&hub, &key_path, gate_path.as_deref(), options);
     // Validate before writing: a bad slug or URL is the operator's typo, and it
     // should not leave a half-configured directory behind.
     ClientConfig::from_toml(&document).context("the generated configuration is not valid")?;
 
-    std::fs::write(&key_path, format!("{hex}\n"))
-        .with_context(|| format!("writing {}", key_path.display()))?;
-    restrict(&key_path)?;
+    // Check both destinations before changing either. Enrollment may already
+    // have saved the one-time PSK, in which case it must match exactly.
+    let mut keys = vec![(&key_path, hex.as_str())];
+    if let (Some(path), Some(key)) = (&gate_path, gate) {
+        keys.push((path, key));
+    }
+    for (path, value) in &keys {
+        if !options.force && path.try_exists()? && std::fs::read_to_string(path)?.trim() != *value {
+            bail!(
+                "{} already contains a different key; pass --force to replace it",
+                path.display()
+            );
+        }
+    }
+    for (path, value) in keys {
+        write_key(path, value, options.force)?;
+    }
     std::fs::write(&config_path, document)
         .with_context(|| format!("writing {}", config_path.display()))?;
 
@@ -98,13 +117,65 @@ pub fn run(options: &Options) -> anyhow::Result<Written> {
     })
 }
 
-/// Writes the gate key to `<out>/gate.key`, returning its path when there is one.
-///
-/// A separate file rather than an inline `gate = "…"` for the same reason the PSK
-/// lives in `<node>.key`: the configuration is meant to be copyable, and the gate
-/// key is a deployment-wide secret that a copied configuration would otherwise
-/// carry to every machine it reaches.
-fn write_gate_key(out: &Path, options: &Options) -> anyhow::Result<Option<PathBuf>> {
+/// Reserve gate.key for the deployment, including on case-insensitive volumes.
+/// A distinct extension cannot collide with a different node's <id>.key.
+pub(crate) fn node_key_path(out: &Path, id: &str) -> anyhow::Result<PathBuf> {
+    if !wsnet_routing::is_slug(id) {
+        bail!("invalid node id");
+    }
+    let suffix = if id.eq_ignore_ascii_case("gate") {
+        "psk"
+    } else {
+        "key"
+    };
+    Ok(out.join(format!("{id}.{suffix}")))
+}
+
+/// Set the Unix mode before writing secret bytes. Replace existing keys
+/// through a sibling file so a failed write cannot truncate the old key.
+pub(crate) fn write_key(path: &Path, value: &str, replace: bool) -> anyhow::Result<()> {
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt as _;
+        opts.mode(0o600);
+    }
+    let tmp = path.with_file_name(format!(".wsnet-key-{}.tmp", std::process::id()));
+    let dest = if replace { tmp.as_path() } else { path };
+    let mut file = match opts.open(dest) {
+        Ok(file) => file,
+        Err(err) if !replace && err.kind() == std::io::ErrorKind::AlreadyExists => {
+            // Enrollment already persisted the one-time PSK. Never truncate
+            // a different key created by a concurrent initializer.
+            if !path.symlink_metadata()?.is_file() || std::fs::read_to_string(path)?.trim() != value
+            {
+                bail!("{} is not a matching key file", path.display());
+            }
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt as _;
+                std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+            }
+            return Ok(());
+        }
+        Err(err) => return Err(err).with_context(|| format!("creating {}", dest.display())),
+    };
+    let result = writeln!(file, "{value}").and_then(|()| file.sync_all());
+    drop(file);
+    let result = if replace {
+        result.and_then(|()| std::fs::rename(dest, path))
+    } else {
+        result
+    };
+    if let Err(error) = result {
+        let _ = std::fs::remove_file(dest);
+        return Err(error).with_context(|| format!("writing {}", path.display()));
+    }
+    Ok(())
+}
+
+fn validated_gate(options: &Options) -> anyhow::Result<Option<&str>> {
     let Some(key) = options.gate_key.as_deref().map(str::trim) else {
         return Ok(None);
     };
@@ -117,11 +188,7 @@ fn write_gate_key(out: &Path, options: &Options) -> anyhow::Result<Option<PathBu
     if key.chars().any(char::is_control) {
         bail!("the gate key contains a control character and cannot be sent in a header");
     }
-    let path = out.join("gate.key");
-    std::fs::write(&path, format!("{key}\n"))
-        .with_context(|| format!("writing {}", path.display()))?;
-    restrict(&path)?;
-    Ok(Some(path))
+    Ok(Some(key))
 }
 
 /// Produces the key this node will use, in hex.
@@ -267,23 +334,6 @@ pub fn normalize_hub_url(raw: &str) -> anyhow::Result<String> {
     Ok(normalized)
 }
 
-#[cfg(unix)]
-fn restrict(path: &Path) -> anyhow::Result<()> {
-    use std::os::unix::fs::PermissionsExt as _;
-    let mut permissions = std::fs::metadata(path)?.permissions();
-    permissions.set_mode(0o600);
-    std::fs::set_permissions(path, permissions)
-        .with_context(|| format!("restricting {}", path.display()))
-}
-
-#[cfg(not(unix))]
-fn restrict(_path: &Path) -> anyhow::Result<()> {
-    // Windows has no mode bits; the file inherits the user profile's ACL, which
-    // is already per-user. `icacls` could tighten it further, but shelling out
-    // to it here would be a surprise during `init`.
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -346,6 +396,112 @@ mod tests {
             psk_hex: None,
             gate_key: None,
         }
+    }
+
+    #[test]
+    fn invalid_config_does_not_create_or_replace_keys_even_with_force() {
+        let directory = scratch("validate-first");
+        let gate = directory.join("gate.key");
+        let psk = directory.join("laptop-1.key");
+        let config = directory.join("client.toml");
+        let options = Options {
+            gate_key: Some("new-deployment-key".into()),
+            socks: "invalid".into(),
+            force: true,
+            ..options_into(&directory)
+        };
+        assert!(run(&options).is_err());
+        assert_eq!(std::fs::read_dir(&directory).unwrap().count(), 0);
+        for path in [&gate, &psk, &config] {
+            std::fs::write(path, "original").unwrap();
+        }
+        assert!(run(&options).is_err());
+        for path in [&gate, &psk, &config] {
+            assert_eq!(std::fs::read_to_string(path).unwrap(), "original");
+        }
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn node_named_gate_has_a_distinct_key_on_case_insensitive_filesystems() {
+        for id in ["gate", "Gate"] {
+            let directory = scratch(id);
+            let options = Options {
+                node_id: id.into(),
+                gate_key: Some("deployment-secret".into()),
+                ..options_into(&directory)
+            };
+            let written = run(&options).unwrap();
+            let server = &ClientConfig::load_from_path(&written.config)
+                .unwrap()
+                .servers[0];
+            assert_eq!(
+                server.secret_file,
+                directory
+                    .canonicalize()
+                    .map(strip_verbatim)
+                    .unwrap()
+                    .join(format!("{id}.psk"))
+            );
+            assert_eq!(
+                std::fs::read_to_string(&server.secret_file).unwrap().trim(),
+                written.psk
+            );
+            assert_eq!(
+                server.resolve_gate().unwrap().as_deref(),
+                Some("deployment-secret")
+            );
+            std::fs::remove_dir_all(directory).unwrap();
+        }
+    }
+
+    #[test]
+    fn preexisting_node_key_is_reused_but_never_as_the_gate() {
+        let directory = scratch("enrolled");
+        let psk = "ef".repeat(32);
+        let path = directory.join("gate.psk");
+        std::fs::write(&path, &psk).unwrap();
+        let mut options = Options {
+            node_id: "gate".into(),
+            psk_hex: Some(psk.clone()),
+            gate_key: Some(psk.to_uppercase()),
+            ..options_into(&directory)
+        };
+        assert!(run(&options).is_err());
+        assert!(!directory.join("gate.key").exists());
+        options.gate_key = Some("a-different-secret".into());
+        run(&options).unwrap();
+        assert_eq!(std::fs::read_to_string(path).unwrap(), psk);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn conflicting_key_requires_force_before_writing_any_files() {
+        let directory = scratch("key-conflict");
+        let gate = directory.join("gate.key");
+        std::fs::write(&gate, "first-deployment").unwrap();
+        let mut options = Options {
+            gate_key: Some("second-deployment".into()),
+            ..options_into(&directory)
+        };
+        assert!(run(&options).is_err());
+        assert_eq!(std::fs::read_to_string(&gate).unwrap(), "first-deployment");
+        assert_eq!(std::fs::read_dir(&directory).unwrap().count(), 1);
+        options.force = true;
+        let written = run(&options).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&gate).unwrap().trim(),
+            "second-deployment"
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            for path in [&gate, &written.key] {
+                assert_eq!(path.metadata().unwrap().permissions().mode() & 0o777, 0o600);
+            }
+        }
+        assert!(written.config.is_file());
+        std::fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]
