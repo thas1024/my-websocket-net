@@ -96,7 +96,9 @@ jobs:
           set(CMAKE_CXX_COMPILER aarch64-linux-gnu-g++)
           set(CMAKE_ASM_COMPILER aarch64-linux-gnu-gcc)
           CMAKE
-          echo "CMAKE_TOOLCHAIN_FILE_aarch64_unknown_linux_gnu=$RUNNER_TEMP/linux-arm64.cmake" >> "$GITHUB_ENV"
+          # boring-sys2 4.15.15 looks up the host suffix first. Both it and
+          # cmake-rs honor TARGET_ for cross builds, leaving host tools alone.
+          echo "TARGET_CMAKE_TOOLCHAIN_FILE=$RUNNER_TEMP/linux-arm64.cmake" >> "$GITHUB_ENV"
 
       - name: Build the binary
         run: cargo build --locked --release --target ${{ matrix.target }} -p wsnet

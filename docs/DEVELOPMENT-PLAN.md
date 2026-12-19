@@ -27,6 +27,10 @@
 
 修正后 Linux 自检的调试与发布模式 R08 各一次通过，最慢控制样本分别为 36.033334 和 0.231669 ms。发布模式写入、目标读取、回显分别逐流相等，A 为 24,477,696 字节，B 为 26,494,976 字节，回收通过。会话、Hub 和 Node 三库 655 项通过，含固定时钟的满历史拒绝与恢复用例。全工作区 fmt、严格 Clippy、1.88 全目标 check 和 actionlint 通过。归档与内嵌资源脚本 20 项通过，发布收集脚本用合成归档验证正常路径及 35 个异常情形。以上不代替修正后的多平台 CI、独立续验和只读复核。
 
+[第六轮 CI](https://github.com/thas1024/my-websocket-net/actions/runs/50455783487) 对应 `eb30d5d`。[Linux ARM64 仍链接失败](https://github.com/thas1024/my-websocket-net/actions/runs/50455783487/job/155684090270)。隔离编译确认 boring-sys2 4.15.15 使用宿主架构查找带架构后缀的 CMake 变量，实际仍选择 /usr/bin/cc，bio.c.o 为 x86_64。续修限该目标的工具链变量，核对文件架构、完整程序链接及压缩包。其余修正的 Linux 独立 TEST 已通过三次发布模式 R08、74 项定向用例、一次 WS 代次恢复和归档传输负控。R11 重审仍为 21 PASS、3 N/A、1 DEFERRED，无本版 V3-1 通过证据。
+
+改用仅在该交叉编译任务中设置的 `TARGET_CMAKE_TOOLCHAIN_FILE`。本地隔离构建中，依赖产生的 395 个对象均由 x86_64 变为 AArch64。完整 Linux ARM64 发布模式链接、归档与收集端复验通过。此次本地实验采用检出的内嵌资源，未在 ARM 设备执行。与当次生成核心的一致性还需远端验证。
+
 ### 2026-12-17 R06 测试环境与工作区质量检查
 
 [第三轮 CI](https://github.com/thas1024/my-websocket-net/actions/runs/49938730863) 对应 `ba12ba0`，10 项作业成功。三平台构建、下载核验与单元测试通过，两平台 chain_ready 各 4 项通过。Linux 与 Windows 的 Rust 集成作业必过部分各通过 1524 项，另各忽略 14 项。Linux R06 非阻断用例失败，Windows R06 及两平台 R08 非阻断用例通过。工作区格式检查涉及 37 个文件，Clippy 在 profile.rs 第 550 行发现测试里多余的克隆。非阻断失败单列，整体 NO-GO 维持。
