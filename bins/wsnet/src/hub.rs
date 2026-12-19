@@ -151,6 +151,10 @@ fn node_add(options: NodeAdd) -> anyhow::Result<()> {
         config.server.admin.resolve_key()?,
         overlay.gate_key,
     ];
+    // Use the same file resolution and key parser as the running Hub. A
+    // missing credential could alias even a seemingly unrelated new path.
+    let registered =
+        NodeSecrets::from_server_config(&config).context("loading registered node keys")?;
 
     // Reuse an existing key rather than rotating it: re-running onboarding must
     // never invalidate a peer that already has the old one.
@@ -169,25 +173,16 @@ fn node_add(options: NodeAdd) -> anyhow::Result<()> {
             // aliases must not turn one node's key into another's.
             let raw = hex::decode(candidate)?;
             for node in &config.nodes {
-                let bytes = std::fs::read(&node.secret_file)
-                    .with_context(|| format!("checking the key for node {}", node.id))?;
-                if bytes == raw
-                    || std::str::from_utf8(&bytes)
-                        .is_ok_and(|text| text.trim().eq_ignore_ascii_case(candidate))
-                {
+                let key = registered
+                    .get(&node.key_id, &node.id)
+                    .context("missing registered node key")?;
+                if key.as_bytes().as_slice() == raw {
                     anyhow::bail!("the selected key already belongs to node {}", node.id);
                 }
             }
             candidate.to_owned()
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            if config
-                .nodes
-                .iter()
-                .any(|node| node.secret_file == requested)
-            {
-                anyhow::bail!("the selected key file belongs to another node");
-            }
             let psk = wsnet_crypto::Psk::generate();
             let hex: String = psk
                 .as_bytes()
@@ -494,6 +489,35 @@ async fn serve(path: &Path) -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn adding_a_node_never_populates_a_missing_registered_key_through_an_alias() {
+        let dir = std::env::temp_dir().join(format!("wsnet-hub-alias-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let sub = dir.join("sub");
+        std::fs::create_dir(&sub).unwrap();
+        let config = dir.join("server.toml");
+        let missing = dir.join("new.key");
+        let alias = sub.join("..").join("new.key");
+        let original = format!(
+            "[server]\nhub_id=\"hub-a\"\nlisten=\"127.0.0.1:18443\"\n[[nodes]]\nid=\"old\"\nkey_id=\"old\"\nsecret_file={}\n",
+            toml_path(&alias)
+        );
+        std::fs::write(&config, &original).unwrap();
+        let result = node_add(NodeAdd {
+            config: config.clone(),
+            id: "new".into(),
+            key_id: None,
+            secret_file: None,
+            allow_connect_address: false,
+            allow_service: vec![],
+            write: true,
+        });
+        assert!(result.is_err());
+        assert!(!missing.exists());
+        assert_eq!(std::fs::read_to_string(&config).unwrap(), original);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn adding_admin_rejects_management_overlay_and_registered_keys() {
