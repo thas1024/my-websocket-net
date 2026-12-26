@@ -213,12 +213,11 @@ jobs:
           R08_TRACE: "1"
         shell: bash
         run: |
-          cargo test --locked --release -p wsnet-node --test r08_residency_fairness -- \
-            r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline --exact --nocapture \
+          cargo test --locked --release --color never -p wsnet-node --test r08_residency_fairness -- \
+            r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline --exact \
+            --test-threads=1 --format=pretty --color=never --show-output \
             2>&1 | tee r08-release.log
-          grep -F 'R08 CONTROL saturated samples=' r08-release.log
-          grep -F 'WSNET_R08 {' r08-release.log
-          grep -F 'test result: ok. 1 passed; 0 failed' r08-release.log
+          python -B tools/check_r08.py < r08-release.log
 
   lint:
     runs-on: ubuntu-latest

@@ -1773,6 +1773,7 @@ mod carrier_owner_tests {
 #[cfg(test)]
 mod route_readiness_tests {
     use super::*;
+    use std::pin::pin;
     use tokio::sync::Notify;
     use wsnet_crypto::Psk;
     use wsnet_protocol::MessageKind;
@@ -1849,7 +1850,7 @@ mod route_readiness_tests {
             .await
             .expect("the stale carrier observes the publication");
         stale.mark_seen();
-        let mut stale_again = Box::pin(stale.changed());
+        let mut stale_again = pin!(stale.changed());
         assert!(
             futures_util::poll!(stale_again.as_mut()).is_pending(),
             "a stale carrier must not observe or consume the owner's wake"
@@ -1858,7 +1859,7 @@ mod route_readiness_tests {
         // The owner is woken by the publication it was between a check and a park
         // for, and still owns the fresh record. The publication is already
         // observable, so this is an immediate readiness and not a bounded wait.
-        let mut owner_wait = Box::pin(owner.changed());
+        let mut owner_wait = pin!(owner.changed());
         assert!(
             futures_util::poll!(owner_wait.as_mut()).is_ready(),
             "the owner's readiness must survive a stale carrier's wake"
@@ -1901,12 +1902,12 @@ mod route_readiness_tests {
         stale.await;
         // ...and its next park takes the one stored permit, so the owner that
         // registers after the publication can never be woken by it.
-        let mut stale_again = Box::pin(shared.notified());
+        let mut stale_again = pin!(shared.notified());
         assert!(
             futures_util::poll!(stale_again.as_mut()).is_ready(),
             "the stale carrier consumes the stored permit"
         );
-        let mut owner = Box::pin(shared.notified());
+        let mut owner = pin!(shared.notified());
         assert!(
             futures_util::poll!(owner.as_mut()).is_pending(),
             "the owner is left with no wake until unrelated traffic"

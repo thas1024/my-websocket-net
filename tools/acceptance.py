@@ -129,10 +129,11 @@ def unique_fields(items):
 
 def check_samples(log):
     """Admit a single complete sample set. Never average away a missed deadline."""
-    rows = re.findall(r"^WSNET_R08 (.*)$", log, re.M)
-    if len(rows) != 1:
+    # Count malformed markers too, so a second, truncated record cannot hide.
+    rows = [line for line in log.splitlines() if line.lstrip().startswith("WSNET_R08")]
+    if len(rows) != 1 or not rows[0].startswith("WSNET_R08 "):
         raise ValueError("expected exactly one R08 record")
-    raw = json.loads(rows[0], object_pairs_hook=unique_fields)
+    raw = json.loads(rows[0].removeprefix("WSNET_R08 "), object_pairs_hook=unique_fields)
     if not isinstance(raw, dict):
         raise ValueError("invalid R08 record")
 

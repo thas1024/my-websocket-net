@@ -77,9 +77,30 @@ class Checks(unittest.TestCase):
 
     def test_absent_duplicated_or_ambiguous_records(self):
         line = "WSNET_R08 " + json.dumps(sample())
-        for log in ["", line + "\n" + line, line[:-1], line[:-1] + ', "transfer_ns": 1}']:
+        for log in ["", line + "\n" + line, line + "\n " + line, line + "\nWSNET_R08",
+                    line[:-1], line[:-1] + ', "transfer_ns": 1}']:
             with self.assertRaises(ValueError):
                 a.check_samples(log)
+
+    def test_ci_checks_one_release_log(self):
+        script = Path(__file__).with_name("check_r08.py")
+        command = [sys.executable, "-BO" if sys.flags.optimize else "-B", str(script)]
+        _, log = fixtures()["wsnet-node", a.SATURATION]
+        trace = "R08 CONTROL saturated samples=[...]\n"
+        good = trace + log
+        for ending in ["\n", "\r\n"]:
+            result = subprocess.run(command, input=good.replace("\n", ending).encode(), capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, b"")
+        for bad in [
+            log, trace + good, good.replace("WSNET_R08 {", "WSNET_R08 {broken"),
+            good + "\nWSNET_R08 " + json.dumps(sample()),
+            good.replace("100000000", "100000001"), good.replace("0 ignored", "1 ignored"),
+            good.replace("r08_tcp_saturation", "another_test"),
+        ]:
+            with self.subTest(log=bad):
+                result = subprocess.run(command, input=bad.encode(), capture_output=True)
+                self.assertNotEqual(result.returncode, 0)
 
     def test_exact_coverage_required(self):
         summary = "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out"

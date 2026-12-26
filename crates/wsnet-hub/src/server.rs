@@ -905,150 +905,6 @@ fn schedule_session_close_if_idle(hub: Weak<Hub>, entry: SharedSession) {
     });
 }
 
-#[cfg(test)]
-mod sse_scheduling_tests {
-    use super::*;
-    use crate::hub::NodeSecrets;
-    use crate::session::SessionEntry;
-    use wsnet_config::{ServerConfig, ServerSection};
-    use wsnet_crypto::{Psk, SessionKeys};
-    use wsnet_protocol::MessageKind;
-    use wsnet_session::{empty_metadata, Session, SessionConfig, Side};
-
-    fn fixture() -> (Arc<Hub>, SharedSession) {
-        let hub = Arc::new(
-            Hub::new(
-                ServerConfig {
-                    server: ServerSection {
-                        hub_id: "hub-a".into(),
-                        listen: "127.0.0.1:8443".into(),
-                        ..ServerSection::default()
-                    },
-                    nodes: Vec::new(),
-                    acl: Vec::new(),
-                },
-                NodeSecrets::new(),
-            )
-            .unwrap(),
-        );
-        let keys = SessionKeys::derive(&Psk::from_bytes([7; 32]), b"auth", b"authok");
-        let config = SessionConfig::new("hub-a", "node-a", [1; 16], [2; 16], Side::Hub);
-        let session = Session::new(
-            config,
-            SessionKeys::derive(&Psk::from_bytes([7; 32]), b"auth", b"authok"),
-        );
-        let entry = Arc::new(SessionEntry::new(
-            [1; 16],
-            [2; 16],
-            "node-a".into(),
-            "key-a".into(),
-            [3; 16],
-            [4; 16],
-            1_900_000_000,
-            Arc::new(keys),
-            session,
-        ));
-        (hub, entry)
-    }
-
-    fn enqueue_business(entry: &SharedSession, bytes: &[u8]) {
-        entry
-            .handle
-            .send_business(MessageKind::Data, empty_metadata(), bytes.to_vec(), Some(1))
-            .unwrap();
-        entry.flush_outbound();
-    }
-
-    fn decode_event(event: &[u8]) -> Record {
-        let envelopes = wsnet_transport::sse::decode(event).unwrap();
-        assert_eq!(envelopes.len(), 1);
-        let keys = SessionKeys::derive(&Psk::from_bytes([7; 32]), b"auth", b"authok");
-        let direction = wsnet_crypto::Direction::ServerToClient;
-        let opened = wsnet_crypto::open(
-            keys.message_key(direction),
-            &wsnet_crypto::EnvelopeContext::new("hub-a", [1; 16], [2; 16]),
-            direction,
-            &envelopes[0],
-        )
-        .unwrap();
-        Record::decode(&opened.plaintext).unwrap()
-    }
-
-    #[tokio::test]
-    async fn sse_control_precedes_a_nonempty_accounted_business_backlog() {
-        let (hub, entry) = fixture();
-        let generation = entry.claim_sse_owner().unwrap();
-        let subscriber = entry.admit_control_subscriber().unwrap();
-        let route = entry.nominate_route(RouteKind::Sse);
-        let mut body =
-            sse_body(hub, entry.clone(), subscriber, generation, Some(route)).into_data_stream();
-        assert_eq!(body.next().await.unwrap().unwrap(), ": connected\n\n");
-        let mut observer = entry.downlink.subscribe();
-        enqueue_business(&entry, b"first");
-        enqueue_business(&entry, b"second");
-        entry
-            .handle
-            .send_control_typed(MessageKind::Pong, empty_metadata(), Vec::new(), None)
-            .unwrap();
-        entry.flush_outbound();
-        let control = observer.try_recv().unwrap();
-        assert_eq!(entry.accounted_backlog_len(), 2);
-        let event = body.next().await.unwrap().unwrap();
-        assert_eq!(
-            wsnet_transport::sse::decode(&event).unwrap(),
-            vec![control.as_bytes().to_vec()],
-            "true control must be delivered while business remains queued",
-        );
-        assert_eq!(entry.accounted_backlog_len(), 2);
-        for (remaining, expected) in [(1, b"first".as_slice()), (0, b"second".as_slice())] {
-            let event = body.next().await.unwrap().unwrap();
-            let record = decode_event(&event);
-            assert_eq!(record.kind, MessageKind::Data);
-            assert_eq!(record.payload, expected);
-            assert_eq!(entry.accounted_backlog_len(), remaining);
-        }
-    }
-
-    #[tokio::test]
-    async fn sse_legacy_business_never_uses_control_priority_or_reorders_fanout() {
-        for kind in [
-            MessageKind::Data,
-            MessageKind::Datagram,
-            MessageKind::Fin,
-            MessageKind::OpenResult,
-            MessageKind::Ready,
-        ] {
-            let (hub, entry) = fixture();
-            let generation = entry.claim_sse_owner().unwrap();
-            let subscriber = entry.admit_control_subscriber().unwrap();
-            let route = entry.nominate_route(RouteKind::Sse);
-            let mut body = sse_body(hub, entry.clone(), subscriber, generation, Some(route))
-                .into_data_stream();
-            body.next().await.unwrap().unwrap();
-            enqueue_business(&entry, b"older");
-            entry
-                .handle
-                .send(kind, empty_metadata(), Vec::new())
-                .unwrap();
-            entry.flush_outbound();
-            entry
-                .handle
-                .send_control_typed(MessageKind::Pong, empty_metadata(), Vec::new(), None)
-                .unwrap();
-            entry.flush_outbound();
-            let event = body.next().await.unwrap().unwrap();
-            let first = decode_event(&event);
-            assert_eq!(first.kind, MessageKind::Data);
-            assert_eq!(first.payload, b"older");
-            let event = body.next().await.unwrap().unwrap();
-            assert_eq!(decode_event(&event).kind, kind);
-            let event = body.next().await.unwrap().unwrap();
-            assert_eq!(decode_event(&event).kind, MessageKind::Pong);
-            assert_eq!(entry.accounted_backlog_len(), 0);
-        }
-    }
-}
-
 /// The SSE body: bounded events from the session's downlink fan-out.
 fn sse_body(
     hub: Arc<Hub>,
@@ -2583,4 +2439,148 @@ fn plain(status: StatusCode) -> Response {
         .header(CACHE_CONTROL, "no-store")
         .body(Body::empty())
         .unwrap_or_else(|_| Response::new(Body::empty()))
+}
+
+#[cfg(test)]
+mod sse_scheduling_tests {
+    use super::*;
+    use crate::hub::NodeSecrets;
+    use crate::session::SessionEntry;
+    use wsnet_config::{ServerConfig, ServerSection};
+    use wsnet_crypto::{Psk, SessionKeys};
+    use wsnet_protocol::MessageKind;
+    use wsnet_session::{empty_metadata, Session, SessionConfig, Side};
+
+    fn fixture() -> (Arc<Hub>, SharedSession) {
+        let hub = Arc::new(
+            Hub::new(
+                ServerConfig {
+                    server: ServerSection {
+                        hub_id: "hub-a".into(),
+                        listen: "127.0.0.1:8443".into(),
+                        ..ServerSection::default()
+                    },
+                    nodes: Vec::new(),
+                    acl: Vec::new(),
+                },
+                NodeSecrets::new(),
+            )
+            .unwrap(),
+        );
+        let keys = SessionKeys::derive(&Psk::from_bytes([7; 32]), b"auth", b"authok");
+        let config = SessionConfig::new("hub-a", "node-a", [1; 16], [2; 16], Side::Hub);
+        let session = Session::new(
+            config,
+            SessionKeys::derive(&Psk::from_bytes([7; 32]), b"auth", b"authok"),
+        );
+        let entry = Arc::new(SessionEntry::new(
+            [1; 16],
+            [2; 16],
+            "node-a".into(),
+            "key-a".into(),
+            [3; 16],
+            [4; 16],
+            1_900_000_000,
+            Arc::new(keys),
+            session,
+        ));
+        (hub, entry)
+    }
+
+    fn enqueue_business(entry: &SharedSession, bytes: &[u8]) {
+        entry
+            .handle
+            .send_business(MessageKind::Data, empty_metadata(), bytes.to_vec(), Some(1))
+            .unwrap();
+        entry.flush_outbound();
+    }
+
+    fn decode_event(event: &[u8]) -> Record {
+        let envelopes = wsnet_transport::sse::decode(event).unwrap();
+        assert_eq!(envelopes.len(), 1);
+        let keys = SessionKeys::derive(&Psk::from_bytes([7; 32]), b"auth", b"authok");
+        let direction = wsnet_crypto::Direction::ServerToClient;
+        let opened = wsnet_crypto::open(
+            keys.message_key(direction),
+            &wsnet_crypto::EnvelopeContext::new("hub-a", [1; 16], [2; 16]),
+            direction,
+            &envelopes[0],
+        )
+        .unwrap();
+        Record::decode(&opened.plaintext).unwrap()
+    }
+
+    #[tokio::test]
+    async fn sse_control_precedes_a_nonempty_accounted_business_backlog() {
+        let (hub, entry) = fixture();
+        let generation = entry.claim_sse_owner().unwrap();
+        let subscriber = entry.admit_control_subscriber().unwrap();
+        let route = entry.nominate_route(RouteKind::Sse);
+        let mut body =
+            sse_body(hub, entry.clone(), subscriber, generation, Some(route)).into_data_stream();
+        assert_eq!(body.next().await.unwrap().unwrap(), ": connected\n\n");
+        let mut observer = entry.downlink.subscribe();
+        enqueue_business(&entry, b"first");
+        enqueue_business(&entry, b"second");
+        entry
+            .handle
+            .send_control_typed(MessageKind::Pong, empty_metadata(), Vec::new(), None)
+            .unwrap();
+        entry.flush_outbound();
+        let control = observer.try_recv().unwrap();
+        assert_eq!(entry.accounted_backlog_len(), 2);
+        let event = body.next().await.unwrap().unwrap();
+        assert_eq!(
+            wsnet_transport::sse::decode(&event).unwrap(),
+            vec![control.as_bytes().to_vec()],
+            "true control must be delivered while business remains queued",
+        );
+        assert_eq!(entry.accounted_backlog_len(), 2);
+        for (remaining, expected) in [(1, b"first".as_slice()), (0, b"second".as_slice())] {
+            let event = body.next().await.unwrap().unwrap();
+            let record = decode_event(&event);
+            assert_eq!(record.kind, MessageKind::Data);
+            assert_eq!(record.payload, expected);
+            assert_eq!(entry.accounted_backlog_len(), remaining);
+        }
+    }
+
+    #[tokio::test]
+    async fn sse_legacy_business_never_uses_control_priority_or_reorders_fanout() {
+        for kind in [
+            MessageKind::Data,
+            MessageKind::Datagram,
+            MessageKind::Fin,
+            MessageKind::OpenResult,
+            MessageKind::Ready,
+        ] {
+            let (hub, entry) = fixture();
+            let generation = entry.claim_sse_owner().unwrap();
+            let subscriber = entry.admit_control_subscriber().unwrap();
+            let route = entry.nominate_route(RouteKind::Sse);
+            let mut body = sse_body(hub, entry.clone(), subscriber, generation, Some(route))
+                .into_data_stream();
+            body.next().await.unwrap().unwrap();
+            enqueue_business(&entry, b"older");
+            entry
+                .handle
+                .send(kind, empty_metadata(), Vec::new())
+                .unwrap();
+            entry.flush_outbound();
+            entry
+                .handle
+                .send_control_typed(MessageKind::Pong, empty_metadata(), Vec::new(), None)
+                .unwrap();
+            entry.flush_outbound();
+            let event = body.next().await.unwrap().unwrap();
+            let first = decode_event(&event);
+            assert_eq!(first.kind, MessageKind::Data);
+            assert_eq!(first.payload, b"older");
+            let event = body.next().await.unwrap().unwrap();
+            assert_eq!(decode_event(&event).kind, kind);
+            let event = body.next().await.unwrap().unwrap();
+            assert_eq!(decode_event(&event).kind, MessageKind::Pong);
+            assert_eq!(entry.accounted_backlog_len(), 0);
+        }
+    }
 }
