@@ -67,16 +67,23 @@
 // NO assertion, threshold or timeout is relaxed.
 
 const { spawn } = require('node:child_process');
+const { once } = require('node:events');
+const { assertRunning, waitForHub, stopFixture } = require('./lib/fixture-process.cjs');
 const fs = require('node:fs');
 const http = require('node:http');
 const net = require('node:net');
 const path = require('node:path');
 const tls = require('node:tls');
-const { randomUUID } = require('node:crypto');
+const { createHash, randomUUID } = require('node:crypto');
 
 const ROOT = path.resolve(__dirname, '../..');
-const EXE = path.resolve(process.env.HUB_EXE ?? path.join(ROOT, 'target/debug/wsnet.exe'));
+const nativeName = process.platform === 'win32' ? 'wsnet.exe' : 'wsnet';
+const EXE = path.resolve(process.env.HUB_EXE ?? path.join(ROOT, 'target/debug', nativeName));
 const CAMO_SECS = Number(process.env.CAMO_SECS ?? 90);
+if (!Number.isSafeInteger(CAMO_SECS) || CAMO_SECS < 90 || CAMO_SECS * 1000 > 0x7fffffff) {
+  console.error('CAMO_SECS must be a whole number of seconds from 90 to 2147483');
+  process.exit(2);
+}
 // Profile is a ruler annotation, not an assertion switch. Default idle keeps
 // every pre-existing invocation on exactly the same code path.
 const PROFILE_ARG = process.argv.slice(2).find(
@@ -99,17 +106,26 @@ const EXPORTER = process.env.CAMO_EXPORT_DIR
   ? require('./lib/camo-export.cjs')(process.env.CAMO_EXPORT_DIR)
   : null;
 
+const binaryHash = () => createHash('sha256').update(fs.readFileSync(EXE)).digest('hex');
+const exeSha256 = binaryHash();
+console.log(`fixture exe_sha256=${exeSha256}`);
 let failures = 0;
+let passed = 0;
+let skipped = 0;
+let deferred = 0;
 function check(label, ok, detail = '') {
   console.log(`${ok ? '  ok  ' : ' FAIL '} ${label}${detail ? ` — ${detail}` : ''}`);
-  if (!ok) failures += 1;
+  if (ok) passed += 1;
+  else failures += 1;
 }
 function skip(label, todo) {
+  skipped += 1;
   console.log(`  skip  ${label} — TODO: ${todo}`);
 }
 // Evidence is physically unavailable in this window. Explicitly NOT a pass:
 // the verdict records DEFERRED and refuses to call a view closed.
 function defer(label, why) {
+  deferred += 1;
   console.log(`  DEFER ${label} — ${why}`);
 }
 // Profile-inapplicable: print the measured numbers, count NEITHER a pass NOR
@@ -367,7 +383,7 @@ function start_mitm(hubPort) {
     hub.stderr.on('data', (chunk) => {
       hubNoise += chunk.toString();
     });
-    await sleep(1200);
+    await waitForHub(hub, hubPort);
 
     client = spawn(EXE, ['run', '--config', clientConfig], {
       cwd: state, stdio: ['ignore', 'pipe', 'pipe'],
@@ -378,14 +394,23 @@ function start_mitm(hubPort) {
       clientNoise += chunk.toString();
     });
 
+    await once(client, 'spawn');
     // Wait for the first decrypted request (the shell load), then hold the
     // window open for CAMO_SECS so carrier traffic accumulates.
     const deadline = Date.now() + 30_000;
     while (mitm.requests.length === 0 && Date.now() < deadline) {
-      if (client.exitCode !== null) break;
+      assertRunning(client, 'capture client');
+      assertRunning(hub, 'capture Hub');
       await sleep(200);
     }
-    await sleep(CAMO_SECS * 1000);
+    // Observe both processes for the full window, even after enough requests
+    // have arrived. A signal can leave exitCode null.
+    const windowEnd = performance.now() + CAMO_SECS * 1000;
+    do {
+      await sleep(Math.min(250, windowEnd - performance.now()));
+      assertRunning(client, 'capture client');
+      assertRunning(hub, 'capture Hub');
+    } while (performance.now() < windowEnd);
 
     const requests = mitm.requests;
     console.log(`\n=== camo regression gate: ${requests.length} decrypted requests ===`);
@@ -729,20 +754,30 @@ function start_mitm(hubPort) {
     skip('6. ClientHello Chrome profile (GREASE/PQ/size/extension shape)',
       'enable with R4; rewrite the assertion, do not just change a threshold');
   } finally {
-    client?.kill();
-    hub?.kill();
+    const stopped = await Promise.allSettled([
+      stopFixture(client, 'capture client'),
+      stopFixture(hub, 'capture Hub'),
+    ]);
     mitm?.shutdown();
-    await sleep(200);
+    const errors = stopped.filter(result => result.status === 'rejected');
+    if (errors.length) {
+      throw new AggregateError(errors.map(result => result.reason), 'capture fixture failed');
+    }
     if (EXPORTER) {
       EXPORTER.finish();
       console.log(`\n=== exported capture evidence: ${EXPORTER.dir} ===`);
     }
   }
 
+  if (binaryHash() !== exeSha256) {
+    console.error('Fixture executable changed during the capture');
+    process.exit(2);
+  }
   // Explicit profile/provenance line for the evidence ledger. profile_skips
   // are inapplicable assertions, NOT passes: they must never be reported as
   // "gate all green" and the matching profile still has to be captured.
   console.log(`\ncapture_profile=${CAMO_PROFILE} window=${CAMO_SECS}s ` +
-    `profile_skips=${profileSkips} failures=${failures}`);
+    `profile_skips=${profileSkips} failures=${failures} ` +
+    `passed=${passed} skipped=${skipped} deferred=${deferred}`);
   process.exit(failures > 0 ? 1 : 0);
 })();

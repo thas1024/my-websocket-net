@@ -571,7 +571,9 @@ fn url_authority(url: &str) -> Option<&str> {
 
 /// Host from a URL authority, without its optional port or userinfo.
 fn authority_host(authority: &str) -> &str {
-    let host_port = authority.rsplit_once('@').map_or(authority, |(_, host)| host);
+    let host_port = authority
+        .rsplit_once('@')
+        .map_or(authority, |(_, host)| host);
     if let Some(host) = host_port
         .strip_prefix('[')
         .and_then(|rest| rest.split(']').next())

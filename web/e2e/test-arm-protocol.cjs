@@ -13,7 +13,7 @@
 //
 // Run:  NODE_PATH=<playwright-core> node web/e2e/test-arm-protocol.cjs
 const path = require('node:path');
-const { chromium } = require('playwright-core');
+const { launchExtension } = require('./lib/extension-browser.cjs');
 const { startTarget } = require('./lib/exit-target.cjs');
 
 const EXT = process.env.EXT_DIR
@@ -28,32 +28,7 @@ function check(label, ok, detail) {
   if (!ok) failures += 1;
 }
 
-(async () => {
-  const server = await startTarget(PORT);
-
-  const ctx = await chromium.launchPersistentContext('', {
-    channel: 'msedge',
-    headless: false,
-    args: [
-      `--disable-extensions-except=${EXT}`,
-      `--load-extension=${EXT}`,
-      '--disable-features=DisableLoadExtensionCommandLineSwitch',
-      '--no-first-run',
-      '--no-default-browser-check',
-      // A system proxy on this host would swallow 127.0.0.1:PORT.
-      '--no-proxy-server',
-    ],
-  });
-  const sw = await ctx
-    .waitForEvent('serviceworker', { timeout: 8000 })
-    .catch(() => ctx.serviceWorkers().find((w) => w.url().startsWith('chrome-extension://')));
-  if (!sw) {
-    console.error('extension did not load');
-    await ctx.close();
-    server.close();
-    process.exit(1);
-  }
-
+async function test(ctx) {
   const page = await ctx.newPage();
   await page.goto(`${BASE}/`);
 
@@ -150,13 +125,29 @@ function check(label, ok, detail) {
     eager.got.join('') === 'first-frame',
     JSON.stringify(eager.got) + (eager.error ? ` (${eager.error})` : ''),
   );
+}
 
-  await ctx.close();
-  server.close();
+async function main() {
+  const server = await startTarget(PORT);
+  try {
+    const { context } = await launchExtension(EXT);
+    try {
+      await test(context);
+    } finally {
+      await context.close();
+    }
+  } finally {
+    server.close();
+  }
   console.log(
     failures === 0
       ? 'E2E OK: arm protocol (method+body, binary, websocket)'
       : `E2E FAIL: ${failures} check(s)`,
   );
   process.exit(failures === 0 ? 0 : 1);
-})();
+}
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

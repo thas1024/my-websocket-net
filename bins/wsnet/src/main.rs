@@ -239,7 +239,7 @@ enum Command {
         /// request is answered as a 404, which looks like a wrong URL.
         #[arg(long, value_name = "KEY|@FILE")]
         gate: Option<String>,
-        /// Replace an existing configuration.
+        /// Replace existing client configuration and key files.
         #[arg(long)]
         force: bool,
     },
@@ -275,7 +275,7 @@ enum Command {
         /// Seconds to wait for an operator; 0 submits and returns.
         #[arg(long, value_name = "SECS", default_value_t = 300)]
         wait: u64,
-        /// Replace an existing `client.toml`.
+        /// Allow replacing existing client configuration and key files on approval.
         #[arg(long)]
         force: bool,
     },
@@ -735,7 +735,8 @@ async fn run(path: &Path, endpoint_override: Option<&str>) -> anyhow::Result<()>
     // `load_overlay_or_quarantine`); `check` above still reports it, so an
     // operator who asks first gets the honest answer.
     let overlay_path = client_admin::overlay_path_for(path);
-    let overlay = load_overlay_or_quarantine(&overlay_path, wsnet_config::ClientOverlay::load_from_path)?;
+    let overlay =
+        load_overlay_or_quarantine(&overlay_path, wsnet_config::ClientOverlay::load_from_path)?;
     let mut effective = config.clone();
     overlay.apply(&mut effective);
 
@@ -773,7 +774,12 @@ async fn run(path: &Path, endpoint_override: Option<&str>) -> anyhow::Result<()>
                 .await
                 .with_context(|| format!("binding the client admin listener {addr}"))?;
             tracing::info!(%addr, "client admin management page listening");
-            Some(client_admin::serve(config.clone(), overlay_path, cred, bound))
+            Some(client_admin::serve(
+                config.clone(),
+                overlay_path,
+                cred,
+                bound,
+            ))
         }
         None => None,
     };
@@ -1521,7 +1527,10 @@ mod overlay_quarantine_tests {
     /// test binaries running at once cannot collide.
     fn scratch(name: &str) -> PathBuf {
         let mut path = std::env::temp_dir();
-        path.push(format!("wsnet-quarantine-{}-{name}.json", std::process::id()));
+        path.push(format!(
+            "wsnet-quarantine-{}-{name}.json",
+            std::process::id()
+        ));
         path
     }
 
@@ -1533,8 +1542,9 @@ mod overlay_quarantine_tests {
         let path = scratch("corrupt");
         let broken = br#"{ "socks_listen": "#;
         fs::write(&path, broken).expect("the corrupt overlay must be writable");
-        let overlay = load_overlay_or_quarantine(&path, wsnet_config::ClientOverlay::load_from_path)
-            .expect("a corrupt overlay must not be fatal");
+        let overlay =
+            load_overlay_or_quarantine(&path, wsnet_config::ClientOverlay::load_from_path)
+                .expect("a corrupt overlay must not be fatal");
         assert_eq!(overlay, wsnet_config::ClientOverlay::default());
         assert!(!path.exists(), "the corrupt file must not stay in place");
         let aside = fs::read_dir(path.parent().expect("the temp dir has a parent"))
@@ -1545,10 +1555,14 @@ mod overlay_quarantine_tests {
                 candidate
                     .file_name()
                     .and_then(|name| name.to_str())
-                    .map(|name| name.starts_with(&format!(
-                        "{}.broken-",
-                        path.file_name().and_then(|n| n.to_str()).unwrap_or_default()
-                    )))
+                    .map(|name| {
+                        name.starts_with(&format!(
+                            "{}.broken-",
+                            path.file_name()
+                                .and_then(|n| n.to_str())
+                                .unwrap_or_default()
+                        ))
+                    })
                     .unwrap_or(false)
             })
             .expect("the corrupt overlay must have been moved aside");
@@ -1566,12 +1580,10 @@ mod overlay_quarantine_tests {
         let path = scratch("readable");
         fs::write(&path, br#"{ "socks_listen": "127.0.0.1:19090" }"#)
             .expect("the overlay must be writable");
-        let overlay = load_overlay_or_quarantine(&path, wsnet_config::ClientOverlay::load_from_path)
-            .expect("a readable overlay must load");
-        assert_eq!(
-            overlay.socks_listen.as_deref(),
-            Some("127.0.0.1:19090")
-        );
+        let overlay =
+            load_overlay_or_quarantine(&path, wsnet_config::ClientOverlay::load_from_path)
+                .expect("a readable overlay must load");
+        assert_eq!(overlay.socks_listen.as_deref(), Some("127.0.0.1:19090"));
         assert!(path.exists(), "a readable overlay must stay in place");
         let _ = fs::remove_file(&path);
     }
@@ -1582,8 +1594,9 @@ mod overlay_quarantine_tests {
     fn a_missing_overlay_is_the_default_and_leaves_nothing_behind() {
         let path = scratch("absent");
         let _ = fs::remove_file(&path);
-        let overlay = load_overlay_or_quarantine(&path, wsnet_config::ClientOverlay::load_from_path)
-            .expect("a missing overlay must not be fatal");
+        let overlay =
+            load_overlay_or_quarantine(&path, wsnet_config::ClientOverlay::load_from_path)
+                .expect("a missing overlay must not be fatal");
         assert_eq!(overlay, wsnet_config::ClientOverlay::default());
         assert!(!path.exists(), "loading must not create the file");
     }

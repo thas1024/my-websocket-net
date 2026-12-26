@@ -712,7 +712,7 @@ async fn write_paced<W: tokio::io::AsyncWrite + Unpin>(
         )
         .await
         {
-            Ok(Ok(0)) => break,
+            Ok(Ok(0)) => panic!("paced writer stalled after {} bytes", stats.written),
             Ok(Ok(n)) => {
                 stats.written += n;
                 stats.peak_in_flight = stats
@@ -721,22 +721,14 @@ async fn write_paced<W: tokio::io::AsyncWrite + Unpin>(
                 stats.partial_writes += usize::from(n < take);
                 offset = (offset + n) % chunk;
             }
-            Ok(Err(error)) => {
-                if std::env::var("R08_TRACE").is_ok() {
-                    eprintln!(
-                        "R08 TRACE paced writer stopped after {} bytes: {error:?}",
-                        stats.written
-                    );
-                }
-                break;
-            }
+            Ok(Err(error)) => panic!("paced writer failed after {} bytes: {error}", stats.written),
             Err(_) => {
                 stats.timeouts += 1;
                 tokio::time::sleep(Duration::from_millis(2)).await;
             }
         }
     }
-    let _ = writer.shutdown().await;
+    writer.shutdown().await.expect("paced writer half-close");
     stats
 }
 
@@ -1068,7 +1060,8 @@ async fn read_until_eof_counting(mut reader: OwnedReadHalf, counter: Arc<AtomicU
     let mut total = 0usize;
     loop {
         match reader.read(&mut buffer).await {
-            Ok(0) | Err(_) => break,
+            Ok(0) => break,
+            Err(error) => panic!("echo read failed after {total} bytes: {error}"),
             Ok(read) => {
                 total += read;
                 counter.fetch_add(read, Ordering::SeqCst);
@@ -1503,6 +1496,7 @@ async fn r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline()
     // credit model prescribes. The byte weights still differ by 16×.
     let echoed_big = Arc::new(AtomicUsize::new(0));
     let echoed_small = Arc::new(AtomicUsize::new(0));
+    let transfer_start = Instant::now();
     let big_writer = tokio::spawn(write_paced(
         big_writer,
         Arc::clone(&echoed_big),
@@ -1615,12 +1609,14 @@ async fn r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline()
         .await
         .expect("reader B timed out")
         .expect("reader B");
+    let transfer_elapsed = transfer_start.elapsed();
     stop_slow.store(true, Ordering::SeqCst);
     let _ = slow_task.await.expect("the slow writer task");
 
     let read_big = received_big.load(Ordering::SeqCst);
     let read_small = received_small.load(Ordering::SeqCst);
     eprintln!("R08 PACING A={big_stats:?} B={small_stats:?}");
+    eprintln!("R08 BYTES A written={} target={read_big} echoed={echoed_big} B written={} target={read_small} echoed={echoed_small}", big_stats.written, small_stats.written);
     assert!(big_stats.peak_in_flight >= 2 * wsnet_limits::MAX_TCP_PAYLOAD
         && small_stats.peak_in_flight >= 2 * wsnet_limits::MAX_TCP_PAYLOAD,
         "both producers must offer more than one data quantum, not just wait on their own echo: A={big_stats:?} B={small_stats:?}");
@@ -1636,15 +1632,11 @@ async fn r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline()
         read_big > 0 && read_small > 0,
         "both application streams must make progress: A={read_big} B={read_small}"
     );
-    assert!(
-        echoed_big <= read_big && echoed_small <= read_small,
-        "an echo cannot exceed what the target read: A {echoed_big}/{read_big} \
-         B {echoed_small}/{read_small}"
-    );
-    assert!(
-        echoed_big + 64 * 1024 >= read_big && echoed_small + 64 * 1024 >= read_small,
-        "the echoed bytes must carry the whole stream (at most one chunk may be in \
-         flight at teardown): A {echoed_big}/{read_big} B {echoed_small}/{read_small}"
+    // Both readers have now observed EOF. No outstanding tail can arrive later.
+    assert_eq!(echoed_big, read_big, "A must echo every byte before EOF");
+    assert_eq!(
+        echoed_small, read_small,
+        "B must echo every byte before EOF"
     );
     // No starvation: the saturated flows must be within one order of magnitude of
     // each other. (The exact byte-quantum rule is pinned at the dequeue path; this
@@ -1719,6 +1711,18 @@ async fn r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline()
     );
 
     harness.shutdown().await;
+    // Keep raw units. The interval includes draining both echo readers, not
+    // setup or the separate resource-release wait. No throughput cutoff.
+    let report = serde_json::json!({
+        "enqueue_to_peer_ns": samples.iter().map(|s| s.enqueue_to_peer.as_nanos()).collect::<Vec<_>>(),
+        "transfer_ns": transfer_elapsed.as_nanos(),
+        "written_bytes": [big_stats.written, small_stats.written],
+        "target_bytes": [read_big, read_small],
+        "echoed_bytes": [echoed_big, echoed_small],
+        "remaining_streams": drained.streams,
+        "remaining_sealed_bytes": drained.sealed_bytes_upper_bound(),
+    });
+    eprintln!("WSNET_R08 {report}");
 }
 
 /// The control lane must still deliver while a data `POST` is physically held.

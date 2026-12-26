@@ -91,7 +91,10 @@ fn every_id_the_driver_looks_up_exists_in_the_page() {
     let js = std::fs::read_to_string(&driver).expect("read the portal driver");
 
     let present: BTreeSet<String> = html_ids(&html).into_iter().collect();
-    let missing: Vec<String> = js_lookups(&js).into_iter().filter(|id| !present.contains(id)).collect();
+    let missing: Vec<String> = js_lookups(&js)
+        .into_iter()
+        .filter(|id| !present.contains(id))
+        .collect();
     assert!(
         missing.is_empty(),
         "web/portal/main.js looks up ids the page does not carry: {missing:?}. Either the \

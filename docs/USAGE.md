@@ -58,6 +58,8 @@ wsnet keygen --node NODE
 
 ### 3.1 Hub
 
+**TLS 安全边界**。按[开发账中的裁决 B](DEVELOPMENT-PLAN.md)，当前原生客户端允许 TLS 1.2 静态 RSA 密钥交换。若服务端选择该方式，日后泄露证书私钥可能使已录制的外层会话被解密。需要前向保密时，应在 TLS 终止端禁用静态 RSA 密钥交换，使用 TLS 1.3 或采用 ECDHE 的 TLS 1.2，并核对实际协商结果。使用 RSA 证书签名的 ECDHE 与静态 RSA 密钥交换有区别。不得关闭证书链、有效期或主机名验证。
+
 ```bash
 wsnet hub check --config /etc/wsnet/server.toml
 wsnet hub serve --config /etc/wsnet/server.toml
@@ -393,17 +395,17 @@ wsnet enroll --hub https://hub.example.com:8443 \
 1. 从硬件派生节点 ID（Windows `MachineGuid`、Linux `/etc/machine-id`、macOS `IOPlatformUUID`），
    首次生成后写进 `identity.txt`，并记下来源（`hardware` / `persisted` / `generated`）；
 2. 带着闸门密钥 `POST /enroll`，排队等运维批准；
-3. 批准后**只取一次** PSK，写进 `0600` 的 `<node>.key`；
+3. 批准后**只取一次** PSK，写进 `<node>.key`。节点名为 `gate`、`admin` 或 `client-admin` 时使用 `<node>.psk`，忽略大小写。Unix 上新文件权限为 `0600`。
 4. 用 `wsnet init` 的同一套写入器生成 `client.toml`，其中 `secret_file` 与 `gate_file` 都指向文件而不是内联密钥，
    所以配置本身可以安全复制。
 
-`--wait 0` 只提交不等待，之后可以手工取：
+`--wait 0` 只提交不等待。保存命令打印的请求 ID，批准后用下面的命令领取。把 `REQUEST_ID` 换成实际值，在密码提示处输入闸门密钥。响应含一次性 PSK，请勿写入共享日志。
 
 ```bash
-curl -u ":$(cat gate.key)" https://hub.example.com:8443/enroll/<request_id>
+curl -u wsnet https://hub.example.com:8443/enroll/REQUEST_ID
 ```
 
-几个边界：
+默认情况下，已有客户端配置、同名节点密钥或不同的闸门密钥会阻止提交。建议选择空目录。仅在确认要替换原文件时使用 `--force`。如果审批期间出现节点文件冲突，命令会尝试把已批准的密钥另存到 `<node>.approved-<进程号>.psk`，报告路径并退出。请妥善保管该文件。
 
 - 404 有**三种**可能：Hub 地址不对、闸门密钥不对、注册没开。设计上它们不可区分，所以命令会把三种都说出来。
 - PSK 只交付一次。第二次轮询得到 `expired`——Hub 保留的是节点表里的副本，不是"待领取"的那份。

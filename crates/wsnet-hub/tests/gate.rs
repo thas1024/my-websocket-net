@@ -35,16 +35,13 @@ struct Server {
     _serve: tokio::task::JoinHandle<()>,
 }
 
-
 /// The native client's presentation: a per-session token derived from the key
 /// (`wsnet_crypto::gate_token`). The raw key itself never rides a header.
 fn bearer(key: &str) -> String {
-    format!("Authorization: Bearer {}\r\n", wsnet_crypto::gate_token_mint(
-        key,
-        now_secs(),
-        3_600,
-        [5u8; 16],
-    ))
+    format!(
+        "Authorization: Bearer {}\r\n",
+        wsnet_crypto::gate_token_mint(key, now_secs(), 3_600, [5u8; 16],)
+    )
 }
 
 /// The wall clock the expiry checks run against — real, never mocked.
@@ -345,11 +342,7 @@ async fn the_site_is_public_and_the_carriers_are_not() {
 async fn the_key_admits_the_carrier() {
     let server = start_gated().await;
 
-    let by_header = send(
-        server.addr,
-        &upgrade("/ws", &bearer(KEY)),
-    )
-    .await;
+    let by_header = send(server.addr, &upgrade("/ws", &bearer(KEY))).await;
     assert_eq!(
         by_header.status, 101,
         "the header presentation must upgrade"

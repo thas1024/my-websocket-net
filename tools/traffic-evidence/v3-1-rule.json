@@ -1,0 +1,7 @@
+{
+  "id": "V3-1",
+  "minimum_bits": 4,
+  "prior_basis_sha256": "487352a15be519f495328d4aa948ad07e99f6f0633edda7c85b5fb759c9d3c81",
+  "decision": "UNSUPPORTED",
+  "rationale": "两份历史参考值为 1.484 和 1.465 bit，均低于 4 bit。现有材料无法证明该下限是必要条件，也无法确定替代值。该裁定仅针对规则依据，保留原门槛及 V3-1 延期结论。"
+}

@@ -362,6 +362,25 @@ struct HoldProxy {
     downlink_bytes: Arc<AtomicUsize>,
 }
 
+impl HoldProxy {
+    async fn wait_for_staged_pair(&self, session: &HubSession) {
+        // Staging happens on the sender before the proxy finishes reading the
+        // POST body. Require both observations within the same deadline.
+        wait_for(
+            "two staged snapshot instances and a parked POST body",
+            Duration::from_secs(15),
+            || {
+                let staged = session
+                    .liability_ownership_snapshot()
+                    .staged_snapshot_instances;
+                assert!(staged <= 2, "snapshot capacity exceeded: {staged}");
+                staged == 2 && self.hold.held() >= 1
+            },
+        )
+        .await;
+    }
+}
+
 /// Starts the proven `scripted_proxy` with the two additive actions:
 ///
 /// * SSE (`GET /api/stream`, no `Content-Length`) is forwarded while the downlink bytes the
@@ -432,12 +451,26 @@ async fn spawn_echo_target() -> (std::net::SocketAddr, Arc<AtomicUsize>) {
     (addr, accepts)
 }
 
+/// Keep the two loopback writers from absorbing a whole test payload while
+/// the application is paused. Accepted sockets inherit the listener's setting.
+/// The observed ledger and byte counts below still decide whether pressure held.
+fn pressure_listener() -> tokio::net::TcpListener {
+    let socket = TcpSocket::new_v4().expect("create loopback socket");
+    socket
+        .set_send_buffer_size(8 * 1024)
+        .expect("limit test send buffer");
+    socket
+        .bind(([127, 0, 0, 1], 0).into())
+        .expect("bind loopback");
+    socket.listen(8).expect("listen on loopback")
+}
+
 /// A counted writer target: one counted accept, writes the exact deterministic
 /// payload, then half-closes.
 async fn spawn_writer_target(
     payload_len: usize,
 ) -> (std::net::SocketAddr, Arc<AtomicUsize>, Arc<AtomicUsize>) {
-    let listener = bound_loopback().await;
+    let listener = pressure_listener();
     let addr = listener.local_addr().expect("target addr");
     let accepts = Arc::new(AtomicUsize::new(0));
     let written = Arc::new(AtomicUsize::new(0));
@@ -543,17 +576,7 @@ async fn two_staged_snapshots_case() {
     // --- occupy the two actual staged instances through the real carrier ------
     proxy.hold.arm();
     eprintln!("R06_SNAPCAR case1 step=hold_armed");
-    wait_for(
-        "two real staged snapshot instances held by the carrier",
-        Duration::from_secs(15),
-        || {
-            session
-                .liability_ownership_snapshot()
-                .staged_snapshot_instances
-                == 2
-        },
-    )
-    .await;
+    proxy.wait_for_staged_pair(&session).await;
     eprintln!("R06_SNAPCAR case1 step=two_held");
     let held_snapshot = session.liability_ownership_snapshot();
     assert_eq!(
@@ -913,17 +936,7 @@ async fn released_permit_case() {
     // Freeze a cut and hold its records in the carrier, then release the last
     // reference. The permit return is the staged/byte ledger reading zero.
     proxy.hold.arm();
-    wait_for(
-        "two actual staged instances before release",
-        Duration::from_secs(15),
-        || {
-            session
-                .liability_ownership_snapshot()
-                .staged_snapshot_instances
-                == 2
-        },
-    )
-    .await;
+    proxy.wait_for_staged_pair(&session).await;
     assert!(
         proxy.hold.held() >= 1,
         "the withheld cut is really held by a parked carrier request"
@@ -1110,11 +1123,23 @@ async fn shared_inbound_bytes_case() {
     let rig = Rig::start("snap-bytes", proxy_addr.port(), hub).await;
     let (target_addr, target_accepts, target_written) = spawn_writer_target(SHARED_PAYLOAD).await;
 
+    // Use the shipped SOCKS server and bridge on this node's real runtime.
+    // Only this test's TCP listener needs a bounded kernel send buffer.
+    let mut config = wsnet_socks::SocksConfig::new();
+    config.udp_enabled = false;
+    let server = wsnet_socks::Socks5Server::new(
+        pressure_listener(),
+        wsnet_node::SocksBridge::new(rig.node.runtime().clone()),
+        config,
+    )
+    .expect("create the pressure listener");
+    let socks = server.local_addr().expect("pressure listener address");
+    let server_task = tokio::spawn(server.run());
     let session = rig.session();
     // Tiny receive buffer: a legal socket configuration that makes the local
     // application the real consumer that is not reading yet.
     let mut client = socks_connect(
-        rig.socks,
+        socks,
         &target_addr.ip().to_string(),
         target_addr.port(),
         Some(8 * 1024),
@@ -1340,7 +1365,7 @@ async fn shared_inbound_bytes_case() {
     let (fallback_target, fallback_accepts, fallback_written) =
         spawn_writer_target(FALLBACK_PAYLOAD).await;
     let mut fallback_client = socks_connect(
-        rig.socks,
+        socks,
         &fallback_target.ip().to_string(),
         fallback_target.port(),
         Some(8 * 1024),
@@ -1357,13 +1382,13 @@ async fn shared_inbound_bytes_case() {
     // a few seconds, so the bound is raised to 60 s and a timeout now reports the
     // residency, the carrier counters and the session state instead of only its label.
     let fallback_deadline = tokio::time::Instant::now() + Duration::from_secs(60);
-    loop {
+    let fallback_charged = loop {
         let residency = session.inbound_residency();
         if residency.in_flight_bytes > 0
             && requests.post.load(Ordering::SeqCst) > post_before_fallback
             && rig.hub.hub.carrier_owner_counts().sse == 0
         {
-            break;
+            break residency;
         }
         assert!(
             tokio::time::Instant::now() < fallback_deadline,
@@ -1375,8 +1400,7 @@ async fn shared_inbound_bytes_case() {
             session.state()
         );
         tokio::time::sleep(Duration::from_millis(25)).await;
-    }
-    let fallback_charged = session.inbound_residency();
+    };
     assert!(
         fallback_charged.in_flight_bytes <= fallback_charged.spendable_bytes,
         "the fallback carrier is charged inside the same shipped spendable ceiling: {fallback_charged:?}"
@@ -1522,6 +1546,11 @@ async fn shared_inbound_bytes_case() {
         "a single stream's charged residence is bounded by the shipped record envelope"
     );
 
+    server_task.abort();
+    assert!(server_task
+        .await
+        .expect_err("listener exited early")
+        .is_cancelled());
     drop(fallback_client);
     drop(client);
     rig.stop();

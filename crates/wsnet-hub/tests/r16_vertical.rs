@@ -66,9 +66,7 @@ use r16_harness::{
 
 use wsnet_config::{ServerConfig, ServerSection};
 use wsnet_crypto::{open, seal, Direction, EnvelopeContext, PacketNoAllocator, Psk, SessionKeys};
-use wsnet_hub::{
-    binding_mac, body_hash, BindProof, BindTarget, Hub, NodeSecrets,
-};
+use wsnet_hub::{binding_mac, body_hash, BindProof, BindTarget, Hub, NodeSecrets};
 use wsnet_protocol::{MessageKind, Record};
 use wsnet_routing::{AclAction, AclRule, Destination, Proto};
 use wsnet_session::{

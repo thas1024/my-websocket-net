@@ -539,7 +539,13 @@ fn strip_query(path: &str) -> &str {
 /// own) and [`Site::from_dir`]. Two tables would drift, and the drift would show
 /// up as a stylesheet the browser refuses to apply.
 pub fn content_type_for(path: &str) -> &'static str {
-    match path.rsplit('.').next().unwrap_or("").to_ascii_lowercase().as_str() {
+    match path
+        .rsplit('.')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase()
+        .as_str()
+    {
         "html" | "htm" => "text/html; charset=utf-8",
         "js" | "mjs" => "text/javascript; charset=utf-8",
         "css" => "text/css; charset=utf-8",
@@ -587,7 +593,10 @@ fn normalize_path(path: &str) -> Result<String, SiteError> {
             reason: "empty",
         });
     }
-    if trimmed.split('/').any(|part| part == ".." || part == "." || part.is_empty()) {
+    if trimmed
+        .split('/')
+        .any(|part| part == ".." || part == "." || part.is_empty())
+    {
         return Err(SiteError::BadPath {
             path,
             reason: "`.` and `..` are not part of a request path",
@@ -869,7 +878,13 @@ mod tests {
     #[test]
     fn serves_agrees_with_route_about_what_the_site_has() {
         let site = Site::from_files("forum", template()).unwrap();
-        for path in ["/", "/index.html", "/style.css", "/static/app.js", "/robots.txt"] {
+        for path in [
+            "/",
+            "/index.html",
+            "/style.css",
+            "/static/app.js",
+            "/robots.txt",
+        ] {
             assert!(site.serves(path), "{path} is a resource");
             assert!(site.route(path).is_some(), "{path} routes");
         }
@@ -948,10 +963,7 @@ mod tests {
     #[test]
     fn template_paths_cannot_escape_their_namespace() {
         for bad in ["", "/", "../etc/passwd", "/a/../b", "/a//b", "./x"] {
-            let files = vec![
-                File::new("/index.html", "<html/>"),
-                File::new(bad, "x"),
-            ];
+            let files = vec![File::new("/index.html", "<html/>"), File::new(bad, "x")];
             assert!(
                 matches!(
                     Site::from_files("forum", files).unwrap_err(),
@@ -1026,6 +1038,9 @@ mod tests {
         assert_eq!(content_type_for("/a.ICO"), "image/x-icon");
         assert_eq!(content_type_for("/a.woff2"), "font/woff2");
         assert_eq!(content_type_for("/a.unknown"), "application/octet-stream");
-        assert_eq!(content_type_for("/no-extension"), "application/octet-stream");
+        assert_eq!(
+            content_type_for("/no-extension"),
+            "application/octet-stream"
+        );
     }
 }

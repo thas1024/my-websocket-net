@@ -70,7 +70,9 @@ pub(crate) struct Admin {
 
 impl Admin {
     /// Resolves `[server.admin]` into a credential, reading `key_file` if used.
-    pub(crate) fn from_section(section: &AdminSection) -> Result<Option<Self>, crate::HubStartError> {
+    pub(crate) fn from_section(
+        section: &AdminSection,
+    ) -> Result<Option<Self>, crate::HubStartError> {
         if !section.is_enabled() {
             return Ok(None);
         }
@@ -184,10 +186,7 @@ fn router(hub: Arc<Hub>) -> Router {
         .route("/api/acl/remove", post(api_acl_remove))
         .fallback(not_found)
         .with_state(hub.clone())
-        .layer(axum::middleware::from_fn_with_state(
-            hub,
-            require_admin,
-        ))
+        .layer(axum::middleware::from_fn_with_state(hub, require_admin))
 }
 
 /// Refuses anything without the administrator key, from an address the operator
@@ -334,8 +333,7 @@ async fn api_config(axum::extract::State(hub): axum::extract::State<Arc<Hub>>) -
     // are never shown on screen — the page indicates their *presence*, not
     // their value.
     let mut effective_json = serde_json::to_value(&effective).unwrap_or(serde_json::Value::Null);
-    let mut bootstrap_json =
-        serde_json::to_value(bootstrap).unwrap_or(serde_json::Value::Null);
+    let mut bootstrap_json = serde_json::to_value(bootstrap).unwrap_or(serde_json::Value::Null);
     for doc in [&mut effective_json, &mut bootstrap_json] {
         if let Some(obj) = doc.as_object_mut() {
             if let Some(server) = obj.get_mut("server").and_then(|v| v.as_object_mut()) {
@@ -804,7 +802,10 @@ mod tests {
         let rendered = serde_json::to_string(&redacted(&nodes)).unwrap();
         assert!(!rendered.contains("psk"), "{rendered}");
         assert!(!rendered.contains(&"11".repeat(32)), "{rendered}");
-        assert!(rendered.contains("auto-1"), "the key id is shown, the key is not");
+        assert!(
+            rendered.contains("auto-1"),
+            "the key id is shown, the key is not"
+        );
 
         let requests = vec![crate::enroll::EnrollRequest {
             request_id: "r-1".to_string(),

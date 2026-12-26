@@ -44,6 +44,6 @@ pub use nonce::{
     AuthStoreError, CapacityScope, NonceKey, NonceStore, NonceStoreConfig, Now,
     STORAGE_RECOVERY_MARGIN_SECS,
 };
-pub use wsnet_limits::{ReplayError, ReplayWindow};
 pub use shared::{NonceAuthority, SharedNonceStore};
 pub use state::{StoreState, STATE_HEADER};
+pub use wsnet_limits::{ReplayError, ReplayWindow};

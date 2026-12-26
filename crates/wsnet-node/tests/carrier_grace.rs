@@ -54,9 +54,12 @@ async fn socks_connect(socks: SocketAddr, target: SocketAddr) -> TcpStream {
 #[tokio::test]
 async fn a_real_node_automatically_exhausts_carrier_grace_and_closes_both_tcp_ends() {
     let _ = tracing_subscriber::fmt()
-        .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env()
-            .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("off")))
-        .with_test_writer().try_init();
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("off")),
+        )
+        .with_test_writer()
+        .try_init();
     timeout(Duration::from_secs(40), async {
         let scratch = std::env::temp_dir().join(format!(
             "wsnet-carrier-grace-{}", std::process::id()

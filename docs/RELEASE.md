@@ -2,7 +2,7 @@
 
 本文回答一个问题：**这套东西如何打包和部署**；不保证拿到即已跨平台验收。
 
-> **状态快照（2026-10-26）**：本页描述源码实现与历史发布记录，不是当前版本验收报告。2026-10-26 只读审计未运行 Cargo、测试、构建、部署或浏览器；测试源码/历史记录不得称为本次复验。macOS 构建、Chrome 实机、在线升级演练仍未覆盖。自动重连须区分 Node 进程内 Hub supervisor 与进程重启；浏览器扩展后台会话不会在 Hub 重启后自行重连。详见 [核心审计](../../_net/wsnet-status-core-20261026.md) 与 [扩展审计](../../_net/wsnet-status-extension-20261026.md)。
+> **状态快照（2026-10-26）**：本页描述源码实现与历史发布记录，不是当前版本验收报告。2026-10-26 只读审计未运行 Cargo、测试、构建、部署或浏览器；测试源码/历史记录不得称为本次复验。macOS 构建、Chrome 实机、在线升级演练仍未覆盖。自动重连须区分 Node 进程内 Hub supervisor 与进程重启；此后已增加浏览器后台重连，见[开发账 B4](DEVELOPMENT-PLAN.md)。历史审计原件 `../../_net/wsnet-status-core-20261026.md`、`../../_net/wsnet-status-extension-20261026.md` 未随当前检出提供。
 
 结论先行：发布脚本产出一个 host-target 二进制。`wsnet` 既是客户端也是 Hub；Hub 可将门户、WASM、扩展等编译期资产与自身当前可执行文件通过 HTTP 提供。构建脚本只构建运行脚本的 host target，并非跨平台构建矩阵；编译期内嵌不等于端到端零拷贝。
 
@@ -14,6 +14,18 @@ ssh server 'wsnet hub serve --config /etc/wsnet/server.toml'
 ```
 
 启用 portal 时，`https://<hub>/portal/` 是入口，`/download/` 提供下载。Hub 发自身镜像不意味着外置平台构建或所有组件永远新鲜。
+
+### 发布前核对内嵌资源
+
+[普通 CI](../.github/workflows/ci.yml) 的 WASM 作业先移走仓库已有的生成物，再从源码重建，并单独传递浏览器核心的 SHA-256。Linux x86_64、Windows x86_64、macOS arm64 三个宿主编译作业各自启动本机程序，核对回环下载的程序、门户文件与标准扩展 ZIP。ZIP 必须符合预期文件清单，逐项通过 CRC 和内容比对。仅在比较 Windows 检出的门户源码与 Linux 生成的共享 JS 副本时统一换行符，下载物始终按原字节检查。
+
+本地复现见[浏览器测试说明](../web/README.md#local-checks-from-the-repository-root)。复验时保留生成端摘要，不从下载结果反推期望值。各批次实际结论见[开发账 §0](DEVELOPMENT-PLAN.md)。
+
+普通 CI 与标签发布共用[绑定生成](../.github/workflows/browser-bindings.yml)和[六目标打包检查](../.github/workflows/native-packages.yml)。每份压缩包包含带版本和平台目录的程序。[打包工具](../web/e2e/check_package.py)校验目标格式及架构、同一 WASM 的实际字节、归档目录及解包后程序摘要。Linux arm64、Windows arm64 和 macOS x64 为交叉编译，只做静态检查。Linux x64 还在临时 Chromium 中加载本次 Hub 下载并核验过的标准扩展，检验来源拒绝、授权、撤销以及回环 HTTP 和 WebSocket。此处不涉及生产部署。
+
+普通 CI 不上传原生程序、不触发发布。标签或手工发布仍需单独授权。手工输入标签短名。发布前核对远端轻量或带注释标签最终指向的提交，拒绝异版和查询异常。仅手工触发允许使用新标签，目标固定为本次构建提交。上传时每份原生归档附上构建端生成的 SHA-256。收集时复核绑定包、核心摘要和六份原生归档的原始摘要，并再次检查归档成员、执行权限、架构和内嵌核心。全部成功后才生成 SHA256SUMS。摘要与归档一起传输，可检出损坏，不能替代独立签名。实际验收以同一提交的日志为准。R08 原调试模式与新增 release 模式的三次取样分别记录，均保留 100 ms 最大值判据。
+
+普通 CI 还会传递整个 `wasm-bindings.tar.gz` 的 SHA-256。编译、单元测试和端到端作业解压前分别[检查归档](../web/e2e/check_bindings.py)，要求三个绑定目录各有四个生成文件，另有六个共享 JS 文件。缺件、重名、额外文件、空文件、链接或摘要不符都会阻止解压，避免检出目录里的旧副本掩盖缺件。此处的 18 个 CI 文件与 Hub 下载的 16 个标准扩展 ZIP 文件分开核验。
 
 ---
 
@@ -53,9 +65,10 @@ wsnet hub node add --config /etc/wsnet/server.toml \
                    --id laptop-1 --allow-connect-address --write
 ```
 
-做四件事，并且是**幂等**的（重复跑不会轮换密钥、不会重复加节点）：
+已注册的节点再次添加会返回错误，原配置和密钥保持不变。首次添加时执行以下操作。
 
-- 生成密钥文件（已存在则沿用，绝不覆盖——覆盖会让已经在用的对端失效）；`0600` 是 Unix 权限语义，不能据此推断 Windows ACL 等价
+- 生成节点密钥文件，默认使用 `<node>.key`。节点名为 `gate`、`admin` 或 `client-admin` 时使用 `<node>.psk`，忽略大小写。新密钥在 Unix 上创建时权限为 `0600`，Windows 上继承目录 ACL。
+- 添加前按 Hub 启动规则读取所有静态节点的密钥。发现缺失或格式错误时停止，请先修复原配置。仅沿用未分配的 64 位十六进制节点密钥。即使显式指定了 `--secret-file`，也拒绝复用已配置的管理密钥、闸门密钥（含覆盖配置）或其他静态节点的密钥。
 - 打印 `[[nodes]]` / `[[acl]]` 片段
 - `--write` 追加到配置后**立刻重新加载校验**，不通过就回滚
 - 打印对端可用的两种接入方式：`wsnet init` 命令，以及**一条门户链接**
@@ -72,8 +85,7 @@ wsnet init --hub https://your-hub:8443 --node laptop-1 --key-id laptop-1 \
 
 - **URL 归一化**：`https://h:p`、`wss://h:p/ws`、`ws://h:p` 都接受，统一成配置要的
   `https://h:p`（粘贴错形态是首次失败最常见的原因）
-- **写之前先校验**：用守护进程同一个 `ClientConfig::from_toml` 解析，写错当场报错，
-  不会留下半配置目录
+- 先用 `ClientConfig::from_toml` 校验，再写入密钥和配置。校验失败时即使传了 `--force` 也不会改写密钥。输出目录中的密钥与待写入的值不同时，默认拒绝覆盖。仅在明确需要替换时使用 `--force`。
 - 密钥三种来源：`--secret <文件>`（沿用 Hub 给的）、`--psk-hex <hex>`、都不给则本地生成
 
 ### 2.3 浏览器侧：什么都不装，打开 Hub 的 `/portal/`
@@ -394,21 +406,50 @@ wsnet pair wsnet://pair?…                      # 换回 PSK，写配置
 ### P3 — 运维面
 
 - Hub 配置热重载（例如 `wsnet hub reload`）仍是运维增强候选；目前 Hub 重启会中断该 Hub 的会话。
-- 原生 Node 在进程仍运行时，对可重试的 Hub session 故障由 per-Hub supervisor 自动尝试重建：退避为 1–30 秒指数区间并加至多四分之一 jitter；Handshake、Secret、UnknownHub、UnsafeSocksListen 等终止类错误不重试。此路径只重建 Hub session，不迁移既有流，也不跨 Hub 补做结果未知的 Open。它不负责重启已崩溃或退出的 `wsnet` 进程，后者仍需外部进程管理器/操作者重启；浏览器扩展后台 Hub 会话在 Hub 重启/断线后当前不会自动重连，需 Stop/Start。
-- 结构化日志 + `wsnet status --json` 仍属候选；当前 `wsnet status` 为人类可读文本输出。
+- 原生 Node 在进程仍运行时，对可重试的 Hub session 故障由 per-Hub supervisor 自动尝试重建：退避为 1–30 秒指数区间并加至多四分之一 jitter；Handshake、Secret、UnknownHub、UnsafeSocksListen 等终止类错误不重试。此路径只重建 Hub session，不迁移既有流，也不跨 Hub 补做结果未知的 Open。它不负责重启已崩溃或退出的 `wsnet` 进程，后者仍需外部进程管理器/操作者重启；扩展 offscreen 会话在进程仍存活且错误可重试时会退避重连。原有业务流不会迁移。
+- `wsnet status` 默认输出可读文本。自动化可使用 [`wsnet status --json`](USAGE.md#21-机器可读状态)，不可用的计数不应当作零。
 
 ---
 
 ## 7. 版本与兼容
 
-- `--version` 来自 workspace 版本；`scripts/release.sh` 用它命名产物。
-- **协议能力是运行时协商的**（Auth/Hello 的 capability 列表），新客户端连旧 Hub 会
-  **拒绝升级到 Ready**，而不是半通——所以升级顺序是 **Hub 先升**。
+- `--version` 来自 workspace 版本，`scripts/release.sh` 用它命名产物。以数字或 `v` 后接数字开头的发布标签须与构建提交的 workspace 版本完全一致，可带前缀 `v`。手工触发的 `v-dev-…` 开发标签仍可用。发布工作流将两份项目许可文本随包分发，并将它们纳入 `SHA256SUMS`。
+- **协议能力在运行时协商**。切换前先确认客户端版本和程序摘要。同为 `0.2.0` 的程序也可能来自不同提交。
+  新 Hub 在登记节点和发布服务前检查 Auth 与 Hello 两份能力列表。任一份缺少
+  `recovery.challenge` 或 `transport.liability` 都会拒绝会话。更早的客户端还可能在认证时就被拒绝。
 - wasm 与门户输入应从匹配版本生成：`pkg-web` 是 `wasm-bindgen` 产物，胶水和 `.wasm` 不同版本
   会在实例化时失败。`scripts/build-wasm.sh` 一次产出两者，不要手工替换其中一个。
 - 门户、WASM 与共享模块等内嵌资产只绑定**本次构建实际输入**；内嵌本身不能证明生成物相对当前源码新鲜，旧生成物仍可能被编译进去。Hub `/download/wsnet` 返回运行中的 Hub `current_exe` 镜像，但这不证明该已部署二进制或其资产是最新版本。
 - 缓存资产、外置 `server.downloads`、手工安装的扩展及已部署旧二进制都可能各自落后或版本分叉。发布和升级时须核对实际资产的新鲜度与版本身份，不能仅凭“内嵌”或单一 Hub 版本号推断门户/WASM/共享模块/扩展一致。
 - 门户读取 content script 报告的 `version` 只表示扩展自报版本/能力，不自动证明资产新鲜或当前端到端兼容：`0.3.0` 起才有后台会话（`CTL` + offscreen），更老的扩展会看到"this extension cannot host a background session — reinstall it from /download/extension.zip"，而不是一个转不动的按钮。**后台会话要求用户重装一次扩展。**
+
+### 7.1 升级和回滚
+
+**本次首次部署无需执行下方迁移流程。** 如有旧测试实例，可先停用。Hub 和客户端使用同一版本。以下说明只适用于需要从旧版迁移的已有部署。放行状态见[当前决定](DEVELOPMENT-PLAN.md#当前决定)。
+
+先清点 Hub 和所有客户端的实际程序摘要、版本、部署闸门开关及扩展版本。确认原服务可回退后再安排维护窗口。应用需准备重建已断开的 TCP 连接。
+
+1. 保留原程序、配置和受限访问的持久状态一致性备份。在隔离副本上验证恢复，确认所有路径及数据库连接都指向副本。日志或 SQLite 需连同配套的 `.state` 保存。PostgreSQL 部署需保留权威库及各机的 `auth_nonce_witness`。另核对 `server.enroll.state_file` 中的审批、撤销和 ACL。若仅在内存中保管，应在停机前解决状态丢失风险。
+2. 同时核对 TOML 与两端的 [overlay](USAGE.md#344-配置管理overlay-与-bootstrap)。回退到 `v0.1.0` 时，旧程序不加载这些覆盖文件，须确保旧配置保留最新的访问限制。无法确认时保持停机。
+3. 在隔离副本或旧 Hub 停止后用目标程序执行 `hub check` 和客户端 `check`。Hub 检查会打开真实存储，可能与在线进程争锁。还要核对外置下载文件及摘要，启动后实际验证认证和收发。
+
+**正式 [v0.1.0](https://github.com/thas1024/my-websocket-net/releases/tag/v0.1.0)（`ba09f73`）和 [v0.2.0](https://github.com/thas1024/my-websocket-net/releases/tag/v0.2.0)（`d3c49b9`）均须停机迁移。** 对这两个版本，无论是否启用部署闸门，都要先停客户端。旧版与候选版的会话绑定格式不同。启用 `[server.gate]` 时，原生客户端的闸门凭据格式也有变化。保留原有访问控制，不能通过关闭闸门完成升级。
+
+| 客户端 | 切换顺序 | 回滚检查 |
+| --- | --- | --- |
+| 已验证兼容的版本 | 可保持客户端进程运行，先替换 Hub。等原连接结束，确认客户端重新进入 Ready，再建新连接校验收发 | 恢复原 Hub 程序，核对摘要、客户端重新就绪和新连接收发 |
+| 正式 `v0.1.0`、`v0.2.0` 或旧快照 `1ebf2c7` | **先停止旧客户端并确认原连接关闭**，再更换 Hub，随后更换客户端。两端匹配后再恢复业务 | 停止新客户端，恢复原 Hub 与匹配的旧客户端，再核验收发 |
+| 未确认的版本 | 先在隔离环境验证实际版本组合，不能仅凭版本号推断可以在线切换 | 保留初始组合，切换异常时停止继续升级 |
+
+先切换一组已验证的节点。对照切换前基线，核对 `wsnet status --json` 的会话状态、认证错误、重连次数、资源占用和新连接实际收发。缺失的观测值应记为未知。若节点未恢复就绪、出现持续拒绝、数据异常或资源未回收，停止扩容，按上表回退并复验。日志不记录密钥、票据或完整请求 URL。
+
+回滚程序时保留最新的认证、防重放和撤销状态。不要用旧快照覆盖正在使用的状态库，也不要删除记录以恢复连接。如果旧程序无法安全读取当前状态，保持停机并在隔离副本验证恢复方案。
+
+2026-12-19 在 Linux x64 本机用两个正式发布包和 `b325536` 的本地发行构建演练。未启用闸门时，两版保持运行的旧客户端在旧流关闭后都未能在 90 秒内恢复就绪。分别用有、无闸门的配置成对升级并回滚，四组均通过。每组在初始、升级、回滚三个阶段各新建一条连接，逐字节核对 65,536 字节的发送、接收和回显。
+
+另一次演练使用 `3e2bbdc` 的发行构建。`baa230c` 和 `f9e318a` 两种开发快照的客户端都在原进程中完成升级和回滚。该结论仅适用于当时的组合。
+
+开发快照 `1ebf2c7` 早于正式 `v0.1.0`。该快照的旧客户端保持运行时，新 Hub 拒绝其重连，旧客户端的原连接在 75 秒观察期内仍未关闭。此时需停止旧客户端，确认原连接释放后再换用匹配的客户端。停机迁移、受控恢复与双端回滚均已在本机验证。在线切换失败仍保留。演练范围和发布限制见[开发账 §0](DEVELOPMENT-PLAN.md)。
 
 ---
 
@@ -533,4 +574,4 @@ EXT_DIR=build/extension-disguise node web/e2e/test-bg-hub-restart.cjs   # offscr
 - `wsnet-exit-arm`：`window.postMessage` 令牌是与门户页共享的**线上常量**，改了就无法与标准 Hub 的门户配对；
 - wasm 二进制内部的 crate 名/panic 文案（需要以中性 crate 名重编 wasm 才能去掉，属后续工作）；
 - `pkg/engine.js` 里 `./wsnet_web_bg.js` 这个**模块名必须与 wasm 导入段逐字一致**，不能改名（改了就 `Import #0 ... is not an object or function`）；
-- 版本号与原版一致（0.3.1），因为它来自同一份 manifest。
+- 版本号取自同一份 [manifest](../web/extension/manifest.json)，与标准扩展一致。

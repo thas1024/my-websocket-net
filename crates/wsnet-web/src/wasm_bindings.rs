@@ -108,7 +108,10 @@ impl BrowserClient {
         if record.kind != MessageKind::AuthOk {
             return Err(err(format!("expected AuthOk, got {}", record.kind.name())));
         }
-        let handshake = self.handshake.take().ok_or_else(|| err("begin_auth first"))?;
+        let handshake = self
+            .handshake
+            .take()
+            .ok_or_else(|| err("begin_auth first"))?;
         let session = handshake.finalize(&record.metadata).map_err(err)?;
         // Phase one of the strict liability gate: the *accepted* AuthOk list is
         // installed before Hello goes out (native parity: wsnet-node/src/hub.rs
@@ -116,9 +119,10 @@ impl BrowserClient {
         // engine never activates the proof receiver, every inbound challenge is
         // refused with `liability_inactive`, and the Hub closes the session on
         // its own 12 s expiry even though both sides look healthy.
-        self.authok_capabilities = wsnet_session::message::AuthOkFields::from_canonical(&record.metadata)
-            .map(|(fields, _digest)| fields.capabilities)
-            .unwrap_or_default();
+        self.authok_capabilities =
+            wsnet_session::message::AuthOkFields::from_canonical(&record.metadata)
+                .map(|(fields, _digest)| fields.capabilities)
+                .unwrap_or_default();
 
         let payload = format!(
             r#"{{"session_id":"{}","session_epoch":"{}","hub_id":"{}"}}"#,
@@ -538,13 +542,10 @@ impl BrowserClient {
                 r#"{{"type":"liability_applied","round":{},"cut":{}}}"#,
                 round, cut
             ),
-            SessionEvent::LiabilityProofIncomplete { missing } => format!(
-                r#"{{"type":"liability_incomplete","missing":{}}}"#,
-                missing
-            ),
-            SessionEvent::LiabilityProofUnavailable => {
-                r#"{"type":"liability_unavailable"}"#.into()
+            SessionEvent::LiabilityProofIncomplete { missing } => {
+                format!(r#"{{"type":"liability_incomplete","missing":{}}}"#, missing)
             }
+            SessionEvent::LiabilityProofUnavailable => r#"{"type":"liability_unavailable"}"#.into(),
             SessionEvent::Bye(f) => {
                 format!(r#"{{"type":"bye","reason":{}}}"#, json_str(&f.reason))
             }

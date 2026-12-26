@@ -35,7 +35,9 @@ use axum::body::{Body, Bytes};
 use axum::extract::ws::rejection::WebSocketUpgradeRejection;
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{ConnectInfo, Path as AxumPath, Request, State};
-use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, ETAG, IF_NONE_MATCH, LAST_MODIFIED, SET_COOKIE};
+use axum::http::header::{
+    CACHE_CONTROL, CONTENT_TYPE, ETAG, IF_NONE_MATCH, LAST_MODIFIED, SET_COOKIE,
+};
 use axum::http::{HeaderMap, Method, Response as HttpResponse, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get, post};
@@ -903,150 +905,6 @@ fn schedule_session_close_if_idle(hub: Weak<Hub>, entry: SharedSession) {
     });
 }
 
-#[cfg(test)]
-mod sse_scheduling_tests {
-    use super::*;
-    use crate::hub::NodeSecrets;
-    use crate::session::SessionEntry;
-    use wsnet_config::{ServerConfig, ServerSection};
-    use wsnet_crypto::{Psk, SessionKeys};
-    use wsnet_protocol::MessageKind;
-    use wsnet_session::{empty_metadata, Session, SessionConfig, Side};
-
-    fn fixture() -> (Arc<Hub>, SharedSession) {
-        let hub = Arc::new(
-            Hub::new(
-                ServerConfig {
-                    server: ServerSection {
-                        hub_id: "hub-a".into(),
-                        listen: "127.0.0.1:8443".into(),
-                        ..ServerSection::default()
-                    },
-                    nodes: Vec::new(),
-                    acl: Vec::new(),
-                },
-                NodeSecrets::new(),
-            )
-            .unwrap(),
-        );
-        let keys = SessionKeys::derive(&Psk::from_bytes([7; 32]), b"auth", b"authok");
-        let config = SessionConfig::new("hub-a", "node-a", [1; 16], [2; 16], Side::Hub);
-        let session = Session::new(
-            config,
-            SessionKeys::derive(&Psk::from_bytes([7; 32]), b"auth", b"authok"),
-        );
-        let entry = Arc::new(SessionEntry::new(
-            [1; 16],
-            [2; 16],
-            "node-a".into(),
-            "key-a".into(),
-            [3; 16],
-            [4; 16],
-            1_900_000_000,
-            Arc::new(keys),
-            session,
-        ));
-        (hub, entry)
-    }
-
-    fn enqueue_business(entry: &SharedSession, bytes: &[u8]) {
-        entry
-            .handle
-            .send_business(MessageKind::Data, empty_metadata(), bytes.to_vec(), Some(1))
-            .unwrap();
-        entry.flush_outbound();
-    }
-
-    fn decode_event(event: &[u8]) -> Record {
-        let envelopes = wsnet_transport::sse::decode(event).unwrap();
-        assert_eq!(envelopes.len(), 1);
-        let keys = SessionKeys::derive(&Psk::from_bytes([7; 32]), b"auth", b"authok");
-        let direction = wsnet_crypto::Direction::ServerToClient;
-        let opened = wsnet_crypto::open(
-            keys.message_key(direction),
-            &wsnet_crypto::EnvelopeContext::new("hub-a", [1; 16], [2; 16]),
-            direction,
-            &envelopes[0],
-        )
-        .unwrap();
-        Record::decode(&opened.plaintext).unwrap()
-    }
-
-    #[tokio::test]
-    async fn sse_control_precedes_a_nonempty_accounted_business_backlog() {
-        let (hub, entry) = fixture();
-        let generation = entry.claim_sse_owner().unwrap();
-        let subscriber = entry.admit_control_subscriber().unwrap();
-        let route = entry.nominate_route(RouteKind::Sse);
-        let mut body =
-            sse_body(hub, entry.clone(), subscriber, generation, Some(route)).into_data_stream();
-        assert_eq!(body.next().await.unwrap().unwrap(), ": connected\n\n");
-        let mut observer = entry.downlink.subscribe();
-        enqueue_business(&entry, b"first");
-        enqueue_business(&entry, b"second");
-        entry
-            .handle
-            .send_control_typed(MessageKind::Pong, empty_metadata(), Vec::new(), None)
-            .unwrap();
-        entry.flush_outbound();
-        let control = observer.try_recv().unwrap();
-        assert_eq!(entry.accounted_backlog_len(), 2);
-        let event = body.next().await.unwrap().unwrap();
-        assert_eq!(
-            wsnet_transport::sse::decode(&event).unwrap(),
-            vec![control.as_bytes().to_vec()],
-            "true control must be delivered while business remains queued",
-        );
-        assert_eq!(entry.accounted_backlog_len(), 2);
-        for (remaining, expected) in [(1, b"first".as_slice()), (0, b"second".as_slice())] {
-            let event = body.next().await.unwrap().unwrap();
-            let record = decode_event(&event);
-            assert_eq!(record.kind, MessageKind::Data);
-            assert_eq!(record.payload, expected);
-            assert_eq!(entry.accounted_backlog_len(), remaining);
-        }
-    }
-
-    #[tokio::test]
-    async fn sse_legacy_business_never_uses_control_priority_or_reorders_fanout() {
-        for kind in [
-            MessageKind::Data,
-            MessageKind::Datagram,
-            MessageKind::Fin,
-            MessageKind::OpenResult,
-            MessageKind::Ready,
-        ] {
-            let (hub, entry) = fixture();
-            let generation = entry.claim_sse_owner().unwrap();
-            let subscriber = entry.admit_control_subscriber().unwrap();
-            let route = entry.nominate_route(RouteKind::Sse);
-            let mut body = sse_body(hub, entry.clone(), subscriber, generation, Some(route))
-                .into_data_stream();
-            body.next().await.unwrap().unwrap();
-            enqueue_business(&entry, b"older");
-            entry
-                .handle
-                .send(kind, empty_metadata(), Vec::new())
-                .unwrap();
-            entry.flush_outbound();
-            entry
-                .handle
-                .send_control_typed(MessageKind::Pong, empty_metadata(), Vec::new(), None)
-                .unwrap();
-            entry.flush_outbound();
-            let event = body.next().await.unwrap().unwrap();
-            let first = decode_event(&event);
-            assert_eq!(first.kind, MessageKind::Data);
-            assert_eq!(first.payload, b"older");
-            let event = body.next().await.unwrap().unwrap();
-            assert_eq!(decode_event(&event).kind, kind);
-            let event = body.next().await.unwrap().unwrap();
-            assert_eq!(decode_event(&event).kind, MessageKind::Pong);
-            assert_eq!(entry.accounted_backlog_len(), 0);
-        }
-    }
-}
-
 /// The SSE body: bounded events from the session's downlink fan-out.
 fn sse_body(
     hub: Arc<Hub>,
@@ -1809,12 +1667,21 @@ async fn portal_file(
         Some(asset) => serve_asset(&hub, &headers, Some(asset), method.as_str()),
         // A miss inside the mount is a 404 page, not the failure appearance:
         // the browser asked for a file, and a file is what it does not get.
-        None => site_response(&hub, &headers, &hub.site().not_found_page(), method.as_str()),
+        None => site_response(
+            &hub,
+            &headers,
+            &hub.site().not_found_page(),
+            method.as_str(),
+        ),
     }
 }
 
 /// `GET /download/` — what this Hub hands out.
-async fn download_index(State(hub): State<Arc<Hub>>, method: Method, headers: HeaderMap) -> Response {
+async fn download_index(
+    State(hub): State<Arc<Hub>>,
+    method: Method,
+    headers: HeaderMap,
+) -> Response {
     let mut items = assets::downloads();
     // Builds for other platforms last: they are the same program, and a person
     // reading the page should meet the one that matches the Hub they reached
@@ -1859,7 +1726,12 @@ async fn download_index(State(hub): State<Arc<Hub>>, method: Method, headers: He
     // A generated page is owned bytes, so it is charged against the ordinary
     // site budget — the same budget, and the same 64 KiB ceiling, as any other
     // page this deployment serves.
-    site_response(&hub, &headers, &SiteResponse::html(200, page), method.as_str())
+    site_response(
+        &hub,
+        &headers,
+        &SiteResponse::html(200, page),
+        method.as_str(),
+    )
 }
 
 /// `GET /download/wsnet` — the client binary, which is this binary.
@@ -1916,7 +1788,12 @@ async fn download_published(
         .iter()
         .find(|entry| entry.name == name)
     else {
-        return site_response(&hub, &headers, &hub.site().not_found_page(), method.as_str());
+        return site_response(
+            &hub,
+            &headers,
+            &hub.site().not_found_page(),
+            method.as_str(),
+        );
     };
 
     let permit = match hub.begin_asset_response() {
@@ -2011,7 +1888,10 @@ fn static_etag(body: &[u8]) -> String {
 
 /// Whether the request's `If-None-Match` presents this validator.
 fn if_none_match_hits(headers: &HeaderMap, etag: &str) -> bool {
-    let Some(list) = headers.get(IF_NONE_MATCH).and_then(|value| value.to_str().ok()) else {
+    let Some(list) = headers
+        .get(IF_NONE_MATCH)
+        .and_then(|value| value.to_str().ok())
+    else {
         return false;
     };
     list.split(',')
@@ -2045,7 +1925,12 @@ fn mint_site_cookie() -> String {
     )
 }
 
-fn serve_asset(hub: &Hub, headers: &HeaderMap, asset: Option<&'static assets::Asset>, method: &str) -> Response {
+fn serve_asset(
+    hub: &Hub,
+    headers: &HeaderMap,
+    asset: Option<&'static assets::Asset>,
+    method: &str,
+) -> Response {
     let Some(asset) = asset else {
         // Nothing was bundled (a build without `web/portal`), or the path is not
         // in the table. Both are a 404 for the browser; the startup log already
@@ -2428,7 +2313,13 @@ fn site_response(
             permit,
         );
     }
-    build_permitted(status, response.content_type, response.cache_control, body, permit)
+    build_permitted(
+        status,
+        response.content_type,
+        response.cache_control,
+        body,
+        permit,
+    )
 }
 
 /// A bounded response body that keeps an entry-budget charge alive for exactly as
@@ -2548,4 +2439,148 @@ fn plain(status: StatusCode) -> Response {
         .header(CACHE_CONTROL, "no-store")
         .body(Body::empty())
         .unwrap_or_else(|_| Response::new(Body::empty()))
+}
+
+#[cfg(test)]
+mod sse_scheduling_tests {
+    use super::*;
+    use crate::hub::NodeSecrets;
+    use crate::session::SessionEntry;
+    use wsnet_config::{ServerConfig, ServerSection};
+    use wsnet_crypto::{Psk, SessionKeys};
+    use wsnet_protocol::MessageKind;
+    use wsnet_session::{empty_metadata, Session, SessionConfig, Side};
+
+    fn fixture() -> (Arc<Hub>, SharedSession) {
+        let hub = Arc::new(
+            Hub::new(
+                ServerConfig {
+                    server: ServerSection {
+                        hub_id: "hub-a".into(),
+                        listen: "127.0.0.1:8443".into(),
+                        ..ServerSection::default()
+                    },
+                    nodes: Vec::new(),
+                    acl: Vec::new(),
+                },
+                NodeSecrets::new(),
+            )
+            .unwrap(),
+        );
+        let keys = SessionKeys::derive(&Psk::from_bytes([7; 32]), b"auth", b"authok");
+        let config = SessionConfig::new("hub-a", "node-a", [1; 16], [2; 16], Side::Hub);
+        let session = Session::new(
+            config,
+            SessionKeys::derive(&Psk::from_bytes([7; 32]), b"auth", b"authok"),
+        );
+        let entry = Arc::new(SessionEntry::new(
+            [1; 16],
+            [2; 16],
+            "node-a".into(),
+            "key-a".into(),
+            [3; 16],
+            [4; 16],
+            1_900_000_000,
+            Arc::new(keys),
+            session,
+        ));
+        (hub, entry)
+    }
+
+    fn enqueue_business(entry: &SharedSession, bytes: &[u8]) {
+        entry
+            .handle
+            .send_business(MessageKind::Data, empty_metadata(), bytes.to_vec(), Some(1))
+            .unwrap();
+        entry.flush_outbound();
+    }
+
+    fn decode_event(event: &[u8]) -> Record {
+        let envelopes = wsnet_transport::sse::decode(event).unwrap();
+        assert_eq!(envelopes.len(), 1);
+        let keys = SessionKeys::derive(&Psk::from_bytes([7; 32]), b"auth", b"authok");
+        let direction = wsnet_crypto::Direction::ServerToClient;
+        let opened = wsnet_crypto::open(
+            keys.message_key(direction),
+            &wsnet_crypto::EnvelopeContext::new("hub-a", [1; 16], [2; 16]),
+            direction,
+            &envelopes[0],
+        )
+        .unwrap();
+        Record::decode(&opened.plaintext).unwrap()
+    }
+
+    #[tokio::test]
+    async fn sse_control_precedes_a_nonempty_accounted_business_backlog() {
+        let (hub, entry) = fixture();
+        let generation = entry.claim_sse_owner().unwrap();
+        let subscriber = entry.admit_control_subscriber().unwrap();
+        let route = entry.nominate_route(RouteKind::Sse);
+        let mut body =
+            sse_body(hub, entry.clone(), subscriber, generation, Some(route)).into_data_stream();
+        assert_eq!(body.next().await.unwrap().unwrap(), ": connected\n\n");
+        let mut observer = entry.downlink.subscribe();
+        enqueue_business(&entry, b"first");
+        enqueue_business(&entry, b"second");
+        entry
+            .handle
+            .send_control_typed(MessageKind::Pong, empty_metadata(), Vec::new(), None)
+            .unwrap();
+        entry.flush_outbound();
+        let control = observer.try_recv().unwrap();
+        assert_eq!(entry.accounted_backlog_len(), 2);
+        let event = body.next().await.unwrap().unwrap();
+        assert_eq!(
+            wsnet_transport::sse::decode(&event).unwrap(),
+            vec![control.as_bytes().to_vec()],
+            "true control must be delivered while business remains queued",
+        );
+        assert_eq!(entry.accounted_backlog_len(), 2);
+        for (remaining, expected) in [(1, b"first".as_slice()), (0, b"second".as_slice())] {
+            let event = body.next().await.unwrap().unwrap();
+            let record = decode_event(&event);
+            assert_eq!(record.kind, MessageKind::Data);
+            assert_eq!(record.payload, expected);
+            assert_eq!(entry.accounted_backlog_len(), remaining);
+        }
+    }
+
+    #[tokio::test]
+    async fn sse_legacy_business_never_uses_control_priority_or_reorders_fanout() {
+        for kind in [
+            MessageKind::Data,
+            MessageKind::Datagram,
+            MessageKind::Fin,
+            MessageKind::OpenResult,
+            MessageKind::Ready,
+        ] {
+            let (hub, entry) = fixture();
+            let generation = entry.claim_sse_owner().unwrap();
+            let subscriber = entry.admit_control_subscriber().unwrap();
+            let route = entry.nominate_route(RouteKind::Sse);
+            let mut body = sse_body(hub, entry.clone(), subscriber, generation, Some(route))
+                .into_data_stream();
+            body.next().await.unwrap().unwrap();
+            enqueue_business(&entry, b"older");
+            entry
+                .handle
+                .send(kind, empty_metadata(), Vec::new())
+                .unwrap();
+            entry.flush_outbound();
+            entry
+                .handle
+                .send_control_typed(MessageKind::Pong, empty_metadata(), Vec::new(), None)
+                .unwrap();
+            entry.flush_outbound();
+            let event = body.next().await.unwrap().unwrap();
+            let first = decode_event(&event);
+            assert_eq!(first.kind, MessageKind::Data);
+            assert_eq!(first.payload, b"older");
+            let event = body.next().await.unwrap().unwrap();
+            assert_eq!(decode_event(&event).kind, kind);
+            let event = body.next().await.unwrap().unwrap();
+            assert_eq!(decode_event(&event).kind, MessageKind::Pong);
+            assert_eq!(entry.accounted_backlog_len(), 0);
+        }
+    }
 }
