@@ -32,6 +32,6 @@ python3 tools/acceptance.py
 - 退出 0 表示六项均为 `PASS`。退出 1 表示用例、阈值或执行过程出错。退出 2 表示结果不完整或命令参数有误。缺项、跳过、零用例、重复测量和缺少必需字段均不能通过。失败优先于不完整。
 - `source` 记录 Git 提交、检查范围内的改动标记和输入摘要。摘要覆盖工作树内的 Cargo 清单和锁文件、`bins/`、`crates/`、`web/` 及运行脚本，按 Git 跟踪和未忽略的新文件计算。每组后若发现输入变化即停止，不生成混合报告。每组保留命令、退出码和原始测试日志的 SHA-256。摘要方便复核，不是签名或发布二进制身份。
 - 工程检查不读取流量档案。V3-1 标为 `NOT_MEASURED`、`blocking=false`。单独运行离线诊断时，有有效数据才显示 `OBSERVED`。[历史规则和原判定](../tools/traffic-evidence/README.md#v3-1-decision-review)保持可追溯。
-- 报告始终单列 `anti_censorship=UNVERIFIED` 和 `release=NOT_EVALUATED`。跨平台构建、交付产物、首次安装和部署决策另见[当前决定](DEVELOPMENT-PLAN.md#当前决定)和[发布说明](RELEASE.md)。
+- 报告始终单列 `anti_censorship=UNVERIFIED` 和 `release=NOT_EVALUATED`。这两项说明脚本的测量范围。是否阻塞发布以[当前决定](DEVELOPMENT-PLAN.md#当前决定)为准。跨平台构建、交付产物和首次安装见[发布说明](RELEASE.md)。
 
 只检查判读逻辑可运行 `python3 -B tools/test_acceptance.py`。这些合成用例不会启动服务，也不能替代以上工程实测。

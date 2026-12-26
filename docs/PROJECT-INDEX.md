@@ -10,7 +10,7 @@
 | 本地工程验收 | [ACCEPTANCE](ACCEPTANCE.md) | 六项检查、用例和测量范围、报告判读与发布边界 |
 | 伪装专项验收契约 | [CAMO-REMEDIATION-PLAN](<CAMO-REMEDIATION-PLAN.md>)、[加固设计](<CAMO-HARDENING-PLAN.md>) | 专项判据、取证与收尾要求；旧设计须连同后续基线勘误阅读，不把计划当完成记录 |
 | 伪装专项交接与证据定位 | [证据总索引](<../tmp/mitm/INDEX-20261108.md>) | 本地导航快照；沿索引读循环账、原始判定、独立复核及收据，不以索引代替裁定 |
-| 最近验证性部署的身份与边界 | [f9e318a 收据](<../_net/wsnet-release-f9e318a.md>) | 对应那次导出树、产物与取证；不代表当前线上实况，也不撤销 NO-GO |
+| 最近验证性部署的身份与边界 | [f9e318a 收据](<../_net/wsnet-release-f9e318a.md>) | 仅对应那次导出树、产物与取证。放行条件见[当前决定](DEVELOPMENT-PLAN.md#当前决定) |
 | 线协议、行为与 T01–T25 | [DESIGN](<DESIGN.md>) | 需求契约；已有代码/历史测试不等于完成验收 |
 | 配置、ACL、部署、CLI、Forward | [USAGE](<USAGE.md>) | 操作契约 |
 | 项目概要与构建入口 | [README](<../README.md>) | 冻结时的下一任务描述可能陈旧；当前状态以唯一账为准 |
