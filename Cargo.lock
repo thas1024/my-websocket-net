@@ -3140,6 +3140,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "wsnet-hub-trust"
+version = "0.3.0"
+dependencies = [
+ "rcgen",
+ "wreq",
+]
+
+[[package]]
 name = "wsnet-limits"
 version = "0.3.0"
 dependencies = [
@@ -3180,6 +3188,7 @@ dependencies = [
  "wsnet-crypto",
  "wsnet-forward",
  "wsnet-hub",
+ "wsnet-hub-trust",
  "wsnet-limits",
  "wsnet-operation",
  "wsnet-protocol",

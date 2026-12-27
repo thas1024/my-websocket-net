@@ -142,6 +142,8 @@ async fn read_bounded_response(
 
 /// Builds the HTTP carrier set for every Hub.
 pub struct HttpTransportFactory {
+    hub_trust: crate::tls::HubTrust,
+    scoped_cookies: HashMap<String, CookieJar>,
     /// Additional trusted roots, kept as the certificates themselves rather than as
     /// a finished client: `ClientBuilder::build` consumes the builder, so the roots
     /// have to be collected before the client is made. Recovery retains these
@@ -172,6 +174,8 @@ pub struct HttpTransportFactory {
 impl Default for HttpTransportFactory {
     fn default() -> Self {
         HttpTransportFactory {
+            hub_trust: Default::default(),
+            scoped_cookies: HashMap::new(),
             roots: Vec::new(),
             request_timeout: Duration::from_millis(HANDSHAKE_TIMEOUT_MS),
             profiles: ProfilePlan::default(),
@@ -253,25 +257,37 @@ impl HttpTransportFactory {
     /// directly instead of opening a transport.
     #[cfg(test)]
     fn client(&self) -> Result<Client, NodeError> {
-        self.client_with_gate(None)
+        build_http_client(&crate::browser_tls::cert_store(&self.roots)?, None)
     }
 
-    /// The same client, carrying the gate's `Bearer` token on **every** request
-    /// it sends.
-    ///
-    /// A default header rather than a per-request one because this carrier has four
-    /// request shapes — the `Auth` bootstrap, the health probe, the session's POST
-    /// batch, and the `GET /api/stream` downlink — and the Hub refuses all four before it
-    /// reads a byte. Threading the token through four call sites would make "the
-    /// gate works except on the one path nobody remembered" a permanent possibility;
-    /// the client cannot forget it.
-    fn client_with_gate(&self, gate: Option<HeaderValue>) -> Result<Client, NodeError> {
-        build_http_client(&self.roots, gate)
+    // A URL alone cannot identify the trust boundary: two Hub IDs may
+    // point at the same address and accept different certificates.
+    pub(crate) fn with_hub_trust(mut self, trust: crate::tls::HubTrust) -> Self {
+        self.scoped_cookies = trust
+            .hubs()
+            .map(|id| (id.to_owned(), CookieJar::default()))
+            .collect();
+        self.hub_trust = trust;
+        self
+    }
+
+    fn cookies_for(&self, hub: &str) -> &CookieJar {
+        self.scoped_cookies.get(hub).unwrap_or(&self.cookies)
+    }
+
+    fn trust_for(&self, hub: &str) -> Result<wreq::tls::CertStore, NodeError> {
+        self.hub_trust
+            .select(hub, || crate::browser_tls::cert_store(&self.roots))
     }
 }
 
-fn build_http_client(roots: &[Vec<u8>], gate: Option<HeaderValue>) -> Result<Client, NodeError> {
-    let mut builder = crate::browser_tls::client_builder(roots, false)?;
+/// Install the Hub's gate as the default on every carrier request. The
+/// unauthenticated prefix uses the same TLS store without that header.
+fn build_http_client(
+    roots: &wreq::tls::CertStore,
+    gate: Option<HeaderValue>,
+) -> Result<Client, NodeError> {
+    let mut builder = crate::browser_tls::client_builder(roots.clone(), false);
     if let Some(gate) = gate {
         let mut headers = HeaderMap::new();
         headers.insert(wreq::header::AUTHORIZATION, gate);
@@ -287,7 +303,7 @@ fn build_http_client(roots: &[Vec<u8>], gate: Option<HeaderValue>) -> Result<Cli
 /// Existing carrier tasks retain their own client until the driver retires them.
 struct HttpClientPool {
     current: Mutex<Client>,
-    roots: Vec<Vec<u8>>,
+    roots: wreq::tls::CertStore,
     gate: Option<HeaderValue>,
 }
 
@@ -314,7 +330,7 @@ impl From<Client> for HttpClientPool {
     fn from(client: Client) -> Self {
         Self {
             current: Mutex::new(client),
-            roots: Vec::new(),
+            roots: crate::browser_tls::cert_store(&[]).expect("default TLS roots"),
             gate: None,
         }
     }
@@ -331,8 +347,7 @@ impl TransportFactory for HttpTransportFactory {
         // hub-b. One token per transport — and a transport is one session
         // establishment — so every session presents its own value.
         let gate = self.gates.for_hub(&endpoint.hub_id).and_then(gate_bearer);
-        let client = self.client_with_gate(gate.clone());
-        let roots = self.roots.clone();
+        let roots = self.trust_for(&endpoint.hub_id);
         let base = endpoint.url.trim_end_matches('/').to_string();
         let request_timeout = self.request_timeout;
         // R15: one profile per transport instance. A transport instance belongs to
@@ -341,11 +356,12 @@ impl TransportFactory for HttpTransportFactory {
         let carrier = self.profiles.select(&endpoint.hub_id, &endpoint.url);
         let path = path_for_carrier(carrier).unwrap_or(crate::transport_policy::BINARY_PATH);
         let user_agent = self.user_agent.clone();
-        let cookies = Arc::clone(&self.cookies);
+        let cookies = Arc::clone(self.cookies_for(&endpoint.hub_id));
         Box::pin(async move {
+            let roots = roots?;
             let transport = HttpTransport {
                 client: HttpClientPool {
-                    current: Mutex::new(client?),
+                    current: Mutex::new(build_http_client(&roots, gate.clone())?),
                     roots,
                     gate,
                 },
@@ -372,12 +388,14 @@ impl TransportFactory for HttpTransportFactory {
         if !self.page_load_prefix {
             return Box::pin(async {});
         }
-        let site_client = self.client_with_gate(None);
+        let site_client = self
+            .trust_for(&endpoint.hub_id)
+            .and_then(|roots| build_http_client(&roots, None));
         let base = endpoint.url.trim_end_matches('/').to_string();
         let user_agent = self.user_agent.clone().unwrap_or_else(|| {
             crate::transport_policy::user_agent_value(None).expect("a static value")
         });
-        let jar = Arc::clone(&self.cookies);
+        let jar = Arc::clone(self.cookies_for(&endpoint.hub_id));
         Box::pin(async move {
             if let Ok(site_client) = site_client {
                 page_load_prefix(&site_client, &base, &user_agent, PREFIX_BUDGET, &jar).await;
@@ -3850,15 +3868,21 @@ mod tests {
 
     #[tokio::test]
     async fn recovery_escapes_a_restricted_keepalive_connection_and_keeps_credentials() {
-        restricted_pool_recovery(false).await;
+        restricted_pool_recovery(false, false).await;
     }
 
     #[tokio::test]
     async fn recovery_preserves_private_tls_roots_when_replacing_pool() {
-        restricted_pool_recovery(true).await;
+        restricted_pool_recovery(true, false).await;
     }
 
-    async fn restricted_pool_recovery(tls: bool) {
+    #[cfg(feature = "hub-trust")]
+    #[tokio::test]
+    async fn recovery_preserves_dedicated_hub_trust_when_replacing_pool() {
+        restricted_pool_recovery(true, true).await;
+    }
+
+    async fn restricted_pool_recovery(tls: bool, dedicated: bool) {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
         trait FixtureSocket: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send {}
@@ -3970,12 +3994,31 @@ mod tests {
             .with_user_agent(HeaderValue::from_static("wsnet-recovery-fixture"))
             .with_gates(GateKeys::new().with("bind-acceptance", "net-limit-fixture"));
         if let Some(certificate) = certificate {
-            factory = factory
-                .with_root_certificate(certificate.cert.pem().as_bytes())
+            let pem = certificate.cert.pem();
+            if dedicated {
+                let path = std::env::temp_dir()
+                    .join(format!("wsnet-pool-{}-{port}.pem", std::process::id()));
+                let mut file = std::fs::File::create_new(&path).unwrap();
+                std::io::Write::write_all(&mut file, pem.as_bytes()).unwrap();
+                drop(file);
+                let scoped = crate::tls::HubTrust::load(&std::collections::BTreeMap::from([(
+                    "bind-acceptance".to_owned(),
+                    vec![path.to_str().unwrap().to_owned()],
+                )]))
                 .unwrap();
+                factory = factory.with_hub_trust(scoped);
+                assert!(!Arc::ptr_eq(
+                    factory.cookies_for("bind-acceptance"),
+                    factory.cookies_for("ordinary")
+                ));
+                // Recovery must use the same validated snapshot, not reopen a file.
+                std::fs::remove_file(path).unwrap();
+            } else {
+                factory = factory.with_root_certificate(pem.as_bytes()).unwrap();
+            }
         }
         factory
-            .cookies
+            .cookies_for("bind-acceptance")
             .lock()
             .unwrap()
             .insert(base.clone(), "site=kept".into());

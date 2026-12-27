@@ -436,6 +436,7 @@ fn configured_transport(
     match carrier {
         wsnet_config::ClientCarrier::Ws => {
             let mut factory = crate::ws::WsTransportFactory::new();
+            factory.hub_trust = trust.scoped.clone();
             for pem in &roots {
                 factory = factory.with_root_certificate(pem)?;
             }
@@ -449,7 +450,8 @@ fn configured_transport(
             let profiles = crate::transport_policy::ProfilePlan::from_names(&transport.profiles)?;
             let mut factory = crate::http::HttpTransportFactory::new()
                 .with_profiles(profiles)
-                .with_page_load_prefix(transport.page_load_prefix);
+                .with_page_load_prefix(transport.page_load_prefix)
+                .with_hub_trust(trust.scoped.clone());
             for pem in &roots {
                 factory = factory.with_root_certificate(pem)?;
             }
@@ -1212,7 +1214,15 @@ impl Node {
         // supplied transport (the test seams, `with_transport`) keeps its exact
         // behaviour.
         let effective_carrier = options.carrier_override.unwrap_or(config.client.carrier);
-        let trust = crate::tls::TrustConfig::from_paths(&config.transport.extra_ca_files)?;
+        if config.transport.hub_ca_files.is_some()
+            && (!options.transport_from_config || options.fallback.is_some())
+        {
+            return Err(NodeError::Transport(
+                "transport.hub_ca_files requires the configured primary and fallback transports"
+                    .into(),
+            ));
+        }
+        let trust = crate::tls::TrustConfig::from_transport(&config.transport)?;
         let user_agent = Some(crate::transport_policy::user_agent_value(
             config.transport.user_agent.as_deref(),
         )?);
@@ -1724,6 +1734,10 @@ fn offline_error(destination: &Destination) -> NodeError {
         Destination::Address { .. } => NodeError::NoHub,
     }
 }
+
+#[cfg(all(test, feature = "hub-trust"))]
+#[path = "hub_trust_tests.rs"]
+mod hub_trust_tests;
 
 #[cfg(test)]
 mod tests {

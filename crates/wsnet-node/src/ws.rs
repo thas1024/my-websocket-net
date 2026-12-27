@@ -92,6 +92,7 @@ pub fn factory_for(carrier: ClientCarrier) -> Arc<dyn TransportFactory> {
 /// constructed by `browser_tls`; WSS uses an HTTP/1-only ALPN profile and hands
 /// the verified Upgrade to the existing tungstenite carrier codec.
 pub struct WsTransportFactory {
+    pub(crate) hub_trust: crate::tls::HubTrust,
     request_timeout: Duration,
     /// Additional trusted roots, in PEM, in configuration order.
     roots: Vec<Vec<u8>>,
@@ -106,6 +107,7 @@ pub struct WsTransportFactory {
 impl Default for WsTransportFactory {
     fn default() -> Self {
         WsTransportFactory {
+            hub_trust: Default::default(),
             request_timeout: Duration::from_millis(HANDSHAKE_TIMEOUT_MS),
             roots: Vec::new(),
             user_agent: None,
@@ -182,14 +184,16 @@ impl TransportFactory for WsTransportFactory {
         let base = endpoint.url.trim_end_matches('/').to_string();
         let request_timeout = self.request_timeout;
         let user_agent = self.user_agent.clone();
-        let roots = self.roots.clone();
+        let roots = self.hub_trust.select(&endpoint.hub_id, || {
+            crate::browser_tls::cert_store(&extra_der(&self.roots)?)
+        });
         // §9.3: this Hub's derived gate token, or nothing when this Hub is ungated.
         // Resolved here because `open` is the one place that knows *which* Hub the
         // transport will talk to; a factory-wide key would send hub-a's secret to
         // hub-b. One token per transport — one session establishment.
         let gate = self.gates.for_hub(&endpoint.hub_id).and_then(gate_bearer);
         Box::pin(async move {
-            let connector = connector_from_roots(&roots)?;
+            let connector = connector_from_store(roots?)?;
             let transport = WsTransport {
                 base,
                 request_timeout,
@@ -219,8 +223,8 @@ fn extra_der(roots: &[Vec<u8>]) -> Result<Vec<Vec<u8>>, NodeError> {
 }
 
 /// Builds WSS from the same explicit BoringSSL trust construction as HTTPS.
-fn connector_from_roots(roots: &[Vec<u8>]) -> Result<wreq::Client, NodeError> {
-    crate::browser_tls::client_builder(&extra_der(roots)?, true)?
+fn connector_from_store(roots: wreq::tls::CertStore) -> Result<wreq::Client, NodeError> {
+    crate::browser_tls::client_builder(roots, true)
         .build()
         .map_err(|error| NodeError::Transport(format!("cannot build WSS client: {error}")))
 }
@@ -1533,9 +1537,10 @@ mod tests {
             base: "http://hub.example:8443".to_string(),
             request_timeout: Duration::from_secs(1),
             // No configured extra CA: this fixture exercises the production default
-            // path, which is `connector_from_roots(&[])` — the compiled public roots
+            // path with the compiled public roots
             // with nothing added on top.
-            connector: connector_from_roots(&[]).expect("the production connector"),
+            connector: connector_from_store(crate::browser_tls::cert_store(&[]).unwrap())
+                .expect("the production connector"),
             user_agent: None,
             gate: None,
             bootstrap: Arc::new(Mutex::new(None)),

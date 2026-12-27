@@ -2,7 +2,8 @@
 //!
 //! Since the wreq integration the outer HTTP/WSS carriers use the shared
 //! `browser_tls` construction: explicit Mozilla full DER roots 1.0.11 plus
-//! configured extra CAs. The rustls APIs below remain for compatibility and
+//! configured extra CAs, or only the roots selected for a named Hub.
+//! The rustls APIs below remain for compatibility and
 //! existing TLS-only diagnostics; they are not the production carrier config.
 //!
 use std::sync::Arc;
@@ -14,6 +15,39 @@ use rustls::{ClientConfig, RootCertStore};
 
 use crate::node::NodeError;
 
+#[cfg(feature = "hub-trust")]
+pub(crate) use wsnet_hub_trust::HubTrust;
+
+/// A build without the optional crate can only use ordinary trust. Reject
+/// explicit policies at load time, before any transport can be created.
+#[cfg(not(feature = "hub-trust"))]
+#[derive(Clone, Debug, Default)]
+pub(crate) struct HubTrust {}
+
+#[cfg(not(feature = "hub-trust"))]
+impl HubTrust {
+    pub(crate) fn load(
+        _: &std::collections::BTreeMap<String, Vec<String>>,
+    ) -> std::io::Result<Self> {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "transport.hub_ca_files requires a build with the hub-trust feature",
+        ))
+    }
+
+    pub(crate) fn hubs(&self) -> impl ExactSizeIterator<Item = &str> {
+        std::iter::empty()
+    }
+
+    pub(crate) fn select<E>(
+        &self,
+        _hub: &str,
+        default: impl FnOnce() -> Result<wreq::tls::CertStore, E>,
+    ) -> Result<wreq::tls::CertStore, E> {
+        default()
+    }
+}
+
 /// The extra CA files one configuration names, already read from disk.
 ///
 /// Kept as PEM because the HTTPS carrier's `reqwest::Certificate::from_pem` takes
@@ -21,6 +55,7 @@ use crate::node::NodeError;
 #[derive(Debug, Clone, Default)]
 pub struct TrustConfig {
     extra_ca_pem: Vec<Vec<u8>>,
+    pub(crate) scoped: HubTrust,
 }
 
 impl TrustConfig {
@@ -51,12 +86,25 @@ impl TrustConfig {
             }
             extra_ca_pem.push(pem);
         }
-        Ok(TrustConfig { extra_ca_pem })
+        Ok(TrustConfig {
+            extra_ca_pem,
+            ..Self::default()
+        })
     }
 
-    /// Whether any additional root was configured.
+    /// Read the ordinary roots and any Hub-specific policy once, before
+    /// opening any session. The policy is never applied to unrelated traffic.
+    pub fn from_transport(transport: &wsnet_config::TransportSection) -> Result<Self, NodeError> {
+        let mut trust = Self::from_paths(&transport.extra_ca_files)?;
+        if let Some(files) = &transport.hub_ca_files {
+            trust.scoped = HubTrust::load(files)?;
+        }
+        Ok(trust)
+    }
+
+    /// Whether no ordinary or scoped trust roots were configured.
     pub fn is_empty(&self) -> bool {
-        self.extra_ca_pem.is_empty()
+        self.extra_ca_pem.is_empty() && self.scoped.hubs().len() == 0
     }
 
     /// The configured roots in PEM, for `reqwest::Certificate::from_pem`.
@@ -75,7 +123,8 @@ impl TrustConfig {
         Ok(out)
     }
 
-    /// Builds the legacy rustls client configuration for diagnostics.
+    /// Builds the legacy rustls configuration for ordinary roots only.
+    /// Hub-specific policy is applied by the native production carriers.
     ///
     /// The `ServerName` is still applied by the connector from the request URL, so
     /// hostname and expiry verification happen exactly as they do for HTTPS.

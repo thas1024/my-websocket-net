@@ -1,0 +1,14 @@
+[package]
+name = "wsnet-hub-trust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Optional per-Hub TLS trust stores for wsnet native clients"
+
+[dependencies]
+wreq.workspace = true
+
+[dev-dependencies]
+rcgen.workspace = true

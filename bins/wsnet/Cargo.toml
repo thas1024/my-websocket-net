@@ -8,6 +8,10 @@ repository.workspace = true
 description = "wsnet client, Hub daemon, and management CLI (one binary, two roles)"
 publish = false
 
+[features]
+default = ["hub-trust"]
+hub-trust = ["wsnet-node/hub-trust"]
+
 [[bin]]
 name = "wsnet"
 path = "src/main.rs"

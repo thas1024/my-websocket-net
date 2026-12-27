@@ -27,6 +27,7 @@
 //! * credentials are only ever named by path — an inline `secret` key is an
 //!   unknown field and therefore a parse error, never a silently ignored one.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
@@ -1852,6 +1853,17 @@ impl ClientConfig {
         self.http_inbound.validate()?;
         self.browser_exit.validate()?;
         self.transport.validate()?;
+        if let Some(by_hub) = &self.transport.hub_ca_files {
+            for hub in by_hub.keys() {
+                let entry = self.servers.iter().find(|server| &server.hub_id == hub);
+                if !entry.is_some_and(|server| server.url.starts_with("https://")) {
+                    return Err(ConfigError::InvalidValue {
+                        field: format!("transport.hub_ca_files.{hub}"),
+                        message: "expected a configured Hub with an https:// URL".into(),
+                    });
+                }
+            }
+        }
         self.decoy.validate()?;
         self.client_admin.validate()
     }
@@ -2575,6 +2587,10 @@ pub struct TransportSection {
     /// verification stay on for both carriers, and no key here disables them.
     #[serde(default)]
     pub extra_ca_files: Vec<String>,
+    /// Explicit, exclusive CA files for named HTTPS Hubs. Unlisted Hubs keep
+    /// the existing trust policy. Kept outside the overlay's server list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hub_ca_files: Option<BTreeMap<String, Vec<String>>>,
     /// The User-Agent the node sends (R15).
     ///
     /// `None` uses this build's own stable application identifier. When set, one
@@ -2652,6 +2668,7 @@ impl Default for TransportSection {
             control_reserve_bytes: default_control_reserve(),
             profiles: default_profiles(),
             extra_ca_files: Vec::new(),
+            hub_ca_files: None,
             user_agent: None,
             padding_max_bytes: default_padding_max_bytes(),
             padding_shape: PaddingShapeName::Uniform,
@@ -2719,6 +2736,26 @@ impl TransportSection {
         // document cannot ask the loader to open an unbounded number of files, and
         // an empty path is refused rather than skipped: a root the operator named
         // and the loader silently ignored would be a trust downgrade.
+        if let Some(by_hub) = &self.hub_ca_files {
+            let field = "transport.hub_ca_files";
+            check_range(field, by_hub.len() as u64, 1, MAX_EXTRA_CA_FILES as u64)?;
+            for (hub, paths) in by_hub {
+                let name = format!("{field}.{hub}");
+                check_slug(&name, hub)?;
+                check_range(&name, paths.len() as u64, 1, MAX_EXTRA_CA_FILES as u64)?;
+                for (index, path) in paths.iter().enumerate() {
+                    let key = format!("{name}[{index}]");
+                    check_non_empty(&key, path)?;
+                    check_range(&key, path.len() as u64, 1, MAX_TRUST_PATH_BYTES as u64)?;
+                    if paths[..index].contains(path) {
+                        return Err(ConfigError::Duplicate {
+                            field: key,
+                            value: path.clone(),
+                        });
+                    }
+                }
+            }
+        }
         if self.extra_ca_files.len() > MAX_EXTRA_CA_FILES {
             return Err(ConfigError::OutOfRange {
                 field: "transport.extra_ca_files".to_string(),
@@ -5574,5 +5611,53 @@ mod overlay_tests {
         );
         assert_eq!(read_back.gate_enter, Some(false));
         let _ = fs::remove_file(&path);
+    }
+}
+
+#[cfg(test)]
+mod hub_trust_tests {
+    use super::*;
+
+    const CLIENT: &str = r#"
+[[servers]]
+hub_id = "alpha"
+url = "https://localhost:8443"
+key_id = "one"
+secret_file = "node.key"
+"#;
+
+    #[test]
+    fn hub_trust_is_optional_and_survives_serialization() {
+        let legacy = ClientConfig::from_toml(CLIENT).unwrap();
+        assert!(!toml::to_string(&legacy).unwrap().contains("hub_ca_files"));
+        let text =
+            format!("{CLIENT}\n[transport.hub_ca_files]\nalpha = [\"now.pem\", \"next.pem\"]");
+        let config = ClientConfig::from_toml(&text).unwrap();
+        assert_eq!(
+            ClientConfig::from_toml(&toml::to_string(&config).unwrap()).unwrap(),
+            config
+        );
+        let mut changed = config;
+        changed.servers[0].url = "http://localhost:8443".to_string();
+        assert!(changed.validate().is_err());
+    }
+
+    #[test]
+    fn hub_trust_rejects_missing_unknown_empty_and_oversized_policies() {
+        for policy in [
+            "",
+            "typo = ['a.pem']",
+            "alpha = []",
+            "alpha = [' ']",
+            "alpha = ['a', 'a']",
+            "alpha = ['a','b','c','d','e','f','g','h','i']",
+            &format!("alpha = ['{}']", "a".repeat(MAX_TRUST_PATH_BYTES + 1)),
+        ] {
+            let text = format!("{CLIENT}\n[transport.hub_ca_files]\n{policy}");
+            assert!(ClientConfig::from_toml(&text)
+                .unwrap_err()
+                .to_string()
+                .contains("hub_ca_files"));
+        }
     }
 }

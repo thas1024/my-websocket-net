@@ -104,7 +104,7 @@ fn profile(http1: bool) -> EmulationProvider {
 /// Construct the same explicit trust base for both outer carriers. Full X.509
 /// DER certificates are needed by BoringSSL; rustls' trust-anchor fragments are
 /// insufficient. Never silently substitute OS/default paths or discard extras.
-fn cert_store(extra: &[Vec<u8>]) -> Result<wreq::tls::CertStore, crate::NodeError> {
+pub(crate) fn cert_store(extra: &[Vec<u8>]) -> Result<wreq::tls::CertStore, crate::NodeError> {
     if webpki_root_certs::TLS_SERVER_ROOT_CERTS.is_empty() {
         return Err(crate::NodeError::Transport(
             "compiled public TLS roots are empty".into(),
@@ -136,17 +136,14 @@ pub(crate) fn extra_roots(pem: &[u8]) -> Result<Vec<Vec<u8>>, crate::NodeError> 
     Ok(roots)
 }
 
-pub(crate) fn client_builder(
-    extra: &[Vec<u8>],
-    websocket: bool,
-) -> Result<wreq::ClientBuilder, crate::NodeError> {
+pub(crate) fn client_builder(store: wreq::tls::CertStore, websocket: bool) -> wreq::ClientBuilder {
     let mut builder = wreq::Client::builder()
         .emulation(if websocket {
             observed_edge157_ws()
         } else {
             observed_edge157()
         })
-        .cert_store(cert_store(extra)?)
+        .cert_store(store)
         .tcp_nodelay(!websocket)
         .redirect(wreq::redirect::Policy::none())
         // Retry authority belongs to the carrier and its physical-submission
@@ -184,5 +181,5 @@ pub(crate) fn client_builder(
     if websocket {
         builder = builder.http1_only();
     }
-    Ok(builder)
+    builder
 }

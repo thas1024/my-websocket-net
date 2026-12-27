@@ -7,6 +7,10 @@ license.workspace = true
 repository.workspace = true
 description = "wsnet node client: hub sessions, SOCKS5 listener, local forwards"
 
+[features]
+default = ["hub-trust"]
+hub-trust = ["dep:wsnet-hub-trust"]
+
 [dependencies]
 wsnet-limits.workspace = true
 wsnet-protocol.workspace = true
@@ -23,7 +27,8 @@ tokio.workspace = true
 tokio-tungstenite.workspace = true
 reqwest.workspace = true
 # Frozen, independently configured transport; no wreq-util presets.
-wreq = { version = "=0.15.3", default-features = false, features = ["stream"] }
+wreq.workspace = true
+wsnet-hub-trust = { workspace = true, optional = true }
 # Full certificates, explicitly shared by HTTP and WSS (no system fallback).
 webpki-root-certs = "=1.0.11"
 # Legacy rustls diagnostics and inbound TLS retain their original snapshot.

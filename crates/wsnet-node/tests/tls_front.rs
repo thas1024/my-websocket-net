@@ -461,3 +461,27 @@ async fn refused_identity(websocket: bool, wrong_hostname: bool) {
     let _ = std::fs::remove_file(&key_path);
     let _ = std::fs::remove_dir(&scratch);
 }
+
+#[cfg(feature = "hub-trust")]
+#[path = "tls_front/hub_trust.rs"]
+mod hub_trust;
+
+#[cfg(not(feature = "hub-trust"))]
+#[test]
+fn a_core_only_build_refuses_to_ignore_hub_trust() {
+    let dir = scratch_dir("core-only");
+    let file = dir.join("dedicated.pem");
+    std::fs::write(&file, self_signed_for_localhost().pem).unwrap();
+    let mut text = client_toml(8443, 1080, 9000, "unused");
+    text.push_str(&format!(
+        "\n[transport.hub_ca_files]\nhub-a = [\"{}\"]\n",
+        toml_path(&file)
+    ));
+    let config = ClientConfig::from_toml(&text).unwrap();
+    assert!(matches!(
+        Node::build(config, NodeOptions::default()),
+        Err(error) if error.to_string().contains("requires a build with the hub-trust feature")
+    ));
+    std::fs::remove_file(file).unwrap();
+    std::fs::remove_dir(dir).unwrap();
+}

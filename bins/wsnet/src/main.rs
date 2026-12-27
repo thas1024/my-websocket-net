@@ -292,7 +292,8 @@ enum Command {
         /// Loopback address to bind; the portal refuses anything else.
         #[arg(long, value_name = "ADDR", default_value = "127.0.0.1:8080")]
         listen: String,
-        /// `client.toml` whose Hub URL / node / key prefill the page.
+        /// `client.toml` whose first Hub prefills the page. Hubs with
+        /// dedicated TLS roots require the native client instead.
         #[arg(long, value_name = "FILE")]
         config: Option<PathBuf>,
         /// Publish this service name from the page (browser as an exit node).
@@ -561,13 +562,7 @@ async fn portal_command(
 ) -> anyhow::Result<()> {
     let listen = portal::parse_listen(listen)?;
     let prefill = match config {
-        Some(path) => match prefill_from(path, exit_service.unwrap_or_default(), &map) {
-            Ok(prefill) => prefill,
-            Err(error) => {
-                eprintln!("warning: not prefilling the page: {error}");
-                None
-            }
-        },
+        Some(path) => portal_prefill(path, exit_service.unwrap_or_default(), &map)?,
         None => None,
     };
     portal::serve(portal::Options {
@@ -579,14 +574,41 @@ async fn portal_command(
     .await
 }
 
-/// Reads the first `[[servers]]` entry and its key into the page's bootstrap.
-fn prefill_from(
+/// Keep ordinary prefill failures nonfatal. A browser cannot enforce the
+/// native trust policy, so stop before reading that Hub's key or serving a
+/// page that might reconnect from stored browser credentials.
+fn portal_prefill(
     path: &Path,
     exit_service: String,
     map: &[String],
 ) -> anyhow::Result<Option<portal::Prefill>> {
-    let config = ClientConfig::load_from_path(path)
-        .with_context(|| format!("loading {}", path.display()))?;
+    let config =
+        ClientConfig::load_from_path(path).with_context(|| format!("loading {}", path.display()));
+    if let Ok(doc) = &config {
+        if let (Some(first), Some(roots)) = (doc.servers.first(), &doc.transport.hub_ca_files) {
+            anyhow::ensure!(
+                !roots.contains_key(&first.hub_id),
+                "the browser portal cannot enforce transport.hub_ca_files for {}; use wsnet run",
+                first.hub_id
+            );
+        }
+    }
+    match config.and_then(|doc| prefill_from(&doc, path, exit_service, map)) {
+        Ok(prefill) => Ok(Some(prefill)),
+        Err(error) => {
+            eprintln!("warning: not prefilling the page: {error}");
+            Ok(None)
+        }
+    }
+}
+
+/// Reads the first `[[servers]]` entry and its key into the page's bootstrap.
+fn prefill_from(
+    config: &ClientConfig,
+    path: &Path,
+    exit_service: String,
+    map: &[String],
+) -> anyhow::Result<portal::Prefill> {
     let Some(server) = config.servers.first() else {
         anyhow::bail!("{} has no [[servers]] entry", path.display());
     };
@@ -614,14 +636,14 @@ fn prefill_from(
         }
         services.push(format!("map:{name}:{url}"));
     }
-    Ok(Some(portal::Prefill {
+    Ok(portal::Prefill {
         hub: server.url.clone(),
         key_id: server.key_id.clone(),
         node_id: config.client.node_id.clone(),
         psk,
         exit_service,
         services,
-    }))
+    })
 }
 
 /// Installs the HTTP-inbound CA so clients trust the certificates the TLS
@@ -686,6 +708,10 @@ fn check(path: &Path) -> anyhow::Result<()> {
     let mut effective = config.clone();
     overlay.apply(&mut effective);
 
+    if effective.transport.hub_ca_files.is_some() {
+        effective.validate()?;
+        wsnet_node::TrustConfig::from_transport(&effective.transport)?;
+    }
     println!("configuration is valid");
     println!("  node id   : {}", effective.client.node_id);
     println!("  socks     : {}", effective.client.socks_listen);
@@ -1611,5 +1637,43 @@ mod overlay_quarantine_tests {
         assert_eq!(overlay, wsnet_config::HubOverlay::default());
         assert!(!path.exists(), "the corrupt file must not stay in place");
         let _ = fs::remove_file(&path);
+    }
+}
+
+#[cfg(test)]
+mod hub_trust_tests {
+    use super::*;
+
+    #[test]
+    fn portal_stops_before_loading_a_protected_key_and_check_rejects_a_missing_ca() {
+        let dir = std::env::temp_dir().join(format!("wsnet-portal-trust-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let path = dir.join("client.toml");
+        let missing = dir.join("missing.pem");
+        let server = r#"
+[[servers]]
+hub_id = "hub-a"
+url = "https://localhost:8443"
+key_id = "test"
+secret_file = "unused"
+"#;
+        std::fs::write(
+            &path,
+            format!(
+                "{server}\n[transport.hub_ca_files]\nhub-a = [{}]\n",
+                serde_json::to_string(&missing).unwrap()
+            ),
+        )
+        .unwrap();
+        assert!(matches!(
+            portal_prefill(&path, String::new(), &[]),
+            Err(error) if error.to_string().contains("hub_ca_files")
+        ));
+        assert!(check(&path)
+            .unwrap_err()
+            .to_string()
+            .contains("hub_ca_files"));
+        std::fs::remove_file(path).unwrap();
+        std::fs::remove_dir(dir).unwrap();
     }
 }

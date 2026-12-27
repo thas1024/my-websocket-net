@@ -17,6 +17,7 @@ members = [
     "crates/wsnet-session",
     "crates/wsnet-web",
     "crates/wsnet-hub",
+    "crates/wsnet-hub-trust",
     "crates/wsnet-node",
     "crates/wsnet-control",
     "bins/wsnet",
@@ -47,8 +48,11 @@ wsnet-socks = { path = "crates/wsnet-socks" }
 wsnet-forward = { path = "crates/wsnet-forward" }
 wsnet-session = { path = "crates/wsnet-session" }
 wsnet-hub = { path = "crates/wsnet-hub" }
-wsnet-node = { path = "crates/wsnet-node" }
+wsnet-hub-trust = { path = "crates/wsnet-hub-trust" }
+wsnet-node = { path = "crates/wsnet-node", default-features = false }
 wsnet-control = { path = "crates/wsnet-control" }
+
+wreq = { version = "=0.15.3", default-features = false, features = ["stream"] }
 
 # primitives
 serde = { version = "1", features = ["derive"] }
