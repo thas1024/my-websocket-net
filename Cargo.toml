@@ -14,6 +14,7 @@ members = [
     "crates/wsnet-site",
     "crates/wsnet-socks",
     "crates/wsnet-forward",
+    "crates/wsnet-length-privacy",
     "crates/wsnet-session",
     "crates/wsnet-web",
     "crates/wsnet-hub",
@@ -46,6 +47,7 @@ wsnet-registry = { path = "crates/wsnet-registry" }
 wsnet-site = { path = "crates/wsnet-site" }
 wsnet-socks = { path = "crates/wsnet-socks" }
 wsnet-forward = { path = "crates/wsnet-forward" }
+wsnet-length-privacy = { path = "crates/wsnet-length-privacy" }
 wsnet-session = { path = "crates/wsnet-session" }
 wsnet-hub = { path = "crates/wsnet-hub" }
 wsnet-hub-trust = { path = "crates/wsnet-hub-trust" }

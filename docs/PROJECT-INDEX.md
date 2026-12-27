@@ -13,6 +13,7 @@
 | 最近验证性部署的身份与边界 | [f9e318a 收据](<../_net/wsnet-release-f9e318a.md>) | 仅对应那次导出树、产物与取证。放行条件见[当前决定](DEVELOPMENT-PLAN.md#当前决定) |
 | 线协议、行为与 T01–T25 | [DESIGN](<DESIGN.md>) | 需求契约；已有代码/历史测试不等于完成验收 |
 | 按 Hub 限制 TLS 信任 | [专属 CA 配置与测试](HUB-TRUST.md) | 发布后附加项，适用于原生客户端，可从构建中移除 |
+| 双向记录长度保护 | [独立构建与实测](LENGTH-PRIVACY.md) | 客户端和 Hub 分别选择，用本机样本观察长度泄露及开销 |
 | 配置、ACL、部署、CLI、Forward | [USAGE](<USAGE.md>) | 操作契约 |
 | 项目概要与构建入口 | [README](<../README.md>) | 冻结时的下一任务描述可能陈旧；当前状态以唯一账为准 |
 | 交接指针 | [NEXT-STEPS](<NEXT-STEPS.md>) | 不另开独立开发清单 |

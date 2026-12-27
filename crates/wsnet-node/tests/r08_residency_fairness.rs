@@ -1135,7 +1135,7 @@ impl Harness {
             hold,
             counter: Arc::clone(&stalled),
         });
-        Harness::start_planned(carrier, plan, stalled, udp_enabled).await
+        Harness::start_planned(carrier, plan, stalled, udp_enabled, false).await
     }
 
     /// The same, with a caller-supplied per-request proxy decision (R08 E4): a real
@@ -1157,6 +1157,7 @@ impl Harness {
             Some(ProxyPlan::Script(Arc::new(decide))),
             Arc::clone(&stalled),
             udp_enabled,
+            false,
         )
         .await
     }
@@ -1166,6 +1167,7 @@ impl Harness {
         plan: Option<ProxyPlan>,
         stalled: Arc<AtomicUsize>,
         udp_enabled: bool,
+        grouped: bool,
     ) -> (Harness, Arc<AtomicUsize>) {
         let scratch = scratch_dir("vertical");
         let key_path = scratch.join("client-a.key");
@@ -1193,8 +1195,14 @@ allow = true
 "#,
             key = toml_path(&key_path)
         );
-        let server_config =
+        let mut server_config =
             ServerConfig::from_toml(&server_toml).expect("the server configuration must parse");
+        if grouped {
+            server_config.server.length_privacy = Some(wsnet_config::DownlinkPrivacy {
+                max_padding_bytes: 512,
+                max_bytes_per_sec: 4096,
+            });
+        }
         let secrets =
             NodeSecrets::from_server_config(&server_config).expect("the node secrets must load");
         let hub = Arc::new(Hub::new(server_config, secrets).expect("the Hub must start"));
@@ -1248,8 +1256,11 @@ profiles = ["binary"]
 "#,
             key = toml_path(&key_path)
         );
-        let client_config =
+        let mut client_config =
             ClientConfig::from_toml(&client_toml).expect("the client configuration must parse");
+        if grouped {
+            client_config.transport.padding_shape = wsnet_config::PaddingShapeName::Grouped;
+        }
         let node = Node::build(client_config, NodeOptions::default()).expect("the node must build");
         node.start().await.expect("the node must start");
         wait_until_ready(&node, "hub-a").await;
@@ -1436,6 +1447,19 @@ profiles = ["binary"]
 async fn r08_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline() {
     init_tracing();
     let (harness, _stalled) = Harness::start(None, false).await;
+    check_saturation(harness).await;
+}
+
+#[cfg(feature = "length-privacy")]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn grouped_tcp_saturation_keeps_control_under_100ms_and_releases_to_baseline() {
+    init_tracing();
+    let (harness, _) =
+        Harness::start_planned("post", None, Arc::new(AtomicUsize::new(0)), false, true).await;
+    check_saturation(harness).await;
+}
+
+async fn check_saturation(harness: Harness) {
     let socks = harness.node.socks_addr().expect("the SOCKS5 listener");
 
     let baseline = harness.node_residency();

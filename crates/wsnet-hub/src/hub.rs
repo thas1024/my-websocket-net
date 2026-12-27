@@ -773,6 +773,9 @@ impl CloseSessionGate {
 /// The Hub: one process, one `hub_id`, one loopback listener.
 pub struct Hub {
     config: ServerConfig,
+    /// One downlink budget for the entire Hub, including reconnects.
+    downlink_padding: wsnet_session::PaddingPolicy,
+    downlink_budget: Option<Arc<wsnet_session::ExtraBudget>>,
     hub_id: String,
     listen: SocketAddr,
     secrets: NodeSecrets,
@@ -948,6 +951,20 @@ impl Hub {
     ) -> Result<Self, HubStartError> {
         let listen = parse_listen(&config.server.listen)?;
         config.validate().map_err(HubStartError::Config)?;
+        let (downlink_padding, downlink_budget) = match &config.server.length_privacy {
+            None => (wsnet_session::PaddingPolicy::disabled(), None),
+            Some(limits) => {
+                let policy = wsnet_session::PaddingPolicy::grouped(limits.max_padding_bytes)
+                    .map_err(|message| {
+                        HubStartError::Config(ConfigError::InvalidValue {
+                            field: "server.length_privacy".into(),
+                            message: message.into(),
+                        })
+                    })?;
+                let budget = wsnet_session::ExtraBudget::new(limits.max_bytes_per_sec);
+                (policy, Some(Arc::new(budget)))
+            }
+        };
 
         // The two newer sections are resolved before anything is compiled from the
         // configuration, because both of them *contribute* to it: enrolled nodes
@@ -1128,6 +1145,8 @@ impl Hub {
 
         Ok(Hub {
             hub_id: config.server.hub_id.clone(),
+            downlink_padding,
+            downlink_budget,
             listen,
             secrets,
             site,
@@ -2459,6 +2478,8 @@ impl Hub {
             // document keeps exactly `SessionConfig::new`'s budgets.
             flow_window: self.config.server.flow_window_bytes,
             session_window_bytes: self.config.server.session_window_bytes,
+            padding: self.downlink_padding,
+            extra_budget: self.downlink_budget.clone(),
             ..SessionConfig::new(
                 self.hub_id.clone(),
                 fields.node_id.clone(),
@@ -3933,6 +3954,31 @@ mod tests {
         config.acl = rules;
         config.server.relay_allow = relay.into_iter().map(|s| s.to_string()).collect();
         Hub::new(config, NodeSecrets::new().with("client-a", "a-1", psk())).unwrap()
+    }
+
+    #[cfg(feature = "length-privacy")]
+    #[tokio::test]
+    async fn downlink_privacy_reuses_a_single_budget_across_session_replacement() {
+        let ordinary = hub_with(vec![], vec![]);
+        assert!(ordinary.downlink_budget.is_none());
+        assert!(!ordinary.downlink_padding.is_enabled());
+        let mut cfg = config();
+        cfg.server.length_privacy = Some(wsnet_config::DownlinkPrivacy {
+            max_padding_bytes: 512,
+            max_bytes_per_sec: 2048,
+        });
+        let hub = Hub::new(cfg, NodeSecrets::new().with("client-a", "a-1", psk())).unwrap();
+        let budget = hub.downlink_budget.as_ref().unwrap();
+        assert_eq!(budget.limit_bytes_per_sec(), 2048);
+        for i in [1u8, 2] {
+            let segment = SessionSegment::establish(&hub, [i; 16], [i + 8; 16], [i + 16; 32]);
+            let settings = segment.entry.handle.config();
+            assert_eq!(
+                settings.padding,
+                wsnet_session::PaddingPolicy::grouped(512).unwrap()
+            );
+            assert!(Arc::ptr_eq(settings.extra_budget.as_ref().unwrap(), budget));
+        }
     }
 
     /// Every template directory the build embedded is a name configuration can

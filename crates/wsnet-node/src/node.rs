@@ -66,6 +66,25 @@ fn jittered_supervisor_probe() -> Duration {
     Duration::from_secs(secs)
 }
 
+/// Resolve the validated configuration for both CLI checks and startup.
+pub fn padding_policy(
+    transport: &wsnet_config::TransportSection,
+) -> Result<wsnet_session::PaddingPolicy, ConfigError> {
+    use wsnet_config::PaddingShapeName;
+    use wsnet_session::{PaddingPolicy, PaddingShape};
+    let cap = transport.padding_max_bytes.min(u16::MAX as u64) as u16;
+    match transport.padding_shape {
+        PaddingShapeName::Uniform => Ok(PaddingPolicy::bounded(cap)),
+        PaddingShapeName::Web => Ok(PaddingPolicy::bounded_with(cap, PaddingShape::WebRecords)),
+        PaddingShapeName::Grouped => {
+            PaddingPolicy::grouped(cap).map_err(|message| ConfigError::InvalidValue {
+                field: "transport.padding_shape".into(),
+                message: message.into(),
+            })
+        }
+    }
+}
+
 /// Everything that can stop the node from running.
 #[derive(Debug, thiserror::Error)]
 pub enum NodeError {
@@ -1164,6 +1183,7 @@ impl Node {
         // The document is validated only after the node's own listener check, so
         // the section 9.3 refusal is the one an operator sees first.
         config.validate()?;
+        let padding = padding_policy(&config.transport)?;
 
         let mut servers: Vec<_> = config.servers.iter().collect();
         servers.sort_by_key(|entry| entry.priority);
@@ -1247,13 +1267,6 @@ impl Node {
         let extra_budget = Arc::new(wsnet_session::ExtraBudget::new(
             config.decoy.max_bytes_per_sec.max(1),
         ));
-        let padding = wsnet_session::PaddingPolicy::bounded_with(
-            config.transport.padding_max_bytes.min(u16::MAX as u64) as u16,
-            match config.transport.padding_shape {
-                wsnet_config::PaddingShapeName::Uniform => wsnet_session::PaddingShape::Uniform,
-                wsnet_config::PaddingShapeName::Web => wsnet_session::PaddingShape::WebRecords,
-            },
-        );
         let background = crate::background::BackgroundSettings::from_config(
             &config.decoy,
             &trust,

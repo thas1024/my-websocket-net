@@ -10,6 +10,7 @@ description = "wsnet node client: hub sessions, SOCKS5 listener, local forwards"
 [features]
 default = ["hub-trust"]
 hub-trust = ["dep:wsnet-hub-trust"]
+length-privacy = ["wsnet-session/length-privacy"]
 
 [dependencies]
 wsnet-limits.workspace = true

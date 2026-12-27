@@ -175,7 +175,7 @@ async fn spawn_echo_target() -> std::net::SocketAddr {
 /// §7.3: a record lost on the uplink is recovered, not left to the gap deadline.
 #[tokio::test]
 async fn a_lost_uplink_record_is_resent_by_the_node_when_the_hub_asks() {
-    scenario("uplink-gap", 0, false).await;
+    scenario("uplink-gap", 0, false, false).await;
 }
 
 /// §7.3: a lost **tail** block is recovered too, though nothing follows it.
@@ -188,12 +188,19 @@ async fn a_lost_uplink_record_is_resent_by_the_node_when_the_hub_asks() {
 /// the application wrote, and would have nothing to act on.
 #[tokio::test]
 async fn a_lost_tail_block_is_recovered_after_the_fin_names_it() {
-    scenario("tail-gap", 2, true).await;
+    scenario("tail-gap", 2, true, false).await;
+}
+
+#[cfg(feature = "length-privacy")]
+#[tokio::test]
+async fn grouped_recovers_a_lost_prefix_and_a_lost_tail() {
+    scenario("grouped-prefix", 0, false, true).await;
+    scenario("grouped-tail", 2, true, true).await;
 }
 
 /// One lost-batch scenario: write three chunks, lose the one at `drop_index`,
 /// optionally half-close, and require every byte back in order.
-async fn scenario(name: &str, drop_index: usize, half_close: bool) {
+async fn scenario(name: &str, drop_index: usize, half_close: bool, grouped: bool) {
     let scratch = scratch_dir(name);
     let key_path = scratch.join("client-a.key");
     std::fs::write(&key_path, psk_hex()).expect("write the shared key");
@@ -221,8 +228,14 @@ allow = true
 "#,
         key = toml_path(&key_path)
     );
-    let server_config =
+    let mut server_config =
         ServerConfig::from_toml(&server_toml).expect("the server configuration must parse");
+    if grouped {
+        server_config.server.length_privacy = Some(wsnet_config::DownlinkPrivacy {
+            max_padding_bytes: 512,
+            max_bytes_per_sec: 4096,
+        });
+    }
     let secrets =
         NodeSecrets::from_server_config(&server_config).expect("the node secrets must load");
     let hub = Arc::new(Hub::new(server_config, secrets).expect("the Hub must start"));
@@ -268,8 +281,11 @@ final = "server"
 "#,
         key = toml_path(&key_path)
     );
-    let client_config =
+    let mut client_config =
         ClientConfig::from_toml(&client_toml).expect("the client configuration must parse");
+    if grouped {
+        client_config.transport.padding_shape = wsnet_config::PaddingShapeName::Grouped;
+    }
     let node = Node::build(client_config, NodeOptions::default()).expect("the node must build");
     node.start().await.expect("the node must start");
     wait_until_ready(&node, "hub-a").await;

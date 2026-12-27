@@ -80,6 +80,9 @@ const ROOT = path.resolve(__dirname, '../..');
 const nativeName = process.platform === 'win32' ? 'wsnet.exe' : 'wsnet';
 const EXE = path.resolve(process.env.HUB_EXE ?? path.join(ROOT, 'target/debug', nativeName));
 const CAMO_SECS = Number(process.env.CAMO_SECS ?? 90);
+// Only change the two generated configs. Keep the window and checks identical.
+const lengthPrivacy = process.argv.includes('--length-privacy');
+console.log(`length_privacy=${lengthPrivacy}`);
 if (!Number.isSafeInteger(CAMO_SECS) || CAMO_SECS < 90 || CAMO_SECS * 1000 > 0x7fffffff) {
   console.error('CAMO_SECS must be a whole number of seconds from 90 to 2147483');
   process.exit(2);
@@ -275,6 +278,7 @@ function start_mitm(hubPort) {
   fs.writeFileSync(
     hubConfig,
     `[server]\nhub_id = "hub-a"\nlisten = "127.0.0.1:${hubPort}"\n\n` +
+      (lengthPrivacy ? '[server.length_privacy]\nmax_padding_bytes = 512\nmax_bytes_per_sec = 4096\n\n' : '') +
       `[server.gate]\nkey = "${GATE}"\n\n` +
       `[[nodes]]\nid = "camo-1"\nkey_id = "c-1"\nsecret_file = "camo-1.key"\n`,
   );
@@ -371,6 +375,7 @@ function start_mitm(hubPort) {
         `gate_file = "${path.join(state, 'gate.key').replace(/\\/g, '/')}"\n\n` +
         `[router]\nfinal = "server"\n\n` +
         `[transport]\npage_load_prefix = true\n` +
+        (lengthPrivacy ? 'padding_shape = "grouped"\npadding_max_bytes = 512\n' : '') +
         `extra_ca_files = ["${path.join(__dirname, 'camo-ca.pem').replace(/\\/g, '/')}"]\n`,
     );
 

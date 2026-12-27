@@ -7,6 +7,9 @@ license.workspace = true
 repository.workspace = true
 description = "wsnet Hub server: authentication, leases, relay, and HTTP/WS/SSE endpoints"
 
+[features]
+length-privacy = ["wsnet-session/length-privacy"]
+
 [dependencies]
 wsnet-limits.workspace = true
 wsnet-protocol.workspace = true

@@ -15,11 +15,13 @@ description = "wsnet session engine: handshake, carriers, and stream multiplexin
 # `default-features = false` and still gets the full engine. See web/README.md.
 default = ["registry"]
 registry = ["dep:wsnet-auth-store"]
+length-privacy = ["dep:wsnet-length-privacy"]
 # Enabled by wsnet-node's integration tests only.
 test-stream-receipt = []
 
 [dependencies]
 wsnet-limits.workspace = true
+wsnet-length-privacy = { workspace = true, optional = true }
 wsnet-protocol.workspace = true
 wsnet-crypto.workspace = true
 wsnet-auth-store = { workspace = true, optional = true }

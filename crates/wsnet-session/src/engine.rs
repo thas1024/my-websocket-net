@@ -137,9 +137,8 @@ pub struct SessionConfig {
     pub queue_window_bytes: Option<u64>,
     /// R15 section 6.8 padding policy for records *this* engine seals.
     ///
-    /// Defaults to [`PaddingPolicy::disabled`], which is also what every Hub-side
-    /// engine keeps: the first cut enables padding on the client's C2S seal path
-    /// only, and the report must not claim both directions.
+    /// Defaults to [`PaddingPolicy::disabled`]. The native Node supplies its
+    /// transport policy. A Hub may separately opt in for its outbound records.
     pub padding: PaddingPolicy,
     /// The process-wide extra-byte budget R15's padding is charged against.
     ///
@@ -388,6 +387,9 @@ pub enum SessionError {
     /// The typed submission authority refused the operation.
     #[error("submission: {0}")]
     Submission(#[from] SubmissionError),
+    /// Retained data must fit the original business record's immutable charge.
+    #[error("recovered data is inconsistent with the original record length")]
+    RecoveryLengthMismatch,
     /// An *authenticated* record carried liability metadata that did not decode
     /// strictly (a non-empty `Ping`/`Pong` shape outside the frozen schema).
     ///
@@ -4145,10 +4147,8 @@ impl SessionHandle {
     /// R15 section 6.8 adds the *only* padding production point in the shipped
     /// code: the record this function builds. The wire already carried
     /// `padding_len`, so nothing about the record format, the AEAD, the nonce, the
-    /// replay window or the retransmit identity changes here — a re-seal of an
-    /// already-retained business original goes through
-    /// [`Self::send_business_recovery`] and inherits the original record's
-    /// encryption, so a retransmission is still the same physical bytes.
+    /// replay window or the retransmit identity changes here. A recovery gets
+    /// a fresh envelope but keeps the original record's byte declaration.
     ///
     /// The sample is clamped to the room left below
     /// [`MAX_RECORD_PLAINTEXT`] and is charged against the shared extra-byte
@@ -4161,22 +4161,41 @@ impl SessionHandle {
         metadata: Canonical,
         payload: Vec<u8>,
     ) -> Result<Vec<u8>, SessionError> {
+        self.encode_with_padding(kind, metadata, payload, None)
+    }
+
+    fn encode_with_padding(
+        &self,
+        kind: MessageKind,
+        metadata: Canonical,
+        payload: Vec<u8>,
+        original: Option<&BusinessRecord>,
+    ) -> Result<Vec<u8>, SessionError> {
         let mut record = if payload.is_empty() && !kind.carries_payload() {
             Record::new(kind, metadata)
         } else {
             Record::with_payload(kind, metadata, payload)
         };
         let policy = self.inner.config.padding;
-        if policy.is_enabled() {
+        if policy.is_enabled() || original.is_some() {
             // `encoded_len` validates the payload against the kind's own bound, so
             // it is the same admission the encoder would apply; the room below it
             // is what padding may occupy.
             let base = record.encoded_len()?;
             let room = MAX_RECORD_PLAINTEXT.saturating_sub(base);
-            let mut sample = policy.sample_for(base) as usize;
-            if sample > room {
-                sample = room;
-            }
+            // Recovery is charged against the immutable original length. Never
+            // sample a larger amount after the extra-byte budget refills. Pay
+            // for the original padding again or omit it without delaying data.
+            // The latter keeps the conservative original recovery debit.
+            let sample = match original {
+                None => usize::from(policy.sample_for(base)).min(room),
+                Some(record) => record
+                    .payload_bytes()
+                    .checked_sub(base as u64)
+                    .filter(|&pad| pad <= u64::from(policy.max_bytes()) && pad <= room as u64)
+                    .ok_or(SessionError::RecoveryLengthMismatch)?
+                    as usize,
+            };
             if sample > 0 {
                 let funded = self
                     .inner
@@ -4280,7 +4299,7 @@ impl SessionHandle {
             kind,
             expected: "ordered business",
         })?;
-        let plaintext = self.encode_record(kind, metadata, payload)?;
+        let plaintext = self.encode_with_padding(kind, metadata, payload, Some(record))?;
         // Budget first, then the irreversible allocation (E2); a refused recovery
         // selection must not also burn a packet number.
         let permit = self.reserve(kind, sealed_envelope_len(plaintext.len()))?;
@@ -7461,6 +7480,57 @@ mod tests {
 
     fn hub_config() -> SessionConfig {
         SessionConfig::new("hub-a", "client-a", [2u8; 16], [1u8; 16], Side::Hub)
+    }
+
+    #[cfg(feature = "length-privacy")]
+    #[test]
+    fn grouped_records_preserve_data_in_both_directions_with_and_without_budget() {
+        let kind = MessageKind::Data;
+        let meta = DataFields {
+            stream_id: 1,
+            offset: 0,
+        }
+        .to_canonical();
+        let overhead = Record::with_payload(kind, meta.clone(), vec![0])
+            .encoded_len()
+            .unwrap()
+            - 1;
+        for config in [node_config(), hub_config()] {
+            for limit in [1, 4096] {
+                let observation = Arc::new(PaddingObservation::new());
+                let mut cfg = config.clone();
+                cfg.padding = PaddingPolicy::grouped(512).unwrap();
+                cfg.padding_observation = Some(Arc::clone(&observation));
+                cfg.extra_budget = Some(Arc::new(crate::ExtraBudget::new(limit)));
+                let session = Session::new(cfg, keys());
+                let mut total = 0;
+                // Both sizes are in [128,255]. Each needs at least 31 bytes.
+                for base in [160, 224].into_iter().cycle().take(8) {
+                    let payload = vec![base as u8; base - overhead];
+                    let encoded = session
+                        .handle
+                        .encode_record(kind, meta.clone(), payload.clone())
+                        .unwrap();
+                    let decoded = Record::decode(&encoded).unwrap();
+                    assert_eq!(decoded.payload, payload);
+                    assert_eq!(decoded.metadata, meta);
+                    assert_eq!(encoded.len(), base + usize::from(decoded.padding_len));
+                    total += u64::from(decoded.padding_len);
+                    if limit == 1 {
+                        assert_eq!(encoded.len(), base);
+                    } else {
+                        assert!((255..=640).contains(&encoded.len()));
+                    }
+                }
+                assert!(total <= limit);
+                assert_eq!(observation.produced_bytes(), total);
+                assert_eq!(observation.padded_records(), if limit == 1 { 0 } else { 8 });
+                assert_eq!(
+                    observation.unfunded_samples(),
+                    if limit == 1 { 8 } else { 0 }
+                );
+            }
+        }
     }
 
     /// Builds a connected node/Hub pair plus the task moving envelopes between
@@ -11741,6 +11811,62 @@ mod tests {
         );
         assert!(!typed_record.is_submitted());
         assert_eq!(node.submission().snapshot().recovery_spent, 0);
+    }
+
+    #[cfg(feature = "length-privacy")]
+    #[test]
+    fn typed_recovery_never_grows_beyond_the_original_padding_charge() {
+        for (fund_first, fund_retry) in [(false, true), (true, true), (true, false)] {
+            let budget = Arc::new(crate::ExtraBudget::new(4096));
+            let mut cfg = node_config();
+            cfg.padding = PaddingPolicy::grouped(512).unwrap();
+            cfg.extra_budget = Some(Arc::clone(&budget));
+            let mut session = Session::new(cfg, keys());
+            let node = session.handle.clone();
+            node.set_state(SessionState::Ready);
+            let (id, _) = node
+                .open(Destination::address("a", 1), vec![], Proto::Tcp, [4; 16])
+                .unwrap();
+            while session.outbound.try_recv().is_ok() {}
+            let meta = DataFields {
+                stream_id: id,
+                offset: 0,
+            }
+            .to_canonical();
+            let overhead = Record::with_payload(MessageKind::Data, meta, vec![0])
+                .encoded_len()
+                .unwrap()
+                - 1;
+            let payload = vec![9; 160 - overhead];
+            if !fund_first {
+                assert!(budget.try_charge(budget.available_in_window()));
+            }
+            assert_eq!(
+                node.send_data_business(id, &payload).unwrap(),
+                payload.len()
+            );
+            let first = session.outbound.try_recv().unwrap();
+            let original = first.record().unwrap().clone();
+            let declared = original.payload_bytes() as usize;
+            assert_eq!(declared > 160, fund_first);
+            assert_eq!(first.as_bytes().len(), sealed_envelope_len(declared));
+            if !fund_first {
+                std::thread::sleep(Duration::from_millis(1050));
+                assert_eq!(budget.available_in_window(), 4096);
+            }
+            if !fund_retry {
+                assert!(budget.try_charge(budget.available_in_window()));
+            }
+            let before = budget.spent_in_window();
+            assert_eq!(node.retransmit_from(id, 0).unwrap(), 1);
+            let retry = session.outbound.try_recv().unwrap();
+            assert!(original.same_original(retry.record().unwrap()));
+            assert_eq!(node.submission().snapshot().recovery_spent, 1);
+            let expected = if fund_retry { declared } else { 160 };
+            assert_eq!(retry.as_bytes().len(), sealed_envelope_len(expected));
+            assert_eq!(budget.spent_in_window(), before + (expected - 160) as u64);
+            assert_ne!(first.as_bytes(), retry.as_bytes());
+        }
     }
 
     /// A legal recovery of a typed block re-sends the SAME original: the retained

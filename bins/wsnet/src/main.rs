@@ -712,6 +712,10 @@ fn check(path: &Path) -> anyhow::Result<()> {
         effective.validate()?;
         wsnet_node::TrustConfig::from_transport(&effective.transport)?;
     }
+    if effective.transport.padding_shape == wsnet_config::PaddingShapeName::Grouped {
+        effective.transport.validate()?;
+        wsnet_node::node::padding_policy(&effective.transport)?;
+    }
     println!("configuration is valid");
     println!("  node id   : {}", effective.client.node_id);
     println!("  socks     : {}", effective.client.socks_listen);

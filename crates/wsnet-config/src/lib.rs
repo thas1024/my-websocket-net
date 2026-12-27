@@ -989,6 +989,16 @@ fn check_download_name(field: &str, name: &str) -> Result<(), ConfigError> {
     Ok(())
 }
 
+/// Explicit Hub-wide limits for optional downlink length privacy.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DownlinkPrivacy {
+    /// Per-record ceiling. Keep within the original 1 KiB limit.
+    pub max_padding_bytes: u16,
+    /// Shared by every authenticated session on this Hub.
+    pub max_bytes_per_sec: u64,
+}
+
 /// The `[server]` table (DESIGN.md section 10).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1121,6 +1131,9 @@ pub struct ServerSection {
     /// control reserve. The default is the shipped [`SESSION_WINDOW_BYTES`].
     #[serde(default = "default_session_window")]
     pub session_window_bytes: u64,
+    /// Absent by default so legacy Hub configurations emit no padding.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub length_privacy: Option<DownlinkPrivacy>,
     /// The deployment's front door: one key, shared by every client, carried in
     /// an HTTP header and never used for content encryption.
     ///
@@ -1157,6 +1170,7 @@ impl Default for ServerSection {
             downloads: Vec::new(),
             flow_window_bytes: default_flow_window(),
             session_window_bytes: default_session_window(),
+            length_privacy: None,
             gate: GateSection::default(),
             enroll: EnrollSection::default(),
             admin: AdminSection::default(),
@@ -1168,6 +1182,20 @@ impl ServerSection {
     /// Validates the Hub's own listener, identity, and budgets.
     pub fn validate(&self) -> Result<(), ConfigError> {
         check_slug("server.hub_id", &self.hub_id)?;
+        if let Some(policy) = &self.length_privacy {
+            check_range(
+                "server.length_privacy.max_padding_bytes",
+                policy.max_padding_bytes.into(),
+                8,
+                1024,
+            )?;
+            check_range(
+                "server.length_privacy.max_bytes_per_sec",
+                policy.max_bytes_per_sec,
+                1,
+                BACKGROUND_BUDGET_BYTES_PER_SEC as u64,
+            )?;
+        }
         check_listener("server.listen", &self.listen, &self.allow_from, false)?;
         // The clock-skew window has its own variant because it is the budget an
         // operator is most likely to move, and the design fixes both ends
@@ -2614,8 +2642,9 @@ pub struct TransportSection {
     ///
     /// `"uniform"` samples `0..=padding_max_bytes` without looking at the record;
     /// `"web"` aims at the two peaks of real web traffic — about one MSS and one
-    /// full TLS record — and leaves the sparse middle alone. `padding_max_bytes`
-    /// bounds both, and `0` still disables padding entirely.
+    /// full TLS record — and leaves the sparse middle alone. Optional `"grouped"`
+    /// gives nearby input sizes the same output interval within each group.
+    /// `padding_max_bytes` bounds all three, and `0` disables padding.
     #[serde(default)]
     pub padding_shape: PaddingShapeName,
     /// Fetch the decoy site's shell before the session's first carrier request
@@ -2655,6 +2684,8 @@ pub enum PaddingShapeName {
     Uniform,
     /// Aim at one MSS for small records and a full record for large ones.
     Web,
+    /// Group nearby encoded record sizes. Requires the length-privacy build.
+    Grouped,
 }
 
 impl Default for TransportSection {
@@ -2797,6 +2828,14 @@ impl TransportSection {
             0,
             MAX_PADDING as u64,
         )?;
+        if self.padding_shape == PaddingShapeName::Grouped && self.padding_max_bytes != 0 {
+            check_range(
+                "transport.padding_max_bytes",
+                self.padding_max_bytes,
+                8,
+                1024,
+            )?;
+        }
         Ok(())
     }
 }
@@ -5658,6 +5697,42 @@ secret_file = "node.key"
                 .unwrap_err()
                 .to_string()
                 .contains("hub_ca_files"));
+        }
+    }
+}
+
+#[cfg(test)]
+mod length_privacy_tests {
+    use super::*;
+
+    #[test]
+    fn grouped_is_explicit_and_bounded_on_both_sides() {
+        let client = ClientConfig::from_toml("").unwrap();
+        assert_eq!(client.transport.padding_shape, PaddingShapeName::Uniform);
+        let hub = ServerConfig::from_toml("").unwrap();
+        assert!(hub.server.length_privacy.is_none());
+        assert!(!toml::to_string(&hub).unwrap().contains("length_privacy"));
+        for cap in [0, 1, 7, 8, 512, 1024, 1025, 16384] {
+            let text = format!("[transport]\npadding_shape='grouped'\npadding_max_bytes={cap}");
+            assert_eq!(
+                ClientConfig::from_toml(&text).is_ok(),
+                cap == 0 || (8..=1024).contains(&cap)
+            );
+            let text =
+                format!("[server.length_privacy]\nmax_padding_bytes={cap}\nmax_bytes_per_sec=4096");
+            assert_eq!(
+                ServerConfig::from_toml(&text).is_ok(),
+                (8..=1024).contains(&cap)
+            );
+        }
+        for bad in [
+            "",
+            "max_bytes_per_sec=0",
+            "max_bytes_per_sec=4097",
+            "typo=1",
+        ] {
+            let text = format!("[server.length_privacy]\nmax_padding_bytes=512\n{bad}");
+            assert!(ServerConfig::from_toml(&text).is_err());
         }
     }
 }

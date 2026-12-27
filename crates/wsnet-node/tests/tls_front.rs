@@ -205,17 +205,21 @@ async fn wait_until_ready(node: &Arc<Node>, hub_id: &str, what: &str) {
     }
 }
 
-/// The Hub, its TLS front end, and the key file the node reads.
-async fn setup(
-    name: &str,
-) -> (
+type Fixture = (
     std::sync::Arc<Hub>,
     u16,
     u16,
     PathBuf,
     PathBuf,
     FrontCertificate,
-) {
+);
+
+/// The Hub, its TLS front end, and the key file the node reads.
+async fn setup(name: &str) -> Fixture {
+    setup_with_settings(name, "").await
+}
+
+async fn setup_with_settings(name: &str, settings: &str) -> Fixture {
     let scratch = scratch_dir(name);
     let key_path = scratch.join("shared.key");
     std::fs::write(&key_path, psk_hex()).expect("write the shared key");
@@ -229,6 +233,7 @@ async fn setup(
 [server]
 hub_id = "hub-a"
 listen = "127.0.0.1:{hub_port}"
+{settings}
 
 [[nodes]]
 id = "client-a"
@@ -465,6 +470,10 @@ async fn refused_identity(websocket: bool, wrong_hostname: bool) {
 #[cfg(feature = "hub-trust")]
 #[path = "tls_front/hub_trust.rs"]
 mod hub_trust;
+
+#[cfg(feature = "length-privacy")]
+#[path = "tls_front/length_privacy.rs"]
+mod length_privacy;
 
 #[cfg(not(feature = "hub-trust"))]
 #[test]

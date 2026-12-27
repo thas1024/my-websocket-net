@@ -13,7 +13,7 @@
 //! only terminates TLS sees the envelope length (`HEADER + plaintext_len + TAG`),
 //! never these fields, and cannot strip the padding back off.
 //!
-//! Two shapes, because "how much" and "toward what" are different questions:
+//! Shapes, because "how much" and "toward what" are different questions:
 //!
 //! * [`PaddingShape::Uniform`] — the original `0..=max` sample. Cheap, and it does
 //!   what the design asked for literally, but it produces a flat length
@@ -21,6 +21,7 @@
 //! * [`PaddingShape::WebRecords`] — aims at the two peaks of real web traffic,
 //!   about one MSS and one full TLS record. See [`PaddingShape`] for why the
 //!   middle is deliberately left alone.
+//! * Optional grouped lengths use the common output interval of nearby sizes.
 //!
 //! The sample is discrete and bounded. It is drawn from the operating system RNG
 //! rather than from a seedable generator, so a recorded workload seed can never
@@ -55,6 +56,9 @@ pub enum PaddingShape {
     /// growing a 4 KiB record to 16 KiB would spend 12 KiB to move it from a sparse
     /// band to a peak, which is a bad trade for bytes that are real user data.
     WebRecords,
+    /// Equal output length distributions within one group, when funded.
+    #[cfg(feature = "length-privacy")]
+    Grouped,
 }
 
 /// The target for a small record: one Ethernet MSS, minus the TLS and TCP headers
@@ -101,6 +105,20 @@ impl PaddingPolicy {
         PaddingPolicy::bounded_with(max_bytes, PaddingShape::Uniform)
     }
 
+    /// Reject an explicit request if the optional implementation was omitted.
+    /// The regular build must never silently replace it with uniform padding.
+    pub fn grouped(max_bytes: u16) -> Result<Self, &'static str> {
+        #[cfg(feature = "length-privacy")]
+        {
+            Ok(Self::bounded_with(max_bytes, PaddingShape::Grouped))
+        }
+        #[cfg(not(feature = "length-privacy"))]
+        {
+            let _ = max_bytes;
+            Err("grouped padding requires the length-privacy build feature")
+        }
+    }
+
     /// A policy bounded by `max_bytes` and shaped by `shape`.
     pub fn bounded_with(max_bytes: u16, shape: PaddingShape) -> Self {
         let cap = MAX_PADDING.min(u16::MAX as usize) as u16;
@@ -128,8 +146,7 @@ impl PaddingPolicy {
     /// Draws one padding length for a record whose encoded length is `base_len`.
     ///
     /// `base_len` is what the record would be without padding, including its own
-    /// header — so `base_len + sample` is the length the peer will parse, and
-    /// `+ 16` is what the TLS layer will carry.
+    /// header. The envelope, carrier and TLS layer add their own framing.
     pub fn sample_for(&self, base_len: usize) -> u16 {
         if self.max_bytes == 0 {
             return 0;
@@ -137,18 +154,27 @@ impl PaddingPolicy {
         match self.shape {
             PaddingShape::Uniform => self.uniform(),
             PaddingShape::WebRecords => self.web_records(base_len),
+            #[cfg(feature = "length-privacy")]
+            PaddingShape::Grouped => {
+                use rand::Rng as _;
+                rand::rngs::OsRng.gen_range(wsnet_length_privacy::padding_range(
+                    base_len,
+                    self.max_bytes,
+                ))
+            }
         }
     }
 
     /// Draws one padding length without reference to a record's size.
     ///
-    /// Uniform over the range: the four random bytes are reduced modulo
-    /// `max_bytes + 1`, so the modulo bias is bounded by `2^-22` for the largest
-    /// legal bound and is not a distinguishing feature at that order.
+    /// Prefer `sample_for` for every size-dependent policy.
     pub fn sample(&self) -> u16 {
         self.sample_for(0)
     }
 
+    /// Uniform over the range: the four random bytes are reduced modulo
+    /// `max_bytes + 1`, so the modulo bias is bounded by `2^-22` for the largest
+    /// legal bound and is not a distinguishing feature at that order.
     fn uniform(&self) -> u16 {
         let span = self.max_bytes as u32 + 1;
         (self.random_u32() % span) as u16
