@@ -30,6 +30,10 @@ const path = require('node:path');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
 const { chromium } = require('playwright-core');
+// Opt in to an installed Chromium for headless Linux runs. Keep the Edge default.
+const browserOptions = process.env.WSNET_CHROMIUM
+  ? { executablePath: process.env.WSNET_CHROMIUM, headless: true }
+  : { channel: 'msedge', headless: false };
 
 const ROOT = path.resolve(__dirname, '../..');
 const CONFIG = process.env.HUB_CONFIG ?? path.join(ROOT, 'web/e2e/hub.toml');
@@ -37,7 +41,7 @@ const PORT = Number(process.env.HUB_PORT ?? 18701);
 const NODE_ID = process.env.NODE_ID ?? 'browser-1';
 const KEY_ID = process.env.KEY_ID ?? 'b-1';
 const KEY_FILE = process.env.KEY_FILE ?? path.join(ROOT, 'web/e2e/browser-1.key');
-const BINARY = process.env.WSNET_BIN ?? path.join(ROOT, 'target/debug/wsnet.exe');
+const BINARY = process.env.WSNET_BIN ?? path.join(ROOT, 'target/debug', process.platform === 'win32' ? 'wsnet.exe' : 'wsnet');
 
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 
@@ -86,6 +90,7 @@ function waitForLine(child, pattern, timeoutMs = 10000) {
 (async () => {
   const key = fs.readFileSync(KEY_FILE, 'utf8').trim();
   const hub = spawn(BINARY, ['hub', 'serve', '--config', CONFIG], {
+    env: { ...process.env, RUST_LOG: 'info' },
     cwd: ROOT,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -223,7 +228,7 @@ function waitForLine(child, pattern, timeoutMs = 10000) {
     check(unlisted.status === 404, 'an unconfigured name is not served', `status ${unlisted.status}`);
 
     // ---- 5. the browser connects, with only the fragment as input ---------
-    browser = await chromium.launch({ channel: 'msedge', headless: false });
+    browser = await chromium.launch(browserOptions);
     const page = await browser.newPage();
     const errors = [];
     page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
@@ -258,9 +263,9 @@ function waitForLine(child, pattern, timeoutMs = 10000) {
     );
     // The fragment must not survive in the address bar: a key in a screenshot or
     // a shared link is a leaked key.
-    check(!page.url().includes('psk='), 'the fragment is cleared after use', page.url());
+    check(!page.url().includes('psk='), 'the fragment is cleared after use');
 
-    await page.screenshot({ path: 'web/portal/portal-from-hub.png', fullPage: true });
+    await page.screenshot({ path: path.join(ROOT, 'target', 'portal-from-hub.png'), fullPage: true });
 
     // ---- 6. it stays up ---------------------------------------------------
     await page.waitForTimeout(12000);

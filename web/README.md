@@ -26,7 +26,66 @@ web/
 crates/wsnet-web/  the Rust protocol core compiled to wasm
 ```
 
-## What works today (all verified)
+## Local checks from the repository root
+
+With Node 24 and the generated WASM bindings in place, run the native Hub and
+WASM integration suite using a single build for every fixture.
+
+```bash
+cargo build --locked --release -p wsnet
+HUB_EXE=./target/release/wsnet bash web/e2e/run.sh
+```
+
+To check the embedded files, use Node 24 and Python 3.12. Run these commands
+in a disposable checkout because the WASM build replaces generated files.
+Keep the digest from the producer when testing on another host. Computing
+it from a potentially stale download would defeat the comparison.
+
+```bash
+bash scripts/build-wasm.sh
+export WSNET_WASM_SHA256="$(python3 -c 'import hashlib, pathlib; print(hashlib.sha256(pathlib.Path("web/portal/pkg-web/wsnet_web_bg.wasm").read_bytes()).hexdigest())')"
+cargo build --locked --release -p wsnet
+node --test web/e2e/test-fixture-process.cjs
+python3 web/e2e/test_embedded_assets.py
+node web/e2e/test-embedded-assets.mjs
+```
+
+The asset test starts a local release Hub on 127.0.0.1 port 18701.
+`HUB_EXE` selects another binary and `PYTHON` selects the interpreter.
+It compares the executable and portal downloads with local files, verifies
+the three WASM copies against the build digest and reads every entry in
+the standard extension ZIP. It does not install the extension or test its
+permissions. Keep the expected ZIP inventory in `e2e/lib/check_assets.py`
+in sync with intentional changes to packaged files.
+
+Before extracting `wasm-bindings.tar.gz`, the CI build, unit and end-to-end
+jobs run `python web/e2e/check_bindings.py` with `WSNET_BINDINGS_SHA256`
+from the producer job. The check reads the archive itself so a tracked file
+in the checkout cannot stand in for a missing member. Its inventory covers
+the two portal packages, the extension bindings and six shared modules.
+
+The separate `run.sh` suite defaults to the debug executable for the current platform. It owns
+the local Hub ports 18701 and 18702 and the mapped HTTP target on 18799.
+For remote fixtures use the individual tests. The local TLS test uses only
+the fixtures' test CA. Never add that CA to system trust. Its 90-second idle
+window reports passed, failed, skipped, deferred and profile-inapplicable
+checks separately. A successful process exit covers the executed checks only.
+
+With Playwright Core available, run the portal in headless Linux Chromium.
+The extension check also needs a test browser that allows unpacked extensions.
+Omitting WSNET_CHROMIUM keeps the default headed Edge configuration.
+To exercise the actual download, set WSNET_EXTENSION_OUTPUT to a new directory
+under an existing temporary folder when running test-embedded-assets.mjs.
+Use that same path as EXT_DIR for both browser tests. The trust test maps
+trust.test to loopback inside the test browser, so the server stays local.
+
+```bash
+WSNET_CHROMIUM=/usr/bin/chromium WSNET_BIN=./target/release/wsnet node web/e2e/test-hub-portal.cjs
+WSNET_CHROMIUM=/usr/bin/chromium node web/e2e/test-exit-trust.cjs
+WSNET_CHROMIUM=/usr/bin/chromium node web/e2e/test-arm-protocol.cjs
+```
+
+## Historical checks and scenarios
 
 1. **Protocol core, host-tested.** `cargo test -p wsnet-web`: handshake +
    directional ChaCha20-Poly1305 seal/open + WS carrier framing, 6/6.

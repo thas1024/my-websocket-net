@@ -214,7 +214,8 @@ pub fn downloads() -> Vec<Download> {
         Download {
             href: CLIENT_PATH.to_string(),
             filename: client_filename(),
-            summary: "wsnet 客户端（就是这个二进制本身）：进来是 SOCKS5，出去是 wsnet。".to_string(),
+            summary: "wsnet 客户端（就是这个二进制本身）：进来是 SOCKS5，出去是 wsnet。"
+                .to_string(),
         },
         Download {
             href: EXTENSION_PATH.to_string(),

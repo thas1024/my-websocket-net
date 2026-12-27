@@ -64,15 +64,15 @@ mod zip;
 
 pub mod assets;
 
+pub use admin::{ADMIN_COOKIE, ADMIN_REALM};
 pub use bind::{
     binding_mac, body_hash, proof_from_cookie, BindProof, BindProofError, BindProofRegistry,
     BindTarget, BIND_PROOF_COOKIE,
 };
-pub use admin::{ADMIN_COOKIE, ADMIN_REALM};
-pub use gate::{ENTER_PATH, GATE_REALM};
 pub use egress::{classify, AddressClass, EgressPolicy, EgressRefusal};
 pub use enroll::{EnrollError, EnrollRequest, EnrolledNode, Enrollment, PollReply, RequestStatus};
 pub use error::HubStartError;
+pub use gate::{ENTER_PATH, GATE_REALM};
 // R13: the entry-resource policy and its read-only snapshot. `guard` itself stays
 // private; only the two plain-data types the observability requirement needs are
 // exported, and neither exposes a permit, ticket, secret, engine `Inner` or

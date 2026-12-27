@@ -1,0 +1,155 @@
+name: Native packages
+
+on:
+  workflow_call:
+    inputs:
+      bindings_sha256:
+        type: string
+        required: true
+      core_sha256:
+        type: string
+        required: true
+      upload:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-22.04
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-22.04
+            cross: true
+          - target: x86_64-pc-windows-msvc
+            os: windows-2022
+          - target: aarch64-pc-windows-msvc
+            cross: true
+            os: windows-2022
+          # The macOS runners are Apple Silicon; the x86_64 slice is a cross
+          # build against the same universal SDK, so one runner serves both.
+          - target: x86_64-apple-darwin
+            cross: true
+            os: macos-15
+          - target: aarch64-apple-darwin
+            os: macos-15
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: wasm-bindings
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up NASM for the Windows x64 build
+        if: matrix.target == 'x86_64-pc-windows-msvc'
+        shell: bash
+        run: bash .github/scripts/setup-nasm.sh
+
+      - name: Restore the wasm bindings
+        shell: bash
+        env:
+          WSNET_BINDINGS_SHA256: ${{ inputs.bindings_sha256 }}
+        run: |
+          python web/e2e/check_bindings.py
+          tar xzf wasm-bindings.tar.gz
+
+      # `rusqlite` is built from source (bundled), so a cross target needs a
+      # cross C compiler, not just a Rust target.
+      - name: Install the aarch64 cross toolchain
+        if: matrix.target == 'aarch64-unknown-linux-gnu'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
+          echo 'CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc' >> "$GITHUB_ENV"
+          echo 'CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc' >> "$GITHUB_ENV"
+          echo 'CXX_aarch64_unknown_linux_gnu=aarch64-linux-gnu-g++' >> "$GITHUB_ENV"
+          # cmake-rs leaves compiler selection to the toolchain file when
+          # building BoringSSL. Cargo's target linker alone cannot select it.
+          cat > "$RUNNER_TEMP/linux-arm64.cmake" <<'CMAKE'
+          set(CMAKE_SYSTEM_NAME Linux)
+          set(CMAKE_SYSTEM_PROCESSOR aarch64)
+          set(CMAKE_C_COMPILER aarch64-linux-gnu-gcc)
+          set(CMAKE_CXX_COMPILER aarch64-linux-gnu-g++)
+          set(CMAKE_ASM_COMPILER aarch64-linux-gnu-gcc)
+          CMAKE
+          # boring-sys2 4.15.15 looks up the host suffix first. Both it and
+          # cmake-rs honor TARGET_ for cross builds, leaving host tools alone.
+          echo "TARGET_CMAKE_TOOLCHAIN_FILE=$RUNNER_TEMP/linux-arm64.cmake" >> "$GITHUB_ENV"
+
+      - name: Build the binary
+        run: cargo build --locked --release --target ${{ matrix.target }} -p wsnet
+
+      - name: Check architecture, embedded core and packaged bytes
+        id: package
+        env:
+          WSNET_WASM_SHA256: ${{ inputs.core_sha256 }}
+        run: python web/e2e/check_package.py ${{ matrix.target }}
+
+      - uses: actions/setup-node@v4
+        if: ${{ !matrix.cross }}
+        with:
+          node-version: '24'
+
+      - name: Verify embedded browser assets and downloads
+        if: ${{ !matrix.cross }}
+        shell: bash
+        timeout-minutes: 3
+        env:
+          WSNET_WASM_SHA256: ${{ inputs.core_sha256 }}
+          HUB_EXE: ${{ steps.package.outputs.binary }}
+          PYTHON: python
+        run: |
+          node --test web/e2e/test-fixture-process.cjs
+          python web/e2e/test_embedded_assets.py
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            export WSNET_EXTENSION_OUTPUT="$RUNNER_TEMP/standard-extension"
+          fi
+          node web/e2e/test-embedded-assets.mjs
+
+      - name: Test the downloaded standard extension in a fresh browser
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        shell: bash
+        timeout-minutes: 6
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/browser" playwright-core@1.56.1
+          export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
+          node "$NODE_PATH/playwright-core/cli.js" install chromium --no-shell
+          WSNET_CHROMIUM=$(node -p "require('playwright-core').chromium.executablePath()")
+          test -x "$WSNET_CHROMIUM"
+          export WSNET_CHROMIUM EXT_DIR="$RUNNER_TEMP/standard-extension"
+          node web/e2e/test-exit-trust.cjs
+          node web/e2e/test-arm-protocol.cjs
+
+      - uses: actions/upload-artifact@v4
+        if: inputs.upload
+        with:
+          name: wsnet-${{ matrix.target }}
+          path: |
+            ${{ steps.package.outputs.archive }}
+            ${{ steps.package.outputs.archive }}.sha256
+          if-no-files-found: error
+          retention-days: 30

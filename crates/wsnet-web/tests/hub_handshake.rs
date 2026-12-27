@@ -122,7 +122,11 @@ async fn browser_core_authenticates_against_a_real_hub() {
         // the accepted list (RESEARCH §5: Hub-side registration is a later,
         // small change). This test stops at the AuthOk barrier, where only the
         // required set matters.
-        vec!["flow.credit".into(), "carrier.ws".into(), "client.browser".into()],
+        vec![
+            "flow.credit".into(),
+            "carrier.ws".into(),
+            "client.browser".into(),
+        ],
     );
     let (auth_canonical, _mac) = client.wire_auth();
     let auth_record = Record::new(MessageKind::Auth, auth_canonical)
@@ -215,14 +219,18 @@ async fn a_real_hub_refuses_a_wrong_psk() {
     // error, or a non-AuthOk record — never a finalizable AuthOk.
     let outcome = tokio::time::timeout(Duration::from_secs(10), ws.next()).await;
     match outcome {
-        Err(_) => {}                                   // timed out: refused
-        Ok(None) => {}                                 // stream ended: refused
-        Ok(Some(Err(_))) => {}                         // errored: refused
-        Ok(Some(Ok(Message::Close(_)))) => {}          // closed: refused
+        Err(_) => {}                          // timed out: refused
+        Ok(None) => {}                        // stream ended: refused
+        Ok(Some(Err(_))) => {}                // errored: refused
+        Ok(Some(Ok(Message::Close(_)))) => {} // closed: refused
         Ok(Some(Ok(Message::Text(text)))) => {
             if let Ok((_, bytes)) = ws_carrier::decode_text(&text) {
                 if let Ok(rec) = Record::decode(&bytes) {
-                    assert_ne!(rec.kind, MessageKind::AuthOk, "a wrong PSK must not yield AuthOk");
+                    assert_ne!(
+                        rec.kind,
+                        MessageKind::AuthOk,
+                        "a wrong PSK must not yield AuthOk"
+                    );
                 }
             }
         }

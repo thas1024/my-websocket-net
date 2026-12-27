@@ -2,15 +2,17 @@
 
 Rust 分层代理，包含消息保护、认证/replay、会话与载体、路由、SOCKS5、Local Forward、Hub/节点及管理 CLI。参考 [Xray-core](https://github.com/XTLS/Xray-core) 的分层思路，不声明线协议兼容或已经验证抗封锁。
 
-## 当前状态（2026-12-05 更新）
+## 当前状态（2026-12-26 更新）
 
-**原冻结计划已按历史账关闭；当前扩展工作树的同版本发布验收尚未闭环。** 唯一状态与证据入口是[开发清单 §0](<docs/DEVELOPMENT-PLAN.md#0-当前工作树状态校验2026-10-26>)（最新状态见其中 2026-12-05 条目），不以测试数量或历史关闭记录代替当前版本验收。
+**0.3.0 首次部署优先保证功能正常。** 旧测试实例可停用，无需兼容旧版。发布条件与授权见[当前决定](docs/DEVELOPMENT-PLAN.md#当前决定)。各项结果仅适用于记录中的版本。
 
 - 原冻结范围 `F20261002.1` 的 R00–R18 均有历史关闭决定；R18 最终关闭于 2026-10-22，发布源码身份 `af0354f`。历史结果不回溯撤销，也不自动覆盖后续扩展。
 - 截至 2026-12-05，`main` HEAD 为 `acace52`，全部源码、文档、收据与筛选后的证据均已提交并推送到 `origin/main`，工作区干净。此前「`25ace18` 加未提交工作树」的描述仅为 2026-10-26 时点的历史表述，不再适用。当前扩展工作树包含单程序合并、浏览器/WASM/门户/扩展、注册/闸门/管理页及载体、配置变化。
-- **NO-GO 未解除**：R11 汇总为 ①正常 / ②正常 / ③未闭环（21 PASS / 3 N/A / 1 DEFERRED，唯一 DEFERRED=V3-1，按用户裁定维持、不放宽阈值）。代码已入库但尚未部署到生产。归档范围、未入库项与凭据离线保管位置见 [ARCHIVE-NOTES.md](<ARCHIVE-NOTES.md>)。
+- 运行 `python3 tools/acceptance.py` 做[本地工程验收](docs/ACCEPTANCE.md)，分别检查协议、安全、隐私、恢复、性能与数据完整性。V3-1 仅作观察。真实网络中的抗审查效果尚未验证，该项不阻塞本次发布。
+- 历史 R11 汇总保留原结论（21 PASS / 3 N/A / 1 DEFERRED，延期项为 V3-1）。归档范围、未入库项与凭据离线保管位置见 [ARCHIVE-NOTES.md](<ARCHIVE-NOTES.md>)。
 - 当前源码使用**一个 `wsnet` 程序、两种角色**：`wsnet run` 启动节点，`wsnet hub serve` 启动 Hub；旧 `wsnetd` 命令不再是当前工作区的构建入口。
-- 本次只读源码与现存日志核对，未重跑测试、构建、浏览器或远程验收。较新日志有长时转发字节摘要不一致、故障注入判据失败、控制延迟超 100ms 的记录，尚未绑定当前源码并完成定因；不能宣传当前版全绿或稳定性已证明。
+- 长传输字节一致性、故障注入、控制延迟的早期失败已有 A1–A3 关闭记录。后续 Linux 自检与历史验收分开记录，见[开发账 §0](docs/DEVELOPMENT-PLAN.md)。运行 `python3 scripts/check-r11-archive.py` 可在临时目录复算历史 R11 汇总，不能证明当前程序已通过专项验收。
+- 当前原生客户端支持 TLS 1.2 静态 RSA 密钥交换，协商到该方式时缺少前向保密。部署要求见[用法 §3.1](docs/USAGE.md#31-hub)。
 - 原交付清单和部分收据的本地原件已缺失；源码已接线、测试定义存在、历史文档记录、当前实际通过必须分层阅读。详见[唯一状态账](<docs/DEVELOPMENT-PLAN.md>)。
 
 ## 已有实现与使用边界
@@ -20,7 +22,7 @@ Rust 分层代理，包含消息保护、认证/replay、会话与载体、路�
 - WebSocket、HTTP POST、SSE；同会话载体 fallback/Resume 和有界恢复。载体恢复、运行中节点的 Hub 重建、进程重启及浏览器后台重连是不同层级，不能混同为“任何故障都无缝恢复”。
 - SOCKS5 TCP CONNECT / UDP ASSOCIATE、TCP/UDP Local Forward、命名服务、受控同 Hub chain；多 Hub 仅新连接转移，不迁移存量 socket/association。
 - 方向隔离的消息保护、认证 nonce 持久/共享登记、传输 replay、业务幂等、字节 credit 和恢复预算。
-- Hub 内嵌门户/WASM/扩展资产与下载分发；MV3 扩展支持受信任站点授权和 offscreen 后台会话。macOS 产物、Chrome 实测和有在线客户端的升级演练仍需补证；关标签页保持运行不等于 Hub 重启后自动重连。
+- Hub 内嵌门户、WASM 和扩展。MV3 扩展支持受信任站点授权和 offscreen 后台会话。已验平台、浏览器和版本组合见[开发账 §0](docs/DEVELOPMENT-PLAN.md)。已有旧版的使用者请参考[迁移说明](docs/RELEASE.md#71-升级和回滚)。
 - 可选部署闸门、自助注册、独立管理端审批/撤销；限定 HTTP 失败响应等价不是“不可识别”保证。
 - 应用层 JSON/HTML/JS/CSS profile 与可选 padding；`transport.padding_max_bytes` 默认 **512 B**（`0` 关闭），包装形态不等于真实浏览器行为或抗识别证明。
 
@@ -53,7 +55,14 @@ wsnet run --config client.toml
 - [用户指南](<docs/USER-GUIDE.md>)：启动、配置、门户/扩展和常见问题。
 - [用法契约](<docs/USAGE.md>)：CLI、配置、ACL、命名服务、多 Hub、TCP/UDP 生命周期。
 - [发布说明](<docs/RELEASE.md>)：单程序、资产生成/分发、历史验收记录与尚未覆盖项。
+- [变更记录](CHANGELOG.md)列出候选版本、升级限制和待验事项。
 - [设计与 T01–T25](<docs/DESIGN.md>)：需求契约，不代替当前完成状态。
 - [流量包装与测量边界](<docs/TRAFFIC.md>)、[浏览器客户端研究](<docs/RESEARCH-BROWSER-CLIENT.md>)、[GFW 资料](<docs/GFW-RESEARCH.md>)：实现/研究/测量证据各有边界，不构成不可识别承诺。
-- [项目索引](<AGENTS.md>)：模块与测试导航。
+- [工作约定](AGENTS.md)与[模块和测试索引](docs/PROJECT-INDEX.md)。
 - [计划历史快照](<docs/DEVELOPMENT-PLAN-HISTORY-2026-10-02.md>)、[旧 README 快照](<docs/README-HISTORY-2026-10-02.md>)：仅供追溯，不作为当前未实现清单。
+
+## 开源许可证
+
+wsnet 的原创代码和文档采用双许可证（`MIT OR Apache-2.0`）。你可以选择遵循 [MIT 许可证](LICENSE-MIT) 或 [Apache 许可证 2.0](LICENSE-APACHE) 中的任意一种。
+
+第三方代码和材料保留各自的版权声明及许可条款。例如，[winpthreads 兼容代码](crates/wsnet-node/native/winpthreads/README.md) 沿用上游的 MIT 许可证。

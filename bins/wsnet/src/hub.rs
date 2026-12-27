@@ -68,7 +68,7 @@ pub enum HubNodeCommand {
         /// Key identifier presented by this node (defaults to the node id).
         #[arg(long, value_name = "KEY-ID")]
         key_id: Option<String>,
-        /// Key file to create (defaults to `<config dir>/<node>.key`).
+        /// Node key file. Defaults to `<node>.key`, using `.psk` for gate, admin and client-admin.
         #[arg(long, value_name = "FILE")]
         secret_file: Option<PathBuf>,
         /// Let this node reach any public address through the Hub.
@@ -137,30 +137,63 @@ fn node_add(options: NodeAdd) -> anyhow::Result<()> {
         );
     }
     let key_id = options.key_id.clone().unwrap_or_else(|| options.id.clone());
-    let requested = match options.secret_file.clone() {
-        Some(path) => path,
-        None => options
-            .config
-            .parent()
-            .unwrap_or_else(|| Path::new("."))
-            .join(format!("{}.key", options.id)),
-    };
+    let directory = options.config.parent().unwrap_or_else(|| Path::new("."));
+    let default_key = crate::init::node_key_path(directory, &options.id)?;
+    let requested = options.secret_file.unwrap_or(default_key);
+    // Protect the bootstrap credentials even if the overlay replaces the gate.
+    // Resolve files before creating a PSK: a missing administrator key must
+    // never be populated by onboarding a node.
+    let overlay_path = options.config.with_extension("overlay.json");
+    let overlay = wsnet_config::HubOverlay::load_from_path(&overlay_path)
+        .with_context(|| crate::overlay_context(&overlay_path))?;
+    let protected = [
+        config.server.gate.resolve_key()?,
+        config.server.admin.resolve_key()?,
+        overlay.gate_key,
+    ];
+    // Use the same file resolution and key parser as the running Hub. A
+    // missing credential could alias even a seemingly unrelated new path.
+    let registered =
+        NodeSecrets::from_server_config(&config).context("loading registered node keys")?;
 
     // Reuse an existing key rather than rotating it: re-running onboarding must
     // never invalidate a peer that already has the old one.
     let key = match std::fs::read_to_string(&requested) {
-        Ok(existing) if !existing.trim().is_empty() => existing.trim().to_string(),
-        _ => {
+        Ok(existing) => {
+            let candidate = existing.trim();
+            if protected
+                .iter()
+                .flatten()
+                .any(|key| key.trim().eq_ignore_ascii_case(candidate))
+            {
+                anyhow::bail!("the deployment, administrator and node must use different keys");
+            }
+            crate::init::validate_key(candidate)?;
+            // Compare material, not just filenames: copies and filesystem
+            // aliases must not turn one node's key into another's.
+            let raw = hex::decode(candidate)?;
+            for node in &config.nodes {
+                let key = registered
+                    .get(&node.key_id, &node.id)
+                    .context("missing registered node key")?;
+                if key.as_bytes().as_slice() == raw {
+                    anyhow::bail!("the selected key already belongs to node {}", node.id);
+                }
+            }
+            candidate.to_owned()
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             let psk = wsnet_crypto::Psk::generate();
             let hex: String = psk
                 .as_bytes()
                 .iter()
                 .map(|byte| format!("{byte:02x}"))
                 .collect();
-            std::fs::write(&requested, format!("{hex}\n"))
-                .with_context(|| format!("writing {}", requested.display()))?;
-            restrict(&requested)?;
+            crate::init::write_key(&requested, &hex, false)?;
             hex
+        }
+        Err(error) => {
+            return Err(error).with_context(|| format!("reading {}", requested.display()))
         }
     };
     // Absolute, because the Hub's working directory at `serve` time is not this
@@ -267,20 +300,6 @@ fn toml_path(path: &Path) -> String {
     out
 }
 
-#[cfg(unix)]
-fn restrict(path: &Path) -> anyhow::Result<()> {
-    use std::os::unix::fs::PermissionsExt as _;
-    let mut permissions = std::fs::metadata(path)?.permissions();
-    permissions.set_mode(0o600);
-    std::fs::set_permissions(path, permissions)
-        .with_context(|| format!("restricting {}", path.display()))
-}
-
-#[cfg(not(unix))]
-fn restrict(_path: &Path) -> anyhow::Result<()> {
-    Ok(())
-}
-
 /// Validates the configuration and reports what would be served.
 ///
 /// `check` deliberately binds nothing: an operator runs it before a restart, and
@@ -381,12 +400,12 @@ async fn serve(path: &Path) -> anyhow::Result<()> {
     // `load_overlay_or_quarantine`); `hub check` still reports it, so an
     // operator who asks first gets the honest answer.
     let overlay_path = path.with_extension("overlay.json");
-    let overlay = crate::load_overlay_or_quarantine(&overlay_path, wsnet_config::HubOverlay::load_from_path)?;
+    let overlay =
+        crate::load_overlay_or_quarantine(&overlay_path, wsnet_config::HubOverlay::load_from_path)?;
     let mut effective = config.clone();
     overlay.apply(&mut effective);
 
-    let secrets = NodeSecrets::from_server_config(&effective)
-        .context("loading node secrets")?;
+    let secrets = NodeSecrets::from_server_config(&effective).context("loading node secrets")?;
     let mut hub = Hub::new(effective, secrets).context("the Hub refused to start")?;
     hub.set_overlay_path(overlay_path);
     let hub = Arc::new(hub);
@@ -465,4 +484,125 @@ async fn serve(path: &Path) -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn adding_a_node_never_populates_a_missing_registered_key_through_an_alias() {
+        let dir = std::env::temp_dir().join(format!("wsnet-hub-alias-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let sub = dir.join("sub");
+        std::fs::create_dir(&sub).unwrap();
+        let config = dir.join("server.toml");
+        let missing = dir.join("new.key");
+        let alias = sub.join("..").join("new.key");
+        let original = format!(
+            "[server]\nhub_id=\"hub-a\"\nlisten=\"127.0.0.1:18443\"\n[[nodes]]\nid=\"old\"\nkey_id=\"old\"\nsecret_file={}\n",
+            toml_path(&alias)
+        );
+        std::fs::write(&config, &original).unwrap();
+        let result = node_add(NodeAdd {
+            config: config.clone(),
+            id: "new".into(),
+            key_id: None,
+            secret_file: None,
+            allow_connect_address: false,
+            allow_service: vec![],
+            write: true,
+        });
+        assert!(result.is_err());
+        assert!(!missing.exists());
+        assert_eq!(std::fs::read_to_string(&config).unwrap(), original);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn adding_admin_rejects_management_overlay_and_registered_keys() {
+        let directory =
+            std::env::temp_dir().join(format!("wsnet-hub-admin-{}", std::process::id()));
+        std::fs::create_dir(&directory).unwrap();
+        let config = directory.join("server.toml");
+        let admin = directory.join("admin.key");
+        let other = directory.join("other.key");
+        let chosen = directory.join("chosen.key");
+        let original = format!(
+            "[server]\nhub_id=\"hub-a\"\nlisten=\"127.0.0.1:18443\"\n[server.admin]\nkey_file={}\n[[nodes]]\nid=\"other\"\nkey_id=\"other\"\nsecret_file={}\n",
+            toml_path(&admin), toml_path(&other)
+        );
+        std::fs::write(&config, &original).unwrap();
+        std::fs::write(&other, [0xabu8; 32]).unwrap();
+        let overlay = serde_json::json!({"gate_key": "cc".repeat(32)});
+        std::fs::write(config.with_extension("overlay.json"), overlay.to_string()).unwrap();
+        let add = |secret_file| {
+            node_add(NodeAdd {
+                config: config.clone(),
+                id: "admin".into(),
+                key_id: None,
+                secret_file,
+                allow_connect_address: false,
+                allow_service: vec![],
+                write: true,
+            })
+        };
+        assert!(add(Some(admin.clone())).is_err());
+        assert!(!admin.exists());
+        std::fs::write(&admin, "dd".repeat(32)).unwrap();
+        for value in [
+            "DD".repeat(32),
+            "cc".repeat(32),
+            "ab".repeat(32),
+            "invalid".into(),
+        ] {
+            std::fs::write(&chosen, &value).unwrap();
+            assert!(add(Some(chosen.clone())).is_err());
+            assert_eq!(std::fs::read_to_string(&chosen).unwrap(), value);
+            assert_eq!(std::fs::read_to_string(&config).unwrap(), original);
+        }
+        add(None).unwrap();
+        assert_eq!(std::fs::read_to_string(admin).unwrap(), "dd".repeat(32));
+        assert!(directory.join("admin.psk").is_file());
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn adding_gate_node_keeps_deployment_key_private() {
+        let directory = std::env::temp_dir().join(format!("wsnet-hub-add-{}", std::process::id()));
+        std::fs::create_dir(&directory).unwrap();
+        let gate = directory.join("gate.key");
+        let config = directory.join("server.toml");
+        let original = format!(
+            "[server]\nhub_id=\"hub-a\"\nlisten=\"127.0.0.1:18443\"\n[server.gate]\nkey_file={}\n",
+            toml_path(&gate)
+        );
+        std::fs::write(&config, &original).unwrap();
+        let deployment_key = "ce".repeat(32);
+        std::fs::write(&gate, &deployment_key).unwrap();
+        let add = |secret_file| {
+            node_add(NodeAdd {
+                config: config.clone(),
+                id: "gate".into(),
+                key_id: None,
+                secret_file,
+                allow_connect_address: false,
+                allow_service: vec![],
+                write: true,
+            })
+        };
+        assert!(add(Some(gate.clone())).is_err());
+        assert_eq!(std::fs::read_to_string(&config).unwrap(), original);
+        add(None).unwrap();
+        let hub = ServerConfig::load_from_path(&config).unwrap();
+        assert!(hub.nodes[0].secret_file.ends_with("gate.psk"));
+        assert_ne!(
+            std::fs::read_to_string(&hub.nodes[0].secret_file)
+                .unwrap()
+                .trim(),
+            deployment_key
+        );
+        assert_eq!(std::fs::read_to_string(gate).unwrap(), deployment_key);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
 }

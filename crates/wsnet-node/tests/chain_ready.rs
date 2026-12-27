@@ -433,7 +433,7 @@ struct SourceWatch {
     quiet_live_samples: u64,
     quiet_live_ids: BTreeSet<u64>,
     quiet_live_max_seq: u64,
-    /// R10 F1 close: the Hub's retained closed-session residue, once this session
+    /// R10 F1 close: retained closed-session evidence, once this session
     /// has left the live table. `retained_source` is `None` while every edge came
     /// from a live session; a retained read never makes a session readable again
     /// (`present` keeps the live table's answer) and never rewrites `gone_unix_ms`.
@@ -535,11 +535,11 @@ impl SourceWatch {
         self.last_present_ids = numbers.iter().map(|(id, _)| *id).collect();
     }
 
-    /// Copies one retained closed-session snapshot of a Hub session that has already
+    /// Copies one retained closed-session snapshot of a session that has already
     /// left the product's live table (R10 F1 close).
     ///
-    /// This is the same numeric merge as [`Self::observe`], taken from the Hub's
-    /// bounded residue instead of a live session: the Hub's live accessors resolve a
+    /// This is the same numeric merge as [`Self::observe`], using a bounded trace
+    /// retained by the Hub or the cut node's probe. The Hub's live accessors resolve a
     /// session through `session_for_node`, which stops answering the instant the
     /// teardown removes it, while the release itself happened moments earlier in
     /// that same synchronous call. Nothing here makes the session readable again:
@@ -2004,6 +2004,15 @@ final = "server"
     let probe_final_at_unix_ms = unix_ms();
     let probe_final_bytes = hop1_probe.bytes_in_use();
     let probe_final_slots = hop1_probe.fifo_slots_at_producer_drop();
+    // Removal from the supervisor's live table can precede the owners' drops.
+    // This probe was taken at the cut and cannot follow a replacement session.
+    let final_streams = hop1_probe.final_stream_evidence();
+    if let Some((trace, _, _)) = final_streams {
+        watches
+            .get_mut("node:hop1")
+            .expect("cut node watch")
+            .observe_retained(probe_final_at_unix_ms, trace, "node-owner-probe", 0);
+    }
     let hub_hop1_residency = hub.retained_closed_stream_residency("hop1");
 
     // R10 E2-d, Hub side: the real end of the cut Hub session's byte owners. The
@@ -2408,12 +2417,25 @@ final = "server"
     // hand a Reset to a carrier at all: the honest local record for that teardown
     // is the owner-side cancellation decision beside the release edge, and it must
     // be present for a leg whose local owner went away unfinished.
-    if watches["node:hop1"].counts.owner_cancels == 0 {
-        violations.push(
-            "node:hop1: no owner-side cancellation was recorded for the cut session, so the \
-             release of its legs is not attributable to a real local teardown decision"
-                .to_string(),
-        );
+    let cut = &watches["node:hop1"];
+    if let Some((_, cancels, remaining)) = final_streams {
+        // close_stream_with records every call, even a second close of an
+        // already absent ID. Preserve every event in the report and use the
+        // first retirement per leg for ordering, as in LegTrace::retired_seq.
+        let events = cut.retained_retired_ids();
+        let ids: BTreeSet<_> = events.iter().copied().collect();
+        println!("[R10-F1/F2] node:hop1: final owner_cancels={cancels} remaining={remaining} retirement_calls={events:?}");
+        if cancels == 0 || cancels < cut.counts.owner_cancels {
+            violations.push("node:hop1: missing or regressed owner-side cancellation count".into());
+        }
+        if remaining != 0 || ids != cut.quiet_live_ids {
+            violations.push(format!(
+                "node:hop1: remaining={remaining}, retired={events:?}, live before release={:?}",
+                cut.quiet_live_ids
+            ));
+        }
+    } else {
+        violations.push("node:hop1: no final stream evidence from the cut session".into());
     }
 
     // The strict local reverse-creation retirement, on both engines that hold two

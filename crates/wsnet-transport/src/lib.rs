@@ -267,8 +267,14 @@ mod tests {
     fn a_carrier_declares_the_type_its_framing_earns() {
         assert_eq!(Carrier::Post.content_type(), "application/octet-stream");
         assert_eq!(Carrier::JsonProfile.content_type(), "application/json");
-        assert_eq!(Carrier::HtmlProfile.content_type(), "text/html; charset=utf-8");
-        assert_eq!(Carrier::CssProfile.content_type(), "text/css; charset=utf-8");
+        assert_eq!(
+            Carrier::HtmlProfile.content_type(),
+            "text/html; charset=utf-8"
+        );
+        assert_eq!(
+            Carrier::CssProfile.content_type(),
+            "text/css; charset=utf-8"
+        );
         assert_eq!(
             Carrier::JsProfile.content_type(),
             "text/javascript; charset=utf-8"
@@ -320,11 +326,25 @@ mod tests {
     /// `no-store`, which is what an endpoint answering a POST sends.
     #[test]
     fn asset_shaped_carriers_are_cacheable_and_api_shaped_ones_are_not() {
-        for carrier in [Carrier::HtmlProfile, Carrier::CssProfile, Carrier::JsProfile] {
-            assert_eq!(carrier.cache_control(), "no-cache", "carrier {}", carrier.name());
+        for carrier in [
+            Carrier::HtmlProfile,
+            Carrier::CssProfile,
+            Carrier::JsProfile,
+        ] {
+            assert_eq!(
+                carrier.cache_control(),
+                "no-cache",
+                "carrier {}",
+                carrier.name()
+            );
         }
         for carrier in [Carrier::Post, Carrier::JsonProfile] {
-            assert_eq!(carrier.cache_control(), "no-store", "carrier {}", carrier.name());
+            assert_eq!(
+                carrier.cache_control(),
+                "no-store",
+                "carrier {}",
+                carrier.name()
+            );
         }
     }
 

@@ -568,7 +568,10 @@ mod tests {
         let gate = gated();
         assert!(!gate.admits(&HeaderMap::new(), NOW));
         assert!(
-            !gate.admits(&headers(&[(AUTHORIZATION.as_str(), "Bearer 1234.aa.bb")]), NOW),
+            !gate.admits(
+                &headers(&[(AUTHORIZATION.as_str(), "Bearer 1234.aa.bb")]),
+                NOW
+            ),
             "a forged token shape is refused"
         );
         assert!(!gate.admits(&headers(&[(AUTHORIZATION.as_str(), "Basic !!!")]), NOW));
@@ -602,7 +605,10 @@ mod tests {
         let sid = wsnet_crypto::gate_token::fresh_sid();
         let token = wsnet_crypto::gate_token::mint(KEY, NOW, 3_600, sid);
         assert!(
-            gate.admits(&headers(&[(AUTHORIZATION.as_str(), &format!("Bearer {token}"))]), NOW),
+            gate.admits(
+                &headers(&[(AUTHORIZATION.as_str(), &format!("Bearer {token}"))]),
+                NOW
+            ),
             "a freshly minted token is admitted"
         );
         // Still valid inside the window, refused one second past it.
@@ -622,7 +628,10 @@ mod tests {
         ));
         // The raw key is not a token.
         assert!(
-            !gate.admits(&headers(&[(AUTHORIZATION.as_str(), &format!("Bearer {KEY}"))]), NOW),
+            !gate.admits(
+                &headers(&[(AUTHORIZATION.as_str(), &format!("Bearer {KEY}"))]),
+                NOW
+            ),
             "presenting the key as a bearer token is not a presentation"
         );
     }
@@ -774,10 +783,17 @@ mod tests {
     #[test]
     fn an_enter_ticket_is_admitted_on_both_browser_presentations() {
         let gate = gated();
-        let first = gate.mint_enter_ticket(NOW).expect("a gated Hub mints tickets");
-        let second = gate.mint_enter_ticket(NOW).expect("a gated Hub mints tickets");
+        let first = gate
+            .mint_enter_ticket(NOW)
+            .expect("a gated Hub mints tickets");
+        let second = gate
+            .mint_enter_ticket(NOW)
+            .expect("a gated Hub mints tickets");
         assert_ne!(first, second, "every /enter has a fresh sid");
-        assert!(!first.contains(KEY), "the deployment key never leaves the Hub");
+        assert!(
+            !first.contains(KEY),
+            "the deployment key never leaves the Hub"
+        );
         assert!(!second.contains(KEY));
         assert!(gate.ticket_matches(&first, NOW));
         assert!(gate.ticket_matches(&second, NOW));
@@ -788,14 +804,23 @@ mod tests {
     fn either_half_of_a_basic_pair_may_hold_the_ticket() {
         let gate = gated();
         let ticket = gate.mint_enter_ticket(NOW).unwrap();
-        assert!(gate.admits(&headers(&[(AUTHORIZATION.as_str(), &basic("", &ticket))]), NOW));
-        assert!(gate.admits(&headers(&[(AUTHORIZATION.as_str(), &basic(&ticket, ""))]), NOW));
+        assert!(gate.admits(
+            &headers(&[(AUTHORIZATION.as_str(), &basic("", &ticket))]),
+            NOW
+        ));
+        assert!(gate.admits(
+            &headers(&[(AUTHORIZATION.as_str(), &basic(&ticket, ""))]),
+            NOW
+        ));
         assert!(gate.admits(
             &headers(&[(AUTHORIZATION.as_str(), &basic("wsnet", &ticket))]),
             NOW
         ));
         assert!(
-            !gate.admits(&headers(&[(AUTHORIZATION.as_str(), &basic("wsnet", "nope"))]), NOW),
+            !gate.admits(
+                &headers(&[(AUTHORIZATION.as_str(), &basic("wsnet", "nope"))]),
+                NOW
+            ),
             "a wrong credential still gets the same refusal"
         );
     }
@@ -808,10 +833,16 @@ mod tests {
         let gate = gated();
         assert!(gate.admits(&headers(&[(AUTHORIZATION.as_str(), &basic("", KEY))]), NOW));
         assert!(gate.key_matches(KEY));
-        assert!(gate.admits(
-            &headers(&[(AUTHORIZATION.as_str(), &basic("", &gate.mint_enter_ticket(NOW).unwrap()))]),
-            NOW
-        ), "the ticket is an additional presentation, not a replacement");
+        assert!(
+            gate.admits(
+                &headers(&[(
+                    AUTHORIZATION.as_str(),
+                    &basic("", &gate.mint_enter_ticket(NOW).unwrap())
+                )]),
+                NOW
+            ),
+            "the ticket is an additional presentation, not a replacement"
+        );
     }
 
     #[test]
@@ -819,7 +850,10 @@ mod tests {
         let gate = gated();
         let short = wsnet_crypto::enter_ticket::mint_with_ttl(KEY, NOW, 60);
         assert!(gate.ticket_matches(&short, NOW + 60));
-        assert!(!gate.ticket_matches(&short, NOW + 61), "one second past expiry");
+        assert!(
+            !gate.ticket_matches(&short, NOW + 61),
+            "one second past expiry"
+        );
         assert!(!gate.admits(
             &headers(&[(AUTHORIZATION.as_str(), &basic("", &short))]),
             NOW + 61

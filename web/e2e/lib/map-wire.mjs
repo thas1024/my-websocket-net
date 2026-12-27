@@ -6,6 +6,7 @@
 // HTTP/1.1 to a service stream, and a WebSocket test has to write its own
 // masked frame — so the bytes live here once rather than in two copies that can
 // drift apart.
+import { waitForHub, stopFixture } from './fixture-process.cjs';
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import net from 'node:net';
@@ -48,19 +49,25 @@ export async function waitForPort(port, label, ms = 15000) {
 /// authorisation a mapped service needs.
 export async function startHub(hubPort, { config = 'web/e2e/hub-map.toml' } = {}) {
   if (process.env.HUB_URL) return null;
-  const exe = path.resolve(process.env.HUB_EXE ?? path.join(ROOT, 'target/debug/wsnet.exe'));
+  if (await portOpen(hubPort)) throw new Error(`Hub port ${hubPort} already occupied`);
+  const binary = process.platform === 'win32' ? 'wsnet.exe' : 'wsnet';
+  const exe = path.resolve(process.env.HUB_EXE ?? path.join(ROOT, 'target/debug', binary));
   const child = spawn(exe, ['hub', 'serve', '--config', config], {
     cwd: ROOT,
+    env: { ...process.env, RUST_LOG: 'info' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   child.stdout.on('data', () => {});
   child.stderr.on('data', (data) => process.stderr.write(`[hub] ${data}`));
-  child.on('error', (error) => {
-    console.error('Hub spawn:', error.message);
-    process.exit(2);
-  });
-  await waitForPort(hubPort, 'hub');
-  return child;
+  try {
+    await waitForHub(child, hubPort);
+    return child;
+  } catch (error) {
+    if (child.pid && child.exitCode === null && child.signalCode === null) {
+      await stopFixture(child, 'Hub');
+    }
+    throw error;
+  }
 }
 
 // ---- HTTP request/response over a service stream ---------------------------

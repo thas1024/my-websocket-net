@@ -19,12 +19,12 @@
 use wsnet_crypto::SessionKeys;
 use wsnet_routing::{Destination, Proto};
 use wsnet_session::engine::{
-    FeedOutcome, Outbound, Session, SessionConfig, SessionError, SessionEvent, SessionEvents,
-    SessionHandle, SessionState, OutboundQueue, Side,
+    FeedOutcome, Outbound, OutboundQueue, Session, SessionConfig, SessionError, SessionEvent,
+    SessionEvents, SessionHandle, SessionState, Side,
 };
 use wsnet_session::handshake::fresh_session_id;
-use wsnet_session::LiabilityPhase;
 use wsnet_session::message::{HelloFields, OpenResultFields, OpenStatus, ServiceRegistration};
+use wsnet_session::LiabilityPhase;
 use wsnet_transport::ws;
 
 use crate::client::SessionCrypto;
@@ -119,11 +119,7 @@ impl SessionDriver {
     /// browser exit uses this to serve its published service: the portal reads
     /// the request, makes the real CORS-exempt call through the exit arm, and
     /// writes the response back on the same stream.
-    pub fn accept_stream(
-        &self,
-        stream_id: u64,
-        request_id: [u8; 16],
-    ) -> Result<(), SessionError> {
+    pub fn accept_stream(&self, stream_id: u64, request_id: [u8; 16]) -> Result<(), SessionError> {
         self.handle.send_open_result(&OpenResultFields {
             request_id,
             stream_id,
@@ -231,7 +227,12 @@ impl SessionDriver {
         // R2: a locally initiated Open is observable business activity.
         self.handle.liability_note_business_activity();
         self.handle
-            .open(Destination::address(host, port), Vec::new(), proto, request_id)
+            .open(
+                Destination::address(host, port),
+                Vec::new(),
+                proto,
+                request_id,
+            )
             .map(|(stream_id, _)| stream_id)
     }
 

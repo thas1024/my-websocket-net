@@ -48,7 +48,10 @@ use wsnet_limits::{
     CARRIER_GRACE_SECS, NO_CONTROL_PROGRESS_DEGRADED_MS, OPERATION_OPEN_TIMEOUT_SECS,
 };
 use wsnet_node::hub::LIABILITY_TICK_INTERVAL;
-use wsnet_node::{HttpTransportFactory, Node, NodeOptions};
+use wsnet_node::{
+    BoxFuture, HttpTransportFactory, HubEndpoint, HubTransport, Node, NodeError, NodeOptions,
+    TransportFactory,
+};
 use wsnet_session::liability::{PROOF_DUE_MS, PROOF_EXPIRY_MS};
 use wsnet_session::SessionState;
 
@@ -487,6 +490,32 @@ fn row(
     )
 }
 
+// The supervisor may start a fresh authentication 1–2 s after retirement.
+// Separate it from the two-second late-carrier observation. Only establishment
+// enters prime_session; rebinds and in-flight work never take this lock.
+struct EstablishmentGate {
+    inner: BudgetProbeFactory,
+    gate: Arc<tokio::sync::Mutex<()>>,
+}
+
+impl TransportFactory for EstablishmentGate {
+    fn prime_session(&self, endpoint: &HubEndpoint) -> BoxFuture<'static, ()> {
+        let gate = self.gate.clone();
+        let preamble = self.inner.prime_session(endpoint);
+        Box::pin(async move {
+            let _guard = gate.lock().await;
+            preamble.await;
+        })
+    }
+
+    fn open(
+        &self,
+        endpoint: &HubEndpoint,
+    ) -> BoxFuture<'static, Result<Arc<dyn HubTransport>, NodeError>> {
+        self.inner.open(endpoint)
+    }
+}
+
 /// Runs one joint-carrier fault case end to end.
 async fn run_case(fault: CarrierFault) {
     let case = match fault {
@@ -641,13 +670,14 @@ final = "server"
     } else {
         HttpTransportFactory::new()
     };
-    let primary = Arc::new(BudgetProbeFactory::with_probe(
-        Arc::new(http_factory),
-        probe.clone(),
-    ));
+    let gate = Arc::new(tokio::sync::Mutex::new(()));
+    let primary = Arc::new(EstablishmentGate {
+        inner: BudgetProbeFactory::with_probe(Arc::new(http_factory), probe.clone()),
+        gate: gate.clone(),
+    });
     let node = Node::build(
         client_config,
-        NodeOptions::default().with_transport(primary as Arc<dyn wsnet_node::TransportFactory>),
+        NodeOptions::default().with_transport(primary),
     )
     .unwrap();
     node.start().await.expect("start the production Node");
@@ -1597,12 +1627,12 @@ final = "server"
     };
 
     // ---- controlled late success must not resurrect anything ---------------
+    // Only after natural retirement of BOTH ends. The wire becomes healthy
+    // for the original session, including any late tasks still owned by it.
+    let pause = gate.lock().await;
     let after_close_proxy = requests.snapshot();
     let late_success_at = Instant::now();
     let late_quiet_ms = if bounded_close {
-        // The proxy is already healthy again from the close-observation step;
-        // give a would-be late binder another full window to try to revive the
-        // already-closed session.
         fault_tx.send(CarrierFault::Healthy).expect("late success");
         tokio::time::sleep(Duration::from_secs(2)).await;
         assert_eq!(
@@ -1792,6 +1822,29 @@ final = "server"
         probe.bind_count(),
         requests.snapshot(),
     );
+
+    // Positive control: let the real supervisor authenticate again. It must
+    // establish a new session without re-opening the retired business stream.
+    drop(pause);
+    let fresh = timeout(Duration::from_secs(10), async {
+        loop {
+            if let Some(current) = node.session(HUB_ID).filter(|s| s.is_ready()) {
+                break current;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the supervisor must establish a new session after the wire recovers");
+    assert_ne!(fresh.engine_session_id(), session.engine_session_id());
+    assert_eq!(session.state(), SessionState::Closed);
+    assert_eq!(session.stream_count(), 0);
+    assert_eq!(fresh.stream_count(), 0);
+    let after_reconnect = hub.auth_open_counts();
+    assert!(after_reconnect.auth_attempts > counts.auth_attempts);
+    assert_eq!(after_reconnect.opens_received, counts.opens_received);
+    assert_eq!(accepts.load(Ordering::SeqCst), 1);
+    eprintln!("D2 {case}: fresh session after retirement, {after_reconnect:?}");
 
     // Teardown strictly after every assertion.
     let _ = release_listener_tx.send(());

@@ -289,7 +289,8 @@ fn base64_encode(bytes: &[u8]) -> String {
 async fn a_client_enrolls_and_collects_its_key_exactly_once() {
     let fixture = start("loop").await;
 
-    let body = r#"{"node_id":"node-laptop-1","platform":"linux-x86_64","note":"the operator's laptop"}"#;
+    let body =
+        r#"{"node_id":"node-laptop-1","platform":"linux-x86_64","note":"the operator's laptop"}"#;
     let submitted = send(fixture.addr, &post_with_gate("/enroll", body)).await;
     // `202`: the request is queued, not decided. The client polls for the answer.
     assert_eq!(submitted.status, 202, "{}", submitted.body);
@@ -297,7 +298,11 @@ async fn a_client_enrolls_and_collects_its_key_exactly_once() {
         .str_field("request_id")
         .expect("a request id to poll with");
 
-    let pending = send(fixture.addr, &get_with_gate(&format!("/enroll/{request_id}"))).await;
+    let pending = send(
+        fixture.addr,
+        &get_with_gate(&format!("/enroll/{request_id}")),
+    )
+    .await;
     assert_eq!(pending.str_field("status").as_deref(), Some("pending"));
 
     // The operator's page: the request is listed, with its claim but no key.
@@ -329,9 +334,16 @@ async fn a_client_enrolls_and_collects_its_key_exactly_once() {
         .to_string();
 
     // The one delivery.
-    let collected = send(fixture.addr, &get_with_gate(&format!("/enroll/{request_id}"))).await;
+    let collected = send(
+        fixture.addr,
+        &get_with_gate(&format!("/enroll/{request_id}")),
+    )
+    .await;
     assert_eq!(collected.str_field("status").as_deref(), Some("approved"));
-    assert_eq!(collected.str_field("key_id").as_deref(), Some(key_id.as_str()));
+    assert_eq!(
+        collected.str_field("key_id").as_deref(),
+        Some(key_id.as_str())
+    );
     let psk = collected.str_field("psk").expect("the key is delivered");
     assert_eq!(psk.len(), 64, "a wsnet key is 32 bytes of hex");
     assert!(
@@ -340,7 +352,11 @@ async fn a_client_enrolls_and_collects_its_key_exactly_once() {
     );
 
     // And never again: the Hub keeps the node's copy, not the undelivered one.
-    let second = send(fixture.addr, &get_with_gate(&format!("/enroll/{request_id}"))).await;
+    let second = send(
+        fixture.addr,
+        &get_with_gate(&format!("/enroll/{request_id}")),
+    )
+    .await;
     assert_eq!(
         second.str_field("status").as_deref(),
         Some("expired"),
@@ -423,7 +439,11 @@ async fn revoking_removes_the_node_and_its_history() {
         "a revoked node's request must not linger: {}",
         state.body
     );
-    let poll = send(fixture.addr, &get_with_gate(&format!("/enroll/{request_id}"))).await;
+    let poll = send(
+        fixture.addr,
+        &get_with_gate(&format!("/enroll/{request_id}")),
+    )
+    .await;
     assert_eq!(
         poll.str_field("status").as_deref(),
         Some("expired"),

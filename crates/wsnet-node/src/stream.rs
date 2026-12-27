@@ -30,7 +30,8 @@ use wsnet_limits::{
     MAX_QUEUED_DATAGRAMS_PER_ASSOCIATION, MAX_QUEUED_DATAGRAM_BYTES, STREAM_MAX_CREDIT,
 };
 use wsnet_session::{
-    DatagramFields, DatagramWindow, ResetReason, SessionError, SessionHandle, SubmissionError,
+    BudgetAdmissionError, DatagramFields, DatagramWindow, ResetReason, SessionError, SessionHandle,
+    SubmissionError,
 };
 use wsnet_stream::StreamError;
 
@@ -150,6 +151,8 @@ pub struct SessionStream {
     /// Bytes accepted from the application but not yet inside a `Data` record,
     /// because the granted credit did not cover them.
     write_buf: Vec<u8>,
+    /// History expiry can be the only event that permits the next Data or Fin.
+    history_retry: Option<Pin<Box<tokio::time::Sleep>>>,
     fin_sent: bool,
     write_closed: bool,
     /// Datagrams that arrived for this stream's UDP route but have not been taken.
@@ -200,6 +203,7 @@ impl SessionStream {
             fin_at: None,
             reset: None,
             write_buf: Vec::new(),
+            history_retry: None,
             fin_sent: false,
             write_closed: false,
             datagrams: VecDeque::new(),
@@ -465,6 +469,34 @@ impl SessionStream {
         self.flush_writes(cx)
     }
 
+    // A staging release just before registration leaves no notification.
+    // Recheck once after registering, then park on any second refusal.
+    fn try_fin(&self, register: impl FnOnce()) -> Result<u64, SessionError> {
+        let send = || self.handle.send_fin_business(self.stream_id);
+        match send() {
+            Err(SessionError::Submission(SubmissionError::StagingFull)) => {
+                register();
+                send()
+            }
+            result => result,
+        }
+    }
+
+    // A recheck is a hint, never a grant. Keep a single timer per blocked
+    // writer and always submit through the same budget on the next poll.
+    fn wait_for_history(&mut self, cx: &mut Context<'_>, at: Instant) {
+        let deadline = tokio::time::Instant::from_std(at);
+        let timer = self
+            .history_retry
+            .get_or_insert_with(|| Box::pin(tokio::time::sleep_until(deadline)));
+        if timer.deadline() != deadline {
+            timer.as_mut().reset(deadline);
+        }
+        if std::future::Future::poll(timer.as_mut(), cx).is_ready() {
+            cx.waker().wake_by_ref();
+        }
+    }
+
     /// Sends as much buffered output as the granted credit covers.
     ///
     /// Sections 7.5's two limits stop this loop in different ways, and both are
@@ -500,6 +532,14 @@ impl SessionStream {
                     registered = false;
                 }
                 Err(SessionError::Stream(StreamError::CreditExceeded { .. })) => break,
+                Err(SessionError::Submission(SubmissionError::Budget(
+                    BudgetAdmissionError::HistoryFull {
+                        recheck_at: Some(at),
+                    },
+                ))) => {
+                    self.wait_for_history(cx, at);
+                    break;
+                }
                 Err(SessionError::QueueFull { .. })
                 | Err(SessionError::Submission(SubmissionError::StagingFull)) => {
                     if registered {
@@ -689,6 +729,14 @@ impl AsyncWrite for SessionStream {
                 }
                 Poll::Ready(Ok(buf.len()))
             }
+            Err(SessionError::Submission(SubmissionError::Budget(
+                BudgetAdmissionError::HistoryFull {
+                    recheck_at: Some(at),
+                },
+            ))) => {
+                this.wait_for_history(cx, at);
+                Poll::Pending
+            }
             Err(SessionError::UnknownStream(_)) => {
                 Poll::Ready(Err(broken_pipe("the session stream is gone")))
             }
@@ -733,25 +781,21 @@ impl AsyncWrite for SessionStream {
             // `Progress` message re-runs this poll.
             return Poll::Pending;
         }
-        // R17 N1/N2: a full business staging cache is the same transient
-        // backpressure as a full queue, and the engine keeps the half-close
-        // retryable: a `StagingFull` refusal does not latch the `Fin` declaration
-        // (it is zero-consumption), so this call is simply retried after the
-        // release that registered waiters are woken by. The engine's existing
-        // `register_queue_waker` now also covers the staging-slot release, which
-        // is a different (later) event than the queue permit release.
-        match this.handle.send_fin_business(this.stream_id) {
+        match this.try_fin(|| this.handle.register_queue_waker(cx)) {
             Ok(_) => {
                 this.fin_sent = true;
                 Poll::Ready(Ok(()))
             }
-            Err(SessionError::UnknownStream(_)) => Poll::Ready(Ok(())),
-            Err(SessionError::Submission(SubmissionError::StagingFull)) => {
-                // Register, then let the next poll re-read the staging count and
-                // retry. Nothing was declared or consumed by the refused call.
-                this.handle.register_queue_waker(cx);
+            Err(SessionError::Submission(SubmissionError::Budget(
+                BudgetAdmissionError::HistoryFull {
+                    recheck_at: Some(at),
+                },
+            ))) => {
+                this.wait_for_history(cx, at);
                 Poll::Pending
             }
+            Err(SessionError::UnknownStream(_)) => Poll::Ready(Ok(())),
+            Err(SessionError::Submission(SubmissionError::StagingFull)) => Poll::Pending,
             Err(error) => Poll::Ready(Err(broken_pipe(&error.to_string()))),
         }
     }
@@ -1236,6 +1280,49 @@ mod tests {
             hub_handle.offsets(stream_id).is_some(),
             "a half-close must not tear the stream down"
         );
+    }
+
+    #[tokio::test]
+    async fn fin_rechecks_a_staging_release_just_before_registration() {
+        let mut node = Session::new(
+            SessionConfig::new("hub-a", "client-a", [1; 16], [2; 16], Side::Node),
+            keys(),
+        );
+        let handle = node.handle.clone();
+        handle.set_state(SessionState::Ready);
+        let (id, _) = handle
+            .open(
+                wsnet_routing::Destination::address("example.com", 80),
+                vec![],
+                wsnet_routing::Proto::Tcp,
+                [9; 16],
+            )
+            .unwrap();
+        drop(node.outbound.try_recv().unwrap());
+        let (_driver, rx) = mpsc::unbounded_channel();
+        let stream = SessionStream::new(handle.clone(), id, rx);
+        let capacity = handle.submission().staged_business_capacity();
+        for _ in 0..capacity {
+            assert_eq!(handle.send_data_business(id, b"x").unwrap(), 1);
+        }
+        let woken = Arc::new(WakeFlag::default());
+        let waker = Waker::from(Arc::clone(&woken));
+        let mut cx = Context::from_waker(&waker);
+        let mut registered = false;
+        let offset = stream
+            .try_fin(|| {
+                // No later release will wake the writer. This is the exact gap
+                // between a real StagingFull and installing the real queue waker.
+                drop(node.outbound.try_recv().unwrap());
+                handle.register_queue_waker(&mut cx);
+                registered = true;
+            })
+            .unwrap();
+        assert!(registered);
+        assert!(!woken.tripped());
+        assert_eq!(offset, capacity as u64);
+        assert_eq!(handle.send_fin_business(id).unwrap(), offset);
+        assert_eq!(handle.stream_lifecycle_counts().fins_sent, 1);
     }
 
     /// R17 N2: the *staging slot* release — a different, later event than the

@@ -2885,8 +2885,7 @@ impl Default for ClientAdminSection {
 impl ClientAdminSection {
     /// Whether the management listener should be started.
     pub fn is_enabled(&self) -> bool {
-        (!self.key.trim().is_empty() || self.key_file.is_some())
-            && !self.listen.trim().is_empty()
+        (!self.key.trim().is_empty() || self.key_file.is_some()) && !self.listen.trim().is_empty()
     }
 
     /// The key to compare presented credentials against.
@@ -2938,12 +2937,7 @@ impl ClientAdminSection {
             }
             return Ok(());
         }
-        check_listener(
-            "client_admin.listen",
-            &self.listen,
-            &self.allow_from,
-            false,
-        )?;
+        check_listener("client_admin.listen", &self.listen, &self.allow_from, false)?;
         check_range(
             "client_admin.cookie_ttl_secs",
             self.cookie_ttl_secs,
@@ -3043,10 +3037,11 @@ impl HubOverlay {
     /// leaves the previous overlay intact, instead of a truncated document the
     /// next start would refuse to parse and strand the operator with.
     pub fn save_to_path(&self, path: &Path) -> Result<(), ConfigError> {
-        let text = serde_json::to_string_pretty(self).map_err(|error| ConfigError::InvalidValue {
-            field: "overlay".to_string(),
-            message: format!("serialising overlay: {error}"),
-        })?;
+        let text =
+            serde_json::to_string_pretty(self).map_err(|error| ConfigError::InvalidValue {
+                field: "overlay".to_string(),
+                message: format!("serialising overlay: {error}"),
+            })?;
         write_atomically(path, &text)
     }
 
@@ -3244,10 +3239,11 @@ impl ClientOverlay {
     /// leaves the previous overlay intact, instead of a truncated document the
     /// next start would refuse to parse and strand the operator with.
     pub fn save_to_path(&self, path: &Path) -> Result<(), ConfigError> {
-        let text = serde_json::to_string_pretty(self).map_err(|error| ConfigError::InvalidValue {
-            field: "overlay".to_string(),
-            message: format!("serialising overlay: {error}"),
-        })?;
+        let text =
+            serde_json::to_string_pretty(self).map_err(|error| ConfigError::InvalidValue {
+                field: "overlay".to_string(),
+                message: format!("serialising overlay: {error}"),
+            })?;
         write_atomically(path, &text)
     }
 
@@ -4799,8 +4795,7 @@ listen = "127.0.0.1:18080"
         assert_eq!(default_padding_max_bytes(), 512);
         assert_eq!(TransportSection::default().padding_max_bytes, 512);
 
-        let disabled =
-            "[client]\nnode_id = \"client-a\"\n\n[transport]\npadding_max_bytes = 0\n";
+        let disabled = "[client]\nnode_id = \"client-a\"\n\n[transport]\npadding_max_bytes = 0\n";
         let client = ClientConfig::from_toml(disabled).expect("an explicit zero must parse");
         assert_eq!(client.transport.padding_max_bytes, 0);
     }
@@ -5403,7 +5398,10 @@ mod overlay_tests {
         overlay.apply(&mut effective);
         assert_eq!(effective.server.decoy_site, "ai-relay");
         assert_eq!(effective.server.relay_allow, vec!["local-1".to_string()]);
-        assert!(effective.server.portal, "portal was not named and must survive");
+        assert!(
+            effective.server.portal,
+            "portal was not named and must survive"
+        );
         assert_eq!(effective.server.hub_id, ServerSection::default().hub_id);
     }
 
@@ -5434,7 +5432,10 @@ mod overlay_tests {
     #[test]
     fn a_key_from_the_other_overlay_is_refused() {
         let hub: Result<HubOverlay, _> = serde_json::from_str(r#"{"acl":[]}"#);
-        assert!(hub.is_err(), "HubOverlay must not accept the client's `acl`");
+        assert!(
+            hub.is_err(),
+            "HubOverlay must not accept the client's `acl`"
+        );
         let client: Result<ClientOverlay, _> = serde_json::from_str(r#"{"relay_allow":[]}"#);
         assert!(
             client.is_err(),

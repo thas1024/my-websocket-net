@@ -225,7 +225,10 @@ mod tests {
             // kind that is not a short ascii word
             "{\"t\":\"M-SG\",\"d\":\"AAAA\"}",
         ] {
-            assert!(decode_text(bad).is_err(), "accepted a malformed frame: {bad}");
+            assert!(
+                decode_text(bad).is_err(),
+                "accepted a malformed frame: {bad}"
+            );
         }
     }
 
@@ -235,10 +238,7 @@ mod tests {
         assert!(encode_text(TEXT_KIND_MESSAGE, &huge).is_err());
         // A frame that decodes to more than the record bound is refused by the
         // decoder, not by the transport's frame limit.
-        let oversized_text = format!(
-            "{{\"t\":\"msg\",\"d\":\"{}\"}}",
-            STANDARD.encode(&huge)
-        );
+        let oversized_text = format!("{{\"t\":\"msg\",\"d\":\"{}\"}}", STANDARD.encode(&huge));
         assert!(decode_text(&oversized_text).is_err());
     }
 
@@ -247,6 +247,9 @@ mod tests {
         let largest = vec![0u8; MAX_CARRIER_RECORD];
         let text = encode_text(TEXT_KIND_MESSAGE, &largest).unwrap();
         assert!(text.len() <= max_text_frame_bytes());
-        assert!(max_text_frame_bytes() > MAX_CARRIER_RECORD, "base64 expands");
+        assert!(
+            max_text_frame_bytes() > MAX_CARRIER_RECORD,
+            "base64 expands"
+        );
     }
 }

@@ -15,16 +15,15 @@
 // tab" card must report the same thing (paired / not paired) — a grant is not
 // the same as the arm actually being in use.
 //
-// The non-loopback origin is this machine's LAN address, which is exactly the
-// shape of a deployed Hub: not 127.0.0.1, so nothing is implicitly trusted.
+// trust.test resolves to the same loopback server inside this test browser.
+// The extension has no implicit grant for that web origin.
 //
 // Run:  NODE_PATH=<playwright-core> node web/e2e/test-exit-trust.cjs
 //       PORT=8081 (optional)
 const fs = require('node:fs');
 const http = require('node:http');
-const os = require('node:os');
 const path = require('node:path');
-const { chromium } = require('playwright-core');
+const { launchExtension } = require('./lib/extension-browser.cjs');
 
 const EXT = process.env.EXT_DIR
   ? path.resolve(process.env.EXT_DIR)
@@ -42,15 +41,6 @@ const MIME = {
   '.png': 'image/png',
 };
 
-function lanAddress() {
-  for (const list of Object.values(os.networkInterfaces())) {
-    for (const entry of list ?? []) {
-      if (entry.family === 'IPv4' && !entry.internal) return entry.address;
-    }
-  }
-  return null;
-}
-
 const misses = [];
 
 function serve() {
@@ -58,7 +48,7 @@ function serve() {
     const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     const file = path.join(ROOT, rel === '/' ? 'index.html' : rel);
     // No traversal: the test server only ever reads inside web/portal.
-    if (!file.startsWith(ROOT)) {
+    if (!file.startsWith(ROOT + path.sep)) {
       res.writeHead(403).end();
       return;
     }
@@ -72,10 +62,14 @@ function serve() {
       res.end(body);
     });
   });
-  return new Promise((resolve) => server.listen(PORT, '0.0.0.0', () => resolve(server)));
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(PORT, '127.0.0.1', () => {
+      server.off('error', reject);
+      resolve(server);
+    });
+  });
 }
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /// The arm's machine-readable state. The page is Chinese, so the token on
 /// `data-state` is what the assertions read.
@@ -83,15 +77,12 @@ async function armState(page) {
   return page.evaluate(() => document.getElementById('arm-state').dataset.state ?? '');
 }
 
-/// Wait until `arm-state` stops saying "checking" (the probe loop is 5 s).
-async function settle(page) {
-  await page
-    .waitForFunction(
-      () => document.getElementById('arm-state').dataset.state !== 'probing',
-      null,
-      { timeout: 10000 },
-    )
-    .catch(() => {});
+async function waitState(page, expected) {
+  await page.waitForFunction(
+    state => document.getElementById('arm-state')?.dataset.state === state,
+    expected,
+    { timeout: 5000 },
+  );
 }
 
 let failures = 0;
@@ -100,39 +91,16 @@ function check(label, ok, detail) {
   if (!ok) failures += 1;
 }
 
-(async () => {
-  const lan = lanAddress();
-  if (!lan) {
-    console.error('no non-loopback IPv4 address on this machine — cannot test the trust gate');
-    process.exit(2);
-  }
-  const server = await serve();
+async function test(ctx, extId) {
   const localOrigin = `http://127.0.0.1:${PORT}`;
-  const remoteOrigin = `http://${lan}:${PORT}`;
+  const remoteOrigin = `http://trust.test:${PORT}`;
   console.log(`static portal: ${localOrigin} and ${remoteOrigin}`);
-
-  const ctx = await chromium.launchPersistentContext('', {
-    channel: 'msedge',
-    headless: false,
-    args: [
-      `--disable-extensions-except=${EXT}`,
-      `--load-extension=${EXT}`,
-      // Chromium 137+ makes `--load-extension` a no-op without this.
-      '--disable-features=DisableLoadExtensionCommandLineSwitch',
-      // This host routes through an HTTP proxy by default; a LAN address is not
-      // on its bypass list, so the browser must not use it at all here.
-      '--no-proxy-server',
-      '--no-first-run',
-      '--no-default-browser-check',
-    ],
-  });
 
   const errors = [];
   const open = async (url) => {
     const page = await ctx.newPage();
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     await page.goto(url);
-    await settle(page);
     return page;
   };
 
@@ -148,6 +116,7 @@ function check(label, ok, detail) {
 
   // ---- 2. non-loopback: present but untrusted
   const pageRemote = await open(`${remoteOrigin}/`);
+  await waitState(pageRemote, 'untrusted');
   const remoteState = await armState(pageRemote);
   check('non-loopback origin is refused as untrusted', remoteState === 'untrusted', remoteState);
   check(
@@ -157,18 +126,8 @@ function check(label, ok, detail) {
   );
 
   // ---- 3. the popup grants it
-  const sw = await ctx
-    .waitForEvent('serviceworker', { timeout: 4000 })
-    .catch(() => ctx.serviceWorkers().find((w) => w.url().startsWith('chrome-extension://')));
-  if (!sw) {
-    console.error('extension did not load — cannot test the grant');
-    await ctx.close();
-    server.close();
-    process.exit(1);
-  }
-  const extId = new URL(sw.url()).host;
-  console.log('extension id:', extId);
-
+  await pageLocal.close();
+  await pageRemote.bringToFront();
   const popup = await open(`chrome-extension://${extId}/popup.html`);
   await popup.waitForFunction(() => document.getElementById('here').textContent !== '—', null, {
     timeout: 5000,
@@ -185,7 +144,8 @@ function check(label, ok, detail) {
     return true;
   }, remoteOrigin);
   check('the refusal was recorded as a pending request', granted);
-  await sleep(600);
+  await popup.waitForFunction(origin => [...document.querySelectorAll('#trusted li .origin')]
+    .some(s => s.textContent === origin), remoteOrigin, { timeout: 5000 });
 
   const trustedNow = await popup.evaluate(
     (origin) =>
@@ -220,7 +180,7 @@ function check(label, ok, detail) {
   check('pairing succeeds once trusted', paired === 'paired', paired);
 
   // ---- 3c. the popup can see that this tab's arm is live
-  await sleep(900); // one poll interval of the popup's arm line
+  await waitState(popup, 'paired');
   const armInPopup = await popup.evaluate(() => document.getElementById('arm-state').dataset.state);
   check('the popup reports this tab as paired', armInPopup === 'paired', armInPopup);
 
@@ -231,11 +191,14 @@ function check(label, ok, detail) {
     );
     row?.querySelector('button').click();
   }, remoteOrigin);
-  await sleep(800);
+  await waitState(pageRemote, 'untrusted');
   const afterRevoke = await armState(pageRemote);
   check('revoking flips the live page back to untrusted', afterRevoke === 'untrusted', afterRevoke);
 
-  await sleep(900);
+  await popup.waitForFunction(() => {
+    const state = document.getElementById('arm-state').dataset.state;
+    return state === 'connected' || state === 'disconnected';
+  }, null, { timeout: 5000 });
   const armAfterRevoke = await popup.evaluate(
     () => document.getElementById('arm-state').dataset.state,
   );
@@ -244,9 +207,6 @@ function check(label, ok, detail) {
     armAfterRevoke !== 'paired',
     armAfterRevoke,
   );
-
-  await pageRemote.screenshot({ path: 'web/portal/exit-trust.png', fullPage: true });
-  await popup.screenshot({ path: 'web/portal/exit-trust-popup.png', fullPage: true });
 
   if (errors.length) console.log('console errors:', errors.slice(0, 5));
   // Two probes are expected to miss: the browser's automatic `/favicon.ico`
@@ -264,8 +224,25 @@ function check(label, ok, detail) {
       rel !== '/api/carrier-token',
   );
   check('every asset the portal asks for exists', realMisses.length === 0, realMisses.join(', '));
-  await ctx.close();
-  server.close();
+}
+
+async function main() {
+  const server = await serve();
+  try {
+    const { context, id } = await launchExtension(EXT);
+    try {
+      await test(context, id);
+    } finally {
+      await context.close();
+    }
+  } finally {
+    server.close();
+  }
   console.log(failures === 0 ? 'E2E OK: origin trust gate' : `E2E FAIL: ${failures} check(s)`);
   process.exit(failures === 0 ? 0 : 1);
-})();
+}
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

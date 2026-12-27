@@ -6,9 +6,9 @@
 //! `wsnet_session`/`wsnet_crypto` primitives the Hub uses. If this passes, the
 //! wasm build of the same core is byte-for-byte interoperable.
 
+use wsnet_crypto::keys::Direction;
 use wsnet_crypto::packet_no::PacketNoAllocator;
 use wsnet_crypto::{open, seal, EnvelopeContext, Psk};
-use wsnet_crypto::keys::Direction;
 use wsnet_session::handshake::session_keys;
 use wsnet_session::message::{AuthFields, AuthOkFields};
 use wsnet_transport::ws;
@@ -55,7 +55,9 @@ fn handshake_and_bidirectional_records() {
     // --- Hub builds and signs AuthOk; client finalizes. ---
     let authok = sample_authok(client.auth());
     let authok_canonical = wire_authok(&psk, &auth_mac, &authok);
-    let mut session = client.finalize(&authok_canonical).expect("client finalizes");
+    let mut session = client
+        .finalize(&authok_canonical)
+        .expect("client finalizes");
     assert_eq!(session.hub_id(), "hub-a");
     assert_eq!(session.session_id(), authok.session_id);
 

@@ -3017,6 +3017,104 @@ impl LiabilityPhaseTracker {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Capability gate: dual capability before business Ready, no silent legacy
+// ---------------------------------------------------------------------------
+
+/// The two mandatory caps for the liability contract.
+pub const LIABILITY_REQUIRED_CAPABILITIES: [&str; 2] = [
+    crate::message::CAPABILITY_RECOVERY_CHALLENGE,
+    crate::message::CAPABILITY_TRANSPORT_LIABILITY,
+];
+
+/// Whether one capability list carries both mandatory caps.
+pub fn has_liability_capabilities(capabilities: &[String]) -> bool {
+    LIABILITY_REQUIRED_CAPABILITIES
+        .iter()
+        .all(|required| capabilities.iter().any(|offered| offered == required))
+}
+
+/// Ready-gate state derived from the negotiated accepted capability lists.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LiabilityGate {
+    /// Capability list accepted from AuthOk.
+    pub authok_capabilities: Vec<String>,
+    /// Capability list accepted from HelloOk.
+    pub hello_capabilities: Vec<String>,
+}
+
+impl LiabilityGate {
+    /// Gate over the two accepted lists.
+    pub fn new(authok_capabilities: Vec<String>, hello_capabilities: Vec<String>) -> Self {
+        LiabilityGate {
+            authok_capabilities,
+            hello_capabilities,
+        }
+    }
+
+    /// Liability is active only when **both** accepted lists carry both caps.
+    pub fn liability_active(&self) -> bool {
+        has_liability_capabilities(&self.authok_capabilities)
+            && has_liability_capabilities(&self.hello_capabilities)
+    }
+
+    /// Strict mode: business Ready is refused for a peer lacking the caps; the
+    /// peer is rejected explicitly, never downgraded to the legacy path.
+    pub fn require_liability(&self) -> Result<(), LiabilityError> {
+        if self.liability_active() {
+            Ok(())
+        } else {
+            Err(LiabilityError::Unavailable("missing_capability"))
+        }
+    }
+
+    /// Whether business Ready may proceed (strict mode).
+    pub fn business_ready_allowed(&self) -> bool {
+        self.liability_active()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Peer acknowledgement / sender retirement (no total terminal deadline)
+// ---------------------------------------------------------------------------
+
+/// Peer acknowledgment carried by a liability `Ping`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PeerAck {
+    /// Session epoch of the acknowledging peer.
+    pub epoch: u64,
+    /// Last applied complete cut.
+    pub cut: u64,
+    /// Settled cut: every obligation at or below it was actually delivered.
+    pub seen: u64,
+}
+
+/// Retires terminal responsibilities acknowledged by the peer. Retirement needs
+/// the peer's settled cut to cover the terminal's first cut; a bare applied cut
+/// and a time-based takeover deadline are both explicitly insufficient. There is
+/// no 30 s/40 s ACK deadline: unacknowledged terminals stay in the bounded pool
+/// and new Open admission is refused when the pool is full.
+pub fn try_retire_terminals(pool: &mut ResponsibilityPool, ack: &PeerAck) -> Vec<u64> {
+    let mut candidates = Vec::new();
+    for (stream_id, entry) in pool.iter_entries() {
+        if entry.state != ResState::TerminalAck {
+            continue;
+        }
+        if let Some(term) = entry.term {
+            if ack.seen >= term.pending_cut {
+                candidates.push(*stream_id);
+            }
+        }
+    }
+    let mut retired = Vec::new();
+    for stream_id in candidates {
+        if pool.retire(stream_id) {
+            retired.push(stream_id);
+        }
+    }
+    retired
+}
+
 #[cfg(test)]
 mod phase_tests {
     use super::*;
@@ -3116,102 +3214,4 @@ mod phase_tests {
         t.force(Some(LiabilityPhase::Idle));
         assert_eq!(t.phase_at(u64::MAX), LiabilityPhase::Idle);
     }
-}
-
-// ---------------------------------------------------------------------------
-// Capability gate: dual capability before business Ready, no silent legacy
-// ---------------------------------------------------------------------------
-
-/// The two mandatory caps for the liability contract.
-pub const LIABILITY_REQUIRED_CAPABILITIES: [&str; 2] = [
-    crate::message::CAPABILITY_RECOVERY_CHALLENGE,
-    crate::message::CAPABILITY_TRANSPORT_LIABILITY,
-];
-
-/// Whether one capability list carries both mandatory caps.
-pub fn has_liability_capabilities(capabilities: &[String]) -> bool {
-    LIABILITY_REQUIRED_CAPABILITIES
-        .iter()
-        .all(|required| capabilities.iter().any(|offered| offered == required))
-}
-
-/// Ready-gate state derived from the negotiated accepted capability lists.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LiabilityGate {
-    /// Capability list accepted from AuthOk.
-    pub authok_capabilities: Vec<String>,
-    /// Capability list accepted from HelloOk.
-    pub hello_capabilities: Vec<String>,
-}
-
-impl LiabilityGate {
-    /// Gate over the two accepted lists.
-    pub fn new(authok_capabilities: Vec<String>, hello_capabilities: Vec<String>) -> Self {
-        LiabilityGate {
-            authok_capabilities,
-            hello_capabilities,
-        }
-    }
-
-    /// Liability is active only when **both** accepted lists carry both caps.
-    pub fn liability_active(&self) -> bool {
-        has_liability_capabilities(&self.authok_capabilities)
-            && has_liability_capabilities(&self.hello_capabilities)
-    }
-
-    /// Strict mode: business Ready is refused for a peer lacking the caps; the
-    /// peer is rejected explicitly, never downgraded to the legacy path.
-    pub fn require_liability(&self) -> Result<(), LiabilityError> {
-        if self.liability_active() {
-            Ok(())
-        } else {
-            Err(LiabilityError::Unavailable("missing_capability"))
-        }
-    }
-
-    /// Whether business Ready may proceed (strict mode).
-    pub fn business_ready_allowed(&self) -> bool {
-        self.liability_active()
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Peer acknowledgement / sender retirement (no total terminal deadline)
-// ---------------------------------------------------------------------------
-
-/// Peer acknowledgment carried by a liability `Ping`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PeerAck {
-    /// Session epoch of the acknowledging peer.
-    pub epoch: u64,
-    /// Last applied complete cut.
-    pub cut: u64,
-    /// Settled cut: every obligation at or below it was actually delivered.
-    pub seen: u64,
-}
-
-/// Retires terminal responsibilities acknowledged by the peer. Retirement needs
-/// the peer's settled cut to cover the terminal's first cut; a bare applied cut
-/// and a time-based takeover deadline are both explicitly insufficient. There is
-/// no 30 s/40 s ACK deadline: unacknowledged terminals stay in the bounded pool
-/// and new Open admission is refused when the pool is full.
-pub fn try_retire_terminals(pool: &mut ResponsibilityPool, ack: &PeerAck) -> Vec<u64> {
-    let mut candidates = Vec::new();
-    for (stream_id, entry) in pool.iter_entries() {
-        if entry.state != ResState::TerminalAck {
-            continue;
-        }
-        if let Some(term) = entry.term {
-            if ack.seen >= term.pending_cut {
-                candidates.push(*stream_id);
-            }
-        }
-    }
-    let mut retired = Vec::new();
-    for stream_id in candidates {
-        if pool.retire(stream_id) {
-            retired.push(stream_id);
-        }
-    }
-    retired
 }
