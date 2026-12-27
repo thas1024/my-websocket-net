@@ -1,19 +1,46 @@
-# 发布与简化使用（RELEASE）
+# wsnet 发布与部署
 
-本文回答一个问题：**这套东西如何打包和部署**；不保证拿到即已跨平台验收。
+**[v0.3.0 正式版](https://github.com/thas1024/my-websocket-net/releases/tag/v0.3.0) 已发布，可用于首次部署。** 首次安装请按下方步骤选包，再按[使用指南](USER-GUIDE.md#2-开始之前)配置 Hub 和客户端。已有 v0.1.0 或 v0.2.0 用户请先阅读[停机升级和回滚](#71-升级和回滚)。
 
-> **状态快照（2026-10-26）**：本页描述源码实现与历史发布记录，不是当前版本验收报告。2026-10-26 只读审计未运行 Cargo、测试、构建、部署或浏览器；测试源码/历史记录不得称为本次复验。macOS 构建、Chrome 实机、在线升级演练仍未覆盖。自动重连须区分 Node 进程内 Hub supervisor 与进程重启；此后已增加浏览器后台重连，见[开发账 B4](DEVELOPMENT-PLAN.md)。历史审计原件 `../../_net/wsnet-status-core-20261026.md`、`../../_net/wsnet-status-extension-20261026.md` 未随当前检出提供。
+## 下载与校验
 
-结论先行：发布脚本产出一个 host-target 二进制。`wsnet` 既是客户端也是 Hub；Hub 可将门户、WASM、扩展等编译期资产与自身当前可执行文件通过 HTTP 提供。构建脚本只构建运行脚本的 host target，并非跨平台构建矩阵；编译期内嵌不等于端到端零拷贝。
+按每台机器的操作系统和处理器分别下载。Intel 和 AMD 的 64 位机器选 x64，Apple 芯片选 ARM64。
 
-```bash
-bash scripts/release.sh                 # 输出当前 host 对应 target 的文件名
-# 仅当本机产物适用于服务器 OS/架构时再复制；Windows exe 不能作为 Linux Hub 示例
-scp release/wsnet-<version>-<host-target> server:/usr/local/bin/wsnet
-ssh server 'wsnet hub serve --config /etc/wsnet/server.toml'
+| 系统与格式 | x64 | ARM64 |
+| --- | --- | --- |
+| Linux GNU（.tar.gz） | [x86_64](https://github.com/thas1024/my-websocket-net/releases/download/v0.3.0/wsnet-0.3.0-x86_64-unknown-linux-gnu.tar.gz) | [aarch64](https://github.com/thas1024/my-websocket-net/releases/download/v0.3.0/wsnet-0.3.0-aarch64-unknown-linux-gnu.tar.gz) |
+| Windows MSVC（.zip） | [x86_64](https://github.com/thas1024/my-websocket-net/releases/download/v0.3.0/wsnet-0.3.0-x86_64-pc-windows-msvc.zip) | [aarch64](https://github.com/thas1024/my-websocket-net/releases/download/v0.3.0/wsnet-0.3.0-aarch64-pc-windows-msvc.zip) |
+| macOS（.tar.gz） | [x86_64](https://github.com/thas1024/my-websocket-net/releases/download/v0.3.0/wsnet-0.3.0-x86_64-apple-darwin.tar.gz) | [aarch64](https://github.com/thas1024/my-websocket-net/releases/download/v0.3.0/wsnet-0.3.0-aarch64-apple-darwin.tar.gz) |
+
+1. 下载所选压缩包和 [SHA256SUMS](https://github.com/thas1024/my-websocket-net/releases/download/v0.3.0/SHA256SUMS)。在下载目录中计算**压缩包**的 SHA-256，对照清单中同名文件的一行。若摘要不同，请停止安装并重新下载。
+2. 解压后进入同名目录。Linux 或 macOS 执行 `./wsnet --version`，Windows PowerShell 执行 `.\wsnet.exe --version`。两端都应显示 `wsnet 0.3.0`。
+3. 将程序放入 `PATH` 中的目录，或在后续命令中使用实际路径。每台机器只需一个可执行文件，配置、密钥和持久状态请单独保存。标准扩展 `0.3.2` 从已启用门户的 Hub 的 `/download/extension.zip` [安装](USER-GUIDE.md#81-装扩展)。发布附件 `extension-disguise.zip` 是单独的扩展变体。
+
+以下命令分别以 Linux x64、Apple 芯片和 Windows x64 为例。选择其他架构时请替换文件名。
+
+```sh
+# Linux
+sha256sum wsnet-0.3.0-x86_64-unknown-linux-gnu.tar.gz
+# macOS
+shasum -a 256 wsnet-0.3.0-aarch64-apple-darwin.tar.gz
 ```
 
-启用 portal 时，`https://<hub>/portal/` 是入口，`/download/` 提供下载。Hub 发自身镜像不意味着外置平台构建或所有组件永远新鲜。
+```powershell
+Get-FileHash -Algorithm SHA256 .\wsnet-0.3.0-x86_64-pc-windows-msvc.zip
+```
+
+## 验证范围
+
+[主分支 CI](https://github.com/thas1024/my-websocket-net/actions/runs/52059151469) 与[发布工作流](https://github.com/thas1024/my-websocket-net/actions/runs/52059177803) 均对应提交 `ec7ee2f`。发布后从 GitHub 下载了全部 10 个附件，逐一核对摘要。六个原生包的归档内容、程序架构和内嵌 WASM 均与本次构建记录一致。
+
+| 平台 | 运行验证 |
+| --- | --- |
+| Linux x64 | CI 端到端测试、内嵌资源与 Chromium 扩展测试。另用 GitHub 下载的正式包在本机验证首次安装、注册审批、传输、重启及撤销 |
+| Windows x64 | CI 端到端测试、内嵌资源与下载校验 |
+| macOS ARM64 | CI 启动程序并检查内嵌资源与下载 |
+| Linux ARM64、Windows ARM64、macOS x64 | 已交叉编译并通过静态打包检查，未在目标机器运行 |
+
+本次交付范围为首次部署。真实网络中的抗审查效果仍未验证。详细证据与范围见[交付记录](DEVELOPMENT-PLAN.md#当前决定)。
 
 ### 发布前核对内嵌资源
 
@@ -38,25 +65,16 @@ wsnet hub serve --config server.toml # Hub：认证、租约、中继、HTTP/WS/
 
 两者是同一个文件。`wsnet hub serve` 在 `/download/wsnet` 提供启动时读取的**当前 Hub 可执行文件镜像**（`std::env::current_exe()`）。这让该路由提供的文件与运行中的 Hub 来自同一可执行文件，但不保证 `server.downloads` 中的外置平台文件、门户缓存或所有组件同步更新；升级后需按部署流程重启 Hub 并核对实际下载物。
 
-| | 谁在用 | 需要什么 | 硬门槛 |
-|---|---|---|---|
-| **① 上网**（SOCKS5） | 想借 Hub 出网的人 | 一个 `wsnet` + 一个 `client.toml` | 无 |
-| **② 浏览器当出口** | 愿意把浏览器贡献成出口的人 | 浏览器 + **MV3 扩展** | **有：扩展必须装** |
+| 使用方式 | 所需组件 |
+| --- | --- |
+| 本机 SOCKS5 | `wsnet`、客户端配置及节点密钥。开启部署闸门时还需闸门密钥 |
+| 浏览器作为出口 | Hub 门户、节点凭据与标准 MV3 扩展。首次使用远端门户时，核对站点地址后在扩展弹窗点击「信任本站点」 |
 
-②的扩展是浏览器安全模型的硬约束（页面不能跨域，带 `host_permissions` 的扩展才能），
-**不是实现没做好**。所以扩展不上架商店，但**由 Hub 分发**（`/download/extension.zip`，
-解压 → `chrome://extensions` → 开发者模式 → 加载已解压的扩展程序）。上架只是省了这一步，
-不是能不能用的前提。
-
-装完还有**一步授权**，且只在非本机地址上需要：扩展注入所有页面（门户会出现在哪个 origin
-由部署者决定，manifest 的 `matches` 追不上），但**能不能驱动出口由用户授予**——弹窗里点一次
-`Trust this site`。`127.0.0.1`/`localhost`/`portal.local` 自动信任，所以 `wsnet portal` 零摩擦；
-公网 Hub 第一次会显示 `extension present, but this site is not trusted…`，点一下就好，**不用刷新**。
-设计取舍见 `docs/RESEARCH-BROWSER-CLIENT.md` §10.7，操作步骤见 `docs/USER-GUIDE.md` §8.3。
+详见[扩展安装与授权](USER-GUIDE.md#81-装扩展)。
 
 ---
 
-## 2. 三条命令
+## 2. 接入 Hub
 
 ### 2.1 Hub 侧：`wsnet hub node add`
 
@@ -73,25 +91,25 @@ wsnet hub node add --config /etc/wsnet/server.toml \
 - `--write` 追加到配置后**立刻重新加载校验**，不通过就回滚
 - 打印对端可用的两种接入方式：`wsnet init` 命令，以及**一条门户链接**
 
-ACL 的两个坑（`host_cidr` 是显式规则、域名预检查 `ip=None` 匹配不上）由
-`--allow-connect-address` 直接生成正确形态，不需要使用者理解两闸机制。
+`--allow-connect-address` 允许该节点连接公网地址。仅需访问特定端口时，可省略该参数并按[入门示例](USER-GUIDE.md#41-写配置文件)手动配置 ACL。命令输出包含节点密钥，请在私有终端操作，避免保存或转发完整输出。
+
+将生成的节点密钥通过受保护的渠道交给客户端。静态配置变更后需安排 Hub 重启，现有连接会中断。
 
 ### 2.2 节点侧：`wsnet init`
 
 ```bash
-wsnet init --hub https://your-hub:8443 --node laptop-1 --key-id laptop-1 \
+wsnet init --hub https://a.example.com --node laptop-1 --key-id laptop-1 \
            --secret ./laptop-1.key --out ./wsnet-client
 ```
 
-- **URL 归一化**：`https://h:p`、`wss://h:p/ws`、`ws://h:p` 都接受，统一成配置要的
-  `https://h:p`（粘贴错形态是首次失败最常见的原因）
+- 公网请使用 `https://`。`wsnet init` 会把 `wss://host:port/ws` 转成 `https://host:port`，把 `ws://host:port` 转成明文 `http://host:port`。
+- `init` 与 `enroll` 的 `--hub-id` 默认为 `hub-a`。Hub 配置了其他 `hub_id` 时，请显式指定同一个值。
 - 先用 `ClientConfig::from_toml` 校验，再写入密钥和配置。校验失败时即使传了 `--force` 也不会改写密钥。输出目录中的密钥与待写入的值不同时，默认拒绝覆盖。仅在明确需要替换时使用 `--force`。
 - 密钥三种来源：`--secret <文件>`（沿用 Hub 给的）、`--psk-hex <hex>`、都不给则本地生成
 
-### 2.3 浏览器侧：什么都不装，打开 Hub 的 `/portal/`
+### 2.3 浏览器侧
 
-这是这一轮真正消掉摩擦的地方。原来要 `python -m http.server` 起门户、手拼
-`#hub=…&key=…&node=…&psk=…` 的 URL、再粘 64 位 hex；现在：
+使用 Hub 分发的门户登录。以下是含密钥的链接格式，请通过受保护的渠道传递，避免将完整链接写入日志。作为浏览器出口时还需[安装并授权扩展](USER-GUIDE.md#81-装扩展)。
 
 ```text
 https://<hub>/portal/#node=laptop-1&key=laptop-1&psk=<64 hex>
@@ -103,7 +121,7 @@ https://<hub>/portal/#node=laptop-1&key=laptop-1&psk=<64 hex>
 - **Hub URL 从来源推导**：页面发现自己在 `/portal/` 下，就知道 Hub 是 `location.origin`，
   自动填 `wss://<同源>/ws`。链接里不需要 `hub` 参数——Hub 本来也不知道自己的公网 URL
 - **密钥走 fragment**：`#` 之后的部分浏览器**从不发给服务器**，也不进 Referer；页面读完
-  读完立即从当前地址栏移除，避免后续复制地址栏继续携带；这不能撤回已截取的截图、已记录的历史/同步记录或其他先前副本
+  立即从当前地址栏移除，避免后续复制地址栏继续携带；这不能撤回已截取的截图、已记录的历史/同步记录或其他先前副本
 - **零输入连接**：有 `psk` 就自动连，`localStorage` 会持久保存连接配置（包括 PSK；同源作用域），
   下次打开尝试复用；其可读性/持久性由浏览器 profile 和同源脚本安全边界决定，不是仅内存密钥。没 `psk` 就只预填表单，等粘贴
 
@@ -112,25 +130,25 @@ https://<hub>/portal/#node=laptop-1&key=laptop-1&psk=<64 hex>
 
 ---
 
-### 2.4 闸门与自助注册：从"抄密钥"到"申请—批准"
+### 2.4 闸门与自助注册
 
-2.1/2.2 是**运维生成、再想办法把密钥传过去**的路径。它适合三台机器，不适合三十台。现在的默认路径是：
+管理员已开通注册并安全交付 `gate.key` 时，可在客户端执行以下命令。等待批准期间保持客户端运行。
 
-```bash
-# 客户端机器上，一条命令
-wsnet enroll --hub https://your-hub:8443 --gate @gate.key --out ./wsnet-client --wait 300
+```sh
+wsnet enroll --hub https://a.example.com --gate "@gate.key" --out ./wsnet-client --wait 300
 ```
 
-1. 节点 ID 由**硬件派生**（`MachineGuid` / `machine-id` / `IOPlatformUUID`），客户端不能自选；
-2. 请求带着**闸门密钥**排队；
-3. 运维在**管理页**点批准；
-4. PSK 只交付一次，写成 `0600` 文件，`client.toml` 顺带生成。
+1. 默认复用输出目录中的 `identity.txt`。首次申请时尝试从硬件标识派生节点 ID，无法读取时生成新 ID。也可用 `--node` 指定 ID。
+2. 管理员核对申请并批准。客户端领取一次性交付的节点密钥，写入受限文件并生成 `client.toml`。在 Windows 上请限制输出目录的 ACL。
+3. 执行 `wsnet check --config ./wsnet-client/client.toml`，成功后执行 `wsnet run --config ./wsnet-client/client.toml`。确认[连接和实际收发](USER-GUIDE.md#53-确认连上了)。
 
-三个前提，都在 `server.toml` 里：
+撤销会阻止后续认证。已经认证的会话仍可继续传输，需立即断开时应另行终止现有会话。
+
+以下为管理员在 `server.toml` 中启用闸门、持久化注册状态和本机管理端的示例。闸门、管理端和节点须使用各自独立的密钥。
 
 ```toml
 [server.gate]
-key_file = "/etc/wsnet/gate.key"     # 没带它的请求一律 404，和路径不存在逐字节相同
+key_file = "/etc/wsnet/gate.key"
 
 [server.enroll]
 enabled = true
@@ -142,19 +160,9 @@ key_file = "/etc/wsnet/admin.key"
 allow_from = []                      # listen 不是 loopback 时必填，运行期强制
 ```
 
-为什么值得加这道门：**没有它，Hub 的 `/ws` 就是一个能被扫出来的特征。** 加了闸门之后，
-覆盖范围内没有密钥的请求拿到的是与"路径不存在"等价的 404（body、`Content-Length`、
-`Content-Type` 等指定字段一致）。这不证明域名、路径、TLS/HTTP 行为整体不可识别，也不意味着扫描器无法区分部署。闸门密钥不是 PSK 的替代品：
-它只说明"你被告知过这个部署"，会话仍要 PSK 认证。
+启用闸门后，客户端须提供闸门密钥才能访问受保护的路径。缺失或错误的凭据会在会话认证前得到 404 响应。节点仍需用自己的 PSK 完成认证。默认 `protect_portal = true`，门户和下载也受保护。
 
-分发给**已经拿到闸门密钥**的人时，`/download/wsnet` 与 `/portal/` 也在闸门后面
-（`protect_portal = true`），所以"知道地址"不再等于"能下载客户端"。
-
-对既有部署的影响：**没有 `[server.gate]` 的配置行为完全不变**。闸门是显式开启的，
-`enroll` 也要求闸门存在（否则它就是一个谁都能排队的审批队列）。旧路径
-（`wsnet hub node add` + `wsnet init`）继续可用，只是 `wsnet init` 多了一个 `--gate` 可选参数
-（支持 `@文件`，写进 `client.toml` 的 `gate_file`，密钥本身落成 `gate.key` 而不是内联在配置里）——
-漏了它，客户端会认证成功却被 404 挡住，看起来像地址写错了。
+手动接入时可给 `wsnet init` 添加 `--gate "@gate.key"`。程序将闸门密钥写到输出目录中的 `gate.key`，并在客户端配置中引用 `gate_file`。
 
 ---
 
@@ -187,28 +195,7 @@ allow_from = []                      # listen 不是 loopback 时必填，运行
 
 ### 3.0 发布其它平台的构建
 
-Hub 只能把自己这个镜像发出去，发不出"它在别的平台上编出来的样子"。Windows 版就是这么
-一个文件：
-
-```toml
-[[server.downloads]]
-name = "wsnet-x86_64-pc-windows-gnu.exe"    # 同时是 URL 段和保存的文件名
-path = "/opt/wsnet/downloads/wsnet-x86_64-pc-windows-gnu.exe"
-summary = "Windows 10/11 (x86_64) — the same program, Hub role included"
-```
-
-`name` 是唯一的安全边界，所以它在加载时就被限制成一个纯文件名：不能有 `/`、`\`、`:`、
-`..`、空白，也不能叫 `wsnet` 或 `extension.zip`（那两个是 Hub 自己产的，不能被顶掉）。
-路由只对**声明过的名字**存在，请求没法点名一个 Hub 没被告知要发布的文件——和内置资产
-"没有文档根，所以穿越不可表达"是同一个性质，只是从另一头得到的。
-
-代价要说清楚：`/download/wsnet` 永远等于"正在跑的这个二进制"，版本错配不可能；而
-`/download/<name>` 只是运维放上去的那个文件，**换 Hub 时要自己记得换它**。这是单文件
-模型在自家平台上买到的东西，在这里恰好丢了。
-
-
-`/portal` 会 308 跳到 `/portal/`：页面里的 `./main.js` 是相对**目录**解析的，少了斜杠
-整个页面就只剩一个 404。
+`/download/wsnet` 提供与运行中 Hub 相同平台的程序。需要分发其他平台的包时，先核对[发布附件](#下载与校验)，再配置 [其他平台下载项](USER-GUIDE.md#45-让别的平台也能从-hub-下载)。Hub 只为声明的文件名创建下载路由。升级时请同步更新外置文件并复核下载内容。
 
 ### 3.1 关掉它：`server.portal = false`
 
@@ -224,14 +211,16 @@ portal = false          # 回到 DESIGN §6.5 的纯诱饵站
 
 ---
 
-## 4. 发布：一个文件
+## 4. 本地构建
+
+[本地脚本](../scripts/release.sh)构建当前主机平台。请先准备[原生构建环境](../README.md#从源码构建)、Rust 的 `wasm32-unknown-unknown` 目标和与 [Cargo.lock](../Cargo.lock) 中 `wasm-bindgen` 版本一致的 `wasm-bindgen-cli`。脚本默认离线，首次需要下载依赖时设置 `WSNET_OFFLINE=0`。
 
 ```bash
 bash scripts/release.sh             # release
 bash scripts/release.sh --debug     # 快，未优化，布局相同
 ```
 
-它做两件事，顺序不能反：
+脚本按以下顺序构建主程序。
 
 1. `bash scripts/build-wasm.sh` —— 编 wasm32 + 跑两次 `wasm-bindgen`
    （`pkg-web` 给浏览器，`pkg` 给 e2e）。**必须在前**：`crates/wsnet-hub/build.rs`
@@ -244,13 +233,7 @@ bash scripts/release.sh --debug     # 快，未优化，布局相同
 它们是编进二进制的，不是运行时读盘的。新增一个站点人格 = 在 `web/site/` 下新建一个目录，**并**把名字加进
 `wsnet_config::SITE_TEMPLATES`；只做前者，模板存在但没人能选，`crates/wsnet-hub` 的测试会直接失败。
 
-产物：
-
-```text
-release/wsnet-0.1.0-x86_64-pc-windows-gnu.exe
-```
-
-没有 tar.gz，没有目录树。**分发 = 拷贝这一个文件。**
+本机构建产出 `release/wsnet-<版本>-<目标平台>`，Windows 程序带 `.exe` 后缀。有 Node.js 时脚本还会调用扩展变体构建工具。GitHub 的[发布工作流](../.github/workflows/release.yml)会为六个目标分别打包并生成校验清单。
 
 ---
 
@@ -373,7 +356,9 @@ Hub 会在 Auth 处拒绝并以"站点失败外观"的 `1000` 关闭连接，客
 
 ---
 
-## 6. 还差什么（按收益排序）
+## 6. 后续改进建议
+
+以下内容包括尚未实现的设想。当前可用的接入方式见[接入 Hub](#2-接入-hub)。
 
 ### P1 — 配对链接，替掉"抄密钥"
 
@@ -398,7 +383,7 @@ wsnet pair wsnet://pair?…                      # 换回 PSK，写配置
 - **Chrome 137+ 忽略了 `--load-extension`**：自动化测试要加
   `--disable-features=DisableLoadExtensionCommandLineSwitch`，真人安装不受影响。
 - 自签 `.crx` + 企业策略可以省掉"开发者模式"这一步，只对内网部署有意义。
-- **首次授权仍是手动一步**：公网 Hub 上要点一次 `Trust this site`。可以做成"门户链接里带
+- **首次授权仍是手动一步**：公网 Hub 上要点一次 「信任本站点」。可以做成"门户链接里带
   一次性授权码，扩展自动接受"，但那等于把授权手势交回给网页——与 §10.7 的取舍相反，
   要做也得先想清楚怎么证明"这个 origin 确实是用户刚才打开的 Hub"。当前状态是可接受的：
   一次点击，且可见、可撤销。
@@ -433,7 +418,7 @@ wsnet pair wsnet://pair?…                      # 换回 PSK，写配置
 2. 同时核对 TOML 与两端的 [overlay](USAGE.md#344-配置管理overlay-与-bootstrap)。回退到 `v0.1.0` 时，旧程序不加载这些覆盖文件，须确保旧配置保留最新的访问限制。无法确认时保持停机。
 3. 在隔离副本或旧 Hub 停止后用目标程序执行 `hub check` 和客户端 `check`。Hub 检查会打开真实存储，可能与在线进程争锁。还要核对外置下载文件及摘要，启动后实际验证认证和收发。
 
-**正式 [v0.1.0](https://github.com/thas1024/my-websocket-net/releases/tag/v0.1.0)（`ba09f73`）和 [v0.2.0](https://github.com/thas1024/my-websocket-net/releases/tag/v0.2.0)（`d3c49b9`）均须停机迁移。** 对这两个版本，无论是否启用部署闸门，都要先停客户端。旧版与候选版的会话绑定格式不同。启用 `[server.gate]` 时，原生客户端的闸门凭据格式也有变化。保留原有访问控制，不能通过关闭闸门完成升级。
+**正式 [v0.1.0](https://github.com/thas1024/my-websocket-net/releases/tag/v0.1.0)（`ba09f73`）和 [v0.2.0](https://github.com/thas1024/my-websocket-net/releases/tag/v0.2.0)（`d3c49b9`）均须停机迁移。** 对这两个版本，无论是否启用部署闸门，都要先停客户端。这两个旧版与 v0.3.0的会话绑定格式不同。启用 `[server.gate]` 时，原生客户端的闸门凭据格式也有变化。保留原有访问控制，不能通过关闭闸门完成升级。
 
 | 客户端 | 切换顺序 | 回滚检查 |
 | --- | --- | --- |
@@ -455,7 +440,7 @@ wsnet pair wsnet://pair?…                      # 换回 PSK，写配置
 
 ## 8. 历史发布验收记录（2026-10-23 至 2026-10-24；非本次复验）
 
-以下勾选、日志片段、数字与远端部署描述均保留为当时记录，不代表 2026-10-26 当前源码/产物已复验。特别是本轮只读审计未运行相关命令；当前状态必须按开发账 §0 的源码身份和逐门证据判定。测试目标未绑定当前源码身份的历史通过不能推定适用于当前工作树。以下项目未覆盖仍是明确缺口。
+下列勾选和缺项均为 2026 年 10 月当时的记录。10 月 26 日只读审计没有重新执行这些步骤，原审计文件 `../../_net/wsnet-status-core-20261026.md` 和 `../../_net/wsnet-status-extension-20261026.md` 未随当前检出提供。v0.3.0 的结果见[验证范围](#验证范围)。
 
 - [x] `bash scripts/release.sh` 成功，`release/` 里只有一个文件
 - [x] `web/e2e/test-hub-portal.cjs` 全绿（Hub 自托管门户 + 真实浏览器 + 12 s 空闲存活）
@@ -510,7 +495,7 @@ wsnet pair wsnet://pair?…                      # 换回 PSK，写配置
 - [x] `cargo test -p wsnet-hub --test gate` 5 项全绿
 - [x] Hub 单测 152 项全绿（含"批准与撤销都是即时的""配置节点不被注册表顶替""管理页规则进活表"）
 
-未覆盖、发布前要补的：
+**2026 年 10 月当时未覆盖的项目**
 
 - [ ] macOS 构建产物（脚本平台无关，但只在 Windows 与 Linux 上跑过）
 - [ ] 扩展在 Chrome 上再装一次（`test-exit-node.cjs` 与 `test-exit-trust.cjs` 用的都是 Edge；
@@ -519,7 +504,7 @@ wsnet pair wsnet://pair?…                      # 换回 PSK，写配置
 - [ ] **升级时有在线客户端**的演练：本次换 Hub 时没有客户端在线，所以"旧客户端停在
       `Ready` 之前而不是半通"这条只验证了协议层（能力协商），没验证真实进程
 
-## 4. 伪装版扩展（disguised variant）
+## 9. 伪装版扩展（disguised variant）
 
 对外分发时，扩展的**名称、描述和界面文案本身就是暴露点**（"wsnet 出口扩展臂"直接说明了它是什么）。
 `scripts/extension-variant.mjs` 从同一份源码生成第二个构建，每次发布随 `release.sh` 一起产出：

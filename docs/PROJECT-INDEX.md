@@ -6,14 +6,16 @@
 
 | 目的 | 入口 | 使用边界 |
 | --- | --- | --- |
-| 任务范围、批次授权、关闭决定 | [DEVELOPMENT-PLAN](<DEVELOPMENT-PLAN.md>) | 先看「当前决定」，按需核对历史批次与产物身份 |
+| 正式版下载与升级 | [发布说明](RELEASE.md#下载与校验) · [变更记录](../CHANGELOG.md) | 六个平台的压缩包、校验方法、验证范围及[停机升级](RELEASE.md#71-升级和回滚) |
+| 首次使用 | [使用指南](USER-GUIDE.md#2-开始之前) · [自助注册](RELEASE.md#24-闸门与自助注册) | 配置 Hub 与客户端、验证收发、安装标准扩展和排查故障 |
+| 交付结论和范围 | [当前决定](DEVELOPMENT-PLAN.md#当前决定) · [v0.3.0 交付核验](DEVELOPMENT-PLAN.md#2026-12-27-v030-交付核验) | 按提交、实际产物和平台区分验收结果 |
 | 本地工程验收 | [ACCEPTANCE](ACCEPTANCE.md) | 六项检查、用例和测量范围、报告判读与发布边界 |
 | 伪装专项验收契约 | [CAMO-REMEDIATION-PLAN](<CAMO-REMEDIATION-PLAN.md>)、[加固设计](<CAMO-HARDENING-PLAN.md>) | 专项判据、取证与收尾要求；旧设计须连同后续基线勘误阅读，不把计划当完成记录 |
 | 伪装专项交接与证据定位 | [证据总索引](<../tmp/mitm/INDEX-20261108.md>) | 本地导航快照；沿索引读循环账、原始判定、独立复核及收据，不以索引代替裁定 |
-| 最近验证性部署的身份与边界 | [f9e318a 收据](<../_net/wsnet-release-f9e318a.md>) | 仅对应那次导出树、产物与取证。放行条件见[当前决定](DEVELOPMENT-PLAN.md#当前决定) |
+| 历史验证性部署的身份与边界 | [f9e318a 收据](<../_net/wsnet-release-f9e318a.md>) | 仅对应那次导出树、产物与取证。放行条件见[当前决定](DEVELOPMENT-PLAN.md#当前决定) |
 | 线协议、行为与 T01–T25 | [DESIGN](<DESIGN.md>) | 需求契约；已有代码/历史测试不等于完成验收 |
 | 配置、ACL、部署、CLI、Forward | [USAGE](<USAGE.md>) | 操作契约 |
-| 项目概要与构建入口 | [README](<../README.md>) | 冻结时的下一任务描述可能陈旧；当前状态以唯一账为准 |
+| 项目概要与构建入口 | [README](<../README.md>) | 项目介绍、快速使用与开发环境 |
 | 交接指针 | [NEXT-STEPS](<NEXT-STEPS.md>) | 不另开独立开发清单 |
 | 研究与证据边界 | [GFW-RESEARCH](<GFW-RESEARCH.md>) | 不把资料观察当项目验收 |
 | 历史证据 | [计划历史](<DEVELOPMENT-PLAN-HISTORY-2026-10-02.md>)、[README 历史](<README-HISTORY-2026-10-02.md>) | 保留追溯；不是当前完成状态 |
@@ -86,6 +88,8 @@
 | live 检查脚本 | [live_ws](<../tools/live_ws.ps1>)、[live_forward](<../tools/live_forward.ps1>)、[live_udp](<../tools/live_udp.ps1>) |
 
 ## 5. 证据与清理边界
+
+历史范围 `F20261002.1` 的 R00–R18 关闭决定保存在[开发账](DEVELOPMENT-PLAN.md)中。归档范围见[归档说明](../ARCHIVE-NOTES.md)。在仓库根目录运行 `python3 scripts/check-r11-archive.py` 可复算[历史 R11 汇总](../scripts/check-r11-archive.py)，其中 V3-1 仍为 `DEFERRED`。当前交付依据见[当前决定](DEVELOPMENT-PLAN.md#当前决定)。
 
 - 保留源码回归、关键文档、历史快照、冻结账引用的源码/日志/SHA；`git untracked` 不表示可删除。
 - 历史 R06 引用位于 `target/`，不保证本机原件仍在。2026-11-08 已核 `target/r06-dual-carrier-budget-witness.rs`、`target/r06-oldest-prefix-release-fixed.utf8.log`、`target/r06-maintenance-cleanup-plan.json` 缺失；保留历史路径供追溯，不作为当前可用证据入口，不虚构恢复内容。

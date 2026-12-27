@@ -2,7 +2,7 @@
 
 ## 0.3.0（2026-12-27）
 
-以下变化相对 [v0.2.0](https://github.com/thas1024/my-websocket-net/releases/tag/v0.2.0)。程序版本为 `0.3.0`，标准浏览器扩展独立编号为 `0.3.2`。发布判定见[开发账 §0](docs/DEVELOPMENT-PLAN.md)。
+[v0.3.0 正式版](https://github.com/thas1024/my-websocket-net/releases/tag/v0.3.0) 已发布，标准浏览器扩展为 `0.3.2`。参见[下载与校验](docs/RELEASE.md#下载与校验)和[交付核验](docs/DEVELOPMENT-PLAN.md#2026-12-27-v030-交付核验)。以下记录相对 [v0.2.0](https://github.com/thas1024/my-websocket-net/releases/tag/v0.2.0) 的变化。
 
 ### 安装与兼容性
 

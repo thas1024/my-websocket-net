@@ -6,18 +6,27 @@
 
 ### 当前决定
 
-2026-12-19，用户确认尚未正式上线，`0.3.0` 按**首次部署**验收。旧测试实例可以停用。旧版兼容、在线升级、生产迁移及旧版回滚退出本次范围。原有失败记录保留，不记为通过。无需再为这些项目重测或索取生产版本清单。
+**2026-12-27，用户确认 [wsnet v0.3.0 正式版](https://github.com/thas1024/my-websocket-net/releases/tag/v0.3.0) 可交付使用，适用于首次部署。** [PR #1](https://github.com/thas1024/my-websocket-net/pull/1) 已合并，标签 `v0.3.0` 指向 [`ec7ee2f`](https://github.com/thas1024/my-websocket-net/commit/ec7ee2fbcf4c17405632810370d434df6abd1883)。已发布至 GitHub Releases，未执行服务器部署。参见[下载与校验](RELEASE.md#下载与校验)及[首次使用](USER-GUIDE.md#2-开始之前)。
 
-- **功能正常是首要发布条件**。2026-12-26，用户确认抗审查效果一项在 `0.3.0` 首次部署决策中视为通过，不阻塞发布。真实网络效果仍标为 `UNVERIFIED`。第 13 项自然重连间隔按实测结果单列。若测试发现认证失效、数据丢失、重复操作、核心恢复失败等功能问题，仍按 [AGENTS.md §1.1](../AGENTS.md#11-正式验收与发布) 阻断相关放行。
-- **工程验收**使用[本地检查](ACCEPTANCE.md)，分别报告协议、安全、隐私、网络恢复、性能与数据完整性。`b5762e0` 本地 26 项通过，[CI 13 项作业通过](https://github.com/thas1024/my-websocket-net/actions/runs/51931360016/attempts/2)。该提交的工程验收已完成独立测试和只读复核。结果按提交和产物分别使用。
-- **首次安装与业务链路**。Linux x86_64 的手动初始化、自助注册与批准、密钥隔离、失败时文件保护、收发、重启和撤销已完成[本机补测](#2026-12-26-linux-首次安装与业务链路)。
-- **V3-1 改为观察项**，不参与当前工程验收。两份历史参考不足以证明 4 bit 下限或替代值。[历史复核](../tools/traffic-evidence/README.md#v3-1-decision-review)保留原门槛、[规则裁定](../tools/traffic-evidence/v3-1-rule.json) `UNSUPPORTED` 及 R11 的 `DEFERRED`。无需为这条规则反复重测候选程序。
-- **发布授权**。2026-12-27，用户授权合并 [PR #1](https://github.com/thas1024/my-websocket-net/pull/1)、创建 `v0.3.0` 标签并发布到 GitHub Releases。本次授权仅适用于该版本，不含服务器部署。
-- **协作**按 [AGENTS.md](../AGENTS.md) 执行。本批已获准由两名平台默认执行者依次进行独立测试和只读复核。
+- **功能验收已完成**。[工程验收、发布作业和实际下载包](#2026-12-27-v030-交付核验)按各自身份记录。本批工程验收已经过独立测试和只读复核。后续发现认证、数据完整性或核心恢复等阻断问题时按 [AGENTS.md §1.1](../AGENTS.md#11-正式验收与发布)处理。
+- **部署范围**沿用 2026-12-19 的决定。旧测试实例可停用。旧版兼容、在线升级、生产迁移和旧版回滚均不在本批验收范围。保留旧版在线切换失败记录。已有 v0.1.0 或 v0.2.0 部署须[停机迁移](RELEASE.md#71-升级和回滚)。
+- **观察项**不阻塞本次交付。2026-12-26，用户确认优先保证功能正常，真实网络中的抗审查效果在发布决策中视为通过，实际测量状态保留 `UNVERIFIED`。第 13 项自然重连间隔的长时观察中断，未记为实测通过。
+- **V3-1 仅作观察**。现有参考不足以支持 4 bit 下限或替代值。[历史复核](../tools/traffic-evidence/README.md#v3-1-decision-review)保留原门槛、[规则裁定](../tools/traffic-evidence/v3-1-rule.json) `UNSUPPORTED` 及 R11 的 `DEFERRED`。
 
 ---
 
 以下按时间保留历次决定与证据。旧版迁移结论仅供追溯，旧批次的排期、角色和模型要求不自动成为当前任务。
+
+### 2026-12-27 v0.3.0 交付核验
+
+| 对象 | 结果与证据 |
+| --- | --- |
+| 工程验收提交 `b5762e0` | [本地工程验收](ACCEPTANCE.md) 26/26，[对应 CI](https://github.com/thas1024/my-websocket-net/actions/runs/51931360016/attempts/2) 13/13，通过独立测试和只读复核。另见[Linux 首装补测](#2026-12-26-linux-首次安装与业务链路)。此后至发布提交只改动文档 |
+| 发布提交 `ec7ee2f` | [主分支 CI](https://github.com/thas1024/my-websocket-net/actions/runs/52059151469) 13/13，包括 [Linux E2E](https://github.com/thas1024/my-websocket-net/actions/runs/52059151469/job/160968429742) 和 [Windows E2E](https://github.com/thas1024/my-websocket-net/actions/runs/52059151469/job/160968429738)。[发布工作流](https://github.com/thas1024/my-websocket-net/actions/runs/52059177803) 9/9 |
+| GitHub 正式附件 | 全部 10 个附件已下载并与 GitHub 摘要核对。除 `SHA256SUMS` 自身外，清单中的 9 个文件均通过校验。六个原生包均核对架构、程序摘要及内嵌 WASM。各平台的运行检查见[验证范围](RELEASE.md#验证范围) |
+| Linux x64 正式包 | 本机回环实测通过。内嵌资源检查、手动初始化 45 项断言、自助注册 35 项断言均成功。覆盖批准、双端重启、撤销后拒绝新认证及退出后释放监听端口。四次传输共 593,922 字节，内容一致，目标各收到一次连接。撤销前已认证的会话仍可传输 |
+
+Linux x64 解包后程序 SHA-256 为 `c1177a264c78ce21d7ebd487dc4c8f9b0ac2eb36f3d6e6ee7710656897a97a22`。[SHA256SUMS](https://github.com/thas1024/my-websocket-net/releases/download/v0.3.0/SHA256SUMS) 中列出的是压缩包摘要。本机原始核验记录位于 `target/releases/v0.3.0-52059177803.NB8XVx8y/checks/` 下的 `verified.json` 与 `linux-functional.json`，未随仓库分发。
 
 ### 2026-12-26 Linux 首次安装与业务链路
 
