@@ -12,7 +12,7 @@
 - **工程验收**使用[本地检查](ACCEPTANCE.md)，分别报告协议、安全、隐私、网络恢复、性能与数据完整性。`b5762e0` 本地 26 项通过，[CI 13 项作业通过](https://github.com/thas1024/my-websocket-net/actions/runs/51931360016/attempts/2)。该提交的工程验收已完成独立测试和只读复核。结果按提交和产物分别使用。
 - **首次安装与业务链路**。Linux x86_64 的手动初始化、自助注册与批准、密钥隔离、失败时文件保护、收发、重启和撤销已完成[本机补测](#2026-12-26-linux-首次安装与业务链路)。
 - **V3-1 改为观察项**，不参与当前工程验收。两份历史参考不足以证明 4 bit 下限或替代值。[历史复核](../tools/traffic-evidence/README.md#v3-1-decision-review)保留原门槛、[规则裁定](../tools/traffic-evidence/v3-1-rule.json) `UNSUPPORTED` 及 R11 的 `DEFERRED`。无需为这条规则反复重测候选程序。
-- **执行授权**。合并、打标签、发布或部署仍需用户授权。
+- **发布授权**。2026-12-27，用户授权合并 [PR #1](https://github.com/thas1024/my-websocket-net/pull/1)、创建 `v0.3.0` 标签并发布到 GitHub Releases。本次授权仅适用于该版本，不含服务器部署。
 - **协作**按 [AGENTS.md](../AGENTS.md) 执行。本批已获准由两名平台默认执行者依次进行独立测试和只读复核。
 
 ---
